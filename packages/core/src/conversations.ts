@@ -19,7 +19,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { AgentSession, CODE_TOOLS, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
-import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark } from "@kesher/shared";
+import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark } from "@kesher/shared";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
 import { UNREAL_TOOL_NAMES } from "./unreal-tools.js";
 import { fanoutTool } from "./fanout-tool.js";
@@ -1375,7 +1375,7 @@ export class ConversationManager {
    * @param text - Message.
    * @throws Error if the conversation does not exist or is busy.
    */
-  async send(id: string, text: string, opts: { web?: boolean; steer?: boolean; voice?: boolean; guest?: { name: string; tools: boolean }; bigFor?: number } = {}): Promise<{ queued?: number }> {
+  async send(id: string, text: string, opts: { web?: boolean; steer?: boolean; voice?: boolean; voiceCut?: string; guest?: { name: string; tools: boolean }; bigFor?: number } = {}): Promise<{ queued?: number }> {
     const opened = await this.open(id);
     if (!opened) throw new Error("Conversation not found");
     // A new worktree's setup (npm install…) finishes before the model starts working in it.
@@ -1444,7 +1444,7 @@ export class ConversationManager {
     const next = session.queued.shift();
     if (!next) return;
     session.queueChanged();
-    await this.sendNow(id, next.text, (next.data as { web?: boolean; voice?: boolean; guest?: { name: string; tools: boolean }; bigFor?: number }) ?? {}).catch((err: Error) => {
+    await this.sendNow(id, next.text, (next.data as { web?: boolean; voice?: boolean; voiceCut?: string; guest?: { name: string; tools: boolean }; bigFor?: number }) ?? {}).catch((err: Error) => {
       session.queued.unshift(next);
       session.queueChanged();
       console.warn(`[queue] ${id}: ${err.message}`);
@@ -1585,7 +1585,7 @@ export class ConversationManager {
     session.systemPrompt = await this.promptFor(conversation, notes);
   }
 
-  private async sendNow(id: string, text: string, opts: { web?: boolean; voice?: boolean; guest?: { name: string; tools: boolean }; bigFor?: number }): Promise<void> {
+  private async sendNow(id: string, text: string, opts: { web?: boolean; voice?: boolean; voiceCut?: string; guest?: { name: string; tools: boolean }; bigFor?: number }): Promise<void> {
     const opened = await this.open(id);
     if (!opened) throw new Error("Conversation not found");
     const { session, conversation } = opened;
@@ -1629,7 +1629,8 @@ export class ConversationManager {
     const named = /(?:^|\s)@([\p{L}\p{N}_.-]{2,60})/u.exec(text)?.[1];
     const helper = named ? this.helperAgents(id).find((a) => a.name.toLowerCase() === named.toLowerCase()) ?? (["lookup", "research", "build"].includes(named.toLowerCase()) ? { name: named.toLowerCase() } : undefined) : undefined;
     // A voice turn with no small voice model (voice mode reads this answer aloud as it is written): short and speakable.
-    if (opts.voice) context = VOICE_BRIEF;
+    // After a barge-in, the line the user cut off goes with it (voiceCutNote), so the answer follows what was heard.
+    if (opts.voice) context = opts.voiceCut ? `${VOICE_BRIEF}\n${voiceCutNote(opts.voiceCut)}` : VOICE_BRIEF;
     if (helper) context = `${context ? `${context}\n\n` : ""}(The user named the helper "${helper.name}": hand this task to it with delegate${["lookup", "research", "build"].includes(helper.name) ? `, type "${helper.name}"` : `, agent "${helper.name}"`}, giving it everything it needs.)`;
     // "[Unity project: Name — C:\path]" (Unity page → Open in chat): that project, already on the user's list, is opened
     // to the chat's file tools too, so list_files/read_file see it like the unity_* tools do.

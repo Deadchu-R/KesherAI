@@ -9,7 +9,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { basename, dirname, join, resolve as resolvePath, sep as pathSep } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentEvent, ConversationKind, PermissionMode, Project, Teammate, ThinkingLevel } from "@kesher/shared";
-import { NumberMatchStore, phoneView, THINKING_LEVELS } from "@kesher/shared";
+import { NumberMatchStore, phoneView, THINKING_LEVELS, VOICE_CUT_MAX } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
 import { assertFolder, NoModelError } from "../conversations.js";
@@ -602,13 +602,13 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     s.conversations.unqueue(req.params.id, req.params.qid) ? { ok: true } : reply.code(404).send({ error: "Not in the queue" }),
   );
 
-  app.post<{ Params: { id: string }; Body: { text?: string; web?: boolean; steer?: boolean; voice?: boolean } }>("/api/conversations/:id/messages", async (req, reply) => {
+  app.post<{ Params: { id: string }; Body: { text?: string; web?: boolean; steer?: boolean; voice?: boolean; voiceCut?: string } }>("/api/conversations/:id/messages", async (req, reply) => {
     const typed = req.body?.text?.trim();
     if (!typed) return reply.code(400).send({ error: "Empty message" });
     // A Game Helper chat: the picture taken when its key was pressed goes with the question.
     const text = `${takeGameShot(req.params.id)}${typed}`;
     try {
-      const r = await s.conversations.send(req.params.id, text, { web: req.body?.web === true, ...(req.body?.steer === true ? { steer: true } : {}), ...(req.body?.voice === true ? { voice: true } : {}) });
+      const r = await s.conversations.send(req.params.id, text, { web: req.body?.web === true, ...(req.body?.steer === true ? { steer: true } : {}), ...(req.body?.voice === true ? { voice: true, ...(typeof req.body.voiceCut === "string" && req.body.voiceCut.trim() ? { voiceCut: req.body.voiceCut.slice(0, VOICE_CUT_MAX) } : {}) } : {}) });
       // Written on the phone: its answer notifies the phone even when it is short.
       if (!isLocalRequest(req)) s.notifier.messageFromPhone(req.params.id);
       return { ok: true, ...r };

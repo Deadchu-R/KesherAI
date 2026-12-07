@@ -45,7 +45,7 @@ const readPtt = () => {
  *
  * @param props.chatId - The chat.
  * @param props.onSend - Sends words to the chat as a message (the main model's turn); `brief`: a direct voice turn,
- *   so the main model is asked for a short spoken answer.
+ *   so the main model is asked for a short spoken answer; `cutOff`: the line of the answer the user just interrupted.
  * @param props.answer - The latest answer in the chat, with its sequence number.
  * @param props.live - The main model's answer as it is being written (said sentence by sentence in a direct turn).
  * @param props.busy - Whether the main model is still working.
@@ -53,7 +53,7 @@ const readPtt = () => {
  * @param props.approvalCards - Those requests' cards, shown in voice mode so they can be answered on screen.
  * @param props.onClose - Ends voice mode.
  */
-export function VoiceMode({ chatId, onSend, answer, live, busy, approvals, approvalCards, onClose }: { chatId: string; onSend: (text: string, brief: boolean) => Promise<void>; answer?: { seq: number; text: string }; live?: string; busy: boolean; approvals: string[]; approvalCards?: ReactNode; onClose: () => void }) {
+export function VoiceMode({ chatId, onSend, answer, live, busy, approvals, approvalCards, onClose }: { chatId: string; onSend: (text: string, brief: boolean, cutOff?: string) => Promise<void>; answer?: { seq: number; text: string }; live?: string; busy: boolean; approvals: string[]; approvalCards?: ReactNode; onClose: () => void }) {
   const he = getLocale() === "he";
   const stateRef = useRef<VoiceState>(voiceStart({ he, fallback: false, lastSeq: answer?.seq ?? 0 }));
   const [vs, setVs] = useState(stateRef.current);
@@ -115,7 +115,7 @@ export function VoiceMode({ chatId, onSend, answer, live, busy, approvals, appro
         return;
       }
       case "ask":
-        void api<{ say: string; handoff?: string; model?: string }>(`/api/voice/${encodeURIComponent(chatId)}/turn`, { method: "POST", body: { text: f.text, working: f.working, he } }).then(
+        void api<{ say: string; handoff?: string; model?: string }>(`/api/voice/${encodeURIComponent(chatId)}/turn`, { method: "POST", body: { text: f.text, working: f.working, he, ...(f.cutOff ? { cutOff: f.cutOff } : {}) } }).then(
           (r) => {
             if (r.model) setModel(r.model);
             dispatch({ type: "reply", say: r.say, ...(r.handoff ? { handoff: r.handoff } : {}) });
@@ -127,7 +127,7 @@ export function VoiceMode({ chatId, onSend, answer, live, busy, approvals, appro
         );
         return;
       case "handoff":
-        void onSend(f.text, f.brief === true).catch((err: Error) => toast(err.message));
+        void onSend(f.text, f.brief === true, f.cutOff).catch((err: Error) => toast(err.message));
         return;
       case "summarize": {
         const done = (say: string) => dispatch({ type: "summary", text: f.direct ? say : `${VOICE_LINES.done[he ? "he" : "en"]} ${say}` });

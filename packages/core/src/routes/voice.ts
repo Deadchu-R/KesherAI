@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { parseVoiceReply, shortSpoken, voiceSummaryPrompt, voiceTurnPrompt, type AgentEvent } from "@kesher/shared";
+import { parseVoiceReply, shortSpoken, voiceSummaryPrompt, voiceTurnPrompt, VOICE_CUT_MAX, type AgentEvent } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { guestUntrusted } from "../shared-chat.js";
@@ -30,7 +30,7 @@ export function voiceRoutes(app: FastifyInstance, s: KesherServices): void {
   });
 
   // One quick turn: what to say, and the task for the main model when it hands off.
-  app.post<{ Params: { id: string }; Body: { text?: string; working?: boolean; he?: boolean } }>("/api/voice/:id/turn", { bodyLimit: 32 * 1024 }, async (req, reply) => {
+  app.post<{ Params: { id: string }; Body: { text?: string; working?: boolean; he?: boolean; cutOff?: string } }>("/api/voice/:id/turn", { bodyLimit: 32 * 1024 }, async (req, reply) => {
     const text = String(req.body?.text ?? "").trim().slice(0, 2000);
     if (!text) return reply.code(400).send({ error: "Say something first." });
     // An open chat's events come from memory; only a closed one is read from its file.
@@ -46,7 +46,7 @@ export function voiceRoutes(app: FastifyInstance, s: KesherServices): void {
       // A guest's message in a shared chat (shared-chat.ts) goes marked as untrusted, with its speaker.
       .map((e) => ({ role: e.type, text: (e.type === "user" && guestUntrusted(e.text)) || e.text }));
     try {
-      const r = await modelTurnFor(s.registry, m.modelId)({ messages: [{ role: "user", content: voiceTurnPrompt({ text, recent, working: req.body?.working === true, he }) }], tools: [] }, AbortSignal.timeout(20_000), () => undefined);
+      const r = await modelTurnFor(s.registry, m.modelId)({ messages: [{ role: "user", content: voiceTurnPrompt({ text, recent, working: req.body?.working === true, he, ...(typeof req.body?.cutOff === "string" ? { cutOff: req.body.cutOff.slice(0, VOICE_CUT_MAX) } : {}) }) }], tools: [] }, AbortSignal.timeout(20_000), () => undefined);
       return { ...parseVoiceReply(r.text, he), model: m.label };
     } catch (err) {
       return reply.code(409).send({ fallback: true, error: (err as Error).message });

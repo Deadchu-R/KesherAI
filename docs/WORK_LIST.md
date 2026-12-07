@@ -1064,6 +1064,28 @@ _4.12: 8 [S] items sent to the PC task inbox (opencode): r-20261204-45…52 (309
   - ⬜ [L] The updater in `apps/desktop/src/` (new `parts-update.ts`, called from `main.ts` next to the 4-hour check): verify the manifest, download only changed parts, swap atomically, roll back if the new server fails to start; running chats and agents keep going. Native modules stay in the shell.
 - r-20261126-03 (language per component): cut off → re-asked as r-20261126-07 (below). r-20261126-05 (runs vs chats): empty → re-asked as r-20261126-06 (below).
 
+## Research results 05.12 (Gemini) → tasks (broken down 07.12)
+- ✅ r-20261205-85 (sub-300 ms full-duplex voice with barge-in): most of it was already built (voice mode: echo
+  cancellation + noise suppression on the mic, sustained-speech barge-in with a louder threshold while speaking,
+  sentence-by-sentence speech that stops at once, short sounds not transcribed; voice-handoff.ts, VoiceMode.tsx).
+  The one gap, "keep the dialog state across an interruption", is built (07.12): the line the user cut off goes with
+  their next words, once, to the voice model (`voiceTurnPrompt` `cutOff`) or, with no voice model, to the main model
+  as a hidden note (`voiceCut` on POST /api/conversations/:id/messages → `voiceCutNote` after VOICE_BRIEF); tests in
+  voice-handoff.test.ts. No screen changed. ⬜ try it by voice on the PC and the phone. Whisper vs Moonshine and
+  Kokoro vs Piper had no numbers in the report: measure ourselves later (the voice latency line already shows ms).
+- r-20261205-83 (VRAM / unified-memory scheduling across LLM, image, video, STT/TTS): thin (only Ollama's home and
+  docs pages, nothing on LM Studio, ComfyUI or llama.cpp). No new task; what it asked about already exists (VRAM
+  manifest + preflight, slot save around ComfyUI, idle unload, Play-mode standby). ⬜ redo as 3 small asks if wanted:
+  llama.cpp `--fit`/offload on low VRAM, ComfyUI `--lowvram`/model unloading API, Ollama keep-alive and max loaded models.
+- r-20261205-71 and r-20261205-257 (phone models on Snapdragon 8 Elite): numbers from others, unverified (Gemma 3
+  4B ≈75 tok/s, Qwen2.5-3B, MiniCPM5 1B 59 tok/s / 1.5 GB, Gemma 4 E2B LiteRT INT4 87 tok/s / 1.2 GB); Hebrew,
+  battery and heat unknown. Both 3B/4B models are already in the phone's list (local.html); our own numbers come from
+  P3 ("Measure" on the phone). ⬜ (after P3) a LiteRT path for Gemma 4 E2B if Nano and llama.cpp are too slow.
+- r-20261203-56 / -57 / -61, r-20261204-32: only pointers to reports saved on the PC (gemini-2026-12-03-*,
+  gemini-2026-12-04-*), not in the repo: break them down when they are synced.
+- r-20261204-26 / -30, r-20261206-108 / -121 / -15, r-20261207-05: design answers (model picker, LogsMergeView,
+  RemoteWakeNote, TaskChatWriting), for the design doc, not code tasks.
+
 ## All platforms, not only Roee's PC (Roee, 26.11 — not urgent)
 KesherAI is for every user. Whatever is faster on another platform goes in, chosen per platform at run time.
 - ✅ Engines per platform: llama.cpp CUDA (NVIDIA), Vulkan (AMD/Intel/any), Metal (Apple Silicon), CPU-only builds, Snapdragon; the fastest is picked from the detected hardware, with the Vulkan-loader hint on Linux (checked 4.12: `pickLlamaAssets`, `detectPlatform`, `vulkanInstallHint` in packages/core/src/llamacpp.ts; tests llamacpp.test.ts). ROCm and MLX are not offered by llama.cpp's release builds; Vulkan covers AMD.

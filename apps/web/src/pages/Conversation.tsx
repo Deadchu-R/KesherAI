@@ -868,9 +868,9 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
             .map((e) => (e.control ? <ControlApproval key={e.seq} convId={id} ev={e} pending /> : <ApprovalCard key={e.seq} convId={id} ev={e} pending />))}
           {...(lastAnswer ? { answer: { seq: lastAnswer.seq, text: lastAnswer.text } } : {})}
           live={Object.values(streaming).at(-1) ?? ""}
-          onSend={async (text, brief) => {
+          onSend={async (text, brief, cutOff) => {
             // brief: a voice turn the main model answers itself (no small voice model), asked to answer short.
-            await api(`/api/conversations/${id}/messages`, { method: "POST", body: { text, ...(brief ? { voice: true } : {}) } });
+            await api(`/api/conversations/${id}/messages`, { method: "POST", body: { text, ...(brief ? { voice: true, ...(cutOff ? { voiceCut: cutOff } : {}) } : {}) } });
           }}
           onClose={() => setVoice(false)}
         />

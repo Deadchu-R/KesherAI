@@ -32,6 +32,23 @@ export const VOICE_REPLY_MAX = 280;
 /** Without a small model, the main model's answer is said sentence by sentence up to about this many characters. */
 export const VOICE_LIVE_MAX = 700;
 
+/** Longest interrupted line kept for the next turn, in characters ({@link voiceCutNote}). */
+export const VOICE_CUT_MAX = 300;
+
+/**
+ * The hidden note added to the user's next words after they spoke over an answer (barge-in), so the model goes on
+ * from what was actually heard instead of assuming the whole answer was. The line is the app's own spoken text,
+ * flattened to one line and quoted.
+ *
+ * @param cutOff - The line that was being said when the user interrupted.
+ * @returns The note, or "" when nothing was cut.
+ */
+export function voiceCutNote(cutOff: string): string {
+  const said = cutOff.replace(/\s+/g, " ").replace(/"/g, "'").trim().slice(0, VOICE_CUT_MAX);
+  if (!said) return "";
+  return `(Voice: the user interrupted you while you were saying "${said}". They did not hear the rest of that answer; read their words as a reaction to it.)`;
+}
+
 /** What the voice loop is doing. */
 export type VoicePhase = "ready" | "hearing" | "transcribing" | "replying" | "speaking";
 
@@ -61,6 +78,13 @@ export interface VoiceState {
   liveSaid: number;
   /** The user stopped the direct answer (barge-in) or it got too long: the rest is not said. */
   hushed: boolean;
+  /** The line being said aloud right now (empty when nothing is said). */
+  saying: string;
+  /**
+   * The line the user cut off with the last barge-in, kept until their next words go to a model, so the conversation
+   * goes on from what they actually heard ({@link voiceCutNote}). Empty when the last line was heard to its end.
+   */
+  cutOff: string;
 }
 
 /** Something that happened, from the microphone, the speech engines, the voice model or the chat. */
@@ -93,13 +117,17 @@ export type VoiceEffect =
   | { do: "say"; text: string }
   | { do: "stopSpeaking" }
   | { do: "transcribe" }
-  /** Ask the small voice model (`working`: a job is still running, so it can say so). */
-  | { do: "ask"; text: string; working: boolean }
+  /**
+   * Ask the small voice model (`working`: a job is still running, so it can say so; `cutOff`: the line the user just
+   * interrupted, see {@link voiceCutNote}).
+   */
+  | { do: "ask"; text: string; working: boolean; cutOff?: string }
   /**
    * Send a message to the chat (the main model works on it as a normal turn, visible on screen). `brief`: a direct
-   * voice turn (no small model), so the main model is asked to answer short and speakable ({@link VOICE_BRIEF}).
+   * voice turn (no small model), so the main model is asked to answer short and speakable ({@link VOICE_BRIEF});
+   * `cutOff`: the line of its answer the user just interrupted.
    */
-  | { do: "handoff"; text: string; brief?: true }
+  | { do: "handoff"; text: string; brief?: true; cutOff?: string }
   /** Turn a finished answer into one or two spoken sentences. */
   | { do: "summarize"; text: string; direct: boolean };
 
@@ -127,7 +155,7 @@ export const VOICE_BRIEF =
  * @param o.lastSeq - The latest answer already in the chat (not read aloud).
  */
 export function voiceStart(o: { he: boolean; fallback: boolean; lastSeq: number }): VoiceState {
-  return { he: o.he, phase: "ready", job: "none", direct: false, fallback: o.fallback, announced: [], queue: [], lastSeq: o.lastSeq, heard: "", liveFrom: 0, liveSaid: 0, hushed: false };
+  return { he: o.he, phase: "ready", job: "none", direct: false, fallback: o.fallback, announced: [], queue: [], lastSeq: o.lastSeq, heard: "", liveFrom: 0, liveSaid: 0, hushed: false, saying: "", cutOff: "" };
 }
 
 const line = (s: VoiceState, k: keyof typeof VOICE_LINES) => VOICE_LINES[k][s.he ? "he" : "en"];
@@ -137,7 +165,7 @@ function say(s: VoiceState, text: string, fx: VoiceEffect[]): VoiceState {
   if (!text.trim()) return s;
   if (s.phase === "ready") {
     fx.push({ do: "say", text });
-    return { ...s, phase: "speaking" };
+    return { ...s, phase: "speaking", saying: text };
   }
   return { ...s, queue: [...s.queue, text] };
 }
@@ -145,14 +173,14 @@ function say(s: VoiceState, text: string, fx: VoiceEffect[]): VoiceState {
 /** Back to listening, saying the next waiting line first. */
 function free(s: VoiceState, fx: VoiceEffect[]): VoiceState {
   const [next, ...rest] = s.queue;
-  if (next === undefined) return { ...s, phase: s.direct && s.job !== "none" ? "replying" : "ready" };
+  if (next === undefined) return { ...s, saying: "", phase: s.direct && s.job !== "none" ? "replying" : "ready" };
   fx.push({ do: "say", text: next });
-  return { ...s, phase: "speaking", queue: rest };
+  return { ...s, phase: "speaking", queue: rest, saying: next };
 }
 
-/** Sends the words to the main model as a job. */
-function handoff(s: VoiceState, text: string, direct: boolean, fx: VoiceEffect[]): VoiceState {
-  fx.push({ do: "handoff", text, ...(direct ? { brief: true as const } : {}) });
+/** Sends the words to the main model as a job (`cutOff`: the line of its answer the user just interrupted). */
+function handoff(s: VoiceState, text: string, direct: boolean, fx: VoiceEffect[], cutOff = ""): VoiceState {
+  fx.push({ do: "handoff", text, ...(direct ? { brief: true as const } : {}), ...(cutOff ? { cutOff } : {}) });
   return { ...s, job: s.job === "approval" ? "approval" : "running", direct, liveFrom: 0, liveSaid: 0, hushed: false };
 }
 
@@ -179,7 +207,9 @@ function sayLive(s: VoiceState, text: string, final: boolean, fx: VoiceEffect[])
 /** Speech over the voice: stop now, drop the waiting lines and the rest of a direct answer. */
 function bargeIn(s: VoiceState, fx: VoiceEffect[]): VoiceState {
   fx.push({ do: "stopSpeaking" });
-  return { ...s, queue: [], hushed: s.hushed || (s.direct && s.job !== "none") };
+  // The cut line is kept for the next turn: the user heard only its start (research r-20261205-85, "dialog state
+  // preserved across interruptions").
+  return { ...s, queue: [], saying: "", cutOff: s.saying ? s.saying.slice(0, VOICE_CUT_MAX) : s.cutOff, hushed: s.hushed || (s.direct && s.job !== "none") };
 }
 
 /**
@@ -223,11 +253,11 @@ export function voiceStep(s: VoiceState, e: VoiceEvent): { state: VoiceState; ef
         break;
       }
       if (s.fallback) {
-        n = { ...handoff(n, text, true, fx), phase: "replying" };
+        n = { ...handoff({ ...n, cutOff: "" }, text, true, fx, s.cutOff), phase: "replying" };
         break;
       }
-      fx.push({ do: "ask", text, working: s.job !== "none" });
-      n = { ...n, phase: "replying" };
+      fx.push({ do: "ask", text, working: s.job !== "none", ...(s.cutOff ? { cutOff: s.cutOff } : {}) });
+      n = { ...n, phase: "replying", cutOff: "" };
       break;
     }
     case "reply": {
@@ -340,8 +370,9 @@ export function shortSpoken(text: string, he: boolean, max = VOICE_REPLY_MAX): s
  * @param o.recent - The last few chat lines, oldest first (for context; short).
  * @param o.working - The main model is still working on an earlier request.
  * @param o.he - The app is in Hebrew.
+ * @param o.cutOff - The line the user just interrupted (barge-in), see {@link voiceCutNote}.
  */
-export function voiceTurnPrompt(o: { text: string; recent: Array<{ role: "user" | "assistant"; text: string }>; working: boolean; he: boolean }): string {
+export function voiceTurnPrompt(o: { text: string; recent: Array<{ role: "user" | "assistant"; text: string }>; working: boolean; he: boolean; cutOff?: string }): string {
   const recent = o.recent.slice(-6).map((r) => `${r.role === "user" ? "User" : "Assistant"}: ${r.text.replace(/\s+/g, " ").slice(0, 400)}`).join("\n");
   return [
     "You are the voice of a local AI app, talking with the user out loud. Another, stronger model (the main model) does the real work in the chat.",
@@ -353,6 +384,7 @@ export function voiceTurnPrompt(o: { text: string; recent: Array<{ role: "user" 
     "SAY: <what to say out loud>",
     "HANDOFF: <the full task for the main model in the user's words, or NONE>",
     recent ? `\nThe chat so far:\n${recent}` : "",
+    o.cutOff ? `\n${voiceCutNote(o.cutOff)}` : "",
     `\nThe user said: ${o.text.slice(0, 2000)}`,
   ].filter(Boolean).join("\n");
 }

@@ -5306,3 +5306,14 @@ Stopped at: done (E5 waits for the PC).
   Measure first: its memory and start time on the PC.
 - Tasks: (1) watch issue #947; when a headless/JSON mode ships, add Freebuff as a task-inbox executor for tasks without
   private data (like GhostCLI), with the privacy guard on. (2) Check whether Israel is in full or limited mode on the PC.
+
+## 2026-12-07 — Gemini reports of 05.12 checked against the code (r-20261205-71/-83/-85/-257)
+- r-20261205-85 (full-duplex voice, barge-in): budget 30-50 ms capture, 80-120 ms partial STT, 100-150 ms LLM + TTS;
+  WebRTC AEC/AGC, VAD debounced against coughs, TTS cancel at once, dialog state kept across interruptions. KesherAI
+  already had all but the last; built 07.12 (the cut line goes with the next turn). No benchmarks for Silero VAD,
+  Whisper vs Moonshine, Kokoro vs Piper in the report.
+- r-20261205-83 (VRAM scheduling): thin, Ollama pages only. Nothing to take.
+- r-20261205-71 / -257 (Snapdragon 8 Elite phone models): third-party numbers (MiniCPM5 1B, Gemma 3 1B, Gemma 4 E2B
+  LiteRT); Hebrew, battery and heat unmeasured. Our own measure is P3 on the phone.
+- Tasks: docs/WORK_LIST.md "Research results 05.12 (Gemini) → tasks".
+- Stopped at: all four broken down; the 03.12/04.12 reports saved only on the PC wait for a sync.

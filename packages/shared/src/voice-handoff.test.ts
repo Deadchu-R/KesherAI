@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isApprovalWords, parseVoiceReply, shortSpoken, VOICE_BRIEF, VOICE_LINES, VOICE_LIVE_MAX, VOICE_TARGETS, voiceStart, voiceStep, type VoiceEvent, type VoiceState } from "./voice-handoff.js";
+import { isApprovalWords, parseVoiceReply, shortSpoken, VOICE_BRIEF, VOICE_CUT_MAX, VOICE_LINES, VOICE_LIVE_MAX, VOICE_TARGETS, voiceCutNote, voiceStart, voiceStep, voiceTurnPrompt, type VoiceEvent, type VoiceState } from "./voice-handoff.js";
 
 /** Runs events in order, collecting every effect. */
 function run(s: VoiceState, events: VoiceEvent[]) {
@@ -157,4 +157,30 @@ test("shortSpoken drops code and markdown and cuts at a sentence", () => {
 
 test("the latency budget adds up", () => {
   assert.ok(VOICE_TARGETS.endOfSpeech + VOICE_TARGETS.transcribe + VOICE_TARGETS.reply + VOICE_TARGETS.firstAudio <= VOICE_TARGETS.total);
+});
+
+test("barge-in: the cut line goes with the next turn once, and a line heard to its end does not", () => {
+  let { s, fx } = run(en(), [{ type: "summary", text: "The build failed in two places." }, { type: "speechStart" }]);
+  assert.equal(s.cutOff, "The build failed in two places.");
+  ({ s, fx } = run(s, [{ type: "speechEnd", seconds: 1 }, { type: "transcript", text: "which places?" }]));
+  assert.deepEqual(fx.at(-1), { do: "ask", text: "which places?", working: false, cutOff: "The build failed in two places." });
+  assert.equal(s.cutOff, "");
+  // Heard to its end: nothing is cut.
+  ({ s, fx } = run(s, [{ type: "reply", say: "In the tests." }, { type: "spoken" }, { type: "speechStart" }, { type: "speechEnd", seconds: 1 }, { type: "transcript", text: "thanks" }]));
+  assert.deepEqual(fx.at(-1), { do: "ask", text: "thanks", working: false });
+});
+
+test("barge-in without a voice model: the cut line rides on the direct hand-off", () => {
+  const fb = voiceStart({ he: false, fallback: true, lastSeq: 0 });
+  const { fx } = run(fb, [{ type: "summary", text: "First, open the settings." }, { type: "bargeIn" }, { type: "speechStart" }, { type: "speechEnd", seconds: 1 }, { type: "transcript", text: "I did" }]);
+  assert.deepEqual(fx.at(-1), { do: "handoff", text: "I did", brief: true, cutOff: "First, open the settings." });
+});
+
+test("voiceCutNote: one quoted line, capped; the turn prompt carries it", () => {
+  assert.equal(voiceCutNote("  "), "");
+  const note = voiceCutNote(`Say "hi"\nnow`);
+  assert.match(note, /interrupted you while you were saying "Say 'hi' now"/);
+  assert.ok(voiceCutNote("x".repeat(1000)).length < VOICE_CUT_MAX + 200);
+  assert.match(voiceTurnPrompt({ text: "no", recent: [], working: false, he: false, cutOff: "Delete the folder" }), /saying "Delete the folder"[\s\S]*The user said: no/);
+  assert.doesNotMatch(voiceTurnPrompt({ text: "no", recent: [], working: false, he: false }), /interrupted/);
 });
