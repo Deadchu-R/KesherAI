@@ -13,7 +13,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { constants as osConstants, cpus, platform, setPriority, totalmem } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import type { KesherConfig } from "../config.js";
 import { CpuPool, CPU_ROLES, idleWithFloor, WATCHDOG_MIN_IDLE, type CpuRole, type PoolEngine, type PoolSettings, type RoleSpec } from "../cpu-pool.js";
@@ -21,12 +21,15 @@ import { pinRange } from "../cpu-safety.js";
 import { readChatStream } from "../cpu-stream.js";
 import type { GameWatch } from "../game-watch.js";
 import { LlamaEngine, freePort } from "../llamacpp.js";
-import { classifyProcs, listLlamaServers, pidAlive, reapOrphans, stopProcessTree, type ProcView } from "../llama-procs.js";
+import { classifyProcs, listLlamaServers, ownProgram, pidAlive, reapOrphans, stopProcessTree, type ProcView } from "../llama-procs.js";
 
 /** The first llama.cpp build taken to have router mode (`--models-preset`); an older one gets one server per role. */
 export const ROUTER_BUILD = 7400;
 /** The model id prefix the translator uses for its CPU model (never a registry provider: calls go through the pool). */
 export const CPU_PROVIDER = "llamacpp-cpu";
+
+/** How long the card's process list is reused (each reading starts PowerShell on Windows; the cards poll every 5 s). */
+export const PROCS_CACHE_MS = 15_000;
 
 /** Context per role (tokens): short checks and translations; embeddings read whole passages in one batch. */
 const CTX: Record<CpuRole, number> = { gate: 8192, chat: 8192, watchdog: 4096, translator: 4096, embeddings: 8192 };
@@ -397,7 +400,7 @@ export interface CpuModels {
   /**
    * Every llama-server on this computer with its real memory and owner (llama-procs.ts), biggest first.
    *
-   * @param fresh - Read the processes now (the card's view); else the last reading, when it is under 10 s old.
+   * @param fresh - Read the processes now (the card's view); else the last reading, when it is younger than {@link PROCS_CACHE_MS}.
    */
   procs(fresh?: boolean): Promise<ProcView[]>;
   /**
@@ -511,17 +514,26 @@ export async function buildCpuModels(p: {
     const why = e.why ? `${e.why.kind}${e.why.helper ? `: ${e.why.helper}` : ""}${e.why.chats?.length ? ` (${e.why.chats.length} chat${e.why.chats.length > 1 ? "s" : ""})` : ""}` : undefined;
     return { ...v, who: e.label, since: e.why?.at ?? e.at, ...(why ? { why } : {}) };
   };
-  const sample = async (): Promise<ProcView[]> => {
+  // One reading at a time: the Processor card, the CPU models card and the lifecycle card poll together, and each reading
+  // starts PowerShell on Windows (scan 07.12), so callers that arrive meanwhile share the reading in progress.
+  let reading: Promise<ProcView[]> | undefined;
+  const sample = (): Promise<ProcView[]> => (reading ??= readProcs().finally(() => (reading = undefined)));
+  const readProcs = async (): Promise<ProcView[]> => {
     const raw = await listLlamaServers();
-    const views = classifyProcs(raw, { selfPid: process.pid, poolPids: backend.pids(), alive: pidAlive, roleOfModel }).map(named);
-    last = { at: Date.now(), views };
+    const bin = p.binary();
+    // Only KesherAI's own llama-server (in its engines folder) is ever stopped by itself as an orphan.
+    const ours = ownProgram([p.enginesDir, bin ? dirname(bin) : undefined]);
+    const views = classifyProcs(raw, { selfPid: process.pid, poolPids: backend.pids(), alive: pidAlive, roleOfModel, ours }).map(named);
     rss.clear();
     for (const v of views) if (v.owner === "pool" && v.role && v.role !== "router" && (CPU_ROLES as readonly string[]).includes(v.role)) rss.set(v.role as CpuRole, (rss.get(v.role as CpuRole) ?? 0) + v.rssMb);
     const reaped = await reapOrphans(views);
     if (reaped.length) p.log(`stopped ${reaped.length} llama-server(s) left by an earlier run: ${reaped.map((v) => `${v.model ?? "?"} (${v.rssMb} MB)`).join(", ")}`);
     const cut = await ref.pool?.enforceBudget().catch(() => []);
     if (cut?.length) p.log(`unloaded ${cut.join(", ")} to keep to the memory budget`);
-    return reaped.length ? views.filter((v) => v.owner !== "orphan") : views;
+    // The cached reading leaves out what was just stopped, so the card does not show it for the next seconds.
+    const kept = reaped.length ? views.filter((v) => v.owner !== "orphan") : views;
+    last = { at: Date.now(), views: kept };
+    return kept;
   };
   const pool = (ref.pool = new CpuPool({ engine, spec, settings, get cores() { return cores(); }, log: p.log, rssMb: (role) => rss.get(role) }));
   let ticks = 0;
@@ -601,7 +613,7 @@ export async function buildCpuModels(p: {
       return mainLoaded || (await p.games.running().catch(() => [])).length > 0;
     },
     pinnable: () => plain,
-    procs: async (fresh) => (fresh || Date.now() - last.at > 10_000 ? sample() : last.views),
+    procs: async (fresh) => (fresh || Date.now() - last.at > PROCS_CACHE_MS ? sample() : last.views),
     stopProc: async (pid) => {
       const v = (await sample()).find((x) => x.pid === pid);
       if (!v || (v.owner !== "other" && v.owner !== "orphan")) return false;

@@ -9,6 +9,9 @@ test("safeEntryName keeps names inside the folder", () => {
   assert.equal(safeEntryName("a/b.txt"), "a/b.txt");
   assert.equal(safeEntryName("dir/"), "dir");
   for (const bad of ["../x", "a/../../x", "/etc/passwd", "C:/x", "a\\b", "a//b", "./a", "a\0b", ""]) assert.equal(safeEntryName(bad), undefined, bad);
+  // Windows-only traps: an alternate data stream, a name Windows trims, a control character.
+  for (const bad of ["a.js:hidden", "x/C:y", "a.js.", "dir /a", "a\x01b", "...."]) assert.equal(safeEntryName(bad), undefined, bad);
+  assert.equal(safeEntryName("a/.hidden/b.c.d"), "a/.hidden/b.c.d", "a dot inside or at the start of a name is fine");
 });
 
 test("a normal archive is read", () => {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { argOf, classifyProcs, parsePsProcs, parseWinProcs, reapOrphans, type LlamaProc } from "./llama-procs.js";
+import { argOf, classifyProcs, ownProgram, parsePsProcs, parseWinProcs, reapOrphans, type LlamaProc } from "./llama-procs.js";
 
 test("parseWinProcs reads PowerShell's JSON (one object or an array) in MB", () => {
   const one = JSON.stringify({ ProcessId: 10, ParentProcessId: 4, WorkingSetSize: 7.3 * 1024 ** 3, PrivatePageCount: 7 * 1024 ** 3, CommandLine: "llama-server.exe -m \"C:\\m\\a b.gguf\"" });
@@ -65,4 +65,35 @@ test("reapOrphans stops only the orphans", async () => {
   const reaped = await reapOrphans(views, async (pid) => void stopped.push(pid));
   assert.deepEqual(stopped, [3]);
   assert.deepEqual(reaped.map((v) => v.pid), [3]);
+});
+
+test("ownProgram: KesherAI's engines folder only, quoted or not, Windows case and slashes (made-up paths)", () => {
+  const win = ownProgram(["C:\\Kesher\\engines", undefined, ""], "win32");
+  assert.equal(win('"c:\\kesher\\engines\\b7400\\llama-server.exe" --models-preset p.ini'), true);
+  assert.equal(win("C:/Kesher/engines/llama-server.exe -m x.gguf"), true);
+  assert.equal(win("C:\\Kesher\\engines-old\\llama-server.exe"), false, "a sibling folder with the same start is not ours");
+  assert.equal(win("D:\\tools\\llama-server.exe -m C:\\Kesher\\engines\\x.gguf"), false, "only the program's own path counts");
+  assert.equal(win(undefined), false, "an unknown command line is never ours");
+  const nix = ownProgram(["/opt/Kesher Data/engines/"], "linux");
+  assert.equal(nix("/opt/Kesher Data/engines/llama-server --port 1"), true);
+  assert.equal(nix("/opt/kesher data/engines/llama-server"), false, "Linux paths are case-sensitive");
+  assert.equal(ownProgram([], "linux")("/x/llama-server"), false);
+});
+
+test("classifyProcs with `ours`: a starter-less server that is not KesherAI's is `other` and never reaped; children follow their root", async () => {
+  const ours = ownProgram(["/k/engines"], "linux");
+  const views = classifyProcs(
+    [
+      { pid: 40, ppid: 999, rssMb: 25, cmd: "/k/engines/llama-server --models-preset p.ini" }, // KesherAI's router, its starter gone
+      { pid: 41, ppid: 40, rssMb: 7300, cmd: "llama-server -m a.gguf" }, // its child
+      { pid: 60, ppid: 888, rssMb: 4000, cmd: "/home/u/llama.cpp/llama-server -m b.gguf" }, // the user's own, its window closed
+      { pid: 61, ppid: 777, rssMb: 10 }, // no command line (another user's process)
+    ],
+    { selfPid: 1, poolPids: new Map(), alive: () => false, ours },
+  );
+  const by = new Map(views.map((v) => [v.pid, v.owner]));
+  assert.deepEqual([by.get(40), by.get(41), by.get(60), by.get(61)], ["orphan", "orphan", "other", "other"]);
+  const stopped: number[] = [];
+  await reapOrphans(views, async (pid) => void stopped.push(pid));
+  assert.deepEqual(stopped.sort(), [40, 41]);
 });

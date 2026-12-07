@@ -7,7 +7,8 @@
  * - `pool`: the CPU pool's router or instance, or a child the router started for a role;
  * - `kesher`: started by this KesherAI server (the main chat model, the model beside it, the dispatcher's engine…);
  * - `orphan`: its starter is gone (a KesherAI that crashed, was restarted by the supervisor or updated). Nothing will
- *   ever stop it, so it is stopped by itself ({@link reapOrphans});
+ *   ever stop it, so it is stopped by itself ({@link reapOrphans}). Only a process whose program is KesherAI's own
+ *   llama-server ({@link ClassifyContext.ours}) counts: one the user started from a window that closed is `other`;
  * - `other`: started by another program that still runs (a self-work worker, the user's own llama.cpp). Shown with a
  *   warning and a Stop button, never stopped by itself.
  *
@@ -144,6 +145,35 @@ export interface ClassifyContext {
   alive: (pid: number) => boolean;
   /** The pool role whose model is this file name, for a router child (undefined when none). */
   roleOfModel?: (file: string) => string | undefined;
+  /**
+   * Whether a command line runs KesherAI's own llama-server (see {@link ownProgram}). When given, a process whose
+   * starter is gone is an `orphan` only when this says yes (or for a child of such a process); otherwise it is `other`,
+   * so another program's server is never stopped by itself (scan 07.12). Absent: every starter-less one is an orphan.
+   */
+  ours?: (cmd: string | undefined) => boolean;
+}
+
+/** A path in one form for comparing: forward slashes, no trailing slash, lower case on Windows and macOS. */
+function samePath(p: string, platform: NodeJS.Platform): string {
+  const t = p.replace(/\\/g, "/").replace(/\/+$/, "");
+  return platform === "linux" ? t : t.toLowerCase();
+}
+
+/**
+ * A test for {@link ClassifyContext.ours}: true when the command line's program is inside one of KesherAI's engine
+ * folders (the path the process was started with, quoted or not; a path with spaces works too).
+ *
+ * @param dirs - KesherAI's engine folders (empty or undefined ones are skipped).
+ * @param platform - The platform whose path rules apply (default: this one).
+ * @returns The test; an unknown command line (another user's process) is never KesherAI's.
+ */
+export function ownProgram(dirs: ReadonlyArray<string | undefined>, platform: NodeJS.Platform = process.platform): (cmd: string | undefined) => boolean {
+  const roots = dirs.filter((d): d is string => !!d && d.trim().length > 1).map((d) => `${samePath(d.trim(), platform)}/`);
+  return (cmd) => {
+    if (!cmd || !roots.length) return false;
+    const c = samePath(cmd.trim().replace(/^"/, ""), platform);
+    return roots.some((r) => c.startsWith(r));
+  };
 }
 
 /**
@@ -160,7 +190,8 @@ export function classifyProcs(procs: readonly LlamaProc[], c: ClassifyContext): 
     if (p.ppid === c.selfPid) return "kesher";
     const parent = byPid.get(p.ppid);
     if (parent && depth < 4) return ownerOf(parent, depth + 1);
-    return p.ppid > 0 && c.alive(p.ppid) ? "other" : "orphan";
+    if (p.ppid > 0 && c.alive(p.ppid)) return "other";
+    return !c.ours || c.ours(p.cmd) ? "orphan" : "other";
   };
   return procs
     .map((p): ProcView => {

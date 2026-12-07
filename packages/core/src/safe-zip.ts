@@ -1,8 +1,9 @@
 /**
  * Opens a ZIP that came from outside (a `.mcpb` extension, a plugin archive) without trusting it. The central directory
  * is read first and every entry is checked before anything is inflated: how many files, how big, a name that stays
- * inside the folder (no `..`, no absolute path, no drive letter, no backslash), and no symbolic links. Only then are the
- * approved files inflated, and only into memory: the caller decides what to write and where.
+ * inside the folder (no `..`, no absolute path, no drive letter or colon, no backslash, no name Windows would trim),
+ * and no symbolic links. Only then are the approved files inflated, and only into memory: the caller decides what to
+ * write and where.
  */
 import { unzipSync } from "fflate";
 
@@ -43,9 +44,13 @@ const u32 = (b: Uint8Array, o: number) => (b[o]! | (b[o + 1]! << 8) | (b[o + 2]!
  * @returns The cleaned name (with `/`), or undefined when it is not safe.
  */
 export function safeEntryName(name: string): string | undefined {
-  if (!name || name.includes("\0") || name.includes("\\") || name.startsWith("/") || /^[a-zA-Z]:/.test(name)) return undefined;
+  // A colon is a drive letter or an NTFS alternate data stream on Windows (`a.js:x` writes a hidden stream of `a.js`),
+  // and control characters are never part of a real file name (scan 07.12).
+  if (!name || [...name].some((ch) => ch < " " || ch === ":") || name.includes("\\") || name.startsWith("/")) return undefined;
   const parts = name.replace(/\/+$/, "").split("/");
   if (parts.some((p) => p === ".." || p === "" || p === ".")) return undefined;
+  // Windows drops a trailing dot or space of a name, so `a.js.` and `a.js` would be one file written twice.
+  if (parts.some((p) => /[. ]$/.test(p))) return undefined;
   return parts.join("/");
 }
 

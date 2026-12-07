@@ -5329,3 +5329,27 @@ Stopped at: done (E5 waits for the PC).
   the window is in the tray (each read wakes the core's loop); measure with the `[perf]` route lines in main.log.
 - Stale list row: the server's own utilityProcess was built; ticked.
 - Stopped at: the next open cat 0/0a items need the PC, the phone, macOS or a release (compress senders after a hub deploy).
+
+## 2026-12-07 — Security and performance scan of 0.6.592–0.6.596 (Claude helper, code only)
+Range `afb95c3..c6f5c30` (0.6.591 to 0.6.596; tags 591/594/596 were not cut). Checked: the new routes (parts-update,
+gemini-batch gem/mode, own-network, cpu-pool stop-process and keepLoaded unload), the hub's `/gb/<id>` link, the parts
+manifest signature and anti-rollback, zip extraction, secrets and personal data in the diff and commit identities,
+loops and caches, and the new pages' polling.
+- Fixed: the orphan reaper stopped any llama-server whose starter was gone, so the user's own llama.cpp started from
+  a window that then closed (or another app's after a crash) was killed every few minutes on Windows. Now only a
+  process whose program is in KesherAI's engines folder is an orphan (`ownProgram`, llama-procs.ts); others are
+  `other` (shown with a Stop button, never stopped by themselves).
+- Fixed: the Processor, CPU models and lifecycle cards poll `/api/cpu-pool` every 1.5–5 s and each reading older than
+  10 s started PowerShell (Get-CimInstance); readings could overlap. Now one reading at a time (shared) and reused for
+  15 s; the cached list no longer shows orphans just stopped.
+- Fixed (hardening): the safe zip reader also refuses a colon (NTFS alternate data stream), control characters and
+  names Windows trims (trailing dot or space). Parts zips are signed and hashed, but `.mcpb` bundles are third-party.
+- Fine as is: manifest is Ed25519 over a canonical form, any built-in key, rollback floor kept; part bytes streamed with
+  a size cap and sha256; pointer folders are fixed-pattern names; `/gb/<id>` is 128-bit, per-IP limited, served only by
+  the online PC, 24 h or until done, privacy-scanned at every read, security tasks never by link; own-network accepts
+  only a tailnet label; stop-process kills only a fresh `other`/`orphan`; no email, Windows user or personal path in
+  the diff (tests use made-up `/Users/u`); new polls pause when hidden; caches capped (500 scans, published copies).
+- Left (low): the manifest download reads the whole answer before its 256 KB check; a part zip is read whole into
+  memory to unpack (bounded by the 600/900 MB limits); the shell does not re-hash part folders at start (same trust as
+  the rest of the data folder); many IPs guessing `/gb/` ids can use up the PC's per-minute connector asks.
+- Stopped at: scan done; next scan after 0.6.601.
