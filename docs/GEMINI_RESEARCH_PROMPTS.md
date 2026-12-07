@@ -62,3 +62,17 @@ Common ending (paste at the end of every prompt):
 11. **KesherAI research: Python scripts and tools that save Claude tokens** (Roee, 29.11 23:12)
     Which "Python script that saves Claude tokens" tools people share; what each does, measured savings, risks
     (terms, quality, security), and which ideas KesherAI could use for its users and cloud models.
+
+## Queued 07.12 through the connector (Tasks › Research; the PC builds each Gemini prompt)
+
+Each asks for a "Language and weight" part, every platform, under 1,200 words and a `## Tasks` list.
+- **KesherAI#52 — travel full view to compare and book**: list + price calendar + map + filters on one screen (Google
+  Flights, Skyscanner, Kayak, Booking, Airbnb); map library and free tiles (MapLibre/Leaflet, OSM tile policy, PMTiles),
+  geocoding stays, desktop and 390 px layouts, hand-off to booking on the site. For WORK_LIST "A full view to compare and book".
+- **KesherAI#53 — flights multi-city and "anywhere" / nearby airports** (Skyscanner Everywhere, Google Flights Explore,
+  Kiwi Nomad): free sources, open nearby-airport data, ranking, UI.
+- **KesherAI#54 (Deep) — Google Drive shared folder for a local-first app**: scopes, desktop OAuth (loopback + PKCE),
+  token storage, revoke, what another app's connector can read/write, conflicts, phone use.
+- **KesherAI#55 — embedded Tailscale node in an Android app** (tsnet/libtailscale userspace), alternatives.
+- **KesherAI#56 — updates in parts for an Electron app** (re-queue of r-20261125-03, which never returned): swap only the
+  changed part while running, health check and fallback, signing.
