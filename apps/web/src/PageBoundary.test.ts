@@ -32,6 +32,16 @@ test("a panel's card is compact and has no Home link; Try again only when asked"
   assert.doesNotMatch(html, /Try again|נסה שוב/);
 });
 
+test("a page crash shows a retry card: Try again first, the raw message folded into closed Details", () => {
+  const html = render(createElement(ErrorCard, { error: new Error("Cannot read properties of undefined (reading 'trim')"), where: "#/tasks", onRetry: () => undefined }));
+  const retry = html.search(/Try again|נסה שוב/);
+  assert.ok(retry > 0 && retry < html.search(/Reload|טען מחדש/), "Try again comes before Reload");
+  assert.match(html, /<button type="button" class="primary">(Try again|נסה שוב)<\/button>/);
+  assert.match(html, /<details class="error-card-details"><summary[^>]*>(Details|פרטים)<\/summary>[^]*reading &#x27;trim&#x27;[^]*<\/details>/);
+  assert.doesNotMatch(html, /<details[^>]* open/, "the details start closed");
+  assert.ok(html.indexOf("reading &#x27;trim&#x27;") > html.indexOf("<details"), "the message is only inside Details");
+});
+
 test("a boundary with nothing wrong shows its children", () => {
   assert.match(render(createElement(PageBoundary, { page: "#/x", children: createElement("p", null, "fine") })), /<p>fine<\/p>/);
 });

@@ -20,6 +20,13 @@ test("inbox models: defaults by kind (research and code → Opus, small text →
   assert.equal(defaultFamilyFor(task({ check: "", maxFiles: 2 })), "flash", "one or two files without a check");
 });
 
+test("inbox models: a summary task (no check, no allowed paths) does not crash the row's model picker", () => {
+  // The inbox list's summary drops check and allowedPaths (inbox-light SUMMARY_DROP); the row still asks the default.
+  const summary = { title: "Fix", goal: "Fix it", maxFiles: 5 };
+  assert.equal(defaultFamilyFor(summary), "opus");
+  assert.equal(defaultFamilyFor({ ...summary, maxFiles: 1 }), "flash", "no check and one file");
+});
+
 test("inbox models: only available, never paid; fallback Opus → Sonnet → Flash", () => {
   assert.deepEqual(pickableModels(PLAN).map((m) => m.id), ["f", "s", "o", "g"]);
   assert.equal(pickableModels([]).length, 3, "the known names before the agent was asked");

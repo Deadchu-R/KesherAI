@@ -59,13 +59,15 @@ const CONVERSION = /\b(convert|conversion|port|porting|migrate)\b|המר|העב�
 /**
  * The default model family for a task with no `model:` of its own.
  *
- * @param t - The task's kind, title, goal, check, allowed paths and file limit.
+ * @param t - The task's kind, title, goal, check, allowed paths and file limit. A summary task (the inbox list,
+ *   `lite: "summary"`) has no check and no allowed paths: both count as empty.
  * @returns opus for research and code that builds, tests or converts; flash for small text work.
  */
-export function defaultFamilyFor(t: Pick<InboxTaskSpec, "title" | "goal" | "check" | "allowedPaths" | "maxFiles"> & { kind?: string | undefined }): ModelFamily {
+export function defaultFamilyFor(t: Pick<InboxTaskSpec, "title" | "goal" | "maxFiles"> & Partial<Pick<InboxTaskSpec, "check" | "allowedPaths">> & { kind?: string | undefined }): ModelFamily {
   if (t.kind === "research") return "opus";
   if (CONVERSION.test(`${t.title}\n${t.goal.slice(0, 400)}`)) return "opus";
-  const docsOnly = t.allowedPaths.length > 0 && t.allowedPaths.every((p) => DOCS_PATH.test(p));
+  const paths = t.allowedPaths ?? [];
+  const docsOnly = paths.length > 0 && paths.every((p) => DOCS_PATH.test(p));
   if (docsOnly || (!(t.check ?? "").trim() && t.maxFiles <= 2)) return "flash";
   return "opus";
 }

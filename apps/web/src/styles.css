@@ -5834,3 +5834,5 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .error-card.compact { padding: 12px 14px; border: 1px solid var(--border, #333); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
 .error-card-text { margin: 0; max-height: 8em; overflow: auto; white-space: pre-wrap; word-break: break-word; }
 .error-card-actions { flex-wrap: wrap; gap: 8px; margin: 0; }
+.error-card-details { min-width: 0; max-width: 100%; }
+.error-card-details summary { cursor: pointer; }
