@@ -1344,6 +1344,7 @@ S5 an outside scanner's rules for Electron.
 - **`video.scenes` / `POST …/files/scenes`**: the path goes through `resolveInWorkspace` and must be a video; the
   threshold is clamped to 0.05–0.9 and written with `toFixed`, so nothing else reaches FFmpeg's filter; `execFile`, no
   shell. **Fixed in this scan:** it decodes the whole video, so it is now one at a time (429), like cutting.
+- **`video.silences` / `POST …/files/silences`** (2026-12-07): the same checks as `scenes` (path through `resolveInWorkspace`, a video file only, one scan at a time); `noiseDb` and `minSec` are clamped to -60..-10 dB and 0.3..10 s before they reach the FFmpeg filter string, so nothing the page sends is put into the filter as text.
 - **PBR slots**: the slot coming back from the image editor must match `^\d+:(map|roughnessMap|normalMap)$`, so a hand-off
   cannot set any other material property. Roughness / normal are made in the page from pixels only.
 - **Noise clean-up**: in the page only (no bridge, no network); a minute of sound in about 0.3 s.

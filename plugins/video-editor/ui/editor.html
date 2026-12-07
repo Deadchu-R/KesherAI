@@ -47,6 +47,8 @@
         <div class="row"><button id="left" data-t="moveLeft">◀ Move</button><button id="right" data-t="moveRight">Move ▶</button></div>
         <!-- Premiere's Scene Edit Detection, Resolve's Scene Cut Detector: a clip for each shot -->
         <button id="scenes" data-t="scenes">🎬 Split at shot changes</button>
+        <!-- Premiere's and Descript's "remove silences" by sound level (FFmpeg's silencedetect): no transcript needed -->
+        <button id="quietCut" data-t="quietCut">🔇 Cut quiet parts (by sound level)</button>
         <hr />
         <!-- Between clips (CapCut's transitions, Apply all): seen in the player at each cut, and in the export -->
       <label class="row" id="transRow"><span data-t="between">Between clips</span> <select id="trans"><option value="" data-t="tCut">A cut</option><option value="dip" data-t="tDip">Fade to black</option><option value="dissolve" data-t="tDissolve">Dissolve</option><option value="fade" data-t="tFade">Cross-fade</option><option value="fadewhite" data-t="tWhite">Through white</option><option value="slideleft" data-t="tSlide">Slide</option><option value="wipeleft" data-t="tWipe">Wipe</option><option value="circleopen" data-t="tCircle">Circle</option><option value="zoomin" data-t="tZoom">Zoom in</option><option value="pixelize" data-t="tPixel">Pixels</option></select>

@@ -693,6 +693,15 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
           if (!res.ok) throw new Error(j.error ?? String(res.status));
           return j.times ?? [];
         }
+        // The quiet stretches of the video's sound, [start, end] in seconds (FFmpeg's silencedetect, on the computer).
+        case "video.silences": {
+          need("video");
+          if (!input) throw new Error("This page was not opened from a chat.");
+          const res = await fetch(withToken(`/api/conversations/${encodeURIComponent(input.conversationId)}/files/silences`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: input.path, noiseDb: Number(p.noiseDb) || -30, minSec: Number(p.minSec) || 1 }) });
+          const j = (await res.json()) as { ranges?: Array<[number, number]>; error?: string };
+          if (!res.ok) throw new Error(j.error ?? String(res.status));
+          return j.ranges ?? [];
+        }
         // Asks the chat the page was opened from to do something with its tools (the 3D editor's "a model from words").
         // The user sees the words and agrees first: a page cannot run the chat's tools on its own.
         case "chat.ask": {

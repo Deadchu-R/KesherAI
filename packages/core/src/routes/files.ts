@@ -10,7 +10,7 @@ import type { KesherServices } from "../services.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
 import { paintModel, pictureTo3d } from "../chat-tools-media.js";
 import { heavyRefusal, mayRunHere, readSendFile, runOnPeer, whyNotHere, type HeavyRouteDeps } from "../heavy-route.js";
-import { checkSegments, cutVideo, EXPORT_HEIGHTS, TRANSITIONS, extractSound, findScenes, SHAPES, srtOf, type MusicTrack, type TextOverlay } from "../video-cut.js";
+import { checkSegments, cutVideo, EXPORT_HEIGHTS, TRANSITIONS, extractSound, findScenes, findSilences, SHAPES, srtOf, type MusicTrack, type TextOverlay } from "../video-cut.js";
 import { pickLanguage, toWav } from "../speech-tools.js";
 import { folderOutline, zipOutline } from "../attach-outline.js";
 import { searchFolder } from "../folder-search.js";
@@ -306,6 +306,32 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
     scanning = true;
     try {
       return { times: await findScenes(await ensureFfmpeg({ dir: s.paths.engines, downloads: s.downloads }), full, Number.isFinite(th) ? th : 0.3) };
+    } catch (err) {
+      return reply.code(500).send({ error: (err as Error).message });
+    } finally {
+      scanning = false;
+    }
+  });
+
+  /**
+   * The video editor's "cut silences": the quiet stretches of a video's sound in the chat's folder (FFmpeg's
+   * silencedetect on this computer), as [start, end] in seconds. `noiseDb` -60 to -10 (default -30), `minSec` 0.3 to 10.
+   */
+  app.post<{ Params: { id: string }; Body: { path?: string; noiseDb?: number; minSec?: number } }>("/api/conversations/:id/files/silences", async (req, reply) => {
+    const root = await folderOf(req.params.id);
+    if (!root) return reply.code(404).send({ error: "Conversation not found" });
+    let full: string;
+    try {
+      full = await resolveInWorkspace(root, req.body?.path ?? "");
+    } catch (err) {
+      return reply.code(400).send({ error: (err as Error).message });
+    }
+    if (!/\.(mp4|webm|mov|m4v|mkv)$/i.test(full) || !(await stat(full).catch(() => undefined))?.isFile()) return reply.code(404).send({ error: "Video not found" });
+    const db = Number(req.body?.noiseDb), d = Number(req.body?.minSec);
+    if (scanning) return reply.code(429).send({ error: "Another video is being scanned; try again when it is done." });
+    scanning = true;
+    try {
+      return { ranges: await findSilences(await ensureFfmpeg({ dir: s.paths.engines, downloads: s.downloads }), full, Number.isFinite(db) ? db : -30, Number.isFinite(d) ? d : 1) };
     } catch (err) {
       return reply.code(500).send({ error: (err as Error).message });
     } finally {

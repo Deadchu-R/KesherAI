@@ -331,6 +331,22 @@ export interface Caption {
   text: string;
 }
 
+/** Hebrew or Arabic letters: a caption line that holds them is read right to left. */
+const RTL = /[\u0590-\u05FF\u0600-\u06FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+const RLM = "\u200F";
+
+/**
+ * A right-to-left caption line made safe for players: each line of it that holds Hebrew or Arabic is wrapped in
+ * right-to-left marks (U+200F), so a full stop, a question mark or a number at either end stays where the speaker said
+ * it (players lay SRT lines out left to right, and "שלום." would show as ".שלום"). Other lines are left as they are.
+ *
+ * @param text - The caption's text (one or more lines).
+ * @returns The text with the marks.
+ */
+export function bidiLine(text: string): string {
+  return text.split("\n").map((l) => (RTL.test(l) ? `${RLM}${l.replace(/^\u200F+|\u200F+$/g, "")}${RLM}` : l)).join("\n");
+}
+
 /**
  * Captions as an SRT file (the one every player reads beside a video of the same name).
  *
@@ -347,7 +363,7 @@ export function srtOf(given: unknown): string | undefined {
   const lines = given.slice(0, 5000).flatMap((g) => {
     const start = Number((g as Caption)?.start), end = Number((g as Caption)?.end);
     const text = String((g as Caption)?.text ?? "").replace(/\r?\n{2,}/g, "\n").replace(/-->/g, "→").trim().slice(0, 500);
-    return Number.isFinite(start) && Number.isFinite(end) && end > start && text ? [{ start, end, text }] : [];
+    return Number.isFinite(start) && Number.isFinite(end) && end > start && text ? [{ start, end, text: bidiLine(text) }] : [];
   });
   return lines.length ? lines.map((l, i) => `${i + 1}\n${t(l.start)} --> ${t(l.end)}\n${l.text}\n`).join("\n") : undefined;
 }
@@ -411,5 +427,62 @@ export function findScenes(ffmpeg: string, input: string, threshold = 0.3): Prom
   const th = Math.min(0.9, Math.max(0.05, threshold));
   return new Promise((resolve, reject) => {
     execFile(ffmpeg, sceneArgs(input, th), { timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (err, _o, stderr) => (err ? reject(new Error(String(stderr || err.message).slice(-400))) : resolve(sceneTimes(String(stderr)))));
+  });
+}
+
+/**
+ * FFmpeg's arguments to find the quiet stretches of a video's sound (its silencedetect filter, as Premiere's and
+ * Descript's "remove silences" by sound level): every stretch under the level for at least the length is printed,
+ * nothing is written. Works without a transcript, for any sound (speech, music, game capture).
+ *
+ * @param input - The video.
+ * @param noiseDb - The level under which the sound counts as quiet, in dB (-30 is a room; lower finds less).
+ * @param minSec - The shortest quiet stretch that counts, in seconds.
+ * @returns The arguments.
+ */
+export const silenceArgs = (input: string, noiseDb: number, minSec: number): string[] => ["-hide_banner", "-nostats", ...ffInput(input), "-vn", "-af", `silencedetect=noise=${noiseDb.toFixed(0)}dB:d=${minSec.toFixed(2)}`, "-f", "null", "-"];
+
+/**
+ * The quiet stretches in silencedetect's output, as [start, end] in seconds of the video, in order. A stretch that is
+ * still open when the sound ends closes at `duration` (or is dropped when the length is not known).
+ *
+ * @param log - FFmpeg's stderr.
+ * @param duration - The video's length in seconds, when known.
+ * @returns The stretches.
+ */
+export function silenceRanges(log: string, duration?: number): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  let open: number | undefined;
+  for (const m of log.matchAll(/silence_(start|end):\s*(-?[0-9.]+)/g)) {
+    const t = Math.max(0, Number(m[2]));
+    if (!Number.isFinite(t)) continue;
+    if (m[1] === "start") open = t;
+    else if (open !== undefined) {
+      if (t > open) out.push([Math.round(open * 1000) / 1000, Math.round(t * 1000) / 1000]);
+      open = undefined;
+    }
+  }
+  if (open !== undefined && duration !== undefined && duration > open) out.push([Math.round(open * 1000) / 1000, Math.round(duration * 1000) / 1000]);
+  return out;
+}
+
+/**
+ * Finds the quiet stretches of a video's sound.
+ *
+ * @param ffmpeg - The FFmpeg program.
+ * @param input - The video.
+ * @param noiseDb - -60 to -10 dB (see silenceArgs).
+ * @param minSec - 0.3 to 10 seconds.
+ * @returns The stretches, [start, end] in seconds.
+ */
+export function findSilences(ffmpeg: string, input: string, noiseDb = -30, minSec = 1): Promise<Array<[number, number]>> {
+  const db = Math.min(-10, Math.max(-60, noiseDb)), d = Math.min(10, Math.max(0.3, minSec));
+  return new Promise((resolve, reject) => {
+    execFile(ffmpeg, silenceArgs(input, db, d), { timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (err, _o, stderr) => {
+      const log = String(stderr);
+      if (err) return reject(new Error(/matches no streams|does not contain any stream/i.test(log) ? "This video has no sound." : String(log || err.message).slice(-400)));
+      const dur = /Duration:\s*(\d+):(\d+):([0-9.]+)/.exec(log);
+      resolve(silenceRanges(log, dur ? Number(dur[1]) * 3600 + Number(dur[2]) * 60 + Number(dur[3]) : undefined));
+    });
   });
 }

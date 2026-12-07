@@ -194,7 +194,7 @@ Not covered by any report (no task possible from them): Unreal 4.27 conversion a
 
 **X-13 Sound: mixing console (EQ, sidechain) and neural stems/cleanup** — NEW. Why: c-03 Phases 3-4. Build: channel strips, 4-band EQ, compressor graph; HTDemucs 4-stem, DeepFilterNet 3, loop-point export. Size L. Who LEAD. Deps X-11.
 
-**X-14 Video: ducking controls, ffmpeg silencedetect, bidi marks in SRT/ASS** — PARTIAL (ducking exists in `video-cut.ts`; `silencedetect` absent). Why: c-04 Phase 1. Size S. Who LOCAL. Deps none. Check: Hebrew punctuation in exported captions correct.
+**X-14 Video: ducking controls, ffmpeg silencedetect, bidi marks in SRT/ASS** — DONE 2026-12-07 (ducking in `video-cut.ts`; `findSilences` + `POST …/files/silences` + the video editor's "Cut quiet parts"; `bidiLine` wraps Hebrew SRT lines in RLM marks; no ASS export exists). Why: c-04 Phase 1. Size S. Who LOCAL. Deps none. Check: Hebrew punctuation in exported captions correct.
 
 **X-15 Video: 3D LUT pipeline and real-time GLSL transitions** — PARTIAL (transitions exist but are rendered at export; player shows them). Why: c-04 Phase 1-2. Build: `.cube` parser and WebGL2 tetrahedral LUT; live shader transitions. Size M. Who AGY. Deps none.
 

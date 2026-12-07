@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkSegments, cutArgs, probeText, sceneArgs, sceneTimes, soundArgs, srtOf } from "./video-cut.js";
+import { bidiLine, checkSegments, cutArgs, probeText, sceneArgs, sceneTimes, silenceArgs, silenceRanges, soundArgs, srtOf } from "./video-cut.js";
 
 test("the stretches to keep are checked and rounded", () => {
   assert.deepEqual(checkSegments([{ from: 0, to: 2.00049 }, { from: 5, to: 9 }]), [{ from: 0, to: 2 }, { from: 5, to: 9 }]);
@@ -22,7 +22,7 @@ test("FFmpeg keeps the stretches in order and joins them, with or without sound"
 });
 
 test("captions become an SRT file; bad lines are left out", () => {
-  assert.equal(srtOf([{ start: 0.5, end: 2, text: "שלום" }, { start: 3, end: 2, text: "x" }, { start: 61.25, end: 3725.5, text: "a --> b" }]), "1\n00:00:00,500 --> 00:00:02,000\nשלום\n\n2\n00:01:01,250 --> 01:02:05,500\na → b\n");
+  assert.equal(srtOf([{ start: 0.5, end: 2, text: "שלום" }, { start: 3, end: 2, text: "x" }, { start: 61.25, end: 3725.5, text: "a --> b" }]), "1\n00:00:00,500 --> 00:00:02,000\n\u200Fשלום\u200F\n\n2\n00:01:01,250 --> 01:02:05,500\na → b\n");
   assert.equal(srtOf([]), undefined);
   assert.equal(srtOf("x"), undefined);
 });
@@ -172,4 +172,22 @@ test("each cut can have its own way in: a plain cut, another transition, or the 
   const b = cutArgs("in.mp4", "out.mp4", segs.slice(0, 4), true, undefined, undefined, undefined, undefined, { clips: [], frame });
   const h = b[b.indexOf("-filter_complex") + 1]!;
   assert.equal((h.match(/xfade/g) ?? []).length, 1);
+});
+
+test("Hebrew caption lines are wrapped in right-to-left marks; others are left as they are", () => {
+  assert.equal(bidiLine("שלום, מה נשמע?"), "\u200Fשלום, מה נשמע?\u200F");
+  assert.equal(bidiLine("\u200F\u200Fכן.\u200F"), "\u200Fכן.\u200F");
+  assert.equal(bidiLine("Hello.\nזה 3D."), "Hello.\n\u200Fזה 3D.\u200F");
+  assert.equal(bidiLine("Hello, 42!"), "Hello, 42!");
+});
+
+test("silencedetect: the quiet stretches of the sound, an open one closed at the end", () => {
+  const a = silenceArgs("in.mp4", -30, 1);
+  assert.ok(a.includes("silencedetect=noise=-30dB:d=1.00"));
+  assert.ok(a.includes("-vn") && a.at(-1) === "-");
+  const log = "[silencedetect @ 0x1] silence_start: 0\n[silencedetect @ 0x1] silence_end: 1.52 | silence_duration: 1.52\n" +
+    "[silencedetect @ 0x1] silence_start: 4.2\n[silencedetect @ 0x1] silence_end: 4.2 | silence_duration: 0\n[silencedetect @ 0x1] silence_start: 9.75\n";
+  assert.deepEqual(silenceRanges(log, 12), [[0, 1.52], [9.75, 12]]);
+  assert.deepEqual(silenceRanges(log), [[0, 1.52]]);
+  assert.deepEqual(silenceRanges("silence_end: 3"), []);
 });
