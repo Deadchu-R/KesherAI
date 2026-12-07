@@ -202,7 +202,7 @@
      "click": ".dcv-cats button:has-text(\"צ'אט\")"
     },
     {
-     "wait": ".dcv-overlay .dcv-bar"
+     "wait": "[data-testid=dcv-bar-d-20261207-a1]"
     },
     {
      "waitMs": 600
@@ -251,7 +251,7 @@
      "click": ".dcv-cats button:has-text(\"צ'אט\")"
     },
     {
-     "wait": ".dcv-overlay .dcv-bar"
+     "wait": "[data-testid=dcv-bar-d-20261207-a1]"
     },
     {
      "waitMs": 600
@@ -280,8 +280,8 @@
   },
   {
    "id": "DesignCanvasZoom",
-   "title": "קנבס אישורים בזום 64% (100% ואז − פעמיים): תוויות קריאות, סרגל הפעולות נשאר 44 פיקסלים, סרגל הזום הצף למטה",
-   "titleEn": "Approvals canvas at zoom 64% (100% then − twice): readable labels, the action bar stays 44 px, the floating zoom toolbar below",
+   "title": "קנבס אישורים בזום 50% מתפריט הזום (25/50/100/200 והתאם הכול): תוויות קריאות, סרגל הפעולות נשאר 44 פיקסלים",
+   "titleEn": "Approvals canvas at 50% from the zoom menu (25/50/100/200 and Fit all): readable labels, the action bar stays 44 px",
    "route": "#/design",
    "viewports": [
     "desktop"
@@ -301,22 +301,51 @@
      "waitMs": 400
     },
     {
-     "click": ".dcv-tools button:has-text(\"100%\")"
+     "click": "[data-testid=dcv-zoom-pct]"
     },
     {
-     "waitMs": 300
+     "wait": ".dcv-presets"
     },
     {
-     "click": ".dcv-tools button[title=\"−\"]"
-    },
-    {
-     "waitMs": 300
-    },
-    {
-     "click": ".dcv-tools button[title=\"−\"]"
+     "click": ".dcv-presets button:has-text(\"50%\")"
     },
     {
      "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasZoomMenu",
+   "title": "קנבס אישורים: תפריט הזום פתוח מעל האחוז — 25%, 50%, 100%, 200% והתאם הכול",
+   "titleEn": "Approvals canvas: the zoom menu open over the percent — 25%, 50%, 100%, 200% and Fit all",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "click": "[data-testid=dcv-zoom-pct]"
+    },
+    {
+     "wait": ".dcv-presets"
+    },
+    {
+     "waitMs": 300
     }
    ]
   },
@@ -391,13 +420,13 @@
      "click": ".dcv-cats button:has-text(\"צ'אט\")"
     },
     {
-     "wait": ".dcv-overlay .dcv-bar"
+     "wait": "[data-testid=dcv-bar-d-20261207-a1]"
     },
     {
      "waitMs": 400
     },
     {
-     "click": ".dcv-overlay .dcv-bar button.primary"
+     "click": "[data-testid=dcv-approve-d-20261207-a1]"
     },
     {
      "wait": ".dcv-undo"
@@ -426,7 +455,7 @@
      "waitMs": 300
     },
     {
-     "click": ".dcv-selbar button.primary"
+     "click": ".dcv-selbar [data-testid=dcv-approve-d-20261207-a1]"
     },
     {
      "wait": ".dcv-selbar .dcv-bar-text"
@@ -438,8 +467,8 @@
   },
   {
    "id": "DesignCanvasEmpty",
-   "title": "קנבס אישורים ריק: אין עיצובים שממתינים להחלטה או לפרסום",
-   "titleEn": "Empty approvals canvas: no designs waiting for a decision or to publish",
+   "title": "קנבס אישורים ריק: אין מה לאשר, והבא בתור — העתקת הנחיה ל-Gemini (1, 3 או 5 משימות) ולשונית העיצובים",
+   "titleEn": "Empty approvals canvas: nothing to approve, and what is next — copy a Gemini prompt (1, 3 or 5 tasks) and the Designs tab",
    "route": "#/design",
    "viewports": [
     "desktop",
@@ -460,7 +489,73 @@
    ],
    "steps": [
     {
-     "wait": ".dcv-empty"
+     "wait": "[data-testid=dcv-empty]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasEmptyEn",
+   "title": "קנבס אישורים ריק באנגלית: אין מה לאשר, והבא בתור — הנחיה ל-Gemini",
+   "titleEn": "Empty approvals canvas in English: nothing to approve, and what is next — a Gemini prompt",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals*",
+     "json": {
+      "items": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "[data-testid=dcv-empty]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasError",
+   "title": "קנבס אישורים: קריאת הרשימה מהמחשב נכשלה — מה נכשל וכפתור \"נסה שוב\" (לא המסך הריק)",
+   "titleEn": "Approvals canvas: reading the list from the PC failed — what failed and Try again (not the empty screen)",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals*",
+     "status": 503,
+     "json": {
+      "error": "המחשב לא ענה בזמן"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "[data-testid=dcv-error]"
+    },
+    {
+     "wait": "[data-testid=dcv-retry]"
     },
     {
      "waitMs": 400
@@ -469,8 +564,8 @@
   },
   {
    "id": "DesignCanvasChatCard",
-   "title": "קנבס האישורים בצ'אט: הכרטיס אחרי design_canvas_status, אותו קנבס בגובה קצר, הכפתורים פועלים ישר ו\"פתח בעמוד\"",
-   "titleEn": "The approvals canvas in a chat: the card after design_canvas_status, the same canvas, short, buttons act directly, and Open as page",
+   "title": "קנבס האישורים בצ'אט: הכרטיס אחרי design_canvas_status, אותו קנבס בגובה קצר, הכפתורים פועלים ישר ו\"פתח בחלון הצד\"",
+   "titleEn": "The approvals canvas in a chat: the card after design_canvas_status, the same canvas, short, buttons act directly, and Open in the panel",
    "route": "#/c/c207",
    "viewports": [
     "desktop",
@@ -569,10 +664,128 @@
      "wait": ".dcv-inline .dcv-tools"
     },
     {
+     "wait": "[data-testid=dcv-open-panel]"
+    },
+    {
      "click": ".dcv-cats button:has-text(\"צ'אט\")"
     },
     {
      "scroll": ".dcv-inline"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasChatPanel",
+   "title": "קנבס האישורים בצ'אט: אחרי \"פתח בחלון הצד\" — הקנבס המלא בחלון הצד, בטלפון על המסך כולו",
+   "titleEn": "The approvals canvas in a chat: after Open in the panel — the full canvas in the side panel, full screen on the phone",
+   "route": "#/c/c209",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c209",
+     "json": {
+      "id": "c209",
+      "projectId": null,
+      "title": "עיצובים שמחכים לי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c209",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "user",
+        "text": "תפתח לי את העיצובים שמחכים"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "dc1",
+        "name": "design_canvas_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "dc1",
+        "name": "design_canvas_status",
+        "ok": true,
+        "output": "4 designs wait for a decision (Chat 3, Settings 1); 1 approved waits to publish.",
+        "surface": {
+         "kind": "design-canvas",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "פתחתי את קנבס העיצובים. אפשר לפתוח אותו בחלון הצד ולאשר שם."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c209/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": "[data-testid=dcv-open-panel]"
+    },
+    {
+     "click": "[data-testid=dcv-open-panel]"
+    },
+    {
+     "wait": ".fl-sf .dcv-page .dcv-tools"
+    },
+    {
+     "click": ".fl-sf .dcv-cats button:has-text(\"צ'אט\")"
     },
     {
      "waitMs": 600
@@ -679,6 +892,9 @@
    "steps": [
     {
      "wait": ".dcv-inline .dcv-tools"
+    },
+    {
+     "wait": "[data-testid=dcv-open-panel]"
     },
     {
      "click": ".dcv-cats button:has-text(\"צ'אט\")"
