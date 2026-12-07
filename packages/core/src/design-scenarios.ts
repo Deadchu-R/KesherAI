@@ -43,6 +43,11 @@ const mockSchema = z.object({
   contentType: z.string().max(100).optional(),
   /** Holds the answer this long (ms) before it is sent, for a board of a loading state (shot while it waits). */
   delayMs: z.number().int().min(0).max(60_000).optional(),
+  /**
+   * No answer at all: the request fails as a lost network would ("Failed to fetch"), for a board of the page with no
+   * connection to the server (the "reconnecting" strip). Wins over every answer field.
+   */
+  abort: z.boolean().optional(),
 });
 const stepSchema = z.union([
   // force: no "is something covering it" check, for a button whose menu opens over it (the phone's sheets).

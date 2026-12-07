@@ -130,6 +130,7 @@ interface PwRoute {
   request(): { method(): string };
   fulfill(o: Record<string, unknown>): Promise<void>;
   fallback(): Promise<void>;
+  abort(errorCode?: string): Promise<void>;
   fetch(): Promise<{ json(): Promise<unknown> }>;
 }
 interface PwBrowser {
@@ -190,6 +191,7 @@ async function addMocks(page: PwPage, mocks: DesignJob["mocks"]): Promise<void> 
   for (const m of [...mocks].reverse()) {
     await page.route(m.url, async (r) => {
       if (m.method && r.request().method() !== m.method) return r.fallback();
+      if (m.abort) return r.abort("internetdisconnected");
       const answer = { status: m.status ?? 200, ...(m.json !== undefined ? { json: m.json } : { body: m.bodyBase64 !== undefined ? Buffer.from(m.bodyBase64, "base64") : m.body ?? "", contentType: m.contentType ?? "text/plain" }) };
       if (!m.delayMs) return r.fulfill(answer);
       // A loading-state board: the shot is taken while this waits, so the page is often closed before it answers.

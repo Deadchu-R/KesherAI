@@ -1,0 +1,84 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-07T10:00:00Z",
+  "boards": [
+    {
+      "id": "ServerBusyOffline",
+      "title": "פס \"אין חיבור ל-KesherAI במחשב. מתחבר מחדש לבד…\" למעלה, עם סמן המתנה; בודק כל 3 שניות ונעלם כשהמחשב עונה",
+      "titleEn": "Strip \"No connection to KesherAI on the computer. Reconnecting by itself…\" on top with a spinner; checks every 3 s, gone once it answers",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 720,
+        "phone": 844
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/**",
+          "abort": true
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".server-busy"
+        }
+      ]
+    },
+    {
+      "id": "ServerBusyOfflineEn",
+      "title": "הפס \"אין חיבור\" באנגלית (גם בטלפון, 390 פיקסלים, הטקסט נשבר בתוך הפס)",
+      "titleEn": "The \"no connection\" strip in English (also on a 390 px phone, the text wraps inside the strip)",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 720,
+        "phone": 844
+      },
+      "locale": "en",
+      "mocks": [
+        {
+          "url": "**/api/**",
+          "abort": true
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".server-busy"
+        }
+      ]
+    },
+    {
+      "id": "ServerBusyInChat",
+      "title": "הפס \"אין חיבור\" מעל הצ'אט: אותו פס בכל עמוד, גם בטלפון המחובר מרחוק",
+      "titleEn": "The \"no connection\" strip over the chat: the same strip on every page, also on the phone in remote",
+      "route": "#/c/c41",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 720,
+        "phone": 844
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/**",
+          "abort": true
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".server-busy"
+        }
+      ]
+    }
+  ]
+}

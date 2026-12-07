@@ -83,3 +83,9 @@ test("a mock may hold its answer (a loading-state board), at most a minute", () 
   assert.equal(ok[0]!.mocks[0]!.delayMs, 30_000);
   assert.throws(() => parseScenarioFile(file({ mocks: [{ url: "**/api/x", delayMs: 120_000 }] }), "e.json"), /delayMs/);
 });
+
+test("a mock may fail with no answer (a board of a lost connection), and only as true or false", () => {
+  const ok = parseScenarioFile(file({ mocks: [{ url: "**/api/health", abort: true }] }), "d.json");
+  assert.equal(ok[0]!.mocks[0]!.abort, true);
+  assert.throws(() => parseScenarioFile(file({ mocks: [{ url: "**/api/x", abort: "yes" }] }), "e.json"), /abort/);
+});

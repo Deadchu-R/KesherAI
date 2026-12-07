@@ -1,0 +1,812 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-07T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/pc-health*",
+      "json": {
+        "reading": {
+          "at": "2026-11-30T19:00:00Z",
+          "drives": [
+            {
+              "name": "C:",
+              "freeBytes": 229780750336,
+              "totalBytes": 1099511627776
+            },
+            {
+              "name": "D:",
+              "freeBytes": 103079215104,
+              "totalBytes": 2199023255552
+            },
+            {
+              "name": "E:",
+              "freeBytes": 32212254720,
+              "totalBytes": 1099511627776
+            }
+          ],
+          "kesher": [],
+          "windowsOld": false,
+          "restartPending": false,
+          "startup": [],
+          "ram": {
+            "usedBytes": 40802189312,
+            "totalBytes": 103079215104
+          },
+          "cpu": {
+            "percent": 34,
+            "temp": 71
+          },
+          "gpus": [
+            {
+              "name": "NVIDIA GeForce RTX 3090",
+              "temp": 79,
+              "memUsedBytes": 20401094656,
+              "memTotalBytes": 25769803776
+            }
+          ],
+          "uptimeHours": 14
+        },
+        "items": [
+          {
+            "level": "warn",
+            "title": "כונן E: כמעט מלא",
+            "fix": "\"אחסון ותוכנות\" מראה מה תופס מקום."
+          }
+        ],
+        "live": {
+          "model": "qwen3-14b-q4.gguf",
+          "gpuApps": [
+            {
+              "pid": 4120,
+              "name": "llama-server.exe",
+              "bytes": 9663676416,
+              "own": true
+            },
+            {
+              "pid": 5120,
+              "name": "ollama.exe",
+              "bytes": 6442450944,
+              "own": false
+            },
+            {
+              "pid": 988,
+              "name": "chrome.exe",
+              "bytes": 629145600,
+              "own": false
+            }
+          ]
+        },
+        "heavy": {
+          "running": {
+            "he": "יצירת תמונה",
+            "en": "Making an image",
+            "since": 0
+          },
+          "waiting": []
+        },
+        "running": {
+          "downloads": 1,
+          "tasks": [
+            "תיקון סטטוס ההאב"
+          ],
+          "selfWork": true
+        }
+      }
+    },
+    {
+      "url": "**/api/guard",
+      "json": {
+        "config": {
+          "enabled": true,
+          "maxCpuPercent": 85,
+          "maxCpuTemp": 90,
+          "resumeCpuTemp": 80
+        },
+        "system": {
+          "cpu": 34,
+          "cpuTemp": 71
+        },
+        "cpuStage": "ok"
+      }
+    },
+    {
+      "url": "**/api/cpu-temp",
+      "json": {
+        "supported": true,
+        "installed": true,
+        "running": true,
+        "version": "0.9.6",
+        "task": true
+      }
+    },
+    {
+      "url": "**/api/cpu-pool",
+      "json": {
+        "available": true,
+        "roles": [
+          {
+            "role": "watchdog",
+            "model": "Qwen3.5-2B-Q4_K_M",
+            "state": "loaded",
+            "threads": 4,
+            "queued": 0,
+            "ramMb": 1900
+          },
+          {
+            "role": "embeddings",
+            "model": "Qwen3-Embedding-0.6B-Q8_0",
+            "state": "loaded",
+            "threads": 2,
+            "queued": 0,
+            "ramMb": 700
+          }
+        ],
+        "threadsBudget": 14,
+        "throttle": "none",
+        "settings": {
+          "enabled": true,
+          "maxGenerating": 2,
+          "ramBudgetMb": 8192,
+          "idleWatchdog": 5,
+          "idleChat": 10,
+          "pinCcd": true,
+          "translatorDevice": "cpu"
+        },
+        "engine": "router",
+        "pinnable": true,
+        "running": 1,
+        "maxGenerating": 2,
+        "ramUsedMb": 2600,
+        "ramBudgetMb": 8192
+      }
+    },
+    {
+      "url": "**/api/faults",
+      "json": []
+    }
+  ],
+  "boards": [
+    {
+      "id": "AppMemoryClosed",
+      "title": "בריאות המחשב: הכרטיס \"הזיכרון של KesherAI\" סגור (שורה אחת, 44 פיקסלים); נקרא רק כשפותחים",
+      "titleEn": "PC Health: the \"KesherAI's memory\" card closed (one 44 px line); it reads only when opened",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health/app-memory",
+          "json": {
+            "processes": [
+              {
+                "pid": 21480,
+                "type": "Utility",
+                "name": "KesherAI server",
+                "mb": 742.6
+              },
+              {
+                "pid": 18832,
+                "type": "Window",
+                "name": "Window",
+                "mb": 512.3
+              },
+              {
+                "pid": 17604,
+                "type": "Main",
+                "name": "Main",
+                "mb": 208.9
+              },
+              {
+                "pid": 19120,
+                "type": "GPU",
+                "name": "GPU",
+                "mb": 164.2
+              },
+              {
+                "pid": 22916,
+                "type": "Window",
+                "name": "Window",
+                "mb": 131.7
+              },
+              {
+                "pid": 20044,
+                "type": "Utility",
+                "name": "Network Service",
+                "mb": 38.4
+              },
+              {
+                "pid": 20512,
+                "type": "Utility",
+                "name": "Audio and video capture service with a long utility name",
+                "mb": 21.5
+              }
+            ],
+            "totalMb": 1819.6,
+            "source": "electron"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".app-memory"
+        }
+      ]
+    },
+    {
+      "id": "AppMemoryLoading",
+      "title": "הזיכרון של KesherAI: נפתח וטוען (\"טוען…\") לפני שהמספרים מגיעים",
+      "titleEn": "KesherAI's memory: opened and loading (\"Loading…\") before the numbers arrive",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health/app-memory",
+          "json": {
+            "processes": [
+              {
+                "pid": 21480,
+                "type": "Utility",
+                "name": "KesherAI server",
+                "mb": 742.6
+              },
+              {
+                "pid": 18832,
+                "type": "Window",
+                "name": "Window",
+                "mb": 512.3
+              },
+              {
+                "pid": 17604,
+                "type": "Main",
+                "name": "Main",
+                "mb": 208.9
+              },
+              {
+                "pid": 19120,
+                "type": "GPU",
+                "name": "GPU",
+                "mb": 164.2
+              },
+              {
+                "pid": 22916,
+                "type": "Window",
+                "name": "Window",
+                "mb": 131.7
+              },
+              {
+                "pid": 20044,
+                "type": "Utility",
+                "name": "Network Service",
+                "mb": 38.4
+              },
+              {
+                "pid": 20512,
+                "type": "Utility",
+                "name": "Audio and video capture service with a long utility name",
+                "mb": 21.5
+              }
+            ],
+            "totalMb": 1819.6,
+            "source": "electron"
+          },
+          "delayMs": 20000
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".app-memory"
+        },
+        {
+          "click": ".app-memory summary"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "AppMemoryOpen",
+      "title": "הזיכרון של KesherAI: כל תהליך (שרת, חלונות, ראשי, GPU, שירותים) לפי גודל, עם pid, וסה\"כ 1.8 GB גם בכותרת",
+      "titleEn": "KesherAI's memory: every process (server, windows, main, GPU, services) biggest first with its pid, total 1.8 GB also in the title",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health/app-memory",
+          "json": {
+            "processes": [
+              {
+                "pid": 21480,
+                "type": "Utility",
+                "name": "KesherAI server",
+                "mb": 742.6
+              },
+              {
+                "pid": 18832,
+                "type": "Window",
+                "name": "Window",
+                "mb": 512.3
+              },
+              {
+                "pid": 17604,
+                "type": "Main",
+                "name": "Main",
+                "mb": 208.9
+              },
+              {
+                "pid": 19120,
+                "type": "GPU",
+                "name": "GPU",
+                "mb": 164.2
+              },
+              {
+                "pid": 22916,
+                "type": "Window",
+                "name": "Window",
+                "mb": 131.7
+              },
+              {
+                "pid": 20044,
+                "type": "Utility",
+                "name": "Network Service",
+                "mb": 38.4
+              },
+              {
+                "pid": 20512,
+                "type": "Utility",
+                "name": "Audio and video capture service with a long utility name",
+                "mb": 21.5
+              }
+            ],
+            "totalMb": 1819.6,
+            "source": "electron"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".app-memory"
+        },
+        {
+          "click": ".app-memory summary"
+        },
+        {
+          "wait": ".app-memory li"
+        }
+      ]
+    },
+    {
+      "id": "AppMemoryNodeOnly",
+      "title": "הזיכרון של KesherAI בלי אפליקציית המחשב: רק תהליך הליבה, והערה שאין פירוט לפי חלון",
+      "titleEn": "KesherAI's memory without the desktop app: only the core process, with a note that there is no per-window detail",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health/app-memory",
+          "json": {
+            "processes": [
+              {
+                "pid": 21480,
+                "type": "Utility",
+                "name": "KesherAI core (Node)",
+                "mb": 486.2
+              }
+            ],
+            "totalMb": 486.2,
+            "source": "node"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".app-memory"
+        },
+        {
+          "click": ".app-memory summary"
+        },
+        {
+          "wait": ".app-memory li"
+        }
+      ]
+    },
+    {
+      "id": "AppMemoryError",
+      "title": "הזיכרון של KesherAI: הקריאה נכשלה — \"לא הצלחנו לקרוא את הזיכרון.\" (ננסה שוב כל 10 שניות כשהכרטיס פתוח)",
+      "titleEn": "KesherAI's memory: the read failed, \"Could not read the memory.\" (tried again every 10 s while open)",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health/app-memory",
+          "status": 500,
+          "json": {
+            "error": "failed"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".app-memory"
+        },
+        {
+          "click": ".app-memory summary"
+        },
+        {
+          "wait": ".app-memory p[dir=auto]"
+        }
+      ]
+    },
+    {
+      "id": "AppMemoryOpenEn",
+      "title": "KesherAI's memory באנגלית: כל התהליכים לפי גודל וסה\"כ",
+      "titleEn": "KesherAI's memory in English: every process biggest first and the total",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "locale": "en",
+      "mocks": [
+        {
+          "url": "**/api/pc-health/app-memory",
+          "json": {
+            "processes": [
+              {
+                "pid": 21480,
+                "type": "Utility",
+                "name": "KesherAI server",
+                "mb": 742.6
+              },
+              {
+                "pid": 18832,
+                "type": "Window",
+                "name": "Window",
+                "mb": 512.3
+              },
+              {
+                "pid": 17604,
+                "type": "Main",
+                "name": "Main",
+                "mb": 208.9
+              },
+              {
+                "pid": 19120,
+                "type": "GPU",
+                "name": "GPU",
+                "mb": 164.2
+              },
+              {
+                "pid": 22916,
+                "type": "Window",
+                "name": "Window",
+                "mb": 131.7
+              },
+              {
+                "pid": 20044,
+                "type": "Utility",
+                "name": "Network Service",
+                "mb": 38.4
+              },
+              {
+                "pid": 20512,
+                "type": "Utility",
+                "name": "Audio and video capture service with a long utility name",
+                "mb": 21.5
+              }
+            ],
+            "totalMb": 1819.6,
+            "source": "electron"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".app-memory"
+        },
+        {
+          "click": ".app-memory summary"
+        },
+        {
+          "wait": ".app-memory li"
+        }
+      ]
+    },
+    {
+      "id": "AppMemoryErrorEn",
+      "title": "KesherAI's memory באנגלית: הקריאה נכשלה",
+      "titleEn": "KesherAI's memory in English: the read failed",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "locale": "en",
+      "mocks": [
+        {
+          "url": "**/api/pc-health/app-memory",
+          "status": 500,
+          "json": {
+            "error": "failed"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".app-memory"
+        },
+        {
+          "click": ".app-memory summary"
+        },
+        {
+          "wait": ".app-memory p[dir=auto]"
+        }
+      ]
+    },
+    {
+      "id": "ChatAppMemory",
+      "title": "צ'אט: בריאות המחשב בחלונית הצד (מסך מלא בטלפון) עם \"הזיכרון של KesherAI\" פתוח",
+      "titleEn": "Chat: PC Health in the side panel (full screen on the phone) with \"KesherAI's memory\" open",
+      "route": "#/c/c41",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/conversations/c41",
+          "method": "GET",
+          "json": {
+            "id": "c41",
+            "projectId": null,
+            "title": "מה המצב של המחשב?",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "10m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 4,
+            "session": {
+              "id": "c41",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "user",
+                "text": "מה המצב של המחשב?"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_call",
+                "callId": "c41k0",
+                "name": "open_in_chat",
+                "input": {
+                  "item": "#/health"
+                }
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_result",
+                "callId": "c41k0",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened in the chat: #/health\nThe user sees it in the side panel."
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "הנה בריאות המחשב. כונן E: כמעט מלא, והכרטיס חם קצת (79°C)."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c41/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        },
+        {
+          "url": "**/api/parts",
+          "json": {
+            "simple": false,
+            "parts": []
+          }
+        },
+        {
+          "url": "**/api/plugins/ui",
+          "json": {
+            "pages": [],
+            "panels": [],
+            "surfaces": [],
+            "styles": [],
+            "composerActions": []
+          }
+        },
+        {
+          "url": "**/api/pc-health/app-memory",
+          "json": {
+            "processes": [
+              {
+                "pid": 21480,
+                "type": "Utility",
+                "name": "KesherAI server",
+                "mb": 742.6
+              },
+              {
+                "pid": 18832,
+                "type": "Window",
+                "name": "Window",
+                "mb": 512.3
+              },
+              {
+                "pid": 17604,
+                "type": "Main",
+                "name": "Main",
+                "mb": 208.9
+              },
+              {
+                "pid": 19120,
+                "type": "GPU",
+                "name": "GPU",
+                "mb": 164.2
+              },
+              {
+                "pid": 22916,
+                "type": "Window",
+                "name": "Window",
+                "mb": 131.7
+              },
+              {
+                "pid": 20044,
+                "type": "Utility",
+                "name": "Network Service",
+                "mb": 38.4
+              },
+              {
+                "pid": 20512,
+                "type": "Utility",
+                "name": "Audio and video capture service with a long utility name",
+                "mb": 21.5
+              }
+            ],
+            "totalMb": 1819.6,
+            "source": "electron"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "click": ".health-chat-card"
+        },
+        {
+          "top": ".app-memory"
+        },
+        {
+          "click": ".app-memory summary"
+        },
+        {
+          "wait": ".app-memory li"
+        }
+      ]
+    }
+  ]
+}

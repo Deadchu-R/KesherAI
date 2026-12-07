@@ -33,7 +33,7 @@ export function ServerBusy() {
     : L("אין חיבור ל-KesherAI במחשב. מתחבר מחדש לבד…", "No connection to KesherAI on the computer. Reconnecting by itself…");
   return (
     <div
-      className="card row small"
+      className="card row small server-busy"
       role="status"
       aria-live="polite"
       style={{ position: "fixed", top: "max(8px, env(safe-area-inset-top))", left: "50%", transform: "translateX(-50%)", zIndex: 30, maxWidth: "calc(100vw - 24px)", gap: 8, padding: "6px 12px", overflowWrap: "anywhere", boxShadow: "0 2px 10px rgba(0,0,0,0.35)" }}
