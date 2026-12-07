@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gameFoldersForBusy, isSteamTool, ProgramsCache, PROGRAMS_FRESH_MS, PROGRAMS_VIEW_MS } from "./inbox-busy.js";
+import { busyPrograms, gameFoldersForBusy, isSteamTool, ProgramsCache, PROGRAMS_FRESH_MS, PROGRAMS_VIEW_MS } from "./inbox-busy.js";
 import { steamGame } from "./pc-games.js";
 
 test("plain Store apps are not games for the busy check", () => {
@@ -52,4 +52,15 @@ test("ProgramsCache: a page view reuses a list up to 2 minutes old, a decision r
   // A failed read gives an empty list and is tried again next time.
   const failing = new ProgramsCache(async () => { throw new Error("no powershell"); }, () => t);
   assert.deepEqual(await failing.get(PROGRAMS_FRESH_MS), []);
+});
+
+test("a program from a game library folder counts even when the stores' list misses it; store helpers do not", () => {
+  const programs = [
+    { name: "GTA5", path: "D:\\Games\\Rockstar Games\\Grand Theft Auto V\\GTA5.exe" },
+    { name: "Launcher", path: "C:\\Program Files\\Rockstar Games\\Launcher\\Launcher.exe" },
+    { name: "SocialClubHelper", path: "C:\\Program Files\\Rockstar Games\\Social Club\\SocialClubHelper.exe" },
+    { name: "NewGame", path: "E:\\SteamLibrary\\steamapps\\common\\New Game\\NewGame.exe" },
+    { name: "notepad", path: "C:\\Windows\\notepad.exe" },
+  ];
+  assert.deepEqual(busyPrograms(programs, []).games.sort(), ["GTA5", "NewGame"]);
 });

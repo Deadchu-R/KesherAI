@@ -4,6 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { heavyGate } from "./heavy-gate.js";
 import { ttlCached } from "./ttl-cache.js";
 import { cpuTempLimits, type CpuTempLimits } from "./cpu-temp-limits.js";
+import { GameBlockedError } from "./game-signal.js";
 
 /**
  * Keeps the graphics card safe and the computer pleasant to use while local
@@ -379,6 +380,13 @@ export class GpuGuard {
   private playHold = false;
   /** New local work waits because the full game mode is on (heavy-app.ts). */
   private gameHold = false;
+  /** The programs behind {@link gameHold}, for the refusal's message. */
+  private gameApps: string[] = [];
+  /**
+   * Providers that go on while a game runs (the small chat model on the processor, which the full game mode keeps
+   * for chat); every other local provider is refused then. Set by the server.
+   */
+  gameExempt?: (providerId: string) => boolean;
   /** Set by PlayStandby: its state for {@link status}. */
   playStatus?: () => StandbyStatus | undefined;
   /** Called when the last local work ends, so PlayStandby can unload right after a running turn. */
@@ -588,13 +596,16 @@ export class GpuGuard {
   }
 
   /**
-   * Holds (or lets go of) all new local work while a game runs with the full game mode (heavy-app.ts); like
-   * {@link holdForPlay}, the pause button and its note stay as they were.
+   * Stops (or lets go of) all new local work while a game runs with the full game mode (heavy-app.ts): a local model
+   * start is refused at once with a short message (game-signal.ts), work already waiting is refused too, cloud
+   * providers are not touched. Like {@link holdForPlay}, the pause button and its note stay as they were.
    *
-   * @param on - True while the game mode holds local work.
+   * @param on - True while the game mode stops local work.
+   * @param apps - The programs that hold the card, for the message.
    */
-  holdForGame(on: boolean): void {
+  holdForGame(on: boolean, apps: string[] = []): void {
     this.gameHold = on;
+    this.gameApps = on ? apps : [];
     if (!on) this.release();
   }
 
@@ -650,6 +661,11 @@ export class GpuGuard {
     }
   }
 
+  /** @returns Whether an engine is loaded and not busy now (the game mode frees it again; heavy-app.ts). */
+  anyLoaded(): boolean {
+    return this.items.some((item) => item.loaded() && !item.busy?.());
+  }
+
   /** Unloads every loaded engine now (while nothing runs), to free the cards' memory. */
   async freeNow(): Promise<void> {
     for (const item of this.items) {
@@ -663,8 +679,14 @@ export class GpuGuard {
     for (const w of [...this.wakers]) w();
   }
 
-  private get holding(): boolean {
-    return this.paused || this.playHold || this.gameHold || this.cooling || !!this.sysHold;
+  /** Whether a game refuses this provider's work now (see {@link holdForGame}). */
+  private gameRefuses(providerId: string): boolean {
+    return this.gameHold && !this.gameExempt?.(providerId);
+  }
+
+  /** Whether this provider's new work waits now (a game's hold counts only for the providers it refuses). */
+  private holdingFor(providerId: string): boolean {
+    return this.paused || this.playHold || this.gameRefuses(providerId) || this.cooling || !!this.sysHold;
   }
 
   /**
@@ -706,8 +728,10 @@ export class GpuGuard {
     }
     this.waiting++;
     try {
-      while (this.config().enabled && this.holding) {
+      while (this.config().enabled && this.holdingFor(providerId)) {
         if (signal?.aborted) throw new Error("Cancelled while waiting for the graphics card.");
+        // A game runs: refused with a clear message instead of a silent wait (cloud models are not gated here).
+        if (this.gameRefuses(providerId)) throw new GameBlockedError(this.gameApps);
         await new Promise<void>((resolve) => {
           const done = () => {
             this.wakers.delete(done);

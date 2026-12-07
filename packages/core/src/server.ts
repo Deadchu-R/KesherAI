@@ -902,8 +902,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     binary: () => engine.status().binaryPath,
     routerFile,
     cpu: () => services.cpuModels,
+    // A game runs: no check loads the small model (game-signal.ts).
+    paused: () => services.gameSignal?.blocksLocal() ?? false,
     log: (line) => console.info(`[task-inbox] ${line}`),
   });
+  services.watchdogModel = watchdog;
   // Agent worktrees (GBs of packages each) go next to the models folder when that is on another drive than Windows.
   setWorktreesRoot(resolveWorktreesDir(config.worktreesDir, paths.models));
   // The dispatcher's small model (D3): its own CPU-only engine for the GGUF the setting names; loaded on first use.
@@ -931,6 +934,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // A task a Gemini chat agent may take changed (leased, taken in, refused): the outbox goes out again.
     chatCodeChanged: () => void services.hub?.pushResearchOutbox().catch(() => undefined),
     lightPaused: () => services.lightProfile?.pausesInbox() ?? [],
+    // The shared game signal (fullscreen and graphics-card detection too), for "not while a game runs".
+    gameApps: () => services.gameSignal?.apps() ?? [],
     localChat: () => {
       const st = engine.status();
       return st.running && st.modelPath && !st.job ? `llamacpp/${basename(st.modelPath).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}` : undefined;

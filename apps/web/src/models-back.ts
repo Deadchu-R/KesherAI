@@ -31,3 +31,23 @@ export function modelsBackLine(back: ModelsBack, he: boolean): string {
 export function showModelsBack(back: ModelsBack | undefined, closedAt: number | undefined): back is ModelsBack {
   return !!back && back.at !== closedAt;
 }
+
+/** The shared "a game is running" signal from /api/light-profile (core game-signal.ts), while it is on. */
+export interface GameNow {
+  active: boolean;
+  apps: string[];
+  since?: number;
+  blocksLocal: boolean;
+  message: { he: string; en: string };
+}
+
+/**
+ * The chat's line while a game runs: the server's own short message (the same one a refused local start shows).
+ *
+ * @param game - The status field.
+ * @param he - Hebrew (else English).
+ * @returns One short line.
+ */
+export function gameNowLine(game: GameNow, he: boolean): string {
+  return he ? game.message.he : game.message.en;
+}

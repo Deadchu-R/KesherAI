@@ -16,6 +16,8 @@ import type { CpuRole } from "../cpu-pool.js";
 import { GameWatch } from "../game-watch.js";
 import { GpuReader } from "../gpu-watch.js";
 import { LightProfile, readFullscreen } from "../heavy-app.js";
+import { GameSignal } from "../game-signal.js";
+import { CPU_PROVIDER } from "./build-cpu-pool.js";
 import { PlayStandby } from "../play-standby.js";
 import { unityInPlay } from "../unity-play.js";
 import { closeLeftOverEngines, parseGpuApps, processParent } from "../pc-fix.js";
@@ -37,15 +39,27 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
   // The graphics rule's reader: nvidia-smi (pmon), at most every 10 s, only while the light profile is on.
   const priority = new PriorityHold(() => guard.ownPids());
   const gpuReader = new GpuReader({ names: () => games.programPids(), ownPids: () => guard.ownPids() });
+  // "A game is running" (game-signal.ts): the light profile writes it, the guard, the watchdog and the inbox read it.
+  const signal = (services.gameSignal = new GameSignal());
+  // While a game runs every local provider is refused except the small chat model on the processor (chat on CPU).
+  guard.gameExempt = (id) => id === CPU_PROVIDER;
   const light = (services.lightProfile = new LightProfile({
     settings: () => config.lightProfile,
+    signal,
     actions: {
-      unloadGpu: () => guard.unloadLoaded(),
+      // Everything on the card goes, the run watchdog's loaned model too (Roee 07.12: it stayed resident during GTA).
+      unloadGpu: async () => {
+        await services.watchdogModel?.stop().catch(() => undefined);
+        return guard.unloadLoaded();
+      },
+      gpuLoaded: () => guard.anyLoaded(),
+      // The local run in progress is paused and put back (routes/self-work.ts), and goes on after the game.
+      stopRuns: (on, apps) => services.pauseRunsForGame?.(on, apps) ?? Promise.resolve([]),
       // After the game only the main chat model comes back by itself; the others load when something asks.
       reloadGpu: (names) => guard.reloadNamed(names.filter((n) => n === "chat model")),
       // The full game mode: the CPU models off and no job on them; all new local work waits (media jobs, local tasks).
       stopCpu: async (on, keep) => (await services.cpuModels?.pool.setStopped(on, (keep ?? []) as CpuRole[])) ?? [],
-      holdLocal: (on) => guard.holdForGame(on),
+      holdLocal: (on) => guard.holdForGame(on, signal.apps()),
       // ComfyUI and any model server still running yield the cores to the game; their own priority comes back after.
       lowPriority: (on) => void (on ? priority.lower() : priority.restore()),
     },

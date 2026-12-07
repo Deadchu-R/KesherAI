@@ -8,7 +8,7 @@ import { pickCodeModel } from "../code-model.js";
 import { ensureLmStudioContext } from "../lmstudio-context.js";
 import { detectHardwareCached, freeSpace } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
-import type { SelfWorkState } from "../self-work.js";
+import { GAME_PAUSE_NOTE, type SelfWorkState } from "../self-work.js";
 import type { BoardChange } from "../task-board.js";
 import { getWorktreesRoot } from "../session-worktrees.js";
 import { SelfWorkWatchdog } from "../self-work-watchdog.js";
@@ -127,22 +127,25 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
   });
 
   // Resume the last run where it ended (also from the phone: same project, branch and check).
-  app.post<{ Body: { hours?: number } }>("/api/self-work/resume", async (req, reply) => {
-    if (host) return toWorker("/api/self-work/resume", "POST", { hours: req.body?.hours }, true).catch((e: Error & { code?: number }) => reply.code(e.code ?? 502).send({ error: e.message }));
+  app.post<{ Body: { hours?: number; game?: boolean } }>("/api/self-work/resume", async (req, reply) => {
+    if (host) return toWorker("/api/self-work/resume", "POST", { hours: req.body?.hours, ...(req.body?.game === true ? { game: true } : {}) }, true).catch((e: Error & { code?: number }) => reply.code(e.code ?? 502).send({ error: e.message }));
     if (!s.selfWork) return reply.code(503).send({ error: "Self-work is not available." });
     try {
-      return { run: await s.selfWork.resume(Number(req.body?.hours) || 2) };
+      return { run: await s.selfWork.resume(Number(req.body?.hours) || 2, req.body?.game === true ? "The game closed: go on where you stopped" : undefined) };
     } catch (e) {
       return reply.code((e as { code?: number }).code ?? 400).send({ error: (e as Error).message });
     }
   });
 
-  app.post("/api/self-work/stop", async (_req, reply) => {
-    if (host) return toWorker("/api/self-work/stop", "POST", {}).catch((e: Error) => reply.code(502).send({ error: e.message }));
+  // `game`: paused for a game (game-signal.ts), not stopped by the user: it is resumed after the game.
+  app.post<{ Body: { game?: unknown } }>("/api/self-work/stop", async (req, reply) => {
+    const game = Array.isArray(req.body?.game) ? req.body.game.filter((x): x is string => typeof x === "string").slice(0, 3).map((x) => x.slice(0, 80)) : undefined;
+    if (host) return toWorker("/api/self-work/stop", "POST", game ? { game } : {}).catch((e: Error) => reply.code(502).send({ error: e.message }));
     const sw = s.selfWork;
     const run = sw?.current;
     if (sw && run) {
-      await sw.stop();
+      if (game) await sw.pauseForGame(game);
+      else await sw.stop();
       s.conversations.stop(run.convId);
     }
     return { run: sw?.current ?? null };
@@ -306,6 +309,30 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
   }
   // The watchdog (self-work-watchdog.ts): tasks handed to the local model wait for self-work, so a run that died must
   // not stay dead. Restarts it with a growing wait, hands the tasks on when it stays down. Not in the worker itself.
+  if (!s.worker) {
+    // A game started (heavy-app.ts `stopRuns`): the running self-work run is paused and put back, then resumed after.
+    let pausedForGame = false;
+    s.pauseRunsForGame = async (on, apps) => {
+      const r = await current().catch(() => null);
+      if (on) {
+        if (!r || (r.status !== "running" && r.status !== "waiting")) return [];
+        if (host) await toWorker("/api/self-work/stop", "POST", { game: apps });
+        else if (s.selfWork) {
+          await s.selfWork.pauseForGame(apps);
+          s.conversations.stop(r.convId);
+        }
+        pausedForGame = true;
+        return [`self-work: ${r.goal.slice(0, 60)}`];
+      }
+      if (!pausedForGame) return [];
+      pausedForGame = false;
+      // The watchdog may have resumed it already: a run that works again is left alone.
+      if (!r || r.status === "running" || r.status === "waiting" || !(r.note ?? "").startsWith(GAME_PAUSE_NOTE)) return [];
+      if (host) await toWorker("/api/self-work/resume", "POST", { hours: 2, game: true }, true);
+      else await s.selfWork?.resume(2, "The game closed: go on where you stopped");
+      return [];
+    };
+  }
   if (!s.worker && s.taskInbox) {
     const inbox = s.taskInbox;
     const dog = new SelfWorkWatchdog({

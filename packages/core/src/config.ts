@@ -567,6 +567,10 @@ export const KesherConfigSchema = z.object({
       reloadWhenDone: z.boolean().default(true),
       /** On heavy: chat goes to the small CPU model, which stays loaded (heavy-app.ts `chatOnCpu`). */
       chatOnCpu: z.boolean().default(true),
+      /** On heavy: a local run in progress is paused and put back, then goes on after the game (game-signal.ts). */
+      stopRuns: z.boolean().default(true),
+      /** Minutes the game must be closed before everything comes back (game-signal.ts `releaseMinutes`). */
+      releaseMinutes: z.number().int().min(1).max(30).default(3),
       /** Which defaults these were migrated to (heavy-app.ts `migrateGameMode`); undefined = not yet. */
       v: z.number().int().optional(),
       programs: z.record(z.string().max(120), z.enum(["light", "ignore"])).default({}),

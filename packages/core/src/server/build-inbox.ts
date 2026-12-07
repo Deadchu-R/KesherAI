@@ -307,7 +307,7 @@ export function claudeCode(p: { root: string }): NonNullable<TaskInboxDeps["clau
  *   tasks run on its "gemini" provider), and the chats (OpenCode Go code tasks run in code chats).
  * @returns The inbox (fetching starts when it is on).
  */
-export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown> }): TaskInbox {
+export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; gameApps?: () => string[]; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown> }): TaskInbox {
   // The inbox's own fetches and pushes use the GitHub device sign-in's token when there is one (through the
   // environment only, never the remote URL); task programs ("run") never get it.
   const git = runner("git", false, (args) => {
@@ -327,6 +327,9 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     const gpu = cards.length ? Math.max(...cards.map((c) => c.util)) : undefined;
     if (gpu !== undefined && s.gpuBusyPercent > 0 && gpu >= s.gpuBusyPercent) gpuHighSince ??= now;
     else gpuHighSince = undefined;
+    // A game the folders missed but the shared signal saw (full screen, the graphics card): counts as a game too.
+    const seen = s.notWhileGame ? (p.gameApps?.() ?? []).filter((a) => !found.games.includes(a)) : [];
+    if (seen.length) found.games.push(...seen);
     const base = inboxBusy({ ...found, ...(gpu !== undefined ? { gpu } : {}), ...(gpuHighSince !== undefined ? { gpuHighSince } : {}), now }, s);
     // The light profile's "pause the inbox's local runs" (heavy-app.ts; Settings › Computer).
     const light = p.lightPaused?.() ?? [];

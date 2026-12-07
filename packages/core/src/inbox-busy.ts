@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { resolve, sep } from "node:path";
 import type { InboxBusy, InboxSettings } from "@kesher/shared";
 import { EDITOR } from "./heavy-folder.js";
+import { libraryGame } from "./game-signal.js";
 
 /**
  * "Not while the PC is busy" for the task inbox (Settings > Task inbox): Run waits while a game is running, while an
@@ -73,7 +74,8 @@ export async function runningPrograms(): Promise<RunningProgram[]> {
 }
 
 /**
- * Games and editors among the running programs.
+ * Games and editors among the running programs: by the stores' install folders, and by game library folders for
+ * games missing from that list.
  *
  * @param programs - From {@link runningPrograms}.
  * @param gameFolders - Install folders of the games found on this PC (pc-games.ts), with their names.
@@ -85,7 +87,17 @@ export function busyPrograms(programs: RunningProgram[], gameFolders: Array<{ na
   for (const p of programs) {
     if (EDITOR.test(p.name) && !/hub|helper|crash|service|launcher/i.test(p.name)) editors.push(p.name);
     const path = p.path?.toLowerCase();
-    if (path) for (const f of folders) if (path.startsWith(f.prefix)) games.add(f.name);
+    let hit = false;
+    if (path)
+      for (const f of folders)
+        if (path.startsWith(f.prefix)) {
+          games.add(f.name);
+          hit = true;
+        }
+    // Not in the stores' list (installed after the last read, or a store KesherAI does not read, e.g. Rockstar):
+    // a program started from a game library folder still counts (game-signal.ts).
+    const lib = hit ? undefined : libraryGame(p.path);
+    if (lib) games.add(lib);
   }
   return { games: [...games], editors };
 }

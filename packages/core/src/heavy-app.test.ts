@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { BACK_SHOW_MS, HeavyAppDetector, LightProfile, LIGHT_DEFAULTS, LIGHT_DEFAULTS_V1, RELOAD_DELAY_MS, migrateGameMode, heavyHits, mergeLightSettings, parseGpuCounters, programKey, type HeavySnapshot, type LightProfileSettings } from "./heavy-app.js";
 
 const none: HeavySnapshot = { games: [] };
+/** The defaults with the old one-minute release, so the timings below stay as they were. */
+const QUICK: LightProfileSettings = { ...LIGHT_DEFAULTS, releaseMinutes: 1 };
 
 test("rules: a game, a full-screen app, a program set to light, a heavy graphics user; allow-list and ignore", () => {
   assert.deepEqual(heavyHits({ games: ["Slay the Spire 2"] }, {}), ["Slay the Spire 2"]);
@@ -50,7 +52,7 @@ test("the controller unloads on heavy, reloads only when asked, and the holds fo
   const calls: string[] = [];
   const timers: Array<() => void> = [];
   let snap: HeavySnapshot = { games: ["G"] };
-  let s: LightProfileSettings = { ...LIGHT_DEFAULTS, reloadWhenDone: false };
+  let s: LightProfileSettings = { ...QUICK, reloadWhenDone: false };
   const lp = new LightProfile({
     settings: () => s,
     now: () => now,
@@ -100,7 +102,7 @@ test("full game mode: new defaults, CPU models and local work stop, status says 
   const timers: Array<() => void> = [];
   let snap: HeavySnapshot = { games: ["G"] };
   const lp = new LightProfile({
-    settings: () => LIGHT_DEFAULTS,
+    settings: () => QUICK,
     now: () => now,
     look: async () => snap,
     schedule: (fn) => (timers.push(fn), () => void timers.splice(timers.indexOf(fn), 1)),
@@ -169,7 +171,7 @@ test("after the game: \"the models are back\" once the chat model loaded back, g
   const timers: Array<() => void> = [];
   let snap: HeavySnapshot = { games: ["G"] };
   const lp = new LightProfile({
-    settings: () => LIGHT_DEFAULTS,
+    settings: () => QUICK,
     now: () => now,
     look: async () => snap,
     schedule: (fn) => (timers.push(fn), () => void timers.splice(timers.indexOf(fn), 1)),
@@ -188,7 +190,7 @@ test("after the game: \"the models are back\" once the chat model loaded back, g
   now += BACK_SHOW_MS + 1;
   assert.equal(lp.status().back, undefined);
   // Nothing to load back (reload off): the line comes at once; a new game clears it.
-  const quick = new LightProfile({ settings: () => ({ ...LIGHT_DEFAULTS, reloadWhenDone: false }), now: () => now, look: async () => snap, actions: { unloadGpu: async () => ["m"], reloadGpu: async () => undefined } });
+  const quick = new LightProfile({ settings: () => ({ ...QUICK, reloadWhenDone: false }), now: () => now, look: async () => snap, actions: { unloadGpu: async () => ["m"], reloadGpu: async () => undefined } });
   snap = { games: ["G"] };
   await quick.tick(); await quick.tick();
   snap = none;
@@ -201,7 +203,7 @@ test("after the game: \"the models are back\" once the chat model loaded back, g
 });
 
 test("chat on the small CPU model: the stop keeps the chat roles, follows the setting, and the status says so", async () => {
-  let s: LightProfileSettings = { ...LIGHT_DEFAULTS };
+  let s: LightProfileSettings = { ...QUICK };
   const stops: string[] = [];
   const lp = new LightProfile({
     settings: () => s,
@@ -240,7 +242,7 @@ test("the model processes run at a lower priority while heavy and get theirs bac
   const calls: string[] = [];
   let snap: HeavySnapshot = { games: ["G"] };
   const lp = new LightProfile({
-    settings: () => ({ ...LIGHT_DEFAULTS, reloadWhenDone: false }),
+    settings: () => ({ ...QUICK, reloadWhenDone: false }),
     now: () => now,
     look: async () => snap,
     actions: { unloadGpu: async () => [], reloadGpu: async () => undefined, lowPriority: (on) => void calls.push(on ? "low" : "back") },
@@ -258,4 +260,63 @@ test("the model processes run at a lower priority while heavy and get theirs bac
   assert.equal(lp.active(), false);
   assert.equal(calls.at(-1), "back", "given back once the profile ends");
   assert.equal(calls.filter((c) => c === "back").length, 1);
+});
+
+test("graphics rule on Windows (WDDM, memory not reported): 3D use alone at 60% or more counts", () => {
+  const gpu = (vramMb: number, gpuPct: number, name = "GTA5.exe") => ({ games: [], gpu: [{ name, vramMb, gpuPct }] });
+  assert.deepEqual(heavyHits(gpu(0, 75), {}), ["GTA5"]);
+  assert.deepEqual(heavyHits(gpu(0, 50), {}), [], "under 60% with unknown memory");
+  assert.deepEqual(heavyHits(gpu(0, 95, "llama-server"), {}), [], "never KesherAI's own");
+});
+
+test("a game: the shared signal is set, the local run is paused first, models freed again if one comes back, all released after the chosen minutes", async () => {
+  const { GameSignal } = await import("./game-signal.js");
+  let now = 0;
+  const calls: string[] = [];
+  let snap: HeavySnapshot = { games: ["GTA5"] };
+  let loaded = false;
+  const signal = new GameSignal(() => now);
+  const lp = new LightProfile({
+    settings: () => ({ ...LIGHT_DEFAULTS, reloadWhenDone: false }),
+    now: () => now,
+    look: async () => snap,
+    signal,
+    schedule: () => () => undefined,
+    actions: {
+      unloadGpu: async () => (calls.push("unload"), (loaded = false), ["chat model"]),
+      reloadGpu: async () => undefined,
+      gpuLoaded: () => loaded,
+      stopRuns: async (on, apps) => (calls.push(`runs ${on} ${apps.join()}`), on ? ["self-work: x"] : []),
+      holdLocal: (on) => void calls.push(`hold ${on}`),
+    },
+  });
+  await lp.tick();
+  assert.equal(signal.active(), false, "one look is not enough");
+  const on = await lp.tick();
+  assert.deepEqual(calls, ["runs true GTA5", "unload", "hold true"]);
+  assert.deepEqual([signal.active(), signal.blocksLocal(), on.runsPaused, on.releaseMinutes], [true, true, ["self-work: x"], 3]);
+  // A model loaded outside the guard during the game is freed at the next look.
+  loaded = true;
+  await lp.tick();
+  assert.equal(calls.at(-1), "unload");
+  snap = none;
+  await lp.tick();
+  now += 2 * 60_000 + 59_000;
+  assert.equal((await lp.tick()).on, true, "still on before 3 minutes");
+  now += 1_000;
+  const off = await lp.tick();
+  assert.deepEqual([off.on, signal.active(), off.runsPaused], [false, false, []]);
+  assert.deepEqual(calls.slice(-2), ["hold false", "runs false "]);
+  // The switch off: the run is left alone.
+  const kept: string[] = [];
+  const lp2 = new LightProfile({ settings: () => ({ ...LIGHT_DEFAULTS, stopRuns: false }), look: async () => ({ games: ["G"] }), actions: { unloadGpu: async () => [], reloadGpu: async () => undefined, stopRuns: async () => (kept.push("x"), []) } });
+  await lp2.tick(); await lp2.tick();
+  assert.deepEqual(kept, []);
+});
+
+test("settings: stop runs and the release minutes are merged and checked", () => {
+  assert.deepEqual([LIGHT_DEFAULTS.stopRuns, LIGHT_DEFAULTS.releaseMinutes], [true, 3]);
+  const m = mergeLightSettings(LIGHT_DEFAULTS, { stopRuns: false, releaseMinutes: 99 });
+  assert.deepEqual([m.stopRuns, m.releaseMinutes], [false, 30]);
+  assert.equal(mergeLightSettings(LIGHT_DEFAULTS, { stopRuns: "no" }).stopRuns, true);
 });

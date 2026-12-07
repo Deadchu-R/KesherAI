@@ -137,6 +137,9 @@ export interface SelfWorkDeps {
 /** How often the run guard looks at the clock and the worktree during a turn (ms). */
 export const GUARD_EVERY_MS = 30_000;
 
+/** The start of the note of a run paused for a game ({@link SelfWork.pauseForGame}). */
+export const GAME_PAUSE_NOTE = "Paused for a game";
+
 /** What the run says about its model and the last error, appended to why it ended. */
 export function modelErrorNote(modelId: string | undefined, error: string | undefined, tried: readonly string[] = []): string {
   const e = (error ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
@@ -374,6 +377,22 @@ export class SelfWork {
   }
 
   /**
+   * Pauses the run for a game (game-signal.ts): it stops after the current step like {@link stop}, but its note says
+   * why, so the watchdog does not take it for the user's stop and hand its tasks on; it is resumed when the game has
+   * closed. No notification (the game mode's status says it).
+   *
+   * @param apps - The programs that hold the card.
+   * @returns Whether a run was paused.
+   */
+  async pauseForGame(apps: readonly string[]): Promise<boolean> {
+    const r = this.run_;
+    if (!r || (r.status !== "running" && r.status !== "waiting")) return false;
+    this.stopRequested = true;
+    await this.end("stopped", `${GAME_PAUSE_NOTE}${apps[0] ? ` (${apps[0].slice(0, 80)})` : ""}: it goes on after the game closes.`, true);
+    return true;
+  }
+
+  /**
    * Resumes the last run where it ended (stopped, blocked, failed, or cut short by a crash): same branch, worktree
    * and chat, with a new time limit. Its finished items stay; the model is told to read the plan and go on.
    *
@@ -420,13 +439,14 @@ export class SelfWork {
     return this.d.sleep ? this.d.sleep(ms) : new Promise((r) => setTimeout(r, ms));
   }
 
-  private async end(status: SelfWorkState["status"], note: string): Promise<void> {
+  private async end(status: SelfWorkState["status"], note: string, quiet = false): Promise<void> {
     const r = this.run_;
     if (!r || (r.status !== "running" && r.status !== "waiting")) return;
     r.status = status;
     r.note = note;
     r.endedAt = this.now();
     await this.save();
+    if (quiet) return;
     const title = status === "done" ? "✅ Self-work finished" : status === "blocked" ? "✋ Self-work needs you" : "⏹ Self-work stopped";
     await this.d.notify(title, `${note} ${r.items.length} item(s) committed on ${r.branch}.`, "#/self-work");
   }

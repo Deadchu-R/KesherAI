@@ -14,12 +14,14 @@ import type { CpuModels } from "./build-cpu-pool.js";
  * @param p.binary - The main engine's llama-server (undefined until installed).
  * @param p.routerFile - The small model's GGUF file, if it is on this computer.
  * @param p.cpu - The pool of CPU models (cpu-pool.ts): when it is on, CPU checks go through it.
+ * @param p.paused - True while a game runs (game-signal.ts): checks are skipped and the model unloaded.
  * @param p.log - Logs a line.
  * @returns The loan.
  */
-export function buildWatchdog(p: { paths: DataPaths; config: KesherConfig; binary: () => string | undefined; routerFile: () => Promise<string | undefined>; cpu?: () => CpuModels | undefined; log: (line: string) => void }): WatchdogModel {
+export function buildWatchdog(p: { paths: DataPaths; config: KesherConfig; binary: () => string | undefined; routerFile: () => Promise<string | undefined>; cpu?: () => CpuModels | undefined; paused?: () => boolean; log: (line: string) => void }): WatchdogModel {
   return new WatchdogModel({
     modelPath: p.routerFile,
+    ...(p.paused ? { paused: p.paused } : {}),
     log: p.log,
     make: async (cpu): Promise<WatchEngine | undefined> => {
       // On the processor, through the pool: it loads the model itself (its queue, threads and idle unload).

@@ -10,6 +10,7 @@
 import { execFile } from "node:child_process";
 import { FULLSCREEN_PLATFORMS, fullscreenPlatformOf, readLinuxFullscreen, readMacFullscreen, type FullscreenPlatform } from "./fullscreen-posix.js";
 import { ttlCached } from "./ttl-cache.js";
+import { releaseMinutes, type GameSignal } from "./game-signal.js";
 
 /** What a program in the per-program list does: always counts as heavy ("light"), or never does ("ignore"). */
 export type ProgramRule = "light" | "ignore";
@@ -31,6 +32,13 @@ export interface LightProfileSettings {
   chatOnCpu: boolean;
   /** When done (a minute after the game closes): load the main chat model back (otherwise models load when something asks). */
   reloadWhenDone: boolean;
+  /**
+   * On heavy: a local run in progress (self-work on the local model) is paused at once and put back, not failed, and
+   * goes on after the game. Undefined counts as on.
+   */
+  stopRuns?: boolean;
+  /** Everything comes back once the game has been closed this many minutes (1-30; undefined: 3, game-signal.ts). */
+  releaseMinutes?: number;
   /** Which defaults the saved settings were last migrated to (see `migrateGameMode`); not shown. */
   v?: number;
   /** Program (game or process name, lower case, no .exe) → rule. */
@@ -43,7 +51,7 @@ export interface LightProfileSettings {
 export const LIGHT_DEFAULTS_V1 = { enabled: true, unloadGpu: true, keepCpuPool: true, pauseInbox: false, reloadWhenDone: false } as const;
 
 /** The defaults: the full game mode ("while I play: all models off, tasks paused, everything freed"). */
-export const LIGHT_DEFAULTS: LightProfileSettings = { enabled: true, unloadGpu: true, keepCpuPool: false, pauseInbox: true, reloadWhenDone: true, chatOnCpu: true, v: 2, programs: {} };
+export const LIGHT_DEFAULTS: LightProfileSettings = { enabled: true, unloadGpu: true, keepCpuPool: false, pauseInbox: true, reloadWhenDone: true, chatOnCpu: true, stopRuns: true, releaseMinutes: 3, v: 2, programs: {} };
 
 /** The CPU roles that answer a chat on the small model (the gate's model is the chat role's copy or its own). */
 export const CHAT_ROLES = ["chat", "gate"] as const;
@@ -96,6 +104,11 @@ export const NOT_HEAVY = new Set([
 /** The gate for the graphics rule: more than this much video memory and more than this much 3D use. */
 export const GPU_VRAM_MB = 500;
 export const GPU_PCT = 30;
+/**
+ * Windows (WDDM) drivers often do not report a process's video memory ("-" in pmon, read as 0): a process whose
+ * memory is unknown counts when its 3D use alone is this high.
+ */
+export const GPU_PCT_ALONE = 60;
 /** Looks in a row before it counts, and quiet time before it is over. */
 export const HEAVY_AFTER_LOOKS = 2;
 export const LIGHT_AFTER_MS = 60_000;
@@ -125,7 +138,10 @@ export function heavyHits(s: HeavySnapshot, programs: Record<string, ProgramRule
   for (const g of s.games) add(g);
   for (const p of s.programs ?? []) if (programs[programKey(p)] === "light") add(p);
   if (s.fullscreen && !NOT_HEAVY.has(programKey(s.fullscreen))) add(s.fullscreen);
-  for (const g of s.gpu ?? []) if (g.vramMb > GPU_VRAM_MB && g.gpuPct > GPU_PCT && !NOT_HEAVY.has(programKey(g.name))) add(g.name);
+  for (const g of s.gpu ?? []) {
+    const heavy = g.vramMb > GPU_VRAM_MB ? g.gpuPct > GPU_PCT : g.vramMb <= 0 && g.gpuPct >= GPU_PCT_ALONE;
+    if (heavy && !NOT_HEAVY.has(programKey(g.name))) add(g.name);
+  }
   return [...out.values()];
 }
 
@@ -138,7 +154,7 @@ export interface HeavyState {
   changed?: "on" | "off";
 }
 
-/** Turns looks into "heavy" / "light" with hysteresis: heavy after two looks in a row, light after a quiet minute. */
+/** Turns looks into "heavy" / "light" with hysteresis: heavy after two looks in a row, light after a quiet time (a minute by default). */
 export class HeavyAppDetector {
   private streak = 0;
   private quietSince: number | undefined;
@@ -154,8 +170,9 @@ export class HeavyAppDetector {
    *
    * @param s - The snapshot.
    * @param programs - The per-program list.
+   * @param quietMs - How long it must be quiet before it is light again.
    */
-  feed(s: HeavySnapshot, programs: Record<string, ProgramRule> = {}): HeavyState {
+  feed(s: HeavySnapshot, programs: Record<string, ProgramRule> = {}, quietMs = LIGHT_AFTER_MS): HeavyState {
     const hits = heavyHits(s, programs);
     const t = this.now();
     let changed: HeavyState["changed"];
@@ -170,7 +187,7 @@ export class HeavyAppDetector {
     } else {
       this.streak = 0;
       this.quietSince ??= t;
-      if (this.state.heavy && t - this.quietSince >= LIGHT_AFTER_MS) {
+      if (this.state.heavy && t - this.quietSince >= quietMs) {
         this.state = { heavy: false, apps: [] };
         changed = "off";
       }
@@ -198,7 +215,8 @@ export class HeavyAppDetector {
 export function mergeLightSettings(cur: LightProfileSettings, body: unknown): LightProfileSettings {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const out: LightProfileSettings = { ...cur, programs: { ...cur.programs } };
-  for (const k of ["enabled", "unloadGpu", "keepCpuPool", "pauseInbox", "reloadWhenDone", "chatOnCpu"] as const) if (typeof b[k] === "boolean") out[k] = b[k];
+  for (const k of ["enabled", "unloadGpu", "keepCpuPool", "pauseInbox", "reloadWhenDone", "chatOnCpu", "stopRuns"] as const) if (typeof b[k] === "boolean") out[k] = b[k];
+  if (b.releaseMinutes !== undefined) out.releaseMinutes = releaseMinutes(b.releaseMinutes);
   if (Array.isArray(b.fullscreenOff)) out.fullscreenOff = FULLSCREEN_PLATFORMS.filter((p) => (b.fullscreenOff as unknown[]).includes(p));
   if (b.programs && typeof b.programs === "object" && !Array.isArray(b.programs)) {
     const next: Record<string, ProgramRule> = {};
@@ -217,6 +235,14 @@ export interface LightActions {
   unloadGpu(): Promise<string[]>;
   /** Loads those back. */
   reloadGpu(names: string[]): Promise<void>;
+  /** Whether a model is on the graphics card now; while heavy, one that came back (outside the guard) is unloaded again. */
+  gpuLoaded?(): boolean;
+  /**
+   * Pauses the local runs in progress and puts them back (`on`), or lets them go on (`on` false).
+   *
+   * @returns What was paused (run names), empty when nothing ran.
+   */
+  stopRuns?(on: boolean, apps: string[]): Promise<string[]>;
   /** Unloads the CPU models and keeps every job off them (`on`), or lets them work again; the roles unloaded now. */
   stopCpu?(on: boolean, keep?: string[]): Promise<string[]>;
   /** Holds (or lets go of) all new local work. */
@@ -236,6 +262,8 @@ export interface LightDeps {
   look(): Promise<HeavySnapshot>;
   now?: () => number;
   log?: (line: string) => void;
+  /** The shared "a game is running" signal (game-signal.ts): set at every look. */
+  signal?: GameSignal;
   /** Runs `fn` after `ms` and returns the way to cancel it (tests pass a fake). */
   schedule?: (fn: () => void, ms: number) => () => void;
 }
@@ -253,6 +281,10 @@ export interface LightStatus {
   freed: string[];
   /** What waits while it is on: `local-work` (new local tasks, media jobs), `cpu-models` (no job runs on them). */
   waits: Array<"local-work" | "cpu-models">;
+  /** Local runs paused for the game (they go on after it). */
+  runsPaused: string[];
+  /** Minutes the game must be closed before everything comes back. */
+  releaseMinutes: number;
   /** When the chat model loads back (ms since 1970), while that is scheduled. */
   reloadAt?: number;
   /**
@@ -278,6 +310,8 @@ export class LightProfile {
   private localHeld = false;
   /** Whether the model processes' priority was lowered (given back when the profile ends). */
   private lowered = false;
+  /** Local runs paused for the game. */
+  private runsPaused: string[] = [];
   /** What a scheduled reload will load, and how to cancel it. */
   private pending: string[] = [];
   private cancelReload?: () => void;
@@ -313,11 +347,16 @@ export class LightProfile {
       if (!s.enabled) {
         if (this.detector.reset()) await this.leave(s);
         this.state = { heavy: false, apps: [] };
+        this.d.signal?.set(false, [], false);
         return this.status();
       }
-      this.state = this.detector.feed(await this.d.look().catch(() => ({ games: [] })), s.programs);
+      this.state = this.detector.feed(await this.d.look().catch(() => ({ games: [] })), s.programs, releaseMinutes(s.releaseMinutes) * 60_000);
+      // Every reader sees the same answer (game-signal.ts); set before the actions, so a start racing them is refused.
+      this.d.signal?.set(this.state.heavy, this.state.apps, s.pauseInbox);
       if (this.state.changed === "on") {
         this.d.log?.(`light profile on (${this.state.apps.slice(0, 3).join(", ")})`);
+        // The run first (its turn stops), then the card is freed under it: nothing reloads the model in between.
+        if (s.stopRuns !== false && this.d.actions.stopRuns) this.runsPaused = await this.d.actions.stopRuns(true, this.state.apps).catch(() => []);
         // Back within the minute: the chat model that was waiting to come back stays on the list.
         this.cancelPendingReload();
         this.back = undefined;
@@ -325,6 +364,11 @@ export class LightProfile {
         this.unloaded = [...new Set([...this.pending, ...fresh])];
         this.pending = [];
       } else if (this.state.changed === "off") await this.leave(s);
+      else if (this.state.heavy && s.unloadGpu && this.d.actions.gpuLoaded?.()) {
+        // A model came back during the game (a start outside the guard): freed again.
+        const again = await this.d.actions.unloadGpu().catch(() => []);
+        this.unloaded = [...new Set([...this.unloaded, ...again])];
+      }
       // While heavy, the holds follow the settings (also when they are changed during the game).
       if (this.state.heavy) await this.applyHolds(s);
     } finally {
@@ -364,6 +408,9 @@ export class LightProfile {
     this.d.log?.("light profile off");
     if (this.cpuStopped) await this.d.actions.stopCpu?.(false).catch(() => []);
     if (this.localHeld) this.d.actions.holdLocal?.(false);
+    // The paused run goes on after the holds are gone (its next turn may load the chat model again).
+    if (this.runsPaused.length) await this.d.actions.stopRuns?.(false, []).catch(() => []);
+    this.runsPaused = [];
     if (this.lowered) this.d.actions.lowPriority?.(false);
     this.lowered = false;
     this.cpuStopped = false;
@@ -426,6 +473,8 @@ export class LightProfile {
       unloaded: this.unloaded,
       freed: [...this.unloaded, ...this.cpuFreed],
       chatOnCpu: this.chatsOnCpu().length > 0,
+      runsPaused: this.runsPaused,
+      releaseMinutes: releaseMinutes(this.d.settings().releaseMinutes),
       waits: this.state.heavy ? [...(this.localHeld ? (["local-work"] as const) : []), ...(this.cpuStopped ? (["cpu-models"] as const) : [])] : [],
       ...(this.reloadAt ? { reloadAt: this.reloadAt } : {}),
       ...(!this.state.heavy && this.back && (this.d.now ?? Date.now)() - this.back.at < BACK_SHOW_MS ? { back: this.back } : {}),

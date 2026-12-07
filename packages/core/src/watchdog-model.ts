@@ -34,6 +34,8 @@ export interface WatchdogDeps {
   /** Timer functions (tests pass fakes). */
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (t: unknown) => void;
+  /** True while a game runs (game-signal.ts): checks are skipped and the model is unloaded, wherever it ran. */
+  paused?: () => boolean;
   /** Logs one line (once per reason). */
   log?: (line: string) => void;
 }
@@ -69,6 +71,11 @@ export class WatchdogModel {
   private async once(system: string, prompt: string, signal: AbortSignal): Promise<string | undefined> {
     const now = this.d.now ?? Date.now;
     this.cancelIdle();
+    if (this.d.paused?.()) {
+      // A game runs: no model of ours stays on the card or the processor for a check (Roee 07.12: GTA dropped frames).
+      await this.release("a game is running");
+      return undefined;
+    }
     try {
       if (!this.engine) {
         const file = await this.d.modelPath();

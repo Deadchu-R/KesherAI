@@ -276,6 +276,12 @@ export interface KesherServices {
   cpuTemp: import("./cpu-temp.js").CpuTempSource;
   /** The automatic light profile (heavy-app.ts), started with the engines. */
   lightProfile?: import("./heavy-app.js").LightProfile;
+  /** "A game is running", the one signal every part reads (game-signal.ts); written by the light profile. */
+  gameSignal?: import("./game-signal.js").GameSignal;
+  /** Pauses (`on`) or resumes the local runs in progress for a game (routes/self-work.ts); what was paused. */
+  pauseRunsForGame?: (on: boolean, apps: string[]) => Promise<string[]>;
+  /** The run watchdog's small model on loan (watchdog-model.ts): unloaded when a game starts. */
+  watchdogModel?: import("./watchdog-model.js").WatchdogModel;
   /** KesherAI's translator (translate.ts): the Translate page and English prompts for media models. */
   translator?: import("./translate.js").Translator;
   /** "Access from anywhere" (Cloudflare tunnel). */

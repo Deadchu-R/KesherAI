@@ -370,3 +370,17 @@ test("a concurrency limit is waited out (30-90 s) and retried on the same model:
   assert.ok(sent.some((t) => /service was busy/.test(t)));
   assert.equal(sw.current?.triedModels, undefined);
 });
+
+test("a game pauses the run without a notification and with its own note; it resumes where it stopped", async () => {
+  const { sw, repo, notes } = await setup(["working", "working", "ALL DONE"]);
+  const r = await sw.start({ repo, goal: "x" });
+  await mkdir(r.worktree!, { recursive: true });
+  assert.equal(await sw.pauseForGame(["GTA5"]), true);
+  await sw.settled();
+  assert.equal(sw.current?.status, "stopped");
+  assert.match(sw.current?.note ?? "", /^Paused for a game \(GTA5\): it goes on after the game closes\./);
+  assert.ok(!notes.some((t) => /stopped/i.test(t)), "no stop notification");
+  assert.equal(await sw.pauseForGame(["GTA5"]), false, "nothing to pause twice");
+  assert.equal((await sw.resume(1, "The game closed: go on where you stopped")).status, "running");
+  await sw.settled();
+});

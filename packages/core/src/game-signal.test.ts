@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { GameBlockedError, GameSignal, gameBlockedMessage, isGameBlocked, libraryGame, releaseMinutes, RELEASE_MINUTES_DEFAULT } from "./game-signal.js";
+
+test("release minutes: default 3, whole minutes from 1 to 30", () => {
+  assert.equal(RELEASE_MINUTES_DEFAULT, 3);
+  assert.deepEqual([undefined, "x", 0, -2, 2.4, 45].map(releaseMinutes), [3, 3, 3, 3, 2, 30]);
+});
+
+test("the signal: one state for every reader, listeners hear only on/off and blocking changes", () => {
+  let now = 1000;
+  const s = new GameSignal(() => now);
+  const heard: string[] = [];
+  s.onChange((v) => heard.push(`${v.active}/${v.blocksLocal}`));
+  s.set(true, ["GTA5"], true);
+  now = 5000;
+  s.set(true, ["GTA5", "PlayGTAV"], true);
+  assert.deepEqual(s.view(), { active: true, apps: ["GTA5", "PlayGTAV"], since: 1000, blocksLocal: true }, "the start time stays");
+  s.set(true, ["GTA5"], false);
+  s.set(false, ["GTA5"], true);
+  assert.deepEqual(s.view(), { active: false, apps: [], blocksLocal: false });
+  assert.deepEqual(heard, ["true/true", "true/false", "false/false"]);
+});
+
+test("the refusal: short, names the game, says cloud goes on, in Hebrew too; told apart from a failure", () => {
+  const e = new GameBlockedError(["GTA5"]);
+  assert.equal(isGameBlocked(e), true);
+  assert.equal(isGameBlocked(new Error("boom")), false);
+  assert.match(e.message, /^A game is running \(GTA5\): local models are paused/);
+  assert.match(gameBlockedMessage([]).he, /^משחק פועל: .*בענן/);
+});
+
+test("library folders: Rockstar, Steam, Epic, GOG and the rest count; their launchers and helpers do not", () => {
+  assert.equal(libraryGame("D:\\Games\\Rockstar Games\\Grand Theft Auto V\\GTA5.exe"), "GTA5");
+  assert.equal(libraryGame("C:\\Program Files\\Epic Games\\Fortnite\\FortniteClient-Win64-Shipping.exe"), "FortniteClient-Win64-Shipping");
+  assert.equal(libraryGame("/home/u/.steam/steam/steamapps/common/Hades/Hades"), "Hades");
+  assert.equal(libraryGame("C:\\Program Files\\Rockstar Games\\Launcher\\Launcher.exe"), undefined);
+  assert.equal(libraryGame("C:\\Program Files (x86)\\Steam\\steamapps\\common\\Game\\UnityCrashHandler64.exe"), undefined);
+  assert.equal(libraryGame("D:\\GOG Games\\Witcher 3\\bin\\x64\\witcher3.exe"), "witcher3");
+  assert.equal(libraryGame("C:\\Windows\\notepad.exe"), undefined);
+  assert.equal(libraryGame(undefined), undefined);
+});

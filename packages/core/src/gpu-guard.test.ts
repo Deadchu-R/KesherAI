@@ -277,17 +277,25 @@ test("the guard tells the processor stage at every check, and a cheap reader is 
   assert.match(g.status().systemHold ?? "", /91 °C/);
 });
 
-test("game hold: new local work waits while the full game mode is on, and goes on when it ends", async () => {
+test("game hold: a local start is refused with a short message, the CPU chat model and waiting cloud-free work go on after", async () => {
   const g = new GpuGuard(() => ({ ...GUARD_DEFAULTS, maxCpuPercent: 0 }), async () => { throw new Error("no card"); }, () => undefined, async () => undefined, () => ({ used: 0, total: 1 }));
-  g.holdForGame(true);
-  let ran = false;
-  const started = g.before("local").then(() => (ran = true));
-  await new Promise((r) => setTimeout(r, 30));
-  assert.equal(ran, false);
+  g.gameExempt = (id) => id === "llamacpp-cpu";
+  g.holdForGame(true, ["GTA5"]);
+  await assert.rejects(g.before("llamacpp"), (e: Error & { code?: string }) => e.code === "game" && /A game is running \(GTA5\).*Cloud models still work/.test(e.message));
+  await g.before("llamacpp-cpu");
+  g.after("llamacpp-cpu");
+  // Work already waiting (the card was too hot) is refused when the game starts, not left waiting.
   g.holdForGame(false);
-  await started;
+  g.setPaused(true);
+  const waiting = g.before("comfyui");
+  await new Promise((r) => setTimeout(r, 10));
+  g.holdForGame(true, ["GTA5"]);
+  g.setPaused(false);
+  await assert.rejects(waiting, (e: Error & { code?: string }) => e.code === "game");
+  g.holdForGame(false);
+  await g.before("llamacpp");
   g.after();
-  assert.equal(ran, true);
+  assert.equal(g.status().running, 0);
 });
 
 test("linuxHwmonCpuTemp: k10temp Tctl first, coretemp package next, nothing when no processor driver", async () => {

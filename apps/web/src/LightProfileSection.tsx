@@ -7,7 +7,7 @@ import { startPolling } from "./poll";
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 type Rule = "light" | "ignore";
-interface Settings { enabled: boolean; unloadGpu: boolean; keepCpuPool: boolean; pauseInbox: boolean; reloadWhenDone: boolean; chatOnCpu: boolean; programs: Record<string, Rule> }
+interface Settings { enabled: boolean; unloadGpu: boolean; keepCpuPool: boolean; pauseInbox: boolean; reloadWhenDone: boolean; chatOnCpu: boolean; stopRuns?: boolean; releaseMinutes?: number; programs: Record<string, Rule> }
 interface Info { on: boolean; enabled: boolean; apps: string[]; unloaded: string[]; chatOnCpu?: boolean; freed?: string[]; waits?: Array<"local-work" | "cpu-models">; reloadAt?: number; back?: ModelsBack; settings: Settings }
 
 /**
@@ -63,8 +63,8 @@ export function LightProfileSection() {
     setError("");
     api<Info>("/api/light-profile", { method: "PUT", body: patch }).then(setInfo, (e: Error) => setError(e.message));
   };
-  const flag = (key: Exclude<keyof Settings, "programs">, he: string, en: string) => (
-    <label className="row small"><input type="checkbox" disabled={remote} checked={s[key]} onChange={(e) => save({ [key]: e.target.checked })} /> {L(he, en)}</label>
+  const flag = (key: Exclude<keyof Settings, "programs" | "releaseMinutes">, he: string, en: string) => (
+    <label className="row small"><input type="checkbox" disabled={remote} checked={s[key] !== false} onChange={(e) => save({ [key]: e.target.checked })} /> {L(he, en)}</label>
   );
   const setRule = (k: string, rule?: Rule) => {
     const next = { ...s.programs };
@@ -81,11 +81,18 @@ export function LightProfileSection() {
         {flag("enabled", "פעיל", "On")}
       </div>
       <p className={info.on ? "small" : "muted small"} dir="auto"><b>{lightLine(info)}</b>{lightDetail(info) && <span className="muted"> · <bdi>{lightDetail(info)}</bdi></span>}</p>
-      <p className="muted small">{L("מצב משחק מלא: משחק או תוכנה במסך מלא מפעילים אותו; הוא נגמר דקה אחרי שהמחשב שקט, ורק אז, אחרי עוד דקה, מודל הצ'אט חוזר.", "Full game mode: a game or a full-screen program turns it on; it ends a minute after the computer is quiet, and a minute later the chat model comes back.")}</p>
+      <p className="muted small">{L("מצב משחק מלא: משחק, תוכנה במסך מלא או תוכנה שמעסיקה את כרטיס המסך מפעילים אותו מיד; הוא נגמר אחרי שהמשחק סגור מספר הדקות שבחרת, ודקה אחר כך מודל הצ'אט חוזר.", "Full game mode: a game, a full-screen program or a program working the graphics card turns it on at once; it ends once the game has been closed for the minutes you chose, and a minute later the chat model comes back.")}</p>
+      <label className="row small wrap">
+        <span>{L("לחזור אחרי שהמשחק סגור", "Come back once the game is closed for")}</span>
+        <select disabled={remote} value={s.releaseMinutes ?? 3} onChange={(e) => save({ releaseMinutes: Number(e.target.value) })}>
+          {[1, 3, 5, 10, 15].map((m) => <option key={m} value={m}>{L(`${m} דק'`, `${m} min`)}</option>)}
+        </select>
+      </label>
       {flag("unloadGpu", "לשחרר את המודלים מכרטיס המסך", "Unload the models from the graphics card")}
       {flag("keepCpuPool", "להשאיר את המודלים הקטנים על המעבד פועלים (כבוי: הם נפרקים וכלום לא רץ עליהם)", "Keep the small models on the processor running (off: they are unloaded and nothing runs on them)")}
       {flag("chatOnCpu", "בזמן המשחק, הצ'אט עונה במודל הקטן על המעבד (נשאר טעון) ולא טוען את המודל הגדול", "While it is on, chat answers on the small CPU model (kept loaded), not the big one")}
-      {flag("pauseInbox", "להשהות עבודה מקומית (משימות עצמיות, מודל מקומי, תמונות ווידאו); משימות בענן ממשיכות", "Pause local work (self-work, local-model tasks, pictures and video); cloud tasks go on")}
+      {flag("pauseInbox", "לעצור עבודה מקומית חדשה: הפעלת מודל מקומי (צ'אט במודל הגדול, כלים, משימות, תמונות ווידאו) מקבלת הודעה קצרה; משימות בענן ממשיכות", "Stop new local work: a local model start (chat on the big model, tools, tasks, pictures and video) gets a short message; cloud tasks go on")}
+      {flag("stopRuns", "לעצור מיד ריצה מקומית שכבר רצה ולהחזיר אותה לתור (ממשיכה אחרי המשחק, לא נכשלת)", "Stop a local run already going at once and put it back (it goes on after the game, not failed)")}
       {flag("reloadWhenDone", "לטעון את מודל הצ'אט חזרה דקה אחרי שהמשחק נסגר", "Load the chat model back a minute after the game closes")}
       <h3>{L("תוכנות", "Programs")}</h3>
       {entries.length === 0 && <p className="muted small">{L("אין תוכנות ברשימה.", "No programs in the list.")}</p>}

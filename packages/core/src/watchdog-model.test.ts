@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { IDLE_MS, SLOW_MS, WatchdogModel, type WatchEngine } from "./watchdog-model.js";
 
 /** A fake engine that records loads and stops, with a settable answer time on a fake clock. */
-function setup(o: { file?: string | undefined; second?: boolean; slowMs?: number } = {}) {
+function setup(o: { file?: string | undefined; second?: boolean; slowMs?: number; paused?: () => boolean } = {}) {
   let now = 0;
   const events: string[] = [];
   let idle: (() => void) | undefined;
@@ -23,6 +23,7 @@ function setup(o: { file?: string | undefined; second?: boolean; slowMs?: number
       return e;
     },
     now: () => now,
+    ...(o.paused ? { paused: o.paused } : {}),
     setTimer: (fn) => ((idle = fn), 1),
     clearTimer: () => void (idle = undefined),
     log: (l) => logs.push(l),
@@ -72,4 +73,17 @@ test("watchdog model: reuses an already loaded router model when no second insta
   const m = new WatchdogModel({ modelPath: async () => "r.gguf", make: () => undefined, loaded: () => async () => "reused", now: () => now, log: () => undefined });
   assert.equal(await m.ask("s", "p", sig), "reused");
   now += 1;
+});
+
+test("watchdog model: while a game runs a check is skipped and the loaded model is unloaded", async () => {
+  let game = false;
+  const s = setup({ paused: () => game });
+  await s.m.ask("s", "p", sig);
+  assert.deepEqual(s.events, ["load cpu router.gguf"]);
+  game = true;
+  assert.equal(await s.m.ask("s", "p", sig), undefined);
+  assert.deepEqual(s.events, ["load cpu router.gguf", "stop a game is running"]);
+  assert.equal(s.hasIdle(), false, "nothing left to unload later");
+  game = false;
+  assert.match((await s.m.ask("s", "p", sig))!, /ok/, "after the game it loads again on demand");
 });
