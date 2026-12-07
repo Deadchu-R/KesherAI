@@ -170,6 +170,12 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
       NotificationsSection.tsx: 9 rows with a switch each, the 3 quiet ones off by default, L(he,en), 390 px; saved through
       PUT /api/notifications `categories`; (4) the same card in the chat (notifications surface) and remote (setting is
       changeable from the phone). Check: a quiet-category note never reaches ntfy in a core test.
+0a2. **Architecture audit, right after Autonomy** (Roee 7.12 19:40; he wants to go over the architecture as a skeleton and change/define it better). READ-ONLY: do NOT modify application code. Save the full report as `ARCHITECTURE_AUDIT.md` in the project root, with these sections:
+    1. High-level architecture diagram (Mermaid): Electron main process, preload / IPC bridge, renderer (UI), background workers, child processes, local model runners; how the CPU router model, local/external AI providers, Hugging Face downloader and tool/artifact systems connect.
+    2. Prompt-to-response data flow (Mermaid sequence diagram): UI → IPC → CPU router → model/tool execution → back to UI/artifacts.
+    3. Electron and codebase health: God files and tight coupling; Electron risks (anything blocking the main process, messy IPC channels, memory/VRAM bottlenecks); how cleanly heavy modules (game dev / visual scripting) can plug in without breaking the core.
+    4. Prioritized refactoring plan: "Quick Wins" and "Structural Refactors", actionable so Roee can approve items one by one before any code is touched.
+    - ⬜ [L] Run the audit (an Opus helper agent; one section per helper is fine), then show Roee the report before any refactor.
 0b. **Remote control of the PC with several monitors** (was far future): pick a monitor, switch, the phone sees and drives it.
    - ✅ Monitor list (Electron screen: bounds, DPI scale, primary, numbered left→right), live: a key on each picture
      changes when monitors are added/moved/rescaled and the phone reloads the list (apps/desktop/src/displays.ts).
