@@ -7,7 +7,7 @@ import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { inboxRunId } from "../agent-activity.js";
 import type { TaskInbox } from "../inbox-runner.js";
 import type { KesherServices } from "../services.js";
-import { etagMatches, lightTask, pageOf, summaryTask } from "../inbox-light.js";
+import { etagMatches, lightTask, pageOf, searchGoalIds, summaryTask } from "../inbox-light.js";
 import { InboxDeltas } from "../inbox-delta.js";
 import { validBranchName } from "../task-inbox.js";
 import { rateWindow } from "../rate-window.js";
@@ -74,6 +74,16 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     reply.header("etag", etag).header("cache-control", "no-cache");
     if (etagMatches(req.headers["if-none-match"], etag)) return reply.code(304).send();
     return reply.type("application/json; charset=utf-8").send(ans.body);
+  });
+
+  /**
+   * Search in the WHOLE goal (the summary list carries only its first 120 characters): `?q=` words, every one must be in
+   * the goal. Answers only the matching task ids (at most 200), so the page adds them to its own title/status search.
+   */
+  app.get<{ Querystring: { q?: string } }>("/api/task-inbox/search", async (req, reply) => {
+    const q = typeof req.query.q === "string" ? req.query.q : "";
+    const { tasks } = await inbox.state(isLocalRequest(req), tzOf(req));
+    return reply.header("cache-control", "no-store").send({ ids: searchGoalIds(tasks, q) });
   });
 
   /** The inbox digest (inbox-digest.ts): what finished, failed or waits per executor, and the quotas, written by the digest routine. */

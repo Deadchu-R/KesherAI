@@ -59,6 +59,39 @@ export function summaryTask<T extends InboxTaskView>(t: T): T & { lite: "summary
   return out as unknown as T & { lite: "summary" };
 }
 
+/** The most task ids one goal search answers (a search box needs the first screens, not a whole backlog). */
+export const GOAL_SEARCH_MAX = 200;
+
+/** Lower-cases and folds a text for matching (accents, Hebrew niqqud and extra spaces do not matter). */
+function foldText(s: string): string {
+  return s.normalize("NFKD").replace(/[\u0300-\u036f\u0591-\u05c7]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The ids of the tasks whose WHOLE goal holds every word of the query (any order). The summary list cuts the goal to
+ * {@link SUMMARY_GOAL_CHARS}, so the page asks for this instead of carrying every goal (`GET /api/task-inbox/search?q=`).
+ * Only ids leave: the payload stays tiny and the list's own paging, delta and ETag are untouched.
+ *
+ * @param tasks - The inbox's whole tasks (newest order is kept).
+ * @param query - What the user typed (under 2 folded characters matches nothing).
+ * @param max - The most ids to return.
+ * @returns The matching ids.
+ */
+export function searchGoalIds(tasks: ReadonlyArray<{ id: string; goal?: string }>, query: string, max = GOAL_SEARCH_MAX): string[] {
+  const words = foldText(query.slice(0, 200)).split(" ").filter(Boolean);
+  if (!words.length || words.join("").length < 2) return [];
+  const out: string[] = [];
+  for (const t of tasks) {
+    if (typeof t.goal !== "string") continue;
+    const g = foldText(t.goal);
+    if (words.every((w) => g.includes(w))) {
+      out.push(t.id);
+      if (out.length >= max) break;
+    }
+  }
+  return out;
+}
+
 /**
  * Takes `limit` items from `offset` (both optional; bad values are ignored, limit is 1-1000).
  *

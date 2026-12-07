@@ -249,11 +249,21 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [filter, setFilter] = useState<"all" | "open" | "waiting" | "running" | "ask" | "ended">("open");
   const [prov, setProv] = useState("");
-  /** The search box: finds a task by id (partial), title, executor, status or category, across every filter. */
+  /** The search box: finds a task by id (partial), title, goal text, executor, status or category, across every filter. */
   const [q, setQ] = useState("");
   // The list filters by a deferred copy: typing stays quick while hundreds of tasks are searched (React draws it after).
   const dq = useDeferredValue(q);
   /** A category chip's filter ("" = every category). */
+  // The list carries only a task's first 120 goal characters; the server searches the whole goal (core
+  // inbox-light.ts searchGoalIds) and answers just the ids, which also count as found.
+  const [goalHits, setGoalHits] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const word = dq.trim();
+    if (word.length < 2) { setGoalHits((h) => (h.size ? new Set() : h)); return; }
+    let stale = false;
+    const timer = setTimeout(() => void api<{ ids: string[] }>(`/api/task-inbox/search?q=${encodeURIComponent(word.slice(0, 200))}`).then((r) => { if (!stale) setGoalHits(new Set(r.ids)); }, () => { if (!stale) setGoalHits(new Set()); }), 250);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [dq]);
   const [cat, setCat] = useState<TaskCategory | "">("");
   /** Tasks, Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx) or Code ("קוד": the PRs, CodeTab.tsx). */
   const [view, setView] = useState<"tasks" | "research" | "deep" | "code" | "gcode" | "design" | "usage">(() => (location.hash.includes("?usage") ? "usage" : location.hash.includes("?deep") ? "deep" : location.hash.includes("research") ? "research" : location.hash.includes("?gcode") ? "gcode" : location.hash.includes("?code") ? "code" : location.hash.includes("?design") ? "design" : "tasks"));
@@ -345,6 +355,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
   // "Waiting for my approval": Antigravity tasks that start only on Roee's own Run tap (never by themselves).
   const toApprove = waitingForRun(s.tasks);
   const asks = s.tasks.filter((t) => t.runAsk && t.runAsk.until > Date.now());
+    if (goalHits.has(t.id)) return true;
   const local = s.tasks.filter((t) => t.runBy === "local").length;
   // "Run all (N)": the Antigravity tasks that wait for Run, from two up, on this computer (the first runs, the rest queue
   // and the PC then asks "Next in line — Start?" for each: nothing starts without its own Start).
@@ -427,7 +438,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
       {adding && <AddTask onDone={() => { setAdding(false); load(); }} />}
 
       <div className="row tinbox-search" role="search">
-        <input type="search" className="grow" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) location.hash = `#/task-inbox/${shown[0].id}`; if (e.key === "Escape") setQ(""); }} placeholder={L("חיפוש: מספר, שם, מבצע, מצב או קטגוריה…", "Search: number, title, executor, state or category…")} aria-label={L("חיפוש משימות", "Search tasks")} dir="auto" />
+        <input type="search" className="grow" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) location.hash = `#/task-inbox/${shown[0].id}`; if (e.key === "Escape") setQ(""); }} placeholder={L("חיפוש: מספר, שם, תוכן, מבצע, מצב או קטגוריה…", "Search: number, title, goal, executor, state or category…")} aria-label={L("חיפוש משימות", "Search tasks")} dir="auto" />
         {searching && <button type="button" className="chip-text" onClick={() => setQ("")} aria-label={L("נקה חיפוש", "Clear search")}>✕</button>}
       </div>
       {searching && <p className="small muted" role="status">{L(`נמצאו ${shown.length} משימות (מכל המצבים). Enter פותח את הראשונה.`, `${shown.length} found (in every state). Enter opens the first.`)}</p>}

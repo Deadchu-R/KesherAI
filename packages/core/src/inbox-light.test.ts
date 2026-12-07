@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
-import { etagMatches, etagOf, lightTask, LIGHT_GOAL_CHARS, pageOf, SUMMARY_GOAL_CHARS, summaryTask } from "./inbox-light.js";
+import { etagMatches, etagOf, lightTask, LIGHT_GOAL_CHARS, pageOf, searchGoalIds, SUMMARY_GOAL_CHARS, summaryTask } from "./inbox-light.js";
 import { taskInboxRoutes } from "./routes/task-inbox.js";
 import type { TaskInbox } from "./inbox-runner.js";
 import type { KesherServices } from "./services.js";
@@ -101,4 +101,25 @@ test("GET /api/task-inbox?fields=summary: smaller, own rev that follows summary 
   // Old clients: the plain list is unchanged (light, `lite: true`).
   assert.equal((light.json() as { tasks: Array<{ lite: unknown }> }).tasks[0]!.lite, true);
   await app.close();
+});
+
+test("searchGoalIds matches words in the whole goal, past the summary's 120 characters", () => {
+  const tasks = [{ id: "a", goal: `${"x".repeat(300)} Needle haystack` }, { id: "b", goal: "short goal" }, { id: "c" }];
+  assert.deepEqual(searchGoalIds(tasks, "needle"), ["a"]);
+  assert.deepEqual(searchGoalIds(tasks, "HAYSTACK needle"), ["a"]);
+  assert.deepEqual(searchGoalIds(tasks, "needle nothere"), []);
+  assert.deepEqual(searchGoalIds(tasks, "n"), [], "one character matches nothing");
+  assert.deepEqual(searchGoalIds(tasks, "go", 1), ["b"], "max caps the answer");
+});
+
+test("GET /api/task-inbox/search answers only ids, and the summary list stays small", async () => {
+  const tasks = [{ ...fat(1), goal: `${"g".repeat(400)} deepword` }, fat(2)];
+  const inbox = { state: async () => ({ tasks }) } as unknown as TaskInbox;
+  const app = Fastify();
+  await taskInboxRoutes(app, { agentLabels: undefined, paths: { root: "." } } as unknown as KesherServices, inbox);
+  const hit = await app.inject({ method: "GET", url: "/api/task-inbox/search?q=deepword" });
+  assert.deepEqual(hit.json(), { ids: ["t1"] });
+  const list = await app.inject({ method: "GET", url: "/api/task-inbox?fields=summary" });
+  assert.ok(!list.body.includes("deepword"), "the summary list does not carry the full goal");
+  assert.deepEqual((await app.inject({ method: "GET", url: "/api/task-inbox/search" })).json(), { ids: [] });
 });
