@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boxVisible, CANVAS_ARROW_STEP, CANVAS_ZOOM, clampZoom, fitView, flowLayout, keyView, panBy, pinchView, safeCanvasView, toScreen, wheelZoomFactor, zoomAt, zoomTo } from "./canvas-view.js";
+import { boxVisible, CANVAS_ARROW_STEP, CANVAS_ZOOM, CANVAS_ZOOM_PRESETS, clampZoom, fitView, flowLayout, keyView, panBy, pinchView, safeCanvasView, toScreen, wheelZoomFactor, zoomAt, zoomTo } from "./canvas-view.js";
 
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 
@@ -71,4 +71,10 @@ test("flowLayout wraps boxes into rows; a wide box gets its own row", () => {
   assert.deepEqual(boxes, [{ x: 0, y: 0, w: 100, h: 50 }, { x: 110, y: 0, w: 100, h: 80 }, { x: 0, y: 90, w: 100, h: 50 }, { x: 0, y: 150, w: 500, h: 10 }]);
   assert.deepEqual(size, { w: 500, h: 160 });
   assert.deepEqual(flowLayout([], 100, 10), { boxes: [], size: { w: 0, h: 0 } });
+});
+
+test("zoom presets: inside the limits, 50% and 100% reachable exactly", () => {
+  for (const z of CANVAS_ZOOM_PRESETS) assert.equal(clampZoom(z), z);
+  assert.ok(CANVAS_ZOOM_PRESETS.includes(0.5) && CANVAS_ZOOM_PRESETS.includes(1));
+  near(zoomTo({ x: 5, y: 5, zoom: 0.37 }, 0.5, 100, 100).zoom, 0.5);
 });

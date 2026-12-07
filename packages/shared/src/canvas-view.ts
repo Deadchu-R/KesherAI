@@ -24,6 +24,9 @@ export interface CanvasSize {
 /** The zoom limits (10% to 400%) and the step of the + / − buttons and keys. */
 export const CANVAS_ZOOM = { min: 0.1, max: 4, step: 1.25 } as const;
 
+/** The % label's menu: exact zooms to jump to (plus "fit all", which the caller adds). */
+export const CANVAS_ZOOM_PRESETS: readonly number[] = [0.25, 0.5, 1, 2];
+
 /** How far an arrow key pans, in screen pixels (Shift: five times as far). */
 export const CANVAS_ARROW_STEP = 60;
 

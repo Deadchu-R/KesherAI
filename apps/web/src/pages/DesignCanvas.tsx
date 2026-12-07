@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
-  ARTBOARD, artboardSize, boxVisible, CANVAS_ROW_W, CANVAS_START, CANVAS_UNDO_MS, CANVAS_ZOOM, canvasActions, canvasArtboards, canvasCategories,
+  ARTBOARD, artboardSize, boxVisible, CANVAS_ROW_W, CANVAS_START, CANVAS_UNDO_MS, CANVAS_ZOOM, CANVAS_ZOOM_PRESETS, canvasActions, manualDesignPrompt, canvasArtboards, canvasCategories,
   fitView, flowLayout, keyView, nextProposalState, panBy, pinchView, PROPOSAL_STATE_WORDS, safeCanvasProposals, safeCanvasView, toScreen,
   canvasUndoSecondsLeft, wheelZoomFactor, zoomAt, zoomTo, type CanvasArtboard, type CanvasProposal, type CanvasView, type DesignProposalState,
 } from "@kesher/shared";
@@ -24,8 +24,9 @@ import { api, ApiError, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { startPolling } from "../poll";
-import { closePanel } from "../ArtifactPanel";
-import type { SurfacePanelProps } from "../surfaces";
+import { closePanel, openSurface } from "../ArtifactPanel";
+import { clipboardWrite } from "../clipboard";
+import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import "./design-canvas.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
@@ -75,14 +76,48 @@ async function decide(id: string, body: { state: DesignProposalState; approved?:
   }
 }
 
-/** The proposals, refreshed every 20 s (paused while the page is hidden). */
-function useCanvasProposals(): { items: CanvasProposal[] | null; reload: () => void } {
+/**
+ * The proposals, refreshed every 20 s (paused while the page is hidden). `error` is what failed on the last read
+ * ("" when it worked); a failed first read leaves `items` empty, a later one keeps the last list on screen.
+ */
+function useCanvasProposals(): { items: CanvasProposal[] | null; error: string; reload: () => void } {
   const [items, setItems] = useState<CanvasProposal[] | null>(null);
-  const reload = useCallback(() => void api<{ items?: unknown }>("/api/design-proposals?fields=summary").then((r) => setItems(safeCanvasProposals(r?.items)), () => setItems((cur) => cur ?? [])), []);
+  const [error, setError] = useState("");
+  const reload = useCallback(() => void api<{ items?: unknown }>("/api/design-proposals?fields=summary").then(
+    (r) => { setItems(safeCanvasProposals(r?.items)); setError(""); },
+    (e) => { setItems((cur) => cur ?? []); setError((e as Error)?.message || "?"); },
+  ), []);
   useEffect(() => {
     return startPolling(reload, 20_000, { whenHidden: "pause" });
   }, [reload]);
-  return { items, reload };
+  return { items, error, reload };
+}
+
+/** What a failed read shows: what failed and one "Try again" (not the empty state). */
+function LoadError({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <div className="card dcv-error" role="alert" data-testid="dcv-error" dir="auto">
+      <span className="grow">{L("לא הצלחתי לטעון את רשימת העיצובים מהמחשב", "Could not load the design list from the PC")}: <bdi>{error}</bdi></span>
+      <button type="button" data-testid="dcv-retry" onClick={onRetry}>↻ {L("נסה שוב", "Try again")}</button>
+    </div>
+  );
+}
+
+/** Nothing to decide: say so, and what to do next (ask Gemini to design: copy its prompt for 1, 3 or 5 tasks). */
+function EmptyCanvas() {
+  const copy = (n: number) => void clipboardWrite(manualDesignPrompt("A", n)).then(() => toast(L("ההנחיה הועתקה: הדביקו בצ'אט של Gemini עם המחבר של KesherAI", "Prompt copied: paste it into a Gemini chat with the KesherAI connector")), () => toast(L("ההעתקה נכשלה", "Copy failed")));
+  return (
+    <div className="dcv-empty" data-testid="dcv-empty" dir="auto">
+      <p className="stack">
+        <strong>{L("אין עיצובים שממתינים לאישור או לפרסום.", "Nothing waits for approval or to publish.")}</strong>
+        <span className="small muted">{L("הבא בתור: לבקש מ-Gemini לעצב. העתיקו הנחיה והדביקו בצ'אט של Gemini שהמחבר של KesherAI מחובר בו; ההצעות יופיעו כאן.", "Next: ask Gemini to design. Copy a prompt into a Gemini chat with the KesherAI connector on; its proposals show up here.")}</span>
+      </p>
+      <div className="row wrap dcv-chips">
+        {[1, 3, 5].map((n) => <button key={n} type="button" onClick={() => copy(n)}>⧉ {n === 1 ? L("הנחיה למשימה אחת", "Prompt for 1 task") : L(`הנחיה ל-${n} משימות`, `Prompt for ${n} tasks`)}</button>)}
+        <a className="button" href="#/task-inbox?design">{L("לשונית העיצובים", "Designs tab")} ›</a>
+      </div>
+    </div>
+  );
 }
 
 /** The label above an artboard (canvas pixels: it zooms with the pictures). */
@@ -143,7 +178,7 @@ function ActionBar({ p, pending, busy, onAct, onUndo, onFolder, style }: {
   }, [pending]);
   if (pending) {
     return (
-      <div className="dcv-bar" style={style} role="group" aria-label={p.title} dir="auto">
+      <div className="dcv-bar" style={style} role="group" aria-label={p.title} dir="auto" data-testid={`dcv-bar-${p.id}`}>
         <span className="dcv-bar-text">{pending.action === "approve" ? L("✓ מאושר", "✓ Approved") : L("✕ נדחה", "✕ Rejected")}</span>
         <button type="button" onClick={() => onUndo(p.id)}>↶ {L("בטל", "Undo")} ({canvasUndoSecondsLeft(pending.deadline, now)})</button>
       </div>
@@ -152,8 +187,8 @@ function ActionBar({ p, pending, busy, onAct, onUndo, onFolder, style }: {
   const acts = canvasActions(p.state);
   if (!acts.length) return null;
   return (
-    <div className="dcv-bar" style={style} role="group" aria-label={p.title} dir="auto">
-      {acts.includes("approve") && <button type="button" className="primary" disabled={busy} onClick={() => onAct(p, "approve")}>✓ {L("אשר", "Approve")}</button>}
+    <div className="dcv-bar" style={style} role="group" aria-label={p.title} dir="auto" data-testid={`dcv-bar-${p.id}`}>
+      {acts.includes("approve") && <button type="button" className="primary" data-testid={`dcv-approve-${p.id}`} disabled={busy} onClick={() => onAct(p, "approve")}>✓ {L("אשר", "Approve")}</button>}
       {acts.includes("reject") && <button type="button" className="dcv-reject" disabled={busy} onClick={() => onAct(p, "reject")}>✕ {L("דחה", "Reject")}</button>}
       {acts.includes("folder") && <button type="button" disabled={busy} onClick={() => onFolder(p)}>📁 {p.state === "folder" ? L("כתוב שוב לתיקייה", "Write to folder again") : L("פרסם לתיקייה", "Publish to folder")}</button>}
     </div>
@@ -165,8 +200,9 @@ function ActionBar({ p, pending, busy, onAct, onUndo, onFolder, style }: {
  *
  * @param mode - `page` (the #/design page and the chat's side panel: tall) or `inline` (the card in a chat message: short).
  */
-export function DesignCanvas({ mode = "page" }: { mode?: "page" | "inline" }) {
-  const { items, reload } = useCanvasProposals();
+export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "inline"; onOpenPanel?: () => void }) {
+  const { items, error, reload } = useCanvasProposals();
+  const [presets, setPresets] = useState(false);
   const cats = useMemo(() => canvasCategories(items ?? []), [items]);
   const [cat, setCat] = useState<string | null>(null);
   const current = cat !== null && cats.some((c) => c.name === cat) ? cat : (cats[0]?.name ?? "");
@@ -287,6 +323,7 @@ export function DesignCanvas({ mode = "page" }: { mode?: "page" | "inline" }) {
   const isControl = (t: EventTarget | null) => t instanceof Element && !!t.closest("button, a, input, select, textarea, .dcv-bar, .dcv-tools, .dcv-float");
   const onPointerDown = (e: React.PointerEvent) => {
     if (isControl(e.target) || (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1)) return;
+    setPresets(false);
     stage.current!.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, local(e));
     moved.current = 0;
@@ -347,8 +384,10 @@ export function DesignCanvas({ mode = "page" }: { mode?: "page" | "inline" }) {
             ))}
           </div>
         )}
+        {onOpenPanel && <button type="button" className="dcv-open" data-testid="dcv-open-panel" onClick={onOpenPanel}>⛶ {L("פתח בחלון הצד", "Open in the panel")}</button>}
         {mode === "inline" && <a className="button dcv-open" href="#/design">{L("פתח בעמוד", "Open as page")} ›</a>}
       </div>
+      {error && <LoadError error={error} onRetry={reload} />}
       <div
         ref={stage}
         className={`dcv-stage${space ? " grab" : ""}`}
@@ -366,7 +405,7 @@ export function DesignCanvas({ mode = "page" }: { mode?: "page" | "inline" }) {
         onKeyUp={(e) => { if (e.key === " ") setSpace(false); }}
         onBlur={() => setSpace(false)}
       >
-        {!boards.length && <p className="dcv-empty muted" dir="auto">{L("אין עיצובים שממתינים להחלטה או לפרסום.", "No designs waiting for a decision or to publish.")}</p>}
+        {!boards.length && !error && <EmptyCanvas />}
         <div className={`dcv-world${anim ? " dcv-anim" : ""}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`, width: layout.size.w, height: layout.size.h }}>
           {boards.map((b, i) => (boxVisible(view, layout.boxes[i]!, vp) ? <Artboard key={b.p.id} a={b} x={layout.boxes[i]!.x} y={layout.boxes[i]!.y} selected={b.p.id === selected} /> : null))}
         </div>
@@ -410,7 +449,13 @@ export function DesignCanvas({ mode = "page" }: { mode?: "page" | "inline" }) {
           )}
           <div className="dcv-tools" role="toolbar" aria-label={L("זום", "Zoom")}>
             <button type="button" aria-label={L("הקטנה", "Zoom out")} title="−" disabled={view.zoom <= CANVAS_ZOOM.min} onClick={() => zoomBtn(1 / CANVAS_ZOOM.step)}>−</button>
-            <span className="dcv-pct" aria-live="polite">{Math.round(view.zoom * 100)}%</span>
+            <button type="button" className="dcv-pct" data-testid="dcv-zoom-pct" aria-haspopup="menu" aria-expanded={presets} aria-label={L(`זום ${Math.round(view.zoom * 100)}%: בחירת זום`, `Zoom ${Math.round(view.zoom * 100)}%: pick a zoom`)} onClick={() => setPresets((o) => !o)}>{Math.round(view.zoom * 100)}%</button>
+            {presets && (
+              <div className="dcv-presets" role="menu">
+                {CANVAS_ZOOM_PRESETS.map((z) => <button key={z} type="button" role="menuitem" onClick={() => { const c = center(); setView(zoomTo(view, z, c.x, c.y), true); setPresets(false); }}>{Math.round(z * 100)}%</button>)}
+                <button type="button" role="menuitem" onClick={() => { setView(fitView(layout.size, vp), true); setPresets(false); }}>⤢ {L("התאם הכול", "Fit all")}</button>
+              </div>
+            )}
             <button type="button" aria-label={L("הגדלה", "Zoom in")} title="+" disabled={view.zoom >= CANVAS_ZOOM.max} onClick={() => zoomBtn(CANVAS_ZOOM.step)}>+</button>
             <button type="button" title="0" onClick={() => setView(fitView(layout.size, vp), true)}>⤢ {L("הכול", "Fit")}</button>
             <button type="button" title="1" onClick={() => { const c = center(); setView(zoomTo(view, 1, c.x, c.y), true); }}>100%</button>
@@ -421,9 +466,10 @@ export function DesignCanvas({ mode = "page" }: { mode?: "page" | "inline" }) {
   );
 }
 
-/** The chat card (`design_canvas_status`): the same canvas, short, with the same buttons acting directly. */
-export function DesignCanvasCard() {
-  return <DesignCanvas mode="inline" />;
+/** The chat card (`design_canvas_status`): the same canvas, short, with the same buttons acting directly, and "open in the panel". */
+export function DesignCanvasCard({ item }: Partial<SurfaceCardProps>) {
+  const open = () => openSurface(item ?? { surface: "design-canvas", kind: "design-canvas", id: "design-canvas", title: "Design canvas" });
+  return <DesignCanvas mode="inline" onOpenPanel={open} />;
 }
 
 /** The chat's side panel / full screen: the canvas as a page. */
