@@ -92,6 +92,77 @@ export const networkSignature = (): string =>
     .join(",");
 const isLocalUrl = (u?: string) => !!u && /^https?:\/\/(localhost|127\.|\[::1\]|0\.0\.0\.0)/i.test(u);
 
+/** The standard Wake-on-LAN port: a magic packet sent here wakes a sleeping computer. */
+export const WAKE_PORT = 9;
+
+/**
+ * Builds the Wake-on-LAN "magic packet": six 0xFF bytes followed by the
+ * target's 6-byte MAC address repeated sixteen times — 102 bytes in all.
+ * A network card listens for it while the computer sleeps and wakes on it.
+ *
+ * @param mac - The sleeping computer's MAC address (`aa:bb:cc:dd:ee:ff` or `aa-bb-cc-dd-ee-ff`).
+ * @returns The packet's bytes.
+ * @throws When the address is not six bytes of hexadecimal.
+ */
+export function magicPacket(mac: string): Buffer {
+  const parts = mac.trim().split(/[:-]/);
+  if (parts.length !== 6 || parts.some((p) => !/^[0-9a-f]{2}$/i.test(p))) throw new Error(`not a MAC address: ${mac}`);
+  const one = Buffer.from(parts.join(""), "hex");
+  return Buffer.concat([Buffer.alloc(6, 0xff), ...Array.from({ length: 16 }, () => one)]);
+}
+
+/**
+ * Wakes a sleeping computer on this network: sends its magic packet by UDP
+ * broadcast to every LAN address on {@link WAKE_PORT}; the network card
+ * answers even while the computer sleeps. Only a computer on the same LAN
+ * can reach it — from anywhere else the hub command wakes it instead.
+ *
+ * @param mac - The sleeping computer's MAC address.
+ * @returns Resolves when the packet was sent to every address.
+ * @throws An invalid address, or when no socket could be opened.
+ */
+export function wake(mac: string): Promise<void> {
+  const packet = magicPacket(mac);
+  const targets = new Set<string>();
+  for (const list of Object.values(networkInterfaces()))
+    for (const a of list ?? []) {
+      if (a.family !== "IPv4" || a.internal || !a.netmask) continue;
+      const ip = a.address.split(".").map(Number);
+      const mask = a.netmask.split(".").map(Number);
+      targets.add(ip.map((x, i) => (x & (mask[i] ?? 0)) | (~(mask[i] ?? 0) & 255)).join("."));
+    }
+  if (!targets.size) targets.add("255.255.255.255");
+  const sock = createSocket({ type: "udp4" });
+  return new Promise((resolve, reject) => {
+    sock.once("error", (e) => {
+      try {
+        sock.close();
+      } catch {
+        // never bound: nothing to close
+      }
+      reject(e);
+    });
+    sock.bind(() => {
+      try {
+        sock.setBroadcast(true);
+      } catch {
+        // no broadcast permission here: the subnet addresses above still go out
+      }
+      let left = targets.size;
+      for (const t of targets)
+        sock.send(packet, WAKE_PORT, t, () => {
+          if (--left > 0) return;
+          try {
+            sock.close();
+          } catch {
+            // closed by the error handler
+          }
+          resolve();
+        });
+    });
+  });
+}
+
 /**
  * Merges this computer's items with the ones in Drive: the newer change wins
  * for each item (deleting an item on one computer does not delete it on the

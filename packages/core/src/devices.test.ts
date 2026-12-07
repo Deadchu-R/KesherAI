@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeSynced, type DevicesConfig } from "./devices.js";
+import { mergeSynced, magicPacket, WAKE_PORT, type DevicesConfig } from "./devices.js";
 
 test("settings sync: new items arrive, the newer change wins, nothing ping-pongs", () => {
   const laptop: DevicesConfig["stamps"] = {};
@@ -52,4 +52,21 @@ test("the home-network signal only makes a known, unreachable computer be checke
   assert.equal(d.heard(JSON.stringify({ t: "kesher-here", id: "new-pc" })), true, "a new computer: read the list again");
   assert.equal(d.heard(JSON.stringify({ t: "kesher-here", id: "new-pc-2" })), false, "at most once a minute");
   d.close();
+});
+
+test("the Wake-on-LAN magic packet: six 0xFF bytes, then the MAC sixteen times", () => {
+  assert.equal(WAKE_PORT, 9, "the standard Wake-on-LAN port");
+  const p = magicPacket("aa:bb:cc:dd:ee:ff");
+  assert.equal(p.length, 102, "6 + 16 × 6 bytes");
+  assert.deepEqual([...p.subarray(0, 6)], [0xff, 0xff, 0xff, 0xff, 0xff, 0xff], "the sync stream starts the packet");
+  const mac = [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff];
+  for (let i = 0; i < 16; i++) assert.deepEqual([...p.subarray(6 + i * 6, 12 + i * 6)], mac, `MAC copy ${i + 1} of 16`);
+  // The card's address in either separator, any case, arrives as the same bytes.
+  assert.deepEqual(magicPacket("AA-BB-CC-DD-EE-FF"), p, "dashes and uppercase mean the same address");
+  assert.deepEqual(magicPacket(" aa:bb:cc:dd:ee:ff "), p, "spaces around it do not matter");
+  // A wrong address is refused here, not sent as a half-built packet.
+  assert.throws(() => magicPacket("aa:bb:cc"), /not a MAC address/);
+  assert.throws(() => magicPacket("aa:bb:cc:dd:ee"), /not a MAC address/);
+  assert.throws(() => magicPacket("zz:bb:cc:dd:ee:ff"), /not a MAC address/);
+  assert.throws(() => magicPacket("aa:bb:cc:dd:ee:ff:11"), /not a MAC address/);
 });
