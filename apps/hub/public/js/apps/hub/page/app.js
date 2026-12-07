@@ -673,7 +673,7 @@ function agentRows(q) {
     return sortedCards(device.agents.values(), now)
         .filter((c) => {
         const w = runToWorkTask(c);
-        return w.phase === workState.phase && passes(w, workState.filters) && (!q || c.state.title.toLowerCase().includes(q));
+        return w.phase === workState.phase && passes(w, workState.filters) && (!q || (c.state.title ?? "").toLowerCase().includes(q));
     })
         .slice(0, 10);
 }

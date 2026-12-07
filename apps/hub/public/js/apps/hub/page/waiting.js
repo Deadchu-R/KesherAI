@@ -77,7 +77,7 @@ function buttons(v, e) {
 function entry(v, e) {
     const a = e.item;
     const c = e.card;
-    const what = a ? (a.kind === "run" ? (a.next ? a.title : a.title.replace(/^Run in Antigravity\? /, "")) : a.title || a.tool) : c.state.title;
+    const what = a ? (a.kind === "run" ? (a.next ? a.title : (a.title ?? "").replace(/^Run in Antigravity\? /, "")) : a.title || a.tool) : c.state.title;
     const icon = a ? (a.kind === "run" ? "✦" : a.who ? "🤖" : "💬") : c.state.waiting?.reason === "run-press" ? "✦" : "🤖";
     const who = a ? (a.kind === "run" ? (a.next ? L("הבא בתור: להתחיל?", "Next in line: start?") : L("להריץ ב-Antigravity?", "Run in Antigravity?")) : a.who ? L(`סוכן משנה: ${a.who}`, `Sub-agent: ${a.who}`) : L("הסוכן של הצ׳אט", "The chat's agent")) : L("סוכן", "Agent");
     const why = a ? a.reason : (c.state.waiting?.summary ?? "");
