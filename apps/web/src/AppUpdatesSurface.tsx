@@ -10,6 +10,8 @@ import { toast } from "./library";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "./StatusSurfaceShell";
 import { loadState, recentRollback, type RollbackInfo } from "./status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { PartsUpdateBox } from "./PartsUpdateBox";
+import { partsLine, type PartsView } from "./parts-update-view";
 
 /** What the surface reads: `/api/version` and `/api/updates/ready` (the same as UpdatesPage.tsx). */
 interface UpdatesState {
@@ -17,12 +19,14 @@ interface UpdatesState {
   whenFree: boolean;
   wait?: { waitingSince?: number; gaveUpUntil?: number; blockedBy: string[]; lastError?: string };
   guard?: { bad: string[]; lastRollback?: RollbackInfo; checking: "idle" | "running" | "passed" | "failed" } | null;
+  /** "Update in parts" (null when this copy cannot, or the server did not answer). */
+  parts?: PartsView | null;
 }
 
 /** Reads both answers at once. */
 async function readUpdates(): Promise<UpdatesState> {
-  const [version, ready] = await Promise.all([api<UpdatesState["version"]>("/api/version"), api<Omit<UpdatesState, "version">>("/api/updates/ready")]);
-  return { version, ...ready };
+  const [version, ready, parts] = await Promise.all([api<UpdatesState["version"]>("/api/version"), api<Omit<UpdatesState, "version" | "parts">>("/api/updates/ready"), api<PartsView>("/api/updates/parts").catch(() => null)]);
+  return { version, ...ready, parts };
 }
 
 /** A time on the clock, with the day when it is not today. */
@@ -64,6 +68,7 @@ export function AppUpdatesCard({ item }: SurfaceCardProps) {
         <div className="stack small status-lines">
           <bdi className="mono">{versionText(data)}</bdi>
           {wait && <span dir="auto">{wait}</span>}
+          {data.parts?.available && partsLine(data.parts, L) && <span dir="auto" className="parts-update-text">🧩 {partsLine(data.parts, L)}</span>}
           {back && <span className="error" dir="auto">↩ {L(`${back.from} בוטל (${clock(back.at)}), חזרה ל-${back.to}`, `${back.from} rolled back (${clock(back.at)}), back on ${back.to}`)}</span>}
         </div>
       )}
@@ -113,6 +118,7 @@ export function AppUpdatesPanel({ full, onFull }: SurfacePanelProps) {
           {data.whenFree
             ? <button type="button" disabled={busy} onClick={() => setWhenFree(false)}>{L("בטל המתנה", "Stop waiting")}</button>
             : <button type="button" className="primary" disabled={busy} onClick={() => setWhenFree(true)}>{L("התקן כשהמחשב פנוי", "Install when the computer is free")}</button>}
+          <PartsUpdateBox compact />
           {data.guard?.checking === "running" && <p className="small muted" role="status">{L("בודק שהגרסה החדשה עובדת…", "Checking that the new version works…")}</p>}
           {back ? <RollbackDetails r={back} bad={data.guard?.bad ?? []} /> : <p className="small muted">{L("אין ביטול ב-14 הימים האחרונים.", "No rollback in the last 14 days.")}</p>}
         </>

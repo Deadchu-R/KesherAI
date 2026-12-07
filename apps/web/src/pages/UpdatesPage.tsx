@@ -4,6 +4,7 @@ import { desktop } from "../library";
 import { reconnect } from "../Reconnect";
 import { getLocale, t } from "../i18n";
 import { startPolling } from "../poll";
+import { PartsUpdateBox } from "../PartsUpdateBox";
 
 interface UpdateCheck { version: string; commit?: string; install: string; newCommits: Array<{ hash: string; subject: string }>; latestVersion?: string; localChanges: string[]; building?: string; lastAttempts?: Array<{ at: string; from: string; to: string; exitCode: number | null; ok: boolean; reason: string }> }
 interface UpdateProgress { running: boolean; step?: string; log: string[]; error?: string; restartRequired?: boolean; fromSource?: boolean; finishedAt?: string; installFailed?: boolean }
@@ -14,6 +15,7 @@ export function UpdatesPage() {
     <div className="page">
       <h1>{t("updatesNav")}</h1>
       <Updates />
+      <PartsUpdateBox />
       <Components />
       <WhatsNew />
       <UpdateFeed />

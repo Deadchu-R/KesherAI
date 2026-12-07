@@ -26,6 +26,7 @@ import { ASK_CODE_MS } from "../ask-note.js";
 import { askRisk } from "../notify.js";
 import { DEFAULT_TOOL_CAP } from "@kesher/agent";
 import { blockingChats, InstallWhenFree, type FreeState } from "../install-when-free.js";
+import { applyPartsOrInstaller } from "./parts-update.js";
 import { unityCompilingCount } from "../unity-fast.js";
 import { feedName, newestFeed, parseRange, safeFeedFile } from "../update-feed.js";
 import { compareVersions } from "../updates.js";
@@ -1289,7 +1290,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     },
     // A free moment with no app update: the engine plugins in the user's projects update (component-updates.ts).
     ...(s.components ? { onFree: () => s.components!.runIdle() } : {}),
-    apply: () => s.updater.apply(),
+    // Only the changed parts when the release allows it (routes/parts-update.ts), else the full installer.
+    apply: () => applyPartsOrInstaller(s),
     ...(drain
       ? {
           drain,

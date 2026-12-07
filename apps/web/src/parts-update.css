@@ -1,0 +1,5 @@
+/* "Update in parts" box (PartsUpdateBox.tsx): no text leaves the box at 390 px; buttons wrap to the next line. */
+.parts-update { min-width: 0; }
+.parts-update-text { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.parts-update .parts-update-buttons { flex-wrap: wrap; gap: 8px; }
+.parts-update .parts-update-buttons button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }

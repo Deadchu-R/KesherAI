@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import Fastify from "fastify";
+import type { KesherServices } from "../services.js";
+import { applyPartsOrInstaller, partsUpdateRoutes } from "./parts-update.js";
+
+/** Services with only what the routes read. */
+function fake(o: { parts?: boolean; working?: string[]; offer?: "parts" | "installer" | "none" } = {}) {
+  const calls: string[] = [];
+  const partsUpdater = {
+    state: () => ({ phase: "idle", running: { version: "1.0.0", fromParts: false } }),
+    check: async () => (calls.push("check"), { phase: "ready", running: { version: "1.0.0", fromParts: false }, offer: { version: "1.1.0", action: o.offer ?? "parts", changed: [], bytes: 1 } }),
+    apply: async () => (calls.push("apply"), { phase: "downloading", running: { version: "1.0.0", fromParts: false } }),
+  };
+  const s = {
+    ...(o.parts === false ? {} : { partsUpdater }),
+    conversations: { activitySince: () => Object.fromEntries((o.working ?? []).map((id) => [id, { status: "running", since: Date.now() }])) },
+    library: { summary: (id: string) => ({ title: `chat ${id}` }) },
+    taskInbox: { runningTask: () => undefined },
+    resume: { save: async () => void calls.push("resume") },
+    updater: { apply: async () => void calls.push("installer") },
+  } as unknown as KesherServices;
+  return { s, calls };
+}
+
+test("parts routes: state, check, apply; not available without the shell", async () => {
+  const { s, calls } = fake();
+  const app = Fastify();
+  await partsUpdateRoutes(app, s);
+  assert.equal((await app.inject({ method: "GET", url: "/api/updates/parts" })).json().available, true);
+  assert.equal((await app.inject({ method: "POST", url: "/api/updates/parts/check" })).json().offer.action, "parts");
+  const r = await app.inject({ method: "POST", url: "/api/updates/parts/apply", payload: {} });
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual(calls, ["check", "resume", "apply"]);
+
+  const none = fake({ parts: false });
+  const app2 = Fastify();
+  await partsUpdateRoutes(app2, none.s);
+  // A working chat: asked first (409), then forced.
+  const busy = fake({ working: ["c1"] });
+  const app3 = Fastify();
+  await partsUpdateRoutes(app3, busy.s);
+  const asked = await app3.inject({ method: "POST", url: "/api/updates/parts/apply", payload: {} });
+  assert.equal(asked.statusCode, 409);
+  assert.equal(asked.json().code, "chats-working");
+  assert.equal((await app3.inject({ method: "POST", url: "/api/updates/parts/apply", payload: { force: true } })).statusCode, 200);
+  assert.deepEqual((await app2.inject({ method: "GET", url: "/api/updates/parts" })).json(), { available: false });
+  assert.equal((await app2.inject({ method: "POST", url: "/api/updates/parts/apply" })).statusCode, 404);
+});
+
+test("parts: the automatic path uses the parts when it can, else the installer", async () => {
+  const a = fake();
+  await applyPartsOrInstaller(a.s);
+  assert.deepEqual(a.calls, ["check", "apply"]);
+  const b = fake({ offer: "none" });
+  await applyPartsOrInstaller(b.s);
+  assert.deepEqual(b.calls, ["check", "installer"]);
+  const c = fake({ parts: false });
+  await applyPartsOrInstaller(c.s);
+  assert.deepEqual(c.calls, ["installer"]);
+});

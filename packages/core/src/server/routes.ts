@@ -134,6 +134,7 @@ import { generateRoutes } from "../routes/generate.js";
 import { downloadRoutes } from "../routes/downloads.js";
 import { openAIRoutes } from "../routes/openai.js";
 import { libraryRoutes } from "../routes/library.js";
+import { partsUpdateRoutes } from "../routes/parts-update.js";
 import { editorUploadRoutes } from "../routes/editor-upload.js";
 import { helperRoutes } from "../routes/helpers.js";
 import { resumeRoutes } from "../routes/resume.js";
@@ -266,6 +267,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await githubRoutes(app, services);
   await deviceRoutes(app, services);
   await libraryRoutes(app, services);
+  await partsUpdateRoutes(app, services);
   await editorUploadRoutes(app, async (id) => { const c = services.library.summary(id); return c ? services.conversations.workspaceOf(c) : undefined; });
   await helperRoutes(app, services);
   await resumeRoutes(app, services);
