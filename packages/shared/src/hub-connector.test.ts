@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONNECTOR_LIMITS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, mapConnectorText, parseConnectorAnswer, parseConnectorQuery } from "./hub-connector.js";
+import { CONNECTOR_LIMITS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, GEMINI_CONNECTOR_OPS, mapConnectorText, parseConnectorAnswer, parseConnectorQuery } from "./hub-connector.js";
 import { DEFAULT_OPT_IN, cleanOptIn, parseSealedBody } from "./hub-protocol.js";
 
 test("connector queries: only the listed ops and the hub page's actions; ids and fields checked", () => {
@@ -123,4 +123,18 @@ test("parseConnectorQuery: batch-items and batch-plan keep a checked selection (
   assert.equal(parseConnectorQuery({ ...base, op: "batch-plan", scope: "everything" }), null);
   assert.equal(parseConnectorQuery({ ...base, op: "batch-items", ids: ["a"] }), null);
   assert.equal(parseConnectorQuery({ ...base, op: "batch-items", kinds: ["video"] }), null);
+});
+
+test("batch-get: a checked copy or link and part; the answer keeps the part's lines, capped, with a sane place", () => {
+  const base = { queryId: "q1", at: 1 };
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "batch-get", copy: "a-1", part: 2 }), { ...base, op: "batch-get", copy: "a-1", part: 2 });
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "batch-get", link: "B".repeat(22) }), { ...base, op: "batch-get", link: "B".repeat(22), part: 1 });
+  assert.equal(parseConnectorQuery({ ...base, op: "batch-get", copy: "bad" }), null);
+  assert.ok(GEMINI_CONNECTOR_OPS.includes("batch-get"), "Gemini's own op: no Claude opt-in needed");
+  const a = parseConnectorAnswer({ queryId: "q1", ok: true, at: 1, doc: `line 1\nline 2\u0007\n${"x".repeat(20_000)}`, part: 1, parts: 3 })!;
+  assert.ok(a.doc!.startsWith("line 1\nline 2 \n"));
+  assert.ok(a.doc!.length <= 8000);
+  assert.deepEqual([a.part, a.parts], [1, 3]);
+  const odd = parseConnectorAnswer({ queryId: "q1", ok: true, at: 1, doc: "x", part: 4, parts: 3 })!;
+  assert.equal(odd.part, undefined);
 });

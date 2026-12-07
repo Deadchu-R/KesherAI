@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { GeminiBatchRow } from "@kesher/shared";
-import { copiedNextLine, copyButtonLabel, copyRangeLabel, lowPerCopyNote, moreCopiesLabel, nextCopy, markRowsSent, getTicked, nextBlockedReason, pickNextForGemini, liveTicked, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "./gemini-batch-pick.js";
+import { copiedNextLine, copyButtonLabel, copyRangeLabel, lowPerCopyNote, moreCopiesLabel, nextCopy, markRowsSent, getTicked, nextBlockedReason, pickNextForGemini, liveTicked, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit, nextPartLabel } from "./gemini-batch-pick.js";
 
 const row = (kind: GeminiBatchRow["kind"], id: string, o: Partial<GeminiBatchRow> = {}): GeminiBatchRow => ({ key: `${kind}:${id}`, kind, id, title: id, category: "3", state: "waiting", chars: 10, ...o });
 const rows = [row("design", "a"), row("design", "b", { state: "sent" }), row("research", "7", { category: "0a" }), row("deep", "9"), row("code", "c", { held: true })];
@@ -118,4 +118,10 @@ test("markRowsSent: right after a copy exactly the copied waiting rows move to i
   assert.equal(l.rows.find((r) => r.key === "design:b")!.sentAt, undefined, "an item already in progress keeps its own time");
   assert.deepEqual([l.used, l.kinds, l.categories], [3, { design: 0, research: 0, deep: 1, code: 1 }, [{ id: "3", count: 2 }]]);
   assert.equal(markRowsSent(list, ["design:b"], at), list, "nothing waiting was copied: unchanged");
+});
+
+test("nextPartLabel: names the next part of a split batch; empty when none is left", () => {
+  assert.equal(nextPartLabel([{ index: 2, total: 3 }, { index: 3, total: 3 }], false), "Copy the next part (2 of 3)");
+  assert.equal(nextPartLabel([{ index: 3, total: 3 }], true), "העתק את החלק הבא (3 מתוך 3)");
+  assert.equal(nextPartLabel([], false), "");
 });

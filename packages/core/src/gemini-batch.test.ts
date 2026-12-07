@@ -362,3 +362,86 @@ test("Gem instructions: private rules are never shown", async () => {
   const { svc } = make([task("t1")], { leaks: (t) => t.includes("Rules for the KesherAI design tasks") });
   await assert.rejects(svc.gem(), /private/);
 });
+
+test("modes: connector by default with a paired hub; the clipboard holds a short prompt, the whole copy is fetched in parts", async () => {
+  const tasks = Array.from({ length: 12 }, (_, i) => task(`t${i + 1}`, { goal: `Design the screen "Screen ${i + 1}" as a board. ${"detail ".repeat(300)}` }));
+  const { svc, store } = make(tasks, { chars: 0, research, limits: { maxInFlight: 30, perCopy: 12 }, hubUrl: () => "https://hub.example" });
+  const l = await svc.list();
+  assert.deepEqual([l.mode, l.remote], ["connector", true]);
+  const b = await svc.build({ scope: "all" });
+  assert.equal(b.mode, "connector");
+  const fetched = b.copies.filter((c) => c.via === "connector");
+  assert.equal(fetched.length, 2, "twelve designs and a research at twelve per copy: two fetched copies, not twelve");
+  assert.ok(fetched.every((x) => x.chars < 800));
+  const c = fetched[0]!;
+  assert.ok(c.chars < 800 && c.fullChars! > 20_000, `${c.chars} / ${c.fullChars}`);
+  assert.match(c.text, new RegExp(`kesher_batch_get with copy "${c.copyId}" and part 1, then parts 2 to ${c.parts}`));
+  assert.deepEqual(b.pasted, [], "deep:13 is already at Gemini, so nothing is pasted");
+  // The fetch: every part in order gives back the whole copy, rules included.
+  const parts: string[] = [];
+  for (let p = 1; p <= c.parts!; p++) {
+    const g = await svc.get({ copy: c.copyId!, part: p });
+    assert.ok(!("error" in g));
+    assert.equal(g.parts, c.parts);
+    parts.push(g.doc);
+  }
+  const whole = parts.join("");
+  assert.equal(whole, store.state.published![c.copyId!]!.text);
+  assert.match(whole, /Rules for the design tasks below/);
+  assert.deepEqual(fetched[1]!.ids, ["research:12"]);
+  assert.match(whole, /kesher_batch_claim/);
+  assert.equal(store.state.published![c.copyId!]!.link, undefined, "a connector copy has no link");
+  assert.ok("error" in (await svc.get({ copy: c.copyId!, part: c.parts! + 1 })));
+  assert.ok("error" in (await svc.get({ copy: "zz-1", part: 1 })));
+});
+
+test("modes: Deep Research is pasted in connector mode; without a paired hub every copy is pasted text (fallback said)", async () => {
+  const deepOnly = async () => ({ ...(await research()), items: [{ id: 14, title: "KesherAI#14 Landscape", category: "8", deep: true, prompt: "KesherAI#14 Landscape\n\nResearch topic: Landscape" }] });
+  const { svc } = make([task("t1")], { research: deepOnly, hubUrl: () => "https://hub.example" });
+  const b = await svc.build({ scope: "all" });
+  assert.deepEqual(b.pasted, ["deep:14"]);
+  assert.deepEqual(b.copies.map((c) => [c.ids, c.via ?? "text"]), [[["design:t1"], "connector"], [["deep:14"], "text"]]);
+  assert.notEqual(b.copies[0]!.copyId, b.copies[1]!.copyId, "the two groups never share a copy id");
+  const none = await make([task("t1")]).svc.build({ scope: "all" });
+  assert.deepEqual([none.mode, !!none.fallback, none.copies[0]!.via], ["text", true, undefined]);
+});
+
+test("link mode: a random link per copy; security tasks are pasted; the link serves for 24 hours or until its tasks are done", async () => {
+  let now = NOW;
+  const tasks = [task("t1"), task("t2", { title: "עיצוב: מסך אבטחה", goal: "Design the security settings screen" }), task("t3")];
+  const { svc, store } = make(tasks, { chars: 0, hubUrl: () => "https://hub.example", randomId: () => "R".repeat(22), now: () => now });
+  assert.equal(await svc.setMode("link"), "link");
+  assert.equal(await svc.setMode("nope"), undefined);
+  assert.equal((await svc.list()).mode, "link");
+  const b = await svc.build({ scope: "all" });
+  assert.equal(b.mode, "link");
+  assert.deepEqual(b.pasted, ["design:t2"], "the security task never goes by link");
+  const linked = b.copies.find((c) => c.via === "link")!;
+  assert.deepEqual(linked.ids, ["design:t1", "design:t3"]);
+  assert.match(linked.text, /https:\/\/hub\.example\/gb\/R{22}/);
+  assert.ok(!Object.values(store.state.published!).some((p) => p.text.includes("מסך אבטחה")), "the security task is not published");
+  const g = await svc.get({ link: "R".repeat(22), part: 1 });
+  assert.ok(!("error" in g));
+  assert.ok("error" in (await svc.get({ link: "S".repeat(22), part: 1 })), "an unknown link");
+  // Done: every item of the copy delivered ends the link.
+  await svc.setState(["design:t1", "design:t3"], "sent");
+  await svc.claim({ ids: ["design:t1", "design:t3"], copy: linked.copyId! });
+  await svc.finish({ ids: ["design:t1"], copy: linked.copyId! });
+  assert.ok(!("error" in (await svc.get({ link: "R".repeat(22), part: 1 }))), "one item still open");
+  await svc.finish({ ids: ["design:t3"], copy: linked.copyId! });
+  assert.match((await svc.get({ link: "R".repeat(22), part: 1 }) as { error: string }).error, /expired or its tasks are done/);
+  // 24 hours: a new copy's link stops by itself.
+  await svc.setState(["design:t1", "design:t3"], "waiting");
+  const again = await svc.build({ ids: ["design:t1"] });
+  assert.ok(!("error" in (await svc.get({ copy: again.copies[0]!.copyId!, part: 1 }))));
+  now += 24 * 3600_000 + 1;
+  assert.ok("error" in (await svc.get({ copy: again.copies[0]!.copyId!, part: 1 })));
+  // A private word added since: refused at the read.
+  now = NOW;
+  const priv = make([task("t1")], { hubUrl: () => "https://hub.example", now: () => now });
+  const pb = await priv.svc.build({ scope: "all" });
+  let leak = false;
+  const scan = new GeminiBatches({ ...((priv.svc as unknown as { d: GeminiBatchDeps }).d), leaks: () => leak });
+  leak = true;
+  assert.match((await scan.get({ copy: pb.copies[0]!.copyId!, part: 1 }) as { error: string }).error, /private/);
+});

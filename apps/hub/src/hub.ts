@@ -1633,23 +1633,28 @@ export class Hub {
    * connector belongs to, the same sealed way as {@link connectorAsk}, and returns its acknowledgement in words. Needs that PC
    * online (the claim is a live handshake: never queued); without it, the copy stays "sent, unconfirmed" on the PC.
    *
-   * @param op - "batch-claim" or "batch-done".
-   * @param args - The checked arguments (ids, copy, plan).
-   * @returns The PC's answer text, or an error in words.
+   * `batch-get` (gemini-batch-remote.ts) reads one part of a copy the owner made for Gemini, by its copy id
+   * (`kesher_batch_get`) or its link id (the `/gb/<id>` link); the hub keeps nothing of it.
+   *
+   * @param op - "batch-claim", "batch-done" or "batch-get".
+   * @param args - The checked arguments (ids, copy, plan; or copy / link and part).
+   * @returns The PC's answer text (and for `batch-get` the part's text and place), or an error in words.
    */
-  async geminiBatchAsk(op: "batch-claim" | "batch-done", args: { ids: string[]; copy?: string; by?: string; plan?: string }): Promise<{ text: string; pc: string } | { error: string }> {
+  async geminiBatchAsk(op: "batch-claim" | "batch-done" | "batch-get", args: { ids?: string[]; copy?: string; by?: string; plan?: string; link?: string; part?: number }): Promise<{ text: string; pc: string; doc?: string; part?: number; parts?: number } | { error: string }> {
     if (this.paused) return { error: "The hub is paused." };
     const row = this.geminiRow();
     if (!row || !this.store.device(row.deviceId)) return { error: "The Gemini connector is not set up (KesherAI › Settings › Kesher Cloud › Connect Gemini)." };
     const pc = this.presence().find((d) => d.id === row.deviceId);
-    if (!pc?.online) return { error: "KesherAI's PC is not online now, so the claim was not recorded. Write the line \"Taking: <keys>\" and go on." };
+    if (!pc?.online) return { error: op === "batch-get" ? "KesherAI's PC is not online now, so the copy cannot be read. Try again when it is on." : "KesherAI's PC is not online now, so the claim was not recorded. Write the line \"Taking: <keys>\" and go on." };
     if (!this.limits.take(`batchClaim:${row.deviceId}`, LIMITS.connectorAsk)) return { error: "Too many claim calls in a minute; try again shortly." };
     const q = parseConnectorQuery({ op, ...args, queryId: randomB64url(12), at: this.now() });
     if (!q) return { error: "Those ids are not allowed." };
     this.audit(`mcp-kesher_${op.replace("-", "_")}`, { deviceId: row.deviceId });
     const r = await this.askPc(pc, q, CONNECTOR_LIMITS.waitMs);
     if ("error" in r) return r;
-    return r.answer.ok ? { text: r.answer.text ?? "Received.", pc: r.pc } : { error: r.answer.text ?? "The PC refused." };
+    if (!r.answer.ok) return { error: r.answer.text ?? "The PC refused." };
+    const { doc, part, parts } = r.answer;
+    return { text: r.answer.text ?? "Received.", pc: r.pc, ...(doc !== undefined ? { doc } : {}), ...(part ? { part } : {}), ...(parts ? { parts } : {}) };
   }
 
   /** Seals one checked query to a PC over its open socket (never queued) and waits for its answer. */

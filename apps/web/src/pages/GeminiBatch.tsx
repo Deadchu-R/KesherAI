@@ -8,7 +8,7 @@
  * same on the Tasks tabs, in the chat card and on the phone in remote.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { autoBatchKeys, BATCH_KINDS, batchCategoryName, batchPriority, moveInOrder, batchKindName, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type BatchKind, type GeminiBatchLimits, type GeminiBatchCopy, type GeminiBatchRow } from "@kesher/shared";
+import { autoBatchKeys, BATCH_KINDS, BATCH_MODES, type BatchMode, batchCategoryName, batchPriority, moveInOrder, batchKindName, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type BatchKind, type GeminiBatchLimits, type GeminiBatchCopy, type GeminiBatchRow } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
@@ -31,6 +31,9 @@ interface BatchList {
   used: number;
   /** The owner's order of the automatic list, saved on the PC (older PCs send none). */
   order?: string[];
+  /** How copies reach Gemini, and whether a paired hub allows the connector and link modes (older PCs send neither). */
+  mode?: BatchMode;
+  remote?: boolean;
 }
 
 /** What `POST /api/gemini-batch` returns. */
@@ -44,6 +47,39 @@ interface Built {
   maxChars?: number;
   /** True when the copies leave the rules out (the owner's Gem holds them). */
   gem?: boolean;
+  /** The mode the build used, why it fell back, and the items that went as pasted text in a connector or link build. */
+  mode?: BatchMode;
+  fallback?: string;
+  pasted?: string[];
+}
+
+/** Each mode's name and one line on what it does and its limit (he, en). */
+const MODE_TEXT: Record<BatchMode, [string, string, string, string]> = {
+  connector: ["🔌 מחבר", "🔌 Connector", "מעתיקים הנחיה קצרה; Gemini קורא את המשימות דרך המחבר. לא עובד בצ'אט של מחקר מעמיק.", "Copies a short prompt; Gemini reads the tasks through the connector. Not in Deep Research chats."],
+  link: ["🔗 קישור", "🔗 Link", "הנחיה קצרה עם קישור אקראי ל-24 שעות. כל מי שיש לו את הקישור יכול לקרוא אותו; משימות פרטיות או אבטחה מודבקות כטקסט.", "A short prompt with a random link for 24 hours. Anyone with the link can read it; private or security tasks are pasted as text."],
+  text: ["📋 טקסט מלא", "📋 Full text", "הטקסט כולו מודבק, מחולק להעתקות לפי מגבלת התווים (הכללים יכולים לשבת ב-Gem).", "The whole text is pasted, split into copies by the character budget (the rules can live in a Gem)."],
+};
+
+/**
+ * The mode choice (connector, link, full text), saved on the PC so the page, the chat card and the phone share it.
+ *
+ * @param p.mode - The saved mode.
+ * @param p.remote - True when a paired hub makes the connector and link modes possible.
+ * @param p.onPick - Saves a new mode.
+ */
+function ModePick({ mode, remote, onPick }: { mode: BatchMode; remote: boolean; onPick: (m: BatchMode) => void }) {
+  const he = getLocale() === "he";
+  return (
+    <div className="stack gbatch-mode">
+      <div className="gbatch-tools" role="radiogroup" aria-label={L("איך ההעתקה מגיעה ל-Gemini", "How a copy reaches Gemini")}>
+        {BATCH_MODES.map((m) => (
+          <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? "on" : ""} onClick={() => mode !== m && onPick(m)}>{MODE_TEXT[m][he ? 0 : 1]}</button>
+        ))}
+      </div>
+      <span className="small muted" dir="auto">{MODE_TEXT[mode][he ? 2 : 3]}</span>
+      {!remote && mode !== "text" && <span className="small research-hint" role="status" dir="auto">{L("אין Kesher Cloud מחובר, לכן ההעתקות יודבקו כטקסט מלא עד שתחברו אותו.", "No Kesher Cloud is paired, so copies are pasted as full text until you pair it.")}</span>}
+    </div>
+  );
 }
 
 /** What `GET /api/gemini-batch/gem` returns. */
@@ -189,6 +225,16 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
       setBusy(false);
     }
   };
+  /** Saves the mode (shown at once in every open card); a failure reloads the saved one. */
+  const pickMode = (m: BatchMode): void => {
+    if (list) shareList({ ...list, mode: m });
+    setBuilt(null);
+    setDone([]);
+    void api("/api/gemini-batch/mode", { method: "PUT", body: { mode: m } }).catch((e) => {
+      toast((e as Error).message);
+      load();
+    });
+  };
   /** One tap back to the default per copy (a saved low value is why a selection splits into several copies). */
   const resetPerCopy = (): void => void api("/api/gemini-batch/limits", { method: "PUT", body: { perCopy: GEMINI_BATCH.maxItems } }).then(() => { setBuilt(null); setDone([]); load(); }, (e) => toast((e as Error).message));
   if (!list) return <p className="small muted">{L("טוען…", "Loading…")}</p>;
@@ -225,6 +271,8 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
           <button key={k} type="button" className={shown.includes(k) ? "on" : ""} aria-pressed={shown.includes(k)} onClick={() => toggleKind(k)}>{batchKindName(k, he)} ({all.filter((r) => r.kind === k && r.state === "waiting").length}+{all.filter((r) => r.kind === k && r.state === "sent").length})</button>
         ))}
       </div>
+      {/* Older PCs send no mode: the choice is left out there (they always paste the full text). */}
+      {list.mode && <ModePick mode={list.mode} remote={!!list.remote} onPick={pickMode} />}
       <b dir="auto">🤖 {L(`הבאות בתור ל-Gemini (${auto.keys.length})`, `Next for Gemini (${auto.keys.length})`)}</b>
       <div className="gbatch-list" style={compact ? { maxHeight: 220 } : undefined}>
         {!auto.keys.length && <span className="small muted" dir="auto">{nextBlockedReason(auto, max, he)}</span>}
@@ -296,12 +344,14 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
               <button type="button" className={done.includes(c.index) ? "on" : ""} aria-pressed={done.includes(c.index)} onClick={() => void copyPart(c)}>
                 {done.includes(c.index) ? "✓ " : "⧉ "}{copyRangeLabel(built.copies, c.index, he)}
               </button>
-              <span className="tinbox-chip gbatch-chip" dir="ltr">{c.chars.toLocaleString()}{c.over ? " ⚠" : ""}</span>
+              <span className="tinbox-chip gbatch-chip" dir="auto">{c.via === "connector" ? `🔌 ${L("מחבר", "connector")}` : c.via === "link" ? `🔗 ${L("קישור · 24 ש'", "link · 24 h")}` : <bdi dir="ltr">{c.chars.toLocaleString()}{c.over ? " ⚠" : ""}</bdi>}</span>
             </div>
           ))}
           <span className="small muted" dir="auto">
+            {built.fallback ? `${L("אין Kesher Cloud מחובר: הועתק טקסט מלא.", "No Kesher Cloud paired: full text was copied.")} ` : ""}
+            {built.pasted?.length ? `${L(`${built.pasted.length} משימות הודבקו כטקסט (מחקר מעמיק${built.mode === "link" ? " או אבטחה" : ""}).`, `${built.pasted.length} task(s) pasted as text (Deep Research${built.mode === "link" ? " or security" : ""}).`)} ` : ""}
             {built.copies.some((c) => c.over) ? `${L("⚠ העתקה מעל התקציב: משימה אחת גדולה נשלחת שלמה (לא מקוצרת).", "⚠ A copy over the budget: one big task goes whole (never cut).")} ` : ""}
-            {built.maxChars && !built.gem ? L("הגדרת Gem למטה מוציאה את הכללים מכל העתקה.", "Setting up a Gem below takes the rules out of every copy.") : ""}
+            {built.maxChars && !built.gem && built.copies.some((c) => !c.via) ? L("הגדרת Gem למטה מוציאה את הכללים מכל העתקה.", "Setting up a Gem below takes the rules out of every copy.") : ""}
           </span>
         </div>
       )}

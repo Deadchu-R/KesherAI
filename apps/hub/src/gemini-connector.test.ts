@@ -72,14 +72,14 @@ test("Gemini connector: only a PC makes it; the secret is shown once and only it
   assert.ok(!isHubError(status) && !("secret" in status));
 });
 
-test("scope: the Gemini address lists its eight tools and refuses every other tool and method; its secret opens nothing on /mcp", async () => {
+test("scope: the Gemini address lists its nine tools and refuses every other tool and method; its secret opens nothing on /mcp", async () => {
   const { hub, pair } = await setup();
   const pc = await pair("pc", "Desk");
   const made = await hub.geminiConnector(pc.token, { action: "create" });
   assert.ok(!isHubError(made) && made.secret);
   const path = `${GEMINI_PATH}/${made.secret}`;
   const list = await rpc(hub, path, "tools/list");
-  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name), ["kesher_submit_research", "kesher_submit_design", "kesher_next_research", "kesher_next_design", "kesher_next_code", "kesher_submit_code", "kesher_batch_claim", "kesher_batch_done"]);
+  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name), ["kesher_submit_research", "kesher_submit_design", "kesher_next_research", "kesher_next_design", "kesher_next_code", "kesher_submit_code", "kesher_batch_claim", "kesher_batch_get", "kesher_batch_done"]);
   // The batch handshake: arguments are checked on the hub; with the PC off the claim is refused in words (nothing is kept).
   const claim = async (args: Record<string, unknown>) => (await rpc(hub, path, "tools/call", { name: "kesher_batch_claim", arguments: args })).data.result as { isError?: boolean; content: Array<{ text: string }> };
   assert.match((await claim({ ids: ["nope"], copy: "a-1" })).content[0]!.text, /task keys/);
@@ -550,4 +550,62 @@ test("batch submit: reports in one call, each sent and leased on its own, per-it
   const big = "x".repeat(190_000);
   const ok = await submit({ agent: "A", reports: [report(13, { report_markdown: big }), report(15, { research_id: undefined, title: "Other", report_markdown: `${big}y` })] });
   assert.ok(!ok.isError, ok.content[0]!.text);
+});
+
+test("batch copies: kesher_batch_get reads one part from the PC; the /gb/ link joins the parts as plain text; nothing is kept on the hub", async () => {
+  const { hub, store, sockets, pair } = await setup();
+  const pc = await pair("pc", "Desk");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+  const path = `${GEMINI_PATH}/${made.secret}`;
+  const LINK = "L".repeat(22);
+  const parts = ["KesherAI batch copy\n", "the tasks: secret-free text"];
+  const asked: Array<Record<string, unknown>> = [];
+  // A fake PC: opens each query with the hub's key and answers with one part (or "gone").
+  const send = sockets.send.bind(sockets);
+  sockets.send = (id, f) => {
+    const sent = send(id, f);
+    if (sent && id === pc.id && f.t === "deliver" && f.env.kind === "connector_query") {
+      void (async () => {
+        const q = (await openEnvelope(f.env, pc.keys.privateKey, pc.hubKey)) as unknown as { queryId: string; op: string; copy?: string; link?: string; part: number };
+        asked.push(q);
+        const known = q.copy === "a-1" || q.link === LINK;
+        const a = known ? { ok: true, doc: parts[q.part - 1], part: q.part, parts: 2, text: `Part ${q.part} of 2` } : { ok: false, text: "This link has expired or its tasks are done." };
+        const env = await sealMessage({ from: pc.id, to: "hub", kind: "connector_answer" }, { type: "connector_answer", queryId: q.queryId, at: 1, ...a } as never, pc.keys.privateKey, pc.hubKey);
+        await hub.onFrame(pc.id, JSON.stringify({ t: "send", env }));
+      })();
+    }
+    return sent;
+  };
+  const get = async (args: Record<string, unknown>) => (await rpc(hub, path, "tools/call", { name: "kesher_batch_get", arguments: args })).data.result as { isError?: boolean; content: Array<{ text: string }>; structuredContent?: { part?: number; parts?: number } };
+  const link = (id: string, method = "GET") => connectorRoute(new Request(`${ORIGIN}/gb/${id}`, { method }), hub, "iphash");
+  // The PC is off: refused in words; the link says it is offline.
+  const off = await get({ copy: "a-1" });
+  assert.equal(off.isError, true);
+  assert.match(off.content[0]!.text, /not online now/);
+  assert.equal((await link(LINK))!.status, 503);
+  sockets.on.add(pc.id);
+  assert.match((await get({ copy: "x" })).content[0]!.text, /copy id/);
+  assert.match((await get({ copy: "a-1", link: LINK })).content[0]!.text, /Unknown field "link"/, "the connector reads by copy id only");
+  const two = await get({ copy: "a-1", part: 2 });
+  assert.ok(!two.isError);
+  assert.equal((JSON.parse(two.content[0]!.text) as { text: string }).text, "Part 2 of 2\n\nthe tasks: secret-free text");
+  assert.deepEqual([two.structuredContent?.part, two.structuredContent?.parts], [2, 2]);
+  // The link: both parts joined, plain text, never cached or indexed.
+  const r = (await link(LINK))!;
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), parts.join(""));
+  assert.match(r.headers.get("content-type") ?? "", /text\/plain/);
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  assert.match(r.headers.get("x-robots-tag") ?? "", /noindex/);
+  // Expired, done or unknown: a plain 404; a malformed id never reaches the PC; only GET.
+  const before = asked.length;
+  assert.equal((await link("M".repeat(22)))!.status, 404);
+  assert.equal(asked.length, before + 1);
+  assert.equal((await link("short"))!.status, 404);
+  assert.equal((await link("bad/../x"))!.status, 404);
+  assert.equal(asked.length, before + 1, "malformed ids are refused on the hub");
+  assert.equal((await link(LINK, "POST"))!.status, 405);
+  assert.ok(isConnectorPath(`/gb/${LINK}`));
+  assert.ok(!JSON.stringify([...store.queued(pc.id)]).includes("secret-free"), "nothing of a copy is queued or kept");
 });

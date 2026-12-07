@@ -65,7 +65,10 @@ Common ending (paste at the end of every prompt):
 
 ## Long batches: the size budget and the Gem (07.12)
 
-Gemini's message box cuts a long paste (~7,500 characters). KesherAI's "Copy many for Gemini" therefore:
+Gemini's message box cuts a long paste (~7,500 characters). KesherAI's "Copy many for Gemini" has three modes (on the
+card): **connector** (default: a short prompt; Gemini reads the copy with `kesher_batch_get`; not in Deep Research chats),
+**link** (a short prompt with a random hub link, public to anyone with it for 24 hours or until the tasks are done; private or
+security tasks are pasted instead) and **full text**, which:
 - splits every batch into copies of at most 7,000 characters (Settings: "Most characters per copy"); one task bigger
   than that goes alone and whole;
 - offers "Gem instructions (one-time setup)": paste them once into a Gem's instructions (Gems › New Gem), tick

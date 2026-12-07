@@ -18,9 +18,11 @@
  * copy is offered again after `BATCH_CLAIM.unconfirmedMinutes` (no slot held), so two chats never take the same task.
  */
 import { BATCH_ID, BATCH_KEY, batchKey, buildGeminiBatches, geminiGemInstructions, textFingerprint, cleanBatchLimits, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type GeminiBatchLimits, categoryOf, codeBatchEnding, codeRules, designBatchEnding, designRules, REVISION_CATEGORY, selectBatchRows, batchLabel, type BatchKind, type BatchSelection, type GeminiBatchCopy, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow, type AgentPromptItem } from "@kesher/shared";
+import { BATCH_REMOTE, connectorPrompt, DEFAULT_BATCH_MODE, docParts, isSecurityItem, linkPrompt, parseBatchMode, type BatchGetArgs, type BatchMode } from "@kesher/shared";
 import { BATCH_DEFAULT_PROVIDER, batchClaimPhase, type BatchClaimArgs, type BatchClaimResult, type BatchDoneResult } from "@kesher/shared";
 import { buildDesignQueue, REVISION_PREFIX, type DesignQueueInput } from "./design-queue.js";
 import { submitEnding } from "./research-deep.js";
+import { randomBytes } from "node:crypto";
 
 /** The most items of one kind a list holds. */
 export const GEMINI_BATCH_LIST_MAX = 60;
@@ -61,7 +63,17 @@ export interface GeminiBatchDeps {
   cacheMs?: number;
   /** Where the timing line goes (`[perf] gemini-batch build items=N chars=N copies=N ms=N`); absent: console.info. */
   log?: (line: string) => void;
+  /**
+   * The paired hub's address (connector and link modes, gemini-batch-remote.ts); undefined while there is none, and then
+   * every copy is pasted as text.
+   */
+  hubUrl?: () => string | undefined;
+  /** A new link id (22 base64url characters, 128 random bits); tests pass their own. */
+  randomId?: () => string;
 }
+
+/** The most copies kept for fetching at once (older ones go first). */
+export const MAX_PUBLISHED = 60;
 
 /** The slow sources one press reads (see {@link GeminiBatchDeps.cacheMs}). */
 interface Sources {
@@ -78,6 +90,13 @@ export interface GeminiBatchSaved {
   limitsVersion?: number;
   /** The owner's own order of the automatic list (↑ / ↓ on the card), item keys first to last; kept on the PC (07.12). */
   order?: string[];
+  /** How copies reach Gemini (gemini-batch-remote.ts); absent: {@link DEFAULT_BATCH_MODE}. */
+  mode?: BatchMode;
+  /**
+   * The copies Gemini may fetch (connector or link mode), by copy id: their whole text, their items, when they were made
+   * and the link id of a link copy. Each goes after {@link BATCH_REMOTE.ttlHours} hours or once all its items are done.
+   */
+  published?: Record<string, { at: string; ids: string[]; text: string; link?: string }>;
   /**
    * The fingerprint of the Gem instructions the owner marked as pasted into a Gemini Gem (7.12); while it matches the
    * current instructions, copies carry one pointer line instead of the rules. A changed text falls back to the full rules.
@@ -141,6 +160,9 @@ export interface GeminiBatchList {
   used: number;
   /** The owner's saved order of the automatic list (only keys still waiting); see {@link GeminiBatches.setOrder}. */
   order: string[];
+  /** How copies reach Gemini, and whether a paired hub makes the connector and link modes possible now. */
+  mode: BatchMode;
+  remote: boolean;
 }
 
 /** What a build returns. */
@@ -158,6 +180,24 @@ export interface GeminiBatchBuilt {
   maxChars: number;
   /** True when the copies leave the rules out (the owner's Gem holds them). */
   gem: boolean;
+  /** The mode the build used, and why it differs from the owner's (no paired hub). */
+  mode: BatchMode;
+  fallback?: string;
+  /** Items of a connector or link build that went as pasted text instead (Deep Research; security tasks for a link). */
+  pasted: string[];
+}
+
+/**
+ * The published copies still fetchable: younger than {@link BATCH_REMOTE.ttlHours} hours and with an item not done yet,
+ * at most {@link MAX_PUBLISHED} (the newest).
+ *
+ * @param pub - The saved copies.
+ * @param marks - The saved marks (a `done` mark ends a copy's items).
+ * @param now - The time (ms).
+ */
+export function livePublished(pub: GeminiBatchSaved["published"], marks: GeminiBatchSaved["marks"], now: number): NonNullable<GeminiBatchSaved["published"]> {
+  const ok = Object.entries(pub ?? {}).filter(([, p]) => now - Date.parse(p.at) < BATCH_REMOTE.ttlHours * 3600_000 && p.ids.some((k) => !marks[k]?.done));
+  return Object.fromEntries(ok.sort((a, b) => Date.parse(b[1].at) - Date.parse(a[1].at)).slice(0, MAX_PUBLISHED));
 }
 
 /** An item with the text to build and the row to show. */
@@ -344,7 +384,7 @@ export class GeminiBatches {
     }
     const waiting = new Set(rows.filter((r) => r.state === "waiting").map((r) => r.key));
     const order = (st.order ?? []).filter((k) => waiting.has(k));
-    return { rows, categories: [...cats].map(([id, count]) => ({ id, count })), kinds, limits: savedLimits(st), used: rows.filter((r) => r.state === "sent").length, order };
+    return { rows, categories: [...cats].map(([id, count]) => ({ id, count })), kinds, limits: savedLimits(st), used: rows.filter((r) => r.state === "sent").length, order, mode: st.mode ?? DEFAULT_BATCH_MODE, remote: !!this.d.hubUrl?.() };
   }
 
   /**
@@ -372,7 +412,7 @@ export class GeminiBatches {
    * @param o - Optional limits (a smaller copy for a small window).
    * @throws When nothing matches or a kind's rules hold something private.
    */
-  async build(sel: BatchSelection, o: { maxChars?: number; maxItems?: number } = {}): Promise<GeminiBatchBuilt> {
+  async build(sel: BatchSelection, o: { maxChars?: number; maxItems?: number; mode?: BatchMode } = {}): Promise<GeminiBatchBuilt> {
     const t0 = performance.now();
     const [{ entries, research, src }, st] = await Promise.all([this.entries(), this.d.load()]);
     const limits = savedLimits(st);
@@ -396,13 +436,80 @@ export class GeminiBatches {
     // The stamp names each copy (`<stamp>-<n>`) for Gemini's claim (gemini-batch-claim.ts).
     const stamp = (this.d.now ?? Date.now)().toString(36);
     const maxChars = o.maxChars ?? limits.copyChars;
-    const r = buildGeminiBatches(items, { kinds, leaks: (t) => this.leaks(t), maxItems: perCopy, stamp, maxChars, gem });
+    // The mode (gemini-batch-remote.ts): without a paired hub every copy is pasted text.
+    const want = o.mode ?? st.mode ?? DEFAULT_BATCH_MODE;
+    const hub = want === "text" ? undefined : this.d.hubUrl?.();
+    const mode: BatchMode = hub ? want : "text";
+    const fallback = want !== mode ? "No paired Kesher Cloud hub, so the copies are pasted text." : undefined;
+    // Deep Research never reaches a connector (Google blocks it there) and a security task never goes out by link.
+    const remote = mode === "text" ? [] : items.filter((i) => i.kind !== "deep" && !(mode === "link" && isSecurityItem(i)));
+    const remoteKeys = new Set(remote.map((i) => batchKey(i.kind, i.id)));
+    const pasted = items.filter((i) => !remoteKeys.has(batchKey(i.kind, i.id)));
+    const leaks = (t: string) => this.leaks(t);
+    // A fetched copy has no size problem: it holds the full rules and up to the per-copy count (60,000 characters at most).
+    const far = remote.length ? buildGeminiBatches(remote, { kinds, leaks, maxItems: perCopy, stamp, maxChars: GEMINI_BATCH.maxChars }) : { copies: [], held: [] };
+    const near = pasted.length ? buildGeminiBatches(pasted, { kinds, leaks, maxItems: perCopy, stamp: remote.length ? `${stamp}t` : stamp, maxChars, gem }) : { copies: [], held: [] };
+    const published: NonNullable<GeminiBatchSaved["published"]> = {};
+    const at = new Date((this.d.now ?? Date.now)()).toISOString();
+    const sent = far.copies.map((c): GeminiBatchCopy => {
+      const parts = docParts(c.text).length;
+      const link = mode === "link" ? (this.d.randomId ?? (() => randomBytes(16).toString("base64url")))() : undefined;
+      published[c.copyId!] = { at, ids: c.ids, text: c.text, ...(link ? { link } : {}) };
+      const text = link ? linkPrompt(`${hub}${BATCH_REMOTE.linkPath}/${link}`, c.copyId!, c.ids) : connectorPrompt(c.copyId!, c.ids, parts);
+      const { over: _over, ...rest } = c;
+      return { ...rest, text, chars: text.length, via: mode as "connector" | "link", fullChars: c.text.length, parts };
+    });
+    const all = [...sent, ...near.copies];
+    const r = { copies: all.map((c, n) => ({ ...c, index: n + 1, total: all.length })), held: [...far.held, ...near.held] };
+    if (r.copies.some((c) => this.leaks(c.text))) throw new Error("A copy holds something private; nothing was copied.");
+    if (sent.length) {
+      // Kept on the PC for the connector's kesher_batch_get and the hub link; old and finished copies are dropped.
+      await this.serial(async () => {
+        const cur = await this.d.load();
+        await this.d.save({ ...cur, published: livePublished({ ...cur.published, ...published }, cur.marks, (this.d.now ?? Date.now)()) });
+      });
+    }
     if (!r.copies.length) throw new Error("Every matching item holds something private, so none was copied.");
     const count: Partial<Record<BatchKind, number>> = {};
     for (const c of r.copies) for (const k of c.ids) count[k.split(":")[0] as BatchKind] = (count[k.split(":")[0] as BatchKind] ?? 0) + 1;
     const chars = r.copies.reduce((n, c) => n + c.chars, 0);
     (this.d.log ?? console.info)(`[perf] gemini-batch build items=${items.length} chars=${chars} copies=${r.copies.length} ms=${Math.round(performance.now() - t0)}`);
-    return { copies: r.copies, held: r.held, matched: items.length, kinds: count, perCopy, maxChars, gem };
+    return { copies: r.copies, held: r.held, matched: items.length, kinds: count, perCopy, maxChars, gem, mode, ...(fallback ? { fallback } : {}), pasted: mode === "text" ? [] : pasted.map((i) => batchKey(i.kind, i.id)) };
+  }
+
+  /**
+   * Saves how copies reach Gemini (the card's mode choice).
+   *
+   * @param mode - connector, link or text.
+   * @returns The saved mode, or undefined when it is not one.
+   */
+  setMode(mode: unknown): Promise<BatchMode | undefined> {
+    const m = parseBatchMode(mode);
+    if (!m) return Promise.resolve(undefined);
+    return this.serial(async () => {
+      await this.d.save({ ...(await this.d.load()), mode: m });
+      return m;
+    });
+  }
+
+  /**
+   * One part of a published copy, for the connector's `kesher_batch_get` (by copy id) or the hub link (by link id). A copy
+   * is gone after {@link BATCH_REMOTE.ttlHours} hours or once all its items are done; a link copy is never served by its
+   * copy id alone through the link, and a connector copy has no link.
+   *
+   * @param a - The copy id or link id, and the part (from 1).
+   * @returns The part's text with its place, or an error in words.
+   */
+  async get(a: BatchGetArgs): Promise<{ doc: string; part: number; parts: number } | { error: string }> {
+    const st = await this.d.load();
+    const live = livePublished(st.published, st.marks, (this.d.now ?? Date.now)());
+    const hit = a.link ? Object.values(live).find((p) => p.link === a.link) : a.copy ? live[a.copy] : undefined;
+    if (!hit) return { error: a.link ? "This link has expired or its tasks are done." : `Copy ${a.copy ?? ""} is not offered any more (done, older than ${BATCH_REMOTE.ttlHours} hours, or never made on this PC).` };
+    // The privacy scan again at every read: a "never send" word added since the copy was made counts.
+    if (this.d.leaks(hit.text)) return { error: "This copy now holds something private, so it is not served." };
+    const parts = docParts(hit.text);
+    if (a.part > parts.length) return { error: `This copy has ${parts.length} part(s).` };
+    return { doc: parts[a.part - 1]!, part: a.part, parts: parts.length };
   }
 
   /**

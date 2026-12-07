@@ -15,6 +15,7 @@ import { CODE_INPUT_SCHEMA, parseCodeSubmission } from "../../../packages/shared
 import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../../packages/shared/src/design-submit.js";
 import { designTaskGoal } from "../../../packages/shared/src/design-tab.js";
 import { BATCH_CLAIM, BATCH_COPY_ID, BATCH_PROVIDER, parseBatchClaim } from "../../../packages/shared/src/gemini-batch-claim.js";
+import { BATCH_REMOTE, parseBatchGet } from "../../../packages/shared/src/gemini-batch-remote.js";
 import { agentsText, approvalsText, quotasText, taskText, tasksText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
 import { scrubSecrets } from "./diag.js";
@@ -649,6 +650,21 @@ export const RESEARCH_TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
+    name: "kesher_batch_get",
+    title: "Read a KesherAI batch copy",
+    description: `For a short "KesherAI batch, copy <id>" prompt: returns the whole copy (its tasks, their rules and how to deliver them) in parts. Call it with the copy id the prompt names and part 1, then the next parts until the answer says it was the last; read everything before you start. Then follow the copy's own steps (kesher_batch_claim first). A copy can be read for ${BATCH_REMOTE.ttlHours} hours, or until its tasks are done.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        copy: { type: "string", pattern: BATCH_COPY_ID.source, description: "The copy id the prompt gives (e.g. m4k2x1-1)." },
+        part: { type: "integer", minimum: 1, maximum: BATCH_REMOTE.maxParts, description: "Which part, from 1 (default 1)." },
+      },
+      required: ["copy"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
     name: "kesher_batch_done",
     title: "Say the claimed tasks were delivered",
     description: "After the claimed tasks of a KesherAI batch were delivered (each through its own submit tool), call this with the SAME copy id (and provider, if you gave one) you claimed them with, and their keys. KesherAI answers how many matched, moves them from in progress to done, refuses keys another copy or provider claimed, and says which keys it did not find. Calling again changes nothing.",
@@ -670,6 +686,7 @@ export const RESEARCH_TOOL_SCOPE: Record<(typeof RESEARCH_TOOLS)[number]["name"]
   // The batch handshake rides it too: a connection that can send designs can claim the copies it is given.
   kesher_batch_claim: "design:submit",
   kesher_batch_done: "design:submit",
+  kesher_batch_get: "design:submit",
 };
 
 /**
@@ -698,7 +715,7 @@ export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: Readonly
         protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "kesher-research", title: "KesherAI research inbox", version: "1.0.0" },
-        instructions: "KesherAI's research, design and code inbox. When a research is done, call kesher_submit_research once with the title, the whole report, the sources and the tasks. For a screen design, call kesher_submit_design once per variant with one self-contained HTML page; a design agent first calls kesher_next_design with its letter and sends the design back with the task_id it got. A code agent calls kesher_next_code with its letter and sends ONE unified diff back with kesher_submit_code and the task_id it got. A research agent calls kesher_next_research with its letter, researches the prompt it gets and submits it with its research_id. For a pasted KesherAI batch copy: first kesher_batch_claim the tasks you will do and wait for its answer, deliver only the accepted ones, then kesher_batch_done. Nothing else is possible here.",
+        instructions: "KesherAI's research, design and code inbox. When a research is done, call kesher_submit_research once with the title, the whole report, the sources and the tasks. For a screen design, call kesher_submit_design once per variant with one self-contained HTML page; a design agent first calls kesher_next_design with its letter and sends the design back with the task_id it got. A code agent calls kesher_next_code with its letter and sends ONE unified diff back with kesher_submit_code and the task_id it got. A research agent calls kesher_next_research with its letter, researches the prompt it gets and submits it with its research_id. For a short \"KesherAI batch, copy <id>\" prompt: read the whole copy with kesher_batch_get (every part) first. For a KesherAI batch copy: first kesher_batch_claim the tasks you will do and wait for its answer, deliver only the accepted ones, then kesher_batch_done. Nothing else is possible here.",
       });
     }
     case "ping":
@@ -748,6 +765,15 @@ export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: Readonly
         const until = new Date(item.until).toISOString();
         const agent = String(a.agent).trim().toUpperCase();
         return ok(toolResult({ id: item.id, title: item.title, prompt: item.prompt, until, text: `Code task "${item.title}" (task_id ${item.id}), reserved for you until ${until}. Write ONE unified diff in git format, then send it with kesher_submit_code (task_id "${item.id}", agent "${agent}").` }));
+      }
+      if (params.name === "kesher_batch_get") {
+        const a = (params.arguments ?? {}) as Record<string, unknown>;
+        if ("link" in a) return ok(toolError('Unknown field "link".'));
+        const g = parseBatchGet(a);
+        if (!g.ok) return ok(toolError(g.error));
+        const r = await hub.geminiBatchAsk("batch-get", g.value);
+        if ("error" in r) return ok(toolError(r.error));
+        return ok(toolResult({ ok: true, part: r.part, parts: r.parts, text: `${r.text}\n\n${r.doc ?? ""}` }));
       }
       if (params.name === "kesher_batch_claim" || params.name === "kesher_batch_done") {
         const claim = params.name === "kesher_batch_claim";

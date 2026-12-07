@@ -21,6 +21,7 @@ import {
   batchDoneAck,
   GEMINI_CONNECTOR_OPS,
   type BatchClaimArgs,
+  type BatchGetArgs,
   type BatchClaimResult,
   type BatchDoneResult,
   type AssignResult,
@@ -74,6 +75,8 @@ export interface ConnectorDeps {
     /** Gemini's handshake (gemini-batch-claim.ts): claim copied items, then say they were delivered. */
     claim?(a: BatchClaimArgs): Promise<BatchClaimResult>;
     finish?(a: Pick<BatchClaimArgs, "ids" | "copy" | "by">): Promise<BatchDoneResult>;
+    /** One part of a copy Gemini fetches (`kesher_batch_get`, the hub link; gemini-batch-remote.ts). */
+    get?(a: BatchGetArgs): Promise<{ doc: string; part: number; parts: number } | { error: string }>;
   };
   /** The approval cards waiting on this PC and how to answer one (hub-client.ts `approvals`). */
   approvals?: {
@@ -270,6 +273,12 @@ export class ConnectorDesk {
       case "batch-claim": {
         if (!this.deps.geminiBatch?.claim) return { ok: false, text: "This PC has no Gemini batch (an older KesherAI)." };
         return { ok: true, text: batchClaimAck(await this.deps.geminiBatch.claim({ ids: q.ids ?? [], ...(q.copy ? { copy: q.copy } : {}), ...(q.by ? { by: q.by } : {}), ...(q.plan ? { plan: q.plan } : {}) })) };
+      }
+      case "batch-get": {
+        if (!this.deps.geminiBatch?.get) return { ok: false, text: "This PC cannot serve batch copies (an older KesherAI)." };
+        const r = await this.deps.geminiBatch.get({ ...(q.copy ? { copy: q.copy } : {}), ...(q.link ? { link: q.link } : {}), part: q.part ?? 1 });
+        if ("error" in r) return { ok: false, text: r.error };
+        return { ok: true, doc: r.doc, part: r.part, parts: r.parts, text: r.part < r.parts ? `Part ${r.part} of ${r.parts}: call again with part ${r.part + 1}.` : `Part ${r.part} of ${r.parts} (the last).` };
       }
       case "batch-done": {
         if (!this.deps.geminiBatch?.finish) return { ok: false, text: "This PC has no Gemini batch (an older KesherAI)." };

@@ -1624,6 +1624,14 @@ export class HubClient {
   }
 
   /**
+   * The hub's address while this PC is paired, for the Gemini batch copies that go by connector or by link
+   * (gemini-batch-remote.ts); undefined when there is no paired hub (the batch then pastes the whole text).
+   */
+  batchLinkBase(): string | undefined {
+    return this.s.url && this.s.token && this.s.deviceId ? this.s.url : undefined;
+  }
+
+  /**
    * Makes, revokes or reads this PC's Gemini connector on the hub (Settings › Kesher Cloud › "Connect Gemini").
    *
    * @param action - create (a new address; the old one stops), revoke, or status.

@@ -238,3 +238,17 @@ export function subscribeTicked(l: () => void): () => void {
   listeners.add(l);
   return () => void listeners.delete(l);
 }
+
+/**
+ * The label of "Copy next for Gemini" while a split batch still has copies to copy (7.12: only copy 1 was ever copied,
+ * the rest were dropped). The next press copies the next part of the same build instead of building again.
+ *
+ * @param rest - The copies not copied yet, in order.
+ * @param he - True for Hebrew.
+ * @returns The label, or "" when nothing is left.
+ */
+export function nextPartLabel(rest: ReadonlyArray<{ index: number; total: number }>, he: boolean): string {
+  const c = rest[0];
+  if (!c) return "";
+  return he ? `העתק את החלק הבא (${c.index} מתוך ${c.total})` : `Copy the next part (${c.index} of ${c.total})`;
+}

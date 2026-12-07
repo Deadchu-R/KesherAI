@@ -138,6 +138,11 @@ export interface GeminiBatchCopy {
   copyId?: string;
   /** True when this copy is bigger than the size budget: one task (or the rules) alone did not fit, and nothing was cut. */
   over?: true;
+  /** How Gemini gets the whole copy when `text` is only the short prompt (gemini-batch-remote.ts): its connector or a link. */
+  via?: "connector" | "link";
+  /** The whole copy's size and its parts, when it is fetched (`via`). */
+  fullChars?: number;
+  parts?: number;
 }
 
 /** One item to build: its kind, id, the title it is sent back under, and its own prompt (without the kind's rules). */

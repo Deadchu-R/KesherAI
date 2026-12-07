@@ -126,6 +126,19 @@ The design half of the research agents (shared `design-agents.ts`, core `design-
   `POST /api/gemini-batch/state` (`sent` / `waiting` / `done`), `GET/PUT /api/gemini-batch/limits`; chat tool `gemini_batch_status` (card `gemini-batch`); connector tools `kesher_batch_items`
   (list, keys `<kind>:<id>`) and `kesher_batch_plan` (counts per kind and copies; the prompt text stays on the PC, it is too long
   for the sealed line).
+- **How a copy reaches Gemini** (Roee 7.12, shared `gemini-batch-remote.ts`; Gemini's box cut a 26,000-character paste at ~7,500).
+  A mode on the card (saved on the PC, `PUT /api/gemini-batch/mode`, the same on the phone and the chat card):
+  - `connector` (default): the clipboard gets a short prompt (copy id, keys, steps); Gemini calls **`kesher_batch_get`**
+    (`copy`, `part` from 1; read-only, scope `design:submit`) and gets the whole copy (tasks, full rules, delivery) in parts of
+    at most 8,000 UTF-8 bytes, asked live of the PC (op `batch-get`, no Claude opt-in needed, never queued or kept on the hub).
+    Not in Deep Research chats (Google blocks connectors there): Deep Research items are pasted as text.
+  - `link`: the short prompt holds `https://<hub>/gb/<22-char random id>`; the hub serves it as plain text (`no-store`,
+    `noindex`) by asking the PC for every part; a wrong, expired (24 h) or finished (all items done) link is a plain 404, an
+    offline PC a 503; 20 reads a minute per IP. Anyone with the link can read it for 24 h, so tasks with security words
+    (`isSecurityItem`) and private text never go this way: they are pasted.
+  - `text`: the whole copy pasted, split by the character budget (default 7,000, Settings), rules in a Gem if set up.
+  Without a paired hub every copy is pasted text. The PC keeps fetchable copies in `gemini-batch-asked.json` (`published`, at
+  most 60, dropped after 24 h or when done) and scans them for private text again at every read.
 
 ## Code (a Gemini chat does one small code task, Roee 2.12)
 

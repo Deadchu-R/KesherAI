@@ -22,6 +22,7 @@ import { DESIGN_LIMITS } from "../../../packages/shared/src/design-submit.js";
 import { AGENT_LIMITS, batchCount, batchTextPrompt } from "../../../packages/shared/src/research-agents.js";
 import { CONNECTOR, GEMINI_SCOPE, GEMINI_SCOPES, grantAudience, isOauthError, STATE_MAX, type AuthorizeParams } from "./oauth.js";
 import { LIMITS } from "./rate-limit.js";
+import { BATCH_LINK_ID, BATCH_REMOTE } from "../../../packages/shared/src/gemini-batch-remote.js";
 
 /**
  * The connector's addresses on this hub (all on the hub's own origin).
@@ -40,7 +41,7 @@ export function connectorUrls(origin: string): { resource: string; metadata: str
  * @returns True for `/mcp`, `/oauth/*` and `/.well-known/oauth-*`.
  */
 export function isConnectorPath(path: string): boolean {
-  return path.startsWith(`${PULL_PATH}/`) || path === "/mcp" || path === GEMINI_PATH || path.startsWith(`${GEMINI_PATH}/`) || path.startsWith("/oauth/") || path.startsWith("/.well-known/oauth-");
+  return path.startsWith(`${PULL_PATH}/`) || path.startsWith(`${BATCH_REMOTE.linkPath}/`) || path === "/mcp" || path === GEMINI_PATH || path.startsWith(`${GEMINI_PATH}/`) || path.startsWith("/oauth/") || path.startsWith("/.well-known/oauth-");
 }
 
 /**
@@ -77,6 +78,32 @@ function pullText(body: string, status = 200, extra: Record<string, string> = {}
 const PULL_IDLE = 'idle: nothing waits in KesherAI\'s research queue. Reply only "idle".';
 /** The same for the design address. */
 const DESIGN_IDLE = 'idle: nothing waits in KesherAI\'s design queue. Reply only "idle".';
+
+/**
+ * `GET /gb/<link id>`: a batch copy the owner made for Gemini in link mode (gemini-batch-remote.ts), as plain text. The
+ * hub keeps nothing: it asks the Gemini connector's PC for each part (the PC serves it for 24 hours, or until its tasks
+ * are done, and only copies without private or security content). A wrong, expired or finished link is a plain 404
+ * (nothing to learn); each caller IP has its own limit before the PC is asked; never cached or indexed.
+ *
+ * @param req - The request.
+ * @param hub - The hub.
+ * @param ipHash - The caller's salted IP hash.
+ * @param id - The link id from the path.
+ */
+async function batchLink(req: Request, hub: Hub, ipHash: string, id: string): Promise<Response> {
+  if (req.method !== "GET") return pullText("Only GET.", 405, { allow: "GET" });
+  if (!BATCH_LINK_ID.test(id)) return pullText("Not found.", 404);
+  if (!hub.limits.take(`batchLink:${ipHash}`, LIMITS.batchLink)) return pullText("Too many requests.", 429, { "retry-after": "30" });
+  const out: string[] = [];
+  for (let part = 1, parts = 1; part <= parts && part <= BATCH_REMOTE.maxParts; part++) {
+    const r = await hub.geminiBatchAsk("batch-get", { link: id, part });
+    // Expired, done, refused or never made: the same plain 404. An offline PC says so (the link may still be good).
+    if ("error" in r) return /not online/.test(r.error) ? pullText("KesherAI's PC is offline now; try again later.", 503, { "retry-after": "60" }) : pullText("Not found.", 404);
+    out.push(r.doc ?? "");
+    parts = r.parts ?? 1;
+  }
+  return pullText(out.join(""));
+}
 
 /**
  * `GET /g/<secret>/<agent>`: the agent's next research prompt as plain text, exactly as `kesher_next_research` leases
@@ -267,6 +294,7 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
   const pull = agentPullPath(path);
   if (pull) return agentPull(req, hub, ipHash, pull);
   if (path.startsWith(`${PULL_PATH}/`)) return pullText("Not found.", 404);
+  if (path.startsWith(`${BATCH_REMOTE.linkPath}/`)) return batchLink(req, hub, ipHash, path.slice(BATCH_REMOTE.linkPath.length + 1));
   if (path === GEMINI_PATH || path.startsWith(`${GEMINI_PATH}/`)) {
     // Gemini's servers may send their own Origin (e.g. gemini.google.com): only a browser page elsewhere with no
     // credential is refused (DNS-rebinding guard); a bearer or the secret address is the credential here.

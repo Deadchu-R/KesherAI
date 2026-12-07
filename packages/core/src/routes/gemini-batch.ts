@@ -50,6 +50,12 @@ export async function geminiBatchRoutes(app: FastifyInstance, batches: GeminiBat
       return reply.code(400).send({ error: (e as Error).message });
     }
   });
+  // How copies reach Gemini (connector, link or pasted text), kept on the PC so every card and the phone share it (7.12).
+  app.put<{ Body: { mode?: unknown } | null }>("/api/gemini-batch/mode", async (req, reply) => {
+    const mode = await batches.setMode(req.body?.mode);
+    if (!mode) return reply.code(400).send({ error: "mode must be connector, link or text." });
+    return { mode };
+  });
   // The owner's order of the automatic list (↑ / ↓), kept on the PC so every card and the phone share it.
   app.put<{ Body: { order?: unknown } | null }>("/api/gemini-batch/order", async (req, reply) => {
     const order = await batches.setOrder(req.body?.order);

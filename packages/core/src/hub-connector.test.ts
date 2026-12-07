@@ -309,3 +309,20 @@ test("connector desk: Gemini's batch-claim and batch-done answer with the acknow
   assert.match((await d.answer({ queryId: "q", op: "batch-done", ids: ["design:t1"] }, false)).text!, /1 matched, 0 unmatched/);
   assert.equal((await d.answer({ queryId: "q", op: "batch-items" }, false)).ok, false, "the Claude ops still need the opt-in");
 });
+
+test("connector desk: Gemini's batch-get answers one part of a copy without the Claude opt-in; a gone copy is refused in words", async () => {
+  const asked: unknown[] = [];
+  const { d } = desk({
+    geminiBatch: {
+      list: async () => ({ rows: [], categories: [], kinds: {}, limits: { maxInFlight: 10, perCopy: 4, copyChars: 7000 }, used: 0, order: [], mode: "connector", remote: true }),
+      build: async () => ({ copies: [], held: [], matched: 0, kinds: {}, perCopy: 4, maxChars: 7000, gem: false, mode: "connector", pasted: [] }),
+      get: async (a) => (asked.push(a), a.copy === "a-1" ? { doc: "Part one\n", part: 1, parts: 2 } : { error: "Copy b-1 is not offered any more." }),
+    },
+  });
+  const r = await d.answer({ queryId: "q", op: "batch-get", copy: "a-1", part: 1 }, false);
+  assert.deepEqual([r.ok, r.doc, r.part, r.parts], [true, "Part one\n", 1, 2]);
+  assert.match(r.text!, /call again with part 2/);
+  const gone = await d.answer({ queryId: "q", op: "batch-get", copy: "b-1", part: 1 }, false);
+  assert.deepEqual([gone.ok, gone.text], [false, "Copy b-1 is not offered any more."]);
+  assert.deepEqual(asked, [{ copy: "a-1", part: 1 }, { copy: "b-1", part: 1 }]);
+});

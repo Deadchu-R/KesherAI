@@ -1016,6 +1016,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     leaks: (text) => findLeaks(text, privacyContext().ctx).some((h) => !(h.kind === "key" && looksFakeKey(text.slice(h.start, h.end)))),
     load: async () => ({ marks: {}, ...(JSON.parse(await readFile(askedFile, "utf8").catch(() => "{}")) as object) }),
     save: (state) => writeFile(askedFile, JSON.stringify(state)),
+    // The paired hub (connector and link modes, gemini-batch-remote.ts); read at each build, so pairing later counts.
+    hubUrl: () => services.hub?.batchLinkBase(),
   });
   // Runs (runs.ts). Once: the run chats the task inbox made before runs had a mark leave the chat list for the Runs page
   // (only chats whose folder is a worktree of a task the inbox knows). Then, at start and every 24 hours: finished runs
@@ -1282,7 +1284,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     researchAgents: { outbox: () => geminiReader.researchOutbox(), leases: (events) => geminiReader.leaseEvents(events) },
     addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
     codeLimits: () => ({ allowedPaths: config.taskInbox.allowedPaths ?? [], forbiddenPaths: config.taskInbox.forbiddenPaths ?? [] }),
-    geminiBatch: { list: async () => services.geminiBatches!.list(), build: async (sel) => services.geminiBatches!.build(sel), claim: async (a) => services.geminiBatches!.claim(a), finish: async (a) => services.geminiBatches!.finish(a) },
+    geminiBatch: { list: async () => services.geminiBatches!.list(), build: async (sel) => services.geminiBatches!.build(sel), claim: async (a) => services.geminiBatches!.claim(a), finish: async (a) => services.geminiBatches!.finish(a), get: async (a) => services.geminiBatches!.get(a) },
     addResearch: async (r) => {
       const p = await geminiReader.makePrompt({ topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep });
       return { id: p.id, title: p.title, deep: p.deep };

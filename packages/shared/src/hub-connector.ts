@@ -10,21 +10,23 @@
  */
 import { parseBatchRequest } from "./gemini-batch-request.js";
 import { parseBatchClaim } from "./gemini-batch-claim.js";
+import { BATCH_REMOTE, parseBatchGet } from "./gemini-batch-remote.js";
 import type { ProviderQuota } from "./provider-quotas.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo, type AssignTo } from "./task-assign.js";
 import type { StepNote } from "./task-steps.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
-export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done";
+export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get";
 
-export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done"];
+export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get"];
 
 /**
- * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts), not the
- * Claude connector: they only mark copied items claimed or delivered, so the PC takes them without the Claude opt-in.
+ * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
+ * `kesher_batch_get` / the batch link, gemini-batch-remote.ts), not the Claude connector: they only mark copied items
+ * claimed or delivered, or read a copy the owner made for Gemini, so the PC takes them without the Claude opt-in.
  */
-export const GEMINI_CONNECTOR_OPS: readonly ConnectorOp[] = ["batch-claim", "batch-done"];
+export const GEMINI_CONNECTOR_OPS: readonly ConnectorOp[] = ["batch-claim", "batch-done", "batch-get"];
 
 /** What a task is, as `kesher_tasks` shows it and filters by (a Deep Research is told apart from a regular research). */
 export type ConnectorKind = "research" | "deep-research" | "design" | "code" | "task";
@@ -154,6 +156,9 @@ export interface ConnectorQuery {
   plan?: string;
   /** `batch-claim` / `batch-done`: the provider or executor making the call (absent: Gemini). */
   by?: string;
+  /** `batch-get`: a copy by its link id instead of `copy`, and which part (from 1). */
+  link?: string;
+  part?: number;
   /** `action`: what to do; `assign` also names who (`to`), and `confirm` says yes to stopping a running task first. */
   action?: ConnectorAction;
   to?: AssignTo;
@@ -237,6 +242,10 @@ export interface ConnectorAnswer {
   /** `approvals`: what waits, and whether the PC lets the connector answer it (Settings › Use KesherAI from other apps). */
   approvals?: ConnectorApproval[];
   canAnswer?: boolean;
+  /** `batch-get`: one part of a copy's text (at most {@link BATCH_REMOTE.partBytes} bytes), its place and the number of parts. */
+  doc?: string;
+  part?: number;
+  parts?: number;
   /** When the PC built it (ms). */
   at: number;
 }
@@ -315,6 +324,10 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       const r = parseBatchRequest({ scope: q.scope, category: q.category, kinds: q.kinds, ids: q.ids });
       return r.ok ? { ...base, ...(r.sel.scope ? { scope: r.sel.scope } : {}), ...(r.sel.category ? { category: r.sel.category } : {}), ...(r.sel.kinds ? { kinds: [...r.sel.kinds] } : {}), ...(r.sel.ids ? { ids: [...r.sel.ids] } : {}) } : null;
     }
+    case "batch-get": {
+      const r = parseBatchGet({ copy: q.copy, link: q.link, part: q.part });
+      return r.ok ? { ...base, ...r.value } : null;
+    }
     case "batch-claim":
     case "batch-done": {
       const r = parseBatchClaim({ ids: q.ids, ...(q.copy !== undefined ? { copy: q.copy } : {}), ...(q.by !== undefined ? { by: q.by } : {}), ...(base.op === "batch-claim" && q.plan !== undefined ? { plan: q.plan } : {}) });
@@ -391,6 +404,13 @@ export function parseConnectorAnswer(x: unknown): ConnectorAnswer | null {
     });
   }
   if (typeof a.canAnswer === "boolean") out.canAnswer = a.canAnswer;
+  // A part of a batch copy keeps its lines; its size is checked in bytes on the PC, characters here are a backstop.
+  if (typeof a.doc === "string") {
+    out.doc = a.doc.replace(/[\p{Cc}]/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, BATCH_REMOTE.partBytes);
+    const part = num(a.part);
+    const parts = num(a.parts);
+    if (part && parts && part <= parts && parts <= BATCH_REMOTE.maxParts) Object.assign(out, { part, parts });
+  }
   if (Array.isArray(a.agents)) {
     out.agents = a.agents.slice(0, CONNECTOR_LIMITS.agents).flatMap((g): ConnectorAgent[] => {
       if (!g || typeof g !== "object") return [];
@@ -452,6 +472,7 @@ export function mapConnectorText(a: ConnectorAnswer, fn: (s: string) => string):
   return {
     ...a,
     ...(a.text ? { text: fn(a.text) } : {}),
+    ...(a.doc !== undefined ? { doc: fn(a.doc) } : {}),
     ...(a.tasks ? { tasks: a.tasks.map(row) } : {}),
     ...(a.task
       ? { task: { ...row(a.task), ...(a.task.branch ? { branch: fn(a.task.branch) } : {}), ...(a.task.result ? { result: fn(a.task.result) } : {}), ...(a.task.cause ? { cause: fn(a.task.cause) } : {}), stepLog: a.task.stepLog.map(step) } }
