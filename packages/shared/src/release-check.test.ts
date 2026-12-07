@@ -1,6 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkExtensionManifest, checkVersions, type ExtensionManifest } from "./release-check.js";
+import { checkCommitIdentities, checkExtensionManifest, checkPersonalData, checkVersions, type ExtensionManifest } from "./release-check.js";
+
+test("personal data: real email and home path are found, placeholders and tests are not", () => {
+  const f = checkPersonalData([
+    { path: "docs/a.md", text: "ok\nmail jane.doe@gmail.com here\nC:\\Users\\jdoe\\x" },
+    { path: "docs/b.md", text: "name@gmail.com, C:\\\\Users\\\\me\\\\x, /home/runner/work, /home/user/x" },
+    { path: "src/c.test.ts", text: "jane.doe@gmail.com /home/jdoe/x" },
+    { path: "vendor/d.js", text: "jane.doe@gmail.com" },
+  ]);
+  assert.equal(f.length, 2);
+  assert.match(f[0].message, /^docs\/a\.md:2 .*email/);
+  assert.match(f[1].message, /^docs\/a\.md:3 .*home path/);
+  assert.ok(!f.some((x) => x.message.includes("jane") || x.message.includes("jdoe")), "the value is never repeated");
+});
+
+test("commit identities: only no-reply addresses are clean", () => {
+  assert.deepEqual(checkCommitIdentities(["noreply@anthropic.com", "kesherai@noreply.invalid", "", "123+a@users.noreply.github.com"]), []);
+  const f = checkCommitIdentities(["jane@gmail.com", "jane@gmail.com", "noreply@anthropic.com"]);
+  assert.equal(f.length, 1);
+  assert.match(f[0].message, /^1 commit/);
+});
 
 test("versions: all equal is clean, a stray one is named", () => {
   assert.deepEqual(checkVersions({ root: "0.6.574", core: "0.6.574", web: "0.6.574" }), []);

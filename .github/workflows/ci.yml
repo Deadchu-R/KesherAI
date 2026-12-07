@@ -23,6 +23,8 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       - run: pnpm lint
       - run: pnpm typecheck
+      # Versions agree, the extension manifest fits the stores, no personal email or home path is tracked (release.yml calls this file).
+      - run: pnpm release:check
       - run: node tools/check-temp-leaks.mjs pnpm test
       - run: pnpm --filter @kesher/web build
       # The desktop app runs the core in Electron's Node, which cannot require() ES modules:

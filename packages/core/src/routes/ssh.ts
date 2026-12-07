@@ -33,7 +33,7 @@ export function sshLogin(target: string, port?: number): { login: string; port: 
 /**
  * SSHFS-Win's path for a folder on another computer (key sign-in; `.kr` from the root for an absolute folder).
  *
- * @example sshfsPath("roee@box", 22, "/home/roee/game") → \\sshfs.kr\roee@box\home\roee\game
+ * @example sshfsPath("me@box", 22, "/home/me/game") → \\sshfs.kr\me@box\home\me\game
  */
 export function sshfsPath(login: string, port: number, folder: string): string {
   const abs = folder.trim().startsWith("/");

@@ -83,3 +83,65 @@ export function checkExtensionManifest(m: ExtensionManifest, files: string[]): R
   if (!gecko?.data_collection_permissions) bad("browser_specific_settings.gecko.data_collection_permissions is missing (Firefox's store asks every new extension to declare it)");
   return out;
 }
+
+/** A tracked file as the privacy check reads it. */
+export interface TrackedFile {
+  /** Path from the repo root, with `/`. */
+  path: string;
+  /** The file's text. */
+  text: string;
+}
+
+/** Folder names that are placeholders in docs and examples, never a real person's. */
+const PLACEHOLDER_USERS = new Set(["me", "you", "user", "users", "username", "name", "someone", "x", "u", "a", "runner", "claude", "public", "default", "all", "shared"]);
+
+/** A mailbox on a public mail service: a person's own address (placeholders such as `name@gmail.com` are allowed). */
+const PERSONAL_EMAIL = /\b([A-Za-z0-9._%+-]+)@(?:gmail|googlemail|outlook|hotmail|yahoo|icloud|live|walla)\.[A-Za-z.]+/g;
+
+/** A home folder with a user name in it: `C:\Users\x`, `C:\\Users\\x`, `/Users/x`, `/home/x`. */
+const HOME_PATH = /(?:[A-Za-z]:\\{1,2}Users\\{1,2}|\/Users\/|\/home\/)([A-Za-z0-9._-]+)/g;
+
+/** Placeholder mailbox names (`name@gmail.com`, `you@gmail.com`). */
+const PLACEHOLDER_MAILBOX = new Set(["name", "you", "me", "user", "someone", "example", "your", "yourname", "email", "x", "a"]);
+
+/**
+ * Checks that no tracked file shows a personal email address or a real user name inside a home path (the standing rule:
+ * nothing in git may show the owner's email, Windows user name or personal paths). Test files and vendored code are
+ * skipped: tests need fake data and vendored code is not ours. Only the kind and the place are reported, never the
+ * value, so a CI log does not repeat what it found.
+ *
+ * @param files - The tracked files (path and text).
+ * @returns One finding per file and kind; empty when clean.
+ */
+export function checkPersonalData(files: readonly TrackedFile[]): ReleaseFinding[] {
+  const out: ReleaseFinding[] = [];
+  for (const f of files) {
+    if (/(^|\/)(vendor|node_modules)\//.test(f.path) || /\.test\.[cm]?[jt]sx?$/.test(f.path) || f.path.endsWith("pnpm-lock.yaml")) continue;
+    const lines = f.text.split("\n");
+    let email = 0;
+    let home = 0;
+    lines.forEach((line, i) => {
+      for (const m of line.matchAll(PERSONAL_EMAIL)) {
+        if (!PLACEHOLDER_MAILBOX.has((m[1] ?? "").toLowerCase())) email = email || i + 1;
+      }
+      for (const m of line.matchAll(HOME_PATH)) {
+        if (!PLACEHOLDER_USERS.has((m[1] ?? "").toLowerCase())) home = home || i + 1;
+      }
+    });
+    if (email) out.push({ check: "personal", message: `${f.path}:${email} has an email address on a public mail service` });
+    if (home) out.push({ check: "personal", message: `${f.path}:${home} has a home path with a real user name` });
+  }
+  return out;
+}
+
+/**
+ * Checks the git author and committer addresses: only no-reply addresses may appear in the history, so no commit shows
+ * a personal email.
+ *
+ * @param addresses - Every `%ae` and `%ce` of the commits (duplicates are fine).
+ * @returns One finding per distinct address that is not a no-reply one (the address itself is not repeated).
+ */
+export function checkCommitIdentities(addresses: readonly string[]): ReleaseFinding[] {
+  const bad = new Set(addresses.map((a) => a.trim()).filter((a) => a && !/^[^@\s]*noreply[^@\s]*@|@[^@\s]*noreply[^@\s]*$/i.test(a)));
+  return bad.size ? [{ check: "identity", message: `${bad.size} commit address(es) are not no-reply addresses (run: git log --format=%ae%n%ce | sort -u)` }] : [];
+}

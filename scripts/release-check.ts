@@ -4,9 +4,10 @@
  *
  * Usage: pnpm release:check   (exit code 1 when something is wrong)
  */
+import { execFileSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { checkExtensionManifest, checkVersions, type ExtensionManifest } from "../packages/shared/src/release-check.js";
+import { checkCommitIdentities, checkExtensionManifest, checkPersonalData, checkVersions, type ExtensionManifest, type TrackedFile } from "../packages/shared/src/release-check.js";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -19,11 +20,38 @@ const parts = ["package.json", "apps/desktop/package.json", "apps/web/package.js
 const versions: Record<string, string | undefined> = {};
 for (const p of parts) versions[p] = (await json<{ version?: string }>(p)).version;
 
+/** Tracked text files (git ls-files), skipping binaries and anything over 2 MB. */
+async function trackedFiles(): Promise<TrackedFile[]> {
+  const list = execFileSync("git", ["ls-files", "-z"], { cwd: root, maxBuffer: 64 * 1024 * 1024 }).toString("utf8").split("\0").filter(Boolean);
+  const out: TrackedFile[] = [];
+  for (const path of list) {
+    if (!/\.(ts|tsx|js|mjs|cjs|json|md|html|css|yml|yaml|cmd|ps1|sh|toml|txt|kt|xml|gradle)$/i.test(path)) continue;
+    try {
+      const text = await readFile(resolve(root, path), "utf8");
+      if (text.length < 2_000_000) out.push({ path, text });
+    } catch {
+      // A tracked file that is gone from the working folder is not a finding here.
+    }
+  }
+  return out;
+}
+
+/** Author and committer addresses of every commit; empty when this is not a git checkout. */
+function commitAddresses(): string[] {
+  try {
+    return execFileSync("git", ["log", "--format=%ae%n%ce"], { cwd: root, maxBuffer: 64 * 1024 * 1024 }).toString("utf8").split("\n");
+  } catch {
+    return [];
+  }
+}
+
 const extDir = "apps/browser-extension";
 const findings = [
   ...checkVersions(versions),
+  ...checkPersonalData(await trackedFiles()),
+  ...checkCommitIdentities(commitAddresses()),
   ...checkExtensionManifest(await json<ExtensionManifest>(`${extDir}/manifest.json`), await readdir(resolve(root, extDir))),
 ];
 for (const f of findings) console.log(`✗ [${f.check}] ${f.message}`);
-if (findings.length === 0) console.log("✓ versions agree; the extension manifest is ready for the stores");
+if (findings.length === 0) console.log("✓ versions agree; the extension manifest is ready for the stores; no personal data in git");
 process.exitCode = findings.length ? 1 : 0;
