@@ -270,7 +270,11 @@ export interface GuardStatus {
   lastUnload?: { what: string; at: string };
   /** Free-for-Play state (play-standby.ts), present while a game plays and the setting is on. */
   standby?: StandbyStatus;
-}
+  /** The reason the last run ended (crash-recovery log line from shutdown-info). */
+      lastShutdownReason?: string;
+      /** True while new heavy jobs wait because a card is too hot. */
+      heavyThermalHold?: boolean;
+    }
 
 /** Where the "free the graphics card while the game plays" feature stands (shown in Models, the model chip and the chat). */
 export interface StandbyStatus {
@@ -480,16 +484,16 @@ export class GpuGuard {
     });
   }
 
-  /** Starts watching. */
-  start(): void {
-    const tick = async () => {
-      await this.check().catch(() => undefined);
-      const busy = this.running > 0 || this.waiting > 0 || this.cooling || !!this.sysHold;
-      this.timer = setTimeout(() => void tick(), busy ? 3000 : 15_000);
-      this.timer.unref?.();
-    };
-    void tick();
-  }
+  /** Starts watching. Polls every 2 s while busy or cooling (CD-17: "nvidia-smi once per 2 s"), 15 s when idle. */
+          start(): void {
+            const tick = async () => {
+              await this.check().catch(() => undefined);
+              const busy = this.running > 0 || this.waiting > 0 || this.cooling || !!this.sysHold;
+              this.timer = setTimeout(() => void tick(), busy ? 2000 : 15_000);
+              this.timer.unref?.();
+            };
+            void tick();
+          }
 
   /**
    * Whether another program is working the graphics card hard now (a game, a shader build, a render): a card at 60 %
@@ -753,35 +757,66 @@ export class GpuGuard {
   }
 
   /**
-   * Picture and video generation is a heavy job: one at a time with the other heavy jobs (builds, installs, big model
-   * loads), the rest wait in the queue (see `heavy-gate.ts`).
-   *
-   * @param method - `generateImage` or `generateVideo`.
-   * @param providerId - The provider that runs it.
-   * @param job - The call.
-   * @param signal - Cancels the wait.
-   */
-  heavy<T>(method: string, providerId: string, job: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-    const video = method === "generateVideo";
-    return heavyGate.run({ en: `${video ? "making a video" : "making a picture"} (${providerId})`, he: `${video ? "יצירת סרטון" : "יצירת תמונה"} (${providerId})` }, job, signal);
-  }
+       * Sets the reason the last run ended (crash-recovery log line from shutdown-info), shown in PC Health and on the
+       * phone. Called once at startup by server.ts when it reads the persisted shutdown record.
+       *
+       * @param reason - The human-readable reason, or undefined to clear it.
+       */
+      setLastShutdownReason(reason: string | undefined): void {
+        this.lastShutdownReason = reason;
+      }
+
+      private lastShutdownReason?: string;
+
+      /**
+       * Picture and video generation is a heavy job: one at a time with the other heavy jobs (builds, installs, big model
+       * loads), the rest wait in the queue (see `heavy-gate.ts`). Heavy jobs also wait while a card is too hot
+       * ({@link cooling}), so a hot GPU does not get hotter with a new generation.
+       *
+       * @param method - `generateImage` or `generateVideo`.
+       * @param providerId - The provider that runs it.
+       * @param job - The call.
+       * @param signal - Cancels the wait.
+       */
+      async heavy<T>(method: string, providerId: string, job: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+        const video = method === "generateVideo";
+        const label = { en: `${video ? "making a video" : "making a picture"} (${providerId})`, he: `${video ? "יצירת סרטון" : "יצירת תמונה"} (${providerId})` };
+        // Thermal hold: wait until the cards cool before taking the heavy slot, so a hot GPU does not get another load.
+        while (this.config().enabled && this.cooling) {
+          if (signal?.aborted) throw new Error("Cancelled while waiting for the graphics card to cool.");
+          await new Promise<void>((resolve) => {
+            const done = () => {
+              this.wakers.delete(done);
+              signal?.removeEventListener("abort", done);
+              clearTimeout(t);
+              resolve();
+            };
+            const t = setTimeout(done, 5000);
+            this.wakers.add(done);
+            signal?.addEventListener("abort", done, { once: true });
+          });
+        }
+        return heavyGate.run(label, job, signal);
+      }
 
   /** @returns What Settings shows. */
-  status(): GuardStatus {
-    return {
-      config: this.config(),
-      cpuLimits: this.limits,
-      cards: this.cards,
-      paused: this.paused,
-      cooling: this.cooling,
-      system: this.sys,
-      ...(this.sysHold ? { systemHold: this.sysHold } : {}),
-      cpuStage: this.stage,
-      waiting: this.waiting,
-      running: this.running,
-      lastActive: new Date(this.lastActive).toISOString(),
-      ...(this.lastUnload ? { lastUnload: this.lastUnload } : {}),
-      ...(this.playStatus?.() ? { standby: this.playStatus() as StandbyStatus } : {}),
-    };
-  }
+   status(): GuardStatus {
+   return {
+   config: this.config(),
+   cpuLimits: this.limits,
+   cards: this.cards,
+   paused: this.paused,
+   cooling: this.cooling,
+   system: this.sys,
+   ...(this.sysHold ? { systemHold: this.sysHold } : {}),
+   cpuStage: this.stage,
+   waiting: this.waiting,
+   running: this.running,
+   lastActive: new Date(this.lastActive).toISOString(),
+   ...(this.lastUnload ? { lastUnload: this.lastUnload } : {}),
+   ...(this.playStatus?.() ? { standby: this.playStatus() as StandbyStatus } : {}),
+       ...(this.lastShutdownReason ? { lastShutdownReason: this.lastShutdownReason } : {}),
+       ...(this.cooling && this.config().enabled ? { heavyThermalHold: true } : {}),
+       };
+       }
 }
