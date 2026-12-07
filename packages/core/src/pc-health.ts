@@ -11,6 +11,7 @@ import { readdir, stat, statfs } from "node:fs/promises";
 import { platform, tmpdir, totalmem, freemem, uptime } from "node:os";
 import { join } from "node:path";
 import { listDrives } from "./drives.js";
+import { cleanStaleLockfiles, verifySqliteState, checkRuntimePaths } from "./repair.js";
 
 /** One drive's space. */
 export interface DriveSpace {
@@ -211,6 +212,34 @@ export function healthPrompt(r: HealthReading, items: HealthItem[], he: boolean)
     "Rules' list:",
     ...items.map((i) => `- [${i.level}] ${i.title}: ${i.fix}`),
   ].join("\n");
+}
+
+/**
+ * Runs the one-click repair: clears stale lockfiles, validates SQLite state,
+ * and reports runtime path diagnostics cleanly.
+ *
+ * @returns A summary of what was cleaned, validated, and reported.
+ */
+export async function repair(): Promise<{ cleaned: boolean; locked: string[]; removed: string[]; details: string[]; sqlite: { valid: boolean; issues: string[]; tables: string[] }; paths: { valid: boolean; issues: string[]; paths: string[] }; summary: string }> {
+  const lockResult = await cleanStaleLockfiles();
+  const sqliteResult = await verifySqliteState();
+  const pathsResult = await checkRuntimePaths();
+
+  const parts: string[] = [];
+  parts.push(`Cleaned ${lockResult.removed.length} stale lockfile${lockResult.removed.length === 1 ? "" : "s"}.`);
+  if (lockResult.kept.length) parts.push(`Kept ${lockResult.kept.length} (still in use).`);
+  parts.push(sqliteResult.valid ? "SQLite state: valid." : `SQLite state: ${sqliteResult.issues.length} issue${sqliteResult.issues.length === 1 ? "" : "s"}.`);
+  parts.push(pathsResult.valid ? "Runtime paths: valid." : `Runtime paths: ${pathsResult.issues.length} issue${pathsResult.issues.length === 1 ? "" : "s"}.`);
+
+  return {
+    cleaned: lockResult.removed.length > 0,
+    locked: lockResult.kept,
+    removed: lockResult.removed,
+    details: lockResult.details,
+    sqlite: sqliteResult,
+    paths: pathsResult,
+    summary: parts.join(" "),
+  };
 }
 
 /**
