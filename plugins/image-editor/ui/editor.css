@@ -86,6 +86,8 @@ input[type="range"] { accent-color: var(--accent); }
 .ranges button { min-width: 32px; height: 32px; padding: 0 8px; border-radius: 16px; white-space: nowrap; }
 .ranges button[data-range]:not([data-range=""]) { width: 32px; padding: 0; background: var(--c); border: 2px solid transparent; }
 .ranges button.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ranges button[data-ch] { color: var(--c, inherit); font-weight: 600; }
+.ranges button[data-ch].has::after { content: "•"; margin-inline-start: 2px; }
 .curvebox { display: grid; gap: 6px; min-width: 0; }
 .curvebox[hidden] { display: none; }
 .curvebox canvas { width: 100%; max-width: 260px; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; touch-action: none; cursor: crosshair; }

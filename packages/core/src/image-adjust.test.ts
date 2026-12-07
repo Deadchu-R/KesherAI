@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { adjFilter, adjRange, adjToneLut, applyLut, cleanCurve, colorPixels, curveIsIdentity, curvePointsLut, levelsLut, makeAdj, rangePixels, rangeWeight, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
+import { adjFilter, adjRange, adjToneLut, adjToneLuts, applyLut, cleanChannels, cleanCurve, colorPixels, curveIsIdentity, curvePointsLut, levelsLut, makeAdj, rangePixels, rangeWeight, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
 
 test("adjFilter maps kinds and clamps the amount", () => {
   assert.equal(adjFilter({ kind: "brightness", amount: 120 }), "brightness(120%)");
@@ -136,4 +136,41 @@ test("a curves layer uses its points, else the slider; makeAdj keeps only a real
   assert.deepEqual(makeAdj("curves", 100, "", pts)?.points, pts);
   assert.equal(makeAdj("curves", 100, "", [[0, 0], [255, 255]])?.points, undefined);
   assert.equal(makeAdj("contrast", 100, "", pts)?.points, undefined);
+});
+
+test("cleanChannels keeps only real red, green and blue curves from an untrusted file", () => {
+  const up = [[0, 0], [128, 170], [255, 255]];
+  assert.deepEqual(cleanChannels({ r: up, g: [[0, 0], [255, 255]], b: "x", rgb: up, __proto__: { g: up } }), { r: up });
+  assert.equal(cleanChannels({ g: [[0, 0], [255, 255]] }), null);
+  assert.equal(cleanChannels(null), null);
+  assert.equal(cleanChannels("r"), null);
+});
+
+test("per-channel curves: each colour runs its own curve, then the RGB curve; applyLut takes three tables", () => {
+  const up = [[0, 0], [128, 170], [255, 255]];
+  // Only red drawn: green and blue untouched, and the RGB curve is the straight line (not the slider's S-curve).
+  const [r, g, b] = adjToneLuts({ kind: "curves", amount: 150, channels: { r: up } });
+  assert.equal(r[128], 170);
+  assert.equal(g[128], 128);
+  assert.equal(b[200], 200);
+  // With an RGB curve too, red goes through red's curve and then the RGB one.
+  const master = [[0, 0], [170, 100], [255, 255]];
+  const both = adjToneLuts({ kind: "curves", amount: 100, points: master, channels: { r: up } });
+  assert.equal(both[0][128], 100);
+  assert.equal(both[1][170], 100);
+  // No channels: one table three times, the same as before.
+  const plain = adjToneLuts({ kind: "curves", amount: 150 });
+  assert.deepEqual([...plain[0]], [...toneLut("curves", 150)]);
+  assert.equal(plain[0], plain[2]);
+  assert.deepEqual(adjToneLuts({ kind: "shadows", amount: 150, channels: { r: up } })[0], toneLut("shadows", 150));
+  const px = new Uint8ClampedArray([128, 128, 128, 77]);
+  applyLut(px, [r, g, b]);
+  assert.deepEqual([...px], [170, 128, 128, 77]);
+});
+
+test("makeAdj keeps per-channel curves only on a curves layer", () => {
+  const up = [[0, 0], [128, 170], [255, 255]];
+  assert.deepEqual(makeAdj("curves", 100, "", null, { r: null, g: up, b: [[0, 0], [255, 255]] })?.channels, { g: up });
+  assert.equal(makeAdj("curves", 100, "", null, { r: null })?.channels, undefined);
+  assert.equal(makeAdj("contrast", 100, "", null, { g: up })?.channels, undefined);
 });

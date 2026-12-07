@@ -18,7 +18,7 @@
     background: "רקע", layer: "שכבה", aiWorking: "המודל מצייר… (זה יכול לקחת דקה)", upscaling: "מגדיל…", needSelection: "קודם בחר אזור (מלבן, אליפסה או לאסו).", needPrompt: "כתוב מה לצייר.",
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
-    tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", curveHint: "הקש להוספת נקודה וגרור אותה; גרור החוצה כדי להסיר.", curveReset: "קו ישר", curveAria: "עקומה: הקש להוספת נקודה, גרור להזזה, גרור החוצה או הקש פעמיים להסרה", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
+    tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", curveHint: "הקש להוספת נקודה וגרור אותה; גרור החוצה כדי להסיר.", curveReset: "קו ישר", curveChan: "ערוץ", curveAria: "עקומה: הקש להוספת נקודה, גרור להזזה, גרור החוצה או הקש פעמיים להסרה", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
     affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", hCurve: "נקודת עקומה", curveFull: "עקומה שומרת עד 16 נקודות.", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
     hCrop: "חיתוך", h_cw: "סיבוב 90° עם השעון", h_ccw: "סיבוב 90° נגד השעון", h_h: "היפוך התמונה לרוחב", h_v: "היפוך התמונה לגובה", h_lh: "היפוך השכבה לרוחב", h_lv: "היפוך השכבה לגובה", crop: "חיתוך", ratio: "יחס", cropHint: "גרור מסגרת. Enter מחיל, Esc מבטל.", apply2: "החל", free: "חופשי",
     uvGuide: "קווי UV (מדריך, לא נשמר)", paintLayer: "ציור", "back_model-editor": "חזרה למודל", fromModel: "הטקסטורה של המודל. כשתסיים: \"חזרה למודל\".",
@@ -978,7 +978,7 @@
   });
   const adjName = () => `◑ ${$("filter").selectedOptions[0].textContent}${pickedRange() ? ` · ${rangeLabel(pickedRange())}` : ""}`;
   $("addAdj").onclick = () => {
-    const adj = A?.makeAdj($("filter").value, +$("amount").value, pickedRange(), curvePts);
+    const adj = A?.makeAdj($("filter").value, +$("amount").value, pickedRange(), curveSet.rgb, curveSet);
     if (!adj) return msg(T("adjNo", "This one can only be applied, not kept as a layer."), true);
     remember(T("hAdj", "Adjustment layer"));
     const l = makeLayer(adjName());
@@ -1009,26 +1009,50 @@
 
   // Free-drawn curve (Photoshop's / Affinity's Curves): points on a square box, input tone across, output tone up.
   // It edits the active curves adjustment layer, or else the points that Apply and "As adjustment layer" use.
-  // With no points the box shows the slider's S-curve; the first tap starts a point curve from the straight line.
-  let curvePts = null;
+  // With no points anywhere the box shows the slider's S-curve; the first tap starts a point curve from the straight line.
+  // The chips above the box pick the channel being drawn: RGB (all three) or red, green or blue alone.
+  const curveSet = { rgb: null, r: null, g: null, b: null };
+  let curveCh = "rgb";
   let curveDrag = -1;
+  const CURVE_INK = { r: "#e5484d", g: "#46a758", b: "#3e63dd" };
   const curveLayer = () => (active()?.adj?.kind === "curves" ? active() : null);
-  const curvePoints = () => (curveLayer() ? curveLayer().adj.points : curvePts) || null;
+  /** The points of one channel ("rgb", "r", "g" or "b") on the active curves layer, or else of the controls. */
+  function curvePoints(ch = curveCh) {
+    const l = curveLayer();
+    if (!l) return curveSet[ch] || null;
+    return (ch === "rgb" ? l.adj.points : l.adj.channels?.[ch]) || null;
+  }
   function setCurvePoints(pts) {
     // Kept while drawing even when straight, so a dragged point never vanishes; makeAdj drops a straight curve.
     const clean = pts ? A.cleanCurve(pts) : null;
     const l = curveLayer();
-    if (l) {
+    if (l && curveCh === "rgb") {
       if (clean) l.adj.points = clean;
       else delete l.adj.points;
-      draw();
-    } else curvePts = clean;
+    } else if (l) {
+      const ch = { ...l.adj.channels };
+      if (clean) ch[curveCh] = clean;
+      else delete ch[curveCh];
+      if (Object.keys(ch).length) l.adj.channels = ch;
+      else delete l.adj.channels;
+    } else curveSet[curveCh] = clean;
+    if (l) draw();
     drawCurve();
   }
   function showCurve() {
     $("curveBox").hidden = !A || $("filter").value !== "curves";
+    $("curveChans").querySelectorAll("button[data-ch]").forEach((b) => {
+      b.classList.toggle("on", b.dataset.ch === curveCh);
+      b.classList.toggle("has", !!curvePoints(b.dataset.ch));
+    });
     drawCurve();
   }
+  $("curveChans").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-ch]");
+    if (!b) return;
+    curveCh = b.dataset.ch;
+    showCurve();
+  });
   function drawCurve() {
     const c = $("curve");
     if (!A || $("curveBox").hidden) return;
@@ -1051,9 +1075,24 @@
     g.moveTo(0, px); g.lineTo(px, 0);
     g.stroke();
     const pts = curvePoints();
-    const l = active();
-    const lut = pts ? A.curvePointsLut(pts) : A.toneLut("curves", l?.adj?.kind === "curves" ? l.adj.amount : +$("amount").value);
-    g.strokeStyle = st.getPropertyValue("--accent").trim() || "#4ea1ff";
+    const l = curveLayer();
+    // The RGB curve with no points is the slider's S-curve, or the straight line once a colour has its own curve.
+    const others = l ? l.adj.channels : curveSet;
+    const lut = pts || curveCh !== "rgb" ? A.curvePointsLut(pts) : A.adjToneLut({ kind: "curves", amount: l ? l.adj.amount : +$("amount").value, channels: others });
+    // The other colours' curves, faint, so the whole setting can be seen while one is drawn.
+    g.lineWidth = 1 * devicePixelRatio;
+    g.globalAlpha = 0.45;
+    for (const c of A.CURVE_CHANNELS) {
+      const own = c !== curveCh && curvePoints(c);
+      if (!own) continue;
+      const ol = A.curvePointsLut(own);
+      g.strokeStyle = CURVE_INK[c];
+      g.beginPath();
+      for (let x = 0; x < 256; x++) g[x ? "lineTo" : "moveTo"](x * s, px - ol[x] * s);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    g.strokeStyle = CURVE_INK[curveCh] || st.getPropertyValue("--accent").trim() || "#4ea1ff";
     g.lineWidth = 2 * devicePixelRatio;
     g.beginPath();
     for (let x = 0; x < 256; x++) g[x ? "lineTo" : "moveTo"](x * s, px - lut[x] * s);
@@ -1146,7 +1185,7 @@
     } else if (A?.TONE_KINDS.includes(f)) {
       t.drawImage(l.canvas, 0, 0);
       const d = t.getImageData(0, 0, tmp.width, tmp.height);
-      A.applyLut(d.data, A.adjToneLut({ kind: f, amount: a, points: curvePts }));
+      A.applyLut(d.data, A.adjToneLuts({ kind: f, amount: a, points: curveSet.rgb, channels: curveSet }));
       t.putImageData(d, 0, 0);
     } else if (A?.COLOR_KINDS.includes(f)) {
       t.drawImage(l.canvas, 0, 0);
@@ -1179,16 +1218,17 @@
     out.width = base.width;
     out.height = base.height;
     const g = out.getContext("2d", { willReadFrequently: true });
-    if (l.adj.kind === "levels") {
-      g.drawImage(base, 0, 0);
-      const d = g.getImageData(0, 0, out.width, out.height);
-      A.applyLut(d.data, A.levelsLut(l.adj.black, l.adj.white, l.adj.gamma));
-      g.putImageData(d, 0, 0);
-    } else if (A.TONE_KINDS.includes(l.adj.kind)) {
-      g.drawImage(base, 0, 0);
-      const d = g.getImageData(0, 0, out.width, out.height);
-      A.applyLut(d.data, A.adjToneLut(l.adj));
-      g.putImageData(d, 0, 0);
+    if (l.adj.kind === "levels" || A.TONE_KINDS.includes(l.adj.kind)) {
+      // Lookup tables: on the graphics card (WebGL2) when it can, else the same tables over the canvas bytes.
+      const lut = l.adj.kind === "levels" ? A.levelsLut(l.adj.black, l.adj.white, l.adj.gamma) : A.adjToneLuts(l.adj);
+      const gpu = GL?.apply(base, lut);
+      if (gpu) g.drawImage(gpu, 0, 0);
+      else {
+        g.drawImage(base, 0, 0);
+        const d = g.getImageData(0, 0, out.width, out.height);
+        A.applyLut(d.data, lut);
+        g.putImageData(d, 0, 0);
+      }
     } else if (A.COLOR_KINDS.includes(l.adj.kind)) {
       g.drawImage(base, 0, 0);
       const d = g.getImageData(0, 0, out.width, out.height);
@@ -1378,7 +1418,7 @@
         Object.assign(l, { visible: s.visible, opacity: s.opacity, blend: s.blend, x: s.x, y: s.y });
         if (s.text && typeof s.text.value === "string") l.text = { ...s.text };
         // A project file is not trusted: only known kinds and plain numbers come in.
-        if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1, ...(A.adjRange(s.adj) ? { range: s.adj.range } : {}), ...(s.adj.kind === "curves" && A.cleanCurve(s.adj.points) ? { points: A.cleanCurve(s.adj.points) } : {}) };
+        if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1, ...(A.adjRange(s.adj) ? { range: s.adj.range } : {}), ...(s.adj.kind === "curves" && A.cleanCurve(s.adj.points) ? { points: A.cleanCurve(s.adj.points) } : {}), ...(s.adj.kind === "curves" && A.cleanChannels(s.adj.channels) ? { channels: A.cleanChannels(s.adj.channels) } : {}) };
         doc.layers.push(l);
       }
       doc.active = Math.min(p.active, doc.layers.length - 1);
@@ -1452,6 +1492,8 @@
   }
   let A = null; // adjust.js, loaded at start (draw needs it at once)
   import("./adjust.js").then((m) => { A = m; draw(); });
+  let GL = null; // gl-adjust.js: lookup-table layers on the graphics card; null (or its null answers) = the canvas path
+  import("./gl-adjust.js").then((m) => { GL = m.createGlLut(); draw(); }).catch(() => undefined);
   let V = null; // versions.js, loaded the first time a repaint needs it (this page is a classic script)
   const loadVersions = async () => (V ||= await import("./versions.js"));
   /** The versions of the last repaint: the layer they live on, their pictures, and which one shows. */
@@ -1725,6 +1767,8 @@
   document.querySelectorAll("[data-persona]").forEach((b) => (b.onclick = () => setPersona(b.dataset.persona)));
 
   // ---------- menus, press-and-slide like Apple's: press a menu, slide to an item, let go ----------
+  // Each menu: [text key, English, items]; each item: [text key, English, keys, run, optional id] or "-". The item's
+  // id (else its text key) becomes `data-cmd`, and the menu's key `data-menu`, e.g. `.menu-pop [data-cmd="filter-curves"]`.
   const MENUS = () => [
     ["mFile", "File", [
       ["new", "New…", "Ctrl+N", () => $("newDialog").showModal()],
@@ -1768,7 +1812,7 @@
       "-",
       ["deleteLayer", "Delete layer", "", () => $("delLayer").click()],
     ]],
-    ["mFilter", "Filter", [...$("filter").options].map((o) => [null, o.textContent, "", () => { $("filter").value = o.value; $("filter").dispatchEvent(new Event("change")); topTab("adjust"); }])],
+    ["mFilter", "Filter", [...$("filter").options].map((o) => [null, o.textContent, "", () => { $("filter").value = o.value; $("filter").dispatchEvent(new Event("change")); topTab("adjust"); }, `filter-${o.value}`])],
     ["mAi", "AI", [
       ["aiLayer", "New layer from words", "", () => { setPersona("ai"); $("prompt").focus(); }],
       ["aiInpaint", "Repaint the selection", "", () => { setPersona("ai"); $("prompt").focus(); }],
@@ -1819,6 +1863,8 @@
     for (const [key, en, items] of MENUS()) {
       const b = document.createElement("button");
       b.className = "menu-btn";
+      // Stable names for scripts and the design-doc boards (the text changes with the language, the order may change).
+      b.dataset.menu = key;
       b.textContent = T(key, en);
       const openMenu = () => {
         closeMenu();
@@ -1828,9 +1874,10 @@
         pop.setAttribute("role", "menu");
         for (const it of items) {
           if (it === "-") { pop.append(document.createElement("hr")); continue; }
-          const [k, label, keys, run] = it;
+          const [k, label, keys, run, id] = it;
           const item = document.createElement("button");
           item.setAttribute("role", "menuitem");
+          if (id || k) item.dataset.cmd = id || k;
           const name = document.createElement("span");
           name.textContent = k ? T(k, label) : label;
           const kbd = document.createElement("kbd");
@@ -2082,6 +2129,9 @@
     const RANGE_HE = { reds: "אדומים", yellows: "צהובים", greens: "ירוקים", cyans: "טורקיזים", blues: "כחולים", magentas: "מג׳נטה" };
     document.querySelectorAll("#ranges [data-range]").forEach((b) => b.dataset.range && b.setAttribute("aria-label", RANGE_HE[b.dataset.range]));
     $("ranges").setAttribute("aria-label", T("rangeGroup", "Colour range"));
+    const CH_HE = { rgb: "כל הצבעים", r: "אדום", g: "ירוק", b: "כחול" };
+    document.querySelectorAll("#curveChans [data-ch]").forEach((b) => b.setAttribute("aria-label", CH_HE[b.dataset.ch]));
+    $("curveChans").setAttribute("aria-label", T("curveChan", "Channel"));
     $("curve").setAttribute("aria-label", T("curveAria", "Curve: tap to add a point, drag to move it, drag it out or double-tap to remove it"));
     if (doc.layers[0]) doc.layers[0].name = T("background", "Background");
     renderLayers();

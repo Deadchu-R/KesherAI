@@ -513,6 +513,15 @@
    },
    "steps": [
     {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-pop [data-cmd=\"filter-brightness\"]"
+    },
+    {
      "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addAdj"
     },
     {
@@ -534,10 +543,19 @@
    },
    "steps": [
     {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-pop [data-cmd=\"filter-hue-rotate\"]"
+    },
+    {
      "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #ranges"
     },
     {
-     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #ranges button >> nth=1"
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #ranges [data-range=\"reds\"]"
     },
     {
      "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addAdj"
@@ -549,8 +567,8 @@
   },
   {
    "id": "ImageCurves",
-   "title": "עורך התמונות: עקומות בציור חופשי (כמו בפוטושופ) — הקש להוספת נקודה, גרור אותה, גרור החוצה להסרה; גם החל וגם כשכבת התאמה חיה",
-   "titleEn": "Picture editor: free-drawn Curves (as in Photoshop): tap to add a point, drag it, drag it out to remove; with Apply or as a live adjustment layer",
+   "title": "עורך התמונות: עקומות בציור חופשי (כמו בפוטושופ) — לכל הצבעים יחד או לאדום, ירוק וכחול לחוד; הקש להוספת נקודה, גרור אותה, גרור החוצה להסרה; גם החל וגם כשכבת התאמה חיה",
+   "titleEn": "Picture editor: free-drawn Curves (as in Photoshop), for all colours or for red, green and blue alone: tap to add a point, drag it, drag it out to remove; with Apply or as a live adjustment layer",
    "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
    "height": {
     "desktop": 760,
@@ -558,13 +576,13 @@
    },
    "steps": [
     {
-     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn >> nth=4"
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
     },
     {
-     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn >> nth=4"
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
     },
     {
-     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-pop button >> nth=9"
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-pop [data-cmd=\"filter-curves\"]"
     },
     {
      "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #curve"
@@ -577,6 +595,9 @@
     },
     {
      "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .layer.active"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #curveChans [data-ch=\"r\"]"
     }
    ]
   }

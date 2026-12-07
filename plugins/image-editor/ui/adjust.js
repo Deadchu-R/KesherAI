@@ -138,15 +138,59 @@ export function curvePointsLut(points) {
  * @returns {Uint8ClampedArray}
  */
 export function adjToneLut(adj) {
-  return adj.kind === "curves" && cleanCurve(adj.points) ? curvePointsLut(adj.points) : toneLut(adj.kind, adj.amount);
+  if (adj.kind !== "curves") return toneLut(adj.kind, adj.amount);
+  if (cleanCurve(adj.points)) return curvePointsLut(adj.points);
+  // Curves drawn only on red, green or blue: the RGB curve is then the straight line, not the slider's S-curve.
+  return cleanChannels(adj.channels) ? curvePointsLut(null) : toneLut(adj.kind, adj.amount);
 }
 
-/** Run a lookup table over RGBA bytes in place (alpha is left alone). */
+/** The colour channels that can have their own curve (Photoshop's and Affinity's Red / Green / Blue in Curves). */
+export const CURVE_CHANNELS = ["r", "g", "b"];
+
+/**
+ * The per-channel curves of a curves layer from anything (a project file is not trusted): only r, g and b, each
+ * cleaned by cleanCurve, and only when it really changes something. Null when none is left.
+ * @param {unknown} channels  e.g. { r: [[0, 0], [128, 150], [255, 255]] }
+ * @returns {{r?: number[][], g?: number[][], b?: number[][]} | null}
+ */
+export function cleanChannels(channels) {
+  if (!channels || typeof channels !== "object") return null;
+  const out = {};
+  for (const c of CURVE_CHANNELS) {
+    const pts = Object.hasOwn(channels, c) && !curveIsIdentity(channels[c]) ? cleanCurve(channels[c]) : null;
+    if (pts) out[c] = pts;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * The red, green and blue lookup tables of a tone adjustment layer. Each channel's own curve runs first, then the
+ * RGB curve (adjToneLut) over it, as in Photoshop. With no channel curves all three are the same table.
+ * @param {{kind: string, amount?: number, points?: unknown, channels?: unknown}} adj
+ * @returns {Uint8ClampedArray[]}  [red, green, blue]
+ */
+export function adjToneLuts(adj) {
+  const master = adjToneLut(adj);
+  const ch = adj.kind === "curves" ? cleanChannels(adj.channels) : null;
+  if (!ch) return [master, master, master];
+  return CURVE_CHANNELS.map((c) => {
+    if (!ch[c]) return master;
+    const own = curvePointsLut(ch[c]);
+    return own.map((v) => master[v]);
+  });
+}
+
+/**
+ * Run a lookup table over RGBA bytes in place (alpha is left alone).
+ * @param {Uint8ClampedArray} data
+ * @param {Uint8ClampedArray | Uint8ClampedArray[]} lut  one table for all three colours, or [red, green, blue] tables
+ */
 export function applyLut(data, lut) {
+  const [lr, lg, lb] = Array.isArray(lut) ? lut : [lut, lut, lut];
   for (let i = 0; i < data.length; i += 4) {
-    data[i] = lut[data[i]];
-    data[i + 1] = lut[data[i + 1]];
-    data[i + 2] = lut[data[i + 2]];
+    data[i] = lr[data[i]];
+    data[i + 1] = lg[data[i + 1]];
+    data[i + 2] = lb[data[i + 2]];
   }
   return data;
 }
@@ -254,14 +298,17 @@ export function rangePixels(data, kind, range, amount) {
 /**
  * A new adjustment from the editor's controls; null when the kind cannot be a live layer (sharpen is pixel-only).
  * `range` (one of COLOR_RANGES) keeps a Hue/Saturation/Lightness adjustment to one colour; anything else = the whole picture.
- * `points` (see cleanCurve) gives a `curves` layer a free-drawn curve instead of the slider's S-curve.
+ * `points` (see cleanCurve) gives a `curves` layer a free-drawn curve instead of the slider's S-curve, and
+ * `channels` (see cleanChannels) its own red, green and blue curves.
  */
-export function makeAdj(kind, amount, range, points) {
+export function makeAdj(kind, amount, range, points, channels) {
   if (!ADJ_KINDS.includes(kind)) return null;
   if (kind === "levels") return { kind, black: 0, white: 255, gamma: 1 };
   const adj = { kind, amount: clamp(Number(amount) || 100, 0, 200) };
   const curve = kind === "curves" && !curveIsIdentity(points) ? cleanCurve(points) : null;
   if (curve) adj.points = curve;
+  const ch = kind === "curves" ? cleanChannels(channels) : null;
+  if (ch) adj.channels = ch;
   const r = adjRange({ kind, range });
   return r ? { ...adj, range: r } : adj;
 }

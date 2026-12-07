@@ -138,6 +138,9 @@
             <button data-range="" class="on" data-t="rangeAll">All</button><button data-range="reds" style="--c:#e5484d" aria-label="Reds"></button><button data-range="yellows" style="--c:#f5d90a" aria-label="Yellows"></button><button data-range="greens" style="--c:#46a758" aria-label="Greens"></button><button data-range="cyans" style="--c:#3db9cf" aria-label="Cyans"></button><button data-range="blues" style="--c:#3e63dd" aria-label="Blues"></button><button data-range="magentas" style="--c:#d6409f" aria-label="Magentas"></button>
           </div>
           <div class="curvebox" id="curveBox" hidden>
+            <div class="ranges chans" id="curveChans" role="group" aria-label="Channel">
+              <button data-ch="rgb" class="on" aria-label="All colours">RGB</button><button data-ch="r" style="--c:#e5484d" aria-label="Red">R</button><button data-ch="g" style="--c:#46a758" aria-label="Green">G</button><button data-ch="b" style="--c:#3e63dd" aria-label="Blue">B</button>
+            </div>
             <canvas id="curve" width="240" height="240" aria-label="Curve: tap to add a point, drag to move it, drag it out or double-tap to remove it"></canvas>
             <div class="row"><span class="muted small" data-t="curveHint">Tap to add a point, drag it; drag it out to remove.</span><button id="curveReset" data-t="curveReset">Straight line</button></div>
           </div>
