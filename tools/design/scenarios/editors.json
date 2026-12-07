@@ -546,6 +546,39 @@
      "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .layer.active"
     }
    ]
+  },
+  {
+   "id": "ImageCurves",
+   "title": "עורך התמונות: עקומות בציור חופשי (כמו בפוטושופ) — הקש להוספת נקודה, גרור אותה, גרור החוצה להסרה; גם החל וגם כשכבת התאמה חיה",
+   "titleEn": "Picture editor: free-drawn Curves (as in Photoshop): tap to add a point, drag it, drag it out to remove; with Apply or as a live adjustment layer",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn >> nth=4"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn >> nth=4"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-pop button >> nth=9"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #curve"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #curve"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addAdj"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .layer.active"
+    }
+   ]
   }
  ]
 }

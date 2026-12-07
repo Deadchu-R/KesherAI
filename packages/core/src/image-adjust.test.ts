@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { adjFilter, adjRange, applyLut, colorPixels, levelsLut, makeAdj, rangePixels, rangeWeight, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
+import { adjFilter, adjRange, adjToneLut, applyLut, cleanCurve, colorPixels, curveIsIdentity, curvePointsLut, levelsLut, makeAdj, rangePixels, rangeWeight, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
 
 test("adjFilter maps kinds and clamps the amount", () => {
   assert.equal(adjFilter({ kind: "brightness", amount: 120 }), "brightness(120%)");
@@ -98,4 +98,42 @@ test("a range keeps an adjustment layer off the CSS filter and survives makeAdj"
   assert.equal(adjFilter({ kind: "saturate", amount: 40 }), "saturate(40%)");
   assert.equal(adjRange({ kind: "hue-rotate", amount: 10, range: "cyans" }), "cyans");
   assert.equal(adjRange(null), null);
+});
+
+test("cleanCurve keeps only sane points from an untrusted project file", () => {
+  assert.deepEqual(cleanCurve([[255, 255], [0, 0], [64.4, 300]]), [[0, 0], [64, 255], [255, 255]]);
+  assert.deepEqual(cleanCurve([[10, 1], [10, 9], [20, 20]]), [[10, 9], [20, 20]], "one point per input tone, the last wins");
+  assert.equal(cleanCurve([[0, 0]]), null);
+  assert.equal(cleanCurve("x"), null);
+  assert.equal(cleanCurve([["a", 1], [2, NaN], null, [1, 2, 3]]), null);
+  const many = Array.from({ length: 40 }, (_, i) => [i * 6, i * 6]);
+  assert.equal(cleanCurve(many)?.length, 16);
+  assert.ok(curveIsIdentity([[0, 0], [128, 128], [255, 255]]));
+  assert.ok(!curveIsIdentity([[0, 0], [128, 160], [255, 255]]));
+});
+
+test("curvePointsLut passes through every point, stays smooth and never overshoots", () => {
+  assert.deepEqual([...curvePointsLut([[0, 0], [255, 255]])], Array.from({ length: 256 }, (_, i) => i));
+  assert.deepEqual([...curvePointsLut(null)], Array.from({ length: 256 }, (_, i) => i), "bad points = straight line");
+  const pts = [[0, 0], [64, 40], [192, 220], [255, 255]];
+  const lut = curvePointsLut(pts);
+  for (const [x, y] of pts) assert.equal(lut[x], y);
+  for (let i = 1; i < 256; i++) assert.ok(lut[i] >= lut[i - 1], `rising at ${i}`);
+  // A flat shelf stays flat (no ringing around it), and the ends are flat outside the first and last point.
+  const shelf = curvePointsLut([[30, 10], [100, 128], [160, 128], [230, 250]]);
+  for (let i = 100; i <= 160; i++) assert.equal(shelf[i], 128);
+  assert.equal(shelf[0], 10);
+  assert.equal(shelf[255], 250);
+  // An inverted curve works too.
+  assert.equal(curvePointsLut([[0, 255], [255, 0]])[0], 255);
+});
+
+test("a curves layer uses its points, else the slider; makeAdj keeps only a real curve", () => {
+  assert.deepEqual([...adjToneLut({ kind: "curves", amount: 150 })], [...toneLut("curves", 150)]);
+  const pts = [[0, 0], [128, 180], [255, 255]];
+  assert.equal(adjToneLut({ kind: "curves", amount: 150, points: pts })[128], 180);
+  assert.deepEqual([...adjToneLut({ kind: "shadows", amount: 150, points: pts })], [...toneLut("shadows", 150)]);
+  assert.deepEqual(makeAdj("curves", 100, "", pts)?.points, pts);
+  assert.equal(makeAdj("curves", 100, "", [[0, 0], [255, 255]])?.points, undefined);
+  assert.equal(makeAdj("contrast", 100, "", pts)?.points, undefined);
 });

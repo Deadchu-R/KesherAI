@@ -70,6 +70,77 @@ export function toneLut(kind, amount) {
   return lut;
 }
 
+/** The most points a free-drawn curve keeps (Photoshop allows 16 too). */
+export const CURVE_MAX_POINTS = 16;
+
+/**
+ * A free-drawn curve's points from anything (a project file is not trusted): pairs of numbers 0-255, rounded, in
+ * input order, one point per input value, at most CURVE_MAX_POINTS. Null when fewer than two points are left.
+ * @param {unknown} points  e.g. [[0, 0], [64, 40], [255, 255]]
+ * @returns {number[][] | null}
+ */
+export function cleanCurve(points) {
+  if (!Array.isArray(points)) return null;
+  const byX = new Map();
+  for (const p of points.slice(0, 64)) {
+    if (!Array.isArray(p) || p.length !== 2) continue;
+    const x = Number(p[0]), y = Number(p[1]);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    byX.set(clamp(Math.round(x), 0, 255), clamp(Math.round(y), 0, 255));
+  }
+  const out = [...byX].sort((a, b) => a[0] - b[0]).slice(0, CURVE_MAX_POINTS);
+  return out.length >= 2 ? out : null;
+}
+
+/** True when the points are just the straight line from black to white (nothing to change). */
+export function curveIsIdentity(points) {
+  const p = cleanCurve(points);
+  return !p || (p.every(([x, y]) => x === y) && p[0][0] === 0 && p[p.length - 1][0] === 255);
+}
+
+/**
+ * A 256-entry lookup table through a free-drawn curve's points, like Photoshop's and Affinity's Curves: a smooth
+ * line (monotone cubic, Fritsch-Carlson) through every point that never swings above or below its neighbours, so a
+ * point cannot make the tones ring; flat before the first point and after the last one.
+ * @param {unknown} points  see cleanCurve; invalid points give the straight line
+ * @returns {Uint8ClampedArray}
+ */
+export function curvePointsLut(points) {
+  const p = cleanCurve(points) || [[0, 0], [255, 255]];
+  const n = p.length;
+  const d = []; // slope of each segment
+  for (let i = 0; i < n - 1; i++) d.push((p[i + 1][1] - p[i][1]) / (p[i + 1][0] - p[i][0]));
+  const m = [d[0]]; // tangent at each point
+  for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2);
+  m.push(d[n - 2]);
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+    if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  const lut = new Uint8ClampedArray(256);
+  let seg = 0;
+  for (let x = 0; x < 256; x++) {
+    if (x <= p[0][0]) { lut[x] = p[0][1]; continue; }
+    if (x >= p[n - 1][0]) { lut[x] = p[n - 1][1]; continue; }
+    while (x > p[seg + 1][0]) seg++;
+    const [x0, y0] = p[seg], [x1, y1] = p[seg + 1], w = x1 - x0, t = (x - x0) / w;
+    const t2 = t * t, t3 = t2 * t;
+    lut[x] = Math.round((2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * w * m[seg] + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * w * m[seg + 1]);
+  }
+  return lut;
+}
+
+/**
+ * The lookup table of a tone adjustment layer: its free-drawn points when it is a `curves` layer that has them,
+ * otherwise the slider's table (toneLut).
+ * @param {{kind: string, amount?: number, points?: unknown}} adj
+ * @returns {Uint8ClampedArray}
+ */
+export function adjToneLut(adj) {
+  return adj.kind === "curves" && cleanCurve(adj.points) ? curvePointsLut(adj.points) : toneLut(adj.kind, adj.amount);
+}
+
 /** Run a lookup table over RGBA bytes in place (alpha is left alone). */
 export function applyLut(data, lut) {
   for (let i = 0; i < data.length; i += 4) {
@@ -183,11 +254,14 @@ export function rangePixels(data, kind, range, amount) {
 /**
  * A new adjustment from the editor's controls; null when the kind cannot be a live layer (sharpen is pixel-only).
  * `range` (one of COLOR_RANGES) keeps a Hue/Saturation/Lightness adjustment to one colour; anything else = the whole picture.
+ * `points` (see cleanCurve) gives a `curves` layer a free-drawn curve instead of the slider's S-curve.
  */
-export function makeAdj(kind, amount, range) {
+export function makeAdj(kind, amount, range, points) {
   if (!ADJ_KINDS.includes(kind)) return null;
   if (kind === "levels") return { kind, black: 0, white: 255, gamma: 1 };
   const adj = { kind, amount: clamp(Number(amount) || 100, 0, 200) };
+  const curve = kind === "curves" && !curveIsIdentity(points) ? cleanCurve(points) : null;
+  if (curve) adj.points = curve;
   const r = adjRange({ kind, range });
   return r ? { ...adj, range: r } : adj;
 }

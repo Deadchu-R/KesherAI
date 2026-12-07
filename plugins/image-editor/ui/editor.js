@@ -2,7 +2,7 @@
 // local picture model (new layer from words, repaint a selection, enlarge).
 // A plugin page with no build step: it talks to KesherAI only through
 // window.kesher (kesher.js). Read it as an example of an app plugin.
-/* global window, document, kesher, Image, Path2D, Blob, URL, requestAnimationFrame, addEventListener, devicePixelRatio, ResizeObserver, setInterval, setTimeout, innerWidth, PointerEvent, removeEventListener */
+/* global window, document, kesher, Image, Path2D, Blob, URL, requestAnimationFrame, getComputedStyle, Event, matchMedia, addEventListener, devicePixelRatio, ResizeObserver, setInterval, setTimeout, innerWidth, PointerEvent, removeEventListener */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -18,8 +18,8 @@
     background: "רקע", layer: "שכבה", aiWorking: "המודל מצייר… (זה יכול לקחת דקה)", upscaling: "מגדיל…", needSelection: "קודם בחר אזור (מלבן, אליפסה או לאסו).", needPrompt: "כתוב מה לצייר.",
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
-    tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
-    affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
+    tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", curveHint: "הקש להוספת נקודה וגרור אותה; גרור החוצה כדי להסיר.", curveReset: "קו ישר", curveAria: "עקומה: הקש להוספת נקודה, גרור להזזה, גרור החוצה או הקש פעמיים להסרה", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
+    affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", hCurve: "נקודת עקומה", curveFull: "עקומה שומרת עד 16 נקודות.", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
     hCrop: "חיתוך", h_cw: "סיבוב 90° עם השעון", h_ccw: "סיבוב 90° נגד השעון", h_h: "היפוך התמונה לרוחב", h_v: "היפוך התמונה לגובה", h_lh: "היפוך השכבה לרוחב", h_lv: "היפוך השכבה לגובה", crop: "חיתוך", ratio: "יחס", cropHint: "גרור מסגרת. Enter מחיל, Esc מבטל.", apply2: "החל", free: "חופשי",
     uvGuide: "קווי UV (מדריך, לא נשמר)", paintLayer: "ציור", "back_model-editor": "חזרה למודל", fromModel: "הטקסטורה של המודל. כשתסיים: \"חזרה למודל\".",
     taskPh: "מה לעשות כאן? (ריק = מילוי שמתאים לסביבה)", pSelect: "בחירה", keysH: "קיצורים (כמו בפוטושופ)", close: "סגור",
@@ -960,7 +960,10 @@
   function showRange(r) {
     $("ranges").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.range === (r || "")));
   }
-  $("filter").addEventListener("change", () => ($("ranges").hidden = !rangeKind()));
+  $("filter").addEventListener("change", () => {
+    $("ranges").hidden = !rangeKind();
+    showCurve();
+  });
   $("ranges").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-range]");
     if (!b) return;
@@ -975,7 +978,7 @@
   });
   const adjName = () => `◑ ${$("filter").selectedOptions[0].textContent}${pickedRange() ? ` · ${rangeLabel(pickedRange())}` : ""}`;
   $("addAdj").onclick = () => {
-    const adj = A?.makeAdj($("filter").value, +$("amount").value, pickedRange());
+    const adj = A?.makeAdj($("filter").value, +$("amount").value, pickedRange(), curvePts);
     if (!adj) return msg(T("adjNo", "This one can only be applied, not kept as a layer."), true);
     remember(T("hAdj", "Adjustment layer"));
     const l = makeLayer(adjName());
@@ -986,8 +989,12 @@
   // The slider edits the active adjustment layer live; the layer's settings come back into the controls when it is picked.
   $("amount").addEventListener("input", () => {
     const l = active();
-    if (!l?.adj || l.adj.amount === undefined) return;
+    if (!l?.adj || l.adj.amount === undefined) {
+      drawCurve();
+      return;
+    }
     l.adj.amount = +$("amount").value;
+    drawCurve();
     draw();
   });
   function syncAdjControls() {
@@ -997,7 +1004,129 @@
     $("amount").value = l.adj.amount;
     $("ranges").hidden = !rangeKind();
     showRange(l.adj.range);
+    showCurve();
   }
+
+  // Free-drawn curve (Photoshop's / Affinity's Curves): points on a square box, input tone across, output tone up.
+  // It edits the active curves adjustment layer, or else the points that Apply and "As adjustment layer" use.
+  // With no points the box shows the slider's S-curve; the first tap starts a point curve from the straight line.
+  let curvePts = null;
+  let curveDrag = -1;
+  const curveLayer = () => (active()?.adj?.kind === "curves" ? active() : null);
+  const curvePoints = () => (curveLayer() ? curveLayer().adj.points : curvePts) || null;
+  function setCurvePoints(pts) {
+    // Kept while drawing even when straight, so a dragged point never vanishes; makeAdj drops a straight curve.
+    const clean = pts ? A.cleanCurve(pts) : null;
+    const l = curveLayer();
+    if (l) {
+      if (clean) l.adj.points = clean;
+      else delete l.adj.points;
+      draw();
+    } else curvePts = clean;
+    drawCurve();
+  }
+  function showCurve() {
+    $("curveBox").hidden = !A || $("filter").value !== "curves";
+    drawCurve();
+  }
+  function drawCurve() {
+    const c = $("curve");
+    if (!A || $("curveBox").hidden) return;
+    const css = c.clientWidth || 240;
+    const px = Math.round(css * devicePixelRatio);
+    if (c.width !== px) c.width = c.height = px;
+    const g = c.getContext("2d");
+    const s = px / 255;
+    const st = getComputedStyle(document.documentElement);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = st.getPropertyValue("--well").trim() || "#141518";
+    g.fillRect(0, 0, px, px);
+    g.strokeStyle = st.getPropertyValue("--line").trim() || "#3a3c42";
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let i = 1; i < 4; i++) {
+      g.moveTo((i * px) / 4, 0); g.lineTo((i * px) / 4, px);
+      g.moveTo(0, (i * px) / 4); g.lineTo(px, (i * px) / 4);
+    }
+    g.moveTo(0, px); g.lineTo(px, 0);
+    g.stroke();
+    const pts = curvePoints();
+    const l = active();
+    const lut = pts ? A.curvePointsLut(pts) : A.toneLut("curves", l?.adj?.kind === "curves" ? l.adj.amount : +$("amount").value);
+    g.strokeStyle = st.getPropertyValue("--accent").trim() || "#4ea1ff";
+    g.lineWidth = 2 * devicePixelRatio;
+    g.beginPath();
+    for (let x = 0; x < 256; x++) g[x ? "lineTo" : "moveTo"](x * s, px - lut[x] * s);
+    g.stroke();
+    g.fillStyle = st.getPropertyValue("--text").trim() || "#e6e7ea";
+    for (const [x, y] of pts || []) {
+      g.beginPath();
+      g.arc(x * s, px - y * s, 5 * devicePixelRatio, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  /** A pointer on the box as curve values (0-255 both ways; may lie outside when dragged out). */
+  function curveAt(e) {
+    const r = $("curve").getBoundingClientRect();
+    return [((e.clientX - r.left) / r.width) * 255, (1 - (e.clientY - r.top) / r.height) * 255, r.width];
+  }
+  $("curve").addEventListener("pointerdown", (e) => {
+    if (!A) return;
+    const [x, y, w] = curveAt(e);
+    const pts = (curvePoints() || [[0, 0], [255, 255]]).map((p) => [...p]);
+    const near = 14 * (255 / w);
+    let i = pts.findIndex(([px, py]) => Math.hypot(px - x, py - y) <= near);
+    if (i < 0) {
+      const nx = Math.round(Math.min(255, Math.max(0, x)));
+      const ny = Math.round(Math.min(255, Math.max(0, y)));
+      i = pts.findIndex(([px]) => px === nx);
+      if (i >= 0) pts[i][1] = ny;
+      else {
+        if (pts.length >= A.CURVE_MAX_POINTS) return msg(T("curveFull", "A curve keeps up to 16 points."), true);
+        pts.push([nx, ny]);
+        pts.sort((a, b) => a[0] - b[0]);
+        i = pts.findIndex(([px]) => px === nx);
+      }
+    }
+    if (curveLayer()) remember(T("hCurve", "Curve point"));
+    curveDrag = i;
+    $("curve").setPointerCapture(e.pointerId);
+    setCurvePoints(pts);
+  });
+  $("curve").addEventListener("pointermove", (e) => {
+    if (curveDrag < 0) return;
+    const pts = (curvePoints() || [[0, 0], [255, 255]]).map((p) => [...p]);
+    const p = pts[curveDrag];
+    if (!p) return;
+    const [x, y] = curveAt(e);
+    // A middle point dragged well out of the box goes away (as in Photoshop); the end points stay inside.
+    const middle = curveDrag > 0 && curveDrag < pts.length - 1;
+    if (middle && (y < -40 || y > 295 || x < -40 || x > 295)) {
+      pts.splice(curveDrag, 1);
+      curveDrag = -1;
+      return setCurvePoints(pts);
+    }
+    // A point stays between its neighbours, so the order (and the curve's direction) never jumps.
+    const lo = curveDrag > 0 ? pts[curveDrag - 1][0] + 1 : 0;
+    const hi = curveDrag < pts.length - 1 ? pts[curveDrag + 1][0] - 1 : 255;
+    p[0] = Math.round(Math.min(hi, Math.max(lo, x)));
+    p[1] = Math.round(Math.min(255, Math.max(0, y)));
+    setCurvePoints(pts);
+  });
+  const curveUp = () => (curveDrag = -1);
+  $("curve").addEventListener("pointerup", curveUp);
+  $("curve").addEventListener("pointercancel", curveUp);
+  $("curve").addEventListener("dblclick", (e) => {
+    const pts = curvePoints();
+    if (!pts) return;
+    const [x, y, w] = curveAt(e);
+    const i = pts.findIndex(([px, py], k) => k > 0 && k < pts.length - 1 && Math.hypot(px - x, py - y) <= 14 * (255 / w));
+    if (i > 0) setCurvePoints(pts.filter((_, k) => k !== i));
+  });
+  $("curveReset").onclick = () => {
+    if (curveLayer()) remember(T("hCurve", "Curve point"));
+    setCurvePoints(null);
+  };
   $("applyFilter").onclick = () => {
     const l = active();
     if (!l) return;
@@ -1017,7 +1146,7 @@
     } else if (A?.TONE_KINDS.includes(f)) {
       t.drawImage(l.canvas, 0, 0);
       const d = t.getImageData(0, 0, tmp.width, tmp.height);
-      A.applyLut(d.data, A.toneLut(f, a));
+      A.applyLut(d.data, A.adjToneLut({ kind: f, amount: a, points: curvePts }));
       t.putImageData(d, 0, 0);
     } else if (A?.COLOR_KINDS.includes(f)) {
       t.drawImage(l.canvas, 0, 0);
@@ -1058,7 +1187,7 @@
     } else if (A.TONE_KINDS.includes(l.adj.kind)) {
       g.drawImage(base, 0, 0);
       const d = g.getImageData(0, 0, out.width, out.height);
-      A.applyLut(d.data, A.toneLut(l.adj.kind, l.adj.amount));
+      A.applyLut(d.data, A.adjToneLut(l.adj));
       g.putImageData(d, 0, 0);
     } else if (A.COLOR_KINDS.includes(l.adj.kind)) {
       g.drawImage(base, 0, 0);
@@ -1249,7 +1378,7 @@
         Object.assign(l, { visible: s.visible, opacity: s.opacity, blend: s.blend, x: s.x, y: s.y });
         if (s.text && typeof s.text.value === "string") l.text = { ...s.text };
         // A project file is not trusted: only known kinds and plain numbers come in.
-        if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1, ...(A.adjRange(s.adj) ? { range: s.adj.range } : {}) };
+        if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1, ...(A.adjRange(s.adj) ? { range: s.adj.range } : {}), ...(s.adj.kind === "curves" && A.cleanCurve(s.adj.points) ? { points: A.cleanCurve(s.adj.points) } : {}) };
         doc.layers.push(l);
       }
       doc.active = Math.min(p.active, doc.layers.length - 1);
@@ -1639,7 +1768,7 @@
       "-",
       ["deleteLayer", "Delete layer", "", () => $("delLayer").click()],
     ]],
-    ["mFilter", "Filter", [...$("filter").options].map((o) => [null, o.textContent, "", () => { $("filter").value = o.value; $("ranges").hidden = !rangeKind(); topTab("adjust"); }])],
+    ["mFilter", "Filter", [...$("filter").options].map((o) => [null, o.textContent, "", () => { $("filter").value = o.value; $("filter").dispatchEvent(new Event("change")); topTab("adjust"); }])],
     ["mAi", "AI", [
       ["aiLayer", "New layer from words", "", () => { setPersona("ai"); $("prompt").focus(); }],
       ["aiInpaint", "Repaint the selection", "", () => { setPersona("ai"); $("prompt").focus(); }],
@@ -1655,6 +1784,8 @@
   ];
   function topTab(name) {
     document.querySelector(`[data-panel="top"] [data-tab="${name}"]`)?.click();
+    // On a phone the dock is a sheet: open it on Colour / Adjustments (a menu pick such as Filter › Curves lands there).
+    if (matchMedia("(max-width: 760px)").matches && !app.classList.contains("sheet-top")) sheet("top");
   }
   function zoomBy(k) {
     const r = view.getBoundingClientRect();
@@ -1900,7 +2031,7 @@
   const app = $("app");
   function sheet(name) {
     const open = app.classList.contains(`sheet-${name}`);
-    app.classList.remove("sheet", "sheet-layers", "sheet-ai");
+    app.classList.remove("sheet", "sheet-layers", "sheet-ai", "sheet-top");
     if (!open) app.classList.add("sheet", `sheet-${name}`);
     document.querySelectorAll(".phonebar [data-sheet]").forEach((b) => b.classList.toggle("on", !open && b.dataset.sheet === name));
   }
@@ -1946,11 +2077,12 @@
     document.documentElement.dir = "rtl";
     document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent)));
     document.querySelectorAll("[data-tp]").forEach((el) => (el.placeholder = T(el.dataset.tp, el.placeholder)));
-    const OPT = { brightness: "בהירות", contrast: "ניגודיות", saturate: "רוויה", "hue-rotate": "גוון", blur: "טשטוש", grayscale: "שחור-לבן", sepia: "ספיה", invert: "היפוך", sharpen: "חידוד", curves: "עקומה (S)", shadows: "צללים (הארה)", highlights: "אורות (שחזור)", vibrance: "חיוניות צבע", warmth: "חום (חם / קר)", "source-over": "רגיל", multiply: "הכפלה", screen: "מסך", overlay: "שכבת-על", darken: "הכהיה", lighten: "הבהרה", "color-dodge": "הבהרת צבע", "color-burn": "צריבת צבע", "soft-light": "אור רך", difference: "הפרש", color: "צבע", luminosity: "בהירות אור" };
+    const OPT = { brightness: "בהירות", contrast: "ניגודיות", saturate: "רוויה", "hue-rotate": "גוון", blur: "טשטוש", grayscale: "שחור-לבן", sepia: "ספיה", invert: "היפוך", sharpen: "חידוד", curves: "עקומות", shadows: "צללים (הארה)", highlights: "אורות (שחזור)", vibrance: "חיוניות צבע", warmth: "חום (חם / קר)", "source-over": "רגיל", multiply: "הכפלה", screen: "מסך", overlay: "שכבת-על", darken: "הכהיה", lighten: "הבהרה", "color-dodge": "הבהרת צבע", "color-burn": "צריבת צבע", "soft-light": "אור רך", difference: "הפרש", color: "צבע", luminosity: "בהירות אור" };
     document.querySelectorAll("#filter option, #blend option").forEach((o) => (o.textContent = OPT[o.value] ?? o.textContent));
     const RANGE_HE = { reds: "אדומים", yellows: "צהובים", greens: "ירוקים", cyans: "טורקיזים", blues: "כחולים", magentas: "מג׳נטה" };
     document.querySelectorAll("#ranges [data-range]").forEach((b) => b.dataset.range && b.setAttribute("aria-label", RANGE_HE[b.dataset.range]));
     $("ranges").setAttribute("aria-label", T("rangeGroup", "Colour range"));
+    $("curve").setAttribute("aria-label", T("curveAria", "Curve: tap to add a point, drag to move it, drag it out or double-tap to remove it"));
     if (doc.layers[0]) doc.layers[0].name = T("background", "Background");
     renderLayers();
   }).catch(() => undefined);

@@ -86,6 +86,12 @@ input[type="range"] { accent-color: var(--accent); }
 .ranges button { min-width: 32px; height: 32px; padding: 0 8px; border-radius: 16px; white-space: nowrap; }
 .ranges button[data-range]:not([data-range=""]) { width: 32px; padding: 0; background: var(--c); border: 2px solid transparent; }
 .ranges button.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.curvebox { display: grid; gap: 6px; min-width: 0; }
+.curvebox[hidden] { display: none; }
+.curvebox canvas { width: 100%; max-width: 260px; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; touch-action: none; cursor: crosshair; }
+.curvebox .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; min-width: 0; }
+.curvebox .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.curvebox .row button { flex: none; white-space: nowrap; }
 .layers { display: flex; flex-direction: column; gap: 1px; flex: 1; overflow: auto; }
 .layer { display: flex; gap: 7px; align-items: center; padding: 4px 6px; background: var(--panel); border-radius: 3px; cursor: pointer; }
 .layer.active { background: #2f4a6b; }
@@ -139,7 +145,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
   .docarea { grid-row: 3; grid-column: 1; }
   .dock { display: none; }
   .app.sheet .dock { display: flex; position: fixed; inset-inline: 0; bottom: 52px; max-height: 55vh; overflow: auto; flex-direction: column; z-index: 5; border-top: 1px solid var(--line); border-radius: 12px 12px 0 0; }
-  .app.sheet-layers .dock > :not([data-panel="bottom"]), .app.sheet-ai .dock > :not(.ai-panel) { display: none; }
+  .app.sheet-layers .dock > :not([data-panel="bottom"]), .app.sheet-ai .dock > :not(.ai-panel), .app.sheet-top .dock > :not([data-panel="top"]) { display: none; }
   .phonebar { grid-row: 4; grid-column: 1; display: flex; background: var(--panel); border-top: 1px solid #111; }
   .phonebar button { flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 11px; color: var(--muted); }
   .phonebar button span { font-size: 17px; }
