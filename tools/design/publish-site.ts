@@ -9,8 +9,13 @@
  *   pdf/<category>.pdf                      one combined PDF per category (when `img2pdf` is installed)
  * Before anything is written, the scenarios and the generated text are scrubbed: an email, a Windows user path or a
  * token-like string stops the build (nothing personal or secret goes on a public site).
+ *
+ * Fast publish (incremental.ts): `--meta plan.json` adds the commit the set shows, the PC pictures in it and the stale
+ * boards to boards.json; every picture gets its SHA-256 so the next run can reuse it. `--prev <dir>` (the last site)
+ * lets a category whose pictures did not change keep its PDF instead of building it again.
  */
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFile, mkdir, open, readdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -53,6 +58,8 @@ export interface SiteImage {
   /** Picture size in pixels, read from the PNG header (lets the canvas reserve the space before it loads). */
   width?: number;
   height?: number;
+  /** SHA-256 of the picture (the next fast publish reuses it only when the file still matches). */
+  sha256?: string;
 }
 /** One board with its sizes. */
 export interface SiteBoard {
@@ -77,6 +84,18 @@ export interface SiteGroup {
   slug: string;
   boards: SiteBoard[];
   pdf?: string;
+  /** SHA-256 over the category's picture hashes in order: the same key means the same PDF. */
+  pdfKey?: string;
+}
+
+/** What a fast publish adds to boards.json (incremental.ts). */
+export interface SiteMeta {
+  /** The commit the set shows. */
+  commit?: string;
+  /** The design-shots commit whose PC pictures are in the set. */
+  pc?: string;
+  /** Boards whose picture is older than `commit` (rendered again next time). */
+  stale?: string[];
 }
 
 interface ScenarioFile {
@@ -237,8 +256,30 @@ async function readPngSize(path: string): Promise<{ width?: number; height?: num
   }
 }
 
-/** Builds the site into `siteDir`. @throws When the scrub finds anything, or there are no pictures. */
-export async function buildSite(repo: string, siteDir: string, base: string): Promise<SiteGroup[]> {
+/**
+ * The key of a category's PDF: the same pictures in the same order give the same key.
+ * @param g The category with its pictures' hashes.
+ */
+export function pdfKeyOf(g: SiteGroup): string {
+  return createHash("sha256").update(g.boards.flatMap((b) => b.images.map((i) => `${i.file}:${i.sha256 ?? ""}`)).join("\n")).digest("hex");
+}
+
+/**
+ * The boards.json text.
+ * @param failed Boards of the scenarios with no picture in this set.
+ */
+export function boardsJson(base: string, groups: SiteGroup[], meta: SiteMeta, failed: string[]): string {
+  const top = newestOverall(groups);
+  return JSON.stringify({ base, ...(meta.commit ? { commit: meta.commit } : {}), ...(meta.pc ? { pc: meta.pc } : {}), stale: meta.stale ?? [], failed, newest: top && { slug: top.group.slug, id: top.board.id }, groups }, null, 1);
+}
+
+/**
+ * Builds the site into `siteDir`.
+ * @param meta What a fast publish adds to boards.json (commit, PC pictures, stale boards).
+ * @param prevDir The last site, for reusing a category's PDF when its pictures are the same.
+ * @throws When the scrub finds anything, or there are no pictures.
+ */
+export async function buildSite(repo: string, siteDir: string, base: string, meta: SiteMeta = {}, prevDir?: string): Promise<SiteGroup[]> {
   const sdir = join(repo, "tools/design/scenarios");
   const shots = join(repo, "tools/design/out/kesher/shots");
   const scenarios: Array<{ file: string; json: ScenarioFile }> = [];
@@ -252,11 +293,15 @@ export async function buildSite(repo: string, siteDir: string, base: string): Pr
   // When each board last changed, from git blame of its scenario lines (needs the history: fetch-depth 0 in CI).
   const dates = new Map(scenarios.map(({ file, json }) => [file, gitBoardDates(repo, `tools/design/scenarios/${file}`, json.boards.map((b) => b.id))]));
   const groups = collectGroups(scenarios, (p) => have.has(p), base, (file, id) => dates.get(file)?.get(id));
-  for (const g of groups) for (const b of g.boards) for (const i of b.images) Object.assign(i, await readPngSize(join(shots, i.file.slice(4))));
+  for (const g of groups) for (const b of g.boards) for (const i of b.images) {
+    const path = join(shots, i.file.slice(4));
+    Object.assign(i, await readPngSize(path), { sha256: createHash("sha256").update(await readFile(path)).digest("hex") });
+  }
   if (!groups.length) throw new Error("No rendered boards found: run pnpm design:render first.");
+  const shown = new Set(groups.flatMap((g) => g.boards.map((b) => b.id)));
+  const failed = scenarios.flatMap(({ json }) => json.boards.map((b) => b.id)).filter((id) => !shown.has(id));
   const md = renderIndexMd(groups);
-  const top = newestOverall(groups);
-  const json = JSON.stringify({ base, newest: top && { slug: top.group.slug, id: top.board.id }, groups }, null, 1);
+  const json = boardsJson(base, groups, meta, failed);
   const html = renderIndexHtml(groups);
   problems.push(...scrub(md, "index.md"), ...scrub(json, "boards.json"), ...scrub(html, "index.html"));
   if (problems.length) throw new Error(`Scrub failed, nothing published:\n${problems.join("\n")}`);
@@ -264,10 +309,22 @@ export async function buildSite(repo: string, siteDir: string, base: string): Pr
   await mkdir(join(siteDir, "img"), { recursive: true });
   await mkdir(join(siteDir, "pdf"), { recursive: true });
   for (const g of groups) for (const b of g.boards) for (const i of b.images) await copyFile(join(shots, i.file.slice(4)), join(siteDir, i.file));
-  // One PDF per category (img2pdf keeps each picture at its own size); skipped when the tool is not installed.
+  // One PDF per category (img2pdf keeps each picture at its own size); skipped when the tool is not installed. A
+  // category whose pictures are the same as in the last site keeps its PDF.
+  const prevPdf = new Map<string, string>();
+  if (prevDir) {
+    const prev = await readFile(join(prevDir, "boards.json"), "utf8").then((t) => JSON.parse(t) as { groups?: SiteGroup[] }).catch(() => undefined);
+    for (const g of prev?.groups ?? []) if (g.pdfKey && g.pdf === `pdf/${g.slug}.pdf`) prevPdf.set(g.slug, g.pdfKey);
+  }
   for (const g of groups) {
-    const files = g.boards.flatMap((b) => b.images.map((i) => join(siteDir, i.file)));
+    g.pdfKey = pdfKeyOf(g);
     const out = join(siteDir, "pdf", `${g.slug}.pdf`);
+    if (prevDir && prevPdf.get(g.slug) === g.pdfKey && existsSync(join(prevDir, "pdf", `${g.slug}.pdf`))) {
+      await copyFile(join(prevDir, "pdf", `${g.slug}.pdf`), out);
+      g.pdf = `pdf/${g.slug}.pdf`;
+      continue;
+    }
+    const files = g.boards.flatMap((b) => b.images.map((i) => join(siteDir, i.file)));
     const r = spawnSync("img2pdf", [...files, "-o", out], { stdio: "ignore" });
     if (r.status === 0) g.pdf = `pdf/${g.slug}.pdf`;
   }
@@ -275,13 +332,18 @@ export async function buildSite(repo: string, siteDir: string, base: string): Pr
   for (const f of SITE_ASSETS) await copyFile(join(import.meta.dirname, "site", f), join(siteDir, f));
   // Written again now that the PDFs are known (the scrub above ran on the same text without the PDF paths).
   await writeFile(join(siteDir, "index.md"), renderIndexMd(groups));
-  await writeFile(join(siteDir, "boards.json"), JSON.stringify({ base, newest: top && { slug: top.group.slug, id: top.board.id }, groups }, null, 1));
+  await writeFile(join(siteDir, "boards.json"), boardsJson(base, groups, meta, failed));
   return groups;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
-  const [siteDir, base] = process.argv.slice(2);
-  if (!siteDir || !base) throw new Error("Usage: publish-site.ts <siteDir> <baseUrl>");
-  const groups = await buildSite(resolve(import.meta.dirname, "../.."), resolve(siteDir), base);
+  const args = process.argv.slice(2);
+  const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
+  const metaFile = flag("--meta");
+  const prevDir = flag("--prev");
+  const [siteDir, base] = args;
+  if (!siteDir || !base) throw new Error("Usage: publish-site.ts <siteDir> <baseUrl> [--meta plan.json] [--prev <last site>]");
+  const meta = metaFile ? (JSON.parse(await readFile(resolve(metaFile), "utf8")) as SiteMeta) : {};
+  const groups = await buildSite(resolve(import.meta.dirname, "../.."), resolve(siteDir), base, { ...(meta.commit ? { commit: meta.commit } : {}), ...(meta.pc ? { pc: meta.pc } : {}), stale: meta.stale ?? [] }, prevDir && existsSync(resolve(prevDir)) ? resolve(prevDir) : undefined);
   console.log(`design site: ${groups.length} categories, ${groups.reduce((n, g) => n + g.boards.length, 0)} boards`);
 }

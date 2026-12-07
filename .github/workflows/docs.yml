@@ -7,6 +7,11 @@ on:
     workflows: [Release]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      design_run:
+        description: "The Design boards run whose design-site to publish (default: the last good one on main)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -47,17 +52,21 @@ jobs:
           sparse-checkout: KesherAI
       - env:
           GH_TOKEN: ${{ github.token }}
+          DESIGN_RUN: ${{ inputs.design_run }}
         run: |
           mkdir -p _site
           cp -r landing/KesherAI/. _site/
           cp -r docs/api _site/api
           # The design boards (/design/) come from the last good "Design boards" run (design.yml), which starts this workflow
           # when it has a new set; without one yet the site simply has no /design/.
-          gh run download --repo "$GITHUB_REPOSITORY" --name design-site --dir _site/design \
-            "$(gh run list --repo "$GITHUB_REPOSITORY" --workflow design.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')" || echo "no design boards yet"
+          # (or from the run named by design_run, when "Design boards" had no deployed site to add its boards to).
+          case "$DESIGN_RUN" in ''|*[!0-9]*) DESIGN_RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow design.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId') ;; esac
+          gh run download --repo "$GITHUB_REPOSITORY" --name design-site --dir _site/design "$DESIGN_RUN" || echo "no design boards yet"
+      # Kept 30 days: "Design boards" starts from the last deployed site and only replaces /design/.
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+          retention-days: 30
   deploy:
     needs: build
     runs-on: ubuntu-latest

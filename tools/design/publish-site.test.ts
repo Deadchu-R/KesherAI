@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blameLines, boardDates, collectGroups, newestOverall, pngSize, renderIndexMd, scrub } from "./publish-site.js";
+import { blameLines, boardDates, boardsJson, collectGroups, newestOverall, pdfKeyOf, pngSize, renderIndexMd, scrub, type SiteGroup } from "./publish-site.js";
 
 test("scrub stops an email, a Windows user path and token-like strings", () => {
   assert.equal(scrub('"to": "someone@gmail.com"', "a.json").length, 1);
@@ -75,4 +75,14 @@ test("pngSize reads the header", () => {
   head.writeUInt32BE(900, 20);
   assert.deepEqual(pngSize(head), { width: 1280, height: 900 });
   assert.equal(pngSize(Buffer.from("not a png at all, really")), undefined);
+});
+
+test("boards.json carries the commit, PC pictures, stale and failed boards; the PDF key follows the pictures", () => {
+  const g: SiteGroup = { group: "g", slug: "g", boards: [{ id: "A", title: "a", titleEn: "A", route: "#/", images: [{ viewport: "desktop", file: "img/A.png", url: "u", sha256: "1" }] }] };
+  const json = JSON.parse(boardsJson("https://x.test/d", [g], { commit: "c0ffee", pc: "beef", stale: ["A"] }, ["Z"])) as Record<string, unknown>;
+  assert.deepEqual([json.commit, json.pc, json.stale, json.failed], ["c0ffee", "beef", ["A"], ["Z"]]);
+  const key = pdfKeyOf(g);
+  assert.equal(pdfKeyOf(structuredClone(g)), key);
+  g.boards[0]!.images[0]!.sha256 = "2";
+  assert.notEqual(pdfKeyOf(g), key);
 });

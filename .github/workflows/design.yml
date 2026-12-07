@@ -1,29 +1,141 @@
 name: Design boards
 
-# Renders every design board (tools/design/scenarios) at computer and 390 px phone width, scrubs the text, and keeps the
-# site (index.html, index.md, boards.json, PNGs, a PDF per category) as an artifact. Then it starts "API docs", which
-# puts the site on GitHub Pages under /design/ next to the landing page and the API reference:
-# https://deadchu-r.github.io/KesherAI/design/ (for outside reviewers, such as Gemini, with no access to the repo).
+# Publishes the design boards (tools/design/scenarios, at computer and 390 px phone width) on GitHub Pages under
+# /design/ next to the landing page and the API reference: https://deadchu-r.github.io/KesherAI/design/ (for outside
+# reviewers, such as Gemini, with no access to the repo). tools/design/README.md "Fast publish" explains the flow:
+#   quick   renders only the boards that changed since the last published set (their scenario, or the pages their route
+#           opens), reuses every other picture after checking its SHA-256, rebuilds the page and deploys it (minutes).
+#   full    the sharded render of every board (about 10 minutes), when the last set is missing, a shared file changed
+#           (CSS, tokens, the app shell, the renderer), more than 40 boards changed, or any board is left without a picture.
+# Pictures rendered on Roee's PC (tools/design/push-pc-shots.ts, branch design-shots) are laid over the set without a
+# render. Old boards are never dropped: a board whose render fails keeps its last verified picture (marked stale).
 on:
   push:
-    branches: [main]
+    branches: [main, design-shots]
     paths:
       - "tools/design/**"
-      - "apps/web/src/**"
+      - "apps/web/**"
+      - "apps/hub/**"
+      - "plugins/*/ui/**"
+      - "packages/core/src/design-render.ts"
+      - "packages/core/src/design-canvas.ts"
+      - "packages/core/src/design-png.ts"
+      - "packages/core/src/design-scenarios.ts"
+      - "packages/core/src/design-hub.ts"
+      - "packages/shared/src/**"
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Render every board (ignore the last published set)"
+        type: boolean
+        default: false
+  # Once a night everything is rendered again, for changes the selection does not follow (the server's own answers).
+  schedule:
+    - cron: "17 1 * * *"
 
 permissions:
   contents: read
   actions: write
 
-# A render takes minutes: a newer push waits for the running one instead of cancelling it.
+# A render takes minutes: a newer push waits for the running one instead of cancelling it (a waiting run is replaced by
+# a newer one, which covers both, since it compares with the last published set).
 concurrency:
-  group: design-boards
+  group: design-boards-${{ github.ref_name }}
   cancel-in-progress: false
 
+env:
+  SITE_BASE: https://deadchu-r.github.io/KesherAI/design
+  SHOTS: tools/design/out/kesher/shots
+
 jobs:
-  # The boards are split over shards that render at the same time (one render of all of them took over 45 minutes).
+  # A push of PC pictures to design-shots: start the run on main that publishes them (Pages deploys only from main).
+  pc-dispatch:
+    if: github.ref == 'refs/heads/design-shots'
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run design.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Plans the run; in quick mode also renders the few changed boards and builds the site.
+  quick:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      mode: ${{ steps.check.outputs.mode || steps.plan.outputs.mode }}
+      published: ${{ steps.upload.outcome == 'success' }}
+    steps:
+      # Full history: the changed files since the last set, and each board's "changed" date (git blame).
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      # The last published set: the design-site artifact of the last good run (the live site is the fallback, in plan).
+      - name: Last published set
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p prev
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow design.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "$run" ]; then gh run download "$run" --repo "$GITHUB_REPOSITORY" --name design-site --dir prev || echo "no design-site artifact"; fi
+      - name: PC pictures (design-shots branch)
+        id: pc
+        run: |
+          if git fetch --quiet origin refs/heads/design-shots 2>/dev/null; then
+            mkdir -p pc
+            git archive FETCH_HEAD tools/design/pc-shots | tar -x -C pc || echo "no pc-shots folder"
+            echo "sha=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Plan (which boards changed)
+        id: plan
+        env:
+          PC_SHA: ${{ steps.pc.outputs.sha }}
+          FULL: ${{ (github.event_name == 'schedule' || inputs.full) && '--full' || '' }}
+        run: node --conditions=source --import tsx tools/design/incremental.ts plan --prev prev --shots "$SHOTS" --pc pc/tools/design/pc-shots --pc-sha "$PC_SHA" --live "$SITE_BASE" --out plan.json $FULL
+      - if: steps.plan.outputs.mode == 'quick' && steps.plan.outputs.count != '0'
+        run: pnpm -w build:packages && pnpm --filter @kesher/web build
+      - if: steps.plan.outputs.mode == 'quick' && steps.plan.outputs.count != '0'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: steps.plan.outputs.mode == 'quick' && steps.plan.outputs.count != '0'
+        run: timeout 300 pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
+      - name: Render the changed boards
+        if: steps.plan.outputs.mode == 'quick' && steps.plan.outputs.count != '0'
+        env:
+          IDS: ${{ steps.plan.outputs.ids }}
+        run: DESIGN_OUT="$PWD/quick-out" pnpm design:render $IDS || echo "some boards failed to render"
+      # Any board still without a picture turns the run to full (never a partial set).
+      - name: Check the set
+        id: check
+        if: steps.plan.outputs.mode == 'quick'
+        run: node --conditions=source --import tsx tools/design/incremental.ts check --plan plan.json --rendered quick-out/shots --shots "$SHOTS"
+      - if: steps.check.outputs.mode == 'quick'
+        run: pip install --quiet img2pdf || true
+      # Fails on an email, a Windows user path or a token in a scenario or the index: nothing is published then.
+      - if: steps.check.outputs.mode == 'quick'
+        run: node --conditions=source --import tsx tools/design/publish-site.ts design-site "$SITE_BASE" --meta plan.json --prev prev
+      - id: upload
+        if: steps.check.outputs.mode == 'quick'
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-site
+          path: design-site
+          retention-days: 30
+
+  # Full mode: the boards are split over shards that render at the same time (one render of all took over 45 minutes).
   render:
+    needs: quick
+    if: needs.quick.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -41,9 +153,13 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       - run: pnpm -w build:packages && pnpm --filter @kesher/web build
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: timeout 300 pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
-      # This shard's boards: every tenth board id (both sizes of a board go together). A board that fails to render is
-      # left out of the site; the others still come out.
+      # This shard's boards: every tenth board id (both sizes of a board go together). A board that fails to render
+      # keeps its last picture in the site job.
       - run: |
           ids=$(node -e 'const fs=require("fs");const d="tools/design/scenarios/";const ids=fs.readdirSync(d).filter(f=>f.endsWith(".json")).sort().flatMap(f=>JSON.parse(fs.readFileSync(d+f,"utf8")).boards.map(b=>b.id));console.log(ids.filter((_,i)=>i%10===${{ matrix.shard }}).join(" "))')
           DESIGN_OUT="$PWD/shard-out" pnpm design:render $ids || echo "some boards failed to render"
@@ -54,11 +170,11 @@ jobs:
           retention-days: 1
 
   site:
-    needs: render
+    needs: [quick, render]
+    if: needs.quick.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # Full history: each board's "changed" date (and the newest marker) comes from git blame of its scenario lines.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -74,16 +190,76 @@ jobs:
         with:
           pattern: shots-*
           merge-multiple: true
-          path: tools/design/out/kesher/shots
+          path: ${{ env.SHOTS }}
+      - name: Last published set
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p prev
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow design.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "$run" ]; then gh run download "$run" --repo "$GITHUB_REPOSITORY" --name design-site --dir prev || echo "no design-site artifact"; fi
+      - name: PC pictures (design-shots branch)
+        id: pc
+        run: |
+          if git fetch --quiet origin refs/heads/design-shots 2>/dev/null; then
+            mkdir -p pc
+            git archive FETCH_HEAD tools/design/pc-shots | tar -x -C pc || echo "no pc-shots folder"
+            echo "sha=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Fill boards that did not render
+        env:
+          PC_SHA: ${{ steps.pc.outputs.sha }}
+        run: node --conditions=source --import tsx tools/design/incremental.ts fill --prev prev --shots "$SHOTS" --pc pc/tools/design/pc-shots --pc-sha "$PC_SHA" --out plan.json
       - run: pip install --quiet img2pdf || true
-      # Fails on an email, a Windows user path or a token in a scenario or the index: nothing is published then.
-      - run: node --conditions=source --import tsx tools/design/publish-site.ts design-site https://deadchu-r.github.io/KesherAI/design
+      - run: node --conditions=source --import tsx tools/design/publish-site.ts design-site "$SITE_BASE" --meta plan.json --prev prev
       - uses: actions/upload-artifact@v4
         with:
           name: design-site
           path: design-site
           retention-days: 30
-      # The artifact is only picked up by the Pages build: start it.
-      - run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # Puts the new /design/ into the last deployed Pages site (landing page and API reference stay as they are) and
+  # deploys it. Without a deployed site to start from, "API docs" builds the whole site with this run's boards.
+  deploy:
+    needs: [quick, site]
+    if: always() && (needs.quick.outputs.published == 'true' || needs.site.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: The deployed site with the new boards
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=github-pages&per_page=100" --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          if [ -z "$run" ] || ! gh run download "$run" --repo "$GITHUB_REPOSITORY" --name github-pages --dir base; then
+            echo "found=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          mkdir -p _site && tar -xf base/artifact.tar -C _site
+          rm -rf _site/design
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name design-site --dir _site/design
+          if [ -f _site/design/boards.json ] && [ -d _site/api ]; then echo "found=true" >> "$GITHUB_OUTPUT"; else echo "found=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.base.outputs.found == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+          retention-days: 30
+      - if: steps.base.outputs.found == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - if: steps.base.outputs.found != 'true'
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main -f design_run="$GITHUB_RUN_ID"
         env:
           GH_TOKEN: ${{ github.token }}
