@@ -22,7 +22,7 @@ import { geminiResearchOrder, tryGeminiModels } from "../gemini-research.js";
 import { researchSearch } from "../research-search.js";
 import type { FreeCloudPool } from "../free-cloud.js";
 import type { GpuGuard } from "../gpu-guard.js";
-import { busyPrograms, gameFoldersForBusy, inboxBusy, runningPrograms } from "../inbox-busy.js";
+import { busyPrograms, gameFoldersForBusy, inboxBusy, ProgramsCache, PROGRAMS_FRESH_MS, PROGRAMS_VIEW_MS } from "../inbox-busy.js";
 import { TaskInbox, isQuotaError, type RunCmd, type TaskInboxDeps } from "../inbox-runner.js";
 import { writeGuardFor } from "../inbox-policy.js";
 import type { Notifier } from "../notify.js";
@@ -315,14 +315,14 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     return token ? githubTokenEnv(token) : {};
   });
   let games: { at: number; list: Array<{ name: string; folder: string }> } = { at: 0, list: [] };
-  let programs: { at: number; list: Awaited<ReturnType<typeof runningPrograms>> } = { at: 0, list: [] };
+  const programs = new ProgramsCache();
   let gpuHighSince: number | undefined;
-  const busy = async (): Promise<InboxBusy> => {
+  const busy = async (opts?: { view?: boolean }): Promise<InboxBusy> => {
     const now = Date.now();
     const s = p.config.taskInbox;
     if (s.notWhileGame && now - games.at > 10 * 60_000) games = { at: now, list: gameFoldersForBusy(await findGamesAndStoreApps().catch(() => [])) };
-    if ((s.notWhileGame || s.notWhileEditor) && now - programs.at > 30_000) programs = { at: now, list: await runningPrograms().catch(() => []) };
-    const found = busyPrograms(programs.list, games.list);
+    const list = s.notWhileGame || s.notWhileEditor ? await programs.get(opts?.view ? PROGRAMS_VIEW_MS : PROGRAMS_FRESH_MS) : [];
+    const found = busyPrograms(list, games.list);
     const cards = p.guard.status().cards;
     const gpu = cards.length ? Math.max(...cards.map((c) => c.util)) : undefined;
     if (gpu !== undefined && s.gpuBusyPercent > 0 && gpu >= s.gpuBusyPercent) gpuHighSince ??= now;

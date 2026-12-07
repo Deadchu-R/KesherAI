@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gameFoldersForBusy, isSteamTool } from "./inbox-busy.js";
+import { gameFoldersForBusy, isSteamTool, ProgramsCache, PROGRAMS_FRESH_MS, PROGRAMS_VIEW_MS } from "./inbox-busy.js";
 import { steamGame } from "./pc-games.js";
 
 test("plain Store apps are not games for the busy check", () => {
@@ -32,4 +32,24 @@ test("isSteamTool: by app id first, then by name; games stay games", () => {
   assert.equal(isSteamTool({ name: "Proton 9.0", source: "steam" }), true);
   assert.equal(isSteamTool({ name: "Engine Evolution", source: "steam", steamAppId: "1" }), false);
   assert.equal(isSteamTool({ name: "Half-Life: Alyx", source: "steam", steamAppId: "546560" }), false);
+});
+
+test("ProgramsCache: a page view reuses a list up to 2 minutes old, a decision reads after 30 s, overlapping reads share one run", async () => {
+  let t = 1_000;
+  let reads = 0;
+  const cache = new ProgramsCache(async () => {
+    reads++;
+    return [{ name: `game${reads}` }];
+  }, () => t);
+  const [a, b] = await Promise.all([cache.get(PROGRAMS_FRESH_MS), cache.get(PROGRAMS_VIEW_MS)]);
+  assert.equal(reads, 1);
+  assert.deepEqual(a, b);
+  t += 60_000;
+  assert.equal((await cache.get(PROGRAMS_VIEW_MS))[0]!.name, "game1");
+  assert.equal(reads, 1);
+  assert.equal((await cache.get(PROGRAMS_FRESH_MS))[0]!.name, "game2");
+  assert.equal(reads, 2);
+  // A failed read gives an empty list and is tried again next time.
+  const failing = new ProgramsCache(async () => { throw new Error("no powershell"); }, () => t);
+  assert.deepEqual(await failing.get(PROGRAMS_FRESH_MS), []);
 });

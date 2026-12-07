@@ -121,7 +121,11 @@ export interface TaskInboxDeps {
    * `ref` as the task's started and freed-slot notifications, so each one replaces the last. Absent: none.
    */
   progress?: (n: ProgressNote) => void;
-  busy: () => Promise<InboxBusy>;
+  /**
+   * Whether a game, an editor, the graphics card or the light profile holds the PC. `view`: only to show the state
+   * (the page), so a slightly older program list will do (inbox-busy.ts `ProgramsCache`).
+   */
+  busy: (opts?: { view?: boolean }) => Promise<InboxBusy>;
   /** Whether self-work is not running (the local line then does not wait for board items nobody takes). Absent: assumed running. */
   selfWorkDown?: () => boolean;
   /** The folder where the PC saves Gemini research reports (`gemini-research`); its new reports go to the repository (research-sync.ts). Absent: none. */
@@ -1684,7 +1688,7 @@ export class TaskInbox {
    */
   async state(here: boolean, tzOffsetMinutes?: number): Promise<InboxState> {
     await this.load();
-    const busy = await this.d.busy().catch(() => ({ free: true, reasons: [] }) as InboxBusy);
+    const busy = await this.d.busy({ view: true }).catch(() => ({ free: true, reasons: [] }) as InboxBusy);
     const quota = this.saved.quota && this.saved.quota.until > this.now() ? this.saved.quota : undefined;
     this.expireAsks();
     if (this.dc.on) await this.refreshOrder().catch(() => undefined);

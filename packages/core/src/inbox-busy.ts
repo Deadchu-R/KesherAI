@@ -131,3 +131,41 @@ export function isSteamTool(g: { name: string; source: string; steamAppId?: stri
 export function gameFoldersForBusy(found: Array<{ name: string; source: string; folder?: string; steamAppId?: string }>): Array<{ name: string; folder: string }> {
   return found.flatMap((g) => (g.folder && g.source !== "store" && !isSteamTool(g) ? [{ name: g.name, folder: g.folder }] : []));
 }
+
+/** How old the program list may be for a decision (start a task, the watchdog): 30 s, as before. */
+export const PROGRAMS_FRESH_MS = 30_000;
+/** How old it may be when a page only shows the state (the Tasks page polls while open, also from the phone). */
+export const PROGRAMS_VIEW_MS = 120_000;
+
+/**
+ * The running-program list, read again only when it is too old for the caller (WORK_LIST "still polling `Get-Process`"):
+ * a decision wants it at most 30 s old, a page that only shows the state takes one up to 2 minutes old, so an open
+ * Tasks page no longer starts a PowerShell `Get-Process` every 30 s by itself. Reads that overlap share one run.
+ */
+export class ProgramsCache {
+  private at = 0;
+  private list: RunningProgram[] = [];
+  private reading?: Promise<RunningProgram[]>;
+
+  /**
+   * @param read - Reads the list ({@link runningPrograms}; a fake in tests).
+   * @param now - The clock (ms).
+   */
+  constructor(private readonly read: () => Promise<RunningProgram[]> = runningPrograms, private readonly now: () => number = Date.now) {}
+
+  /**
+   * The list, read again when older than `maxAgeMs`.
+   *
+   * @param maxAgeMs - {@link PROGRAMS_FRESH_MS} for a decision, {@link PROGRAMS_VIEW_MS} for a page view.
+   * @returns The list (empty when it cannot be read).
+   */
+  async get(maxAgeMs: number): Promise<RunningProgram[]> {
+    if (this.at && this.now() - this.at <= maxAgeMs) return this.list;
+    this.reading ??= this.read().catch(() => [] as RunningProgram[]).then((l) => {
+      this.list = l;
+      this.at = this.now();
+      return l;
+    }).finally(() => (this.reading = undefined));
+    return this.reading;
+  }
+}
