@@ -4,6 +4,7 @@ import { randomInt } from "node:crypto";
 import { ChatRequestSchema, ImageRequestSchema, features } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { FORWARDED_HEADER, heavyRefusal, mayRunHere, runImagesOnPeer } from "../heavy-route.js";
+import { IMAGE_JOB_HEADER, ImageProgress, imageJobKey } from "../image-progress.js";
 import { startSSE } from "../sse.js";
 
 /**
@@ -71,9 +72,15 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
     });
 
     /** Generates images and stores them as assets. */
+    // The Images page's step progress (image-progress.ts): the page names its request with a key of its own and asks
+    // here while it waits; an unknown key answers an empty object (not yet started, or done).
+    const progress = new ImageProgress();
+    app.get<{ Params: { key: string } }>("/api/images/progress/:key", async (req) => progress.get(req.params.key) ?? {});
     app.post("/api/images", { bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
       const parsed = ImageRequestSchema.safeParse(req.body);
       if (!parsed.success) return reply.code(400).send({ error: parsed.error.message });
+      const key = imageJobKey(req.headers[IMAGE_JOB_HEADER]);
+      const report = key ? (p: Parameters<ImageProgress["set"]>[1]) => progress.set(key, p) : undefined;
       const { modelId: asked, seed, initImage, mask, ...rest } = parsed.data;
       // A request another computer sent on (heavy-route.ts) runs here or is refused, never sent on again; when its
       // model is not on this computer, this computer's own picture model draws it.
@@ -94,7 +101,8 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
             const ac = new AbortController();
             reply.raw.on("close", () => !reply.raw.writableFinished && ac.abort());
             const save = async (data: Uint8Array, mime: string, from: string) => (await s.assets.save(data, mime, { sourceModelId: `device:${from}` })).id;
-            const ids = await runImagesOnPeer({ saveAsset: save }, peer, { ...parsed.data }, ac.signal);
+            report?.({ device: peer.name, phase: "queued" });
+            const ids = await runImagesOnPeer({ saveAsset: save }, peer, { ...parsed.data }, ac.signal, report && ((p) => report({ ...p, device: peer.name })));
             const assets = (await Promise.all(ids.map(async (id) => (await s.assets.get(id))?.asset))).filter((a) => !!a);
             return { assets, device: peer.name };
           }
@@ -116,13 +124,15 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
         }
         const init = png(initImage);
         const maskPng = init ? png(mask) : undefined;
-        const files = await provider.generateImage({ providerModelId, seed: seed ?? randomInt(2 ** 31), ...rest, ...(init ? { initImage: init } : {}), ...(maskPng ? { mask: maskPng } : {}) });
+        const files = await provider.generateImage({ providerModelId, seed: seed ?? randomInt(2 ** 31), ...rest, ...(init ? { initImage: init } : {}), ...(maskPng ? { mask: maskPng } : {}), ...(report ? { onProgress: report } : {}) });
         const assets = await Promise.all(
           files.map((f) => s.assets.save(f.data, f.mimeType, { sourceModelId: modelId, ...(f.meta ? { meta: f.meta } : {}) })),
         );
         return { assets };
       } catch (err) {
         return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
+      } finally {
+        if (key) progress.done(key);
       }
     });
   }

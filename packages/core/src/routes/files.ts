@@ -9,6 +9,7 @@ import { buildExecutableTool, csvRows, docxHtml, documentText, pptxSlides, resol
 import type { KesherServices } from "../services.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
 import { paintModel, pictureTo3d } from "../chat-tools-media.js";
+import { heavyRefusal, mayRunHere, readSendFile, runOnPeer, whyNotHere, type HeavyRouteDeps } from "../heavy-route.js";
 import { checkSegments, cutVideo, EXPORT_HEIGHTS, TRANSITIONS, extractSound, findScenes, SHAPES, srtOf, type MusicTrack, type TextOverlay } from "../video-cut.js";
 import { pickLanguage, toWav } from "../speech-tools.js";
 import { folderOutline, zipOutline } from "../attach-outline.js";
@@ -163,9 +164,39 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
   // A picture of one object turned into a 3D model (the 3D editor's "A model from words"), saved under 3d/. As the
   // chat's make_3d: the model downloads only after a yes (`download`), one at a time, and ComfyUI is started if needed.
   let modelling = false;
+  // The laptop guard (CH-15, heavy-route.ts) for the editors' ComfyUI graphs: never on a laptop on battery; the picture
+  // goes with the job to the computer that can carry it, or the editor gets a plain refusal (409, code device-guard).
+  const route: HeavyRouteDeps = {
+    target: (job) => s.devices.target(job),
+    peer: (id) => s.devices.peer(id),
+    saveAsset: async (data, mime, from) => (await s.assets.save(data, mime, { sourceModelId: `device:${from}` })).id,
+  };
+  const lang = (req: { headers: Record<string, unknown> }) => (String(req.headers["accept-language"] ?? "").startsWith("he") ? "he" : "en");
   app.post<{ Params: { id: string }; Body: { image?: string; download?: boolean; colours?: boolean } }>("/api/conversations/:id/files/model3d", async (req, reply) => {
     const root = await folderOf(req.params.id);
     if (!root) return reply.code(404).send({ error: "Conversation not found" });
+    const t = await s.devices.target({ kind: "3d" });
+    if (!mayRunHere(t)) {
+      const peer = t.target === "peer" && t.id ? s.devices.peer(t.id) : undefined;
+      if (!peer) return reply.code(409).send({ error: heavyRefusal({ ...t, target: "none" }, "3d", lang(req)), code: "device-guard" });
+      const file = await readSendFile(root, req.body?.image);
+      if (file === "too-large") return reply.code(409).send({ error: heavyRefusal({ ...t, name: peer.name }, "3d", lang(req)), code: "device-guard" });
+      if (!file) return reply.code(400).send({ error: "The picture must be one attached to this chat." });
+      if (modelling) return reply.code(429).send({ error: "A 3D model is being made; try again when it is done." });
+      modelling = true;
+      const ac = new AbortController();
+      reply.raw.on("close", () => !reply.raw.writableFinished && ac.abort());
+      try {
+        const r = await runOnPeer(route, peer, "make_3d", { image: file.name, colours: req.body?.colours === true }, AbortSignal.any([ac.signal, AbortSignal.timeout(30 * 60_000)]), { file, workspace: root });
+        const path = r.files?.[0];
+        // Nothing came back: the other computer said why (its model is missing there, say); never a download from here.
+        return path ? { path, device: peer.name } : reply.code(409).send({ error: `${peer.name}: ${r.output.replace(/^Made on .*?the user can see it here\.\s*/, "").slice(0, 500)}`, code: "device-guard" });
+      } catch (err) {
+        return reply.code(502).send({ error: `${peer.name}: ${(err as Error).message}` });
+      } finally {
+        modelling = false;
+      }
+    }
     const flows = s.conversations.flows;
     if (!flows) return reply.code(409).send({ error: "ComfyUI's ready flows are not set up here (the Nodes page)." });
     // With colours (TRELLIS.2) or the shape only (Hunyuan3D 2).
@@ -198,6 +229,19 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
     if (!root) return reply.code(404).send({ error: "Conversation not found" });
     const look = String(req.body?.look ?? "").trim();
     if (!look) return reply.code(400).send({ error: "Say how it should look." });
+    // The laptop guard: painting is not sent on (the model may be far over what one request carries); the answer names
+    // the computer that could do it.
+    const t = await s.devices.target({ kind: "3d" });
+    if (!mayRunHere(t)) {
+      const l = lang(req);
+      const name = t.target === "peer" ? t.name : undefined;
+      const error = !name
+        ? heavyRefusal({ ...t, target: "none" }, "3d", l)
+        : l === "he"
+          ? `לא הופעל: צביעת המודל — ${whyNotHere(t, "he")}. ${name} יכול לצבוע אותו: פתחו את KesherAI ב-${name} וצבעו שם.`
+          : `Not run: painting the model: ${whyNotHere(t, "en")}. ${name} can paint it: open KesherAI on ${name} and paint it there.`;
+      return reply.code(409).send({ error, code: "device-guard" });
+    }
     const flows = s.conversations.flows;
     if (!flows) return reply.code(409).send({ error: "ComfyUI's ready flows are not set up here (the Nodes page)." });
     const st = flows.state("3d-paint-views");

@@ -5880,3 +5880,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .error-card-actions { flex-wrap: wrap; gap: 8px; margin: 0; }
 .error-card-details { min-width: 0; max-width: 100%; }
 .error-card-details summary { cursor: pointer; }
+
+/* The Images page's running request (design ImagesDeviceProgress): who makes it, step x of y, a bar, the newest preview. */
+.images-progress { max-width: min(420px, 100%); margin: 4px 0 8px; }
+.images-progress .job-text b { color: var(--text); font-weight: 600; }

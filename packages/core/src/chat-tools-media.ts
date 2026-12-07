@@ -218,6 +218,8 @@ export function mediaTools(deps: ConversationDeps, quick: () => QuickServices = 
     },
   });
   if (textures.length) notes.push(PBR_NOTE);
+  // The texture set runs ComfyUI on this computer: the same guard (its sprite tool holds the guarded generate_image).
+  guardHeavyTools(textures, deps.heavyRoute);
   tools.push(...textures);
   tools.push(...lookTools(deps, notes));
   return { tools, notes };

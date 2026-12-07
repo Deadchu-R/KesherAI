@@ -420,6 +420,261 @@
           "waitMs": 300
         }
       ]
+    },
+    {
+      "id": "ImagesDeviceProgress",
+      "title": "מסך התמונות בזמן שמחשב אחר עובד (CH-15): \"Desk-PC עובד על זה · יוצר · צעד 12 מתוך 30\", פס התקדמות ותצוגה מקדימה; גם מרחוק מהטלפון",
+      "titleEn": "The Images page while another computer works (CH-15): \"Desk-PC is making it · step 12 of 30\", a bar and the newest preview; also in remote",
+      "route": "#/images",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1500
+      },
+      "mocks": [
+        {
+          "url": "**/api/models",
+          "method": "GET",
+          "json": {
+            "models": [
+              {
+                "id": "sdcpp/sdxl-base",
+                "providerId": "sdcpp",
+                "providerModelId": "sdxl-base",
+                "name": "SDXL base",
+                "category": "image",
+                "location": "local"
+              }
+            ],
+            "errors": []
+          }
+        },
+        {
+          "url": "**/api/loras",
+          "method": "GET",
+          "json": {
+            "loras": []
+          }
+        },
+        {
+          "url": "**/api/civitai/triggers",
+          "method": "GET",
+          "json": {}
+        },
+        {
+          "url": "**/api/images",
+          "method": "POST",
+          "delayMs": 60000,
+          "json": {
+            "assets": []
+          }
+        },
+        {
+          "url": "**/api/images/progress/*",
+          "method": "GET",
+          "json": {
+            "device": "Desk-PC",
+            "phase": "sampling",
+            "step": 12,
+            "steps": 30,
+            "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAB2klEQVR4nAXBoRGAIABAUTZwBEdwBEdgBEagkrCYKB7JxBloFkgk7giWbyKZHcEVfE8Iw2AYDZNhNkiDMmjDYtgMhyEZmqEbXsNnEMIyWEbLZJkt0qIs2rJYNsthSZZm6ZbX8lmEWBlWxpVpZV6RK2pFrywr28qxklbaSl95V74VIRyDY3RMjtkhHcqhHYtjcxyO5GiO7ngdn0MIz+AZPZNn9kiP8mjP4tk8hyd5mqd7Xs/nEWJn2Bl3pp15R+6oHb2z7Gw7x07aaTt95935doQIDIExMAXmgAyogA4sgS1wBFKgBXrgDXwBISJDZIxMkTkiIyqiI0tkixyRFGmRHnkjX0SIk+FkPJlO5hN5ok70yXKynRwn6aSd9JP35DsRIjNkxsyUmTMyozI6s2S2zJFJmZbpmTfzZYQoDIWxMBXmgiyogi4sha1wFFKhFXrhLXwFISpDZaxMlbkiK6qiK0tlqxyVVGmVXnkrX0WIi+FivJgu5gt5oS70xXKxXRwX6aJd9Iv34rsQ4ma4GW+mm/lG3qgbfbPcbDfHTbppN/3mvfluhOgMnbEzdeaO7KiO7iydrXN0Uqd1euftfB0hHoaH8WF6mB/kg3rQD8vD9nA8pIf20B/eh+/hBwle5aAmLklwAAAAAElFTkSuQmCC"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": "form textarea"
+        },
+        {
+          "fill": "form textarea",
+          "value": "מגדלור על צוק בשקיעה, צבעי מים"
+        },
+        {
+          "click": "form button[type=submit]"
+        },
+        {
+          "wait": ".images-progress"
+        },
+        {
+          "waitMs": 1500
+        },
+        {
+          "scroll": ".images-progress"
+        }
+      ]
+    },
+    {
+      "id": "ImagesDeviceProgressSent",
+      "title": "רגע השליחה: \"Desk-PC עובד על זה · נשלח\" לפני הצעד הראשון, בלי פס",
+      "titleEn": "Just sent: \"Desk-PC is making it · Sent\" before the first step, no bar yet",
+      "route": "#/images",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1500
+      },
+      "mocks": [
+        {
+          "url": "**/api/models",
+          "method": "GET",
+          "json": {
+            "models": [
+              {
+                "id": "sdcpp/sdxl-base",
+                "providerId": "sdcpp",
+                "providerModelId": "sdxl-base",
+                "name": "SDXL base",
+                "category": "image",
+                "location": "local"
+              }
+            ],
+            "errors": []
+          }
+        },
+        {
+          "url": "**/api/loras",
+          "method": "GET",
+          "json": {
+            "loras": []
+          }
+        },
+        {
+          "url": "**/api/civitai/triggers",
+          "method": "GET",
+          "json": {}
+        },
+        {
+          "url": "**/api/images",
+          "method": "POST",
+          "delayMs": 60000,
+          "json": {
+            "assets": []
+          }
+        },
+        {
+          "url": "**/api/images/progress/*",
+          "method": "GET",
+          "json": {
+            "device": "Desk-PC",
+            "phase": "queued"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": "form textarea"
+        },
+        {
+          "fill": "form textarea",
+          "value": "מגדלור על צוק בשקיעה, צבעי מים"
+        },
+        {
+          "click": "form button[type=submit]"
+        },
+        {
+          "wait": ".images-progress"
+        },
+        {
+          "waitMs": 1500
+        },
+        {
+          "scroll": ".images-progress"
+        }
+      ]
+    },
+    {
+      "id": "ImagesDeviceProgressEn",
+      "title": "באנגלית, שם מחשב ארוך נשבר בתוך השורה ב-390 px",
+      "titleEn": "In English; a long computer name wraps inside the line at 390 px",
+      "route": "#/images",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1500
+      },
+      "mocks": [
+        {
+          "url": "**/api/models",
+          "method": "GET",
+          "json": {
+            "models": [
+              {
+                "id": "sdcpp/sdxl-base",
+                "providerId": "sdcpp",
+                "providerModelId": "sdxl-base",
+                "name": "SDXL base",
+                "category": "image",
+                "location": "local"
+              }
+            ],
+            "errors": []
+          }
+        },
+        {
+          "url": "**/api/loras",
+          "method": "GET",
+          "json": {
+            "loras": []
+          }
+        },
+        {
+          "url": "**/api/civitai/triggers",
+          "method": "GET",
+          "json": {}
+        },
+        {
+          "url": "**/api/images",
+          "method": "POST",
+          "delayMs": 60000,
+          "json": {
+            "assets": []
+          }
+        },
+        {
+          "url": "**/api/images/progress/*",
+          "method": "GET",
+          "json": {
+            "device": "Old-Workstation-With-A-Very-Long-Name",
+            "phase": "decoding",
+            "step": 30,
+            "steps": 30,
+            "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAB2klEQVR4nAXBoRGAIABAUTZwBEdwBEdgBEagkrCYKB7JxBloFkgk7giWbyKZHcEVfE8Iw2AYDZNhNkiDMmjDYtgMhyEZmqEbXsNnEMIyWEbLZJkt0qIs2rJYNsthSZZm6ZbX8lmEWBlWxpVpZV6RK2pFrywr28qxklbaSl95V74VIRyDY3RMjtkhHcqhHYtjcxyO5GiO7ngdn0MIz+AZPZNn9kiP8mjP4tk8hyd5mqd7Xs/nEWJn2Bl3pp15R+6oHb2z7Gw7x07aaTt95935doQIDIExMAXmgAyogA4sgS1wBFKgBXrgDXwBISJDZIxMkTkiIyqiI0tkixyRFGmRHnkjX0SIk+FkPJlO5hN5ok70yXKynRwn6aSd9JP35DsRIjNkxsyUmTMyozI6s2S2zJFJmZbpmTfzZYQoDIWxMBXmgiyogi4sha1wFFKhFXrhLXwFISpDZaxMlbkiK6qiK0tlqxyVVGmVXnkrX0WIi+FivJgu5gt5oS70xXKxXRwX6aJd9Iv34rsQ4ma4GW+mm/lG3qgbfbPcbDfHTbppN/3mvfluhOgMnbEzdeaO7KiO7iydrXN0Uqd1euftfB0hHoaH8WF6mB/kg3rQD8vD9nA8pIf20B/eh+/hBwle5aAmLklwAAAAAElFTkSuQmCC"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": "form textarea"
+        },
+        {
+          "fill": "form textarea",
+          "value": "a lighthouse on a cliff at sunset, watercolour"
+        },
+        {
+          "click": "form button[type=submit]"
+        },
+        {
+          "wait": ".images-progress"
+        },
+        {
+          "waitMs": 1500
+        },
+        {
+          "scroll": ".images-progress"
+        }
+      ]
     }
   ]
 }

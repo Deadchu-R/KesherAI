@@ -212,3 +212,46 @@ test("HeavyJobs keeps progress and serves only the files a job made inside its f
   assert.equal(jobs.file(id, 1), undefined);
   assert.equal(jobs.file(id, -1), undefined);
 });
+
+test("a PBR set sent to the strong PC: its maps named in the text come back too, the text with this computer's ids", async () => {
+  const ran: string[] = [];
+  let n = 0;
+  const fake = (async (url: string) => {
+    if (url.endsWith("/api/devices/heavy-run")) return Response.json({ id: "job-2" });
+    if (url.endsWith("/api/devices/heavy-run/job-2")) {
+      return Response.json({ state: "done", result: { output: 'Made 1 PBR texture set(s) "brick".\nSet 1: albedo=al1 normal=no1 roughness=ro1 ao=ao1 height=../x (1024x1024)', assetIds: ["al1"] } });
+    }
+    if (/\/api\/assets\/(al1|no1|ro1|ao1)$/.test(url)) return new Response(new Uint8Array([1]), { headers: { "content-type": "image/png" } });
+    return new Response("no", { status: 404 });
+  }) as typeof fetch;
+  const tools = [tool("make_pbr_texture", ran)];
+  guardHeavyTools(tools, deps({ target: "peer", reason: "battery", heavy: true, id: "pc", name: "Desk-PC" }, { fetch: fake, saveAsset: async () => `here${++n}` }));
+  const r = await tools[0]!.run({ prompt: "brick" }, ctx());
+  assert.deepEqual(ran, []);
+  assert.deepEqual(r.assetIds, ["here1"]);
+  assert.match(r.output, /^Set 1: albedo=here1 normal=here2 roughness=here3 ao=here4 height=\.\.\/x /m);
+});
+
+test("an Images request on the other computer reports its step progress while it works", async () => {
+  let key = "";
+  let release!: () => void;
+  const answered = new Promise<void>((r) => (release = r));
+  const fake = (async (url: string, init?: RequestInit) => {
+    if (url === "http://pc:7420/api/images") {
+      key = (init?.headers as Record<string, string>)["x-kesher-job"]!;
+      await answered;
+      return Response.json({ assets: [] });
+    }
+    if (url === `http://pc:7420/api/images/progress/${key}`) {
+      setTimeout(release, 30);
+      return Response.json({ phase: "sampling", step: 5, steps: 20, preview: "javascript:alert(1)" });
+    }
+    return new Response("no", { status: 404 });
+  }) as typeof fetch;
+  const seen: JobProgress[] = [];
+  const peer = { name: "Desk-PC", url: "http://pc:7420/", token: "tok" };
+  await runImagesOnPeer({ saveAsset: async () => "x", fetch: fake, pollMs: 1 }, peer, { prompt: "p" }, new AbortController().signal, (p) => seen.push(p));
+  assert.match(key, /^[\w-]{8,64}$/);
+  // Only plain values pass (the bad preview is dropped).
+  assert.deepEqual(seen[0], { phase: "sampling", step: 5, steps: 20 });
+});

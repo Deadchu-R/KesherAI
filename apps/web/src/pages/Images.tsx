@@ -6,9 +6,39 @@ import { MaskEditor, type StartImage } from "../MaskEditor";
 import { pickModel } from "../ModelPicker";
 import { api, withToken, type Asset } from "../api";
 import { useModels } from "../useModels";
-import { getLocale, t } from "../i18n";
+import { getLocale, he$, t } from "../i18n";
 import { Select } from "../ui/Select";
 import { startPolling } from "../poll";
+import { phaseText } from "../chat/ChatLive";
+import type { JobProgress } from "@kesher/shared";
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/** What the server knows of a running request (`GET /api/images/progress/:key`): its step, and who is working. */
+type ImageJob = JobProgress & { device?: string };
+
+/**
+ * A running request's progress (design ImagesDeviceProgress, as the chat bubble's ChatJobProgress): which computer
+ * makes it, what it does, step x of y with a bar, and the newest preview frame. Before any update only the line shows.
+ *
+ * @param props.job - What is known now.
+ */
+function ImagesProgress({ job }: { job: ImageJob }) {
+  const pct = job.step && job.steps ? Math.min(100, Math.round((job.step / job.steps) * 100)) : undefined;
+  const who = job.device ? L(`${job.device} עובד על זה`, `${job.device} is making it`) : "";
+  return (
+    <div className="job-progress images-progress" role="status" aria-live="polite">
+      {job.preview && <img className="job-preview" src={job.preview} alt={L("תצוגה מקדימה של מה שנוצר", "A preview of what is being made")} />}
+      <span className="job-text" dir="auto">
+        {who && <b>{who}</b>}
+        {who && " · "}
+        {job.device && job.phase === "queued" && !job.step ? L("נשלח", "Sent") : phaseText(job.phase)}
+        {job.step && job.steps ? ` · ${L(`צעד ${job.step} מתוך ${job.steps}`, `step ${job.step} of ${job.steps}`)}` : ""}
+      </span>
+      {pct !== undefined && <span className="bar" aria-hidden><span style={{ width: `${pct}%` }} /></span>}
+    </div>
+  );
+}
 
 /** Text-to-image with any image provider (ComfyUI today; cloud APIs through plugins). */
 export function ImagesPage() {
@@ -20,6 +50,8 @@ export function ImagesPage() {
   const [height, setHeight] = useState(1024);
   const [steps, setSteps] = useState(20);
   const [busy, setBusy] = useState(false);
+  // The running request's step progress, here or on another computer (CH-15); looked at once a second while it runs.
+  const [job, setJob] = useState<ImageJob | undefined>();
   const [error, setError] = useState("");
   const [results, setResults] = useState<Asset[]>([]);
   const selected = modelId || models[0]?.id || "";
@@ -63,15 +95,22 @@ export function ImagesPage() {
     }
     setBusy(true);
     setError("");
+    const key = crypto.randomUUID();
+    setJob(undefined);
+    const stopLooking = startPolling(() =>
+      api<ImageJob>(`/api/images/progress/${key}`, { cache: "no-store" }).then((p) => setJob(Object.keys(p).length ? p : undefined), () => undefined), 1000, { whenHidden: "pause", skipFirst: true });
     try {
       const { assets } = await api<{ assets: Asset[] }>("/api/images", {
         method: "POST",
+        headers: { "x-kesher-job": key },
         body: { modelId: use, prompt: withLoras(prompt), steps, ...(start ? { width: start.width, height: start.height, initImage: start.image, strength: start.strength, ...(start.mask ? { mask: start.mask } : {}) } : { width, height }) },
       });
       setResults((prev) => [...assets, ...prev]);
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      stopLooking();
+      setJob(undefined);
       setBusy(false);
     }
   }
@@ -160,6 +199,7 @@ export function ImagesPage() {
           {findFrom === "civitai" ? <CivitaiLoras onDownloaded={() => setWatching((w) => w + 1)} /> : <HubBrowser fixedCategory="image" initialQuery="lora" onDownloaded={loadLoras} />}
         </>
       )}
+      {busy && job && <ImagesProgress job={job} />}
       {error && <p className="error">{error}</p>}
       <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}>
         {results.map((a) => (

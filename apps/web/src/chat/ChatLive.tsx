@@ -30,7 +30,7 @@ export function useChatLive(): ChatLive | undefined {
 }
 
 /** A phase's words (ComfyUI's and the button tools'; anything else is shown as the engine said it). */
-function phaseText(phase: string | undefined): string {
+export function phaseText(phase: string | undefined): string {
   switch (phase) {
     case "queued": return L("בתור", "Queued");
     case "loading": return L("טוען מודל", "Loading the model");

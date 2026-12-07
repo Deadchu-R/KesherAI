@@ -3,6 +3,7 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { AgentTool, ToolContext, ToolOutput } from "@kesher/agent";
 import type { JobProgress } from "@kesher/shared";
+import { IMAGE_JOB_HEADER } from "./image-progress.js";
 import { HEAVY_DEFAULT_VRAM_MB, type JobKind, type JobNeed, type JobTarget } from "./device-profile.js";
 
 /**
@@ -25,6 +26,11 @@ export interface HeavyToolSpec {
   forward: boolean;
   /** The input key that names a picture in the chat's folder, sent along with the job. */
   file?: string;
+  /**
+   * Assets the result names only in its text (`normal=<id>`), not in `assetIds`: they come back too, and the text is
+   * rewritten with this computer's ids (the PBR set's maps, which the chat reads from the text).
+   */
+  textAssets?: RegExp;
 }
 
 /** The heavy chat tools. */
@@ -35,6 +41,7 @@ export const HEAVY_TOOLS: Readonly<Record<string, HeavyToolSpec>> = {
   make_music: { kind: "music", forward: true },
   make_sound: { kind: "music", forward: true },
   make_3d: { kind: "3d", forward: true, file: "image" },
+  make_pbr_texture: { kind: "image", forward: true, textAssets: /\b(?:albedo|normal|roughness|ao|height)=([\w-]{1,100})/g },
 };
 
 /** The largest starting picture sent to another computer (bytes), and its base64 length. */
@@ -71,6 +78,8 @@ export interface HeavyRouteDeps {
 /** Most files one job may bring back, and the largest one (a few seconds of video are well under it). */
 const MAX_FILES = 16;
 const MAX_FILE_BYTES = 512 * 1024 * 1024;
+/** Most assets a result may name in its text (four PBR sets of five maps). */
+const MAX_TEXT_ASSETS = 20;
 /** An asset id as KesherAI makes them; anything else from another computer is not put into a URL. */
 const ASSET_ID = /^[\w-]{1,100}$/;
 
@@ -192,7 +201,7 @@ export async function runOnPeer(d: HeavyRouteDeps, peer: PeerAddress, tool: stri
       });
     }
     if (job.state === "error" || !job.result) throw new Error(job.error ?? `${peer.name} finished without a result`);
-    return await bringBack(d, f, base, headers.authorization, peer.name, id, job.result, opts.workspace, signal);
+    return await bringBack(d, f, base, headers.authorization, peer.name, id, job.result, opts.workspace, signal, HEAVY_TOOLS[tool]?.textAssets);
   } finally {
     signal.removeEventListener("abort", stop);
   }
@@ -206,9 +215,10 @@ export async function runOnPeer(d: HeavyRouteDeps, peer: PeerAddress, tool: stri
  * @param peer - The computer to run it on.
  * @param body - The request as this computer got it.
  * @param signal - Aborted when the page closes the request.
+ * @param onJob - Its step, phase and preview there while it works (looked at every `pollMs`, default 1.5 s).
  * @returns The new pictures' asset ids on this computer.
  */
-export async function runImagesOnPeer(d: Pick<HeavyRouteDeps, "saveAsset" | "fetch">, peer: PeerAddress, body: Record<string, unknown>, signal: AbortSignal): Promise<string[]> {
+export async function runImagesOnPeer(d: Pick<HeavyRouteDeps, "saveAsset" | "fetch" | "pollMs">, peer: PeerAddress, body: Record<string, unknown>, signal: AbortSignal, onJob?: (p: JobProgress) => void): Promise<string[]> {
   for (const k of ["initImage", "mask"]) {
     const v = body[k];
     if (typeof v === "string" && v.length > MAX_SEND_B64 + 100) throw new Error(`The starting picture is too large to send to ${peer.name} (over ${MAX_SEND_BYTES / 1048576} MB).`);
@@ -216,7 +226,25 @@ export async function runImagesOnPeer(d: Pick<HeavyRouteDeps, "saveAsset" | "fet
   const f = d.fetch ?? fetch;
   const base = peer.url.replace(/\/+$/, "");
   const authorization = `Bearer ${peer.token}`;
-  const res = await f(`${base}/api/images`, { method: "POST", headers: { authorization, "content-type": "application/json", [FORWARDED_HEADER]: "1" }, body: JSON.stringify(body), signal });
+  // The other computer keeps this request's progress under a key of our own; it is looked at until the answer comes.
+  const key = randomUUID();
+  let answered = false;
+  const look = async () => {
+    for (;;) {
+      await new Promise((r) => setTimeout(r, d.pollMs ?? 1500));
+      if (answered || signal.aborted) return;
+      const r = await f(`${base}/api/images/progress/${key}`, { headers: { authorization }, signal }).catch(() => undefined);
+      const p = r?.ok ? cleanJob(await r.json().catch(() => undefined)) : undefined;
+      if (p && !answered) onJob?.(p);
+    }
+  };
+  if (onJob) void look();
+  let res: Response;
+  try {
+    res = await f(`${base}/api/images`, { method: "POST", headers: { authorization, "content-type": "application/json", [FORWARDED_HEADER]: "1", [IMAGE_JOB_HEADER]: key }, body: JSON.stringify(body), signal });
+  } finally {
+    answered = true;
+  }
   const out = (await res.json().catch(() => ({}))) as { assets?: Array<{ id?: unknown }>; error?: string };
   if (!res.ok) throw new Error(out.error ?? `${peer.name} answered ${res.status}`);
   const ids = Array.isArray(out.assets) ? out.assets.map((a) => String(a?.id ?? "")) : [];
@@ -315,10 +343,10 @@ async function fetchCapped(f: typeof fetch, url: string, authorization: string, 
 }
 
 /** Copies assets another computer made into this computer's assets; returns their new ids. */
-async function copyAssets(d: Pick<HeavyRouteDeps, "saveAsset">, f: typeof fetch, base: string, authorization: string, name: string, ids: unknown, signal: AbortSignal): Promise<string[] | undefined> {
+async function copyAssets(d: Pick<HeavyRouteDeps, "saveAsset">, f: typeof fetch, base: string, authorization: string, name: string, ids: unknown, signal: AbortSignal, max = MAX_FILES): Promise<string[] | undefined> {
   if (!Array.isArray(ids)) return undefined;
   const out: string[] = [];
-  for (const id of ids.slice(0, MAX_FILES)) {
+  for (const id of ids.slice(0, max)) {
     if (!ASSET_ID.test(String(id))) continue;
     const { data, mime } = await fetchCapped(f, `${base}/api/assets/${id}`, authorization, name, signal);
     out.push(await d.saveAsset(data, mime, name));
@@ -347,14 +375,28 @@ async function copyFiles(f: typeof fetch, base: string, authorization: string, n
   return out;
 }
 
-/** Copies what a job made on another computer into this computer (assets and chat folder) and swaps their ids. */
-async function bringBack(d: HeavyRouteDeps, f: typeof fetch, base: string, authorization: string, name: string, jobId: string, r: ToolOutput, workspace: string | undefined, signal: AbortSignal): Promise<ToolOutput> {
-  const assetIds = await copyAssets(d, f, base, authorization, name, r.assetIds, signal);
+/**
+ * Copies what a job made on another computer into this computer (assets and chat folder) and swaps their ids, in the
+ * text too. With `textAssets`, the assets the text names (a PBR set's maps) come back as well, outside `assetIds`.
+ */
+async function bringBack(d: HeavyRouteDeps, f: typeof fetch, base: string, authorization: string, name: string, jobId: string, r: ToolOutput, workspace: string | undefined, signal: AbortSignal, textAssets?: RegExp): Promise<ToolOutput> {
+  const text = String(r.output ?? "").slice(0, 2000);
+  const ids = Array.isArray(r.assetIds) ? r.assetIds.map(String).filter((id) => ASSET_ID.test(id)).slice(0, MAX_FILES) : undefined;
+  const assetIds = await copyAssets(d, f, base, authorization, name, ids, signal);
+  const swap = new Map<string, string>();
+  ids?.forEach((id, i) => assetIds?.[i] && swap.set(id, assetIds[i]));
+  if (textAssets) {
+    const named = [...new Set([...text.matchAll(new RegExp(textAssets.source, "g"))].map((m) => m[1] ?? ""))].filter((id) => ASSET_ID.test(id) && !swap.has(id));
+    const copied = (await copyAssets(d, f, base, authorization, name, named.slice(0, MAX_TEXT_ASSETS), signal, MAX_TEXT_ASSETS)) ?? [];
+    named.forEach((id, i) => copied[i] && swap.set(id, copied[i]));
+  }
+  // Only whole ids are swapped (an id never matches inside a longer one).
+  const output = swap.size ? text.replace(/[\w-]+/g, (w) => swap.get(w) ?? w) : text;
   const videoIds = await copyAssets(d, f, base, authorization, name, r.videoIds, signal);
   const audioIds = await copyAssets(d, f, base, authorization, name, r.audioIds, signal);
   const files = await copyFiles(f, base, authorization, name, jobId, r.files, workspace, signal);
   return {
-    output: `Made on ${name}, the user's other computer (heavy work does not run on this one now); the user can see it here.${files?.length ? ` Saved here as ${files.join(", ")}.` : ""} ${String(r.output ?? "").slice(0, 2000)}`,
+    output: `Made on ${name}, the user's other computer (heavy work does not run on this one now); the user can see it here.${files?.length ? ` Saved here as ${files.join(", ")}.` : ""} ${output}`,
     ...(assetIds?.length ? { assetIds } : {}),
     ...(videoIds?.length ? { videoIds } : {}),
     ...(audioIds?.length ? { audioIds } : {}),
