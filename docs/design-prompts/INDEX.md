@@ -29,5 +29,7 @@ One markdown file per board. Claude sends each through `kesher_add_design` (Desi
 | 12 | ModelLoadSettings3090 | [12-rtx3090-preset.md](12-rtx3090-preset.md) | U |
 | 13 | RunsAttemptsFold | [13-runs-attempts-fold.md](13-runs-attempts-fold.md) | U |
 | 14 | TaskChatWriting | [14-task-chat-writing-bubble.md](14-task-chat-writing-bubble.md) | U |
+| 15 | RemoteCardScreensOff | [15-remote-card-screens-off.md](15-remote-card-screens-off.md) | U (queued r-20261207-25) |
+| 16 | CompanionStatus | [16-companion-signin-start.md](16-companion-signin-start.md) | U (queued r-20261207-26) |
 
 Scenario files that already exist for some of these (render side, not part of the prompt): `tools/design/scenarios/pc-health-disk-extra.json`, `gemini-batch.json`, `agent-overlay.json`.
