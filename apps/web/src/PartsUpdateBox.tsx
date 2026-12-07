@@ -11,6 +11,8 @@ import { api, ApiError } from "./api";
 import { L } from "./StatusSurfaceShell";
 import { partsBusy, partsLine, partsPercent, type PartsView } from "./parts-update-view";
 import "./parts-update.css";
+import { UpdateWaitChoice } from "./UpdateWaitList";
+import type { UpdateWaits } from "@kesher/shared";
 
 /**
  * The box.
@@ -23,6 +25,8 @@ export function PartsUpdateBox({ compact = false }: { compact?: boolean }) {
   const [note, setNote] = useState("");
   const seen = useRef<string | undefined>(undefined);
   const [reload, setReload] = useState(false);
+  /** "Update now" found work running: which action to repeat with force, and the list from its 409 answer. */
+  const [asking, setAsking] = useState<{ path: string; waits: UpdateWaits | null } | null>(null);
 
   useEffect(() => {
     let stop = false;
@@ -52,13 +56,13 @@ export function PartsUpdateBox({ compact = false }: { compact?: boolean }) {
   const act = async (path: string, force = false) => {
     setBusy(true);
     setNote("");
+    setAsking(null);
     try {
       setV(await api<PartsView>(path, { method: "POST", body: force ? { force: true } : {} }));
     } catch (e) {
-      if (e instanceof ApiError && (e.code === "chats-working" || e.code === "agent-working") && !force) {
-        const ok = confirm(L(`יש עבודה שרצה עכשיו. העדכון יפעיל מחדש את השרת ויעצור אותה (אפשר להמשיך אותה אחרי העדכון).\n\n${e.message}\n\nלעדכן בכל זאת?`, `${e.message}\n\nUpdate anyway?`));
-        if (ok) return void (await act(path, true));
-      } else setNote((e as Error).message);
+      // Work runs: the live list with "Wait" / "Update now anyway" instead of a bare confirm (UpdateWaitList.tsx).
+      if (e instanceof ApiError && (e.code === "chats-working" || e.code === "agent-working") && !force) setAsking({ path, waits: (e.body?.waits as UpdateWaits | undefined) ?? null });
+      else setNote((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -74,6 +78,18 @@ export function PartsUpdateBox({ compact = false }: { compact?: boolean }) {
       {line && <p className={`small parts-update-text${v.phase === "failed" ? " error" : ""}`} dir="auto" role="status">{line}</p>}
       {pct !== undefined && <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><div style={{ width: `${pct}%` }} /></div>}
       {note && <p className="small error parts-update-text" dir="auto">{note}</p>}
+      {asking && (
+        <UpdateWaitChoice
+          first={asking.waits}
+          restartWhat="server"
+          onWait={() => {
+            setAsking(null);
+            void api("/api/updates/when-free", { method: "POST", body: { on: true } }).then(() => setNote(L("יותקן כשהמחשב יתפנה.", "Installs when the computer is free.")), (e: Error) => setNote(e.message));
+          }}
+          onForce={() => void act(asking.path, true)}
+          onClose={() => setAsking(null)}
+        />
+      )}
       <div className="row parts-update-buttons">
         <button type="button" disabled={working} onClick={() => void act("/api/updates/parts/check")}>{L("בדוק", "Check")}</button>
         {v.phase === "ready" && v.offer?.action === "parts" && <button type="button" className="primary" disabled={working} onClick={() => void act("/api/updates/parts/apply")}>{L("עדכן רק את החלק שהשתנה", "Update only the changed part")}</button>}

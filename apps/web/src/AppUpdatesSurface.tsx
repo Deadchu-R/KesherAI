@@ -1,7 +1,8 @@
 /**
  * The Updates page inside the chat (the `app_update_status` tool): the installed version, the wait for a free moment
  * ("Install when the computer is free" / "Stop waiting") and the last rollback's details. The card shows the state, the
- * panel acts directly through `/api/updates/when-free` (no model turn). Works on the phone through remote too.
+ * panel acts directly through `/api/updates/when-free` (no model turn). While an update waits, both name what it waits
+ * for and why (UpdateWaitList.tsx, the same list as the Updates page). Works on the phone through remote too.
  */
 import { useState } from "react";
 import { api } from "./api";
@@ -13,12 +14,16 @@ import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { PartsUpdateBox } from "./PartsUpdateBox";
 import { LineIcon } from "./ui/Glyph";
 import { partsLine, type PartsView } from "./parts-update-view";
+import { updateWaitsLine, type UpdateWaits } from "@kesher/shared";
+import { UpdateWaitList } from "./UpdateWaitList";
 
 /** What the surface reads: `/api/version` and `/api/updates/ready` (the same as UpdatesPage.tsx). */
 interface UpdatesState {
   version: { version: string; commit?: string };
   whenFree: boolean;
   wait?: { waitingSince?: number; gaveUpUntil?: number; blockedBy: string[]; lastError?: string };
+  /** What the update waits for, by name and why (core update-waits.ts). */
+  waits?: UpdateWaits;
   guard?: { bad: string[]; lastRollback?: RollbackInfo; checking: "idle" | "running" | "passed" | "failed" } | null;
   /** "Update in parts" (null when this copy cannot, or the server did not answer). */
   parts?: PartsView | null;
@@ -69,6 +74,7 @@ export function AppUpdatesCard({ item }: SurfaceCardProps) {
         <div className="stack small status-lines">
           <bdi className="mono">{versionText(data)}</bdi>
           {wait && <span dir="auto">{wait}</span>}
+          {wait && !!data.waits?.holding && <span dir="auto" className="parts-update-text">{L("מחכה ל: ", "Waiting for: ")}<bdi>{updateWaitsLine(data.waits, getLocale() === "he", 2)}</bdi></span>}
           {data.parts?.available && partsLine(data.parts, L) && <span dir="auto" className="parts-update-text"><LineIcon name="puzzle" size={14} /> {partsLine(data.parts, L)}</span>}
           {back && <span className="error" dir="auto">↩ {L(`${back.from} בוטל (${clock(back.at)}), חזרה ל-${back.to}`, `${back.from} rolled back (${clock(back.at)}), back on ${back.to}`)}</span>}
         </div>
@@ -116,6 +122,7 @@ export function AppUpdatesPanel({ full, onFull }: SurfacePanelProps) {
         <>
           <p className="mono">{versionText(data)}</p>
           <p className="small" dir="auto" role="status">{wait || L("אין עדכון שממתין לרגע פנוי.", "No update is waiting for a free moment.")}</p>
+          {wait && <UpdateWaitList waits={data.waits ?? null} />}
           {data.whenFree
             ? <button type="button" disabled={busy} onClick={() => setWhenFree(false)}>{L("בטל המתנה", "Stop waiting")}</button>
             : <button type="button" className="primary" disabled={busy} onClick={() => setWhenFree(true)}>{L("התקן כשהמחשב פנוי", "Install when the computer is free")}</button>}

@@ -9,7 +9,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { basename, dirname, join, resolve as resolvePath, sep as pathSep } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentEvent, ConversationKind, PermissionMode, Project, Teammate, ThinkingLevel } from "@kesher/shared";
-import { NumberMatchStore, phoneView, THINKING_LEVELS, VOICE_CUT_MAX } from "@kesher/shared";
+import { NumberMatchStore, phoneView, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, VOICE_CUT_MAX } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
 import { assertFolder, NoModelError } from "../conversations.js";
@@ -27,7 +27,6 @@ import { askRisk } from "../notify.js";
 import { DEFAULT_TOOL_CAP } from "@kesher/agent";
 import { blockingChats, InstallWhenFree, type FreeState } from "../install-when-free.js";
 import { applyPartsOrInstaller } from "./parts-update.js";
-import { unityCompilingCount } from "../unity-fast.js";
 import { feedName, newestFeed, parseRange, safeFeedFile } from "../update-feed.js";
 import { compareVersions } from "../updates.js";
 import { GAME_RULE, allowThroughFirewall, type FirewallResult } from "../firewall.js";
@@ -35,7 +34,7 @@ import { readProject } from "../unreal-install.js";
 import { findGameProjects, findScripts } from "../game-projects.js";
 import { SideChats } from "../side-chat.js";
 import { modelTurnFor } from "../model-turn.js";
-import { localCall } from "../local-call.js";
+import { freeStateOf, readUpdateFacts, readUpdateWaits } from "../update-waits.js";
 import { ignoreQuickBody } from "./quick-body.js";
 import { cleanupHours, testChatsToClean } from "../test-chats.js";
 
@@ -1254,25 +1253,9 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     return reply.type(name.endsWith(".yml") ? "text/yaml" : "application/octet-stream").send(createReadStream(full));
   });
 
-  // "Install when the computer is free": waits for no chat, no self-work, no download, then installs.
-  const freeState = async (): Promise<FreeState> => {
-    const run = (await localCall<{ run?: { status?: string } | null }>(s.config.port, "GET", "/api/self-work").catch(() => ({ json: { run: null } }))).json.run;
-    return {
-      chats: blockingChats(s.conversations.activitySince(), Date.now()).length,
-      selfWork: run?.status === "running",
-      downloads: s.downloads.list().filter((j) => j.status === "downloading" || j.status === "queued").length,
-      updating: s.updater.status().running,
-      study: s.studyBusy?.() ?? 0,
-      ...(s.taskInbox?.runningTask() ? { agentTask: s.taskInbox.runningTask()!.title } : {}),
-      gameMode: s.guard.gameMode,
-      engineBusy: unityCompilingCount() + (await s.conversations.jobs().running().catch(() => [])).filter((j) => /^unreal-compile:/.test(j.key)).length,
-    };
-  };
-  /** What the update waits for, by name (working chats and the running agent task). */
-  const waitingFor = (): string[] => [
-    ...blockingChats(s.conversations.activitySince(), Date.now()).map((id) => s.library.summary(id)?.title ?? id),
-    ...(s.taskInbox?.runningTask() ? [s.taskInbox.runningTask()!.title] : []),
-  ].slice(0, 5);
+  // "Install when the computer is free": waits for no chat, no self-work, no download, then installs. One reading
+  // (update-waits.ts) feeds the waiter's counts and the named list every screen shows.
+  const freeState = async (): Promise<FreeState> => freeStateOf(await readUpdateFacts(s));
   const drain = s.updateDrain;
   /** The version the automatic update would install (noted for the self-check after the restart). */
   let offered: string | undefined;
@@ -1296,13 +1279,15 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       ? {
           drain,
           // A long wait: the phone is told once, with a one-tap "Install now" (the one-time code is the key, like quick-run).
-          onLongDrain: () =>
-            s.notifier.send({
-              title: "Update waiting for: " + (waitingFor().join(", ") || "running work"),
-              body: "עדכון ממתין ל: " + (waitingFor().join(", ") || "עבודה שרצה") + ". The update installs when they end; tap to install now (it stops them; Continue what was running brings them back).",
+          onLongDrain: async () => {
+            const w = await readUpdateWaits(s);
+            return s.notifier.send({
+              title: "Update waiting for: " + (updateWaitsLine(w, false) || "running work"),
+              body: "עדכון ממתין ל: " + (updateWaitsLine(w, true) || "עבודה שרצה") + ". The update installs when they end; tap to install now (it stops them; Continue what was running brings them back).",
               path: "#/settings",
               actions: [{ label: "Install now / התקן עכשיו", path: `api/quick-install/${drain.makeCode()}` }],
-            }),
+            });
+          },
         }
       : {}),
   });
@@ -1316,7 +1301,16 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   };
   // On by default (Roee 2026-11-22): every start waits for a free moment again, so updates keep coming by themselves.
   if (s.config.taskInbox?.enabled && s.config.taskInbox.installWhenFree !== false) whenFree.set(true);
-  app.get("/api/updates/ready", async () => ({ ...(await freeState()), whenFree: whenFree.on, wait: whenFree.status(), guard: s.updateGuard?.view() ?? null }));
+  app.get("/api/updates/ready", async () => {
+    const now = Date.now();
+    const facts = await readUpdateFacts(s, now);
+    return { ...freeStateOf(facts), whenFree: whenFree.on, wait: whenFree.status(), waits: updateWaitsOf(facts, now), guard: s.updateGuard?.view() ?? null };
+  });
+  /**
+   * What an update waits for now, by name and why (update-waits.ts): the Updates page, the chat's Updates surface, the
+   * phone, "Update in parts" and the desktop tray's "Restart and update" all show this one list.
+   */
+  app.get("/api/updates/waiting", async () => readUpdateWaits(s));
   /** Per-component versions (the app and the engine plugins in the user's projects) and the plugins' last idle run. */
   app.get("/api/updates/components", async () => ({
     app: (await s.updater.version()).version,
@@ -1355,11 +1349,11 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     const working = blockingChats(s.conversations.activitySince(), Date.now());
     if (working.length && req.body?.force !== true) {
       const titles = working.map((id) => s.library.summary(id)?.title ?? id).slice(0, 5);
-      return reply.code(409).send({ error: `${working.length} chat(s) are working now: ${titles.join(", ")}. The update restarts KesherAI and stops them (after it, "Continue what was running" brings them back).`, code: "chats-working", chats: titles });
+      return reply.code(409).send({ error: `${working.length} chat(s) are working now: ${titles.join(", ")}. The update restarts KesherAI and stops them (after it, "Continue what was running" brings them back).`, code: "chats-working", chats: titles, waits: await readUpdateWaits(s).catch(() => undefined) });
     }
     const agent = s.taskInbox?.runningTask();
     if (agent && req.body?.force !== true) {
-      return reply.code(409).send({ error: `An agent task is running: ${agent.title}. The update restarts KesherAI and would stop it; it installs when the task ends ("Install when free"), or force it.`, code: "agent-working", task: agent.id });
+      return reply.code(409).send({ error: `An agent task is running: ${agent.title}. The update restarts KesherAI and would stop it; it installs when the task ends ("Install when free"), or force it.`, code: "agent-working", task: agent.id, waits: await readUpdateWaits(s).catch(() => undefined) });
     }
     try {
       // The record of what runs now, so nothing the update cuts off is lost (the card after the start lists it).

@@ -5,6 +5,8 @@ import { reconnect } from "../Reconnect";
 import { getLocale, t } from "../i18n";
 import { startPolling } from "../poll";
 import { PartsUpdateBox } from "../PartsUpdateBox";
+import { UpdateWaitChoice, UpdateWaitList } from "../UpdateWaitList";
+import type { UpdateWaits } from "@kesher/shared";
 
 interface UpdateCheck { version: string; commit?: string; install: string; newCommits: Array<{ hash: string; subject: string }>; latestVersion?: string; localChanges: string[]; building?: string; lastAttempts?: Array<{ at: string; from: string; to: string; exitCode: number | null; ok: boolean; reason: string }> }
 interface UpdateProgress { running: boolean; step?: string; log: string[]; error?: string; restartRequired?: boolean; fromSource?: boolean; finishedAt?: string; installFailed?: boolean }
@@ -105,17 +107,19 @@ function Updates() {
   useEffect(() => {
     void api<{ running: Array<{ id: string; key: string; startedAt: string }> }>("/api/jobs").then((r) => setJobs(r.running), () => undefined);
   }, []);
+  // "Update now" found work running: the live list with "Wait" / "Update now anyway" (UpdateWaitList.tsx).
+  const [asking, setAsking] = useState<UpdateWaits | null | false>(false);
   const apply = async (force = false) => {
     setError("");
+    setAsking(false);
     try {
       setProgress(await api<UpdateProgress>("/api/updates/apply", { method: "POST", body: { force } }));
       // From the phone (or a browser): the computer's app installs and restarts; wait for it and reconnect.
       if (!desktop()?.restart) void reconnect({ update: true });
     } catch (e) {
       // Chats are working: the update would stop them in the middle (they can continue afterwards).
-      if (e instanceof ApiError && e.code === "chats-working" && !force) {
-        const ok = confirm(getLocale() === "he" ? `יש צ'אטים שעובדים עכשיו. העדכון יפעיל מחדש את KesherAI ויעצור אותם (אפשר להמשיך אותם אחרי העדכון).\n\n${e.message}\n\nלעדכן בכל זאת?` : `${e.message}\n\nUpdate anyway?`);
-        if (ok) return apply(true);
+      if (e instanceof ApiError && (e.code === "chats-working" || e.code === "agent-working") && !force) {
+        setAsking((e.body?.waits as UpdateWaits | undefined) ?? null);
         return;
       }
       setError((e as Error).message);
@@ -157,6 +161,7 @@ function Updates() {
             <span className={ready.gameMode ? "busy" : "free"}>{ready.gameMode ? (he ? "מצב משחק פעיל" : "Game mode on") : he ? "מצב משחק כבוי" : "Game mode off"}</span>
             {!!ready.engineBusy && <span className="busy">{he ? "עורך מנוע מקמפל" : "An engine editor is compiling"}</span>}
           </div>
+          {!!ready.waits?.items.length && <UpdateWaitList waits={ready.waits} />}
           {ready.wait?.gaveUpUntil && ready.wait.lastError ? (
             <p className="small" style={{ color: "var(--warn)", overflowWrap: "anywhere" }} role="status" dir="auto">
               {he ? `ההתקנה האוטומטית נכשלה, ניסיון נוסף ב-${clock(ready.wait.gaveUpUntil)}. הסיבה: ` : `The automatic install failed; it tries again at ${clock(ready.wait.gaveUpUntil)}. The reason: `}
@@ -197,6 +202,17 @@ function Updates() {
           <button type="button" className="primary" onClick={() => void apply()}>{t("installUpdate")}</button>
         )}
       </div>
+      {asking !== false && (
+        <UpdateWaitChoice
+          first={asking}
+          onWait={() => {
+            setAsking(false);
+            void setWhenFree(true);
+          }}
+          onForce={() => void apply(true)}
+          onClose={() => setAsking(false)}
+        />
+      )}
       {others > 0 && (
         <div className="stack">
           <div className="row">
@@ -283,6 +299,8 @@ interface ReadyState {
   engineBusy?: number;
   whenFree: boolean;
   wait?: { waitingSince?: number; gaveUpUntil?: number; blockedBy: string[]; lastError?: string };
+  /** What the update waits for, by name and why (core update-waits.ts). */
+  waits?: UpdateWaits;
   guard?: { bad: string[]; lastRollback?: { from: string; to: string; at: number; reason: string; reinstalled: boolean }; lastNotInstalled?: { from: string; to: string; startedAt: number; at: number }; checking: "idle" | "running" | "passed" | "failed" } | null;
 }
 

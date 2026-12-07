@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { blockingChats } from "../install-when-free.js";
 import type { KesherServices } from "../services.js";
+import { readUpdateWaits } from "../update-waits.js";
 
 /**
  * "Update in parts" (parts-update.ts): the Updates page, the phone (through remote) and the chat's Updates card read
@@ -10,7 +11,8 @@ import type { KesherServices } from "../services.js";
  *   with its own server process, or a source checkout).
  * - `POST /api/updates/parts/check`: reads the latest release's signed manifest.
  * - `POST /api/updates/parts/apply` `{ force? }`: downloads only the changed parts and restarts the server process. Like
- *   "Update now", it asks first (409) while a chat or an agent task works, unless `force`.
+ *   "Update now", it asks first (409) while a chat or an agent task works, unless `force`; the 409 carries `waits`
+ *   (update-waits.ts), the named list of what runs, for the "Wait / Update now anyway" choice.
  */
 export async function partsUpdateRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   app.get("/api/updates/parts", async () => (s.partsUpdater ? { available: true, ...s.partsUpdater.state() } : { available: false }));
@@ -25,10 +27,10 @@ export async function partsUpdateRoutes(app: FastifyInstance, s: KesherServices)
     const working = blockingChats(s.conversations.activitySince(), Date.now());
     if (working.length && req.body?.force !== true) {
       const titles = working.map((id) => s.library.summary(id)?.title ?? id).slice(0, 5);
-      return reply.code(409).send({ error: `${working.length} chat(s) are working now: ${titles.join(", ")}. The update restarts the server and stops them (after it, "Continue what was running" brings them back).`, code: "chats-working", chats: titles });
+      return reply.code(409).send({ error: `${working.length} chat(s) are working now: ${titles.join(", ")}. The update restarts the server and stops them (after it, "Continue what was running" brings them back).`, code: "chats-working", chats: titles, waits: await readUpdateWaits(s).catch(() => undefined) });
     }
     const agent = s.taskInbox?.runningTask();
-    if (agent && req.body?.force !== true) return reply.code(409).send({ error: `An agent task is running: ${agent.title}. The update restarts the server and would stop it.`, code: "agent-working", task: agent.id });
+    if (agent && req.body?.force !== true) return reply.code(409).send({ error: `An agent task is running: ${agent.title}. The update restarts the server and would stop it.`, code: "agent-working", task: agent.id, waits: await readUpdateWaits(s).catch(() => undefined) });
     await s.resume?.save("update").catch(() => undefined);
     return { available: true, ...(await p.apply()) };
   });

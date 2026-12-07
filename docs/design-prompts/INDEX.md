@@ -35,5 +35,6 @@ One markdown file per board. Claude sends each through `kesher_add_design` (Desi
 | 18 | UpdateInParts | [18-update-in-parts.md](18-update-in-parts.md) | N (queued r-20261207-37) |
 | 19 | ProcessorModelsInMemory | [19-processor-models-in-memory.md](19-processor-models-in-memory.md) | U of ProcessorCardHealth, old board beside it (queued r-20261207-38) |
 | 20 | GamePausesLocal | [20-game-pauses-local.md](20-game-pauses-local.md) | U of the light profile board, old board beside it (scenario only, not rendered) |
+| 21 | UpdateWaitsFor | [21-update-waits-for.md](21-update-waits-for.md) | U of UpdateInParts frame 5 and the Updates page, old boards beside it (scenario only, not rendered) |
 
 Scenario files that already exist for some of these (render side, not part of the prompt): `tools/design/scenarios/pc-health-disk-extra.json`, `gemini-batch.json`, `agent-overlay.json`.

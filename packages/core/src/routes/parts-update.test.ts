@@ -14,11 +14,14 @@ function fake(o: { parts?: boolean; working?: string[]; offer?: "parts" | "insta
   };
   const s = {
     ...(o.parts === false ? {} : { partsUpdater }),
-    conversations: { activitySince: () => Object.fromEntries((o.working ?? []).map((id) => [id, { status: "running", since: Date.now() }])) },
+    conversations: { activitySince: () => Object.fromEntries((o.working ?? []).map((id) => [id, { status: "running", since: Date.now() }])), jobs: () => ({ running: async () => [] }) },
     library: { summary: (id: string) => ({ title: `chat ${id}` }) },
     taskInbox: { runningTask: () => undefined },
     resume: { save: async () => void calls.push("resume") },
-    updater: { apply: async () => void calls.push("installer") },
+    updater: { apply: async () => void calls.push("installer"), status: () => ({ running: false }) },
+    config: { port: 1 },
+    downloads: { list: () => [{ label: "model.gguf", status: "downloading" }] },
+    guard: { gameMode: false },
   } as unknown as KesherServices;
   return { s, calls };
 }
@@ -43,6 +46,9 @@ test("parts routes: state, check, apply; not available without the shell", async
   const asked = await app3.inject({ method: "POST", url: "/api/updates/parts/apply", payload: {} });
   assert.equal(asked.statusCode, 409);
   assert.equal(asked.json().code, "chats-working");
+  // The 409 names everything that runs (update-waits.ts), for the "Wait / Update now anyway" choice.
+  assert.deepEqual(asked.json().waits.items.map((i: { kind: string; name?: string }) => `${i.kind}:${i.name}`), ["chat:chat c1", "download:model.gguf"]);
+  assert.equal(asked.json().waits.canForce, true);
   assert.equal((await app3.inject({ method: "POST", url: "/api/updates/parts/apply", payload: { force: true } })).statusCode, 200);
   assert.deepEqual((await app2.inject({ method: "GET", url: "/api/updates/parts" })).json(), { available: false });
   assert.equal((await app2.inject({ method: "POST", url: "/api/updates/parts/apply" })).statusCode, 404);

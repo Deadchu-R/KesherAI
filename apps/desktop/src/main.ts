@@ -20,7 +20,7 @@ import { spawn } from "node:child_process";
 import { totalmem, tmpdir } from "node:os";
 import { RequestLogGate, checkInstallerFile, installerRejectText } from "./host-guards.js";
 import type { KesherServer } from "@kesher/core";
-import { SHORTCUTS, agentOverlayView, branding, shortcutKey, toAccelerator, type AgentOverlayFrame, type ShortcutMap } from "@kesher/shared";
+import { SHORTCUTS, agentOverlayView, branding, shortcutKey, toAccelerator, type AgentOverlayFrame, type ShortcutMap, type UpdateWaits } from "@kesher/shared";
 import { BrowserPane } from "./browser-pane.js";
 import { displaySource } from "./displays.js";
 import { NATIVE_SWITCH, addonFile, loadAddon, pickCapturePath } from "./native-capture.js";
@@ -40,6 +40,7 @@ import { startAutoUpdate, type AutoUpdateState } from "./auto-update.js";
 import { showWhenReady } from "./first-show.js";
 import { confirmParts, startParts, type ActiveParts } from "./parts-active.js";
 import { PARTS_PUBLIC_KEYS } from "./update-keys.js";
+import { updateConfirmBox } from "./update-confirm.js";
 
 /**
  * The project's Google and GitHub sign-in clients. Release builds get it from the
@@ -1162,13 +1163,28 @@ function setupTray(coreUrl: string): void {
   let recording = false;
   let phoneInControl = false;
   const post = (path: string, body?: unknown) => void fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) }).catch(() => undefined);
+  /**
+   * "Restart and update" from the tray: while work runs, the same named list as the Updates page (update-confirm.ts),
+   * with "Wait" (install when free) or "Update now anyway"; nothing running (or the list unreadable): installs at once.
+   */
+  const askThenUpdate = async () => {
+    const file = readyInstaller?.file;
+    if (!file) return;
+    const waits = await fetch(`${base}/api/updates/waiting`, { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? (r.json() as Promise<UpdateWaits>) : undefined), () => undefined);
+    const box = waits ? updateConfirmBox(waits, app.getLocale().startsWith("he")) : undefined;
+    if (box) {
+      const { response } = await dialog.showMessageBox(box);
+      if (response !== 1) return post("/api/updates/when-free", { on: true });
+    }
+    await runInstaller(file);
+  };
   const menu = () =>
     Menu.buildFromTemplate([
       { label: `Open ${branding.productName}`, click: showWindow },
       ...(status ? [{ label: status, enabled: false }] : []),
       ...(recording ? [{ label: "● My day is recording the screen", enabled: false }, { label: "Pause My day for an hour", click: () => post("/api/journal/pause", { minutes: 60 }) }] : []),
       ...(phoneInControl ? [{ label: "📱 Your phone is controlling this computer", enabled: false }, { label: "Disconnect the phone", click: () => post("/api/remote-desktop/end") }] : []),
-      ...(readyInstaller ? [{ label: `Restart and update${readyInstaller.version ? ` to v${readyInstaller.version}` : ""}`, click: () => void runInstaller(readyInstaller!.file) }] : []),
+      ...(readyInstaller ? [{ label: `Restart and update${readyInstaller.version ? ` to v${readyInstaller.version}` : ""}`, click: () => void askThenUpdate() }] : []),
       { type: "separator" },
       { label: "Quit (stops chats and downloads)", click: () => { quitting = true; app.quit(); } },
     ]);
