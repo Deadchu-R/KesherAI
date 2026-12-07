@@ -25,6 +25,7 @@
     "docs:api": "typedoc",
     "create-plugin": "node scripts/create-plugin.mjs",
     "release:check": "node --conditions=source --import tsx scripts/release-check.ts",
+    "audit:check": "node --conditions=source --import tsx scripts/audit-check.ts",
     "plugin:check": "node --conditions=source --import tsx scripts/plugin-check.ts",
     "clean": "rm -rf packages/*/dist plugins/*/dist apps/*/dist apps/*/out packages/*/tsconfig.tsbuildinfo plugins/*/tsconfig.tsbuildinfo"
   },

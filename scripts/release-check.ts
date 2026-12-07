@@ -7,6 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { checkSecurityWiring } from "../packages/shared/src/audit-check.js";
 import { checkCommitIdentities, checkExtensionManifest, checkPersonalData, checkVersions, type ExtensionManifest, type TrackedFile } from "../packages/shared/src/release-check.js";
 
 const root = resolve(import.meta.dirname, "..");
@@ -50,6 +51,7 @@ const findings = [
   ...checkVersions(versions),
   ...checkPersonalData(await trackedFiles()),
   ...checkCommitIdentities(commitAddresses()),
+  ...checkSecurityWiring(await readFile(resolve(root, ".github/workflows/ci.yml"), "utf8")),
   ...checkExtensionManifest(await json<ExtensionManifest>(`${extDir}/manifest.json`), await readdir(resolve(root, extDir))),
 ];
 for (const f of findings) console.log(`✗ [${f.check}] ${f.message}`);

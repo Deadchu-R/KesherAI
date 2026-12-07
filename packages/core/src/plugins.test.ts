@@ -143,3 +143,13 @@ test("a plugin's ui.surfaces are validated and listed with its id; a surface tha
   assert.equal(host.list().some((p) => p.manifest.id === "escape" || p.manifest.id === "badtype"), false);
   await host.deactivateAll();
 });
+
+test("the plugin host runs alone: no providers, no plugin folders and a missing folder load nothing and do not throw", async () => {
+  const dataRoot = await mkdtemp(join(tmpdir(), "kesher-plugins-alone-"));
+  const host = new PluginHost(new ProviderRegistry(), KesherConfigSchema.parse({}), dataRoot);
+  await host.loadAll([]);
+  await host.loadAll([join(dataRoot, "does-not-exist")]);
+  assert.deepEqual(host.list(), []);
+  assert.equal(host.tools.size, 0);
+  assert.equal(host.categories.length, 0);
+});
