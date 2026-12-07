@@ -5573,6 +5573,14 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-move-why, .research-move-undo span { min-width: 0; overflow-wrap: anywhere; }
 .research-move-undo { align-items: center; gap: 8px; padding: 8px 12px; }
 .research-move-undo button { min-height: 44px; }
+/* Phone overflow variant: the move sits under a visible 44 px "More"; on wider screens the trigger is not shown. */
+.research-move-wrap { min-width: 0; max-width: 100%; }
+.research-move-more { display: none; }
+@media (max-width: 600px) {
+  .research-move-more { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .research-move-wrap:not(.open) > .research-move-row { display: none; }
+  .research-move-wrap .research-move-deep { width: 100%; }
+}
 .research-sub { font-size: .95rem; margin: .5rem 0 0; }
 .research-design-row { gap: 6px; min-width: 0; }
 .research-q-paused, .research-q-held { opacity: .7; }

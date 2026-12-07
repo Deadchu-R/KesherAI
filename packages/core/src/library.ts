@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Conversation, ConversationSummary, Project } from "@kesher/shared";
+import { stringifyInSlices } from "./json-slices.js";
 
 /** The two kinds of item the library stores. */
 export type LibraryKind = "projects" | "conversations";
@@ -28,7 +29,8 @@ const gunzipAsync = promisify(gunzip);
  * @param value - What to store.
  */
 export async function encodeJson(value: unknown): Promise<string | Buffer> {
-  const text = JSON.stringify(value);
+  // Built in slices so a multi-MB chat does not hold every request for one long JSON.stringify (json-slices.ts).
+  const text = (await stringifyInSlices(value)) ?? "null";
   return text.length > COMPRESS_ABOVE ? gzipAsync(text, { level: 6 }) : text;
 }
 

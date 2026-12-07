@@ -1,7 +1,8 @@
 /**
  * "Move to deep / regular research" on a research card (board ResearchMoveMode): the button with its moving, error and
  * disabled-with-a-reason states, and the tab-level "Moved … · Undo" line that stays 8 seconds (the card itself leaves
- * the tab once it moved, so the line lives above the list). Used in Tasks › Research / Deep Research and in the chat
+ * the tab once it moved, so the line lives above the list). On a phone the button sits under a 44 px "More" (the
+ * board's overflow variant). Used in Tasks › Research / Deep Research and in the chat
  * panel of the research reader (same ResearchTab).
  */
 import { useEffect, useState } from "react";
@@ -29,6 +30,7 @@ interface MovePrompt { id: number; kind: "research" | "plan"; status: string; ti
  */
 export function ResearchMoveButton({ p, onLoad }: { p: MovePrompt; onLoad?: () => void }) {
   const [state, setState] = useState<"idle" | "moving" | "error">("idle");
+  const [more, setMore] = useState(false);
   const he = getLocale() === "he";
   const blocked = moveDeepBlocked(p, he);
   if (p.kind !== "research" || (!canMoveDeep(p) && !blocked)) return null;
@@ -45,18 +47,26 @@ export function ResearchMoveButton({ p, onLoad }: { p: MovePrompt; onLoad?: () =
       setState("error");
     }
   };
+  // On a phone (≤600 px, CSS) the move lives under a 44 px "More" so the card's main buttons stay first; a move in
+  // progress or a failed one keeps it open so its state stays in sight.
+  const open = more || state !== "idle";
   return (
-    <div className="row wrap research-move-row">
-      <button type="button" className="research-move-deep" disabled={!!blocked || state === "moving"} aria-busy={state === "moving"} onClick={() => void move()}>
-        {state === "moving" ? <><span className="spinner" aria-hidden /> {L("מעביר…", "Moving…")}</> : <>{p.deep ? "📄" : "🔭"} {moveDeepLabel(p, he)}</>}
+    <div className={`research-move-wrap${open ? " open" : ""}`}>
+      <button type="button" className="chip-text research-move-more" aria-expanded={open} aria-controls={`research-move-${p.id}`} onClick={() => setMore((x) => !x)}>
+        {L("עוד", "More")} {open ? "▴" : "▾"}
       </button>
-      {blocked && <span className="small muted research-move-why" dir="auto">{blocked}</span>}
-      {state === "error" && (
-        <span className="small error research-move-why" role="alert" dir="auto">
-          ⚠ {L("לא הצלחתי להעביר.", "Could not move it.")}{" "}
-          <button type="button" className="chip-text" onClick={() => void move()}>{L("נסה שוב", "Retry")}</button>
-        </span>
-      )}
+      <div className="row wrap research-move-row" id={`research-move-${p.id}`}>
+        <button type="button" className="research-move-deep" disabled={!!blocked || state === "moving"} aria-busy={state === "moving"} onClick={() => void move()}>
+          {state === "moving" ? <><span className="spinner" aria-hidden /> {L("מעביר…", "Moving…")}</> : <>{p.deep ? "📄" : "🔭"} {moveDeepLabel(p, he)}</>}
+        </button>
+        {blocked && <span className="small muted research-move-why" dir="auto">{blocked}</span>}
+        {state === "error" && (
+          <span className="small error research-move-why" role="alert" dir="auto">
+            ⚠ {L("לא הצלחתי להעביר.", "Could not move it.")}{" "}
+            <button type="button" className="chip-text" onClick={() => void move()}>{L("נסה שוב", "Retry")}</button>
+          </span>
+        )}
+      </div>
     </div>
   );
 }
