@@ -157,8 +157,8 @@
  "boards": [
   {
    "id": "NextEditSheet",
-   "title": "עורך קוד: עריכה הבאה בטלפון — גיליון תחתון עם 'עריכה מוצעת בקובץ (שורה) +2/-1', תצוגה מקדימה, החל/דחה, החלקה למטה סוגרת",
-   "titleEn": "Code editor: next edit on the phone — bottom sheet 'Suggested edit in FILE (line) +2/-1', preview, Apply/Dismiss, swipe down closes",
+   "title": "עורך קוד: עריכה הבאה בטלפון — גיליון תחתון עם 'עריכה מוצעת בקובץ (שורה) +2/-1', תצוגה מקדימה, החל/דחה/למה, החלקה למטה סוגרת",
+   "titleEn": "Code editor: next edit on the phone — bottom sheet 'Suggested edit in FILE (line) +2/-1', preview, Apply/Dismiss/Why, swipe down closes",
    "route": "#/c/c9",
    "viewports": [
     "desktop",
@@ -183,6 +183,12 @@
     },
     {
      "wait": ".next-edit-sheet"
+    },
+    {
+     "click": ".next-edit-actions button:nth-child(3)"
+    },
+    {
+     "wait": ".next-edit-why"
     }
    ]
   }
