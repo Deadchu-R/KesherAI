@@ -8,6 +8,7 @@ test("each tool's result opens only its own surface", () => {
   const at = { surface: { kind: "autonomy", data: { at: 7 } } };
   assert.deepEqual(statusFromResult("autonomy", "autonomy_status", true, at), { kind: "autonomy", id: "autonomy-7", title: "Code autonomy", data: '{"at":7}' });
   assert.equal(statusFromResult("autonomy", "autonomy_status", false, at), undefined);
+  assert.deepEqual(statusFromResult("own-network", "own_network_status", true, { surface: { kind: "own-network", data: { at: 7 } } }), { kind: "own-network", id: "own-network-7", title: "My Tailscale network", data: '{"at":7}' });
   assert.equal(statusFromResult("app-updates", "autonomy_status", true, at), undefined);
   assert.equal(statusFromResult("autonomy", "app_update_status", true, at), undefined);
   assert.equal(statusFromResult("autonomy", "autonomy_status", true, { surface: { kind: "autonomy", data: { at: "x" } } }), undefined);

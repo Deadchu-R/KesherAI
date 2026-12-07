@@ -516,6 +516,16 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./pages/LogsSurface").then((m) => ({ default: m.LogsPanel })),
     tools: ["logs_status"],
   }),
+  // Settings › Privacy's "My Tailscale network" (own_network_status): which *.ts.net machines are the user's own; the
+  // panel saves the name, the phone too (settings/OwnNetwork.tsx).
+  viewSurface({
+    id: "own-network",
+    title: { he: "רשת ה-Tailscale שלי", en: "My Tailscale network" },
+    kinds: ["own-network"],
+    card: () => import("./settings/OwnNetwork").then((m) => ({ default: m.OwnNetworkCard })),
+    panel: () => import("./settings/OwnNetwork").then((m) => ({ default: m.OwnNetworkPanel })),
+    tools: ["own_network_status"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

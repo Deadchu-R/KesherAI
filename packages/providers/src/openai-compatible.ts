@@ -1,5 +1,5 @@
 import { textToolCalls } from "./text-tool-calls.js";
-import { makeModelId, thinkingFields, type ThinkingLevel, type AgentMessage, type ChatStreamEvent, type ModelInfo, type ModelLocation, type ToolCall } from "@kesher/shared";
+import { inTailnet, makeModelId, parseTailnet, thinkingFields, type ThinkingLevel, type AgentMessage, type ChatStreamEvent, type ModelInfo, type ModelLocation, type ToolCall } from "@kesher/shared";
 import type {
   Provider,
   ProviderChatRequest,
@@ -589,21 +589,41 @@ export function conversationKey(messages: ReadonlyArray<{ role?: unknown; conten
   return `kesher-${h1.toString(16).padStart(8, "0")}${h2.toString(16).padStart(8, "0")}`;
 }
 
+/** The user's own tailnet (`tail1234.ts.net`), set from Settings › Privacy; empty: none, no `*.ts.net` name is own. */
+let ownTailnet = "";
+
+/**
+ * Sets the user's own Tailscale network name, which {@link isOwnNetworkUrl} trusts by default (the server calls this
+ * when the config loads and when the setting changes).
+ *
+ * @param name - The tailnet name in any form {@link parseTailnet} reads; empty or invalid clears it.
+ */
+export function setOwnTailnet(name: string | undefined): void {
+  ownTailnet = parseTailnet(name ?? "") ?? "";
+}
+
+/** The tailnet name set by {@link setOwnTailnet} (normalised, or empty). */
+export function getOwnTailnet(): string {
+  return ownTailnet;
+}
+
 /**
  * Whether a provider address is on this computer or the user's own network (localhost, private IPv4 ranges, Tailscale's
- * 100.64/10, .local / .lan / .ts.net names, IPv6 loopback and private), as opposed to a service on the internet.
+ * 100.64/10, .local / .lan names, a machine in the user's own tailnet, IPv6 loopback and private), as opposed to a
+ * service on the internet. Any other `*.ts.net` name is someone else's tailnet (or a public Funnel), so it is the cloud.
  *
  * @param url - The provider's base URL.
+ * @param tailnet - The user's tailnet (normalised, see `parseTailnet`); defaults to the one set by {@link setOwnTailnet}.
  * @returns True for the user's own machines; false for the internet or a bad URL.
  */
-export function isOwnNetworkUrl(url: string): boolean {
+export function isOwnNetworkUrl(url: string, tailnet: string = ownTailnet): boolean {
   let host: string;
   try {
     host = new URL(url).hostname.replace(/^\[|\]$/g, "").toLowerCase();
   } catch {
     return false;
   }
-  if (host === "localhost" || host === "::1" || /\.(local|lan|home|internal|ts\.net)$/.test(host) || (!host.includes(".") && !host.includes(":"))) return true;
+  if (host === "localhost" || host === "::1" || /\.(local|lan|home|internal)$/.test(host) || inTailnet(host, tailnet) || (!host.includes(".") && !host.includes(":"))) return true;
   const m = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(host);
   if (m) {
     const a = Number(m[1]);

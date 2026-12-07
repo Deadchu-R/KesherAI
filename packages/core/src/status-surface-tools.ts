@@ -19,6 +19,8 @@ export interface StatusSurfaceDeps {
   autonomy: () => Promise<AutonomyView> | undefined;
   /** The task inbox settings (config.taskInbox). */
   inbox: () => Partial<InboxSettings>;
+  /** The user's own tailnet name (config.privacy.ownTailnet; empty or undefined: none). */
+  ownTailnet?: () => string | undefined;
   /** The clock (ms). */
   now?: () => number;
 }
@@ -95,7 +97,7 @@ export function dispatcherText(s: Partial<InboxSettings>): string {
  * The tools.
  *
  * @param d - Where the state comes from.
- * @returns `app_update_status`, `autonomy_status`, `stale_move_status` and `dispatcher_status` and `logs_status` (all read only).
+ * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `dispatcher_status`, `logs_status` and `own_network_status` (all read only).
  */
 export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
   const now = () => (d.now ?? Date.now)();
@@ -139,6 +141,15 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
       async run() {
         const at = now();
         return { output: "The logs card is open: ignored-but-surging patterns first, then the top patterns of the log.", surface: { kind: "logs", data: { at } } };
+      },
+    },
+    {
+      risk: "read",
+      spec: { name: "own_network_status", description: "Shows the user's own Tailscale network (tailnet) name: only *.ts.net machines in it count as their own network (a model there is a server, not the cloud). The card changes the name.", inputSchema: { type: "object", properties: {} } },
+      async run() {
+        const at = now();
+        const t = d.ownTailnet?.() ?? "";
+        return { output: t ? `My Tailscale network: ${t}. Machines in it count as the user's own network; other *.ts.net addresses are the cloud.` : "No Tailscale network set: every *.ts.net address counts as the cloud.", surface: { kind: "own-network", data: { at } } };
       },
     },
   ];

@@ -1,8 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { homedir, userInfo } from "node:os";
-import { privacyModeOf } from "@kesher/shared";
+import { parseTailnet, privacyModeOf } from "@kesher/shared";
+import { setOwnTailnet } from "@kesher/providers";
 import type { KesherServices } from "../services.js";
 import { checkText, setPrivacyGuard } from "../privacy-guard.js";
+import { isTsNetUrl } from "../config.js";
 
 /** This computer's user name (empty when the system cannot say). */
 function osUser(): string | undefined {
@@ -46,9 +48,32 @@ export function privacyRoutes(app: FastifyInstance, s: KesherServices): void {
   app.put<{ Body: { mode?: unknown; neverSend?: unknown } }>("/api/privacy", async (req) => {
     const b = req.body ?? {};
     const was = s.config.privacy ?? { mode: "ask", neverSend: [] };
-    s.config.privacy = { mode: b.mode === undefined ? privacyModeOf(was.mode) : privacyModeOf(b.mode), neverSend: b.neverSend === undefined ? was.neverSend : cleanNeverSend(b.neverSend) };
+    s.config.privacy = { ...was, mode: b.mode === undefined ? privacyModeOf(was.mode) : privacyModeOf(b.mode), neverSend: b.neverSend === undefined ? was.neverSend : cleanNeverSend(b.neverSend) };
     await s.saveConfig();
     return s.config.privacy;
+  });
+
+  // Settings › Privacy "My Tailscale network" (also the phone and the `own_network` chat surface): which `*.ts.net`
+  // machines are the user's own. Only a valid tailnet name (or empty, to clear) is saved.
+  app.get("/api/own-network", async () => ({ tailnet: s.config.privacy?.ownTailnet ?? "" }));
+  app.put<{ Body: { tailnet?: unknown } }>("/api/own-network", async (req, reply) => {
+    const tailnet = typeof req.body?.tailnet === "string" ? parseTailnet(req.body.tailnet) : null;
+    if (tailnet === null) return reply.code(400).send({ error: "Not a tailnet name: type it like tail1234 or tail1234.ts.net." });
+    const was = s.config.privacy ?? { mode: "ask", neverSend: [] };
+    s.config.privacy = { ...was, ownTailnet: tailnet || undefined };
+    setOwnTailnet(tailnet);
+    await s.saveConfig();
+    // Connections with no saved location on a `*.ts.net` address are made again, so "server" / "cloud" follows at once.
+    for (const { config } of s.registry.list()) {
+      if (config.type === "openai-compatible" && config.location === undefined && config.baseUrl && isTsNetUrl(config.baseUrl)) {
+        try {
+          s.registry.add(config);
+        } catch {
+          // Leave it as it was; the next start reads the setting.
+        }
+      }
+    }
+    return { tailnet };
   });
 
   // The chat asks before sending to a model that may train: what the message holds, and its hidden form.

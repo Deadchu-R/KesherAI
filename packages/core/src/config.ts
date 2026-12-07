@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile, chmod } from "node:fs/promises"
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { isOwnNetworkUrl } from "@kesher/providers";
+import { isOwnNetworkUrl, setOwnTailnet } from "@kesher/providers";
 import { branding } from "@kesher/shared";
 import { migrateGameMode } from "./heavy-app.js";
 import { migrateCpuSafety } from "./cpu-safety.js";
@@ -849,7 +849,12 @@ export const KesherConfigSchema = z.object({
    * Settings › Privacy: what happens when a request to a service that may train on it (shared training-risk.ts) holds
    * sensitive info (leak-guard.ts): ask (default), hide it, or never send it there; plus the user's "never send" list.
    */
-  privacy: z.object({ mode: z.enum(["ask", "auto-hide", "block-training-providers"]).default("ask"), neverSend: z.array(z.string().max(200)).max(200).default([]) }).default({ mode: "ask", neverSend: [] }),
+  privacy: z.object({
+    mode: z.enum(["ask", "auto-hide", "block-training-providers"]).default("ask"),
+    neverSend: z.array(z.string().max(200)).max(200).default([]),
+    /** The user's own Tailscale network (`tail1234.ts.net`, see shared own-tailnet.ts): only its `*.ts.net` machines count as their own network. */
+    ownTailnet: z.string().max(80).optional(),
+  }).default({ mode: "ask", neverSend: [] }),
   /** Settings > Web: the user's own free keys for Tavily and Brave Search (used first when set); never sent to a page. */
   /**
    * Travel (Settings › Travel): the user's own free keys for flight and hotel search (Amadeus Self-Service on its test or
@@ -1139,6 +1144,19 @@ export function withSecrets(c: Record<string, unknown>, way: "seal" | "unseal", 
 }
 
 /**
+ * Whether an address is a Tailscale MagicDNS name (`*.ts.net`).
+ *
+ * @param url - A provider's base URL.
+ */
+export function isTsNetUrl(url: string): boolean {
+  try {
+    return /\.ts\.net$/.test(new URL(url).hostname.toLowerCase().replace(/\.$/, ""));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Loads the config, creating folders, the file and the remote token on
  * first run.
  *
@@ -1160,9 +1178,12 @@ export async function loadConfig(paths: DataPaths): Promise<KesherConfig> {
   }
   // A provider on the internet is the cloud, whatever an older version saved: Auto's "local only" and privacy rules
   // read the location, and a saved "server" let Gemini in (28.11: Auto still routed web questions to Gemini).
+  // A `*.ts.net` address is own only inside the tailnet the user named; with none named, a saved "server" is kept.
+  setOwnTailnet(config.privacy.ownTailnet);
   let relabeled = false;
   for (const p of config.providers as Array<{ baseUrl?: string; location?: string }>) {
-    if ((p.location === "server" || p.location === undefined) && p.baseUrl && /^https?:/i.test(p.baseUrl) && !isOwnNetworkUrl(p.baseUrl)) {
+    const keepSaved = p.location === "server" && !config.privacy.ownTailnet && !!p.baseUrl && isTsNetUrl(p.baseUrl);
+    if ((p.location === "server" || p.location === undefined) && p.baseUrl && /^https?:/i.test(p.baseUrl) && !isOwnNetworkUrl(p.baseUrl) && !keepSaved) {
       p.location = "cloud";
       relabeled = true;
     }

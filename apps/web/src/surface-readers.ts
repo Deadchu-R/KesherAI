@@ -110,6 +110,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "stale-move": { fromResult: (tool, ok, _output, extra) => statusFromResult("stale-move", tool, ok, extra) },
   dispatcher: { fromResult: (tool, ok, _output, extra) => statusFromResult("dispatcher", tool, ok, extra) },
   logs: { fromResult: (tool, ok, _output, extra) => statusFromResult("logs", tool, ok, extra) },
+  "own-network": { fromResult: (tool, ok, _output, extra) => statusFromResult("own-network", tool, ok, extra) },
   "design-publish": { fromResult: (tool, ok, _output, extra) => designPublishFromResult(tool, ok, extra) },
   "gemini-batch": { fromResult: (tool, ok, _output, extra) => geminiBatchFromResult(tool, ok, extra) },
 };
