@@ -40,3 +40,14 @@ test("update waits: long names are cut, long lists are counted", () => {
   assert.equal(updateWaitText(w.items[8]!, false).what, "Chat working (2 more)");
   for (const i of w.items) for (const he of [true, false]) assert.ok(updateWaitText(i, he).why.length > 0);
 });
+
+test("update waits: a local run (picture, video, music, 3D) holds and may be forced, in both languages", () => {
+  const w = updateWaitsOf({ ...none, localRuns: [{ kind: "music", since: 3 }, { kind: "video" }] }, 10);
+  assert.deepEqual(w.items.map((i) => [i.kind, i.name, i.holds, i.forceable]), [["local-run", "music", true, true], ["local-run", "video", true, true]]);
+  assert.equal(w.holding, 2);
+  assert.equal(w.canForce, true);
+  assert.match(updateWaitText(w.items[0]!, false).what, /making music/);
+  assert.match(updateWaitText(w.items[1]!, true).what, /סרטון/);
+  // Older servers send no localRuns: nothing changes.
+  assert.equal(updateWaitsOf(none, 10).holding, 0);
+});

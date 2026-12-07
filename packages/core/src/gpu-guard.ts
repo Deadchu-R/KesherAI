@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { cpus, freemem, setPriority, constants, totalmem } from "node:os";
 import { readdir, readFile } from "node:fs/promises";
 import { heavyGate } from "./heavy-gate.js";
+import { localRuns } from "./local-runs.js";
 import { ttlCached } from "./ttl-cache.js";
 import { cpuTempLimits, type CpuTempLimits } from "./cpu-temp-limits.js";
 import { GameBlockedError } from "./game-signal.js";
@@ -787,7 +788,8 @@ export class GpuGuard {
    */
   heavy<T>(method: string, providerId: string, job: () => Promise<T>, signal?: AbortSignal): Promise<T> {
     const video = method === "generateVideo";
-    return heavyGate.run({ en: `${video ? "making a video" : "making a picture"} (${providerId})`, he: `${video ? "יצירת סרטון" : "יצירת תמונה"} (${providerId})` }, job, signal);
+    // Marked as a local run while it runs (local-runs.ts), not while it waits its turn: the update waits for it.
+    return heavyGate.run({ en: `${video ? "making a video" : "making a picture"} (${providerId})`, he: `${video ? "יצירת סרטון" : "יצירת תמונה"} (${providerId})` }, () => localRuns.track(video ? "video" : "image", providerId, job), signal);
   }
 
   /** @returns What Settings shows. */

@@ -34,7 +34,7 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
     const summary = fields !== "f";
     const all = await store.list();
     const page = pageOf(all, req.query.offset, req.query.limit);
-    const items = fields === "c" ? page.items.map((p) => canvasIndexItem(p, store.queueAhead(p.id))) : summary ? page.items.map(summaryProposal) : page.items;
+    const items = fields === "c" ? page.items.map((p) => canvasIndexItem(p, store.queueAhead(p.id), store.heldByGame(p.id))) : summary ? page.items.map(summaryProposal) : page.items;
     const tail = page.paged ? { total: page.total, offset: Math.max(0, Math.floor(Number(req.query.offset)) || 0) } : {};
     if (!summary && !page.paged) return { items, candidates: store.candidatesDir };
     const rev = listRev(JSON.stringify(items));

@@ -21,8 +21,9 @@ import { isModelGone } from "../model-gone.js";
 import { geminiResearchOrder, tryGeminiModels } from "../gemini-research.js";
 import { researchSearch } from "../research-search.js";
 import type { FreeCloudPool } from "../free-cloud.js";
+import type { GameSignal } from "../game-signal.js";
 import type { GpuGuard } from "../gpu-guard.js";
-import { busyPrograms, gameFoldersForBusy, inboxBusy, ProgramsCache, PROGRAMS_FRESH_MS, PROGRAMS_VIEW_MS } from "../inbox-busy.js";
+import { busyPrograms, inboxBusy, ProgramsCache, PROGRAMS_FRESH_MS, PROGRAMS_VIEW_MS } from "../inbox-busy.js";
 import { TaskInbox, isQuotaError, type RunCmd, type TaskInboxDeps } from "../inbox-runner.js";
 import { writeGuardFor } from "../inbox-policy.js";
 import type { Notifier } from "../notify.js";
@@ -30,7 +31,6 @@ import { inboxAskButtons } from "../notify.js";
 import { inboxRunAnswer } from "../ask-note.js";
 import { commandPlan, findGit, gitPlan, startErrorText } from "../inbox-spawn.js";
 import { inboxGit } from "../bg-git.js";
-import { findGamesAndStoreApps } from "../pc-games.js";
 import { batchReader } from "../git-blobs.js";
 import { githubTokenEnv } from "../git-credential.js";
 import type { TaskBoard } from "../task-board.js";
@@ -307,34 +307,31 @@ export function claudeCode(p: { root: string }): NonNullable<TaskInboxDeps["clau
  *   tasks run on its "gemini" provider), and the chats (OpenCode Go code tasks run in code chats).
  * @returns The inbox (fetching starts when it is on).
  */
-export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; gameApps?: () => string[]; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown> }): TaskInbox {
+export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; games?: () => Pick<GameSignal, "playing" | "installedGames"> | undefined; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown> }): TaskInbox {
   // The inbox's own fetches and pushes use the GitHub device sign-in's token when there is one (through the
   // environment only, never the remote URL); task programs ("run") never get it.
   const git = runner("git", false, (args) => {
     const token = NETWORK_GIT.has(args[0] ?? "") ? p.githubToken?.() : undefined;
     return token ? githubTokenEnv(token) : {};
   });
-  let games: { at: number; list: Array<{ name: string; folder: string }> } = { at: 0, list: [] };
   const programs = new ProgramsCache();
   let gpuHighSince: number | undefined;
   const busy = async (opts?: { view?: boolean }): Promise<InboxBusy> => {
     const now = Date.now();
     const s = p.config.taskInbox;
-    if (s.notWhileGame && now - games.at > 10 * 60_000) games = { at: now, list: gameFoldersForBusy(await findGamesAndStoreApps().catch(() => [])) };
-    const list = s.notWhileGame || s.notWhileEditor ? await programs.get(opts?.view ? PROGRAMS_VIEW_MS : PROGRAMS_FRESH_MS) : [];
-    const found = busyPrograms(list, games.list);
+    // Editors from the program list; games only from the shared game signal (game-signal.ts), so the inbox, the CPU
+    // pool and the light profile never disagree about whether someone plays.
+    const list = s.notWhileEditor ? await programs.get(opts?.view ? PROGRAMS_VIEW_MS : PROGRAMS_FRESH_MS) : [];
+    const found = { games: s.notWhileGame ? await (p.games?.()?.playing() ?? Promise.resolve([])).catch(() => []) : [], editors: busyPrograms(list, []).editors };
     const cards = p.guard.status().cards;
     const gpu = cards.length ? Math.max(...cards.map((c) => c.util)) : undefined;
     if (gpu !== undefined && s.gpuBusyPercent > 0 && gpu >= s.gpuBusyPercent) gpuHighSince ??= now;
     else gpuHighSince = undefined;
-    // A game the folders missed but the shared signal saw (full screen, the graphics card): counts as a game too.
-    const seen = s.notWhileGame ? (p.gameApps?.() ?? []).filter((a) => !found.games.includes(a)) : [];
-    if (seen.length) found.games.push(...seen);
     const base = inboxBusy({ ...found, ...(gpu !== undefined ? { gpu } : {}), ...(gpuHighSince !== undefined ? { gpuHighSince } : {}), now }, s);
     // The light profile's "pause the inbox's local runs" (heavy-app.ts; Settings › Computer).
     const light = p.lightPaused?.() ?? [];
     if (light.length) base.reasons.push(`light profile: ${light.slice(0, 2).join(", ")}`);
-    return { ...base, free: base.reasons.length === 0, games: games.list.length };
+    return { ...base, free: base.reasons.length === 0, games: p.games?.()?.installedGames() ?? 0 };
   };
   // Research's search (research-search.ts): the web backends, then Google Search grounding on the free Gemini key when
   // every backend failed. One instance, so grounding's daily cap and its rest after a limit hold across tasks.

@@ -43,6 +43,8 @@ export interface CanvasIndexItem {
   v: string;
   /** While "waiting": how many designs render before it (0: it is being rendered now). */
   ahead?: number;
+  /** First in the queue and held there while a game runs (the canvas says "Paused for a game"). */
+  game?: boolean;
 }
 
 /**
@@ -51,11 +53,13 @@ export interface CanvasIndexItem {
  *
  * @param p - The whole proposal.
  * @param ahead - While it waits in the render queue: how many render before it (the store's `queueAhead`).
+ * @param game - The render queue waits for a game to close on this design (the store's `heldByGame`).
  * @returns The index entry.
  */
-export function canvasIndexItem(p: DesignProposal, ahead?: number): CanvasIndexItem {
+export function canvasIndexItem(p: DesignProposal, ahead?: number, game = false): CanvasIndexItem {
   const out: CanvasIndexItem = { id: p.id, title: p.title, screen: p.screen, state: p.state, receivedAt: p.receivedAt, render: p.render, v: p.renderedAt ?? p.receivedAt };
   if (p.render === "waiting" && ahead !== undefined) out.ahead = ahead;
+  if (p.render === "waiting" && game) out.game = true;
   if (p.updateOf) out.updateOf = p.updateOf;
   if (p.supersededBy) out.supersededBy = p.supersededBy;
   return out;

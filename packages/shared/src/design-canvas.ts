@@ -25,25 +25,28 @@ export interface CanvasProposal {
   v?: string;
   /** While `render` is "waiting": how many designs render before it (0: now). Absent: not in the queue yet. */
   ahead?: number;
+  /** While it is first in the queue: the render queue waits for a game to close (game-signal.ts `waitForNoGame`). */
+  game?: boolean;
 }
 
 /**
- * What an artboard without pictures says: "now" (being rendered), "queue" (waiting; `ahead` before it, when known), "no-browser"
- * (this PC has no browser to take them) or "failed". Every state but "now" and "queue" offers "Render again".
+ * What an artboard without pictures says: "now" (being rendered), "game" (first in the queue, paused while a game runs),
+ * "queue" (waiting; `ahead` before it, when known), "no-browser" (this PC has no browser to take them) or "failed".
+ * Every state but "now", "game" and "queue" offers "Render again".
  */
-export type RenderPlaceholder = { kind: "now" } | { kind: "queue"; ahead?: number } | { kind: "no-browser" } | { kind: "failed" };
+export type RenderPlaceholder = { kind: "now" } | { kind: "game" } | { kind: "queue"; ahead?: number } | { kind: "no-browser" } | { kind: "failed" };
 
 /**
  * The placeholder of a design whose pictures are not there (the canvas, the phone and the chat card).
  *
- * @param p - The design (its `render` and `ahead`).
+ * @param p - The design (its `render`, `ahead` and `game`).
  * @returns What to show, or undefined when the pictures are there.
  */
-export function renderPlaceholder(p: Pick<CanvasProposal, "render" | "ahead">): RenderPlaceholder | undefined {
+export function renderPlaceholder(p: Pick<CanvasProposal, "render" | "ahead" | "game">): RenderPlaceholder | undefined {
   if (p.render === "done") return undefined;
   if (p.render === "no-browser") return { kind: "no-browser" };
   if (p.render === "failed") return { kind: "failed" };
-  if (p.ahead === 0) return { kind: "now" };
+  if (p.ahead === 0) return p.game ? { kind: "game" } : { kind: "now" };
   // Not in the queue yet (just after a start, before the catch-up run): waiting, count unknown.
   return p.ahead === undefined ? { kind: "queue" } : { kind: "queue", ahead: p.ahead };
 }
@@ -74,6 +77,7 @@ export function safeCanvasProposals(raw: unknown): CanvasProposal[] {
     const v = s(r.v) || s(r.renderedAt);
     if (v) p.v = v.slice(0, 64);
     if (typeof r.ahead === "number" && Number.isFinite(r.ahead) && r.ahead >= 0) p.ahead = Math.floor(r.ahead);
+    if (r.game === true) p.game = true;
     out.push(p);
   }
   return out;

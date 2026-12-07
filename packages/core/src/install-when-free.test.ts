@@ -69,6 +69,7 @@ test("idle gate: game mode and a compiling editor hold the install back", () => 
   assert.equal(isFree({ ...idle, gameMode: true }), false);
   assert.equal(isFree({ ...idle, engineBusy: 1 }), false);
   assert.deepEqual(busyReasons({ ...idle, gameMode: true, engineBusy: 2, agentTask: "x" }), ["agent", "game", "engine"]);
+  assert.deepEqual(busyReasons({ ...idle, localRuns: 1 }), ["local-run"]);
 });
 
 test("waitStep: waits, gives up for the day after 6 h, then tries again the next day", () => {

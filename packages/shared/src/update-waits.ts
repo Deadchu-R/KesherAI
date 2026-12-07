@@ -9,7 +9,7 @@
  */
 
 /** What kind of work an item is. */
-export type UpdateWaitKind = "chat" | "waiting-chat" | "self-work" | "download" | "update" | "study" | "agent" | "game" | "engine" | "build";
+export type UpdateWaitKind = "chat" | "waiting-chat" | "self-work" | "download" | "update" | "study" | "agent" | "game" | "engine" | "build" | "local-run";
 
 /** One thing in progress that the update waits for (or that keeps going through it). */
 export interface UpdateWaitItem {
@@ -58,6 +58,8 @@ export interface UpdateWaitFacts {
   engineBusy: number;
   /** Background build jobs (they keep running through the update). */
   builds: Array<{ key: string; since?: number }>;
+  /** Local runs making a picture, video, music or 3D model on this PC (core local-runs.ts); absent on older servers. */
+  localRuns?: Array<{ kind: "image" | "video" | "music" | "3d"; since?: number }>;
 }
 
 /** The longest name kept (a chat title can be long; the screens wrap, the phone notification must stay short). */
@@ -89,6 +91,8 @@ export function updateWaitsOf(f: UpdateWaitFacts, now: number): UpdateWaits {
   if (f.study > 0) items.push({ kind: "study", count: f.study, holds: true, forceable: true });
   if (f.engineBusy > 0) items.push({ kind: "engine", count: f.engineBusy, holds: true, forceable: true });
   if (f.gameMode) items.push({ kind: "game", holds: true, forceable: true });
+  // A local run (picture, video, music, 3D): one item per run; cut off, it can be made again after the restart.
+  for (const r of (f.localRuns ?? []).slice(0, PER_KIND)) items.push({ kind: "local-run", name: r.kind, ...(r.since !== undefined ? { since: r.since } : {}), holds: true, forceable: true });
   // An install already running: a second one must never start over it.
   if (f.updating) items.push({ kind: "update", holds: true, forceable: false });
   for (const b of f.builds.slice(0, PER_KIND)) items.push({ kind: "build", name: short(b.key.split(":")[0] ?? b.key), ...(b.since !== undefined ? { since: b.since } : {}), holds: false, forceable: true });
@@ -139,6 +143,13 @@ export function updateWaitText(i: UpdateWaitItem, he: boolean): { what: string; 
       return he
         ? { what: "משחק פעיל (מצב משחק)", why: "ההתקנה מאטה את המחשב באמצע משחק; העדכון מחכה שהמשחק ייסגר." }
         : { what: "A game is running (game mode)", why: "Installing slows the computer mid-game; the update waits for the game to close." };
+    case "local-run": {
+      const what: Record<string, [string, string]> = { image: ["תמונה", "a picture"], video: ["סרטון", "a video"], music: ["מוזיקה", "music"], "3d": ["מודל תלת-ממד", "a 3D model"] };
+      const [heWhat, enWhat] = what[i.name ?? ""] ?? ["תמונה, סרטון או מוזיקה", "a picture, video or music"];
+      return he
+        ? { what: `יצירה מקומית: ${heWhat}`, why: "מודל במחשב יוצר אותה עכשיו; העדכון יעצור אותה באמצע, ואחריו צריך ליצור אותה שוב." }
+        : { what: `Local run: making ${enWhat}`, why: "A model on this PC is making it now; the update would stop it midway, and it would have to be made again." };
+    }
     case "update":
       return he
         ? { what: "עדכון כבר מותקן", why: "התקנה אחת כבר רצה; אי אפשר להתחיל עוד אחת מעליה." }

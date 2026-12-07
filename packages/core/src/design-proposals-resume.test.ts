@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { parseDesignSubmission, type DesignSubmission } from "@kesher/shared";
 import { DesignProposals, designShooter } from "./design-proposals.js";
 import { GameSignal, waitForNoGame } from "./game-signal.js";
+import { canvasIndexItem } from "./design-proposals-light.js";
 
 /** A 1×1 PNG header is enough: the store reads only the size. */
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4d90000000049454e44ae426082", "hex");
@@ -106,10 +107,15 @@ test("a game pauses the render queue; it goes on once the game is off", async ()
     await store.add(sub("G"));
     await new Promise((r) => setTimeout(r, 30));
     assert.equal(shots, 0);
-    assert.equal((await store.list())[0]!.render, "waiting");
+    const held = (await store.list())[0]!;
+    assert.equal(held.render, "waiting");
+    // The canvas says "Paused for a game" on it, not "Rendering now…".
+    assert.equal(store.heldByGame(held.id), true);
+    assert.equal(canvasIndexItem(held, store.queueAhead(held.id), store.heldByGame(held.id)).game, true);
     game.set(false, [], false);
     await store.idle();
     assert.equal(shots, 2);
+    assert.equal(store.heldByGame(held.id), false);
     assert.equal((await store.list())[0]!.render, "done");
   } finally {
     await rm(dir, { recursive: true, force: true });

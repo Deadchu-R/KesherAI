@@ -14,7 +14,10 @@ export interface GameWatchDeps {
   now?: () => number;
 }
 
-/** Answers "is a game running", cached so callers can ask often. */
+/**
+ * Answers "is a game running", cached so callers can ask often. One per server, held by the shared game signal
+ * (game-signal.ts); everything else asks the signal.
+ */
 export class GameWatch {
   private games = { at: 0, list: [] as Array<{ name: string; folder: string }> };
   private programs = { at: 0, list: [] as Awaited<ReturnType<typeof runningPrograms>> };
@@ -31,6 +34,11 @@ export class GameWatch {
   running(): Promise<string[]> {
     this.looking ??= this.look().finally(() => (this.looking = undefined));
     return this.looking;
+  }
+
+  /** @returns How many installed games the last look knew. */
+  installedCount(): number {
+    return this.games.list.length;
   }
 
   /** The names of the programs in the last look (no new scan; for the light profile's per-program list). */

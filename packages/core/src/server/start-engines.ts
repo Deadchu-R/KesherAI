@@ -13,7 +13,7 @@ import type { FaultLog } from "../fault-log.js";
 import type { GpuGuard } from "../gpu-guard.js";
 import type { LlamaEngine } from "../llamacpp.js";
 import type { CpuRole } from "../cpu-pool.js";
-import { GameWatch } from "../game-watch.js";
+import type { GameWatch } from "../game-watch.js";
 import { GpuReader } from "../gpu-watch.js";
 import { LightProfile, readFullscreen } from "../heavy-app.js";
 import { GameSignal } from "../game-signal.js";
@@ -29,18 +29,19 @@ import { PriorityHold } from "../priority-hold.js";
  * Starts the guard and the start-up load.
  *
  * @param p - The server (the guard stops with it), the services, the guard, the chat engine, ComfyUI, the settings,
- *   the fault log, the models, and whether this start follows Terminate (then nothing is loaded until asked).
+ *   the fault log, the models, whether this start follows Terminate (then nothing is loaded until asked), and the one
+ *   game watch the shared game signal holds (`services.gameSignal`, made with it in server.ts).
  */
-export function startEngines(p: { app: FastifyInstance; services: KesherServices; guard: GpuGuard; engine: LlamaEngine; comfy: ComfyManager; config: KesherConfig; faults: FaultLog; registry: ProviderRegistry; afterTerminate: boolean }): void {
-  const games = new GameWatch();
-  const { app, services, guard, engine, comfy, config, faults, registry, afterTerminate } = p;
+export function startEngines(p: { app: FastifyInstance; services: KesherServices; guard: GpuGuard; engine: LlamaEngine; comfy: ComfyManager; config: KesherConfig; faults: FaultLog; registry: ProviderRegistry; afterTerminate: boolean; games: GameWatch }): void {
+  const { app, services, guard, engine, comfy, config, faults, registry, afterTerminate, games } = p;
   // The automatic light profile: a heavy app (a game, a full-screen program) frees the card like a game in Play does.
   // One look every 10 s; the process list is the game watch's own (cached 30 s), the full-screen read is one PowerShell.
   // The graphics rule's reader: nvidia-smi (pmon), at most every 10 s, only while the light profile is on.
   const priority = new PriorityHold(() => guard.ownPids());
   const gpuReader = new GpuReader({ names: () => games.programPids(), ownPids: () => guard.ownPids() });
-  // "A game is running" (game-signal.ts): the light profile writes it, the guard, the watchdog and the inbox read it.
-  const signal = (services.gameSignal = new GameSignal());
+  // "A game is running" (game-signal.ts): the light profile writes it, the guard, the watchdog, the CPU pool and the
+  // inbox read it. Made in server.ts with the same game watch; one here only when it was not.
+  const signal = (services.gameSignal ??= new GameSignal(Date.now, games));
   // While a game runs every local provider is refused except the small chat model on the processor (chat on CPU).
   guard.gameExempt = (id) => id === CPU_PROVIDER;
   const light = (services.lightProfile = new LightProfile({
@@ -99,7 +100,7 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
       // taking the card (Roee, 27.11: the 27B model loaded itself as Slay the Spire 2 started). A chat the user opens
       // still loads it.
       if (!titles.length && config.guard.freeForPlay !== false) {
-        const playing = [...(await games.running()), ...light.status().apps.filter(() => light.active())];
+        const playing = await signal.playing();
         if (playing.length) {
           app.log.info(`chat model: not loaded for a background request while a game runs (${playing.slice(0, 2).join(", ")})`);
           throw new Error(`A game is running (${playing[0]}): the chat model loads after it closes.`);

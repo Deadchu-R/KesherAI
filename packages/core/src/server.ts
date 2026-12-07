@@ -148,7 +148,7 @@ import { loadImportedSource } from "./disk-import-rules.js";
 import { diskGrowth } from "./disk-snapshots.js";
 import { diskEnv } from "./disk-rules.js";
 import { DesignProposals, designShooter } from "./design-proposals.js";
-import { waitForNoGame } from "./game-signal.js";
+import { GameSignal, waitForNoGame } from "./game-signal.js";
 import { boardsReader, buildDesignQueue, chatDesignSubmission } from "./design-queue.js";
 import { findDesignRepo } from "./design-render.js";
 import { engineAsk, type AskJson } from "./tool-router.js";
@@ -866,6 +866,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const modelFileNamed = async (name: string) => (await modelsOnComputer(services).catch(() => [])).find((m) => m.path.replace(/\\/g, "/").endsWith(`/${name}`))?.path;
   // The chat role (hub task chat): the chosen file, else the router's small model (one 2B serves both roles).
   const chatRoleFile = async () => (config.cpuPool.chatModel ? await modelFileNamed(config.cpuPool.chatModel) : undefined) ?? (await routerFile());
+  // "A game is running" (game-signal.ts) with the one game watch: made before its readers (the CPU pool, the task
+  // inbox), written by the light profile once the engines start.
+  const gameWatch = new GameWatch();
+  services.gameSignal = new GameSignal(Date.now, gameWatch);
   // The small models on the processor share one pool (cpu-pool.ts): the watchdog, the translator and embeddings.
   let gateRestore: Promise<unknown> = Promise.resolve();
   if (!worker) {
@@ -875,11 +879,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       binary: () => engine.status().binaryPath,
       // The chat role (hub task chat): the chosen file, else the router's small model (one 2B serves both roles).
       files: { gate: async () => (config.gate.model ? await modelFileNamed(config.gate.model) : undefined) ?? (await chatRoleFile()), chat: chatRoleFile, watchdog: routerFile, translator: () => findTranslationFile(config, paths.models), embeddings: () => config.engines.embedModel },
-      // The light profile can hold the pool too ("keep the CPU pool running" off), as a game does.
-      games: (() => {
-        const watch = new GameWatch();
-        return { running: async () => [...(await watch.running()), ...(services.lightProfile?.pausesCpuPool() ?? [])] };
-      })(),
+      // Who plays: the shared game signal's one answer (known games, and what the light profile counted).
+      games: { running: () => services.gameSignal?.playing() ?? Promise.resolve([]) },
       log: (line) => console.info(`[cpu-pool] ${line}`),
     });
     services.cpuModels = cpuModels;
@@ -935,8 +936,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // A task a Gemini chat agent may take changed (leased, taken in, refused): the outbox goes out again.
     chatCodeChanged: () => void services.hub?.pushResearchOutbox().catch(() => undefined),
     lightPaused: () => services.lightProfile?.pausesInbox() ?? [],
-    // The shared game signal (fullscreen and graphics-card detection too), for "not while a game runs".
-    gameApps: () => services.gameSignal?.apps() ?? [],
+    // "Not while a game runs" asks the shared game signal (its one game watch, full screen and the graphics card).
+    games: () => services.gameSignal,
     localChat: () => {
       const st = engine.status();
       return st.running && st.modelPath && !st.job ? `llamacpp/${basename(st.modelPath).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}` : undefined;
@@ -1042,7 +1043,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     drive: google,
     addTask: (t) => taskInbox.add(t),
     notify: (title, body) => void notifier.send({ title, body, path: "#/research/designs", tags: ["art"] }).catch(() => undefined),
-    // The pictures wait while a game runs (the signal is made later, in startEngines, so it is read each time).
+    // The pictures wait while a game runs (read each time: the light profile writes the signal once the engines start).
     whenNoGame: () => waitForNoGame(() => services.gameSignal),
   });
   // The design-task duplicate guard: a screen whose proposal waits for review gets no new design task (design-auto.ts).
@@ -1617,7 +1618,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   devices.start();
 
   // Protect the graphics card, close left-over engines, and bring back the last model (server/start-engines.ts).
-  startEngines({ app, services, guard, engine, comfy, config, faults, registry, afterTerminate });
+  startEngines({ app, services, guard, engine, comfy, config, faults, registry, afterTerminate, games: gameWatch });
   // Unfinished downloads come back after the app was closed and opened (downloads.json; running ones start again from
   // their .part files, paused ones wait for Resume). A Hugging Face download gets the current token, never one from the file.
   downloads.headersFor = (req) => (req.hub && config.huggingFaceToken ? { authorization: `Bearer ${config.huggingFaceToken}` } : undefined);

@@ -150,7 +150,8 @@ function ArtLabel({ p, newest, side }: { p: CanvasProposal; newest: boolean; sid
 }
 
 /**
- * What a frame without pictures says, instead of an endless "Rendering…": rendering now, waiting in the queue (how many
+ * What a frame without pictures says, instead of an endless "Rendering…": rendering now, paused while a game runs (it
+ * goes on a few minutes after the game closes), waiting in the queue (how many
  * before it), no browser on the PC, or failed; the last two with "Render again" (it also restarts the others that
  * waited). The canvas list refreshes by itself, so the pictures appear without reloading.
  */
@@ -161,6 +162,7 @@ function NoPicture({ p, onRender }: { p: CanvasProposal; onRender: (id: string) 
   return (
     <div className={`dcv-nopic ${ph.kind}`} dir="auto" data-render={ph.kind}>
       {ph.kind === "now" && <span>{L("מצלם עכשיו…", "Rendering now…")}</span>}
+      {ph.kind === "game" && <span>{L("מושהה בגלל משחק", "Paused for a game")}</span>}
       {ph.kind === "queue" && <span>{ph.ahead ? L(`ממתין בתור (${ph.ahead} לפניו)`, `Waiting in the queue (${ph.ahead} before it)`) : L("ממתין בתור לצילום", "Waiting in the queue")}</span>}
       {ph.kind === "no-browser" && <>
         <strong>{L("אין במחשב דפדפן לצילום העיצוב", "No browser on the PC to render this design")}</strong>

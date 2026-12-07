@@ -8,12 +8,13 @@
 import { updateWaitsOf, type UpdateWaitFacts, type UpdateWaits } from "@kesher/shared";
 import { blockingChats, type FreeState } from "./install-when-free.js";
 import { localCall } from "./local-call.js";
+import { localRuns } from "./local-runs.js";
 import type { KesherServices } from "./services.js";
 import { unityCompilingCount } from "./unity-fast.js";
 
 /**
  * The facts: blocking chats with their titles, self-work, downloads, the install, study calls, the agent task, game
- * mode, compiling editors and background builds. A part that cannot be read counts as not running.
+ * mode, compiling editors, background builds and local runs (picture, video, music, 3D; local-runs.ts). A part that cannot be read counts as not running.
  *
  * @param s - The services.
  * @param now - The time now (ms).
@@ -36,6 +37,7 @@ export async function readUpdateFacts(s: KesherServices, now = Date.now()): Prom
     engineBusy: unityCompilingCount() + jobs.filter((j) => /^unreal-compile:/.test(j.key)).length,
     // Compile jobs are counted above; the other jobs (packaging, release and night builds) keep running through it.
     builds: jobs.filter((j) => !/^unreal-compile:/.test(j.key)).map((j) => ({ key: j.key, ...(Date.parse(j.startedAt) ? { since: Date.parse(j.startedAt) } : {}) })),
+    localRuns: localRuns.active().map((r) => ({ kind: r.kind, since: r.since })),
   };
 }
 
@@ -55,6 +57,7 @@ export function freeStateOf(f: UpdateWaitFacts): FreeState {
     ...(f.agentTask ? { agentTask: f.agentTask.title } : {}),
     gameMode: f.gameMode,
     engineBusy: f.engineBusy,
+    localRuns: f.localRuns?.length ?? 0,
   };
 }
 

@@ -184,6 +184,8 @@ export class DesignProposals {
   private queue: Promise<void> = Promise.resolve();
   /** Designs in the render queue, in order (the first one is being rendered), and each one's promise. */
   private queued = new Map<string, Promise<void>>();
+  /** The design the render queue holds while a game runs (see {@link DesignProposals.heldByGame}). */
+  private gameHeld?: string;
   /** The catch-up run of designs left "waiting" or "no-browser" (see `resumeRenders`), while it runs. */
   private resuming: Promise<number> | undefined;
   private resumeTimer: NodeJS.Timeout | undefined;
@@ -274,7 +276,15 @@ export class DesignProposals {
         return;
       }
       // A browser and image encoding hold the processor: the whole queue waits while a game runs (and a few minutes after).
-      await this.deps.whenNoGame?.();
+      // Meanwhile the canvas says "Paused for a game" on this design instead of "Rendering now…".
+      if (this.deps.whenNoGame) {
+        this.gameHeld = id;
+        try {
+          await this.deps.whenNoGame();
+        } finally {
+          this.gameHeld = undefined;
+        }
+      }
       try {
         const sizes: NonNullable<DesignProposal["sizes"]> = {};
         for (const vp of ["desktop", "phone"] as const) {
@@ -296,6 +306,16 @@ export class DesignProposals {
     this.queued.set(id, p);
     this.queue = p;
     return p;
+  }
+
+  /**
+   * Whether the render queue waits for a game to close on this design (it is first in the queue).
+   *
+   * @param id - The proposal.
+   * @returns True while its render is held by a game.
+   */
+  heldByGame(id: string): boolean {
+    return this.gameHeld === id;
   }
 
   /**

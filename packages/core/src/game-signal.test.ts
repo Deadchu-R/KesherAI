@@ -60,3 +60,21 @@ test("waitForNoGame: at once without a game or a signal; during a game only once
   ac.abort();
   await a;
 });
+
+test("GameSignal.playing: the one answer from the shared watch and the light profile's apps", async () => {
+  let known = ["GTA5"];
+  const s = new GameSignal(Date.now, { running: async () => known, installedCount: () => 12 });
+  // Known games count even while the light profile has not turned the signal on (it may be off).
+  assert.deepEqual(await s.playing(), ["GTA5"]);
+  s.set(true, ["GTA5", "Fullscreen video"], true);
+  assert.deepEqual(await s.playing(), ["GTA5", "Fullscreen video"]);
+  known = [];
+  s.set(false, [], false);
+  assert.deepEqual(await s.playing(), []);
+  assert.equal(s.installedGames(), 12);
+  // No watch, or one that fails: only the signal.
+  const bare = new GameSignal(Date.now, { running: async () => Promise.reject(new Error("no ps")) });
+  bare.set(true, ["Game"], false);
+  assert.deepEqual(await bare.playing(), ["Game"]);
+  assert.equal(new GameSignal().installedGames(), 0);
+});

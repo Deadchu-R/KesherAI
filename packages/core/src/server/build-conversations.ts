@@ -4,6 +4,7 @@
  * timers, memory), and what a chat reports back (notifications, Telegram). Built once by createKesherServer from the
  * services made before it; the body is the same as when it stood in server.ts.
  */
+import { flowRunKind, localRuns } from "../local-runs.js";
 import type { FreeCloudPool } from "../free-cloud.js";
 import { shotSaver, withShotAssets } from "../shot-store.js";
 import { aboutUserNote } from "../user-profile.js";
@@ -177,13 +178,15 @@ export function buildConversations(p: ConversationParts): ConversationManager {
   const comfyList = (folder: string) => fetch(`${comfy.status().url}/models/${folder}`).then((r) => (r.ok ? (r.json() as Promise<string[]>) : []), () => [] as string[]);
   /**
    * Runs a ComfyUI graph as a VRAM-heavy job (the ready flows and KesherAI's own graphs): ComfyUI started when needed,
-   * the chat model parked, the GPU guard held, and the card freed after.
+   * the chat model parked, the GPU guard held, and the card freed after. While it runs it is a local run
+   * (local-runs.ts; `flowId` gives its kind: music, video, 3D, else a picture), so an update waits for it.
    */
   const runComfyGraph = async (
     build: (upload: (data: Uint8Array, name: string, subfolder?: string) => Promise<string>, list: (folder: string) => Promise<string[]>) => Promise<Record<string, { class_type: string; inputs: Record<string, unknown> }>>,
     signal: AbortSignal,
     onProgress?: (p: JobProgress) => void,
-  ) => {
+    flowId?: string,
+  ) => localRuns.track(flowRunKind(flowId), flowId ?? "comfyui", async () => {
     await comfyUp();
     const provider = new ComfyUIProvider({ id: "comfyui-flows", type: "comfyui", name: "ComfyUI", baseUrl: comfy.status().url, location: "local" });
     const graph = await build((data, name, subfolder) => provider.uploadImage(data, name, subfolder), comfyList);
@@ -198,7 +201,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
       // shared 24 GB and the chat model answered in minutes, not seconds). The next song loads what it needs.
       if (engine.status().running) void fetch(`${comfy.status().url}/free`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ unload_models: true, free_memory: true }), signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
     }
-  };
+  });
   // Coding-session checkpoints: one shared store per project folder, kept 7 days / 5 GB by default (Settings), none taken
   // below 20 GB free. The owner is told once when they stop for lack of space.
   const checkpoints = new Checkpoints(resolveCheckpointsDir(paths.root), {
@@ -337,7 +340,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
           const graph = withCheckpoints(flow, await list("checkpoints"), await folderNames(flow, list));
           await edit(graph, upload);
           return graph;
-        }, signal, onProgress);
+        }, signal, onProgress, id);
       },
     },
     // Graphs KesherAI builds itself (pbr-flow.ts): the tileable PBR texture and its seam fix.

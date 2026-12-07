@@ -10,6 +10,10 @@
  * - a running local run (self-work) is paused and put back, not failed, and goes on after the game;
  * - the run watchdog's model, the CPU pool and the task inbox's local runs stay off;
  * - everything comes back once the game has been closed for {@link releaseMinutes} minutes (Settings › Computer).
+ *
+ * Which games run is looked up in one place too: the signal holds the one game watch (game-watch.ts), and
+ * {@link GameSignal.playing} answers for every part that asks "is someone playing" (the CPU pool's background roles,
+ * the task inbox's "not while a game runs", the chat model's background load), also while the light profile is off.
  */
 
 /** How long the game must be closed before everything comes back, by default (minutes). */
@@ -66,13 +70,44 @@ export function isGameBlocked(e: unknown): boolean {
   return !!e && typeof e === "object" && (e as { code?: unknown }).code === "game";
 }
 
+/** The one game watch the signal reads (game-watch.ts); an interface here, so this module runs no programs itself. */
+export interface GameSource {
+  /** The known games running now (installed games' folders and game library folders); empty when unreadable. */
+  running(): Promise<string[]>;
+  /** How many installed games the last look knew (for the task inbox's busy card). */
+  installedCount?(): number;
+}
+
 /** The shared signal. One per server (`services.gameSignal`); the light profile writes it, everything else reads it. */
 export class GameSignal {
   private state: GameState = { active: false, apps: [], blocksLocal: false };
   private readonly listeners = new Set<(s: GameState) => void>();
 
-  /** @param now - The clock (tests pass a fake). */
-  constructor(private readonly now: () => number = Date.now) {}
+  /**
+   * @param now - The clock (tests pass a fake).
+   * @param watch - The one game watch (game-watch.ts); none: only what the light profile decided counts.
+   */
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly watch?: GameSource,
+  ) {}
+
+  /**
+   * Who plays now, the one answer for every part that steps aside for a game: the known games the shared watch sees
+   * (read even while the light profile is off) and, while the signal is on, the programs the light profile counted
+   * (full screen, the graphics card, programs the user marked).
+   *
+   * @returns The names, without repeats (empty when nobody plays).
+   */
+  async playing(): Promise<string[]> {
+    const known = this.watch ? await this.watch.running().catch(() => []) : [];
+    return [...new Set([...known, ...(this.state.active ? this.state.apps : [])])];
+  }
+
+  /** @returns How many installed games the shared watch knows (0 without a watch or before its first look). */
+  installedGames(): number {
+    return this.watch?.installedCount?.() ?? 0;
+  }
 
   /**
    * Sets the state; listeners hear only a change of on/off or of the blocking switch.

@@ -420,7 +420,7 @@ export interface CpuModels {
  * @param p.enginesDir - The engines folder (the router's preset goes in `cpu-pool/`).
  * @param p.binary - The main engine's llama-server (undefined until installed).
  * @param p.files - Each role's GGUF file, when it is on this computer.
- * @param p.games - Which games run (background roles wait meanwhile).
+ * @param p.games - Who plays (the shared game signal's answer, game-signal.ts); background roles wait meanwhile.
  * @param p.log - Logs a line.
  */
 export async function buildCpuModels(p: {

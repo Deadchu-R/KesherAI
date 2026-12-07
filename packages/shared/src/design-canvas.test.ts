@@ -82,10 +82,14 @@ test("pictures: the small WebP while drawn small, the full PNG once larger; the 
 test("renderPlaceholder: rendering now, waiting (with or without a count), no browser, failed; none when done", () => {
   assert.equal(renderPlaceholder({ render: "done" }), undefined);
   assert.deepEqual(renderPlaceholder({ render: "waiting", ahead: 0 }), { kind: "now" });
+  assert.deepEqual(renderPlaceholder({ render: "waiting", ahead: 0, game: true }), { kind: "game" });
+  assert.deepEqual(renderPlaceholder({ render: "done", ahead: 0, game: true }), undefined);
   assert.deepEqual(renderPlaceholder({ render: "waiting", ahead: 4 }), { kind: "queue", ahead: 4 });
   assert.deepEqual(renderPlaceholder({ render: "waiting" }), { kind: "queue" });
   assert.deepEqual(renderPlaceholder({ render: "no-browser" }), { kind: "no-browser" });
   assert.deepEqual(renderPlaceholder({ render: "failed" }), { kind: "failed" });
   assert.equal(safeCanvasProposals([{ id: "a", render: "waiting", ahead: 3 }])[0]!.ahead, 3);
+  assert.equal(safeCanvasProposals([{ id: "a", render: "waiting", ahead: 0, game: true }])[0]!.game, true);
+  assert.equal(safeCanvasProposals([{ id: "a", render: "waiting", game: "yes" }])[0]!.game, undefined);
   assert.equal(safeCanvasProposals([{ id: "a", render: "waiting", ahead: -1 }])[0]!.ahead, undefined);
 });
