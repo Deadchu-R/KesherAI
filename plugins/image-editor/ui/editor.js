@@ -18,7 +18,7 @@
     background: "רקע", layer: "שכבה", aiWorking: "המודל מצייר… (זה יכול לקחת דקה)", upscaling: "מגדיל…", needSelection: "קודם בחר אזור (מלבן, אליפסה או לאסו).", needPrompt: "כתוב מה לצייר.",
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
-    tColor: "צבע", tAdjust: "התאמות", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
+    tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
     affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
     hCrop: "חיתוך", h_cw: "סיבוב 90° עם השעון", h_ccw: "סיבוב 90° נגד השעון", h_h: "היפוך התמונה לרוחב", h_v: "היפוך התמונה לגובה", h_lh: "היפוך השכבה לרוחב", h_lv: "היפוך השכבה לגובה", crop: "חיתוך", ratio: "יחס", cropHint: "גרור מסגרת. Enter מחיל, Esc מבטל.", apply2: "החל", free: "חופשי",
     uvGuide: "קווי UV (מדריך, לא נשמר)", paintLayer: "ציור", "back_model-editor": "חזרה למודל", fromModel: "הטקסטורה של המודל. כשתסיים: \"חזרה למודל\".",
@@ -952,9 +952,30 @@
     ctx.putImageData(out, 0, 0);
   }
   // ---------- adjustment layers: a setting that stays editable, not pixels ----------
-  const adjName = () => `◑ ${$("filter").selectedOptions[0].textContent}`;
+  // Colour range chips (Photoshop's Hue/Saturation "Master / Reds / …"): shown for hue, saturation and brightness only;
+  // "All" is the whole picture. The chosen chip goes with Apply and with a new adjustment layer, and edits the active one.
+  const rangeKind = () => (A?.RANGE_KINDS ?? ["brightness", "saturate", "hue-rotate"]).includes($("filter").value);
+  const pickedRange = () => (rangeKind() && $("ranges").querySelector("button.on")?.dataset.range) || "";
+  const rangeLabel = (r) => $("ranges").querySelector(`[data-range="${r}"]`)?.getAttribute("aria-label") || "";
+  function showRange(r) {
+    $("ranges").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.range === (r || "")));
+  }
+  $("filter").addEventListener("change", () => ($("ranges").hidden = !rangeKind()));
+  $("ranges").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-range]");
+    if (!b) return;
+    showRange(b.dataset.range);
+    const l = active();
+    if (!l?.adj || !A?.RANGE_KINDS.includes(l.adj.kind)) return;
+    if (b.dataset.range) l.adj.range = b.dataset.range;
+    else delete l.adj.range;
+    l.name = adjName();
+    renderLayers();
+    draw();
+  });
+  const adjName = () => `◑ ${$("filter").selectedOptions[0].textContent}${pickedRange() ? ` · ${rangeLabel(pickedRange())}` : ""}`;
   $("addAdj").onclick = () => {
-    const adj = A?.makeAdj($("filter").value, +$("amount").value);
+    const adj = A?.makeAdj($("filter").value, +$("amount").value, pickedRange());
     if (!adj) return msg(T("adjNo", "This one can only be applied, not kept as a layer."), true);
     remember(T("hAdj", "Adjustment layer"));
     const l = makeLayer(adjName());
@@ -974,6 +995,8 @@
     if (!l?.adj || l.adj.amount === undefined) return;
     $("filter").value = l.adj.kind;
     $("amount").value = l.adj.amount;
+    $("ranges").hidden = !rangeKind();
+    showRange(l.adj.range);
   }
   $("applyFilter").onclick = () => {
     const l = active();
@@ -983,6 +1006,7 @@
     delete l.text;
     const f = $("filter").value;
     const a = +$("amount").value;
+    const range = pickedRange();
     const tmp = document.createElement("canvas");
     tmp.width = l.canvas.width;
     tmp.height = l.canvas.height;
@@ -999,6 +1023,11 @@
       t.drawImage(l.canvas, 0, 0);
       const d = t.getImageData(0, 0, tmp.width, tmp.height);
       A.colorPixels(d.data, f, a);
+      t.putImageData(d, 0, 0);
+    } else if (range && A) {
+      t.drawImage(l.canvas, 0, 0);
+      const d = t.getImageData(0, 0, tmp.width, tmp.height);
+      A.rangePixels(d.data, f, range, a);
       t.putImageData(d, 0, 0);
     } else {
       const css = { brightness: `brightness(${a}%)`, contrast: `contrast(${a}%)`, saturate: `saturate(${a}%)`, "hue-rotate": `hue-rotate(${Math.round(a * 1.8)}deg)`, blur: `blur(${(a / 20).toFixed(1)}px)`, grayscale: `grayscale(${Math.min(100, a)}%)`, sepia: `sepia(${Math.min(100, a)}%)`, invert: `invert(${Math.min(100, a)}%)` }[f];
@@ -1035,6 +1064,11 @@
       g.drawImage(base, 0, 0);
       const d = g.getImageData(0, 0, out.width, out.height);
       A.colorPixels(d.data, l.adj.kind, l.adj.amount);
+      g.putImageData(d, 0, 0);
+    } else if (A.adjRange(l.adj)) {
+      g.drawImage(base, 0, 0);
+      const d = g.getImageData(0, 0, out.width, out.height);
+      A.rangePixels(d.data, l.adj.kind, l.adj.range, l.adj.amount);
       g.putImageData(d, 0, 0);
     } else {
       g.filter = A.adjFilter(l.adj) || "none";
@@ -1215,7 +1249,7 @@
         Object.assign(l, { visible: s.visible, opacity: s.opacity, blend: s.blend, x: s.x, y: s.y });
         if (s.text && typeof s.text.value === "string") l.text = { ...s.text };
         // A project file is not trusted: only known kinds and plain numbers come in.
-        if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1 };
+        if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1, ...(A.adjRange(s.adj) ? { range: s.adj.range } : {}) };
         doc.layers.push(l);
       }
       doc.active = Math.min(p.active, doc.layers.length - 1);
@@ -1605,7 +1639,7 @@
       "-",
       ["deleteLayer", "Delete layer", "", () => $("delLayer").click()],
     ]],
-    ["mFilter", "Filter", [...$("filter").options].map((o) => [null, o.textContent, "", () => { $("filter").value = o.value; topTab("adjust"); }])],
+    ["mFilter", "Filter", [...$("filter").options].map((o) => [null, o.textContent, "", () => { $("filter").value = o.value; $("ranges").hidden = !rangeKind(); topTab("adjust"); }])],
     ["mAi", "AI", [
       ["aiLayer", "New layer from words", "", () => { setPersona("ai"); $("prompt").focus(); }],
       ["aiInpaint", "Repaint the selection", "", () => { setPersona("ai"); $("prompt").focus(); }],
@@ -1914,6 +1948,9 @@
     document.querySelectorAll("[data-tp]").forEach((el) => (el.placeholder = T(el.dataset.tp, el.placeholder)));
     const OPT = { brightness: "בהירות", contrast: "ניגודיות", saturate: "רוויה", "hue-rotate": "גוון", blur: "טשטוש", grayscale: "שחור-לבן", sepia: "ספיה", invert: "היפוך", sharpen: "חידוד", curves: "עקומה (S)", shadows: "צללים (הארה)", highlights: "אורות (שחזור)", vibrance: "חיוניות צבע", warmth: "חום (חם / קר)", "source-over": "רגיל", multiply: "הכפלה", screen: "מסך", overlay: "שכבת-על", darken: "הכהיה", lighten: "הבהרה", "color-dodge": "הבהרת צבע", "color-burn": "צריבת צבע", "soft-light": "אור רך", difference: "הפרש", color: "צבע", luminosity: "בהירות אור" };
     document.querySelectorAll("#filter option, #blend option").forEach((o) => (o.textContent = OPT[o.value] ?? o.textContent));
+    const RANGE_HE = { reds: "אדומים", yellows: "צהובים", greens: "ירוקים", cyans: "טורקיזים", blues: "כחולים", magentas: "מג׳נטה" };
+    document.querySelectorAll("#ranges [data-range]").forEach((b) => b.dataset.range && b.setAttribute("aria-label", RANGE_HE[b.dataset.range]));
+    $("ranges").setAttribute("aria-label", T("rangeGroup", "Colour range"));
     if (doc.layers[0]) doc.layers[0].name = T("background", "Background");
     renderLayers();
   }).catch(() => undefined);

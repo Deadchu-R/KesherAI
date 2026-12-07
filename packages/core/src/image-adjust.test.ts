@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { adjFilter, applyLut, colorPixels, levelsLut, makeAdj, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
+import { adjFilter, adjRange, applyLut, colorPixels, levelsLut, makeAdj, rangePixels, rangeWeight, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
 
 test("adjFilter maps kinds and clamps the amount", () => {
   assert.equal(adjFilter({ kind: "brightness", amount: 120 }), "brightness(120%)");
@@ -62,4 +62,40 @@ test("colour pixels: 100 is no change, vibrance spares strong colours, warmth ti
   assert.equal(w[3], 9);
   assert.deepEqual([...colorPixels(px(), "evil", 200)], [...px()]);
   assert.equal(makeAdj("vibrance", 150)?.amount, 150);
+});
+
+test("rangeWeight picks one colour range, fades at its edges and leaves greys out", () => {
+  assert.equal(rangeWeight(220, 30, 30, "reds"), 1);
+  assert.equal(rangeWeight(220, 30, 30, "blues"), 0);
+  assert.equal(rangeWeight(128, 128, 128, "reds"), 0);
+  const edge = rangeWeight(220, 140, 30, "reds"); // orange, about 35° from red
+  assert.ok(edge > 0 && edge < 1, `orange is partly red: ${edge}`);
+  assert.ok(rangeWeight(140, 130, 128, "reds") < 0.5, "a dull reddish grey is barely picked");
+  assert.equal(rangeWeight(220, 30, 30, "purple"), 0);
+});
+
+test("rangePixels changes only the chosen colour range", () => {
+  // A red, a blue and a grey pixel.
+  const px = () => new Uint8ClampedArray([220, 30, 30, 255, 30, 30, 220, 200, 128, 128, 128, 77]);
+  const flat = [...rangePixels(px(), "saturate", "reds", 0)];
+  assert.ok(flat[0] - flat[1] < 5, "the red lost its colour");
+  assert.deepEqual(flat.slice(4), [30, 30, 220, 200, 128, 128, 128, 77], "blue, grey and alpha unchanged");
+  assert.deepEqual([...rangePixels(px(), "brightness", "reds", 100)], [...px()], "100 = no change");
+  const dark = rangePixels(px(), "brightness", "blues", 50);
+  assert.equal(dark[6], 110);
+  assert.deepEqual([...dark.slice(0, 3)], [220, 30, 30]);
+  const turned = rangePixels(px(), "hue-rotate", "reds", 200 / 3); // 120°: red toward green
+  assert.ok(turned[1] > turned[0], `red turned green: ${[...turned.slice(0, 3)]}`);
+  assert.deepEqual([...rangePixels(px(), "contrast", "reds", 10)], [...px()], "only hue, saturation and brightness take a range");
+});
+
+test("a range keeps an adjustment layer off the CSS filter and survives makeAdj", () => {
+  assert.deepEqual(makeAdj("saturate", 40, "greens"), { kind: "saturate", amount: 40, range: "greens" });
+  assert.deepEqual(makeAdj("saturate", 40, ""), { kind: "saturate", amount: 40 });
+  assert.deepEqual(makeAdj("contrast", 40, "greens"), { kind: "contrast", amount: 40 });
+  assert.deepEqual(makeAdj("saturate", 40, "<img>"), { kind: "saturate", amount: 40 });
+  assert.equal(adjFilter({ kind: "saturate", amount: 40, range: "greens" }), null);
+  assert.equal(adjFilter({ kind: "saturate", amount: 40 }), "saturate(40%)");
+  assert.equal(adjRange({ kind: "hue-rotate", amount: 10, range: "cyans" }), "cyans");
+  assert.equal(adjRange(null), null);
 });

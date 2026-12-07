@@ -522,6 +522,30 @@
      "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .layer.active"
     }
    ]
+  },
+  {
+   "id": "ImageColorRange",
+   "title": "עורך התמונות: גוון, רוויה ובהירות של צבע אחד בלבד (הכול, או אדומים עד מג׳נטה בלשונית התאמות), גם כשכבת התאמה חיה; אפורים לא משתנים",
+   "titleEn": "Picture editor: hue, saturation or brightness of one colour only (All, or reds to magentas, in Adjustments), also as a live adjustment layer; greys stay",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #ranges"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #ranges button >> nth=1"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addAdj"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .layer.active"
+    }
+   ]
   }
  ]
 }
