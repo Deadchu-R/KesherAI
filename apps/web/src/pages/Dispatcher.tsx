@@ -12,7 +12,7 @@
  * Works the same on a 390 px phone and over remote (the phone app talks to the PC through the server).
  */
 import { useEffect, useId, useRef, useState } from "react";
-import { TASK_CHAT_STARTERS, applyStarter, type InboxState, type LeadEstimateWhy, type InboxTaskView, type TaskChatAnswer, type TaskChatLead, type TaskChatLogRow, type TaskChatProposal } from "@kesher/shared";
+import { TASK_CHAT_STARTERS, applyStarter, type InboxSummaryState, type LeadEstimateWhy, type InboxTaskSummary, type TaskChatAnswer, type TaskChatLead, type TaskChatLogRow, type TaskChatProposal } from "@kesher/shared";
 import { api, streamPost } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -42,7 +42,7 @@ type Put = (body: Record<string, unknown>) => void;
  * @param props.put - Saves a settings change.
  * @param props.onChat - Opens the dispatcher chat.
  */
-export function DispatchBar({ s, put, onChat }: { s: InboxState; put: Put; onChat: () => void }) {
+export function DispatchBar({ s, put, onChat }: { s: InboxSummaryState; put: Put; onChat: () => void }) {
   const on = s.settings.dispatch?.on !== false;
   return (
     <div className="row wrap tinbox-dispatch">
@@ -65,7 +65,7 @@ export function DispatchBar({ s, put, onChat }: { s: InboxState; put: Put; onCha
  * @param props.s - The inbox state (`busy.reasons`, `settings.notWhileGame`).
  * @param props.put - Saves a settings change ("Continue anyway" turns off "not while a game runs").
  */
-export function PausedStrip({ s, put }: { s: InboxState; put: Put }) {
+export function PausedStrip({ s, put }: { s: InboxSummaryState; put: Put }) {
   const games = pausingGames(s.busy);
   if (!games.length || s.settings.dispatch?.on === false) return null;
   return (
@@ -84,7 +84,7 @@ export function PausedStrip({ s, put }: { s: InboxState; put: Put }) {
  *
  * @param props.t - The task.
  */
-export function RankBadge({ t }: { t: InboxTaskView }) {
+export function RankBadge({ t }: { t: InboxTaskSummary }) {
   if (!t.order) return null;
   return <span className="tinbox-rank" aria-label={L(`מקום ${t.order.rank} בתור`, `Place ${t.order.rank} in the queue`)}>{t.order.rank}</span>;
 }
@@ -97,7 +97,7 @@ export function RankBadge({ t }: { t: InboxTaskView }) {
  * @param props.t - The task.
  * @param props.exploration - The exploration setting (0-1), for the footnote.
  */
-export function WhyButton({ t, exploration }: { t: InboxTaskView; exploration: number }) {
+export function WhyButton({ t, exploration }: { t: InboxTaskSummary; exploration: number }) {
   const [open, setOpen] = useState(false);
   const [d, setD] = useState<DispatchPreview | null | undefined>(undefined);
   const btn = useRef<HTMLButtonElement>(null);
@@ -190,7 +190,7 @@ type ChatStreamEvent = { partial?: string; answer?: TaskChatAnswer; error?: stri
  * @param props.onChanged - Reloads the list after Apply.
  * @param props.lead - The lead chat "🧭 שיחת ניהול": its own endpoint, chips and the worker line.
  */
-export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s?: InboxState; onClose?: () => void; onChanged?: () => void; lead?: boolean; local?: (text: string) => string | undefined }) {
+export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s?: InboxSummaryState; onClose?: () => void; onChanged?: () => void; lead?: boolean; local?: (text: string) => string | undefined }) {
   const [lines, setLines] = useState<ChatLine[]>(lead ? [...leadKept] : []);
   const endpoint = lead ? "/api/lead-chat" : "/api/task-inbox/chat";
   const [text, setText] = useState("");

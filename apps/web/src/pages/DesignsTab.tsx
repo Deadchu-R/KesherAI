@@ -8,7 +8,7 @@
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { WindowedRows } from "../ShowMoreRows";
-import { DESIGN_INDEX_URL, defaultProposalViewport, designBucket, dupCards, EXECUTOR_NAMES, type DesignBucket, manualDesignPrompt, nextProposalState, PROPOSAL_VIEWPORT_WIDTH, proposalOpenLabel, proposalPreviewScale, PREVIEW_ZOOM, stepZoom, type ProposalViewport, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
+import { DESIGN_INDEX_URL, defaultProposalViewport, designBucket, dupCards, EXECUTOR_NAMES, type DesignBucket, manualDesignPrompt, nextProposalState, PROPOSAL_VIEWPORT_WIDTH, proposalOpenLabel, proposalPreviewScale, PREVIEW_ZOOM, stepZoom, type ProposalViewport, type DesignProposalAction, type InboxTaskSummary } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { clipboardWrite } from "../clipboard";
@@ -230,7 +230,7 @@ interface DupRow {
 const PUBLISHED_SHOWN = 5;
 
 /** A design task's row: its title, who is doing it and where it stands. */
-function TaskRow({ t }: { t: InboxTaskView }) {
+function TaskRow({ t }: { t: InboxTaskSummary }) {
   return (
     <a className="card row wrap dtab-task" href={`#/task-inbox/${encodeURIComponent(t.id)}`}>
       <span className="grow" dir="auto">{t.label?.name || t.title}</span>
@@ -273,7 +273,7 @@ function DesignPromptCard() {
  *
  * @param p - The inbox's tasks, the proposals and a reload for the proposals.
  */
-export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly InboxTaskView[]; proposals: readonly Proposal[]; reload: () => void }) {
+export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly InboxTaskSummary[]; proposals: readonly Proposal[]; reload: () => void }) {
   const mine = useMemo(() => tasks.filter((t) => t.kind === "design" && !["done", "declined", "skipped"].includes(t.status)), [tasks]);
   // One card per design (screen and task, shared `dupCards`): the newest arrival to decide on, the older ones folded.
   const cards = useMemo(() => dupCards(proposals), [proposals]);

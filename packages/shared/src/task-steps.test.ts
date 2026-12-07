@@ -43,3 +43,8 @@ test("a summary task (no check field, as /api/task-inbox?fields=summary sends it
   const light = { runBy: "antigravity", maxFiles: 4, goal: "x".repeat(100) } as unknown as Parameters<typeof estimateTaskSteps>[0];
   assert.equal(estimateTaskSteps(light), estimateTaskSteps({ ...base }));
 });
+
+test("a summary-list task without its check is estimated like an empty check (no crash)", () => {
+  const { check: _drop, ...noCheck } = base;
+  assert.equal(estimateTaskSteps(noCheck), estimateTaskSteps(base));
+});

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { answerDaily, answerWaiting, type InboxState, type LeadTask } from "@kesher/shared";
+import { answerDaily, answerWaiting, type InboxSummaryState, type LeadTask } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { executorName } from "../dispatch-view";
@@ -19,8 +19,8 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  * the Companion page and the hub page's task chat.
  */
 export function LeadChatPage() {
-  const [s, setS] = useState<InboxState>();
-  const load = () => void api<InboxState>(INBOX_SUMMARY_PATH).then((x) => setS((old) => keepIfSame(old, x)), () => undefined);
+  const [s, setS] = useState<InboxSummaryState>();
+  const load = () => void api<InboxSummaryState>(INBOX_SUMMARY_PATH).then((x) => setS((old) => keepIfSame(old, x)), () => undefined);
   useEffect(load, []);
   const live = useLeadLive();
   const name = (e: string) => executorName(e as Parameters<typeof executorName>[0], getLocale() === "he");

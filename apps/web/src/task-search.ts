@@ -2,7 +2,7 @@
  * Pure helpers for the task inbox's list (pages/TaskInboxPage.tsx): the search box, the "waiting for my approval"
  * section and the "last checked" line of the "Refresh now" button (RefreshNow.tsx).
  */
-import type { InboxTaskView } from "@kesher/shared";
+import type { InboxTaskSummary } from "@kesher/shared";
 
 /** Lower-cases and folds the text a search compares (Hebrew niqqud, accents and extra spaces do not matter). */
 function fold(s: string): string {
@@ -16,7 +16,7 @@ function fold(s: string): string {
  * @param t - The task.
  * @param shown - The words the page shows for it (status chip, executor and category names).
  */
-export function taskSearchText(t: InboxTaskView, shown: readonly string[] = []): string {
+export function taskSearchText(t: InboxTaskSummary, shown: readonly string[] = []): string {
   return fold([t.id, t.title, t.label?.name ?? "", t.runBy, t.executor, t.status, t.category ?? "", ...shown].join(" "));
 }
 
@@ -38,7 +38,7 @@ export function matchesQuery(text: string, query: string): boolean {
  *
  * @param tasks - The inbox's tasks.
  */
-export function waitingForRun(tasks: readonly InboxTaskView[]): InboxTaskView[] {
+export function waitingForRun<T extends InboxTaskSummary>(tasks: readonly T[]): T[] {
   return tasks.filter((t) => t.runBy === "antigravity" && t.status === "waiting" && !t.queued);
 }
 

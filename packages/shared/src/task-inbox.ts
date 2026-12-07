@@ -1193,6 +1193,21 @@ export interface InboxState {
   loop?: { state: "running" | "paused" | "off"; until?: number; why?: "quota" | "models" | "cap" };
 }
 
+/** The task fields the summary list leaves out that {@link InboxTaskView} otherwise always has (core inbox-light.ts `SUMMARY_DROP`). */
+export type InboxSummaryDropped = "allowedPaths" | "forbiddenPaths" | "check";
+
+/**
+ * A task as `GET /api/task-inbox?fields=summary` carries it (2026-12-07): no allowed/forbidden paths and no check, so
+ * the type makes them optional and the compiler flags any row or chip that reads them without a fallback (the
+ * 0.6.588 crash was `check.trim()` on a summary task). The task page reads the whole task from `/tasks/:id`.
+ */
+export type InboxTaskSummary = Omit<InboxTaskView, InboxSummaryDropped> & Partial<Pick<InboxTaskView, InboxSummaryDropped>>;
+
+/** `GET /api/task-inbox?fields=summary`: the state with {@link InboxTaskSummary} tasks. */
+export interface InboxSummaryState extends Omit<InboxState, "tasks"> {
+  tasks: InboxTaskSummary[];
+}
+
 /** One connected free service for the settings card: today's requests (its own count when it answered, else counted here). */
 export interface FreeProviderState {
   /** The connection id (`openrouter`, `zai`, ...). */

@@ -14,7 +14,7 @@ import { CodeTab } from "./CodeTab";
 import { GeminiCodeTab } from "./GeminiCodeTab";
 import { GeminiBatchTabCard } from "./GeminiBatch";
 import { DesignsTab, useDesignProposals } from "./DesignsTab";
-import { TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
+import { TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -42,7 +42,7 @@ import { INBOX_SUMMARY_PATH } from "../inbox-delta";
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** The model on a task's row: the one it ran on (with a fallback mark), or its pick before it runs. */
-function modelLine(t: InboxTaskView): string | null {
+function modelLine(t: InboxTaskSummary): string | null {
   // OpenCode Go: the runner and its model ("OpenCode Go · kimi-k3"), set when the task starts.
   if (t.runBy === "opencode") return t.modelUsed?.replace(/^OpenCode Go · /, "") ?? null;
   // GhostCLI: its model ("GhostCLI · claude-opus-5-5"), or the task's pick before it runs.
@@ -54,14 +54,14 @@ function modelLine(t: InboxTaskView): string | null {
 }
 
 /** The model picker's part of "Who does it", for an Antigravity task that has not started. */
-function modelProp(t: InboxTaskView, state: InboxState): { model?: { list: InboxModel[]; pick: string; auto: ModelFamily } } {
+function modelProp(t: InboxTaskSummary, state: InboxSummaryState): { model?: { list: InboxModel[]; pick: string; auto: ModelFamily } } {
   // Any time it is not running: a failed or put-off task runs again on the model picked here.
   if (t.runBy !== "antigravity" || !["waiting", "queued", "deferred-quota", "failed", "partial"].includes(t.status)) return {};
   return { model: { list: state.models ?? [], pick: t.model ?? "", auto: defaultFamilyFor(t) } };
 }
 
 /** The "only this executor" switch of "Who does it": for a task given to an executor that has not started or ended. */
-function onlyProp(t: InboxTaskView): { only?: { on: boolean } } {
+function onlyProp(t: InboxTaskSummary): { only?: { on: boolean } } {
   return t.executor !== "auto" && ["waiting", "queued", "deferred-quota"].includes(t.status) ? { only: { on: !!t.onlyThis } } : {};
 }
 
@@ -74,7 +74,7 @@ const PROVIDERS = ["ghostcli", "opencode", "opencode-free", "zai", "openrouter",
  *
  * @param t - The task.
  */
-function providerOf(t: InboxTaskView): string {
+function providerOf(t: InboxTaskSummary): string {
   const m = t.modelUsed ?? "";
   if (t.runBy === "ghostcli" || /ghostcli\/|^GhostCLI · /.test(m)) return "ghostcli";
   if (/fc-zhipu|zai\//i.test(m)) return "zai";
@@ -105,7 +105,7 @@ function providerName(p: string): string {
  * @param props.run - Its newest run, when it has one.
  * @param props.card - Shown as its own card with a "Steps" heading (the task's page).
  */
-function StepsMeter({ t, run, card }: { t: InboxTaskView; run?: RunView | undefined; card?: boolean }) {
+function StepsMeter({ t, run, card }: { t: InboxTaskSummary; run?: RunView | undefined; card?: boolean }) {
   const p = taskProgress(t, run, getLocale() === "he");
   if (!p || (t.status === "done" && p.total === 0)) return null;
   const count = p.exact ? `${p.done}/${p.total}` : p.done > 0 ? `${p.done}/~${p.total}` : `~${p.total}`;
@@ -132,7 +132,7 @@ function StepsMeter({ t, run, card }: { t: InboxTaskView; run?: RunView | undefi
 }
 
 /** A status's chip: its words and colour. */
-function statusChip(t: InboxTaskView): { text: string; cls: string } {
+function statusChip(t: InboxTaskSummary): { text: string; cls: string } {
   const step = t.plan?.length ? ` · ${L("שלב", "step")} ${Math.min(t.plan.filter((p) => p.status === "completed").length + 1, t.plan.length)}/${t.plan.length}` : "";
   const m: Record<InboxStatus, [string, string, string]> = {
     waiting: [t.runBy === "antigravity" || (t.runBy === "claude" && t.runAsk) ? 'ממתין ל"הפעל"' : t.runBy === "opencode" ? "ממתין ל-OpenCode Go" : t.runBy === "ghostcli" ? "ממתין ל-GhostCLI" : t.runBy === "gemini-code" ? "ממתין ל-Gemini קוד" : t.runBy === "gemini-chat" ? "ממתין לצ'אט של Gemini" : t.runBy === "claude" ? "ממתין ל-Claude Code" : "ממתין", t.runBy === "antigravity" || (t.runBy === "claude" && t.runAsk) ? "Waiting for Run" : t.runBy === "opencode" ? "Waiting for OpenCode Go" : t.runBy === "ghostcli" ? "Waiting for GhostCLI" : t.runBy === "gemini-code" ? "Waiting for Gemini code" : t.runBy === "gemini-chat" ? "Waiting for the Gemini chat" : t.runBy === "claude" ? "Waiting for Claude Code" : "Waiting", ""],
@@ -153,7 +153,7 @@ function statusChip(t: InboxTaskView): { text: string; cls: string } {
 }
 
 /** The executor's chip. */
-function executorChip(runBy: InboxTaskView["runBy"], kind?: InboxTaskView["kind"]): { text: string; cls: string } {
+function executorChip(runBy: InboxTaskSummary["runBy"], kind?: InboxTaskSummary["kind"]): { text: string; cls: string } {
   // Research: big research needs the user's Run (Antigravity); small research runs by itself on the free Gemini key.
   if (kind === "research" && runBy === "antigravity") return { text: L("✦ מחקר · צריך הפעלה", "✦ Research · needs Run"), cls: "agy" };
   if (runBy === "gemini") return { text: L("✧ מחקר · אוטומטי (Gemini חינם)", "✧ Research · automatic (free Gemini)"), cls: "local" };
@@ -168,7 +168,7 @@ function executorChip(runBy: InboxTaskView["runBy"], kind?: InboxTaskView["kind"
 }
 
 /** The executors' short names in "moved from X". */
-const exName = (ex: InboxTaskView["runBy"]): string => (ex === "local" ? L("המודל המקומי", "the local model") : ex === "opus" ? L("סוכן Opus", "the Opus agent") : EXECUTOR_NAMES[ex]);
+const exName = (ex: InboxTaskSummary["runBy"]): string => (ex === "local" ? L("המודל המקומי", "the local model") : ex === "opus" ? L("סוכן Opus", "the Opus agent") : EXECUTOR_NAMES[ex]);
 /** "HH:MM" in the user's own time (24 h). */
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -176,7 +176,7 @@ const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(getLocale() === "he
  * The quota failover's line for a task (quota-failover.ts): "↪ moved from Antigravity (quota) · back at 18:00", or,
  * for a hand-picked task while "move my tasks too" is off, the PC's ask to move it.
  */
-function MovedLine({ t }: { t: InboxTaskView }) {
+function MovedLine({ t }: { t: InboxTaskSummary }) {
   const m = t.movedFrom;
   if (m) {
     const back = m.back && m.back > Date.now() ? L(` · חוזר ב-${hhmm(m.back)}`, ` · back at ${hhmm(m.back)}`) : "";
@@ -192,7 +192,7 @@ function MovedLine({ t }: { t: InboxTaskView }) {
  * (finished)", with the run going on now at the end. Nothing when there was no handoff. Its direction follows the
  * language, not the first word (an executor's Latin name would turn a Hebrew line left to right).
  */
-function HandoffLine({ t }: { t: InboxTaskView }) {
+function HandoffLine({ t }: { t: InboxTaskSummary }) {
   const ended = t.status === "done" || t.status === "partial" || t.status === "failed";
   const he = getLocale() === "he";
   const text = handoffChainText(t.chain ?? [], he, ended ? undefined : { by: t.runBy, status: t.status });
@@ -200,7 +200,7 @@ function HandoffLine({ t }: { t: InboxTaskView }) {
   return <div className="small tinbox-chain" dir={he ? "rtl" : "ltr"} title={t.handoff ? L("ממשיך עבודה של סוכן אחר", "Continues another agent's work") : undefined}>⇄ {text}</div>;
 }
 
-const fromName = (f: InboxTaskView["from"]) => ({ claude: "Claude", roee: L("רועי", "Roee"), "self-work": L("עבודה עצמית", "self-work"), hub: L("ענן Kesher", "Kesher Cloud"), device: L("מכשיר אחר", "another device") })[f];
+const fromName = (f: InboxTaskSummary["from"]) => ({ claude: "Claude", roee: L("רועי", "Roee"), "self-work": L("עבודה עצמית", "self-work"), hub: L("ענן Kesher", "Kesher Cloud"), device: L("מכשיר אחר", "another device") })[f];
 
 /** "2 min ago" / "in 1 h 35 min". */
 function ago(ms: number): string {
@@ -234,7 +234,7 @@ function ruleText(rule: string): string {
 }
 
 /** What to paste to Claude for its review. */
-function forClaude(t: InboxTaskView): string {
+function forClaude(t: InboxTaskSummary): string {
   return [`Inbox ${t.id}: ${t.status}`, `Branch: ${t.pushed ? t.branch : "(not pushed)"}${t.headSha ? ` @ ${t.headSha.slice(0, 7)}` : ""}`, `Checks: ${(t.checks ?? []).map((c) => `${c.name} ${c.ok ? "ok" : "FAIL"}`).join(", ") || "none"}`, `Result: results/${t.id}.md on kesher-inbox`, ...(t.note ? [`Note: ${t.note}`] : [])].join("\n");
 }
 
@@ -242,11 +242,11 @@ function forClaude(t: InboxTaskView): string {
 const runTapped = new Map<string, number>();
 
 /** Whether a task shows "Starting…": Run was tapped and the PC's next report has not moved it (or 60 s have not passed). */
-const startingNow = (t: InboxTaskView): boolean => runStarting(runTapped.get(t.id), t.status === "waiting" || t.status === "failed" || t.status === "partial" || t.status === "deferred-quota" || !!t.runAsk, Date.now());
+const startingNow = (t: InboxTaskSummary): boolean => runStarting(runTapped.get(t.id), t.status === "waiting" || t.status === "failed" || t.status === "partial" || t.status === "deferred-quota" || !!t.runAsk, Date.now());
 
 /** The page. */
 export function TaskInboxPage({ id }: { id?: string }) {
-  const [s, setS] = useState<InboxState | null>(null);
+  const [s, setS] = useState<InboxSummaryState | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [filter, setFilter] = useState<"all" | "open" | "waiting" | "running" | "ask" | "ended">("open");
   const [prov, setProv] = useState("");
@@ -280,8 +280,8 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const runs = useTaskRuns();
   // The same answer keeps the old object, so a poll that changed nothing does not re-draw every row (poll.ts keepIfSame).
   // A changed answer keeps the old object of every task that did not change (stable-rows.ts), so the memo rows skip them.
-  const take = (old: InboxState | null, r: InboxState): InboxState => { if (!old) return r; const k = keepIfSame(old, r); return k === r ? { ...r, tasks: mergeById(old.tasks, r.tasks) as InboxState["tasks"] } : k; };
-  const load = useCallback(() => void api<InboxState>(INBOX_SUMMARY_PATH).then((r) => { setS((old) => take(old, r)); setLoadFailed(false); }, () => setLoadFailed(true)), []);
+  const take = (old: InboxSummaryState | null, r: InboxSummaryState): InboxSummaryState => { if (!old) return r; const k = keepIfSame(old, r); return k === r ? { ...r, tasks: mergeById(old.tasks, r.tasks) as InboxSummaryState["tasks"] } : k; };
+  const load = useCallback(() => void api<InboxSummaryState>(INBOX_SUMMARY_PATH).then((r) => { setS((old) => take(old, r)); setLoadFailed(false); }, () => setLoadFailed(true)), []);
   // Every 3 s while the tab is open, every 10 s while it is hidden (poll.ts); the answer is a light list with an ETag.
   useEffect(() => {
     return startPolling(load, 3000, { whenHidden: "pause" });
@@ -335,7 +335,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
   // Open: everything not finished — waiting, queued, running, waiting for an answer, or put off until a model is free
   // (Roee, 26.11). A task put off by a quota waits; it is not ended.
   const ENDED = ["done", "partial", "failed", "declined", "skipped"];
-  const inFilter = (t: InboxTaskView, f: typeof filter): boolean =>
+  const inFilter = (t: InboxTaskSummary, f: typeof filter): boolean =>
     f === "all" ? true
     : f === "open" ? !ENDED.includes(t.status)
     : f === "waiting" ? t.status === "waiting" || t.status === "queued" || t.status === "deferred-quota"
@@ -354,7 +354,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
   // Waiting rows the dispatcher ranked go in its order (dispatch-view.ts rankSlots); the others stay where they are.
   // A search looks through every task (an ended one too), whatever filter is on.
   const searching = dq.trim() !== "";
-  const found = (t: InboxTaskView): boolean => {
+  const found = (t: InboxTaskSummary): boolean => {
     if (goalHits.has(t.id)) return true;
     const c = t.category && Object.hasOwn(TASK_CATEGORY_NAMES, t.category) ? TASK_CATEGORY_NAMES[t.category] : undefined;
     return matchesQuery(taskSearchText(t, [statusChip(t).text, executorChip(t.runBy, t.kind).text, exName(t.runBy), ...(c ? [c.he, c.en] : [])]), dq);
@@ -502,7 +502,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
  * Run, each with its own "Run". Nothing here starts by itself and there is no "run all" loop: one tap = one task. On the
  * PC the tap runs it; on the phone it asks the PC (the same path as the task's row).
  */
-function ApproveSection({ tasks, state, act, busy }: { tasks: InboxTaskView[]; state: InboxState; act: Act; busy: boolean }) {
+function ApproveSection({ tasks, state, act, busy }: { tasks: InboxTaskSummary[]; state: InboxSummaryState; act: Act; busy: boolean }) {
   return (
     <section className="card stack tinbox-approve" aria-label={L("ממתינות לאישורי", "Waiting for my approval")}>
       <b>✋ {L("ממתינות לאישורי", "Waiting for my approval")} <span className="tinbox-chip">{tasks.length}</span></b>
@@ -571,7 +571,7 @@ function AgQuotaLine({ q }: { q: AntigravityQuota }) {
 }
 
 /** Why the last run did not succeed, for the task's box: kept after it goes back to the queue, hidden once it is done or running. */
-function failLine(t: InboxTaskView): string | undefined {
+function failLine(t: InboxTaskSummary): string | undefined {
   if (!t.lastFail || t.status === "done" || t.status === "running") return undefined;
   const word = t.lastFail.status === "deferred-quota" ? L("נדחתה", "Put off") : t.lastFail.status === "partial" ? L("הסתיימה חלקית", "Partly done") : L("לא הצליחה", "Did not succeed");
   return `⚠ ${word} (${new Date(t.lastFail.at).toLocaleString()}): ${t.lastFail.note}`;
@@ -592,7 +592,7 @@ type Act = (path: string, body?: unknown, runOf?: string) => Promise<void>;
  * The PC's question "Run this task in Antigravity?", with what the user needs to decide. After a task ended and others
  * are in line it reads "Done: X. Next in line: Y — Start?" with Start / Skip / Clear the queue (nothing starts by itself).
  */
-function RunAsk({ t, state, act, busy }: { t: InboxTaskView; state: InboxState; act: Act; busy: boolean }) {
+function RunAsk({ t, state, act, busy }: { t: InboxTaskSummary; state: InboxSummaryState; act: Act; busy: boolean }) {
   const ask = t.runAsk!;
   const answer = (decision: string, runOf?: string) => act("/api/task-inbox/run-answer", { requestId: ask.requestId, decision }, runOf);
   return (
@@ -634,7 +634,7 @@ function RunAsk({ t, state, act, busy }: { t: InboxTaskView; state: InboxState; 
 }
 
 /** One task in the queue: a table row on the computer, a card on the phone. */
-const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, starting: _starting, clearBusy }: { t: InboxTaskView; run?: RunView | undefined; state: InboxState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; starting?: boolean; clearBusy?: () => void }) {
+const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, starting: _starting, clearBusy }: { t: InboxTaskSummary; run?: RunView | undefined; state: InboxSummaryState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; starting?: boolean; clearBusy?: () => void }) {
   const st = statusChip(t);
   const ex = executorChip(t.runBy, t.kind);
   const open = () => (location.hash = `#/task-inbox/${t.id}`);
@@ -692,7 +692,7 @@ const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAssigned, 
  * task" (on: the PC asks "Next in line - Start?" when a task ends; off: the next queued task starts by itself, unless a
  * heavy job runs). Shown when there is a line or a task for the executor.
  */
-function QueuePanel({ state, put }: { state: InboxState; put: (body: Record<string, unknown>) => void }) {
+function QueuePanel({ state, put }: { state: InboxSummaryState; put: (body: Record<string, unknown>) => void }) {
   const rows = (["antigravity", "local"] as const).map((ex) => {
     const line = state.tasks.filter((t) => t.runBy === ex && t.queued).sort((a, b) => a.queued! - b.queued!);
     const any = state.tasks.some((t) => t.runBy === ex);
@@ -794,7 +794,7 @@ function AddTask({ onDone }: { onDone: () => void }) {
 }
 
 /** A task's own page: the spec, the live plan, the policy, an asked step, the changes, the checks and the result. */
-function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxState; act: Act; busy: boolean; run?: RunView | undefined }) {
+function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxSummaryState; act: Act; busy: boolean; run?: RunView | undefined }) {
   const [t, setT] = useState<InboxTaskView | null>(null);
   const [editing, setEditing] = useState(false);
   useEffect(() => {
@@ -881,7 +881,8 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxState
           <div><b className="small">{L("מטרה", "Goal")}</b><p className="tinbox-goal">{t.goal}</p></div>
           {t.acceptance && <div><b className="small">{L("קבלה", "Acceptance")}</b><p className="tinbox-goal">{t.acceptance}</p></div>}
           {t.outOfScope && <div><b className="small">{L("מחוץ לתחום", "Out of scope")}</b><p className="tinbox-goal">{t.outOfScope}</p></div>}
-          <div><b className="small">{L("נתיבים מותרים", "Allowed paths")}</b><div className="row wrap">{t.allowedPaths.map((p) => <code key={p} dir="ltr">{p}</code>)}</div></div>
+          {/* An older or relayed task may come without its paths: show the line only when there are some. */}
+          {!!t.allowedPaths?.length && <div><b className="small">{L("נתיבים מותרים", "Allowed paths")}</b><div className="row wrap">{t.allowedPaths.map((p) => <code key={p} dir="ltr">{p}</code>)}</div></div>}
           {t.check && <div><b className="small">{L("בדיקה", "Check")}</b> <code dir="ltr">{t.check}</code></div>}
           <p className="small muted">{L(`גבולות: תקרה ${Math.max(t.maxMinutes, 120)} דק׳ · עד ${t.maxFiles} קבצים · סיכון ${t.risk === "low" ? "נמוך" : t.risk === "high" ? "גבוה" : "בינוני"}`, `Limits: ${Math.max(t.maxMinutes, 120)} min ceiling · up to ${t.maxFiles} files · ${t.risk} risk`)}</p>
         </section>

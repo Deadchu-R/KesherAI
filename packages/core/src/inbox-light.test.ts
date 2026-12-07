@@ -5,6 +5,7 @@ import { etagMatches, etagOf, lightTask, LIGHT_GOAL_CHARS, pageOf, searchGoalIds
 import { taskInboxRoutes } from "./routes/task-inbox.js";
 import type { TaskInbox } from "./inbox-runner.js";
 import type { KesherServices } from "./services.js";
+import type { InboxSummaryDropped, InboxTaskSummary } from "@kesher/shared";
 
 /** A task as big as the real ones: a long goal, a diff, a step log and a report. */
 const fat = (i: number) => ({
@@ -122,4 +123,13 @@ test("GET /api/task-inbox/search answers only ids, and the summary list stays sm
   const list = await app.inject({ method: "GET", url: "/api/task-inbox?fields=summary" });
   assert.ok(!list.body.includes("deepword"), "the summary list does not carry the full goal");
   assert.deepEqual((await app.inject({ method: "GET", url: "/api/task-inbox/search" })).json(), { ids: [] });
+});
+
+test("summaryTask drops exactly the always-present fields the InboxTaskSummary type marks optional", () => {
+  const full = { ...page(3), allowedPaths: ["apps/web/"], forbiddenPaths: [".env"], check: "pnpm -s typecheck" };
+  const s: InboxTaskSummary = summaryTask(full as never);
+  // Keep this list and the type in step: a field dropped here but required in the type crashes the rows (0.6.588).
+  const dropped: InboxSummaryDropped[] = ["allowedPaths", "forbiddenPaths", "check"];
+  for (const k of dropped) assert.equal((s as Record<string, unknown>)[k], undefined, k);
+  assert.equal(s.id, "t3");
 });

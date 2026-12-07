@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { claudeWindowPercent, type ClaudeState, type InboxState } from "@kesher/shared";
+import { claudeWindowPercent, type ClaudeState, type InboxSummaryState } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
@@ -42,7 +42,7 @@ export function ClaudeCodeCard() {
   const [s, setS] = useState<ClaudeState | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    void api<InboxState>(INBOX_SUMMARY_PATH).then((x) => setS(x.claude ?? null), () => undefined);
+    void api<InboxSummaryState>(INBOX_SUMMARY_PATH).then((x) => setS(x.claude ?? null), () => undefined);
   }, []);
   if (!s) return null;
   const check = () => {

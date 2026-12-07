@@ -1,4 +1,4 @@
-import { TASK_CATEGORIES, TASK_CATEGORY_NAMES, type InboxTaskView, type TaskCategory } from "@kesher/shared";
+import { TASK_CATEGORIES, TASK_CATEGORY_NAMES, type InboxTaskSummary, type TaskCategory } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
@@ -32,7 +32,7 @@ export function CategorySelect({ category, manual, onPick }: { category: TaskCat
  * @param p.t - The task.
  * @param p.onDone - Called after a change (to load the list again).
  */
-export function CategoryChip({ t, onDone }: { t: InboxTaskView; onDone?: () => void }) {
+export function CategoryChip({ t, onDone }: { t: InboxTaskSummary; onDone?: () => void }) {
   if (!t.category) return null;
   const set = (v: string): void => {
     api(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/category`, { method: "PUT", body: { category: v } }).then(

@@ -14,8 +14,8 @@ export interface StepEstimateInput {
   /** The most files the task may touch. */
   maxFiles: number;
   goal: string;
-  /** The check KesherAI runs after the work (empty: none). */
-  check: string;
+  /** The check KesherAI runs after the work (empty: none; missing in the summary list: none). */
+  check?: string;
   /** The acceptance text: a research task's parts are its list items. */
   acceptance?: string;
 }
