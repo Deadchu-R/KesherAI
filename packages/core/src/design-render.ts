@@ -244,6 +244,13 @@ async function shoot(browser: PwBrowser, base: string, job: DesignJob, hubBase?:
         const v = (await (await r.fetch()).json()) as { version?: string };
         await r.fulfill({ json: { ...v, version: String(v.version ?? "").split(".").slice(0, 2).join("."), commit: undefined } });
       });
+      // The first-run welcome must never cover a board (it hid the chat card on ExtensionSignature): the server's own
+      // answer with show forced off. Added before the file's mocks, so a board that wants the welcome (welcome.json) wins.
+      await page.route("**/api/onboarding", async (r) => {
+        if (r.request().method() !== "GET") return r.fallback();
+        const o = (await (await r.fetch()).json().catch(() => ({}))) as Record<string, unknown>;
+        await r.fulfill({ json: { ...o, show: false } });
+      });
     }
     // The phone talks to the PC through a pairing token (remote), as the real phone app does; the hub keeps its language under another key.
     await page.addInitScript((a) => {
