@@ -57,7 +57,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
   platform (Windows/macOS/Linux/Android, NVIDIA/AMD/Apple/CPU-only): KesherAI is for all users (Roee 25–26.11).
   Keep Gemini reports short ("under 1,200 words"): long ones came back cut off or empty.
 - Screens: design-doc board first (cloud doc for inbox/hub). Every report ends with what's next, then start it.
-- Releases: follow the "Release recipe" section below; then ONE message only (Roee 2026-12-07, replaces the three updates): when the version is available in the app, say the version number and what was added. No "building" message, no status/next-steps report, no per-agent or per-fix messages; failures that block him or decisions only he can make are the only other messages.
+- Releases: follow the "Release recipe" section below; then ONE message only (Roee 2026-12-07, replaces the three updates): when the version is available in the app, say the version number and what was added. At most two more per release, each only if it applies (Roee 2026-12-07): one message about a problem in the build, and one message about the check done during the build. No "building" message, no status/next-steps report, no per-agent or per-fix messages; failures that block him or decisions only he can make are the only other messages.
 - Testing on his PC: only through KesherAI itself; close what you open (Unreal etc.), leave KesherAI open.
 - Usage credits: he may spend credits already loaded, never reload or buy more; stop when they run out.
 
