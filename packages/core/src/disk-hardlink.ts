@@ -13,9 +13,10 @@
  * bytes. A link shares permissions and the modified time, so the person is told that before choosing it.
  */
 import { createReadStream } from "node:fs";
-import { link, lstat, rename, rm } from "node:fs/promises";
+import { link, lstat, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { guardPath, type DiskEnv } from "./disk-rules.js";
+import { replaceFile } from "./replace-file.js";
 
 /** What happened to one extra copy. */
 export interface LinkOutcome {
@@ -101,7 +102,7 @@ export async function hardlinkCopies(keep: string, extras: string[], bytes: numb
       const tmp = join(dirname(path), `.kesher-link-${Math.random().toString(36).slice(2, 10)}`);
       try {
         await link(keep, tmp);
-        await rename(tmp, path);
+        await replaceFile(tmp, path);
         // A copy that already had other links keeps its bytes alive: nothing is given back for it.
         out.push({ path, result: "linked", freed: st.nlink > 1n ? 0 : bytes });
       } catch (err) {

@@ -1,8 +1,9 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { probeText } from "./video-cut.js";
+import { replaceFile } from "./replace-file.js";
 import { encodeWithFallback, encoderArgs, type EncoderPicker, type VideoEncoder } from "./video-encoder.js";
 
 /**
@@ -234,7 +235,7 @@ export async function prepare(r: PrepRunner, input: string, dir: string, id: str
     if (kind === "video") st.encoder = await encodeWithFallback(video.picker, video.encoder ?? "libx264", (e) => r.run(proxyArgs(input, tmp(proxy), v.fps, e)));
     else await r.run(audioProxyArgs(input, tmp(proxy)));
   });
-  await rename(tmp(proxy), join(dir, proxy));
+  await replaceFile(tmp(proxy), join(dir, proxy));
   st.ready.proxy = true;
 
   if (kind === "video") {
@@ -243,7 +244,7 @@ export async function prepare(r: PrepRunner, input: string, dir: string, id: str
     // From the 480 p proxy just made, not the original: the same 160 px thumbnails, about 5 times faster (measured: a 2 min
     // 1080 p file, 9.0 s from the original, 1.8 s from the proxy).
     await timed("sprite", () => r.run(spriteArgs(join(dir, proxy), tmp("sprite.jpg"), layout)));
-    await rename(tmp("sprite.jpg"), join(dir, "sprite.jpg"));
+    await replaceFile(tmp("sprite.jpg"), join(dir, "sprite.jpg"));
     await writeFile(join(dir, "sprite.json"), JSON.stringify(layout));
     st.sprite = layout;
     st.ready.sprite = true;
@@ -255,7 +256,7 @@ export async function prepare(r: PrepRunner, input: string, dir: string, id: str
     await timed("peaks", () => r.stream(pcmArgs(input), (c) => b.push(c)));
     const peaks = b.finish();
     await writeFile(tmp("peaks.bin"), peaks);
-    await rename(tmp("peaks.bin"), join(dir, "peaks.bin"));
+    await replaceFile(tmp("peaks.bin"), join(dir, "peaks.bin"));
     st.peaks = { rate: PEAK_RATE, perColumn: PEAKS_PER_COLUMN, columns: peaks.length / 2 };
     st.ready.peaks = true;
   }

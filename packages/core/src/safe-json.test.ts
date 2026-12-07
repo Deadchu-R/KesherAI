@@ -26,3 +26,10 @@ test("writeJsonAtomic writes whole JSON and leaves no temp file", async () => {
   assert.deepEqual(JSON.parse(await readFile(f, "utf8")), { n: 1 });
   await assert.rejects(readFile(`${f}.tmp`));
 });
+
+test("writeJsonAtomic: many saves at once do not collide", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-safejson-"));
+  const f = join(dir, "c.json");
+  await Promise.all(Array.from({ length: 25 }, (_, n) => writeJsonAtomic(f, { n })));
+  assert.equal(typeof (JSON.parse(await readFile(f, "utf8")) as { n: number }).n, "number");
+});

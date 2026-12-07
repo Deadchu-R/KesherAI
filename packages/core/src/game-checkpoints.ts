@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync } from "node:fs";
-import { copyFile, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /**
  * Checkpoints around engine writes (RESEARCH_LOG "Gap list: engine work without the engine open", 2026-11-20, step 5).
@@ -163,8 +164,9 @@ export class GameCheckpoints {
     await mkdir(this.dir(), { recursive: true });
     const file = join(this.dir(), "index.json");
     // Write then rename, so a crash never leaves half an index.
-    await writeFile(`${file}.tmp`, JSON.stringify(list.slice(-MAX_CHECKPOINTS)));
-    await rename(`${file}.tmp`, file);
+    const tmp = uniqueTmp(file);
+    await writeFile(tmp, JSON.stringify(list.slice(-MAX_CHECKPOINTS)));
+    await replaceFile(tmp, file);
   }
 
   private blobPath(hash: string): string {
@@ -190,7 +192,7 @@ export class GameCheckpoints {
       if (existsSync(dest)) await rm(tmp, { force: true });
       else {
         await mkdir(dirname(dest), { recursive: true });
-        await rename(tmp, dest);
+        await replaceFile(tmp, dest);
       }
       return id;
     } catch (err) {

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readdir, readFile, rename } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
+import { replaceFile } from "@kesher/shared/replace-file";
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
 
@@ -78,7 +79,7 @@ export function workerHost(o: { dataDir: string; version: string; exe: string; m
     await rm(tmp, { recursive: true, force: true });
     await cp(dirname(o.exe), tmp, { recursive: true });
     await rm(dest, { recursive: true, force: true });
-    await rename(tmp, dest);
+    await replaceFile(tmp, dest);
     // Older copies are removed when nothing runs from them (a running one is skipped: Windows keeps it locked).
     for (const v of await readdir(appDir).catch(() => [])) {
       if (v !== o.version) await rm(join(appDir, v), { recursive: true, force: true }).catch(() => undefined);

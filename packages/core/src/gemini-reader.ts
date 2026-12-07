@@ -18,7 +18,7 @@ import { batchIds, buildBatchPrompt, MAX_BATCH, splitBatch, splitBatchWithModel,
 import { designNote, finishedNote, overdueNote, scheduledDue, waitingNote, type NoteState, type ResearchNote } from "./research-notify.js";
 import type { AskJson } from "./tool-router.js";
 import { pageLinks, type PageRead } from "./travel/site-read.js";
-import { replaceFile } from "./replace-file.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /**
  * The Gemini research reader (Roee, 29.11): research runs as scheduled actions in the Gemini web app, signed in inside
@@ -1335,7 +1335,7 @@ export class GeminiReader {
 
   private async save(): Promise<void> {
     await mkdir(this.d.dataDir, { recursive: true });
-    const tmp = `${this.d.file}.tmp`;
+    const tmp = uniqueTmp(this.d.file);
     await writeFile(tmp, JSON.stringify(this.saved));
     await replaceFile(tmp, this.d.file);
   }

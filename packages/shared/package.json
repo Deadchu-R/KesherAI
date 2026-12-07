@@ -12,6 +12,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./replace-file": {
+      "source": "./src/replace-file.ts",
+      "types": "./dist/replace-file.d.ts",
+      "default": "./dist/replace-file.js"
+    },
     "./update-helpers": {
       "source": "./src/update-helpers.ts",
       "types": "./dist/update-helpers.d.ts",

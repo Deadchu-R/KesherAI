@@ -7,8 +7,9 @@
  * companion-remote.ts decide whether it runs (allow-list, expiry, one use, rate limit, a pinned phone key), and a short
  * sealed result goes back to the phone on the next call. The hub sees only who talks to whom, never what.
  */
-import { chmod, readFile, rename, writeFile } from "node:fs/promises";
+import { chmod, readFile, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 import {
   COMPANION_ACTION_COMMAND,
   COMPANION_KIND_CMD,
@@ -133,10 +134,10 @@ export class CompanionRemote {
     if (!this.state) return;
     this.state.nonces = this.nonces.snapshot();
     this.state.rate = this.limit.snapshot();
-    const tmp = `${this.d.file}.tmp`;
+    const tmp = uniqueTmp(this.d.file);
     await writeFile(tmp, JSON.stringify(this.state), { mode: 0o600 });
     await chmod(tmp, 0o600).catch(() => undefined);
-    await rename(tmp, this.d.file);
+    await replaceFile(tmp, this.d.file);
   }
 
   /** @returns What to show. */

@@ -1,4 +1,5 @@
-import { open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { open, readFile, stat, unlink, writeFile } from "node:fs/promises";
+import { replaceFile, uniqueTmp } from "@kesher/shared/replace-file";
 
 /** Files this big or bigger are split into parallel range parts (when the server allows ranges). */
 export const PARALLEL_MIN_BYTES = 1024 ** 3;
@@ -90,8 +91,9 @@ export async function loadParts(part: string, size: number): Promise<PartsFile |
  */
 export async function saveParts(part: string, state: PartsFile): Promise<void> {
   const file = partsFilePath(part);
-  await writeFile(`${file}.tmp`, JSON.stringify(state));
-  await rename(`${file}.tmp`, file);
+  const tmp = uniqueTmp(file);
+  await writeFile(tmp, JSON.stringify(state));
+  await replaceFile(tmp, file);
 }
 
 /**

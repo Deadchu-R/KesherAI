@@ -1,7 +1,8 @@
 import { EventEmitter } from "node:events";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, open, readFile, rename, stat, statfs, unlink, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, stat, statfs, unlink, writeFile } from "node:fs/promises";
+import { replaceFile, uniqueTmp } from "@kesher/shared/replace-file";
 import { dirname, isAbsolute } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -315,9 +316,9 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
       });
     try {
       await mkdir(dirname(file), { recursive: true });
-      const tmp = `${file}.tmp`;
+      const tmp = uniqueTmp(file);
       await writeFile(tmp, JSON.stringify({ version: 1, jobs }), "utf8");
-      await rename(tmp, file);
+      await replaceFile(tmp, file);
     } catch {
       // The list is a convenience: a failed write never stops a download.
     }
@@ -847,7 +848,7 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
         }
         checked = true;
       }
-      await rename(part, req.dest);
+      await replaceFile(part, req.dest);
       await unlink(partsFilePath(part)).catch(() => undefined);
       delete job.etaSeconds;
       delete job.verified;

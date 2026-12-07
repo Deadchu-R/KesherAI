@@ -8,8 +8,9 @@
  * built-in modules; `node:sqlite` is not in every Electron's Node and a native module cannot be bundled. The data is a
  * few KB, written whole and atomically (temp file, then rename), so a power cut never leaves half a file.
  */
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, normalize, parse, resolve, sep } from "node:path";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /** About 800 tokens, counted at 3 characters a token (Hebrew costs more per character than English). */
 export const HANDOFF_MAX_CHARS = 2400;
@@ -45,9 +46,9 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 /** Writes a JSON file whole and atomically, readable by this user only. */
 async function writeJson(file: string, value: unknown): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
+  const tmp = uniqueTmp(file);
   await writeFile(tmp, JSON.stringify(value), { mode: 0o600 });
-  await rename(tmp, file).catch(async (err) => {
+  await replaceFile(tmp, file).catch(async (err) => {
     await rm(tmp, { force: true });
     throw err;
   });
