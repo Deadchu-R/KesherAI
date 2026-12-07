@@ -4,6 +4,8 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { executorName } from "../dispatch-view";
 import { useLeadLive } from "../lead-live";
+import { INBOX_SUMMARY_PATH } from "../inbox-delta";
+import { keepIfSame } from "../poll";
 import { DispatchChat } from "./Dispatcher";
 import { LeadLive } from "./LeadLive";
 
@@ -18,7 +20,7 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  */
 export function LeadChatPage() {
   const [s, setS] = useState<InboxState>();
-  const load = () => void api<InboxState>("/api/task-inbox").then(setS, () => undefined);
+  const load = () => void api<InboxState>(INBOX_SUMMARY_PATH).then((x) => setS((old) => keepIfSame(old, x)), () => undefined);
   useEffect(load, []);
   const live = useLeadLive();
   const name = (e: string) => executorName(e as Parameters<typeof executorName>[0], getLocale() === "he");

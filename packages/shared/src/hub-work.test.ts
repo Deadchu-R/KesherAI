@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentCard } from "./hub-agents.js";
 import type { AgentRunState, HubBoardItem, HubInboxTask } from "./hub-protocol.js";
-import { cleanFilters, inboxMetaOf, leavers, listOrder, modelsOf, nextEntries, NO_FILTERS, nowRows, passes, phaseCounts, phaseOf, runToWorkTask, toWorkTask, workKindOf, workerOf, type WorkSource, type WorkTask } from "./hub-work.js";
+import { cleanFilters, inboxMetaOf, sameInboxReport, leavers, listOrder, modelsOf, nextEntries, NO_FILTERS, nowRows, passes, phaseCounts, phaseOf, runToWorkTask, toWorkTask, workKindOf, workerOf, type WorkSource, type WorkTask } from "./hub-work.js";
 
 const src = (over: Partial<WorkSource> = {}): WorkSource => ({ taskId: "t1", title: "Fix it", status: "waiting", executor: "auto", route: "pc", createdAt: 100, ...over });
 const inbox = (over: Partial<NonNullable<WorkSource["inbox"]>> = {}): NonNullable<WorkSource["inbox"]> => ({ from: "claude", executor: "antigravity", deviceId: "pc1", at: 200, ...over });
@@ -40,6 +40,16 @@ test("the payload mapping keeps the PC's newest fields and drops the ones it sto
   assert.deepEqual(inboxMetaOf(r, "pc1"), { from: "self-work", executor: "local", deviceId: "pc1", at: 5, model: "qwen3", boardId: "b1", priority: 1, queuePos: 2, kind: "research", startedAt: 3 });
   assert.deepEqual(inboxMetaOf({ taskId: "t1", title: "x", state: "waiting", executor: "claude", from: "claude", at: 6 }, "pc1"), { from: "claude", executor: "claude", deviceId: "pc1", at: 6 }, "an older PC");
   assert.equal(inboxMetaOf({ ...r, priority: 0 }, "pc1").priority, 0, "priority 0 is kept");
+});
+
+test("sameInboxReport: a repeated report changes nothing, any new field does", () => {
+  const r: HubInboxTask = { taskId: "t1", title: "x", state: "running", executor: "local", from: "self-work", at: 5, branch: "b", result: "ok" };
+  const held = { title: "x", status: "running", line: "ok", branch: "b", inbox: inboxMetaOf(r, "pc1") };
+  assert.equal(sameInboxReport(held, r, "pc1"), true);
+  assert.equal(sameInboxReport(held, { ...r, state: "done" }, "pc1"), false, "state");
+  assert.equal(sameInboxReport(held, { ...r, at: 6 }, "pc1"), false, "a newer report");
+  assert.equal(sameInboxReport(held, { ...r, result: "more" }, "pc1"), false, "result");
+  assert.equal(sameInboxReport({ ...held, inbox: undefined }, r, "pc1"), false, "a task not yet from a report");
 });
 
 test("kinds: research, conversion (convert, port, migrate, Hebrew) and code", () => {

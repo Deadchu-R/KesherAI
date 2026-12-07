@@ -11,9 +11,10 @@ import { toast } from "../library";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurfaceShell";
 import { loadState } from "../status-surfaces-view";
 import { StaleChainList, stepLabel } from "./StaleChain";
+import { inboxSummaryPath } from "../inbox-delta";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 
-const read = () => api<InboxState>(`/api/task-inbox?tz=${new Date().getTimezoneOffset()}`);
+const read = () => api<InboxState>(inboxSummaryPath());
 
 /** The words of the off state. */
 const offWords = () => L("כבוי: משימות מחכות ל-Run בלי הגבלה.", "Off: tasks wait for Run with no limit.");

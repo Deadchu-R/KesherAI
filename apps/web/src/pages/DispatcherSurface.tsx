@@ -17,8 +17,9 @@ import { loadState, rankedWaiting } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
 import "./dispatcher-surface.css";
+import { inboxSummaryPath } from "../inbox-delta";
 
-const read = () => api<InboxState>(`/api/task-inbox?tz=${new Date().getTimezoneOffset()}`);
+const read = () => api<InboxState>(inboxSummaryPath());
 
 /** The words of the off state. */
 const offWords = () => L("המתזמן כבוי: התור לפי הסדר שבו המשימות הגיעו.", "The dispatcher is off: the queue keeps the order tasks came in.");

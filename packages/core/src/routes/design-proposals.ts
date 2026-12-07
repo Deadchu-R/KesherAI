@@ -7,6 +7,8 @@
 import type { FastifyInstance } from "fastify";
 import { designPrompt } from "@kesher/shared";
 import type { DesignProposals, ProposalState } from "../design-proposals.js";
+import { listRev, summaryProposal } from "../design-proposals-light.js";
+import { etagMatches, pageOf } from "../inbox-light.js";
 
 type Id = { Params: { id: string } };
 
@@ -21,7 +23,24 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
     return reply.code(x.statusCode ?? 500).send({ error: (e as Error).message, ...(x.code === "approved-exists" ? { code: x.code, approved: x.approved } : {}) });
   };
 
-  app.get("/api/design-proposals", async () => ({ items: await store.list(), candidates: store.candidatesDir }));
+  /**
+   * The list. `?fields=summary` cuts the long texts (design-proposals-light.ts) and `?limit=&offset=` takes one page
+   * (with `total`); the answer carries a `rev` and an ETag, so an unchanged poll is a 304 and a client redraws only
+   * when `rev` changed. Without the query the answer is as before.
+   */
+  app.get<{ Querystring: { fields?: string; limit?: string; offset?: string } }>("/api/design-proposals", async (req, reply) => {
+    const summary = req.query.fields === "summary";
+    const all = await store.list();
+    const page = pageOf(all, req.query.offset, req.query.limit);
+    const items = summary ? page.items.map(summaryProposal) : page.items;
+    const tail = page.paged ? { total: page.total, offset: Math.max(0, Math.floor(Number(req.query.offset)) || 0) } : {};
+    if (!summary && !page.paged) return { items, candidates: store.candidatesDir };
+    const rev = listRev(JSON.stringify(items));
+    const etag = `W/"d${summary ? "s" : "f"}${rev}"`;
+    reply.header("etag", etag).header("cache-control", "no-cache");
+    if (etagMatches(req.headers["if-none-match"], etag)) return reply.code(304).send();
+    return { items, candidates: store.candidatesDir, rev, ...tail };
+  });
 
   // The page as JSON (never served as a page on this origin): the interface shows it only in a sandboxed frame.
   app.get<Id>("/api/design-proposals/:id/page", async (req, reply) => {

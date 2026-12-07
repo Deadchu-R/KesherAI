@@ -36,6 +36,24 @@ export function inboxMetaOf(r, deviceId) {
         ...(r.cause ? { cause: r.cause } : {}),
     };
 }
+/**
+ * Whether a PC's report says nothing new about a task the hub page already holds: the same title, state, result,
+ * branch and report fields. The page then skips saving and redrawing the list (a PC repeats its reports on every sync).
+ *
+ * @param task - The task as the page holds it.
+ * @param r - The PC's report.
+ * @param deviceId - The PC that sent it.
+ * @returns True when applying the report would change nothing.
+ */
+export function sameInboxReport(task, r, deviceId) {
+    if (!task.inbox || task.title !== r.title || task.status !== r.state)
+        return false;
+    if ((task.line ?? undefined) !== (r.result || undefined))
+        return false;
+    if (r.branch && task.branch !== r.branch)
+        return false;
+    return JSON.stringify(task.inbox) === JSON.stringify(inboxMetaOf(r, deviceId));
+}
 /** A conversion task: its title or goal asks to convert, port or migrate something (as the task inbox routes them). */
 const CONVERSION = /\b(convert|conversion|port|porting|migrate)\b|המר|העבר/i;
 /**

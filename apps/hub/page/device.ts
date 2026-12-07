@@ -14,7 +14,7 @@ import { DEFAULT_OPT_IN, HUB_LIMITS, syncPinger, type HubClaudeRunning, type Hub
 import { chooseRoute, type RouteDecision } from "../../../packages/shared/src/hub-route.js";
 import { applyAgentBatch, RUN_STARTING_MS, runStarting, type AgentCard } from "../../../packages/shared/src/hub-agents.js";
 import { sameLabel, type AgentLabel } from "../../../packages/shared/src/agent-label.js";
-import { inboxMetaOf, type InboxMeta } from "../../../packages/shared/src/hub-work.js";
+import { inboxMetaOf, sameInboxReport, type InboxMeta } from "../../../packages/shared/src/hub-work.js";
 import type { AssignTo } from "../../../packages/shared/src/task-assign.js";
 import type { ProviderQuota } from "../../../packages/shared/src/provider-quotas.js";
 import { RunUndo } from "../../../packages/shared/src/run-undo.js";
@@ -1146,6 +1146,9 @@ export class HubDevice {
       task = { taskId: r.taskId, title: r.title, spec: "", executor: r.executor === "claude" ? "claude-cloud" : r.executor === "local" || r.executor === "gemini" ? "pc-local" : "pc-antigravity", ifOffline: "wait", route: r.executor === "claude" ? "claude-cloud" : "pc", to: from, toName: pc?.name ?? "PC", createdAt: r.at || Date.now(), status, history: [] };
       this.tasks.unshift(task);
     } else if (task.inbox && task.inbox.at > r.at) {
+      return;
+    } else if (sameInboxReport(task, r, from)) {
+      // The PC repeats a report that changes nothing: no save and no redraw of the whole task list.
       return;
     }
     // The PC's report replaces its earlier "Started on the PC." answer: the card follows the report from here on.

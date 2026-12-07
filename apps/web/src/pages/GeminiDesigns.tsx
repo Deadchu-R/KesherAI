@@ -19,7 +19,7 @@ import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
 import { FolderLine, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
-import { startPolling } from "../poll";
+import { keepIfSame, startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -288,9 +288,9 @@ function DesignCard({ p, reload, all = [], older = [], arrivals = 1 }: { p: Prop
 
 /** The designs view of the research library. */
 export function GeminiDesigns() {
-  const [data, setData] = useState<{ items: Proposal[]; candidates: string } | null>(null);
+  const [data, setData] = useState<{ items: Proposal[]; candidates: string; rev?: string } | null>(null);
   const [show, setShow] = useState<"open" | "decided">("open");
-  const load = () => void api<{ items: Proposal[]; candidates: string }>("/api/design-proposals").then(setData, () => setData({ items: [], candidates: "" }));
+  const load = () => void api<{ items: Proposal[]; candidates: string; rev?: string }>("/api/design-proposals?fields=summary").then((r) => setData((old) => keepIfSame(old, r)), () => setData({ items: [], candidates: "" }));
   useEffect(() => {
     load();
     const t = startPolling(load, 20_000, { whenHidden: "pause", skipFirst: true });

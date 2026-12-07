@@ -13,7 +13,7 @@ import { DEFAULT_OPT_IN, HUB_LIMITS, syncPinger } from "../../../packages/shared
 import { chooseRoute } from "../../../packages/shared/src/hub-route.js";
 import { applyAgentBatch, RUN_STARTING_MS, runStarting } from "../../../packages/shared/src/hub-agents.js";
 import { sameLabel } from "../../../packages/shared/src/agent-label.js";
-import { inboxMetaOf } from "../../../packages/shared/src/hub-work.js";
+import { inboxMetaOf, sameInboxReport } from "../../../packages/shared/src/hub-work.js";
 import { RunUndo } from "../../../packages/shared/src/run-undo.js";
 import { rememberDirect } from "./direct.js";
 import { makeTransports, pairChannel } from "../../../packages/shared/src/relay-transport.js";
@@ -1110,6 +1110,10 @@ export class HubDevice {
             this.tasks.unshift(task);
         }
         else if (task.inbox && task.inbox.at > r.at) {
+            return;
+        }
+        else if (sameInboxReport(task, r, from)) {
+            // The PC repeats a report that changes nothing: no save and no redraw of the whole task list.
             return;
         }
         // The PC's report replaces its earlier "Started on the PC." answer: the card follows the report from here on.

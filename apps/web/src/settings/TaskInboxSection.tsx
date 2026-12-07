@@ -10,6 +10,8 @@ import { GeminiReaderCard } from "./GeminiReaderCard";
 import { GhostCliHours } from "./GhostCliHours";
 import { GhostCliTrialCard } from "./GhostCliTrialCard";
 import { StaleChainList } from "./StaleChain";
+import { inboxSummaryPath } from "../inbox-delta";
+import { keepIfSame } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -431,8 +433,8 @@ export function TaskInboxSection() {
   const [s, setS] = useState<InboxState | null>(null);
   const [repo, setRepo] = useState("");
   const load = () =>
-    void api<InboxState>(`/api/task-inbox?tz=${new Date().getTimezoneOffset()}`).then((x) => {
-      setS(x);
+    void api<InboxState>(inboxSummaryPath()).then((x) => {
+      setS((old) => keepIfSame(old, x));
       setRepo((r) => r || x.settings.repo || "");
     }, () => undefined);
   useEffect(() => {

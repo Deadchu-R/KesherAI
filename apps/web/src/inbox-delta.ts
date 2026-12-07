@@ -27,6 +27,15 @@ export interface InboxAnswer {
 export const INBOX_SUMMARY_PATH = "/api/task-inbox?fields=summary";
 
 /**
+ * The summary list path with the viewer's timezone (`?tz=`, minutes west of UTC), for pages that show quota times.
+ *
+ * @param tz - The offset, default the browser's own.
+ */
+export function inboxSummaryPath(tz: number = new Date().getTimezoneOffset()): string {
+  return `${INBOX_SUMMARY_PATH}&tz=${tz}`;
+}
+
+/**
  * Whether a path is the task list that can be asked for changes only (not `?full=1`, not already `since`).
  *
  * @param path - The request path with its query.

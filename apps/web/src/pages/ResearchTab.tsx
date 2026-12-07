@@ -32,7 +32,7 @@ import { RefreshNow } from "../RefreshNow";
 import { INBOX_REF, shownResearchTitle } from "../research-title";
 import { modeChip } from "../research-deep-toggle";
 import { ResearchMoveButton, ResearchMoveUndo } from "./ResearchMove";
-import { startPolling } from "../poll";
+import { keepIfSame, startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -90,7 +90,7 @@ function DesignSection({ filter }: { filter: "all" | "not-sent" | "sent" | "done
   useEffect(() => {
     const load = () => {
       void api<{ designs?: Array<{ id: string; title: string; prompt: string }> }>("/api/gemini-reader/agents").then((r) => setQ(r.designs ?? []), () => undefined);
-      void api<{ items: Array<{ id: string; title: string; state: string }> }>("/api/design-proposals").then((r) => setProps(r.items), () => undefined);
+      void api<{ items: Array<{ id: string; title: string; state: string }> }>("/api/design-proposals?fields=summary").then((r) => setProps((old) => keepIfSame(old, r.items)), () => undefined);
     };
     load();
     const t = startPolling(load, 20_000, { whenHidden: "pause", skipFirst: true });
