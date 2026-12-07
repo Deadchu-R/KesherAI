@@ -244,9 +244,57 @@ jobs:
           gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" --title "KesherAI $VERSION" --notes "" || true
           gh release upload "v$VERSION" apps/desktop/out/*Setup*.exe apps/desktop/out/latest.yml --clobber
 
+  # Updates in parts (r-20261126-04, packages/core/src/parts-manifest.ts): next to the installers, two small zips and
+  # one manifest, so an installed app can later fetch only the part that changed instead of the whole installer.
+  #   core-<ver>.zip  the server: every workspace package's dist that the core runs on (packages/<name>/dist/**)
+  #   ui-<ver>.zip    the interface: apps/web/dist (served as resources/web in the installed app)
+  #   manifest.json   version, minShell, sha256 and size of each zip; manifest.sig when PARTS_SIGNING_KEY is set
+  # The parts are plain JavaScript and web files (native modules stay in the installer), so one Linux build serves
+  # all three systems. minShell is the oldest installer the parts run on: the repository variable PARTS_MIN_SHELL,
+  # else this version (the safe default: older installers are sent the installer, not the parts).
+  # A problem here never stops a release: no app reads the parts yet, and the installers are published without them.
+  parts:
+    needs: [check, prepare]
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages && pnpm --filter @kesher/web build
+      - name: Pack the parts and write the manifest
+        env:
+          PARTS_SIGNING_KEY: ${{ secrets.PARTS_SIGNING_KEY }}
+          MIN_SHELL: ${{ vars.PARTS_MIN_SHELL }}
+        run: |
+          set -e
+          VERSION=$(node -p "require('./package.json').version")
+          OUT="$RUNNER_TEMP/parts"
+          mkdir -p "$OUT"
+          # -X: no extra file attributes, so the same files give the same bytes; paths stay relative to the repo.
+          zip -qrX "$OUT/core-$VERSION.zip" packages/shared/dist packages/providers/dist packages/downloads/dist \
+            packages/plugin-sdk/dist packages/skills/dist packages/agent/dist packages/core/dist
+          (cd apps/web/dist && zip -qrX "$OUT/ui-$VERSION.zip" .)
+          node --conditions=source --import tsx scripts/parts-manifest.ts "$VERSION" "${MIN_SHELL:-$VERSION}" "$OUT" \
+            "core=$OUT/core-$VERSION.zip" "ui=$OUT/ui-$VERSION.zip"
+          ls -l "$OUT"
+      - name: Upload the parts to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          OUT="$RUNNER_TEMP/parts"
+          FILES="$OUT/core-$VERSION.zip $OUT/ui-$VERSION.zip $OUT/manifest.json"
+          [ -f "$OUT/manifest.sig" ] && FILES="$FILES $OUT/manifest.sig"
+          gh release upload "v$VERSION" $FILES --clobber
+
   # The "what's new" list the app shows before updating: from the commits since the last release.
   notes:
-    needs: [prepare, build]
+    needs: [prepare, build, parts]
     # Published even if one system's build failed (the others' installers are good), but never without the draft.
     if: always() && needs.prepare.result == 'success'
     runs-on: ubuntu-latest
