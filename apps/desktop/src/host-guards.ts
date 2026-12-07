@@ -23,7 +23,8 @@ export class RequestLogGate {
    * @returns True when this request should be logged.
    */
   shouldLog(path: string, now: number = Date.now()): boolean {
-    if ((this.seen.get(path) ?? 0) >= now - this.windowMs) return false;
+    const last = this.seen.get(path);
+    if (last !== undefined && last >= now - this.windowMs) return false;
     this.seen.delete(path);
     this.seen.set(path, now);
     if (this.seen.size > this.maxPaths) {
