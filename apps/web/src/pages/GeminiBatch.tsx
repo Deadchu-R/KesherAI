@@ -29,6 +29,8 @@ interface BatchList {
   kinds: Partial<Record<BatchKind, number>>;
   limits: GeminiBatchLimits;
   used: number;
+  /** The owner's order of the automatic list, saved on the PC (older PCs send none). */
+  order?: string[];
 }
 
 /** What `POST /api/gemini-batch` returns. */
@@ -69,8 +71,6 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
   const [done, setDone] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  // The owner's own order of the automatic list (↑ / ↓), on top of the priority order (shared gemini-batch-auto.ts).
-  const [order, setOrder] = useState<string[]>([]);
   const load = useCallback(() => void api<BatchList>("/api/gemini-batch").then(setList, (e) => toast((e as Error).message)), []);
   useEffect(load, [load]);
   useEffect(() => {
@@ -89,6 +89,9 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
   const sentRows = shownRows(all.filter((r) => r.state === "sent"), shown);
   const ids = liveTicked(all.filter((r) => r.state === "waiting"), ticked);
   const free = Math.max(0, max - (list?.used ?? 0));
+  // The owner's own order of the automatic list (↑ / ↓), on top of the priority order (shared gemini-batch-auto.ts);
+  // kept on the PC (PUT /api/gemini-batch/order), so the page, the chat card and the phone share it and it stays.
+  const order = list?.order ?? [];
   const pick = (next: string[]) => {
     const r = ticksWithinLimit(next, all, max);
     setTicked(r.keys);
@@ -154,6 +157,17 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
   const pool = batchPriority(waitingRows.filter((r) => !r.held), order).map((r) => r.key);
   const auto = autoBatchKeys(all, list.limits, { kinds: shown, order });
   const byKey = new Map(all.map((r) => [r.key, r] as const));
+  /** Moves an item up or down: shown at once in every open card, then saved on the PC (a failure reloads its order). */
+  const move = (k: string, by: -1 | 1): void => {
+    const moved = moveInOrder(pool, k, by);
+    // Keys of kinds not shown now keep their saved places after the shown ones.
+    const next = [...moved, ...order.filter((x) => !moved.includes(x))].slice(0, 2000);
+    shareList({ ...list, order: next });
+    void api<{ order: string[] }>("/api/gemini-batch/order", { method: "PUT", body: { order: next } }).catch((e) => {
+      toast((e as Error).message);
+      load();
+    });
+  };
   const awaiting = all.filter((r) => r.state === "sent" && r.claim === "unconfirmed").length;
   return (
     <div className="stack gbatch">
@@ -173,8 +187,8 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
               <span className="gbatch-title" dir="auto">{i + 1}. {num(r)}{r.title}</span>
               {chip(r.kind)}
               <span className="gbatch-actions">
-                <button type="button" aria-label={L("הזז למעלה", "Move up")} disabled={!i} onClick={() => setOrder(moveInOrder(pool, k, -1))}>↑</button>
-                <button type="button" aria-label={L("הזז למטה", "Move down")} disabled={pool.indexOf(k) >= pool.length - 1} onClick={() => setOrder(moveInOrder(pool, k, 1))}>↓</button>
+                <button type="button" aria-label={L("הזז למעלה", "Move up")} disabled={!i} onClick={() => move(k, -1)}>↑</button>
+                <button type="button" aria-label={L("הזז למטה", "Move down")} disabled={pool.indexOf(k) >= pool.length - 1} onClick={() => move(k, 1)}>↓</button>
               </span>
             </div>
           );

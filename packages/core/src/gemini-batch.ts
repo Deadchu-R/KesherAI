@@ -17,7 +17,7 @@
  * ones it takes ({@link GeminiBatches.claim}) and says when they are delivered ({@link GeminiBatches.finish}). An unclaimed
  * copy is offered again after `BATCH_CLAIM.unconfirmedMinutes` (no slot held), so two chats never take the same task.
  */
-import { BATCH_ID, batchKey, buildGeminiBatches, cleanBatchLimits, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type GeminiBatchLimits, categoryOf, codeBatchEnding, codeRules, designBatchEnding, designRules, REVISION_CATEGORY, selectBatchRows, batchLabel, type BatchKind, type BatchSelection, type GeminiBatchCopy, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow, type AgentPromptItem } from "@kesher/shared";
+import { BATCH_ID, BATCH_KEY, batchKey, buildGeminiBatches, cleanBatchLimits, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type GeminiBatchLimits, categoryOf, codeBatchEnding, codeRules, designBatchEnding, designRules, REVISION_CATEGORY, selectBatchRows, batchLabel, type BatchKind, type BatchSelection, type GeminiBatchCopy, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow, type AgentPromptItem } from "@kesher/shared";
 import { BATCH_DEFAULT_PROVIDER, batchClaimPhase, type BatchClaimArgs, type BatchClaimResult, type BatchDoneResult } from "@kesher/shared";
 import { buildDesignQueue, REVISION_PREFIX, type DesignQueueInput } from "./design-queue.js";
 import { submitEnding } from "./research-deep.js";
@@ -76,6 +76,22 @@ export interface GeminiBatchSaved {
   limits?: GeminiBatchLimits;
   /** 2 once the limits were saved with ten per copy as the default (older files kept the old default of 4). */
   limitsVersion?: number;
+  /** The owner's own order of the automatic list (↑ / ↓ on the card), item keys first to last; kept on the PC (07.12). */
+  order?: string[];
+}
+
+/** The most keys a saved order holds (the waiting pool is a few hundred items, ~500 at the most seen). */
+export const MAX_BATCH_ORDER = 2000;
+
+/**
+ * Checks an order sent by a card: a list of item keys (`<kind>:<id>`), each once, at most {@link MAX_BATCH_ORDER}.
+ *
+ * @param order - The body's `order`.
+ * @returns The clean list, or undefined when it is not one.
+ */
+export function cleanBatchOrder(order: unknown): string[] | undefined {
+  if (!Array.isArray(order) || order.length > MAX_BATCH_ORDER || order.some((k) => typeof k !== "string" || !BATCH_KEY.test(k))) return undefined;
+  return [...new Set(order as string[])];
 }
 
 /** The per-copy default before 6.12; a file that still holds it gets the new default (he never chose 4 himself). */
@@ -107,6 +123,8 @@ export interface GeminiBatchList {
   /** The owner's limits and the slots in use (items in progress at Gemini). */
   limits: GeminiBatchLimits;
   used: number;
+  /** The owner's saved order of the automatic list (only keys still waiting); see {@link GeminiBatches.setOrder}. */
+  order: string[];
 }
 
 /** What a build returns. */
@@ -289,7 +307,26 @@ export class GeminiBatches {
       cats.set(r.category, (cats.get(r.category) ?? 0) + 1);
       kinds[r.kind] = (kinds[r.kind] ?? 0) + 1;
     }
-    return { rows, categories: [...cats].map(([id, count]) => ({ id, count })), kinds, limits: savedLimits(st), used: rows.filter((r) => r.state === "sent").length };
+    const waiting = new Set(rows.filter((r) => r.state === "waiting").map((r) => r.key));
+    const order = (st.order ?? []).filter((k) => waiting.has(k));
+    return { rows, categories: [...cats].map(([id, count]) => ({ id, count })), kinds, limits: savedLimits(st), used: rows.filter((r) => r.state === "sent").length, order };
+  }
+
+  /**
+   * Saves the owner's order of the automatic list (↑ / ↓ on the card), so the PC, the phone and the chat card show the
+   * same order and it outlives the card. Keys no longer waiting are dropped when the list is read.
+   *
+   * @param order - Item keys, first to last (checked by {@link cleanBatchOrder}).
+   * @returns The saved order, or undefined when it is not a list of item keys.
+   */
+  setOrder(order: unknown): Promise<string[] | undefined> {
+    const clean = cleanBatchOrder(order);
+    if (!clean) return Promise.resolve(undefined);
+    return this.serial(async () => {
+      const st = await this.d.load();
+      await this.d.save({ ...st, order: clean });
+      return clean;
+    });
   }
 
   /**

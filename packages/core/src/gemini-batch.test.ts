@@ -293,3 +293,15 @@ test("build: keys asked by name keep the asked order (the automatic list's prior
   const b = await svc.build({ ids: ["design:t3", "design:t1"] });
   assert.deepEqual(b.copies[0]!.ids, ["design:t3", "design:t1"]);
 });
+
+test("order: the ↑ / ↓ order is saved on the PC, read back with the list (only keys still waiting), and checked", async () => {
+  const { svc, store } = make([task("t1"), task("t2"), task("t3")], { marks: { "design:t3": { at: "x" } } });
+  assert.deepEqual((await svc.list()).order, [], "none saved yet");
+  assert.deepEqual(await svc.setOrder(["design:t2", "design:t1", "design:t2", "design:t3", "design:gone"]), ["design:t2", "design:t1", "design:t3", "design:gone"], "each key once");
+  assert.deepEqual((await svc.list()).order, ["design:t2", "design:t1"], "a sent or vanished key is not shown");
+  assert.equal(await svc.setOrder("design:t1"), undefined);
+  assert.equal(await svc.setOrder(["../etc"]), undefined);
+  assert.equal(await svc.setOrder(Array.from({ length: 2001 }, (_, i) => `design:t${i}`)), undefined);
+  await svc.setState(["design:t1"], "sent");
+  assert.deepEqual(store.state.order, ["design:t2", "design:t1", "design:t3", "design:gone"], "other saves keep the order");
+});

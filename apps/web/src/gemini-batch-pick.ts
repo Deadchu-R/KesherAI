@@ -177,10 +177,11 @@ export interface NextPick {
  * @param rows - The list of GET /api/gemini-batch.
  * @param kind - "research" or "deep" (the two are never mixed; a prompt moved by the deep override already has its new kind).
  * @param limits - The owner's limits (`maxInFlight`, `perCopy`).
+ * @param order - The owner's saved ↑ / ↓ order (GET /api/gemini-batch `order`): those keys go first, in it.
  */
-export function pickNextForGemini(rows: readonly GeminiBatchRow[], kind: "research" | "deep", limits: GeminiBatchLimits): NextPick {
+export function pickNextForGemini(rows: readonly GeminiBatchRow[], kind: "research" | "deep", limits: GeminiBatchLimits, order: readonly string[] = []): NextPick {
   // The same automatic pick as the "Copy for Gemini" card (shared gemini-batch-auto.ts), for this tab's kind only.
-  return autoBatchKeys(rows, limits, { kinds: [kind] });
+  return autoBatchKeys(rows, limits, { kinds: [kind], order });
 }
 
 /**

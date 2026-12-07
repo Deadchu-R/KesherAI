@@ -36,6 +36,7 @@ test("copy next: priority category order, then KesherAI#n; regular and deep apar
   assert.deepEqual(p.keys, ["research:15", "research:11", "research:12", "research:20"], "0a first, then 1 by id, then unmapped by id; max 4");
   assert.equal(p.blocked, undefined);
   assert.deepEqual(pickNextForGemini(rs, "deep", lim).keys, ["deep:1"]);
+  assert.deepEqual(pickNextForGemini(rs, "research", lim, ["research:30", "research:5"]).keys, ["research:30", "research:15", "research:11", "research:12"], "the saved order goes first; a sent key in it is skipped");
 });
 
 test("copy next: never beyond the in-flight limit or the per-copy count; blocked reasons", () => {

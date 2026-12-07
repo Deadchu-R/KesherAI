@@ -1,6 +1,6 @@
 /**
  * "Copy next for Gemini" (Tasks › Research and Deep Research; the same tab is the chat panel and the phone): ONE press copies
- * the next few research prompts that were not sent yet, in priority order (docs/WORK_LIST.md category order, then
+ * the next few research prompts that were not sent yet, in priority order (the owner's saved ↑ / ↓ order first, then docs/WORK_LIST.md category order, then
  * KesherAI#n ascending; `pickNextForGemini`), as the very same text "Copy many for Gemini" copies (POST /api/gemini-batch),
  * marks exactly the items of that copy as sent (POST /api/gemini-batch/state) and refreshes the page, so the next press
  * continues. The count is the owner's own limits (items per copy, items in flight). Plain API calls: no chat, no model turn.
@@ -24,23 +24,23 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
  * @param p.onChanged - Called after a copy so the tab refreshes its list by itself.
  */
 export function CopyNextForGemini({ kind, version, onChanged }: { kind: "research" | "deep"; version?: unknown; onChanged: () => void }) {
-  const [list, setList] = useState<{ rows: GeminiBatchRow[]; limits: GeminiBatchLimits } | null>(null);
+  const [list, setList] = useState<{ rows: GeminiBatchRow[]; limits: GeminiBatchLimits; order?: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [line, setLine] = useState("");
-  const load = useCallback(() => void api<{ rows: GeminiBatchRow[]; limits: GeminiBatchLimits }>("/api/gemini-batch").then(setList, () => undefined), []);
+  const load = useCallback(() => void api<{ rows: GeminiBatchRow[]; limits: GeminiBatchLimits; order?: string[] }>("/api/gemini-batch").then(setList, () => undefined), []);
   // `version` only triggers a new look (the tab reloaded its list).
   useEffect(load, [load, version]);
   const he = getLocale() === "he";
   const limits = list?.limits ?? GEMINI_BATCH_LIMITS.defaults;
-  const pick = pickNextForGemini(list?.rows ?? [], kind, limits);
+  const pick = pickNextForGemini(list?.rows ?? [], kind, limits, list?.order);
   const reason = list && pick.blocked ? nextBlockedReason(pick, limits.maxInFlight, he) : "";
   const press = async (): Promise<void> => {
     setBusy(true);
     try {
       // Look again right before copying: the list on the page may be a few seconds old.
-      const fresh = await api<{ rows: GeminiBatchRow[]; limits: GeminiBatchLimits }>("/api/gemini-batch");
+      const fresh = await api<{ rows: GeminiBatchRow[]; limits: GeminiBatchLimits; order?: string[] }>("/api/gemini-batch");
       setList(fresh);
-      const p = pickNextForGemini(fresh.rows, kind, fresh.limits);
+      const p = pickNextForGemini(fresh.rows, kind, fresh.limits, fresh.order);
       if (!p.keys.length) {
         setLine(nextBlockedReason(p, fresh.limits.maxInFlight, he));
         return;
@@ -55,7 +55,7 @@ export function CopyNextForGemini({ kind, version, onChanged }: { kind: "researc
       // from there, so the items are marked as well ("Return to waiting" undoes it). A long batch splits: only this press's
       // copy is marked, the rest stay waiting.
       if (!(await copyText(c.text))) toast(L("העתיקו מהחלון שנפתח. הפריטים סומנו בתהליך ב-Gemini.", "Copy it from the sheet that opened. The items are marked in progress at Gemini."));
-      const r = await api<{ list?: { rows: GeminiBatchRow[]; limits: GeminiBatchLimits } }>("/api/gemini-batch/state", { method: "POST", body: { ids: c.ids, action: "sent" } });
+      const r = await api<{ list?: { rows: GeminiBatchRow[]; limits: GeminiBatchLimits; order?: string[] } }>("/api/gemini-batch/state", { method: "POST", body: { ids: c.ids, action: "sent" } });
       const ids = c.ids.map((k) => k.split(":")[1] ?? k);
       setLine(copiedNextLine(ids, p.used + c.ids.length, he));
       if (r.list) setList(r.list);

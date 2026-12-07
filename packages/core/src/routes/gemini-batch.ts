@@ -34,4 +34,10 @@ export async function geminiBatchRoutes(app: FastifyInstance, batches: GeminiBat
   // The owner's limits (items in progress at Gemini at once, items per copy): raised in the card or in Settings.
   app.get("/api/gemini-batch/limits", async () => batches.limits());
   app.put<{ Body: unknown }>("/api/gemini-batch/limits", async (req) => batches.setLimits(req.body));
+  // The owner's order of the automatic list (↑ / ↓), kept on the PC so every card and the phone share it.
+  app.put<{ Body: { order?: unknown } | null }>("/api/gemini-batch/order", async (req, reply) => {
+    const order = await batches.setOrder(req.body?.order);
+    if (!order) return reply.code(400).send({ error: "order must be a list of item keys (<kind>:<id>), at most 2000." });
+    return { order };
+  });
 }
