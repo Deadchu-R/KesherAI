@@ -3756,7 +3756,10 @@ export class TaskInbox {
     if (!log) return [];
     const week = await log.read({ since: this.now() - 7 * 86_400_000, limit: 5000 });
     const known = new Set(week.filter((e) => e.level === "suggestion").map((e) => `${e.executor}|${e.task ?? ""}|${e.size ?? ""}|${e.numbers?.saved ?? 0}`));
-    const fresh = findSavings(week).filter((s) => !known.has(`${s.executor}|${s.task ?? ""}|${s.size ?? ""}|${s.numbers?.saved ?? 0}`));
+    const since = this.now() - 7 * 86_400_000;
+    // Research queued this week, for "research asked twice" (tasks without `addedAt` predate the dispatcher: skipped).
+    const research = (await this.list()).filter((t) => t.kind === "research" && (t.addedAt ?? 0) >= since);
+    const fresh = findSavings(week, research).filter((s) => !known.has(`${s.executor}|${s.task ?? ""}|${s.size ?? ""}|${s.numbers?.saved ?? 0}`));
     const out: string[] = [];
     for (const s of fresh) {
       let why = s.why ?? "";

@@ -26,3 +26,28 @@ test("no suggestion for a small model, bigger steps, failed runs, other sizes or
   ];
   assert.deepEqual(findSavings(list).filter((x) => x.model), []);
 });
+
+test("the same research asked twice in the week gives one suggestion on the later ask", () => {
+  const research = [
+    { id: "r-2", title: "M: KesherAI#16 Repo map with Tree-sitter (done when: a report)", kind: "research", addedAt: 20 },
+    { id: "r-1", title: "Repo Map with Tree-sitter.", kind: "research", addedAt: 10 },
+    { id: "r-3", title: "Voice cloning on CPU", kind: "research", addedAt: 30 },
+    { id: "c-1", title: "Voice cloning on CPU", kind: "code", addedAt: 40 },
+  ];
+  const s = findSavings([{ at: 1, level: "info", executor: "gemini", task: "r-2", event: "run-end", numbers: { requests: 6, ok: 1 } }], research);
+  assert.equal(s.length, 1);
+  assert.equal(s[0]!.task, "r-2");
+  assert.equal(s[0]!.executor, "gemini");
+  assert.equal(s[0]!.numbers?.saved, 6);
+  assert.equal(s[0]!.numbers?.asks, 2);
+  assert.match(s[0]!.why!, /asked 2 times this week \(r-1, r-2\)/);
+});
+
+test("different or too short research topics are not called repeats", () => {
+  const research = [
+    { id: "a", title: "Repo map", kind: "research" },
+    { id: "b", title: "Repo map", kind: "research" },
+    { id: "c", title: "Godot capture without an editor", kind: "research" },
+  ];
+  assert.deepEqual(findSavings([], research), []);
+});

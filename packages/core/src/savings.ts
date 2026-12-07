@@ -10,11 +10,38 @@
  * - the reviewer rejected a run after many requests (a smaller task or a better spec saves them);
  * - heavy steps repeated (the same big input sent again and again within runs).
  * - a big model for tiny steps: small tasks that a big model finished in a few requests, again and again.
+ * - research asked twice: the same research topic queued again in the window (read the first report instead).
  */
+import { topicPart } from "./research-deep.js";
 import { median, type UsageEntry } from "./usage-log.js";
 
 /** A suggestion before it gets a time. */
 export type Saving = Omit<UsageEntry, "at">;
+
+/** A research task as the "asked twice" detector needs it (the inbox's view has more). */
+export interface ResearchAsk {
+  id: string;
+  title: string;
+  /** Only `research` tasks count; absent = code. */
+  kind?: string;
+  /** When it came into the queue (ms); used for the order, oldest first. */
+  addedAt?: number;
+}
+
+/**
+ * The key two research asks share when they are the same topic: the topic part of the title (no size prefix, no
+ * "done when" tail, no `KesherAI#n` number), lower case, with punctuation and extra spaces dropped.
+ *
+ * @param title - The research task's title.
+ * @returns The key, or "" when nothing is left to compare.
+ */
+export function researchKey(title: string): string {
+  return topicPart(title)
+    .replace(/^\s*KesherAI#\d+\s*[:\-–]?\s*/i, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
 
 /** Failures of one task with the same reason that make a retry loop. */
 const SAME_FAILURE = 3;
@@ -24,6 +51,8 @@ const HEAVY_REPEATS = 3;
 export const TINY_REQUESTS = 5;
 /** Tiny steps on one big model this many times in the window are a pattern. */
 const TINY_REPEATS = 3;
+/** A research topic shorter than this (after `researchKey`) is too vague to call two asks the same. */
+const MIN_TOPIC = 12;
 
 /**
  * Whether a model name looks like a big (slow or costly) model: a top tier (Opus, Pro, Ultra, GPT-5 or o-series
@@ -47,9 +76,10 @@ const sentence = (s: string): string => s.replace(/\s+/g, " ").trim();
  * Runs the detectors over log entries (any order).
  *
  * @param entries - The entries of the window (a day or a week).
+ * @param research - The research tasks queued in the same window (for "research asked twice"); optional.
  * @returns Suggestions, each with `numbers.saved` (the estimated requests saved over the window) and the evidence in `why`.
  */
-export function findSavings(entries: readonly UsageEntry[]): Saving[] {
+export function findSavings(entries: readonly UsageEntry[], research: readonly ResearchAsk[] = []): Saving[] {
   const out: Saving[] = [];
   const ends = entries.filter((e) => e.event === "run-end" && e.numbers?.requests !== undefined);
 
@@ -91,6 +121,22 @@ export function findSavings(entries: readonly UsageEntry[]): Saving[] {
   for (const e of ends.filter((x) => x.size === "S" && x.numbers?.ok === 1 && x.numbers.requests! <= TINY_REQUESTS && isBigModel(x.model))) tiny.set(e.model!, [...(tiny.get(e.model!) ?? []), e]);
   for (const [model, runs] of tiny) {
     if (runs.length >= TINY_REPEATS) out.push({ level: "suggestion", executor: runs[0]!.executor, model, size: "S", event: "saving", numbers: { saved: runs.reduce((n, r) => n + (r.numbers?.requests ?? 0), 0), runs: runs.length }, why: sentence(`${model} finished ${runs.length} small tasks in ${TINY_REQUESTS} requests or fewer. A smaller, faster model would do steps this size.`) });
+  }
+
+  // Research asked twice: the same topic queued again; the later asks repeat work a report already holds.
+  const asks = new Map<string, ResearchAsk[]>();
+  for (const r of research.filter((x) => x.kind === "research")) {
+    const key = researchKey(r.title);
+    if (key.length >= MIN_TOPIC) asks.set(key, [...(asks.get(key) ?? []), r]);
+  }
+  for (const group of asks.values()) {
+    if (group.length < 2) continue;
+    const [first, ...again] = [...group].sort((a, b) => (a.addedAt ?? 0) - (b.addedAt ?? 0) || a.id.localeCompare(b.id));
+    // The requests the repeats used, when their runs are logged; else one per repeat (at least the ask itself).
+    const used = again.reduce((n, r) => n + (ends.find((e) => e.task === r.id)?.numbers?.requests ?? 1), 0);
+    const ids = new Set(group.map((r) => r.id));
+    const executor = ends.find((e) => e.task !== undefined && ids.has(e.task))?.executor ?? "research";
+    out.push({ level: "suggestion", executor, task: again[again.length - 1]!.id, event: "saving", numbers: { saved: used, asks: group.length }, why: sentence(`The research "${topicPart(first!.title).slice(0, 80)}" was asked ${group.length} times this week (${[first!, ...again].map((r) => r.id).join(", ")}). Read the first report before asking again.`) });
   }
   return out;
 }
