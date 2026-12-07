@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { checkSecurityWiring } from "../packages/shared/src/audit-check.js";
-import { checkCommitIdentities, checkExtensionManifest, checkPersonalData, checkVersions, type ExtensionManifest, type TrackedFile } from "../packages/shared/src/release-check.js";
+import { checkCommitIdentities, checkExtensionManifest, checkPersonalData, checkVersions, scanDue, type ExtensionManifest, type TrackedFile } from "../packages/shared/src/release-check.js";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -46,6 +46,15 @@ function commitAddresses(): string[] {
   }
 }
 
+/** Commit subjects, newest first (the last 300 are plenty to find the last scan); empty when this is not a git checkout. */
+function commitSubjects(): string[] {
+  try {
+    return execFileSync("git", ["log", "-n", "300", "--format=%s"], { cwd: root, maxBuffer: 8 * 1024 * 1024 }).toString("utf8").split("\n");
+  } catch {
+    return [];
+  }
+}
+
 const extDir = "apps/browser-extension";
 const findings = [
   ...checkVersions(versions),
@@ -56,4 +65,9 @@ const findings = [
 ];
 for (const f of findings) console.log(`✗ [${f.check}] ${f.message}`);
 if (findings.length === 0) console.log("✓ versions agree; the extension manifest is ready for the stores; no personal data in git");
+// The scan rule is a reminder, not a blocker: an urgent fix may still ship before the scan.
+const scan = scanDue(commitSubjects());
+console.log(scan.due
+  ? `! [scan] ${scan.releases} releases since the last security scan: run the security and performance scan now`
+  : `✓ ${scan.releases} release(s) since the last security scan${scan.found ? "" : " (none found in the last 300 commits)"}; the next is due at 5`);
 process.exitCode = findings.length ? 1 : 0;

@@ -145,3 +145,30 @@ export function checkCommitIdentities(addresses: readonly string[]): ReleaseFind
   const bad = new Set(addresses.map((a) => a.trim()).filter((a) => a && !/^[^@\s]*noreply[^@\s]*@|@[^@\s]*noreply[^@\s]*$/i.test(a)));
   return bad.size ? [{ check: "identity", message: `${bad.size} commit address(es) are not no-reply addresses (run: git log --format=%ae%n%ce | sort -u)` }] : [];
 }
+
+/** A release commit's subject starts with its version, e.g. `0.6.588: …`. */
+const RELEASE_SUBJECT = /^\d+\.\d+\.\d+:/;
+/** A security scan commit, e.g. `Security scan 07.12: …` or `Security & performance scan …`. */
+const SCAN_SUBJECT = /\bsecurity (?:(?:&|and) performance )?scan\b/i;
+
+/**
+ * Counts the releases since the last security scan (Roee's rule: a security and performance scan after every 5
+ * builds), so `pnpm release:check` can say when the next one is due instead of someone counting by hand.
+ *
+ * @param subjects - Commit subjects, newest first (`git log --format=%s`). A release whose subject names the scan
+ *   (`0.6.587: Security scan fixes`) counts as the scan.
+ * @param every - How many releases may ship between scans (default 5).
+ * @returns How many releases shipped since the last scan (all of them when none was found), and whether one is due.
+ */
+export function scanDue(subjects: readonly string[], every = 5): { releases: number; found: boolean; due: boolean } {
+  let releases = 0;
+  let found = false;
+  for (const s of subjects) {
+    if (SCAN_SUBJECT.test(s)) {
+      found = true;
+      break;
+    }
+    if (RELEASE_SUBJECT.test(s)) releases++;
+  }
+  return { releases, found, due: releases >= every };
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkCommitIdentities, checkExtensionManifest, checkPersonalData, checkVersions, type ExtensionManifest } from "./release-check.js";
+import { checkCommitIdentities, checkExtensionManifest, checkPersonalData, checkVersions, scanDue, type ExtensionManifest } from "./release-check.js";
 
 test("personal data: real email and home path are found, placeholders and tests are not", () => {
   const f = checkPersonalData([
@@ -61,4 +61,12 @@ test("extension: each store problem is reported", () => {
   assert.match(messages({ ...GOOD, background: { service_worker: "background.js" } }), /both service_worker/);
   assert.match(messages({ ...GOOD, browser_specific_settings: { gecko: { id: "a@b.c" } } }), /data_collection_permissions/);
   assert.match(messages({ ...GOOD, description: "x".repeat(133) }), /description/);
+});
+
+test("scan due: releases are counted back to the last security scan", () => {
+  const log = ["0.6.590: c", "Work list: scan items", "0.6.589: b", "0.6.588: a", "0.6.587: Security scan fixes", "0.6.586: old"];
+  assert.deepEqual(scanDue(log), { releases: 3, found: true, due: false });
+  assert.deepEqual(scanDue(["1.0.5: e", "1.0.4: d", "1.0.3: c", "1.0.2: b", "1.0.1: a", "Security & performance scan 06.12"]), { releases: 5, found: true, due: true });
+  assert.deepEqual(scanDue(["0.1.1: x", "Rust disk scanner"], 5), { releases: 1, found: false, due: false });
+  assert.deepEqual(scanDue([]), { releases: 0, found: false, due: false });
 });
