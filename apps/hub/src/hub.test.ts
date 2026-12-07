@@ -638,6 +638,32 @@ test("Task chat: asks go from a phone to a PC only, answers from a PC to a phone
   assert.equal(sockets.frames(phone.id, "deliver").at(-1)?.t, "deliver");
 });
 
+test("Task chat partial reply: from a PC to a phone only, delivered live and never kept for a phone that is off", async () => {
+  const { hub, sockets } = await setup();
+  const pc = await pair(hub, "pc", "Home PC");
+  const phone = await pair(hub, "phone", "Phone");
+  for (const d of [pc, phone]) {
+    sockets.on.add(d.id);
+    await hub.onOpen(d.id);
+  }
+  const part: SealedBody = { type: "taskchat_partial", chatId: "c1", text: "Splitting the secret task into" };
+  const live = await sealMessage({ from: pc.id, to: phone.id, kind: "taskchat_partial" }, part, pc.keys.privateKey, phone.keys.publicKey);
+  await hub.onFrame(pc.id, JSON.stringify({ t: "send", env: live }));
+  const got = sockets.frames(phone.id, "deliver").at(-1);
+  assert.ok(got?.t === "deliver" && got.env.id === live.id && !JSON.stringify(got.env).includes("secret"));
+  assert.deepEqual(await openEnvelope(got.env, phone.keys.privateKey, pc.keys.publicKey), part);
+  const fake = await sealMessage({ from: phone.id, to: pc.id, kind: "taskchat_partial" }, part, phone.keys.privateKey, pc.keys.publicKey);
+  await hub.onFrame(phone.id, JSON.stringify({ t: "send", env: fake }));
+  assert.deepEqual(sockets.frames(phone.id, "refused").at(-1), { t: "refused", code: "not-allowed", id: fake.id });
+  // The phone goes off: a piece sent now is dropped, and nothing of it comes when the phone is back.
+  sockets.on.delete(phone.id);
+  const late = await sealMessage({ from: pc.id, to: phone.id, kind: "taskchat_partial" }, part, pc.keys.privateKey, phone.keys.publicKey);
+  await hub.onFrame(pc.id, JSON.stringify({ t: "send", env: late }));
+  sockets.on.add(phone.id);
+  await hub.onOpen(phone.id);
+  assert.ok(!sockets.frames(phone.id, "deliver").some((f) => f.t === "deliver" && f.env.id === late.id));
+});
+
 test("agent-event rows have a total cap: the oldest go first, whatever the run", () => {
   const store = new MemoryStore();
   const add = (run: string, n: number) => store.addAgentEvent({ to: "p", from: "pc", run, n, env: "{}", createdAt: 1 }, 50);

@@ -16,7 +16,7 @@
 import { randomB64url } from "../../../packages/shared/src/hub-crypto.js";
 import { ASSIGN_CHOICES } from "../../../packages/shared/src/task-assign.js";
 import { TASK_CHAT_STARTERS, applyStarter } from "../../../packages/shared/src/task-chat-starters.js";
-import { boardStatus, TASK_CHAT_LIMITS, type ChatBoardTask, type TaskChatAction, type TaskChatAnswer, type TaskChatLogRow } from "../../../packages/shared/src/hub-task-chat.js";
+import { boardStatus, TASK_CHAT_LIMITS, type ChatBoardTask, type TaskChatAction, type TaskChatAnswer, type TaskChatLogRow, type TaskChatPartial } from "../../../packages/shared/src/hub-task-chat.js";
 import { boardStateOf, parsePhoneModelUse, phoneModelState, phoneTaskChat, PHONE_MODEL_USE_KEY, shouldUsePhoneModel, type PhoneModelState, type PhoneModelUse } from "../../../packages/shared/src/phone-model.js";
 import { getLocale, h, L } from "./dom.js";
 import { get, put, type HubDevice } from "./device.js";
@@ -55,7 +55,8 @@ export interface TaskChatView {
 }
 
 /** The panel's state: the transcript, the draft, whether it is open (undefined = open when there are messages). */
-const chat: { msgs: ChatMsg[]; draft: string; open?: boolean; loaded: boolean; wired: boolean; applying: Map<string, string> } = { msgs: [], draft: "", loaded: false, wired: false, applying: new Map() };
+/** The transcript and the panel's state. `partial`: the PC model's reply so far per ask (shown while it writes, never saved). */
+const chat: { msgs: ChatMsg[]; draft: string; open?: boolean; loaded: boolean; wired: boolean; applying: Map<string, string>; partial: Map<string, string> } = { msgs: [], draft: "", loaded: false, wired: false, applying: new Map(), partial: new Map() };
 
 /** Loads the saved transcript once (an ask older than the wait is marked unanswered). */
 export function loadTaskChat(render: () => void): void {
@@ -160,6 +161,7 @@ function target(d: HubDevice) {
 
 /** Puts an answer into the transcript (the page calls this for every sealed `taskchat_answer`). */
 export function onChatAnswer(a: TaskChatAnswer, render: () => void): void {
+  chat.partial.delete(a.chatId);
   const ask = chat.msgs.find((m) => m.id === a.chatId && m.who === "me");
   const applyOf = chat.applying.get(a.chatId);
   chat.applying.delete(a.chatId);
@@ -266,6 +268,7 @@ async function askStatus(v: TaskChatView): Promise<void> {
 
 /** A message that got no answer in time is marked, once. */
 function fail(id: string, render: () => void): void {
+  chat.partial.delete(id);
   const m = chat.msgs.find((x) => x.id === id);
   if (!m?.pending) return;
   m.pending = false;
@@ -358,6 +361,31 @@ function proposalCard(v: TaskChatView, m: ChatMsg): HTMLElement {
   );
 }
 
+/**
+ * Shows the PC model's reply so far under the ask it belongs to (the page calls this for every sealed
+ * `taskchat_partial`). Ignored once the ask is answered or given up on, and when it is not longer than what is shown
+ * (a late or repeated piece).
+ *
+ * @param p - The partial reply.
+ * @param render - Draws the panel again.
+ */
+export function onChatPartial(p: TaskChatPartial, render: () => void): void {
+  const ask = chat.msgs.find((m) => m.id === p.chatId && m.who === "me");
+  if (!ask?.pending || p.text.length <= (chat.partial.get(p.chatId)?.length ?? 0)) return;
+  chat.partial.set(p.chatId, p.text);
+  render();
+}
+
+/** The reply being written (hidden from screen readers: the full answer that replaces it is read out once). */
+function writingBubble(text: string): HTMLElement {
+  return h(
+    "div",
+    { class: "tc-msg tc-pc tc-writing", "aria-hidden": "true" },
+    h("div", { class: "tc-text sm", dir: "auto" }, text),
+    h("div", { class: "xs mut" }, L("כותב…", "Writing…")),
+  );
+}
+
 /** One message bubble. */
 function bubble(v: TaskChatView, m: ChatMsg): HTMLElement {
   return h(
@@ -441,6 +469,7 @@ export function taskChatPanel(v: TaskChatView): HTMLElement {
   if (!chat.wired) {
     chat.wired = true;
     v.device.chatListener = (_pc, a) => onChatAnswer(a, v.render);
+    v.device.chatPartialListener = (_pc, p) => onChatPartial(p, v.render);
   }
   loadTaskChat(v.render);
   const pc = target(v.device);
@@ -471,7 +500,7 @@ export function taskChatPanel(v: TaskChatView): HTMLElement {
       ? L("המודל של הטלפון (Gemini Nano) עונה מהלוח האחרון שהמחשב שלח, בלי אינטרנט. שינויים נשמרים כטיוטות ועוברים למחשב כשהוא נדלק; ההחלה שם.", "The phone's own model (Gemini Nano) answers from the last board the PC sent, offline. Changes are kept as drafts and go to the PC when it is on; you Apply them there.")
       : L("מודל קטן על המעבד של המחשב מארגן את הלוח. ההודעות מוצפנות בינך לבין המחשב; המרכז לא רואה אותן.", "A small model on the PC's processor organises the board. Messages are sealed between you and the PC; the hub never sees them.")),
     !pc && !usePhone ? h("div", { class: "tc-off sm", role: "status" }, L("המחשב כבוי. הצ'אט יחזור כשיידלק.", "The PC is off. The chat is back when it is on.")) : null,
-    h("div", { class: "tc-list", role: "log", "aria-live": "polite" }, chat.msgs.length ? chat.msgs.map((m) => bubble(v, m)) : h("div", { class: "mut sm" }, L("עוד אין הודעות. אפשר לבקש: להוסיף משימה, לפצל, להעביר למבצע אחר, להוסיף לתור, להריץ או לעצור, או לסגור כפילות.", "No messages yet. Ask it to add a task, split one, give one to another executor, queue, run or stop one, or close a duplicate."))),
+    h("div", { class: "tc-list", role: "log", "aria-live": "polite" }, chat.msgs.length ? chat.msgs.flatMap((m) => (m.pending && chat.partial.has(m.id) ? [bubble(v, m), writingBubble(chat.partial.get(m.id)!)] : [bubble(v, m)])) : h("div", { class: "mut sm" }, L("עוד אין הודעות. אפשר לבקש: להוסיף משימה, לפצל, להעביר למבצע אחר, להוסיף לתור, להריץ או לעצור, או לסגור כפילות.", "No messages yet. Ask it to add a task, split one, give one to another executor, queue, run or stop one, or close a duplicate."))),
     h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn xs", disabled: !can, title: L("עונה מהלוח, בלי המודל", "Answered from the board, without the model"), onclick: () => (pc ? void askStatus(v) : statusOnPhone(v)) }, L("מה רץ עכשיו?", "What runs now?")),
       h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void sayChip(v, L("מה מחכה לי?", "What waits for me?"), "what waits for me") }, L("מה מחכה לי?", "What waits for me?")),
       h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void sayChip(v, L("מכסות", "Quotas"), "what are the quotas") }, L("מכסות", "Quotas")),

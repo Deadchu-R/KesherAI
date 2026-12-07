@@ -13,7 +13,7 @@ import { cleanAwayNote, type AwayNote } from "./device-status.js";
 import { cleanTailscaleDirect, type TailscaleDirect } from "./direct-path.js";
 import { cleanRelayKeys, type RelayKeys } from "./relay-keys.js";
 import { cleanProviderQuotas, type ProviderQuota } from "./provider-quotas.js";
-import { parseTaskChatAnswer, parseTaskChatAsk, type TaskChatAnswer, type TaskChatAsk } from "./hub-task-chat.js";
+import { parseTaskChatAnswer, parseTaskChatAsk, parseTaskChatPartial, type TaskChatAnswer, type TaskChatAsk, type TaskChatPartial } from "./hub-task-chat.js";
 import { RESEARCH_LIMITS } from "./research-submit.js";
 import { parseCompanionCmd, parseCompanionResult, type CompanionCmd, type CompanionResult } from "./companion-remote.js";
 import { parseLeaseEvents, type LeaseEvent } from "./research-agents.js";
@@ -100,9 +100,9 @@ export function cleanDeviceKind(x: unknown): HubDeviceKind {
 }
 
 /** What a sealed envelope carries (the hub routes by this; the content stays sealed). */
-export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "research_part" | "research_outbox" | "research_lease" | "companion_cmd" | "companion_result";
+export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "taskchat_partial" | "research_part" | "research_outbox" | "research_lease" | "companion_cmd" | "companion_result";
 
-const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
+const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
 
 /** A message the hub relays without reading: `ct` is AES-GCM under a key only the two devices can derive. */
 export interface SealedEnvelope {
@@ -300,6 +300,8 @@ export type SealedBody =
   | ({ type: "taskchat" } & TaskChatAsk)
   /** The PC's answer to the task chat (a reply with a proposal, the result of Apply, or why not), sealed to the page. */
   | ({ type: "taskchat_answer" } & TaskChatAnswer)
+  /** The model's reply so far, while it writes (live only, never kept by the hub; the answer above replaces it). */
+  | ({ type: "taskchat_partial" } & TaskChatPartial)
   /**
    * Hub to the PC that made the Gemini connector address: one part of a research submission (research-submit.ts),
    * packed and cut so each part fits one envelope. `subId` ties the parts together; `part` counts from 0.
@@ -573,6 +575,7 @@ export const BODY_FOR_KIND: Record<SealedKind, SealedBody["type"]> = {
   connector_answer: "connector_answer",
   taskchat: "taskchat",
   taskchat_answer: "taskchat_answer",
+  taskchat_partial: "taskchat_partial",
   research_part: "research_part",
   research_outbox: "research_outbox",
   research_lease: "research_lease",
@@ -658,7 +661,7 @@ export function cleanAgents(x: unknown, reportLinks: boolean): HubAgent[] {
  * @returns Seconds, at least 60.
  */
 export function ttlFor(kind: SealedKind, asked: unknown): number {
-  const max = kind === "approval_request" || kind === "approval_answer" || kind === "approvals" || kind === "board" || kind === "command" || kind === "command_result" || kind === "ask_note" || kind === "relays" || kind === "quotas" || kind === "claude_work" || kind === "taskchat" || kind === "taskchat_answer" ? HUB_LIMITS.approvalTtl : kind === "connector_query" || kind === "connector_answer" ? 60 : kind === "companion_cmd" || kind === "companion_result" ? 300 : HUB_LIMITS.maxTtl;
+  const max = kind === "approval_request" || kind === "approval_answer" || kind === "approvals" || kind === "board" || kind === "command" || kind === "command_result" || kind === "ask_note" || kind === "relays" || kind === "quotas" || kind === "claude_work" || kind === "taskchat" || kind === "taskchat_answer" ? HUB_LIMITS.approvalTtl : kind === "connector_query" || kind === "connector_answer" || kind === "taskchat_partial" ? 60 : kind === "companion_cmd" || kind === "companion_result" ? 300 : HUB_LIMITS.maxTtl;
   const n = typeof asked === "number" && Number.isFinite(asked) ? Math.floor(asked) : HUB_LIMITS.defaultTtl;
   return Math.max(60, Math.min(max, n));
 }
@@ -864,6 +867,10 @@ export function parseSealedBody(x: unknown, kind: SealedKind): SealedBody | null
     case "taskchat_answer": {
       const a = parseTaskChatAnswer(b);
       return a ? { type: "taskchat_answer", ...a } : null;
+    }
+    case "taskchat_partial": {
+      const p = parseTaskChatPartial(b);
+      return p ? { type: "taskchat_partial", ...p } : null;
     }
     case "cloud_started": {
       if (!isHubId(b.taskId)) return null;

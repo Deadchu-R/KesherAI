@@ -335,6 +335,7 @@ button.nowrow { cursor: pointer; } button.nowrow:hover { background: #1e1e22; }
 .tc-msg { max-width: min(92%, 640px); padding: 8px 11px; border-radius: 12px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .tc-me { align-self: flex-end; background: #23263a; border-color: #343a5c; }
 .tc-pc { align-self: flex-start; background: #1c1c20; }
+.tc-writing { opacity: .8; border-style: dashed; }
 .tc-bad { border-color: #4a2a2c; } .tc-err { color: var(--bad); }
 .tc-prop { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 10px; background: #15151a; border: 1px dashed #3a3d52; }
 .tc-acts { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }

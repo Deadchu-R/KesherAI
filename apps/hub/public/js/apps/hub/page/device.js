@@ -808,6 +808,8 @@ export class HubDevice {
             return this.onClaudeWork(env.from, body.sessions, body.running ?? [], body.at);
         if (body.type === "taskchat_answer")
             return void (env.from && this.chatListener?.(env.from, body));
+        if (body.type === "taskchat_partial")
+            return void (env.from && this.chatPartialListener?.(env.from, body));
         if (body.type === "companion_result")
             return this.companion.onResult(body);
         if (body.type === "command_result")
@@ -895,6 +897,8 @@ export class HubDevice {
     }
     /** The Task chat's listener (task-chat.ts): gets each sealed `taskchat_answer` and the PC it came from. */
     chatListener;
+    /** The Task chat's listener for the reply so far while the PC's model writes (sealed `taskchat_partial`, live only). */
+    chatPartialListener;
     /**
      * Seals one Task chat message to a PC and sends it (the hub relays ciphertext only).
      *

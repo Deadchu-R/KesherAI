@@ -294,3 +294,21 @@ test("run is applied but cannot be undone: the log row says so", async () => {
   assert.equal((await m.ask("log")).log![0]!.undoable, false);
   assert.equal((await m.ask("undo")).kind, "refused");
 });
+
+test("say: the reply so far goes to onPartial while the model writes; without onPartial the model is not streamed", async () => {
+  const pieces: string[] = [];
+  let streamed: boolean | undefined;
+  const s = setup(REPLY, {
+    complete: async (_m, o) => {
+      streamed = typeof o.onText === "function";
+      for (const cut of [8, 14, 22, REPLY.length]) o.onText?.(REPLY.slice(0, cut));
+      return REPLY;
+    },
+  });
+  const a = await s.desk.handle({ chatId: "c1", op: "say", text: "split task 1", at: 1_000_000 }, (t) => pieces.push(t));
+  assert.equal(streamed, true);
+  assert.equal(a.kind, "reply");
+  assert.deepEqual(pieces, ["Spli", "Split and cl", "Split and closed"], "nothing before the reply starts");
+  await s.desk.handle({ chatId: "c2", op: "say", text: "split task 1", at: 1_000_000 });
+  assert.equal(streamed, false);
+});

@@ -599,3 +599,88 @@ export function parseTaskChatAnswer(x: unknown): TaskChatAnswer | undefined {
 export function taskChatStale(at: number, now: number): boolean {
   return !(at > 0) || Math.abs(now - at) > 5 * 60_000;
 }
+
+/**
+ * A piece of the model's reply while it is still writing, sealed from the PC to the page that asked (kind
+ * `taskchat_partial`). Live only: the hub never keeps it, and the full {@link TaskChatAnswer} replaces it.
+ */
+export interface TaskChatPartial {
+  /** The ask this belongs to. */
+  chatId: string;
+  /** The reply so far (cleaned, at most {@link TASK_CHAT_LIMITS.replyChars}). */
+  text: string;
+}
+
+/** How often the PC sends a partial reply: at most every `minMs`, at most `max` per answer, only once it has `minChars`. */
+export const TASK_CHAT_PARTIAL = { minMs: 700, max: 8, minChars: 12 } as const;
+
+/**
+ * Checks a partial reply from a PC.
+ *
+ * @param x - Untrusted input.
+ * @returns The partial, or undefined when it is not one.
+ */
+export function parseTaskChatPartial(x: unknown): TaskChatPartial | undefined {
+  if (!x || typeof x !== "object") return undefined;
+  const b = x as Record<string, unknown>;
+  if (typeof b.chatId !== "string" || !ID.test(b.chatId)) return undefined;
+  const text = clean(b.text, TASK_CHAT_LIMITS.replyChars);
+  return text ? { chatId: b.chatId, text } : undefined;
+}
+
+/**
+ * The `reply` field of the model's JSON answer while it is still being written (the schema puts `reply` first, so it
+ * comes before the actions). Reads the JSON string up to its closing quote or the end of what came so far; an escape
+ * cut in the middle is left out until the rest arrives.
+ *
+ * @param raw - The model's output so far.
+ * @returns The reply text so far, or undefined when the `reply` value has not started.
+ */
+export function partialReply(raw: string): string | undefined {
+  const m = /"reply"\s*:\s*"/.exec(raw);
+  if (!m) return undefined;
+  let out = "";
+  for (let i = m.index + m[0].length; i < raw.length; i++) {
+    const c = raw[i]!;
+    if (c === '"') break;
+    if (c !== "\\") {
+      out += c;
+      continue;
+    }
+    const e = raw[i + 1];
+    if (e === undefined) break;
+    if (e === "u") {
+      const hex = raw.slice(i + 2, i + 6);
+      if (!/^[0-9a-fA-F]{4}$/.test(hex)) break;
+      out += String.fromCharCode(parseInt(hex, 16));
+      i += 5;
+      continue;
+    }
+    out += e === "n" || e === "r" || e === "t" ? " " : e === "b" || e === "f" ? "" : e;
+    i++;
+  }
+  return out;
+}
+
+/**
+ * Paces partial replies for one answer: says whether this text should be sent now (it grew, enough time passed since
+ * the last one, and fewer than {@link TASK_CHAT_PARTIAL.max} went).
+ *
+ * @param now - The clock (ms); injectable for tests.
+ * @returns A function taking the reply so far and returning the cleaned text to send, or undefined to skip it.
+ */
+export function partialPacer(now: () => number = Date.now): (text: string) => string | undefined {
+  let last = -Infinity;
+  let sent = 0;
+  let prev = "";
+  return (text) => {
+    const t = clean(text, TASK_CHAT_LIMITS.replyChars);
+    if (sent >= TASK_CHAT_PARTIAL.max || t.length < TASK_CHAT_PARTIAL.minChars || t.length <= prev.length) return undefined;
+    const at = now();
+    if (at - last < TASK_CHAT_PARTIAL.minMs) return undefined;
+    last = at;
+    sent++;
+    prev = t;
+    return t;
+  };
+}

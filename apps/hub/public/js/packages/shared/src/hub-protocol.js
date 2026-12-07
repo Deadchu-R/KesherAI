@@ -13,7 +13,7 @@ import { cleanAwayNote } from "./device-status.js";
 import { cleanTailscaleDirect } from "./direct-path.js";
 import { cleanRelayKeys } from "./relay-keys.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
-import { parseTaskChatAnswer, parseTaskChatAsk } from "./hub-task-chat.js";
+import { parseTaskChatAnswer, parseTaskChatAsk, parseTaskChatPartial } from "./hub-task-chat.js";
 import { RESEARCH_LIMITS } from "./research-submit.js";
 import { parseCompanionCmd, parseCompanionResult } from "./companion-remote.js";
 import { parseLeaseEvents } from "./research-agents.js";
@@ -88,7 +88,7 @@ export const HUB_LIMITS = {
 export function cleanDeviceKind(x) {
     return x === "phone" || x === "claude-chat" || x === "companion" ? x : "pc";
 }
-const SEALED_KINDS = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
+const SEALED_KINDS = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
 /** The opt-in a new PC starts with. */
 export const DEFAULT_OPT_IN = { appear: true, acceptTasks: false, acceptLocal: false, acceptAntigravity: false, reportLinks: false, reportActivity: false, reportFileNames: false, connector: false };
 const EXECUTORS = ["auto", "claude-cloud", "pc-local", "pc-antigravity", "pc-any"];
@@ -167,6 +167,7 @@ export const BODY_FOR_KIND = {
     connector_answer: "connector_answer",
     taskchat: "taskchat",
     taskchat_answer: "taskchat_answer",
+    taskchat_partial: "taskchat_partial",
     research_part: "research_part",
     research_outbox: "research_outbox",
     research_lease: "research_lease",
@@ -250,7 +251,7 @@ export function cleanAgents(x, reportLinks) {
  * @returns Seconds, at least 60.
  */
 export function ttlFor(kind, asked) {
-    const max = kind === "approval_request" || kind === "approval_answer" || kind === "approvals" || kind === "board" || kind === "command" || kind === "command_result" || kind === "ask_note" || kind === "relays" || kind === "quotas" || kind === "claude_work" || kind === "taskchat" || kind === "taskchat_answer" ? HUB_LIMITS.approvalTtl : kind === "connector_query" || kind === "connector_answer" ? 60 : kind === "companion_cmd" || kind === "companion_result" ? 300 : HUB_LIMITS.maxTtl;
+    const max = kind === "approval_request" || kind === "approval_answer" || kind === "approvals" || kind === "board" || kind === "command" || kind === "command_result" || kind === "ask_note" || kind === "relays" || kind === "quotas" || kind === "claude_work" || kind === "taskchat" || kind === "taskchat_answer" ? HUB_LIMITS.approvalTtl : kind === "connector_query" || kind === "connector_answer" || kind === "taskchat_partial" ? 60 : kind === "companion_cmd" || kind === "companion_result" ? 300 : HUB_LIMITS.maxTtl;
     const n = typeof asked === "number" && Number.isFinite(asked) ? Math.floor(asked) : HUB_LIMITS.defaultTtl;
     return Math.max(60, Math.min(max, n));
 }
@@ -484,6 +485,10 @@ export function parseSealedBody(x, kind) {
         case "taskchat_answer": {
             const a = parseTaskChatAnswer(b);
             return a ? { type: "taskchat_answer", ...a } : null;
+        }
+        case "taskchat_partial": {
+            const p = parseTaskChatPartial(b);
+            return p ? { type: "taskchat_partial", ...p } : null;
         }
         case "cloud_started": {
             if (!isHubId(b.taskId))

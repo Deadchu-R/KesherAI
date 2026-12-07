@@ -142,7 +142,9 @@ export const WRITE_PACE = {
 } as const;
 
 /** Kinds kept in memory only, never in the queue table: each one carries a whole state, and the next replaces it. */
-const LIVE_KINDS: ReadonlySet<SealedKind> = new Set<SealedKind>(["progress", "inbox_task", "approvals", "board", "quotas", "claude_work", "command_result"]);
+const LIVE_KINDS: ReadonlySet<SealedKind> = new Set<SealedKind>(["progress", "inbox_task", "approvals", "board", "quotas", "claude_work", "command_result", "taskchat_partial"]);
+/** Of those, kinds delivered only to a recipient that is on now, never kept (a progress note, a task chat reply being written). */
+const UNKEPT_KINDS: ReadonlySet<SealedKind> = new Set<SealedKind>(["progress", "taskchat_partial"]);
 /** Of those, kinds a phone that is off still needs when it comes on, so they are saved (paced) past the hub's sleep. */
 const SAVED_KINDS: ReadonlySet<SealedKind> = new Set<SealedKind>(["inbox_task", "approvals", "command_result"]);
 /** Of those, kinds whose newest message replaces the older one from the same sender (a full snapshot each time). */
@@ -1198,7 +1200,7 @@ export class Hub {
     // A task-inbox report, the approvals waiting on a PC, its shared task board and its providers' quotas go from a PC to the owner's phones (and the hub page) only.
     if ((env.kind === "inbox_task" || env.kind === "approvals" || env.kind === "approval_request" || env.kind === "board" || env.kind === "quotas" || env.kind === "claude_work") && (from.kind !== "pc" || to.kind !== "phone")) return refuse("not-allowed", env.id);
     // An approval answer or a command (Run, Cancel) goes from a paired phone (or the hub page) to a PC only, at a human pace.
-    if ((env.kind === "command_result" || env.kind === "taskchat_answer") && (from.kind !== "pc" || to.kind !== "phone")) return refuse("not-allowed", env.id);
+    if ((env.kind === "command_result" || env.kind === "taskchat_answer" || env.kind === "taskchat_partial") && (from.kind !== "pc" || to.kind !== "phone")) return refuse("not-allowed", env.id);
     // The task chat (sealed, the hub never reads it): from a paired phone or the hub page to a PC, at a human pace.
     if (env.kind === "approval_answer" || env.kind === "command" || env.kind === "taskchat") {
       if (from.kind !== "phone" || to.kind !== "pc") return refuse("not-allowed", env.id);
@@ -1230,7 +1232,7 @@ export class Hub {
    */
   private async relayLive(from: DeviceRow, to: DeviceRow, env: SealedEnvelope, plain: SealedEnvelope, note: SealedEnvelope["note"]): Promise<void> {
     const t = this.now();
-    if (env.kind !== "progress") {
+    if (!UNKEPT_KINDS.has(env.kind)) {
       const list = this.pendingFor(to.id);
       if (list.some((q) => q.id === env.id)) return void this.sockets.send(from.id, { t: "sent", id: env.id, queued: true });
       const keep = list.filter((q) => q.expiresAt > t && !(REPLACING_KINDS.has(env.kind) && q.kind === env.kind && q.from === from.id));

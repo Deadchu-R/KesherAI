@@ -23,6 +23,7 @@ import {
   exportPrivateJwk,
   fitApprovals,
   HUB_LIMITS,
+  partialPacer,
   packJson,
   OUTBOX_PARTS,
   type ResearchOutbox,
@@ -1538,7 +1539,13 @@ export class HubClient {
         ack();
         if (kind !== "phone") return;
         const { type: _type, ...q } = body;
-        const a = await this.lead.handle(q);
+        // The model's reply so far goes to the same page while it writes (paced; live only, the answer replaces it).
+        const pace = partialPacer(this.deps.now ?? Date.now);
+        const from = env.from;
+        const a = await this.lead.handle(q, (soFar) => {
+          const text = pace(soFar);
+          if (text) void this.sendSealed(from, "taskchat_partial", { type: "taskchat_partial", chatId: q.chatId, text }, 60).catch(() => undefined);
+        });
         await this.sendSealed(env.from, "taskchat_answer", { type: "taskchat_answer", ...a }, HUB_LIMITS.approvalTtl);
         return;
       }

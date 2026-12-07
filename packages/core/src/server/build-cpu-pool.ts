@@ -18,6 +18,7 @@ import { promisify } from "node:util";
 import type { KesherConfig } from "../config.js";
 import { CpuPool, CPU_ROLES, idleWithFloor, type CpuRole, type PoolEngine, type PoolSettings, type RoleSpec } from "../cpu-pool.js";
 import { pinRange } from "../cpu-safety.js";
+import { readChatStream } from "../cpu-stream.js";
 import type { GameWatch } from "../game-watch.js";
 import { LlamaEngine, freePort } from "../llamacpp.js";
 
@@ -299,10 +300,10 @@ export interface CpuModels {
   kind(): "router" | "instances";
   /** Whether the pool is on (Settings). */
   enabled(): boolean;
-  /** A chat completion on a role's model through the pool's queue; the answer text. With `schema`, held to that JSON schema. */
-  complete(role: CpuRole, messages: CpuMessage[], o: { maxTokens?: number; temperature?: number; schema?: Record<string, unknown> }, signal?: AbortSignal): Promise<string>;
+  /** A chat completion on a role's model through the pool's queue; the answer text. With `schema`, held to that JSON schema; with `onText`, streamed (the text so far each time it grows). */
+  complete(role: CpuRole, messages: CpuMessage[], o: { maxTokens?: number; temperature?: number; schema?: Record<string, unknown>; onText?: (soFar: string) => void }, signal?: AbortSignal): Promise<string>;
   /** The same as {@link complete}, with the tokens written and the engine's own writing speed (for the benchmark). */
-  completeUsage(role: CpuRole, messages: CpuMessage[], o: { maxTokens?: number; temperature?: number; schema?: Record<string, unknown> }, signal?: AbortSignal): Promise<{ text: string; tokens: number; perSecond?: number }>;
+  completeUsage(role: CpuRole, messages: CpuMessage[], o: { maxTokens?: number; temperature?: number; schema?: Record<string, unknown>; onText?: (soFar: string) => void }, signal?: AbortSignal): Promise<{ text: string; tokens: number; perSecond?: number }>;
   /**
    * The role the chat gate's jobs run on: `chat` when the gate's model is the same file as the chat role's (one copy
    * of the 2B serves both, as the WORK_LIST asks), else its own `gate` role. Undefined when it has no model here.
@@ -407,16 +408,25 @@ export async function buildCpuModels(p: {
     void p.games.running().then((g) => pool.setPlaying(g.length > 0), () => undefined);
   }, 30_000);
   poll.unref?.();
-  const call = async <T>(role: CpuRole, path: string, body: Record<string, unknown>, signal: AbortSignal | undefined, read: (json: unknown, report: (n: number) => void) => T): Promise<T> =>
+  const call = async <T>(role: CpuRole, path: string, body: Record<string, unknown>, signal: AbortSignal | undefined, read: (res: Response, report: (n: number) => void) => T | Promise<T>): Promise<T> =>
     pool.run(role, async (ctx) => {
       const t = backend.target(role);
       if (!t) throw new Error(`The ${role} model is not loaded.`);
       const res = await fetch(`${t.baseUrl}${path}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${t.apiKey}` }, body: JSON.stringify({ model: t.model, ...body }), ...(signal ? { signal } : {}) });
       if (!res.ok) throw new Error(`The ${role} model answered ${res.status}`);
-      return read(await res.json(), ctx.report);
+      return read(res, ctx.report);
     }, signal);
+  // A reader of a plain JSON answer.
+  const viaJson = <T>(fn: (json: unknown, report: (n: number) => void) => T) => async (res: Response, report: (n: number) => void): Promise<T> => fn(await res.json(), report);
   const completeUsage: CpuModels["completeUsage"] = (role, messages, o, signal) =>
-    call(role, "/chat/completions", { messages, temperature: o.temperature ?? 0.2, ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}), chat_template_kwargs: { enable_thinking: false }, ...(o.schema ? { response_format: { type: "json_schema", json_schema: { name: "answer", schema: o.schema } } } : {}) }, signal, (json, report) => {
+    call(role, "/chat/completions", { messages, temperature: o.temperature ?? 0.2, ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}), chat_template_kwargs: { enable_thinking: false }, ...(o.schema ? { response_format: { type: "json_schema", json_schema: { name: "answer", schema: o.schema } } } : {}), ...(o.onText ? { stream: true, stream_options: { include_usage: true } } : {}) }, signal, async (res, report) => {
+      // Streamed when the caller shows the answer while it is written (the Task chat on the phone).
+      if (o.onText && res.body) {
+        const r = await readChatStream(res.body, o.onText);
+        if (r.tokens) report(r.tokens);
+        return r;
+      }
+      const json: unknown = await res.json();
       const j = json as { choices?: Array<{ message?: { content?: string } }>; usage?: { completion_tokens?: number }; timings?: { predicted_per_second?: number } };
       if (j.usage?.completion_tokens) report(j.usage.completion_tokens);
       const perSecond = j.timings?.predicted_per_second;
@@ -429,13 +439,13 @@ export async function buildCpuModels(p: {
     complete: (role, messages, o, signal) => completeUsage(role, messages, o, signal).then((r) => r.text),
     completeUsage,
     embed: (input, signal) =>
-      call("embeddings", "/embeddings", { input }, signal, (json, report) => {
+      call("embeddings", "/embeddings", { input }, signal, viaJson((json, report) => {
         const j = json as { data?: Array<{ index?: number; embedding: number[] }>; usage?: { prompt_tokens?: number } };
         if (j.usage?.prompt_tokens) report(j.usage.prompt_tokens);
         const data = [...(j.data ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
         if (data.length !== input.length) throw new Error(`The embedding model returned ${data.length} vectors for ${input.length} texts.`);
         return data.map((d) => d.embedding);
-      }),
+      })),
     gateRole: async () => {
       const gate = await spec("gate");
       if (!gate) return undefined;

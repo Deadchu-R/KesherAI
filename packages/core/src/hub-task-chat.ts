@@ -24,6 +24,7 @@ import {
   shortTitle,
   summaryMessages,
   parseModelReply,
+  partialReply,
   taskChatStale,
   type AssignResult,
   type AssignTo,
@@ -44,7 +45,7 @@ export interface TaskChatDeps {
   /** The task inbox's tasks (oldest first). */
   inboxTasks?: () => Promise<InboxTaskView[]>;
   /** A completion on the CPU pool's `chat` role; undefined when the pool is off or has no chat model on this PC. */
-  complete?: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number; schema?: Record<string, unknown> }) => Promise<string>;
+  complete?: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number; schema?: Record<string, unknown>; onText?: (soFar: string) => void }) => Promise<string>;
   /** Whether a chat model is on this PC (so the page can say so before the model loads). */
   hasModel?: () => boolean;
   /** "+ Task" (inbox-runner.ts `add`). */
@@ -191,9 +192,10 @@ export class TaskChatDesk {
    * One ask from the owner's page. The caller has checked the sender is a paired phone or hub page.
    *
    * @param ask - The ask (checked by parseTaskChatAsk).
+   * @param onPartial - Gets the model's reply so far while it writes (a message only; the caller paces and sends it).
    * @returns The answer to seal back.
    */
-  async handle(ask: TaskChatAsk): Promise<TaskChatAnswer> {
+  async handle(ask: TaskChatAsk, onPartial?: (text: string) => void): Promise<TaskChatAnswer> {
     const t = this.now();
     if (taskChatStale(ask.at, t)) return this.no(ask, REASON.stale);
     while (this.recent.length && t - this.recent[0]! > 60_000) this.recent.shift();
@@ -209,7 +211,7 @@ export class TaskChatDesk {
     if (ask.op === "log") return { chatId: ask.chatId, kind: "log", text: "log", log: await this.rows() };
     if (ask.op === "status") return this.status(ask);
     if (ask.op === "summary") return this.summary(ask);
-    return this.say(ask);
+    return this.say(ask, onPartial);
   }
 
   /** A refusal. */
@@ -345,7 +347,7 @@ export class TaskChatDesk {
    * task is filled in by the model (title, goal, acceptance, category, size, who does it); without the model the PC
    * builds a plain task from the sentence. Anything else goes to the model, which only proposes.
    */
-  private async say(ask: TaskChatAsk): Promise<TaskChatAnswer> {
+  private async say(ask: TaskChatAsk, onPartial?: (text: string) => void): Promise<TaskChatAnswer> {
     if (!this.deps.inboxTasks) return this.no(ask, REASON.noInbox);
     const board = await this.board();
     const he = hasHebrewLetters(ask.text ?? "");
@@ -372,7 +374,7 @@ export class TaskChatDesk {
             { role: "system", content: `${TASK_CHAT_SYSTEM}\n\nBoard (number | title | executor | state):\n${ctx.text}` },
             { role: "user", content: ask.text ?? "" },
           ],
-          { maxTokens: TASK_CHAT_LIMITS.maxTokens, temperature: 0.2, schema: TASK_CHAT_SCHEMA as unknown as Record<string, unknown> },
+          { maxTokens: TASK_CHAT_LIMITS.maxTokens, temperature: 0.2, schema: TASK_CHAT_SCHEMA as unknown as Record<string, unknown>, ...(onPartial ? { onText: (s: string) => { const r = partialReply(s); if (r) onPartial(r); } } : {}) },
         );
       } catch {
         return intent?.kind === "add" ? plainAdd(intent.title) : this.no(ask, REASON.failed);

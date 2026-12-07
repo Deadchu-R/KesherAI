@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateHubKeys, openEnvelope, sealMessage } from "./hub-crypto.js";
 import { parseEnvelope, parseSealedBody, ttlFor } from "./hub-protocol.js";
-import { TASK_CHAT_LIMITS, TASK_CHAT_OPS, TASK_CHAT_SCHEMA, boardContext, boardStatus, parseModelReply, parseTaskChatAnswer, parseTaskChatAsk, taskChatStale, type ChatBoardTask } from "./hub-task-chat.js";
+import { TASK_CHAT_LIMITS, TASK_CHAT_OPS, TASK_CHAT_PARTIAL, TASK_CHAT_SCHEMA, boardContext, boardStatus, parseModelReply, parseTaskChatAnswer, parseTaskChatAsk, parseTaskChatPartial, partialPacer, partialReply, taskChatStale, type ChatBoardTask } from "./hub-task-chat.js";
 
 const BOARD: ChatBoardTask[] = [
   { taskId: "r-1", title: "Fix the hub page", state: "waiting", executor: "antigravity" },
@@ -138,4 +138,45 @@ test("asks: undo and log are read, confirmBulk only on apply", () => {
   assert.deepEqual(parseTaskChatAsk({ chatId: "c", op: "log", at: 5 }), { chatId: "c", op: "log", at: 5 });
   assert.equal(parseTaskChatAsk({ chatId: "c", op: "apply", proposalId: "p", confirmBulk: true, at: 5 })?.confirmBulk, true);
   assert.equal(parseTaskChatAsk({ chatId: "c", op: "cancel", proposalId: "p", confirmBulk: true, at: 5 })?.confirmBulk, undefined);
+});
+
+test("partialReply reads the reply field while the JSON is still being written", () => {
+  assert.equal(partialReply('{"act'), undefined);
+  assert.equal(partialReply('{"reply":'), undefined);
+  assert.equal(partialReply('{"reply": "'), "");
+  assert.equal(partialReply('{"reply":"Splitting task 3'), "Splitting task 3");
+  assert.equal(partialReply('{"reply":"Done.","actions":[{"op":"add","title":"x"}]}'), "Done.");
+  assert.equal(partialReply('{"reply":"a \\"b\\" c\\nd'), 'a "b" c d');
+  assert.equal(partialReply('{"reply":"\\u05e9\\u05dc'), "של");
+  // An escape cut in the middle is left out until the rest comes.
+  assert.equal(partialReply('{"reply":"ab\\'), "ab");
+  assert.equal(partialReply('{"reply":"ab\\u05'), "ab");
+});
+
+test("partialPacer sends a growing reply at most every minMs, at most max times, and cleans it", () => {
+  let t = 0;
+  const pace = partialPacer(() => t);
+  assert.equal(pace("short"), undefined, "below minChars");
+  assert.equal(pace("Splitting the\ntask"), "Splitting the task");
+  t += TASK_CHAT_PARTIAL.minMs - 1;
+  assert.equal(pace("Splitting the task into"), undefined, "too soon");
+  t += 1;
+  assert.equal(pace("Splitting the task into"), "Splitting the task into");
+  t += TASK_CHAT_PARTIAL.minMs;
+  assert.equal(pace("Splitting the task into"), undefined, "did not grow");
+  let sent = 2;
+  for (let i = 0; i < 20; i++) {
+    t += TASK_CHAT_PARTIAL.minMs;
+    if (pace(`Splitting the task into ${"x".repeat(i + 1)}`)) sent++;
+  }
+  assert.equal(sent, TASK_CHAT_PARTIAL.max);
+});
+
+test("a partial reply is checked like an answer and goes sealed with its own short-lived kind", async () => {
+  assert.equal(parseTaskChatPartial({ chatId: "bad id!", text: "x" }), undefined);
+  assert.equal(parseTaskChatPartial({ chatId: "c1", text: "  " }), undefined);
+  assert.deepEqual(parseTaskChatPartial({ chatId: "c1", text: `a\u0000b${"z".repeat(900)}` })?.text.length, TASK_CHAT_LIMITS.replyChars);
+  assert.equal(parseSealedBody({ type: "taskchat_partial", chatId: "c1", text: "hi" }, "taskchat_partial")?.type, "taskchat_partial");
+  assert.equal(parseSealedBody({ type: "taskchat_partial", chatId: "c1", text: "hi" }, "taskchat_answer"), null);
+  assert.equal(ttlFor("taskchat_partial", 3600), 60);
 });

@@ -25,7 +25,8 @@ const KEEP = 30;
 /** How long the page waits for the small model before it says it did not answer (a CPU model can take a while). */
 const WAIT_MS = 150_000;
 /** The panel's state: the transcript, the draft, whether it is open (undefined = open when there are messages). */
-const chat = { msgs: [], draft: "", loaded: false, wired: false, applying: new Map() };
+/** The transcript and the panel's state. `partial`: the PC model's reply so far per ask (shown while it writes, never saved). */
+const chat = { msgs: [], draft: "", loaded: false, wired: false, applying: new Map(), partial: new Map() };
 /** Loads the saved transcript once (an ask older than the wait is marked unanswered). */
 export function loadTaskChat(render) {
     if (chat.loaded)
@@ -132,6 +133,7 @@ function target(d) {
 }
 /** Puts an answer into the transcript (the page calls this for every sealed `taskchat_answer`). */
 export function onChatAnswer(a, render) {
+    chat.partial.delete(a.chatId);
     const ask = chat.msgs.find((m) => m.id === a.chatId && m.who === "me");
     const applyOf = chat.applying.get(a.chatId);
     chat.applying.delete(a.chatId);
@@ -253,6 +255,7 @@ async function askStatus(v) {
 }
 /** A message that got no answer in time is marked, once. */
 function fail(id, render) {
+    chat.partial.delete(id);
     const m = chat.msgs.find((x) => x.id === id);
     if (!m?.pending)
         return;
@@ -335,6 +338,25 @@ function proposalCard(v, m) {
         ? h("div", { class: "row wrap" }, h("button", { type: "button", class: `btn ${p.destructive ? "bad" : "pri"}`, disabled: p.state === "applying" || !target(v.device), onclick: () => void decide(v, m, "apply") }, p.state === "applying" ? L("מחיל…", "Applying…") : p.destructive ? L(`אשר סגירה של ${p.actions.length} משימות`, `Confirm closing ${p.actions.length} tasks`) : L("החל", "Apply")), h("button", { type: "button", class: "btn", disabled: p.state === "applying", onclick: () => void decide(v, m, "cancel") }, L("בטל", "Cancel")), h("span", { class: "xs mut" }, L("שום דבר לא משתנה לפני ההחלה", "Nothing changes before Apply")))
         : null);
 }
+/**
+ * Shows the PC model's reply so far under the ask it belongs to (the page calls this for every sealed
+ * `taskchat_partial`). Ignored once the ask is answered or given up on, and when it is not longer than what is shown
+ * (a late or repeated piece).
+ *
+ * @param p - The partial reply.
+ * @param render - Draws the panel again.
+ */
+export function onChatPartial(p, render) {
+    const ask = chat.msgs.find((m) => m.id === p.chatId && m.who === "me");
+    if (!ask?.pending || p.text.length <= (chat.partial.get(p.chatId)?.length ?? 0))
+        return;
+    chat.partial.set(p.chatId, p.text);
+    render();
+}
+/** The reply being written (hidden from screen readers: the full answer that replaces it is read out once). */
+function writingBubble(text) {
+    return h("div", { class: "tc-msg tc-pc tc-writing", "aria-hidden": "true" }, h("div", { class: "tc-text sm", dir: "auto" }, text), h("div", { class: "xs mut" }, L("כותב…", "Writing…")));
+}
 /** One message bubble. */
 function bubble(v, m) {
     return h("div", { class: `tc-msg ${m.who === "me" ? "tc-me" : "tc-pc"}${m.failed ? " tc-bad" : ""}` }, h("div", { class: "tc-text sm", dir: "auto" }, m.text), m.pending ? h("div", { class: "xs mut", role: "status" }, m.onPhone ? L("חושב בטלפון…", "Thinking on the phone…") : L("חושב במעבד של המחשב…", "Thinking on the PC's processor…")) : null, m.who === "me" && m.failed ? h("div", { class: "xs tc-err" }, L("אין תשובה מהמחשב. נסו שוב.", "No answer from the PC. Try again.")) : null, m.proposal ? proposalCard(v, m) : null, m.log ? logList(v, m.log) : null, m.draft ? draftCard(v, m) : null);
@@ -378,6 +400,7 @@ export function taskChatPanel(v) {
     if (!chat.wired) {
         chat.wired = true;
         v.device.chatListener = (_pc, a) => onChatAnswer(a, v.render);
+        v.device.chatPartialListener = (_pc, p) => onChatPartial(p, v.render);
     }
     loadTaskChat(v.render);
     const pc = target(v.device);
@@ -407,7 +430,7 @@ export function taskChatPanel(v) {
     input.value = chat.draft;
     return h("section", { class: "card tchat" }, h("div", { class: "row wrap" }, toggle, pc ? h("span", { class: "tag t-ok" }, pc.name) : h("span", { class: "tag t-off" }, L("המחשב כבוי", "PC is off")), usePhone ? h("span", { class: "tag" }, `📱 ${L("מודל הטלפון", "Phone model")}`) : null), h("div", { class: "xs mut tc-note" }, usePhone
         ? L("המודל של הטלפון (Gemini Nano) עונה מהלוח האחרון שהמחשב שלח, בלי אינטרנט. שינויים נשמרים כטיוטות ועוברים למחשב כשהוא נדלק; ההחלה שם.", "The phone's own model (Gemini Nano) answers from the last board the PC sent, offline. Changes are kept as drafts and go to the PC when it is on; you Apply them there.")
-        : L("מודל קטן על המעבד של המחשב מארגן את הלוח. ההודעות מוצפנות בינך לבין המחשב; המרכז לא רואה אותן.", "A small model on the PC's processor organises the board. Messages are sealed between you and the PC; the hub never sees them.")), !pc && !usePhone ? h("div", { class: "tc-off sm", role: "status" }, L("המחשב כבוי. הצ'אט יחזור כשיידלק.", "The PC is off. The chat is back when it is on.")) : null, h("div", { class: "tc-list", role: "log", "aria-live": "polite" }, chat.msgs.length ? chat.msgs.map((m) => bubble(v, m)) : h("div", { class: "mut sm" }, L("עוד אין הודעות. אפשר לבקש: להוסיף משימה, לפצל, להעביר למבצע אחר, להוסיף לתור, להריץ או לעצור, או לסגור כפילות.", "No messages yet. Ask it to add a task, split one, give one to another executor, queue, run or stop one, or close a duplicate."))), h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn xs", disabled: !can, title: L("עונה מהלוח, בלי המודל", "Answered from the board, without the model"), onclick: () => (pc ? void askStatus(v) : statusOnPhone(v)) }, L("מה רץ עכשיו?", "What runs now?")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void sayChip(v, L("מה מחכה לי?", "What waits for me?"), "what waits for me") }, L("מה מחכה לי?", "What waits for me?")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void sayChip(v, L("מכסות", "Quotas"), "what are the quotas") }, L("מכסות", "Quotas")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void sayChip(v, L("מה תקוע?", "What is stuck?"), "stuck more than a day") }, L("מה תקוע?", "What is stuck?")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void askLog(v) }, L("מה שיניתי?", "What changed?")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void undoChange(v) }, L("בטל אחרון", "Undo last")), phonePlugin() && phone.state && phone.state !== "unsupported" ? phoneUseSelect(v) : null), 
+        : L("מודל קטן על המעבד של המחשב מארגן את הלוח. ההודעות מוצפנות בינך לבין המחשב; המרכז לא רואה אותן.", "A small model on the PC's processor organises the board. Messages are sealed between you and the PC; the hub never sees them.")), !pc && !usePhone ? h("div", { class: "tc-off sm", role: "status" }, L("המחשב כבוי. הצ'אט יחזור כשיידלק.", "The PC is off. The chat is back when it is on.")) : null, h("div", { class: "tc-list", role: "log", "aria-live": "polite" }, chat.msgs.length ? chat.msgs.flatMap((m) => (m.pending && chat.partial.has(m.id) ? [bubble(v, m), writingBubble(chat.partial.get(m.id))] : [bubble(v, m)])) : h("div", { class: "mut sm" }, L("עוד אין הודעות. אפשר לבקש: להוסיף משימה, לפצל, להעביר למבצע אחר, להוסיף לתור, להריץ או לעצור, או לסגור כפילות.", "No messages yet. Ask it to add a task, split one, give one to another executor, queue, run or stop one, or close a duplicate."))), h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn xs", disabled: !can, title: L("עונה מהלוח, בלי המודל", "Answered from the board, without the model"), onclick: () => (pc ? void askStatus(v) : statusOnPhone(v)) }, L("מה רץ עכשיו?", "What runs now?")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void sayChip(v, L("מה מחכה לי?", "What waits for me?"), "what waits for me") }, L("מה מחכה לי?", "What waits for me?")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void sayChip(v, L("מכסות", "Quotas"), "what are the quotas") }, L("מכסות", "Quotas")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void sayChip(v, L("מה תקוע?", "What is stuck?"), "stuck more than a day") }, L("מה תקוע?", "What is stuck?")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void askLog(v) }, L("מה שיניתי?", "What changed?")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void undoChange(v) }, L("בטל אחרון", "Undo last")), phonePlugin() && phone.state && phone.state !== "unsupported" ? phoneUseSelect(v) : null), 
     // Starter chips (design "Task chat on the CPU model"): they only start the sentence in the box; the owner adds the task's name.
     h("div", { class: "row wrap", role: "group", "aria-label": L("התחלות הודעה", "Message starters") }, ...TASK_CHAT_STARTERS.map((st) => h("button", { type: "button", class: "btn xs", disabled: !can, onclick: () => {
             const next = applyStarter(input.value, L(st.text.he, st.text.en));

@@ -9,7 +9,7 @@ import { generateHubKeys, keyFingerprint, openEnvelope, randomB64url, ReplayGuar
 import { CompanionDesk } from "./companion.js";
 import { dropLocalPush } from "./push.js";
 import { get, put, type PcKeys } from "./kv.js";
-import type { TaskChatAnswer } from "../../../packages/shared/src/hub-task-chat.js";
+import type { TaskChatAnswer, TaskChatPartial } from "../../../packages/shared/src/hub-task-chat.js";
 import { DEFAULT_OPT_IN, HUB_LIMITS, syncPinger, type HubClaudeRunning, type HubClaudeSession, type SealedBody, type HubApproval, type HubBoardCommand, type HubBoardItem, type HubCommandAction, type HubExecutor, type HubInboxTask, type HubFrame, type HubIfOffline, type HubPresence, type HubRefusal, type SealedEnvelope } from "../../../packages/shared/src/hub-protocol.js";
 import { chooseRoute, type RouteDecision } from "../../../packages/shared/src/hub-route.js";
 import { applyAgentBatch, RUN_STARTING_MS, runStarting, type AgentCard } from "../../../packages/shared/src/hub-agents.js";
@@ -863,6 +863,7 @@ export class HubDevice {
     if (body.type === "quotas") return this.onQuotas(env.from, body.items, body.at);
     if (body.type === "claude_work") return this.onClaudeWork(env.from, body.sessions, body.running ?? [], body.at);
     if (body.type === "taskchat_answer") return void (env.from && this.chatListener?.(env.from, body));
+    if (body.type === "taskchat_partial") return void (env.from && this.chatPartialListener?.(env.from, body));
     if (body.type === "companion_result") return this.companion.onResult(body);
     if (body.type === "command_result") return this.onCommandResult(body.commandId, body.taskId, body.ok, body.text, body.ask);
     if (body.type === "inbox_task") return this.onInboxTask(env.from, body);
@@ -939,6 +940,8 @@ export class HubDevice {
 
   /** The Task chat's listener (task-chat.ts): gets each sealed `taskchat_answer` and the PC it came from. */
   chatListener?: (pcId: string, a: TaskChatAnswer) => void;
+  /** The Task chat's listener for the reply so far while the PC's model writes (sealed `taskchat_partial`, live only). */
+  chatPartialListener?: (pcId: string, p: TaskChatPartial) => void;
 
   /**
    * Seals one Task chat message to a PC and sends it (the hub relays ciphertext only).
