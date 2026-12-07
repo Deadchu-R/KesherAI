@@ -7,6 +7,7 @@ import { importFromClaude, scanClaude, type ImportDeps } from "./claude-import.j
 import { ClaudePluginStore, type GitRun } from "./claude-plugin-store.js";
 import { ExtensionStore } from "./mcpb.js";
 import { McpManager, type McpServerConfig } from "./mcp.js";
+import { Personas } from "./personas.js";
 import { Prompts } from "./prompts.js";
 
 const put = async (root: string, files: Record<string, string>) => {
@@ -121,4 +122,38 @@ test("an id the page invents imports nothing", async () => {
   const [r] = await importFromClaude(deps, ["plugin:../../etc"]);
   assert.equal(r!.status, "not");
   assert.deepEqual(await deps.plugins.list(), []);
+});
+
+test("Claude Code's user sub-agents come in as persona agents; what a persona cannot keep is said, and nothing is overwritten", async () => {
+  const { deps, home, data } = await world();
+  deps.personas = new Personas(join(data, "personas.json"));
+  await put(home, {
+    ".claude/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews a diff for bugs\n---\nYou review diffs.\n",
+    ".claude/agents/fixer.md": "---\nname: fixer\ndescription: Fixes failing tests\ntools: Read, Edit\nmodel: opus\n---\nFix the tests.\n",
+    ".claude/agents/broken.md": "no frontmatter",
+  });
+  const items = (await scanClaude(deps)).filter((i) => i.kind === "agent");
+  assert.deepEqual(items.map((i) => [i.id, i.expect]), [["agent:broken", "partly"], ["agent:fixer", "partly"], ["agent:reviewer", "works"]]);
+  assert.match(items[1]!.why!, /its tool list and its model choice are not kept/);
+  const results = Object.fromEntries((await importFromClaude(deps, ["agent:reviewer", "agent:fixer", "agent:broken"])).map((r) => [r.id, r]));
+  assert.equal(results["agent:reviewer"]!.status, "works");
+  assert.equal(results["agent:fixer"]!.status, "partly");
+  assert.match(results["agent:fixer"]!.why!, /own copy of the project/);
+  assert.equal(results["agent:broken"]!.status, "not");
+  const saved = Object.fromEntries((await deps.personas.list()).map((p) => [p.name, p]));
+  assert.equal(saved.reviewer!.agentWhen, "Reviews a diff for bugs");
+  assert.equal(saved.reviewer!.instructions, "You review diffs.");
+  assert.equal(saved.reviewer!.agentWrite, undefined);
+  assert.equal(saved.fixer!.agentWrite, true, "Edit in the tools makes it a worker in its own copy");
+  // Again: already there, and a second import does not make a copy.
+  assert.equal((await scanClaude(deps)).find((i) => i.id === "agent:reviewer")!.have, true);
+  const [again] = await importFromClaude(deps, ["agent:reviewer"]);
+  assert.equal(again!.status, "not");
+  assert.equal((await deps.personas.list()).length, 2);
+});
+
+test("without a persona store, sub-agents are not listed", async () => {
+  const { deps, home } = await world();
+  await put(home, { ".claude/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews\n---\nBody\n" });
+  assert.equal((await scanClaude(deps)).some((i) => i.kind === "agent"), false);
 });

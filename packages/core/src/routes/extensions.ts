@@ -197,7 +197,7 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
   });
 
   // --- Import from Claude ---
-  const importDeps = () => ({ extensions: s.extensions, plugins: s.claudePlugins, mcp: s.mcp, prompts: s.prompts, skillsDir: s.paths.skills });
+  const importDeps = () => ({ extensions: s.extensions, plugins: s.claudePlugins, mcp: s.mcp, prompts: s.prompts, personas: s.personas, skillsDir: s.paths.skills });
   app.get("/api/claude-import", async () => ({ items: await scanClaude(importDeps()) }));
   app.post<{ Body: { ids?: string[] } }>("/api/claude-import", async (req, reply) => {
     if (refuse(req)) return reply.code(403).send({ error: localOnly });

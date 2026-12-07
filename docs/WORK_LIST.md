@@ -349,7 +349,7 @@ connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
   the next hook sees it, the chat gets a note, the call gate checks the new input again, "allow" never skips KesherAI's approvals)); ✅ T10 marketplaces (marketplace.json by git / owner/repo / file URL, list, install, update, pin by commit or version,
   source shown; partly: no `sha256` archive check since plugins come from git, no auto-update timer); ✅ T11 plugins part: "Import from Claude" page
   (`#/claude-import`, claude-import.ts: connectors, Claude Desktop extensions, ~/.claude/plugins + marketplaces, skills, commands; checklist + a
-  result per item; partly: secret settings of an extension are not copied, agents/settings.json hooks of ~/.claude are not imported) (✅ connectors part: mcp-remote bridges → online connectors,
+  result per item; partly: secret settings of an extension are not copied, ✅ 07.12 settings.json hooks (7652afd) and ~/.claude/agents are imported, the agents as persona agents with "when to use", Edit/Write = works in its own copy, a lost tool list / model / limits shown as "partly": claude-import.ts `userAgents`, `agentLoss`) (✅ connectors part: mcp-remote bridges → online connectors,
   mcp-import.ts remoteBridge); also ✅ sign-out revokes the token at the server's revocation endpoint (RFC 7009, mcp-oauth.ts revokeSignIn) else only
   forgets it, and the phone can add an online connector (the request goes to the PC; programs stay PC-only). Board claude-import.json (5 boards).
   Installing/changing/importing stays PC-only (the phone sees status and results); ⬜ run on the PC with 5 real .mcpb, 3 real plugins; ⬜ T12 test matrix (✅ connectors part: mcp-oauth.test.ts fake OAuth + MCP end to

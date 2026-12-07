@@ -9,7 +9,10 @@
  * - Claude Desktop extensions (its `Claude Extensions` folder): the files and the settings that are not secret (a secret
  *   sits in the system keychain, so the extension stays off until it is entered again: "partly");
  * - Claude Code plugins (`~/.claude/plugins`) and their marketplaces;
- * - `~/.claude/skills` (copied as skills) and `~/.claude/commands` (saved as `/` prompts that take `$ARGUMENTS`).
+ * - `~/.claude/skills` (copied as skills) and `~/.claude/commands` (saved as `/` prompts that take `$ARGUMENTS`);
+ * - `~/.claude/agents` (Claude Code's user sub-agents): saved as personas with "when to use", so every chat's model can
+ *   hand them work. A tools list or model choice is not kept (a persona agent uses the chat's model and read-only tools,
+ *   or works in its own copy of the project when the file allows Edit / Write): "partly", with why.
  */
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -18,11 +21,13 @@ import { copyPlugin, gitAddress, PluginError, type ClaudePluginStore } from "./c
 import { findMcpServers, importMcpServer, mcpSources, storeAppSources, type FoundMcpServer } from "./mcp-import.js";
 import { ExtensionStore, McpbError, type McpbValue } from "./mcpb.js";
 import { parseSkillMarkdown } from "@kesher/skills";
+import { parseAgentFile, type AgentDef } from "./agents.js";
 import type { McpManager } from "./mcp.js";
+import type { Personas } from "./personas.js";
 import type { Prompts } from "./prompts.js";
 
 /** The kinds of thing the page lists. */
-export type ImportKind = "connector" | "extension" | "marketplace" | "plugin" | "skill" | "command";
+export type ImportKind = "connector" | "extension" | "marketplace" | "plugin" | "skill" | "command" | "agent";
 
 /** What the page shows for one thing it found. */
 export interface ImportItem {
@@ -53,6 +58,8 @@ export interface ImportDeps {
   plugins: ClaudePluginStore;
   mcp: McpManager;
   prompts: Prompts;
+  /** Where `~/.claude/agents` go (as personas with "when to use"); absent = agents are not listed. */
+  personas?: Personas;
   /** KesherAI's skills folder. */
   skillsDir: string;
   home?: string;
@@ -152,6 +159,20 @@ async function markdownFiles(dir: string): Promise<Array<{ name: string; text: s
 /** The command name KesherAI's saved prompts accept. */
 const commandId = (n: string) => n.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 
+/** Claude Code's user sub-agents (`~/.claude/agents/*.md`) that parse, by file name; broken files are listed as `not`. */
+async function userAgents(home: string): Promise<Array<{ file: string; agent?: AgentDef }>> {
+  return (await markdownFiles(join(home, ".claude", "agents"))).slice(0, 50).map((f) => {
+    const agent = parseAgentFile(f.text, f.name);
+    return agent ? { file: f.name, agent } : { file: f.name };
+  });
+}
+
+/** Why an imported agent works only in part: what a persona does not keep (English, shown as given). */
+function agentLoss(a: AgentDef): string | undefined {
+  const lost = [a.tools?.length ? "its tool list" : "", a.model || a.tier ? "its model choice" : "", a.background ? "running in the background" : "", a.maxTurns || a.maxMinutes ? "its step and time limits" : ""].filter(Boolean);
+  return lost.length ? `Saved as a persona agent; ${lost.length > 1 ? `${lost.slice(0, -1).join(", ")} and ${lost[lost.length - 1]}` : lost[0]} ${lost.length > 1 ? "are" : "is"} not kept (it uses the chat's model and ${a.write ? "works in its own copy of the project" : "read-only tools"}).` : undefined;
+}
+
 /**
  * Looks for what can be imported (reads only).
  *
@@ -185,6 +206,13 @@ export async function scanClaude(d: ImportDeps): Promise<ImportItem[]> {
   for (const c of await markdownFiles(join(home, ".claude", "commands"))) {
     const n = commandId(c.name);
     items.push({ id: `command:${c.name}`, kind: "command", name: `/${n}`, have: haveCmd.has(n), expect: "works" });
+  }
+  if (d.personas) {
+    const havePersona = new Set((await d.personas.list()).map((p) => p.name.toLowerCase()));
+    for (const { file, agent } of await userAgents(home)) {
+      const why = agent ? agentLoss(agent) : "It has no frontmatter with a name and description, or no instructions.";
+      items.push({ id: `agent:${file}`, kind: "agent", name: agent?.name ?? file, ...(agent ? { detail: agent.description.slice(0, 80) } : {}), have: !!agent && havePersona.has(agent.name.toLowerCase()), expect: why ? "partly" : "works", ...(why ? { why } : {}) });
+    }
   }
   return items;
 }
@@ -309,6 +337,23 @@ export async function importFromClaude(d: ImportDeps, ids: string[]): Promise<Im
       done(id, "works");
     } catch (err) {
       done(id, "not", (err as Error).message);
+    }
+  }
+
+  // Sub-agents: saved as personas with "when to use" (a persona of the same name is never overwritten).
+  if (d.personas) {
+    for (const { file, agent } of await userAgents(home)) {
+      const id = `agent:${file}`;
+      if (!has(id)) continue;
+      try {
+        if (!agent) throw new PluginError("It has no frontmatter with a name and description, or no instructions.");
+        if ((await d.personas.list()).some((p) => p.name.toLowerCase() === agent.name.toLowerCase())) throw new PluginError("KesherAI already has a persona with this name.");
+        await d.personas.save({ name: agent.name, icon: "🤖", instructions: agent.instructions, agentWhen: agent.description, ...(agent.write ? { agentWrite: true } : {}) });
+        const why = agentLoss(agent);
+        done(id, why ? "partly" : "works", why);
+      } catch (err) {
+        done(id, "not", (err as Error).message);
+      }
     }
   }
   return results;

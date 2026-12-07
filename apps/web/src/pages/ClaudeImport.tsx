@@ -4,7 +4,7 @@ import { getLocale, he$ } from "../i18n";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
-type Kind = "connector" | "extension" | "marketplace" | "plugin" | "skill" | "command";
+type Kind = "connector" | "extension" | "marketplace" | "plugin" | "skill" | "command" | "agent";
 interface Item { id: string; kind: Kind; name: string; detail?: string; have: boolean; expect: "works" | "partly"; why?: string }
 interface Result { id: string; status: "works" | "partly" | "not"; why?: string }
 
@@ -15,6 +15,7 @@ const GROUPS: Array<[Kind, string, string]> = [
   ["plugin", "תוספים של Claude Code", "Claude Code plugins"],
   ["skill", "כישורים", "Skills"],
   ["command", "פקודות", "Commands"],
+  ["agent", "סוכני עזר (נשמרים כפרסונות)", "Sub-agents (saved as personas)"],
 ];
 
 /** How a result reads: works, partly (the reason follows) or not (the reason follows). */
@@ -119,7 +120,7 @@ function SettingsHooks() {
 
 /**
  * "Import from Claude": one checklist of what Claude Desktop and Claude Code left on this PC (connectors, extensions,
- * plugins and marketplaces, skills, commands); tick what to bring, and each item gets a result with its reason. Nothing is
+ * plugins and marketplaces, skills, commands, sub-agents); tick what to bring, and each item gets a result with its reason. Nothing is
  * read from the phone's side: the PC looks, and the page only gets names. Importing happens on the PC.
  */
 export function ClaudeImportPage() {
