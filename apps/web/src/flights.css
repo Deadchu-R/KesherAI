@@ -1,6 +1,6 @@
 /* The flights chat surface (FlightsSurface.tsx; boards TravelFlightsCalendar, TravelSelfTransferWarning). At 390 px the
    calendar keeps 7 columns with no sideways scroll, and the self-transfer warning is a bottom sheet. */
-.fl-card .item-card-text small { display: block; overflow-wrap: anywhere; }
+.fl-card .item-card-text > small { display: block; overflow-wrap: anywhere; }
 .fl-sub { font-size: 0.78em; color: var(--muted); margin-inline-start: 4px; font-weight: 400; }
 .fl-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .fl-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 10px; }

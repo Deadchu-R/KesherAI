@@ -3555,8 +3555,8 @@ p.plugin-surface-body { padding: 16px; }
 .doc-panel-ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); background: var(--panel); }
 .doc-panel-ask q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .doc-panel-ask .row { gap: 6px; align-items: center; flex-wrap: wrap; }
-/* A tool's edit of a document, sheet or deck in the chat: a compact card that opens the panel. */
-.item-card { display: flex; align-items: center; gap: 10px; width: min(100%, 420px); margin: 6px 0; padding: 8px 12px; text-align: start; background: var(--panel); border: 1px solid var(--border-strong); border-radius: calc(12px * var(--r-scale, 1)); color: inherit; }
+/* A tool's edit of a document, sheet or deck in the chat: a compact card that opens the panel. Its height follows its lines (the base button is 36 px), so two-line cards never spill out. */
+.item-card { display: flex; align-items: center; gap: 10px; width: min(100%, 420px); margin: 6px 0; padding: 8px 12px; text-align: start; background: var(--panel); border: 1px solid var(--border-strong); border-radius: calc(12px * var(--r-scale, 1)); color: inherit; height: auto; min-height: 36px; }
 .item-card:hover { border-color: var(--accent); }
 .item-card-icon { font-size: 22px; }
 .item-card-text { display: grid; min-width: 0; flex: 1; }
@@ -4769,6 +4769,9 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .tinbox-chat-msg.me { background: color-mix(in srgb, var(--accent, #9aa4ff) 14%, var(--panel)); border-color: color-mix(in srgb, var(--accent, #9aa4ff) 40%, transparent); }
 .tinbox-chat-msg.warn { border-color: var(--warn); }
 .tinbox-chat-msg p { margin: 0; white-space: pre-wrap; }
+/* The small model's reply while it writes (Dispatcher.tsx "Writing…"); the answer bubble replaces it. */
+.tinbox-chat-msg.writing { opacity: .85; border-style: dashed; display: grid; gap: 4px; }
+.tinbox-chat-msg.writing p { overflow-wrap: anywhere; }
 .tinbox-proposal { margin-top: 8px; padding: 10px; border: 1px dashed var(--border-strong); border-radius: calc(10px * var(--r-scale, 1)); gap: 6px; }
 .tinbox-proposal ul { margin: 0; padding-inline-start: 18px; }
 .tinbox-chat-send textarea { resize: none; min-height: 40px; }
