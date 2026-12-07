@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { artboardSize, canvasActions, canvasArtboards, canvasCategories, canvasPicture, CANVAS_THUMB, proposalCategory, safeCanvasProposals, canvasUndoSecondsLeft, type CanvasProposal } from "./design-canvas.js";
+import { artboardSize, canvasActions, canvasArtboards, canvasCategories, canvasPicture, CANVAS_THUMB, proposalCategory, renderPlaceholder, safeCanvasProposals, canvasUndoSecondsLeft, type CanvasProposal } from "./design-canvas.js";
 import { nextProposalState } from "./design-tab.js";
 
 const P = (id: string, screen: string, state: CanvasProposal["state"], receivedAt: string, more: Partial<CanvasProposal> = {}): CanvasProposal => ({ id, title: id, screen, state, receivedAt, render: "done", ...more });
@@ -77,4 +77,15 @@ test("pictures: the small WebP while drawn small, the full PNG once larger; the 
   assert.equal(safeCanvasProposals([{ id: "a", v: "2026-12-07T10:00:00Z" }])[0]!.v, "2026-12-07T10:00:00Z");
   assert.equal(safeCanvasProposals([{ id: "a", renderedAt: "r1" }])[0]!.v, "r1", "a full or summary list carries renderedAt");
   assert.equal(safeCanvasProposals([{ id: "a" }])[0]!.v, undefined);
+});
+
+test("renderPlaceholder: rendering now, waiting (with or without a count), no browser, failed; none when done", () => {
+  assert.equal(renderPlaceholder({ render: "done" }), undefined);
+  assert.deepEqual(renderPlaceholder({ render: "waiting", ahead: 0 }), { kind: "now" });
+  assert.deepEqual(renderPlaceholder({ render: "waiting", ahead: 4 }), { kind: "queue", ahead: 4 });
+  assert.deepEqual(renderPlaceholder({ render: "waiting" }), { kind: "queue" });
+  assert.deepEqual(renderPlaceholder({ render: "no-browser" }), { kind: "no-browser" });
+  assert.deepEqual(renderPlaceholder({ render: "failed" }), { kind: "failed" });
+  assert.equal(safeCanvasProposals([{ id: "a", render: "waiting", ahead: 3 }])[0]!.ahead, 3);
+  assert.equal(safeCanvasProposals([{ id: "a", render: "waiting", ahead: -1 }])[0]!.ahead, undefined);
 });

@@ -1,0 +1,151 @@
+{
+ "group": "עיצוב · Design",
+ "now": "2026-12-07T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/design-proposals/*/render",
+   "method": "POST",
+   "json": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "url": "**/api/design-proposals*",
+   "json": {
+    "items": [
+     {
+      "id": "d-20261207-r1",
+      "title": "כרטיס סיכום שיחה",
+      "screen": "צ'אט › כרטיס סיכום",
+      "state": "new",
+      "receivedAt": {
+       "$ago": "5m"
+      },
+      "render": "waiting",
+      "ahead": 0
+     },
+     {
+      "id": "d-20261207-r2",
+      "title": "סרגל קבצים מצורפים",
+      "screen": "צ'אט › קבצים מצורפים",
+      "state": "new",
+      "receivedAt": {
+       "$ago": "10m"
+      },
+      "render": "waiting",
+      "ahead": 3
+     },
+     {
+      "id": "d-20261207-r3",
+      "title": "בורר מודל עם תגיות",
+      "screen": "צ'אט › בורר מודל",
+      "state": "new",
+      "receivedAt": {
+       "$ago": "2h"
+      },
+      "render": "no-browser"
+     },
+     {
+      "id": "d-20261206-r4",
+      "title": "חיפוש בשיחות קודמות",
+      "screen": "צ'אט › חיפוש",
+      "state": "accepted",
+      "receivedAt": {
+       "$ago": "20h"
+      },
+      "render": "failed"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "DesignCanvasRenderStates",
+   "title": "קנבס אישורים בלי תמונות: מצלם עכשיו, ממתין בתור (3 לפניו), אין דפדפן במחשב עם \"צלם שוב\", צילום שנכשל עם \"צלם שוב\"",
+   "titleEn": "Approvals canvas without pictures: rendering now, waiting in the queue (3 before it), no browser on the PC with \"Render again\", a failed render with \"Render again\"",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "wait": "[data-render=no-browser]"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "wait": "[data-render=no-browser]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasRenderStatesEn",
+   "title": "קנבס אישורים בלי תמונות באנגלית: מצלם עכשיו, ממתין בתור, אין דפדפן, נכשל",
+   "titleEn": "Approvals canvas without pictures in English: rendering now, waiting in the queue, no browser, failed",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "wait": "[data-render=no-browser]"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "wait": "[data-render=no-browser]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

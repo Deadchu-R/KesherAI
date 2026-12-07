@@ -147,7 +147,7 @@ import { loadIndexFor } from "./disk-drives.js";
 import { loadImportedSource } from "./disk-import-rules.js";
 import { diskGrowth } from "./disk-snapshots.js";
 import { diskEnv } from "./disk-rules.js";
-import { DesignProposals, playwrightShooter } from "./design-proposals.js";
+import { DesignProposals, designShooter } from "./design-proposals.js";
 import { boardsReader, buildDesignQueue, chatDesignSubmission } from "./design-queue.js";
 import { findDesignRepo } from "./design-render.js";
 import { engineAsk, type AskJson } from "./tool-router.js";
@@ -1029,9 +1029,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.geminiReader = geminiReader;
   geminiReader.start();
   // Screen designs from Gemini's connector (kesher_submit_design): saved, rendered locked down, reviewed on #/research/designs.
+  // The pictures: the PC's own browser (Edge on Windows), Playwright only in a source checkout without one (design-proposals.ts).
+  const designShots = designShooter([findDesignRepo([config.taskInbox?.repo])]);
   services.designProposals = new DesignProposals({
     dir: join(paths.root, "design-proposals"),
-    shoot: playwrightShooter([findDesignRepo([config.taskInbox?.repo])]),
+    shoot: designShots.shoot,
+    canShoot: designShots.available,
     // Where the Gemini design intake saves boards (gemini-reader.ts saveDesign).
     incomingDirs: async () => [await geminiReader.designIncomingDir()],
     // "Also upload to Google Drive": the app's own sign-in and its existing upload (google.ts), nothing new stored.
@@ -1040,6 +1043,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     notify: (title, body) => void notifier.send({ title, body, path: "#/research/designs", tags: ["art"] }).catch(() => undefined),
   });
   // The design-task duplicate guard: a screen whose proposal waits for review gets no new design task (design-auto.ts).
+  // Designs left "waiting" (a restart) or "no-browser" (before a browser was found) render again, a minute after start.
+  services.designProposals.scheduleResume(60_000);
   taskInbox.useDesignProposals(async () => (await services.designProposals?.list()) ?? []);
   // "Copy many for Gemini" (gemini-batch.ts): design, research and Gemini code tasks as one batch prompt in copies, and which ones were copied.
   const askedFile = join(paths.root, "gemini-batch-asked.json");

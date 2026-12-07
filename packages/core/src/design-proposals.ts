@@ -25,10 +25,14 @@ import { BOARD_WIDTH, boardHtml } from "./design-canvas.js";
 import { REVISION_PREFIX } from "./design-queue.js";
 import { replaceFile } from "./replace-file.js";
 import { cachedDesignThumb, type SharpThumbLoader } from "./design-thumbs.js";
+import { findSystemBrowser, systemBrowserShooter } from "./system-browser.js";
 
 /** Where a proposal stands. "changes" = Roee asked for changes (with a note). */
 export type ProposalState = DesignProposalState;
-/** Where its pictures stand. "no-browser" = no Playwright on this PC (the interface shows a sandboxed live preview). */
+/**
+ * Where its pictures stand. "waiting" = in the render queue; "no-browser" = this PC has no browser to take them (no
+ * Edge, Chrome or Chromium, and no Playwright; the interface says so and offers "Render again").
+ */
 export type RenderState = "waiting" | "done" | "failed" | "no-browser";
 
 /** One proposal page (a design, or one variant of it). */
@@ -136,8 +140,10 @@ export type ShotFn = (html: string, width: number) => Promise<Buffer>;
 export interface DesignProposalDeps {
   /** The data folder's `design-proposals/`. */
   dir: string;
-  /** The renderer; undefined (or one that throws "no-browser") when this PC has no Playwright. */
+  /** The renderer; undefined (or one that throws "no-browser") when this PC has no browser (system-browser.ts). */
   shoot?: ShotFn;
+  /** Whether a browser is there now (checked before the waiting designs are rendered again; default: `shoot` is set). */
+  canShoot?: () => boolean | Promise<boolean>;
   /** Adds an inbox task (accept with "also add a task"). */
   addTask?: (t: { title: string; goal: string; check?: string; kind?: string; source?: string; size?: string }) => Promise<{ id: string }>;
   /** A notification on the PC and the phone. */
@@ -174,6 +180,11 @@ export function boardName(id: string, viewport: "desktop" | "phone"): string {
  */
 export class DesignProposals {
   private queue: Promise<void> = Promise.resolve();
+  /** Designs in the render queue, in order (the first one is being rendered), and each one's promise. */
+  private queued = new Map<string, Promise<void>>();
+  /** The catch-up run of designs left "waiting" or "no-browser" (see `resumeRenders`), while it runs. */
+  private resuming: Promise<number> | undefined;
+  private resumeTimer: NodeJS.Timeout | undefined;
   /** Serializes every read-modify-write of a `proposal.json` (see `locked`). */
   private metaLock: Promise<unknown> = Promise.resolve();
   private readonly now: () => number;
@@ -249,6 +260,8 @@ export class DesignProposals {
    * @returns When done (never throws; the state says what happened).
    */
   render(id: string): Promise<void> {
+    const already = this.queued.get(id);
+    if (already) return already;
     const run = async () => {
       const dir = this.folder(id);
       const meta = await this.read(id);
@@ -266,6 +279,8 @@ export class DesignProposals {
           sizes[vp] = pngSize(png);
         }
         const fresh = await this.patchRender(id, { render: "done", sizes, renderedAt: new Date().toISOString() }, ["renderError"]);
+        // The canvas's small pictures now, so it opens fast (best effort: it makes them on demand too).
+        for (const vp of ["phone", "desktop"] as const) await this.thumb(id, vp).catch(() => undefined);
         // A design accepted before its pictures existed gets its boards now.
         if (fresh?.state === "accepted") await this.writeCandidate(fresh);
       } catch (e) {
@@ -273,8 +288,80 @@ export class DesignProposals {
         await this.patchRender(id, { render: msg === "no-browser" ? "no-browser" : "failed", ...(msg === "no-browser" ? {} : { renderError: msg.split("\n")[0]!.slice(0, 300) }) });
       }
     };
-    this.queue = this.queue.then(run, run).catch(() => undefined);
-    return this.queue;
+    const p = this.queue.then(run, run).catch(() => undefined).finally(() => this.queued.delete(id));
+    this.queued.set(id, p);
+    this.queue = p;
+    return p;
+  }
+
+  /**
+   * How many designs are before this one in the render queue (0: it is being rendered now).
+   *
+   * @param id - The proposal.
+   * @returns The count, or undefined when it is not in the queue.
+   */
+  queueAhead(id: string): number | undefined {
+    let i = 0;
+    for (const k of this.queued.keys()) {
+      if (k === id) return i;
+      i++;
+    }
+    return undefined;
+  }
+
+  /**
+   * Renders again every design left "waiting" (a restart emptied the queue) or "no-browser" (it came before a browser
+   * was found), one at a time: designs still awaiting a decision first, newest first. It works in rounds of at most
+   * `roundMs` and rests `restMs` between them, so hundreds of pictures never hold the PC for long. When no browser is
+   * there, the waiting ones are marked "no-browser" (the canvas says so instead of "Rendering…") and it looks again
+   * after `retryMs`. Only one run at a time; a second call joins it.
+   *
+   * @param o - Round length, rest and retry times (ms; tests pass small ones).
+   * @returns How many designs it rendered.
+   */
+  resumeRenders(o: { roundMs?: number; restMs?: number; retryMs?: number } = {}): Promise<number> {
+    this.resuming ??= this.catchUp(o).finally(() => (this.resuming = undefined));
+    return this.resuming;
+  }
+
+  /** Schedules `resumeRenders` after `ms` (app start: let the app settle first). The timer never keeps the app open. */
+  scheduleResume(ms: number, o: { roundMs?: number; restMs?: number; retryMs?: number } = {}): void {
+    clearTimeout(this.resumeTimer);
+    this.resumeTimer = setTimeout(() => void this.resumeRenders(o), ms);
+    this.resumeTimer.unref?.();
+  }
+
+  private async catchUp(o: { roundMs?: number; restMs?: number; retryMs?: number }): Promise<number> {
+    const roundMs = o.roundMs ?? 10 * 60_000;
+    const restMs = o.restMs ?? 2 * 60_000;
+    const retryMs = o.retryMs ?? 30 * 60_000;
+    const left = (await this.list())
+      .filter((p) => (p.render === "waiting" || p.render === "no-browser") && !this.queued.has(p.id))
+      .sort((a, b) => Number(b.state === "new") - Number(a.state === "new") || b.receivedAt.localeCompare(a.receivedAt));
+    if (!left.length) return 0;
+    const ready = this.deps.shoot ? await Promise.resolve(this.deps.canShoot ? this.deps.canShoot() : true).catch(() => false) : false;
+    if (!ready) {
+      for (const p of left) if (p.render === "waiting") await this.patchRender(p.id, { render: "no-browser" });
+      this.scheduleResume(retryMs, o);
+      return 0;
+    }
+    let done = 0;
+    let started = this.now();
+    for (const p of left) {
+      if (this.now() - started > roundMs) {
+        await new Promise((r) => setTimeout(r, restMs));
+        started = this.now();
+      }
+      await this.render(p.id);
+      const after = await this.read(p.id);
+      // The browser went away in the middle: stop here and look again later.
+      if (after?.render === "no-browser") {
+        this.scheduleResume(retryMs, o);
+        break;
+      }
+      if (after?.render === "done") done++;
+    }
+    return done;
   }
 
   /**
@@ -813,5 +900,36 @@ export function playwrightShooter(repos: Array<string | undefined>): ShotFn {
     } finally {
       await browser.close();
     }
+  };
+}
+
+/** Whether Playwright resolves from one of `repos` (or this app's own install). */
+function hasPlaywright(repos: Array<string | undefined>): boolean {
+  for (const r of [...repos.filter((x): x is string => !!x).map((x) => join(x, "package.json")), import.meta.url]) {
+    try {
+      createRequire(r).resolve("playwright");
+      return true;
+    } catch {
+      /* the next place */
+    }
+  }
+  return false;
+}
+
+/**
+ * The renderer KesherAI uses: the PC's own browser (Edge on Windows; Chrome, Chromium, Brave or Edge elsewhere;
+ * system-browser.ts), so a normal install needs no download; Playwright (a source checkout) only when no browser is
+ * installed. Both lock the page down the same way.
+ *
+ * @param repos - Folders whose package.json may resolve Playwright (the source folder first).
+ * @param find - Finds the system browser (tests).
+ * @returns The shot function, and whether either renderer is there now.
+ */
+export function designShooter(repos: Array<string | undefined>, find: () => string | undefined = () => findSystemBrowser({ home: process.env.HOME })): { shoot: ShotFn; available: () => boolean } {
+  const system = systemBrowserShooter(find);
+  const pw = playwrightShooter(repos);
+  return {
+    shoot: (html, width) => (find() ? system(html, width) : pw(html, width)),
+    available: () => !!find() || hasPlaywright(repos),
   };
 }

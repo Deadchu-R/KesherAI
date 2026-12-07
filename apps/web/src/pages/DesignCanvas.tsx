@@ -24,7 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import {
   ARTBOARD, artboardSize, boxVisible, canvasPicture, CANVAS_ROW_W, CANVAS_START, CANVAS_UNDO_MS, CANVAS_ZOOM, CANVAS_ZOOM_PRESETS, canvasActions, manualDesignPrompt, canvasArtboards, canvasCategories,
   fitView, flowLayout, keyView, nextProposalState, panBy, pinchView, PROPOSAL_STATE_WORDS, safeCanvasProposals, safeCanvasView, toScreen,
-  canvasUndoSecondsLeft, wheelZoomFactor, zoomAt, zoomTo, type CanvasArtboard, type CanvasProposal, type CanvasView, type DesignProposalState,
+  canvasUndoSecondsLeft, renderPlaceholder, wheelZoomFactor, zoomAt, zoomTo, type CanvasArtboard, type CanvasProposal, type CanvasView, type DesignProposalState,
 } from "@kesher/shared";
 import { api, ApiError, withToken } from "../api";
 import { getLocale } from "../i18n";
@@ -89,7 +89,7 @@ async function decide(id: string, body: { state: DesignProposalState; approved?:
 }
 
 /**
- * The proposals, refreshed every 20 s (paused while the page is hidden). `error` is what failed on the last read
+ * The proposals, refreshed every 20 s (5 s while pictures render; paused while the page is hidden). `error` is what failed on the last read
  * ("" when it worked); a failed first read leaves `items` empty, a later one keeps the last list on screen.
  */
 function useCanvasProposals(): { items: CanvasProposal[] | null; error: string; reload: () => void } {
@@ -99,9 +99,11 @@ function useCanvasProposals(): { items: CanvasProposal[] | null; error: string; 
     (r) => { setItems(safeCanvasProposals(r?.items)); setError(""); },
     (e) => { setItems((cur) => cur ?? []); setError((e as Error)?.message || "?"); },
   ), []);
+  // While pictures are being rendered, every 5 s, so each one appears soon after it is taken.
+  const rendering = !!items?.some((p) => p.render === "waiting");
   useEffect(() => {
-    return startPolling(reload, 20_000, { whenHidden: "pause" });
-  }, [reload]);
+    return startPolling(reload, rendering ? 5_000 : 20_000, { whenHidden: "pause" });
+  }, [reload, rendering]);
   return { items, error, reload };
 }
 
@@ -148,10 +150,33 @@ function ArtLabel({ p, newest, side }: { p: CanvasProposal; newest: boolean; sid
 }
 
 /**
+ * What a frame without pictures says, instead of an endless "Rendering…": rendering now, waiting in the queue (how many
+ * before it), no browser on the PC, or failed; the last two with "Render again" (it also restarts the others that
+ * waited). The canvas list refreshes by itself, so the pictures appear without reloading.
+ */
+function NoPicture({ p, onRender }: { p: CanvasProposal; onRender: (id: string) => void }) {
+  const ph = renderPlaceholder(p);
+  if (!ph) return null;
+  const again = <button type="button" className="dcv-render-again" data-testid={`dcv-render-${p.id}`} onClick={() => onRender(p.id)}>↻ {L("צלם שוב", "Render again")}</button>;
+  return (
+    <div className={`dcv-nopic ${ph.kind}`} dir="auto" data-render={ph.kind}>
+      {ph.kind === "now" && <span>{L("מצלם עכשיו…", "Rendering now…")}</span>}
+      {ph.kind === "queue" && <span>{ph.ahead ? L(`ממתין בתור (${ph.ahead} לפניו)`, `Waiting in the queue (${ph.ahead} before it)`) : L("ממתין בתור לצילום", "Waiting in the queue")}</span>}
+      {ph.kind === "no-browser" && <>
+        <strong>{L("אין במחשב דפדפן לצילום העיצוב", "No browser on the PC to render this design")}</strong>
+        <span className="small">{L("צריך Microsoft Edge או Google Chrome. אחרי ההתקנה לחצו \"צלם שוב\".", "It needs Microsoft Edge or Google Chrome. After installing one, press \"Render again\".")}</span>
+        {again}
+      </>}
+      {ph.kind === "failed" && <><span>{L("הצילום נכשל", "Render failed")}</span>{again}</>}
+    </div>
+  );
+}
+
+/**
  * One proposal's phone and desktop pictures side by side (a placeholder until they are rendered). The small picture is
  * always under the full one, so zooming in never shows an empty frame while the PNG comes.
  */
-function Pair({ p, zoom }: { p: CanvasProposal; zoom: number }) {
+function Pair({ p, zoom, onRender }: { p: CanvasProposal; zoom: number; onRender: (id: string) => void }) {
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
   const pic = (vp: "phone" | "desktop") => {
     const alt = `${p.title} · ${vp === "phone" ? L("טלפון", "Phone") : L("מחשב", "Desktop")}`;
@@ -162,7 +187,7 @@ function Pair({ p, zoom }: { p: CanvasProposal; zoom: number }) {
             <img src={shot(p, vp, "thumb")} alt={alt} decoding="async" draggable={false} />
             {canvasPicture(vp, zoom, dpr) === "full" && <img className="dcv-full" src={shot(p, vp, "full")} alt="" aria-hidden decoding="async" draggable={false} />}
           </>
-          : <span className="dcv-nopic">{p.render === "failed" ? L("הצילום נכשל", "Render failed") : L("מצלם…", "Rendering…")}</span>}
+          : <NoPicture p={p} onRender={onRender} />}
       </div>
     );
   };
@@ -170,12 +195,12 @@ function Pair({ p, zoom }: { p: CanvasProposal; zoom: number }) {
 }
 
 /** An artboard on the canvas: the label (and room for the fixed bar), then the pictures; old before new for a redesign. */
-function Artboard({ a, x, y, selected, zoom }: { a: CanvasArtboard; x: number; y: number; selected: boolean; zoom: number }) {
+function Artboard({ a, x, y, selected, zoom, onRender }: { a: CanvasArtboard; x: number; y: number; selected: boolean; zoom: number; onRender: (id: string) => void }) {
   const col = (p: CanvasProposal, side?: "old" | "new", isNewest = false) => (
     <div className="dcv-col">
       <div style={{ height: ARTBOARD.label }}><ArtLabel p={p} newest={isNewest} {...(side ? { side } : {})} /></div>
       <div style={{ height: ARTBOARD.bar }} aria-hidden />
-      <Pair p={p} zoom={zoom} />
+      <Pair p={p} zoom={zoom} onRender={onRender} />
     </div>
   );
   return (
@@ -298,6 +323,13 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
       toast((e as Error).message);
     }
   }, [items, reload]);
+  // "Render again" on a frame without pictures: the PC looks for a browser again and renders it (and the others waiting).
+  const renderAgain = useCallback((id: string) => {
+    void api<{ ahead?: number }>(`/api/design-proposals/${encodeURIComponent(id)}/render`, { method: "POST" }).then(
+      () => { toast(L("נשלח לצילום", "Sent to render")); reload(); },
+      (e) => toast((e as Error).message),
+    );
+  }, [reload]);
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
   useEffect(() => () => {
@@ -444,7 +476,7 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
         {!items && <Skeleton />}
         {loaded && !boards.length && !error && <EmptyCanvas />}
         <div className={`dcv-world${anim ? " dcv-anim" : ""}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`, width: layout.size.w, height: layout.size.h }}>
-          {boards.map((b, i) => (boxVisible(view, layout.boxes[i]!, vp) ? <Artboard key={b.p.id} a={b} x={layout.boxes[i]!.x} y={layout.boxes[i]!.y} selected={b.p.id === selected} zoom={settledZoom} /> : null))}
+          {boards.map((b, i) => (boxVisible(view, layout.boxes[i]!, vp) ? <Artboard key={b.p.id} a={b} x={layout.boxes[i]!.x} y={layout.boxes[i]!.y} selected={b.p.id === selected} zoom={settledZoom} onRender={renderAgain} /> : null))}
         </div>
         {/* The bars live outside the zoomed layer: always the same size, placed under each artboard's (newest) label. */}
         <div className="dcv-overlay" dir={he ? "rtl" : "ltr"}>

@@ -50,7 +50,7 @@ const real = (i: number): DesignProposal => ({
 
 test("GET /api/design-proposals?fields=canvas: the small canvas index with the pictures' version", async () => {
   const items = Array.from({ length: 180 }, (_, i) => real(i));
-  const store = { list: async () => items, candidatesDir: "c" } as unknown as DesignProposals;
+  const store = { list: async () => items, candidatesDir: "c", queueAhead: () => undefined } as unknown as DesignProposals;
   const app = Fastify();
   await designProposalRoutes(app, store);
   const sum = await app.inject({ method: "GET", url: "/api/design-proposals?fields=summary" });
@@ -64,6 +64,9 @@ test("GET /api/design-proposals?fields=canvas: the small canvas index with the p
   const again = await app.inject({ method: "GET", url: "/api/design-proposals?fields=canvas", headers: { "if-none-match": String(idx.headers.etag) } });
   assert.equal(again.statusCode, 304);
   assert.equal(canvasIndexItem({ ...real(1), renderedAt: undefined, updateOf: "d-x" } as DesignProposal).v, real(1).receivedAt);
+  // A waiting design says how many render before it; a rendered one never carries the count.
+  assert.equal(canvasIndexItem({ ...real(1), render: "waiting" } as DesignProposal, 3).ahead, 3);
+  assert.equal(canvasIndexItem(real(1), 3).ahead, undefined);
 });
 
 test("GET shot ?size=thumb: the WebP, kept a year with ?v=; the PNG when there is no thumbnail", async () => {

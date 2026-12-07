@@ -41,6 +41,8 @@ export interface CanvasIndexItem {
   supersededBy?: string;
   /** The pictures' version: when they were rendered (else when the design came). */
   v: string;
+  /** While "waiting": how many designs render before it (0: it is being rendered now). */
+  ahead?: number;
 }
 
 /**
@@ -48,10 +50,12 @@ export interface CanvasIndexItem {
  * the pictures' version, no notes or records, so 176+ designs come in a few kilobytes and the canvas opens at once.
  *
  * @param p - The whole proposal.
+ * @param ahead - While it waits in the render queue: how many render before it (the store's `queueAhead`).
  * @returns The index entry.
  */
-export function canvasIndexItem(p: DesignProposal): CanvasIndexItem {
+export function canvasIndexItem(p: DesignProposal, ahead?: number): CanvasIndexItem {
   const out: CanvasIndexItem = { id: p.id, title: p.title, screen: p.screen, state: p.state, receivedAt: p.receivedAt, render: p.render, v: p.renderedAt ?? p.receivedAt };
+  if (p.render === "waiting" && ahead !== undefined) out.ahead = ahead;
   if (p.updateOf) out.updateOf = p.updateOf;
   if (p.supersededBy) out.supersededBy = p.supersededBy;
   return out;

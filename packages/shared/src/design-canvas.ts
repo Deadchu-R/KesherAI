@@ -23,6 +23,29 @@ export interface CanvasProposal {
   supersededBy?: string;
   /** The pictures' version (when they were last rendered; `?fields=canvas`): part of their URL, so a cached picture is kept until it changes. */
   v?: string;
+  /** While `render` is "waiting": how many designs render before it (0: now). Absent: not in the queue yet. */
+  ahead?: number;
+}
+
+/**
+ * What an artboard without pictures says: "now" (being rendered), "queue" (waiting; `ahead` before it, when known), "no-browser"
+ * (this PC has no browser to take them) or "failed". Every state but "now" and "queue" offers "Render again".
+ */
+export type RenderPlaceholder = { kind: "now" } | { kind: "queue"; ahead?: number } | { kind: "no-browser" } | { kind: "failed" };
+
+/**
+ * The placeholder of a design whose pictures are not there (the canvas, the phone and the chat card).
+ *
+ * @param p - The design (its `render` and `ahead`).
+ * @returns What to show, or undefined when the pictures are there.
+ */
+export function renderPlaceholder(p: Pick<CanvasProposal, "render" | "ahead">): RenderPlaceholder | undefined {
+  if (p.render === "done") return undefined;
+  if (p.render === "no-browser") return { kind: "no-browser" };
+  if (p.render === "failed") return { kind: "failed" };
+  if (p.ahead === 0) return { kind: "now" };
+  // Not in the queue yet (just after a start, before the catch-up run): waiting, count unknown.
+  return p.ahead === undefined ? { kind: "queue" } : { kind: "queue", ahead: p.ahead };
 }
 
 const STATES: readonly DesignProposalState[] = ["new", "accepted", "rejected", "changes", "closed", "published", "folder", "superseded"];
@@ -50,6 +73,7 @@ export function safeCanvasProposals(raw: unknown): CanvasProposal[] {
     if (s(r.supersededBy)) p.supersededBy = s(r.supersededBy);
     const v = s(r.v) || s(r.renderedAt);
     if (v) p.v = v.slice(0, 64);
+    if (typeof r.ahead === "number" && Number.isFinite(r.ahead) && r.ahead >= 0) p.ahead = Math.floor(r.ahead);
     out.push(p);
   }
   return out;

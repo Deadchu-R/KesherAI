@@ -27,14 +27,14 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
    * The list. `?fields=summary` cuts the long texts (design-proposals-light.ts) and `?limit=&offset=` takes one page
    * (with `total`); the answer carries a `rev` and an ETag, so an unchanged poll is a 304 and a client redraws only
    * when `rev` changed. `?fields=canvas` is the Designs canvas's small index (id, title, screen, state, the pictures'
-   * version; design-proposals-light.ts `canvasIndexItem`). Without the query the answer is as before.
+   * version, how many renders are before a waiting one; design-proposals-light.ts `canvasIndexItem`). Without the query the answer is as before.
    */
   app.get<{ Querystring: { fields?: string; limit?: string; offset?: string } }>("/api/design-proposals", async (req, reply) => {
     const fields = req.query.fields === "canvas" ? "c" : req.query.fields === "summary" ? "s" : "f";
     const summary = fields !== "f";
     const all = await store.list();
     const page = pageOf(all, req.query.offset, req.query.limit);
-    const items = fields === "c" ? page.items.map(canvasIndexItem) : summary ? page.items.map(summaryProposal) : page.items;
+    const items = fields === "c" ? page.items.map((p) => canvasIndexItem(p, store.queueAhead(p.id))) : summary ? page.items.map(summaryProposal) : page.items;
     const tail = page.paged ? { total: page.total, offset: Math.max(0, Math.floor(Number(req.query.offset)) || 0) } : {};
     if (!summary && !page.paged) return { items, candidates: store.candidatesDir };
     const rev = listRev(JSON.stringify(items));
@@ -158,8 +158,9 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
   app.post<Id>("/api/design-proposals/:id/render", async (req, reply) => {
     try {
       if (!(await store.read(req.params.id))) return reply.code(404).send({ error: "not found" });
-      void store.render(req.params.id);
-      return reply.code(202).send({ started: true });
+      // "Render again" also brings back the others that waited for a browser (after this one; one at a time).
+      void store.render(req.params.id).then(() => store.resumeRenders());
+      return reply.code(202).send({ started: true, ahead: store.queueAhead(req.params.id) ?? 0 });
     } catch (e) {
       return fail(reply, e);
     }
