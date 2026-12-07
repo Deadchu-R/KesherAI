@@ -107,6 +107,8 @@ export interface ConversationParts {
   assets: AssetStore;
   /** The desktop app's PDF printer (ServerOptions.renderPdf), for the document tool's export. */
   renderPdf?: PdfRenderer;
+  /** The laptop guard for pictures, video and music (heavy-route.ts, CH-15). */
+  heavyRoute?: import("../heavy-route.js").HeavyRouteDeps;
   plugins: PluginHost;
   config: KesherConfig;
   paths: DataPaths;
@@ -349,6 +351,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
       checkpoints: () => comfyList("checkpoints"),
       run: (build, signal, onProgress) => runComfyGraph(async (upload) => build((data, name) => upload(data, name)), signal, onProgress),
     },
+    ...(p.heavyRoute ? { heavyRoute: p.heavyRoute } : {}),
     video: {
       // A video model from a connection (ComfyUI's Wan) when that is the active one, else the built-in engine.
       ensure: async () => {

@@ -84,6 +84,7 @@ export const GLYPHS: Record<string, string[]> = {
   stop: [rect(6.5, 6.5, 11, 11, 2)],
   plane: ["M21 15.5 13.5 11V5.5a1.5 1.5 0 0 0-3 0V11L3 15.5V17l7.5-2.2V19l-2 1.5V22l3.5-1 3.5 1v-1.5l-2-1.5v-4.2L21 17z"],
   keyboard: [rect(2.5, 6, 19, 12, 2), "M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 13.5h.01M18 13.5h.01M8.5 14.5h7"],
+  bolt: ["M13.5 2.5 5 13.5h6l-1 8 8.5-11h-6z"],
 };
 
 /** Emoji and signs used across the app, and the drawing that stands for each. */
@@ -94,7 +95,7 @@ const FROM_TEXT: Record<string, string> = {
   "🔧": "wrench", "🔔": "bell", "🔌": "plug", "📷": "camera", "📱": "phone", "📲": "phone", "📦": "box", "📜": "scroll", "📚": "book", "📋": "clipboard", "📄": "page", "📝": "page", "📑": "chart", "🔍": "microscope",
   "🏢": "building", "🌙": "moon", "⭐": "star", "✨": "sparkle", "✦": "sparkle", "✕": "close", "✅": "check", "☁": "cloud", "☁️": "cloud", "◐": "half", "▶": "play", "⇄": "swap", "⌨": "keyboard", "⑂": "branch", "🔊": "speaker", "■": "stop", "⌨️": "keyboard",
   "🖼": "image", "🖼️": "image", "🗂": "stack", "🗂️": "stack", "🏋": "dumbbell", "🏋️": "dumbbell", "📅": "calendar", "⚖": "compare", "⚖️": "compare", "⛓": "flow", "⛓️": "flow",
-  "🎭": "person", "👥": "people", "📊": "chart", "🧷": "puzzle", "🎛": "sliders", "🎛️": "sliders", "🩺": "pulse", "🎓": "cap", "⬆": "upload",
+  "🎭": "person", "👥": "people", "📊": "chart", "🧷": "puzzle", "🎛": "sliders", "🎛️": "sliders", "🩺": "pulse", "🎓": "cap", "⬆": "upload", "⚡": "bolt",
 };
 
 /** Pages whose drawing differs from their emoji's (the menu has two 📦, "Libraries" and "Models"). */

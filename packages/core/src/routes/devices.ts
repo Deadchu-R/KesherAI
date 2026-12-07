@@ -3,6 +3,7 @@ import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
 import { cleanAwayNote, type AwayNote } from "@kesher/shared";
 import { JOB_KINDS, type JobKind } from "../device-profile.js";
+import { HEAVY_TOOLS, HeavyJobs, forwardInput, mayRunHere, whyNotHere } from "../heavy-route.js";
 
 /** What is running on this computer now: downloads, inbox tasks, self-work (counts only). */
 async function awayNote(s: KesherServices): Promise<AwayNote> {
@@ -45,6 +46,30 @@ export async function deviceRoutes(app: FastifyInstance, s: KesherServices): Pro
     const minVramMb = num(q.minVramMb);
     return s.devices.target({ kind, ...(modelB ? { modelB } : {}), ...(minVramMb ? { minVramMb } : {}) });
   });
+
+  /**
+   * Heavy jobs another of the user's computers sends here (CH-15 laptop guard, heavy-route.ts): `POST` with
+   * `{ tool, input }` starts one of the text-only heavy tools (pictures, video, music, sounds) and answers `{ id }`;
+   * `GET …/:id` answers `{ state, result?, error? }` until it ends; `DELETE …/:id` stops it. Refused (409) when this
+   * computer cannot carry it now either, so a job never bounces between two computers. A download is never started
+   * from here (the input's `download` is dropped): the answer says what is missing instead.
+   */
+  const heavyJobs = new HeavyJobs();
+  app.post<{ Body: { tool?: unknown; input?: unknown } }>("/api/devices/heavy-run", async (req, reply) => {
+    const name = String(req.body?.tool ?? "");
+    const spec = Object.hasOwn(HEAVY_TOOLS, name) ? HEAVY_TOOLS[name] : undefined;
+    if (!spec?.forward) return reply.code(400).send({ error: "This job cannot be sent to another computer." });
+    const t = await s.devices.target({ kind: spec.kind });
+    if (t.target === "peer" || !mayRunHere(t)) return reply.code(409).send({ error: `${t.me} cannot take it now: ${whyNotHere(t, "en")}.`, code: "device-guard" });
+    const tool = s.conversations.mediaTools().tools.find((x) => x.spec.name === name);
+    if (!tool) return reply.code(404).send({ error: `${t.me} is not set up for this (its model or part is missing or off).` });
+    const raw = req.body?.input;
+    const input = forwardInput(raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {});
+    const id = heavyJobs.start(name, (signal) => tool.run(input, { signal, recordChange: () => undefined }));
+    return id ? { id } : reply.code(429).send({ error: `${t.me} is busy with other jobs; try again in a few minutes.` });
+  });
+  app.get<{ Params: { id: string } }>("/api/devices/heavy-run/:id", async (req, reply) => heavyJobs.get(req.params.id) ?? reply.code(404).send({ error: "No such job." }));
+  app.delete<{ Params: { id: string } }>("/api/devices/heavy-run/:id", async (req) => ({ ok: heavyJobs.cancel(req.params.id) }));
 
   /** For the phone app (it holds this computer's token): the user's other computers, to add them. */
   app.get("/api/devices/peers", async () => s.devices.peers());

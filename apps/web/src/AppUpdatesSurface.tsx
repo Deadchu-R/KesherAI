@@ -11,6 +11,7 @@ import { L, StateNote, StatusCard, StatusPanel, useLive } from "./StatusSurfaceS
 import { loadState, recentRollback, type RollbackInfo } from "./status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { PartsUpdateBox } from "./PartsUpdateBox";
+import { LineIcon } from "./ui/Glyph";
 import { partsLine, type PartsView } from "./parts-update-view";
 
 /** What the surface reads: `/api/version` and `/api/updates/ready` (the same as UpdatesPage.tsx). */
@@ -68,7 +69,7 @@ export function AppUpdatesCard({ item }: SurfaceCardProps) {
         <div className="stack small status-lines">
           <bdi className="mono">{versionText(data)}</bdi>
           {wait && <span dir="auto">{wait}</span>}
-          {data.parts?.available && partsLine(data.parts, L) && <span dir="auto" className="parts-update-text">🧩 {partsLine(data.parts, L)}</span>}
+          {data.parts?.available && partsLine(data.parts, L) && <span dir="auto" className="parts-update-text"><LineIcon name="puzzle" size={14} /> {partsLine(data.parts, L)}</span>}
           {back && <span className="error" dir="auto">↩ {L(`${back.from} בוטל (${clock(back.at)}), חזרה ל-${back.to}`, `${back.from} rolled back (${clock(back.at)}), back on ${back.to}`)}</span>}
         </div>
       )}

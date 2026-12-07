@@ -1038,6 +1038,7 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .device-badge { display: inline-flex; align-items: center; gap: 4px; max-width: 160px; min-height: 32px; }
 .device-badge.warn { border-color: var(--warn, #c98a00); }
 .device-badge-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.device-badge-icon { display: inline-flex; flex: none; }
 .device-target-kinds { gap: 6px; }
 .device-target-kinds button { min-height: 44px; }
 .device-target-kinds button.on { outline: 2px solid var(--accent, currentColor); }

@@ -44,6 +44,8 @@ export interface ConversationDeps {
    * active: uses a downloaded one, or starts downloading the best fit.
    */
   ensureImageModel?(): Promise<{ modelId?: string; message?: string }>;
+  /** The laptop guard for heavy tools (heavy-route.ts): where pictures, video and music run; absent in tests. */
+  heavyRoute?: import("./heavy-route.js").HeavyRouteDeps;
   /** Video generation (Wan on stable-diffusion.cpp): finds or downloads the model, and makes a clip. */
   video?: {
     ensure(): Promise<{ path?: string; message?: string }>;

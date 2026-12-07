@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { randomInt } from "node:crypto";
 import { ChatRequestSchema, ImageRequestSchema, features } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
+import { heavyRefusal, mayRunHere, runOnPeer } from "../heavy-route.js";
 import { startSSE } from "../sse.js";
 
 /**
@@ -78,6 +79,25 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
       try {
         const { provider, providerModelId } = s.registry.resolve(modelId);
         if (!provider.generateImage) return reply.code(400).send({ error: `${modelId} is not an image model` });
+        // The laptop guard (CH-15, heavy-route.ts): a local picture model never runs on a laptop on battery or a
+        // computer short of graphics memory; a plain prompt goes to the computer that can carry it, the rest is refused.
+        if (provider.location === "local") {
+          const t = await s.devices.target({ kind: "image" });
+          const peer = t.target === "peer" && t.id ? s.devices.peer(t.id) : undefined;
+          if (peer && !initImage) {
+            const ac = new AbortController();
+            reply.raw.on("close", () => !reply.raw.writableFinished && ac.abort());
+            const route = { target: async () => t, peer: () => peer, saveAsset: async (data: Uint8Array, mime: string, from: string) => (await s.assets.save(data, mime, { sourceModelId: `device:${from}` })).id };
+            const r = await runOnPeer(route, peer, "generate_image", { prompt: rest.prompt, ...(rest.negativePrompt ? { negative_prompt: rest.negativePrompt } : {}), width: rest.width, height: rest.height }, ac.signal);
+            const assets = (await Promise.all((r.assetIds ?? []).map(async (id) => (await s.assets.get(id))?.asset))).filter((a) => !!a);
+            return { assets, device: peer.name };
+          }
+          if (!mayRunHere(t)) {
+            const he = String(req.headers["accept-language"] ?? "").startsWith("he");
+            const why = peer ? { ...t, target: "peer" as const } : { ...t, target: "none" as const };
+            return reply.code(409).send({ error: heavyRefusal(why, "image", he ? "he" : "en"), code: "device-guard" });
+          }
+        }
         // Image models read English: a Hebrew (or other non-Latin) prompt is translated by the active chat model.
         if (/[\u0590-\u05FF\u0600-\u06FF\u0400-\u04FF]/.test(rest.prompt) && provider.id === "sdcpp" && s.config.activeModels.chat) {
           const lora = rest.prompt.match(/<lora:[^>]+>/g) ?? [];

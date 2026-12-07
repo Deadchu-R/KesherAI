@@ -17,6 +17,7 @@ test("unknown icons stay as they are, and the page wins over its emoji", () => {
   assert.equal(glyphName("📦", "#/libraries"), "library");
   assert.equal(glyphName("📦", "#/models"), "box");
   assert.equal(glyphName(" ⚙ "), "gear");
+  assert.equal(glyphName("⚡"), "bolt");
 });
 
 test("every path is a drawable SVG path", () => {

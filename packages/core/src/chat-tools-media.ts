@@ -14,6 +14,7 @@ import type { Translator } from "./translate.js";
 import type { QuickServices } from "./chat-quick-actions.js";
 import { PBR_NOTE, pbrTools } from "./pbr-tools.js";
 import { editImageTool } from "./image-tools.js";
+import { guardHeavyTools } from "./heavy-route.js";
 
 
 /**
@@ -186,6 +187,17 @@ export function mediaTools(deps: ConversationDeps, quick: () => QuickServices = 
     });
   }
   tools.push(...flowTools(deps, notes));
+  // The laptop guard (CH-15, heavy-route.ts): heavy work goes to the computer that can carry it, or is refused in
+  // plain words; never run on a laptop on battery. A cloud model, or one on another computer's connection, is left alone.
+  guardHeavyTools(tools, deps.heavyRoute, (name) => {
+    const model = name === "generate_image" ? deps.config.activeModels.image : name === "generate_video" ? deps.config.activeModels.video : undefined;
+    if (!model) return true;
+    try {
+      return deps.registry.resolve(model).provider.location === "local";
+    } catch {
+      return true;
+    }
+  });
   // One request to a tileable PBR set or a UI sprite (pbr-tools.ts).
   const textures = pbrTools({
     ...(deps.comfyGraph && deps.config.parts?.nodes !== false && on("images") ? { comfy: deps.comfyGraph } : {}),
