@@ -2,10 +2,11 @@
 // Mouse: wheel zooms toward the cursor (Shift+wheel pans), drag pans (left or middle button, Space+drag too).
 // Touch: one finger pans, two fingers pinch-zoom. Keys: + − zoom, 0 fit all, 1 for 100%, arrows pan.
 // Each category keeps its own view (for this tab, in sessionStorage). Pictures load only when their artboard is on
-// screen and drawn large enough, so the zoomed-out canvas stays light. A click on an artboard opens its picture
+// screen and drawn large enough, so the zoomed-out canvas stays light: first a small WebP (data-thumb), and the
+// full PNG only once the board is drawn larger than that and the zoom has rested (2026-12-07: it barely opened). A click on an artboard opens its picture
 // (the toolbar's ⧉ turns that off); a double click zooms to the board. No frameworks, no external files.
-/* global document, window, sessionStorage, localStorage, requestAnimationFrame, setTimeout, clearTimeout, matchMedia, location, history */
-import { clampPan, columnsFor, fitRect, fitWidth, pinchView, shouldLoad, stepScale, wheelScale, zoomAt } from "./canvas-math.js";
+/* global devicePixelRatio, document, window, sessionStorage, localStorage, requestAnimationFrame, setTimeout, clearTimeout, matchMedia, location, history */
+import { clampPan, columnsFor, fitRect, fitWidth, pictureFor, pinchView, stepScale, wheelScale, zoomAt } from "./canvas-math.js";
 
 document.documentElement.classList.add("js");
 
@@ -70,16 +71,30 @@ function apply(animate = false) {
   stage.style.setProperty("--dx", `${view.x % dot}px`);
   stage.style.setProperty("--dy", `${view.y % dot}px`);
   pct.value = `${Math.round(view.s * 100)}%`;
-  if (!frame) frame = requestAnimationFrame(() => { frame = 0; loadVisible(); });
+  if (!frame) frame = requestAnimationFrame(() => { frame = 0; loadVisible(false); });
+  clearTimeout(fullTimer);
+  fullTimer = setTimeout(() => loadVisible(true), SETTLE_MS);
   saveSoon();
 }
 
-/** Starts loading every picture whose artboard is in sight at the current zoom. */
-function loadVisible() {
+/** How long the zoom must rest before full pictures load (a pinch or wheel does not start dozens of downloads). */
+const SETTLE_MS = 220;
+let fullTimer = 0;
+/**
+ * Starts loading the pictures in sight at the current zoom: small ones at once, full ones only when `full` (the zoom
+ * has rested). A picture only moves up (none, then thumb, then full), never back.
+ * @param {boolean} full Whether full pictures may load now.
+ */
+function loadVisible(full) {
   const st = stageSize();
+  const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
   for (const b of boards) {
-    if (b.img.hasAttribute("src")) continue;
-    if (shouldLoad(b.r, view, st)) b.img.src = /** @type {string} */ (b.img.dataset.src);
+    const d = b.img.dataset;
+    if (d.level === "full") continue;
+    const want = pictureFor(b.r, view, st, dpr, !!d.thumb);
+    if (want === "thumb" && !d.level) { b.img.src = /** @type {string} */ (d.thumb); d.level = "thumb"; }
+    else if (want === "full" && (full || !d.thumb)) { b.img.src = /** @type {string} */ (d.src); d.level = "full"; }
+    else if (want === "full" && !d.level) { b.img.src = /** @type {string} */ (d.thumb); d.level = "thumb"; }
   }
 }
 

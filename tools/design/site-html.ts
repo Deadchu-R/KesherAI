@@ -24,11 +24,21 @@ export function formatDate(iso: string | undefined): string {
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
 }
 
-/** The artboards of one board: desktop then phone, each a link to its picture (the canvas loads it by zoom). */
+/**
+ * A site file's URL with its picture's hash as `?v=`: a new render gets a new URL, so a browser (or a cache in
+ * between) never shows an old picture and may keep the same one as long as it likes.
+ */
+const versioned = (file: string, sha?: string): string => (sha ? `${file}?v=${sha.slice(0, 12)}` : file);
+
+/**
+ * The artboards of one board: desktop then phone, each a link to its picture. The canvas loads the small WebP
+ * (`data-thumb`) while the board is drawn small and the full PNG (`data-src`) only once it is drawn larger.
+ */
 function artboards(b: SiteBoard): string {
   return `<div class="abs">${b.images.map((i) => {
     const size = i.width && i.height ? ` width="${i.width}" height="${i.height}"` : "";
-    return `<a class="ab ${i.viewport}" href="${esc(i.file)}" draggable="false"><img data-src="${esc(i.file)}" alt="${esc(`${b.titleEn} · ${i.viewport}`)}"${size} draggable="false"></a>`;
+    const thumb = i.thumb ? ` data-thumb="${esc(versioned(i.thumb, i.sha256))}"` : "";
+    return `<a class="ab ${i.viewport}" href="${esc(versioned(i.file, i.sha256))}" draggable="false"><img data-src="${esc(versioned(i.file, i.sha256))}"${thumb} alt="${esc(`${b.titleEn} · ${i.viewport}`)}"${size} draggable="false"></a>`;
   }).join("")}</div>`;
 }
 
@@ -51,9 +61,11 @@ function unit(b: SiteBoard, byId: Map<string, SiteBoard>, fresh: boolean): strin
 /**
  * index.html: the design document. Boards replaced by a redesign are shown only beside their new board.
  * @param groups The categories (from collectGroups).
+ * @param assetV A hash of canvas.css / canvas.js, added to their links (`?v=`) so a new version is never read from cache.
  * @returns The page.
  */
-export function renderIndexHtml(groups: SiteGroup[]): string {
+export function renderIndexHtml(groups: SiteGroup[], assetV?: string): string {
+  const av = assetV ? `?v=${esc(assetV)}` : "";
   const byId = new Map(groups.flatMap((g) => g.boards.map((b) => [b.id, b] as const)));
   let top: { g: SiteGroup; b: SiteBoard } | undefined;
   let total = 0;
@@ -77,8 +89,8 @@ export function renderIndexHtml(groups: SiteGroup[]): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>KesherAI · מסמך העיצוב · Design document</title>
-<link rel="stylesheet" href="canvas.css">
-<script type="module" src="canvas.js"></script>
+<link rel="stylesheet" href="canvas.css${av}">
+<script type="module" src="canvas.js${av}"></script>
 </head>
 <body>
 <header class="bar">

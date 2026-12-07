@@ -7,7 +7,7 @@
 import type { FastifyInstance } from "fastify";
 import { designPrompt } from "@kesher/shared";
 import type { DesignProposals, ProposalState } from "../design-proposals.js";
-import { listRev, summaryProposal } from "../design-proposals-light.js";
+import { canvasIndexItem, listRev, summaryProposal } from "../design-proposals-light.js";
 import { etagMatches, pageOf } from "../inbox-light.js";
 
 type Id = { Params: { id: string } };
@@ -26,17 +26,19 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
   /**
    * The list. `?fields=summary` cuts the long texts (design-proposals-light.ts) and `?limit=&offset=` takes one page
    * (with `total`); the answer carries a `rev` and an ETag, so an unchanged poll is a 304 and a client redraws only
-   * when `rev` changed. Without the query the answer is as before.
+   * when `rev` changed. `?fields=canvas` is the Designs canvas's small index (id, title, screen, state, the pictures'
+   * version; design-proposals-light.ts `canvasIndexItem`). Without the query the answer is as before.
    */
   app.get<{ Querystring: { fields?: string; limit?: string; offset?: string } }>("/api/design-proposals", async (req, reply) => {
-    const summary = req.query.fields === "summary";
+    const fields = req.query.fields === "canvas" ? "c" : req.query.fields === "summary" ? "s" : "f";
+    const summary = fields !== "f";
     const all = await store.list();
     const page = pageOf(all, req.query.offset, req.query.limit);
-    const items = summary ? page.items.map(summaryProposal) : page.items;
+    const items = fields === "c" ? page.items.map(canvasIndexItem) : summary ? page.items.map(summaryProposal) : page.items;
     const tail = page.paged ? { total: page.total, offset: Math.max(0, Math.floor(Number(req.query.offset)) || 0) } : {};
     if (!summary && !page.paged) return { items, candidates: store.candidatesDir };
     const rev = listRev(JSON.stringify(items));
-    const etag = `W/"d${summary ? "s" : "f"}${rev}"`;
+    const etag = `W/"d${fields}${rev}"`;
     reply.header("etag", etag).header("cache-control", "no-cache");
     if (etagMatches(req.headers["if-none-match"], etag)) return reply.code(304).send();
     return { items, candidates: store.candidatesDir, rev, ...tail };
@@ -53,12 +55,19 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
     }
   });
 
-  app.get<{ Params: { id: string; vp: string } }>("/api/design-proposals/:id/shot/:vp", async (req, reply) => {
+  // A picture. `?size=thumb` is the canvas's small WebP (the PNG when this PC has no `sharp`). With `?v=` (the
+  // pictures' version from the canvas index) the URL changes on every render, so the browser keeps it for a year.
+  app.get<{ Params: { id: string; vp: string }; Querystring: { size?: string; v?: string } }>("/api/design-proposals/:id/shot/:vp", async (req, reply) => {
     if (req.params.vp !== "desktop" && req.params.vp !== "phone") return reply.code(404).send({ error: "not found" });
     try {
+      const cache = req.query.v ? "private, max-age=31536000, immutable" : "private, max-age=3600";
+      if (req.query.size === "thumb") {
+        const webp = await store.thumb(req.params.id, req.params.vp);
+        if (webp) return reply.type("image/webp").header("cache-control", cache).send(webp);
+      }
       const png = await store.shot(req.params.id, req.params.vp);
       if (!png) return reply.code(404).send({ error: "not found" });
-      return reply.type("image/png").header("cache-control", "private, max-age=3600").send(png);
+      return reply.type("image/png").header("cache-control", cache).send(png);
     } catch (e) {
       return fail(reply, e);
     }

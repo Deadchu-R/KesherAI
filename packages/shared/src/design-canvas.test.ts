@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { artboardSize, canvasActions, canvasArtboards, canvasCategories, proposalCategory, safeCanvasProposals, canvasUndoSecondsLeft, type CanvasProposal } from "./design-canvas.js";
+import { artboardSize, canvasActions, canvasArtboards, canvasCategories, canvasPicture, CANVAS_THUMB, proposalCategory, safeCanvasProposals, canvasUndoSecondsLeft, type CanvasProposal } from "./design-canvas.js";
 import { nextProposalState } from "./design-tab.js";
 
 const P = (id: string, screen: string, state: CanvasProposal["state"], receivedAt: string, more: Partial<CanvasProposal> = {}): CanvasProposal => ({ id, title: id, screen, state, receivedAt, render: "done", ...more });
@@ -64,4 +64,17 @@ test("undo countdown and artboard sizes", () => {
   assert.equal(canvasUndoSecondsLeft(8000, 9000), 0);
   assert.ok(artboardSize(true).w > artboardSize(false).w * 2);
   assert.equal(artboardSize(false).h, artboardSize(true).h);
+});
+
+test("pictures: the small WebP while drawn small, the full PNG once larger; the render version is kept", () => {
+  assert.equal(canvasPicture("desktop", 0.1, 1), "thumb");
+  assert.equal(canvasPicture("desktop", 0.1, 2), "thumb"); // 256 device px in a 480 px thumbnail
+  assert.equal(canvasPicture("desktop", 0.5, 2), "full");
+  assert.equal(canvasPicture("phone", 0.6, 1), "thumb");
+  assert.equal(canvasPicture("phone", 1, 1), "full");
+  assert.equal(canvasPicture("phone", 0.5, Number.NaN), "thumb", "a bad ratio counts as 1");
+  assert.equal(CANVAS_THUMB.desktop.h, 300);
+  assert.equal(safeCanvasProposals([{ id: "a", v: "2026-12-07T10:00:00Z" }])[0]!.v, "2026-12-07T10:00:00Z");
+  assert.equal(safeCanvasProposals([{ id: "a", renderedAt: "r1" }])[0]!.v, "r1", "a full or summary list carries renderedAt");
+  assert.equal(safeCanvasProposals([{ id: "a" }])[0]!.v, undefined);
 });

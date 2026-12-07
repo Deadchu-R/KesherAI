@@ -29,6 +29,34 @@ export function summaryProposal(p: DesignProposal): DesignProposal & { lite: "su
   return out;
 }
 
+/** A design as the canvas index carries it (`?fields=canvas`). */
+export interface CanvasIndexItem {
+  id: string;
+  title: string;
+  screen: string;
+  state: DesignProposal["state"];
+  receivedAt: string;
+  render: DesignProposal["render"];
+  updateOf?: string;
+  supersededBy?: string;
+  /** The pictures' version: when they were rendered (else when the design came). */
+  v: string;
+}
+
+/**
+ * A design as the Designs canvas needs it (2026-12-07, its small index): only what places and labels an artboard and
+ * the pictures' version, no notes or records, so 176+ designs come in a few kilobytes and the canvas opens at once.
+ *
+ * @param p - The whole proposal.
+ * @returns The index entry.
+ */
+export function canvasIndexItem(p: DesignProposal): CanvasIndexItem {
+  const out: CanvasIndexItem = { id: p.id, title: p.title, screen: p.screen, state: p.state, receivedAt: p.receivedAt, render: p.render, v: p.renderedAt ?? p.receivedAt };
+  if (p.updateOf) out.updateOf = p.updateOf;
+  if (p.supersededBy) out.supersededBy = p.supersededBy;
+  return out;
+}
+
 /**
  * A short tag of a serialized list: the same list gives the same tag, so a client compares tags, not lists.
  *

@@ -13,10 +13,16 @@
  * (packages/shared canvas-view.ts); each category keeps its own view for the session. Every button is a direct API
  * call (routes/design-proposals.ts), never a chat message, so it works the same on the phone (remote) and as the chat
  * card (`mode="inline"`) and panel (`mode="page"`).
+ *
+ * Load (2026-12-07, Roee: it barely opened with 176+ approved designs): the frame and skeleton boards show at once;
+ * the list is the small canvas index (`?fields=canvas`, a few KB, 304 when unchanged); only artboards in sight are
+ * drawn; each frame shows a small WebP (`?size=thumb`, made once on the PC) and loads the full PNG only once the
+ * zoom draws it larger than that (`canvasPicture`), after the zoom settles. Picture URLs carry their render version,
+ * so the browser keeps them until a new render.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
-  ARTBOARD, artboardSize, boxVisible, CANVAS_ROW_W, CANVAS_START, CANVAS_UNDO_MS, CANVAS_ZOOM, CANVAS_ZOOM_PRESETS, canvasActions, manualDesignPrompt, canvasArtboards, canvasCategories,
+  ARTBOARD, artboardSize, boxVisible, canvasPicture, CANVAS_ROW_W, CANVAS_START, CANVAS_UNDO_MS, CANVAS_ZOOM, CANVAS_ZOOM_PRESETS, canvasActions, manualDesignPrompt, canvasArtboards, canvasCategories,
   fitView, flowLayout, keyView, nextProposalState, panBy, pinchView, PROPOSAL_STATE_WORDS, safeCanvasProposals, safeCanvasView, toScreen,
   canvasUndoSecondsLeft, wheelZoomFactor, zoomAt, zoomTo, type CanvasArtboard, type CanvasProposal, type CanvasView, type DesignProposalState,
 } from "@kesher/shared";
@@ -34,7 +40,13 @@ const when = (iso: string) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 };
-const shot = (id: string, vp: "phone" | "desktop") => withToken(`/api/design-proposals/${encodeURIComponent(id)}/shot/${vp}`);
+/** A proposal's picture: the small WebP or the full PNG, with its render version so the browser may keep it. */
+const shot = (p: CanvasProposal, vp: "phone" | "desktop", size: "thumb" | "full") => {
+  const q = [size === "thumb" ? "size=thumb" : "", p.v ? `v=${encodeURIComponent(p.v)}` : ""].filter(Boolean).join("&");
+  return withToken(`/api/design-proposals/${encodeURIComponent(p.id)}/shot/${vp}${q ? `?${q}` : ""}`);
+};
+/** How long the zoom must rest before full pictures load (a pinch or wheel does not start dozens of downloads). */
+const SETTLE_MS = 220;
 
 /** Where each category's view is kept for the session (the canvas opens where it was left). */
 const VIEWS_KEY = "kesher.designCanvas.views";
@@ -83,7 +95,7 @@ async function decide(id: string, body: { state: DesignProposalState; approved?:
 function useCanvasProposals(): { items: CanvasProposal[] | null; error: string; reload: () => void } {
   const [items, setItems] = useState<CanvasProposal[] | null>(null);
   const [error, setError] = useState("");
-  const reload = useCallback(() => void api<{ items?: unknown }>("/api/design-proposals?fields=summary").then(
+  const reload = useCallback(() => void api<{ items?: unknown }>("/api/design-proposals?fields=canvas").then(
     (r) => { setItems(safeCanvasProposals(r?.items)); setError(""); },
     (e) => { setItems((cur) => cur ?? []); setError((e as Error)?.message || "?"); },
   ), []);
@@ -135,31 +147,50 @@ function ArtLabel({ p, newest, side }: { p: CanvasProposal; newest: boolean; sid
   );
 }
 
-/** One proposal's phone and desktop pictures side by side (a placeholder until they are rendered). */
-function Pair({ p }: { p: CanvasProposal }) {
-  const pic = (vp: "phone" | "desktop") => (
-    <div className={`dcv-frame ${vp}`} style={{ width: ARTBOARD[vp], height: ARTBOARD.picH }}>
-      {p.render === "done"
-        ? <img src={shot(p.id, vp)} alt={`${p.title} · ${vp === "phone" ? L("טלפון", "Phone") : L("מחשב", "Desktop")}`} loading="lazy" decoding="async" draggable={false} />
-        : <span className="dcv-nopic">{p.render === "failed" ? L("הצילום נכשל", "Render failed") : L("מצלם…", "Rendering…")}</span>}
-    </div>
-  );
+/**
+ * One proposal's phone and desktop pictures side by side (a placeholder until they are rendered). The small picture is
+ * always under the full one, so zooming in never shows an empty frame while the PNG comes.
+ */
+function Pair({ p, zoom }: { p: CanvasProposal; zoom: number }) {
+  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+  const pic = (vp: "phone" | "desktop") => {
+    const alt = `${p.title} · ${vp === "phone" ? L("טלפון", "Phone") : L("מחשב", "Desktop")}`;
+    return (
+      <div className={`dcv-frame ${vp}`} style={{ width: ARTBOARD[vp], height: ARTBOARD.picH }}>
+        {p.render === "done"
+          ? <>
+            <img src={shot(p, vp, "thumb")} alt={alt} decoding="async" draggable={false} />
+            {canvasPicture(vp, zoom, dpr) === "full" && <img className="dcv-full" src={shot(p, vp, "full")} alt="" aria-hidden decoding="async" draggable={false} />}
+          </>
+          : <span className="dcv-nopic">{p.render === "failed" ? L("הצילום נכשל", "Render failed") : L("מצלם…", "Rendering…")}</span>}
+      </div>
+    );
+  };
   return <div className="dcv-pair" style={{ gap: ARTBOARD.gap }}>{pic("phone")}{pic("desktop")}</div>;
 }
 
 /** An artboard on the canvas: the label (and room for the fixed bar), then the pictures; old before new for a redesign. */
-function Artboard({ a, x, y, selected }: { a: CanvasArtboard; x: number; y: number; selected: boolean }) {
+function Artboard({ a, x, y, selected, zoom }: { a: CanvasArtboard; x: number; y: number; selected: boolean; zoom: number }) {
   const col = (p: CanvasProposal, side?: "old" | "new", isNewest = false) => (
     <div className="dcv-col">
       <div style={{ height: ARTBOARD.label }}><ArtLabel p={p} newest={isNewest} {...(side ? { side } : {})} /></div>
       <div style={{ height: ARTBOARD.bar }} aria-hidden />
-      <Pair p={p} />
+      <Pair p={p} zoom={zoom} />
     </div>
   );
   return (
     <div className={`dcv-art${selected ? " sel" : ""}${a.old ? " redesign" : ""}`} style={{ left: x, top: y, gap: ARTBOARD.between }} data-id={a.p.id}>
       {a.old && col(a.old, "old")}
       {col(a.p, a.old ? "new" : undefined, a.newest)}
+    </div>
+  );
+}
+
+/** What shows while the list comes: the canvas frame with a few grey artboards (screen pixels, not zoomed). */
+function Skeleton() {
+  return (
+    <div className="dcv-skel" data-testid="dcv-skeleton" aria-busy="true" aria-label={L("טוען עיצובים…", "Loading designs…")}>
+      {[0, 1, 2].map((i) => <div key={i} className="dcv-skel-art"><span className="dcv-skel-line" /><span className="dcv-skel-pic phone" /><span className="dcv-skel-pic desktop" /></div>)}
     </div>
   );
 }
@@ -217,6 +248,12 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
   const view = views[current] ?? CANVAS_START;
   const viewRef = useRef(view);
   viewRef.current = view;
+  // The zoom the pictures follow: it changes only once the zoom has rested (full PNGs are picked by it).
+  const [settledZoom, setSettledZoom] = useState(view.zoom);
+  useEffect(() => {
+    const t = setTimeout(() => setSettledZoom(view.zoom), SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [view.zoom]);
   const setView = useCallback((next: CanvasView, animate = false) => {
     setAnim(animate);
     setViews((all) => ({ ...all, [current]: next }));
@@ -371,7 +408,6 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
   const stageStyle: CSSProperties = { backgroundSize: `${dot}px ${dot}px`, backgroundPosition: `${view.x}px ${view.y}px` };
   const pendingList = Object.entries(pending);
 
-  if (!items) return <div className={`dcv dcv-${mode}`}><div className="page-loading" aria-busy="true" /></div>;
   return (
     <div className={`dcv dcv-${mode}`}>
       <div className="row dcv-head">
@@ -405,9 +441,10 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
         onKeyUp={(e) => { if (e.key === " ") setSpace(false); }}
         onBlur={() => setSpace(false)}
       >
-        {!boards.length && !error && <EmptyCanvas />}
+        {!items && <Skeleton />}
+        {loaded && !boards.length && !error && <EmptyCanvas />}
         <div className={`dcv-world${anim ? " dcv-anim" : ""}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`, width: layout.size.w, height: layout.size.h }}>
-          {boards.map((b, i) => (boxVisible(view, layout.boxes[i]!, vp) ? <Artboard key={b.p.id} a={b} x={layout.boxes[i]!.x} y={layout.boxes[i]!.y} selected={b.p.id === selected} /> : null))}
+          {boards.map((b, i) => (boxVisible(view, layout.boxes[i]!, vp) ? <Artboard key={b.p.id} a={b} x={layout.boxes[i]!.x} y={layout.boxes[i]!.y} selected={b.p.id === selected} zoom={settledZoom} /> : null))}
         </div>
         {/* The bars live outside the zoomed layer: always the same size, placed under each artboard's (newest) label. */}
         <div className="dcv-overlay" dir={he ? "rtl" : "ltr"}>

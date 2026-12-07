@@ -9,7 +9,7 @@
 import { designBucket, type DesignProposalState } from "./design-tab.js";
 import type { CanvasSize } from "./canvas-view.js";
 
-/** The proposal fields the canvas reads (design-proposals.ts `DesignProposal`, `?fields=summary`). */
+/** The proposal fields the canvas reads (design-proposals.ts `DesignProposal`; the canvas asks for `?fields=canvas`, its small index). */
 export interface CanvasProposal {
   id: string;
   title: string;
@@ -21,6 +21,8 @@ export interface CanvasProposal {
   note?: string;
   updateOf?: string;
   supersededBy?: string;
+  /** The pictures' version (when they were last rendered; `?fields=canvas`): part of their URL, so a cached picture is kept until it changes. */
+  v?: string;
 }
 
 const STATES: readonly DesignProposalState[] = ["new", "accepted", "rejected", "changes", "closed", "published", "folder", "superseded"];
@@ -46,6 +48,8 @@ export function safeCanvasProposals(raw: unknown): CanvasProposal[] {
     if (s(r.note)) p.note = s(r.note);
     if (s(r.updateOf)) p.updateOf = s(r.updateOf);
     if (s(r.supersededBy)) p.supersededBy = s(r.supersededBy);
+    const v = s(r.v) || s(r.renderedAt);
+    if (v) p.v = v.slice(0, 64);
     out.push(p);
   }
   return out;
@@ -169,3 +173,27 @@ export function artboardSize(withOld: boolean): CanvasSize {
 
 /** The widest a row of the flowing grid may be (two plain artboards, or one redesign). */
 export const CANVAS_ROW_W = artboardSize(true).w;
+
+/**
+ * The small pictures the canvas draws while an artboard is shown small (2026-12-07: the canvas loaded every full-page
+ * PNG at once and barely opened): each is the top of the picture, cropped to the frame's shape, as WebP. Made on the PC
+ * (design-thumbs.ts) the first time it is asked for, then kept beside the PNG.
+ */
+export const CANVAS_THUMB = {
+  desktop: { w: 480, h: Math.round((ARTBOARD.picH * 480) / ARTBOARD.desktop) },
+  phone: { w: 240, h: Math.round((ARTBOARD.picH * 240) / ARTBOARD.phone) },
+} as const;
+
+/**
+ * Which picture an artboard's frame needs at this zoom: the small one while it would not be stretched past its own
+ * pixels on this screen, the full PNG only once the frame is drawn larger (only boards in sight are drawn at all).
+ *
+ * @param vp - The frame: phone or desktop.
+ * @param zoom - The canvas zoom.
+ * @param dpr - The screen's device pixel ratio (1 when unknown).
+ * @returns `thumb` or `full`.
+ */
+export function canvasPicture(vp: "phone" | "desktop", zoom: number, dpr = 1): "thumb" | "full" {
+  const ratio = Number.isFinite(dpr) && dpr > 0 ? Math.min(dpr, 3) : 1;
+  return ARTBOARD[vp] * zoom * ratio <= CANVAS_THUMB[vp].w * 1.15 ? "thumb" : "full";
+}

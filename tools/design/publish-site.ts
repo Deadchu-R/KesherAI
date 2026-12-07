@@ -20,9 +20,21 @@ import { copyFile, mkdir, open, readdir, readFile, writeFile } from "node:fs/pro
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { renderIndexHtml } from "./site-html.js";
+import { buildThumbs, loadSiteSharp } from "./site-thumbs.js";
 
 /** The canvas page's own files (tools/design/site/), copied next to index.html. */
 export const SITE_ASSETS = ["canvas.css", "canvas.js", "canvas-math.js"];
+
+/**
+ * canvas.js with its import of canvas-math.js versioned (`./canvas-math.js?v=…`), so a cached old canvas-math.js is
+ * never paired with a new canvas.js.
+ *
+ * @param js - canvas.js.
+ * @param v - The asset version.
+ */
+export function versionImports(js: string, v: string): string {
+  return js.replace(/from "\.\/canvas-math\.js"/g, `from "./canvas-math.js?v=${v}"`);
+}
 
 /** What the scrub looks for; each hit stops the publish. */
 const SCRUB_RULES: Array<{ name: string; re: RegExp }> = [
@@ -60,6 +72,8 @@ export interface SiteImage {
   height?: number;
   /** SHA-256 of the picture (the next fast publish reuses it only when the file still matches). */
   sha256?: string;
+  /** The small WebP the canvas shows while the board is drawn small (site-thumbs.ts), when one was made. */
+  thumb?: string;
 }
 /** One board with its sizes. */
 export interface SiteBoard {
@@ -309,12 +323,17 @@ export async function buildSite(repo: string, siteDir: string, base: string, met
   await mkdir(join(siteDir, "img"), { recursive: true });
   await mkdir(join(siteDir, "pdf"), { recursive: true });
   for (const g of groups) for (const b of g.boards) for (const i of b.images) await copyFile(join(shots, i.file.slice(4)), join(siteDir, i.file));
+  // The canvas's small pictures (a board drawn small loads one instead of its full-page PNG).
+  const prevImages = new Map<string, SiteImage>();
+  const prevSite = prevDir ? await readFile(join(prevDir, "boards.json"), "utf8").then((t) => JSON.parse(t) as { groups?: SiteGroup[] }).catch(() => undefined) : undefined;
+  for (const g of prevSite?.groups ?? []) for (const b of g.boards ?? []) for (const i of b.images ?? []) prevImages.set(i.file, i);
+  const thumbs = await buildThumbs(groups, siteDir, await loadSiteSharp(repo), prevDir ? { dir: prevDir, images: prevImages } : undefined);
+  console.log(`design site: thumbnails ${thumbs.made} made, ${thumbs.kept} kept`);
   // One PDF per category (img2pdf keeps each picture at its own size); skipped when the tool is not installed. A
   // category whose pictures are the same as in the last site keeps its PDF.
   const prevPdf = new Map<string, string>();
   if (prevDir) {
-    const prev = await readFile(join(prevDir, "boards.json"), "utf8").then((t) => JSON.parse(t) as { groups?: SiteGroup[] }).catch(() => undefined);
-    for (const g of prev?.groups ?? []) if (g.pdfKey && g.pdf === `pdf/${g.slug}.pdf`) prevPdf.set(g.slug, g.pdfKey);
+    for (const g of prevSite?.groups ?? []) if (g.pdfKey && g.pdf === `pdf/${g.slug}.pdf`) prevPdf.set(g.slug, g.pdfKey);
   }
   for (const g of groups) {
     g.pdfKey = pdfKeyOf(g);
@@ -328,8 +347,15 @@ export async function buildSite(repo: string, siteDir: string, base: string, met
     const r = spawnSync("img2pdf", [...files, "-o", out], { stdio: "ignore" });
     if (r.status === 0) g.pdf = `pdf/${g.slug}.pdf`;
   }
-  await writeFile(join(siteDir, "index.html"), renderIndexHtml(groups));
-  for (const f of SITE_ASSETS) await copyFile(join(import.meta.dirname, "site", f), join(siteDir, f));
+  // The page's own files are linked with a hash of their contents, so a new canvas.js is never served from an old cache.
+  const assetV = createHash("sha256").update(Buffer.concat(await Promise.all(SITE_ASSETS.map((f) => readFile(join(import.meta.dirname, "site", f)))))).digest("hex").slice(0, 10);
+  // Rendered again with the thumbnails and asset version (the scrub above ran on the same text without them).
+  await writeFile(join(siteDir, "index.html"), renderIndexHtml(groups, assetV));
+  // canvas.js imports canvas-math.js with the same version, so the two always come from the same publish.
+  for (const f of SITE_ASSETS) {
+    const text = await readFile(join(import.meta.dirname, "site", f), "utf8");
+    await writeFile(join(siteDir, f), f === "canvas.js" ? versionImports(text, assetV) : text);
+  }
   // Written again now that the PDFs are known (the scrub above ran on the same text without the PDF paths).
   await writeFile(join(siteDir, "index.md"), renderIndexMd(groups));
   await writeFile(join(siteDir, "boards.json"), boardsJson(base, groups, meta, failed));

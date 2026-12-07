@@ -36,7 +36,19 @@
 .dcv-side.old { opacity: 0.75; }
 .dcv-pair { display: flex; align-items: flex-start; }
 .dcv-frame { background: var(--panel, var(--bg)); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 12px rgb(0 0 0 / 0.18); }
+.dcv-frame { position: relative; }
 .dcv-frame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; pointer-events: none; }
+/* The full PNG lies over the small WebP (loaded only when the zoom draws the frame larger than the small one). */
+.dcv-frame img.dcv-full { position: absolute; inset: 0; }
+/* While the list comes: grey artboards in screen pixels (the canvas frame shows at once). */
+.dcv-skel { position: absolute; inset: 0; display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; align-content: flex-start; pointer-events: none; overflow: hidden; }
+.dcv-skel-art { display: grid; grid-template-columns: 1fr 3fr; grid-template-rows: 14px 1fr; gap: 8px; width: min(100%, 420px); height: 220px; }
+.dcv-skel-line { grid-column: 1 / -1; width: 60%; border-radius: 6px; background: var(--border); }
+.dcv-skel-pic { border-radius: 10px; background: var(--border); }
+@media (prefers-reduced-motion: no-preference) {
+  .dcv-skel-line, .dcv-skel-pic { animation: dcv-pulse 1.2s ease-in-out infinite alternate; }
+}
+@keyframes dcv-pulse { from { opacity: 0.45; } to { opacity: 0.9; } }
 .dcv-nopic { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font-size: 28px; color: var(--text-2); }
 .dcv-art.sel .dcv-frame { outline: 4px solid var(--accent); outline-offset: 6px; }
 .dcv-art.redesign > .dcv-col:first-child { opacity: 0.85; }

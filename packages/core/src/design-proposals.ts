@@ -24,6 +24,7 @@ import { batchFolderName, uploadBatchToDrive, type DriveTarget, type DriveUpload
 import { BOARD_WIDTH, boardHtml } from "./design-canvas.js";
 import { REVISION_PREFIX } from "./design-queue.js";
 import { replaceFile } from "./replace-file.js";
+import { cachedDesignThumb, type SharpThumbLoader } from "./design-thumbs.js";
 
 /** Where a proposal stands. "changes" = Roee asked for changes (with a note). */
 export type ProposalState = DesignProposalState;
@@ -48,6 +49,8 @@ export interface DesignProposal {
   decidedAt?: string;
   render: RenderState;
   renderError?: string;
+  /** When the pictures were last rendered (the canvas puts it in their URL, so a cached picture lasts until a new render). */
+  renderedAt?: string;
   /** Picture sizes in pixels, once rendered. */
   sizes?: { desktop?: { w: number; h: number }; phone?: { w: number; h: number } };
   /** The inbox task made on accept, if any. */
@@ -146,6 +149,8 @@ export interface DesignProposalDeps {
   defaultPublishDir?: string;
   /** The signed-in Google Drive, for "also upload to Google Drive" (google.ts; its existing `drive.file` upload). */
   drive?: DriveTarget;
+  /** How the canvas thumbnails get `sharp` (tests pass a fake; design-thumbs.ts). */
+  sharpThumb?: SharpThumbLoader;
 }
 
 /** A PNG's width and height (its IHDR). */
@@ -260,7 +265,7 @@ export class DesignProposals {
           await writeAtomic(join(dir, `${vp}.png`), png);
           sizes[vp] = pngSize(png);
         }
-        const fresh = await this.patchRender(id, { render: "done", sizes }, ["renderError"]);
+        const fresh = await this.patchRender(id, { render: "done", sizes, renderedAt: new Date().toISOString() }, ["renderError"]);
         // A design accepted before its pictures existed gets its boards now.
         if (fresh?.state === "accepted") await this.writeCandidate(fresh);
       } catch (e) {
@@ -394,6 +399,19 @@ export class DesignProposals {
    */
   async shot(id: string, viewport: "desktop" | "phone"): Promise<Buffer | undefined> {
     return readFile(join(this.folder(id), `${viewport}.png`)).catch(() => undefined);
+  }
+
+  /**
+   * A proposal's small picture for the canvas (design-thumbs.ts): WebP, the top of the picture in the frame's shape,
+   * made once and kept beside the PNG.
+   *
+   * @param id - The proposal.
+   * @param viewport - Which picture.
+   * @returns The WebP, or undefined when there is no picture or no `sharp` (send the PNG then).
+   */
+  async thumb(id: string, viewport: "desktop" | "phone"): Promise<Buffer | undefined> {
+    const dir = this.folder(id);
+    return cachedDesignThumb(join(dir, `${viewport}.png`), join(dir, `${viewport}.thumb.webp`), viewport, this.deps.sharpThumb);
   }
 
   /**

@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { collectGroups, scrub } from "./publish-site.js";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { collectGroups, scrub, versionImports } from "./publish-site.js";
+import { buildThumbs, thumbPath, type SharpSiteLike } from "./site-thumbs.js";
 import { formatDate, renderIndexHtml } from "./site-html.js";
 
 /** Two categories: one with three boards (two of them a redesign pair), one with two. */
@@ -67,4 +71,40 @@ test("formatDate shows Israel time and ignores bad dates", () => {
   assert.equal(formatDate("2026-07-01T09:05:00Z"), "01.07.2026 12:05");
   assert.equal(formatDate(undefined), "");
   assert.equal(formatDate("nope"), "");
+});
+
+test("pictures: hash-versioned URLs, the small WebP in data-thumb, and versioned page files", async () => {
+  const g = sample();
+  const a = g[0]!.boards[0]!.images[0]!;
+  Object.assign(a, { sha256: "0123456789abcdef0123", thumb: thumbPath(a.file) });
+  const html = renderIndexHtml(g, "v1");
+  assert.match(html, /<a class="ab desktop" href="img\/A\.png\?v=0123456789ab"[^>]*><img data-src="img\/A\.png\?v=0123456789ab" data-thumb="thumb\/A\.webp\?v=0123456789ab"/);
+  assert.match(html, /<a class="ab phone" href="img\/APhone\.png"[^>]*><img data-src="img\/APhone\.png" alt/, "no hash or thumbnail: as before");
+  assert.match(html, /href="canvas\.css\?v=v1"/);
+  assert.match(html, /src="canvas\.js\?v=v1"/);
+  assert.equal(versionImports('import { a } from "./canvas-math.js";', "v1"), 'import { a } from "./canvas-math.js?v=v1";');
+});
+
+test("thumbnails: made at 0.4 of the size, kept from the last site when the picture is the same", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-site-"));
+  try {
+    const site = join(dir, "site"), prev = join(dir, "prev");
+    await mkdir(join(site, "img"), { recursive: true });
+    await mkdir(join(prev, "thumb"), { recursive: true });
+    const g = sample();
+    const imgs = g.flatMap((x) => x.boards.flatMap((b) => b.images));
+    for (const i of imgs) { i.width = i.viewport === "phone" ? 390 : 1280; i.sha256 = `sha-${i.file}`; await writeFile(join(site, i.file), "png"); }
+    const widths: number[] = [];
+    const sharp = ((_b: Uint8Array) => ({ resize: (o: { width: number }) => ({ webp: () => ({ toBuffer: async () => { widths.push(o.width); return Buffer.from("webp"); } }) }) })) as unknown as SharpSiteLike;
+    await writeFile(join(prev, "thumb/A.webp"), "old-webp");
+    const prevImages = new Map([["img/A.png", { sha256: "sha-img/A.png", thumb: "thumb/A.webp" }]]);
+    const r = await buildThumbs(g, site, sharp, { dir: prev, images: prevImages });
+    assert.deepEqual(r, { made: imgs.length - 1, kept: 1 });
+    assert.equal(String(await readFile(join(site, "thumb/A.webp"))), "old-webp");
+    assert.ok(widths.includes(512) && widths.includes(156));
+    assert.ok(imgs.every((i) => i.thumb === thumbPath(i.file)));
+    assert.deepEqual(await buildThumbs(g, site, undefined), { made: 0, kept: 0 }, "no sharp: nothing made");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

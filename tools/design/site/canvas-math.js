@@ -141,6 +141,25 @@ export function shouldLoad(r, v, stage, minPx = 48, margin = 300) {
   return q.x < stage.w + margin && q.x + q.w > -margin && q.y < stage.h + margin && q.y + q.h > -margin;
 }
 
+/** A thumbnail's size against its picture (site-thumbs.ts SITE_THUMB_SCALE). */
+export const THUMB_SCALE = 0.4;
+
+/**
+ * Which picture an artboard needs now: none (out of sight or too small), its small WebP while that is not stretched
+ * past its own pixels on this screen, else the full PNG. A board without a thumbnail loads its PNG once in sight.
+ * @param {{x:number,y:number,w:number,h:number}} r The artboard in world coordinates.
+ * @param {{x:number,y:number,s:number}} v The view.
+ * @param {{w:number,h:number}} stage The viewport size.
+ * @param {number} dpr The screen's device pixel ratio.
+ * @param {boolean} hasThumb Whether the board has a thumbnail.
+ * @returns {"none"|"thumb"|"full"} The picture to show.
+ */
+export function pictureFor(r, v, stage, dpr, hasThumb) {
+  if (!shouldLoad(r, v, stage)) return "none";
+  const ratio = Number.isFinite(dpr) && dpr > 0 ? Math.min(dpr, 3) : 1;
+  return hasThumb && v.s * ratio <= THUMB_SCALE * 1.15 ? "thumb" : "full";
+}
+
 /** Zoom steps for the + and − buttons and keys. */
 const STEPS = [0.02, 0.03, 0.05, 0.08, 0.1, 0.15, 0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 

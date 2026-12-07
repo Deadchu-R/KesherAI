@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS module (served as is), tested from here
-import { MAX_SCALE, MIN_SCALE, clampPan, clampScale, columnsFor, fitRect, fitWidth, pinchView, shouldLoad, stepScale, toScreen, wheelScale, zoomAt } from "./site/canvas-math.js";
+import { MAX_SCALE, MIN_SCALE, clampPan, clampScale, columnsFor, fitRect, fitWidth, pictureFor, pinchView, shouldLoad, stepScale, toScreen, wheelScale, zoomAt } from "./site/canvas-math.js";
 
 type View = { x: number; y: number; s: number };
 const near = (a: number, b: number): void => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≉ ${b}`);
@@ -79,4 +79,14 @@ test("zoom steps go up and down, columns follow the screen width", () => {
   assert.equal(columnsFor(390), 1);
   assert.equal(columnsFor(1280), 2);
   assert.equal(columnsFor(1920), 3);
+});
+
+test("pictureFor: nothing out of sight, the thumbnail while small, the PNG once larger or with no thumbnail", () => {
+  const ab = { x: 0, y: 0, w: 1280, h: 3000 };
+  const st = { w: 390, h: 800 };
+  assert.equal(pictureFor(ab, { x: 5000, y: 0, s: 0.3 }, st, 1, true), "none");
+  assert.equal(pictureFor(ab, { x: 0, y: 0, s: 0.3 }, st, 1, true), "thumb");
+  assert.equal(pictureFor(ab, { x: 0, y: 0, s: 0.3 }, st, 3, true), "full"); // 0.9 device px per picture px
+  assert.equal(pictureFor(ab, { x: 0, y: 0, s: 0.3 }, st, 1, false), "full");
+  assert.equal(pictureFor(ab, { x: 0, y: 0, s: 1 }, st, 1, true), "full");
 });
