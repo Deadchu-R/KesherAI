@@ -11,7 +11,7 @@
  * token-like string stops the build (nothing personal or secret goes on a public site).
  */
 import { spawnSync } from "node:child_process";
-import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, open, readdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -46,6 +46,9 @@ export interface SiteImage {
   viewport: "desktop" | "phone";
   file: string;
   url: string;
+  /** Picture size in pixels, read from the PNG header (lets the canvas reserve the space before it loads). */
+  width?: number;
+  height?: number;
 }
 /** One board with its sizes. */
 export interface SiteBoard {
@@ -54,10 +57,19 @@ export interface SiteBoard {
   titleEn: string;
   route: string;
   images: SiteImage[];
+  /** When the board last changed (ISO time of the newest commit touching its scenario lines; absent without git). */
+  date?: string;
+  /** The newest board of its category. */
+  newest?: boolean;
+  /** For a redesign: the id of the old board this one replaces (scenario field `replaces`). */
+  replaces?: string;
+  /** Set on an old board: the id of the board that replaces it (the canvas shows the old one beside the new one). */
+  replacedBy?: string;
 }
-/** One category (a scenario file). */
+/** One category: every scenario file with the same `group` name. */
 export interface SiteGroup {
   group: string;
+  /** The first scenario file's name without `.json` (stable: used for the PDF name and the canvas tab). */
   slug: string;
   boards: SiteBoard[];
   pdf?: string;
@@ -65,27 +77,136 @@ export interface SiteGroup {
 
 interface ScenarioFile {
   group: string;
-  boards: Array<{ id: string; title: string; titleEn?: string; route: string; viewports?: Array<"desktop" | "phone"> }>;
+  boards: Array<{ id: string; title: string; titleEn?: string; route: string; viewports?: Array<"desktop" | "phone">; replaces?: string }>;
 }
 
-/** The categories with their rendered boards, from the scenario files and the pictures that exist. */
-export function collectGroups(scenarios: Array<{ file: string; json: ScenarioFile }>, has: (png: string) => boolean, base: string): SiteGroup[] {
+/**
+ * The categories with their rendered boards, from the scenario files and the pictures that exist. Files with the same
+ * `group` become one category; a board's `replaces` pairs it with its old board; the newest board of each category is
+ * marked (latest date, ties go to the board added last).
+ * @param scenarios The scenario files, in file-name order.
+ * @param has Whether a picture (`<id>.png`, `<id>Phone.png`) was rendered.
+ * @param base The site's absolute base URL (for the image URLs).
+ * @param dateOf When a board last changed (ISO), or undefined when unknown.
+ */
+export function collectGroups(
+  scenarios: Array<{ file: string; json: ScenarioFile }>,
+  has: (png: string) => boolean,
+  base: string,
+  dateOf: (file: string, id: string) => string | undefined = () => undefined,
+): SiteGroup[] {
   const root = base.endsWith("/") ? base : base + "/";
-  return scenarios.map(({ file, json }) => {
-    const boards: SiteBoard[] = [];
+  const byName = new Map<string, SiteGroup>();
+  for (const { file, json } of scenarios) {
+    let g = byName.get(json.group);
+    if (!g) byName.set(json.group, (g = { group: json.group, slug: file.replace(/\.json$/, ""), boards: [] }));
     for (const b of json.boards) {
       const images: SiteImage[] = [];
       for (const viewport of b.viewports ?? ["desktop", "phone"]) {
         const png = `${b.id}${viewport === "phone" ? "Phone" : ""}.png`;
         if (has(png)) images.push({ viewport, file: `img/${png}`, url: `${root}img/${png}` });
       }
-      if (images.length) boards.push({ id: b.id, title: b.title, titleEn: b.titleEn ?? b.id, route: b.route, images });
+      if (!images.length) continue;
+      const board: SiteBoard = { id: b.id, title: b.title, titleEn: b.titleEn ?? b.id, route: b.route, images };
+      const date = dateOf(file, b.id);
+      if (date) board.date = date;
+      if (b.replaces) board.replaces = b.replaces;
+      g.boards.push(board);
     }
-    return { group: json.group, slug: file.replace(/\.json$/, ""), boards };
-  }).filter((g) => g.boards.length);
+  }
+  const groups = [...byName.values()].filter((g) => g.boards.length);
+  const byId = new Map(groups.flatMap((g) => g.boards.map((b) => [b.id, b] as const)));
+  for (const b of byId.values()) {
+    if (!b.replaces) continue;
+    const old = byId.get(b.replaces);
+    if (old && old !== b && !old.replacedBy) old.replacedBy = b.id;
+    else delete b.replaces; // the old board was not rendered (or is already paired): show the new one alone
+  }
+  for (const g of groups) {
+    const n = newestOf(g.boards.filter((b) => !b.replacedBy));
+    if (n) n.newest = true;
+  }
+  return groups;
 }
 
-const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+/** The newest of some boards: the latest date; on a tie (or no dates) the one that comes last. */
+export function newestOf(boards: SiteBoard[]): SiteBoard | undefined {
+  let best: SiteBoard | undefined;
+  for (const b of boards) if (!best || (b.date ?? "") >= (best.date ?? "")) best = b;
+  return best;
+}
+
+/** The newest board of the whole site (among the categories' newest), with its category. */
+export function newestOverall(groups: SiteGroup[]): { group: SiteGroup; board: SiteBoard } | undefined {
+  let best: { group: SiteGroup; board: SiteBoard } | undefined;
+  for (const group of groups) {
+    const board = group.boards.find((b) => b.newest);
+    if (board && (!best || (board.date ?? "") > (best.board.date ?? ""))) best = { group, board };
+  }
+  return best;
+}
+
+/**
+ * Splits `git blame --line-porcelain` output into the lines with their commit time.
+ * @param porcelain The blame output.
+ * @returns One entry per file line: its text and the committer time (seconds since 1970).
+ */
+export function blameLines(porcelain: string): Array<{ time: number; text: string }> {
+  const out: Array<{ time: number; text: string }> = [];
+  let time = 0;
+  for (const l of porcelain.split("\n")) {
+    if (l.startsWith("committer-time ")) time = Number(l.slice(15));
+    else if (l.startsWith("\t")) out.push({ time, text: l.slice(1) });
+  }
+  return out;
+}
+
+/**
+ * When each board of a scenario file last changed: the newest line time between its `"id"` line and the next board's.
+ * @param lines The file's lines with their times (from {@link blameLines}).
+ * @param ids The file's board ids, in order.
+ * @returns Board id to ISO time (boards whose id line is not found are left out).
+ */
+export function boardDates(lines: Array<{ time: number; text: string }>, ids: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  let i = lines.findIndex((l) => /^\s*"boards"\s*:/.test(l.text));
+  if (i < 0) return out;
+  const starts: Array<[string, number]> = [];
+  for (const id of ids) {
+    const at = lines.findIndex((l, n) => n > i && idOfLine(l.text) === id);
+    if (at < 0) continue;
+    starts.push([id, at]);
+    i = at;
+  }
+  starts.forEach(([id, from], n) => {
+    const to = n + 1 < starts.length ? starts[n + 1]![1] : lines.length;
+    let max = 0;
+    for (let k = from; k < to; k++) max = Math.max(max, lines[k]!.time);
+    if (max > 0) out.set(id, new Date(max * 1000).toISOString());
+  });
+  return out;
+}
+
+/** The value of a `"id": "…"` line, or undefined. */
+function idOfLine(text: string): string | undefined {
+  const m = /^\s*"id"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(text);
+  if (!m) return undefined;
+  try { return JSON.parse(m[1]!) as string; } catch { return undefined; }
+}
+
+/** Board dates of one scenario file from git (empty when git or the history is not there). */
+function gitBoardDates(repo: string, relFile: string, ids: string[]): Map<string, string> {
+  const r = spawnSync("git", ["-C", repo, "blame", "--line-porcelain", "--", relFile], { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 });
+  return r.status === 0 ? boardDates(blameLines(r.stdout), ids) : new Map();
+}
+
+/** Width and height of a PNG from its header, or undefined when it is not a PNG. */
+export function pngSize(head: Buffer): { width: number; height: number } | undefined {
+  if (head.length < 24 || head.readUInt32BE(0) !== 0x89504e47 || head.toString("latin1", 12, 16) !== "IHDR") return undefined;
+  return { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
+}
+
+const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** index.html: boards grouped by category, each with its titles, screen and direct image links. */
 export function renderIndexHtml(groups: SiteGroup[], base: string): string {
@@ -95,14 +216,29 @@ export function renderIndexHtml(groups: SiteGroup[], base: string): string {
 
 /** index.md: the same list with absolute image URLs, for a model to read. */
 export function renderIndexMd(groups: SiteGroup[]): string {
-  const lines = ["# KesherAI design boards", "", "Each line: board title (Hebrew), English title, screen route, then absolute image URLs.", ""];
+  const lines = ["# KesherAI design boards", "", "Each line: board title (Hebrew), English title, screen route, absolute image URLs, then when it changed, NEWEST, and redesign pairs (old board beside the new one).", ""];
   for (const g of groups) {
     lines.push(`## ${g.group}`, "");
     if (g.pdf) lines.push(`PDF: ${g.pdf}`, "");
-    for (const b of g.boards) lines.push(`- ${b.title} | ${b.titleEn} | screen ${b.route} | ${b.images.map((i) => `${i.viewport}: ${i.url}`).join(" | ")}`);
+    for (const b of g.boards) {
+      const extra = [b.date && `changed ${b.date}`, b.newest && "NEWEST in this category", b.replaces && `redesign of ${b.replaces}`, b.replacedBy && `old version, replaced by ${b.replacedBy}`].filter(Boolean);
+      lines.push(`- ${b.title} | ${b.titleEn} | screen ${b.route} | ${b.images.map((i) => `${i.viewport}: ${i.url}`).join(" | ")}${extra.map((e) => ` | ${e}`).join("")}`);
+    }
     lines.push("");
   }
   return lines.join("\n");
+}
+
+/** The size of a PNG file from its first bytes ({} when unreadable). */
+async function readPngSize(path: string): Promise<{ width?: number; height?: number }> {
+  const f = await open(path, "r");
+  try {
+    const head = Buffer.alloc(24);
+    await f.read(head, 0, 24, 0);
+    return pngSize(head) ?? {};
+  } finally {
+    await f.close();
+  }
 }
 
 /** Builds the site into `siteDir`. @throws When the scrub finds anything, or there are no pictures. */
@@ -117,10 +253,14 @@ export async function buildSite(repo: string, siteDir: string, base: string): Pr
     scenarios.push({ file, json: JSON.parse(text) as ScenarioFile });
   }
   const have = new Set(existsSync(shots) ? await readdir(shots) : []);
-  const groups = collectGroups(scenarios, (p) => have.has(p), base);
+  // When each board last changed, from git blame of its scenario lines (needs the history: fetch-depth 0 in CI).
+  const dates = new Map(scenarios.map(({ file, json }) => [file, gitBoardDates(repo, `tools/design/scenarios/${file}`, json.boards.map((b) => b.id))]));
+  const groups = collectGroups(scenarios, (p) => have.has(p), base, (file, id) => dates.get(file)?.get(id));
+  for (const g of groups) for (const b of g.boards) for (const i of b.images) Object.assign(i, await readPngSize(join(shots, i.file.slice(4))));
   if (!groups.length) throw new Error("No rendered boards found: run pnpm design:render first.");
   const md = renderIndexMd(groups);
-  const json = JSON.stringify({ base, groups }, null, 1);
+  const top = newestOverall(groups);
+  const json = JSON.stringify({ base, newest: top && { slug: top.group.slug, id: top.board.id }, groups }, null, 1);
   problems.push(...scrub(md, "index.md"), ...scrub(json, "boards.json"));
   if (problems.length) throw new Error(`Scrub failed, nothing published:\n${problems.join("\n")}`);
 
@@ -135,8 +275,9 @@ export async function buildSite(repo: string, siteDir: string, base: string): Pr
     if (r.status === 0) g.pdf = `pdf/${g.slug}.pdf`;
   }
   await writeFile(join(siteDir, "index.html"), renderIndexHtml(groups, base));
+  // Written again now that the PDFs are known (the scrub above ran on the same text without the PDF paths).
   await writeFile(join(siteDir, "index.md"), renderIndexMd(groups));
-  await writeFile(join(siteDir, "boards.json"), JSON.stringify({ base, groups }, null, 1));
+  await writeFile(join(siteDir, "boards.json"), JSON.stringify({ base, newest: top && { slug: top.group.slug, id: top.board.id }, groups }, null, 1));
   return groups;
 }
 
