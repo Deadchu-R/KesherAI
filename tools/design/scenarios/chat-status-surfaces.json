@@ -1,0 +1,1693 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-07T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/version",
+      "method": "GET",
+      "json": {
+        "version": "0.6.596",
+        "commit": "c6f5c30"
+      }
+    },
+    {
+      "url": "**/api/updates/ready",
+      "method": "GET",
+      "json": {
+        "whenFree": true,
+        "wait": {
+          "waitingSince": {
+            "$agoMs": "40m"
+          },
+          "blockedBy": [
+            "game"
+          ]
+        },
+        "guard": {
+          "bad": [
+            "0.6.595"
+          ],
+          "lastRollback": {
+            "from": "0.6.595",
+            "to": "0.6.594",
+            "at": {
+              "$agoMs": "2d"
+            },
+            "reason": "The new version did not answer its health check within 90 s",
+            "reinstalled": true
+          },
+          "checking": "idle"
+        }
+      }
+    },
+    {
+      "url": "**/api/updates/parts",
+      "method": "GET",
+      "json": {
+        "available": true,
+        "phase": "ready",
+        "running": {
+          "version": "0.6.596",
+          "fromParts": false
+        },
+        "offer": {
+          "version": "0.6.597",
+          "action": "parts",
+          "changed": [
+            {
+              "name": "ui",
+              "size": 3460000
+            }
+          ],
+          "bytes": 3460000
+        },
+        "checkedAt": {
+          "$ago": "10m"
+        }
+      }
+    },
+    {
+      "url": "**/api/updates/when-free",
+      "method": "POST",
+      "json": {
+        "ok": true
+      }
+    },
+    {
+      "url": "**/api/conversations/c341",
+      "method": "GET",
+      "json": {
+        "id": "c341",
+        "projectId": null,
+        "title": "עדכונים",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c341",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "יש עדכון שמחכה?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c341t",
+            "name": "app_update_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c341t",
+            "name": "app_update_status",
+            "ok": true,
+            "output": "KesherAI v0.6.596 is installed. 0.6.597 waits for a free moment (a game is running). 0.6.595 was rolled back 2 days ago.",
+            "surface": {
+              "kind": "app-updates",
+              "data": {
+                "at": {
+                  "$agoMs": "3m"
+                }
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "כן. 0.6.597 מחכה לרגע פנוי כי משחק פתוח, ורק הממשק השתנה (3.3 MB). לפני יומיים 0.6.595 בוטלה כי לא ענתה לבדיקת התקינות, ולכן מדלגים עליה. אפשר לבטל את ההמתנה בכרטיס."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c341/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c342",
+      "method": "GET",
+      "json": {
+        "id": "c342",
+        "projectId": null,
+        "title": "Updates",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c342",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "Is an update waiting?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c342t",
+            "name": "app_update_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c342t",
+            "name": "app_update_status",
+            "ok": true,
+            "output": "KesherAI v0.6.596 is installed. 0.6.597 waits for a free moment (a game is running). 0.6.595 was rolled back 2 days ago.",
+            "surface": {
+              "kind": "app-updates",
+              "data": {
+                "at": {
+                  "$agoMs": "3m"
+                }
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "Yes. 0.6.597 waits for a free moment because a game is open, and only the interface changed (3.3 MB). Two days ago 0.6.595 was rolled back because it failed its health check, so it is skipped. You can stop waiting in the card."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c342/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/autonomy",
+      "method": "GET",
+      "json": {
+        "settings": {
+          "prs": true,
+          "autoMerge": true,
+          "maxFiles": 8,
+          "maxLines": 300,
+          "release": "dry-run",
+          "releaseAfter": 5,
+          "releaseHours": 12
+        },
+        "prs": [
+          {
+            "taskId": "t-214",
+            "number": 214,
+            "url": "https://github.com/example/kesherai/pull/214",
+            "title": "Bottom padding when the green bar is off",
+            "branch": "kesher-inbox/t-214",
+            "sha": "0214a1b2c3d",
+            "executor": "opencode",
+            "size": "S",
+            "files": 2,
+            "lines": 18,
+            "ci": "success",
+            "stage": "merged",
+            "why": [],
+            "fixes": 0,
+            "openedAt": {
+              "$agoMs": "5h"
+            }
+          },
+          {
+            "taskId": "t-216",
+            "number": 216,
+            "url": "https://github.com/example/kesherai/pull/216",
+            "title": "Backup chain: ▲▼ on the phone",
+            "branch": "kesher-inbox/t-216",
+            "sha": "0216a1b2c3d",
+            "executor": "ghostcli",
+            "size": "S",
+            "files": 3,
+            "lines": 64,
+            "ci": "pending",
+            "stage": "watching",
+            "why": [],
+            "fixes": 0,
+            "openedAt": {
+              "$agoMs": "40m"
+            }
+          },
+          {
+            "taskId": "t-217",
+            "number": 217,
+            "url": "https://github.com/example/kesherai/pull/217",
+            "title": "Logs: sort surging rows first",
+            "branch": "kesher-inbox/t-217",
+            "sha": "0217a1b2c3d",
+            "executor": "local",
+            "size": "M",
+            "files": 5,
+            "lines": 142,
+            "ci": "pending",
+            "stage": "watching",
+            "why": [],
+            "fixes": 0,
+            "openedAt": {
+              "$agoMs": "25m"
+            }
+          },
+          {
+            "taskId": "t-212",
+            "number": 212,
+            "url": "https://github.com/example/kesherai/pull/212",
+            "title": "Knowledge index: resume from checkpoint",
+            "branch": "kesher-inbox/t-212",
+            "sha": "0212a1b2c3d",
+            "executor": "opencode",
+            "size": "L",
+            "files": 11,
+            "lines": 620,
+            "ci": "success",
+            "stage": "needs-roee",
+            "why": [
+              "11 files (over 8)",
+              "620 lines (over 300)"
+            ],
+            "fixes": 0,
+            "openedAt": {
+              "$agoMs": "3h"
+            }
+          },
+          {
+            "taskId": "t-215",
+            "number": 215,
+            "url": "https://github.com/example/kesherai/pull/215",
+            "title": "Settings › Security: token rotation note",
+            "branch": "kesher-inbox/t-215",
+            "sha": "0215a1b2c3d",
+            "executor": "antigravity",
+            "size": "S",
+            "files": 2,
+            "lines": 40,
+            "ci": "success",
+            "stage": "needs-roee",
+            "why": [
+              "touches a security file"
+            ],
+            "fixes": 0,
+            "openedAt": {
+              "$agoMs": "1h"
+            }
+          }
+        ],
+        "mergedSinceRelease": 1,
+        "lastRelease": {
+          "at": {
+            "$agoMs": "1d"
+          },
+          "version": "0.6.596"
+        },
+        "plan": {
+          "at": {
+            "$agoMs": "2h"
+          },
+          "from": "0.6.596",
+          "version": "0.6.597",
+          "message": "0.6.597: Bottom padding when the green bar is off\n\nDesktop-he: ריווח תחתון כשהפס הירוק כבוי\nPhone-he: אותו תיקון גם בטלפון",
+          "prs": [
+            214
+          ],
+          "result": "dry-run"
+        }
+      }
+    },
+    {
+      "url": "**/api/autonomy/settings",
+      "method": "PUT",
+      "json": {
+        "settings": {
+          "prs": true,
+          "autoMerge": true,
+          "maxFiles": 8,
+          "maxLines": 300,
+          "release": "dry-run",
+          "releaseAfter": 5,
+          "releaseHours": 12
+        },
+        "prs": [
+          {
+            "taskId": "t-214",
+            "number": 214,
+            "url": "https://github.com/example/kesherai/pull/214",
+            "title": "Bottom padding when the green bar is off",
+            "branch": "kesher-inbox/t-214",
+            "sha": "0214a1b2c3d",
+            "executor": "opencode",
+            "size": "S",
+            "files": 2,
+            "lines": 18,
+            "ci": "success",
+            "stage": "merged",
+            "why": [],
+            "fixes": 0,
+            "openedAt": {
+              "$agoMs": "5h"
+            }
+          },
+          {
+            "taskId": "t-216",
+            "number": 216,
+            "url": "https://github.com/example/kesherai/pull/216",
+            "title": "Backup chain: ▲▼ on the phone",
+            "branch": "kesher-inbox/t-216",
+            "sha": "0216a1b2c3d",
+            "executor": "ghostcli",
+            "size": "S",
+            "files": 3,
+            "lines": 64,
+            "ci": "pending",
+            "stage": "watching",
+            "why": [],
+            "fixes": 0,
+            "openedAt": {
+              "$agoMs": "40m"
+            }
+          },
+          {
+            "taskId": "t-217",
+            "number": 217,
+            "url": "https://github.com/example/kesherai/pull/217",
+            "title": "Logs: sort surging rows first",
+            "branch": "kesher-inbox/t-217",
+            "sha": "0217a1b2c3d",
+            "executor": "local",
+            "size": "M",
+            "files": 5,
+            "lines": 142,
+            "ci": "pending",
+            "stage": "watching",
+            "why": [],
+            "fixes": 0,
+            "openedAt": {
+              "$agoMs": "25m"
+            }
+          },
+          {
+            "taskId": "t-212",
+            "number": 212,
+            "url": "https://github.com/example/kesherai/pull/212",
+            "title": "Knowledge index: resume from checkpoint",
+            "branch": "kesher-inbox/t-212",
+            "sha": "0212a1b2c3d",
+            "executor": "opencode",
+            "size": "L",
+            "files": 11,
+            "lines": 620,
+            "ci": "success",
+            "stage": "needs-roee",
+            "why": [
+              "11 files (over 8)",
+              "620 lines (over 300)"
+            ],
+            "fixes": 0,
+            "openedAt": {
+              "$agoMs": "3h"
+            }
+          },
+          {
+            "taskId": "t-215",
+            "number": 215,
+            "url": "https://github.com/example/kesherai/pull/215",
+            "title": "Settings › Security: token rotation note",
+            "branch": "kesher-inbox/t-215",
+            "sha": "0215a1b2c3d",
+            "executor": "antigravity",
+            "size": "S",
+            "files": 2,
+            "lines": 40,
+            "ci": "success",
+            "stage": "needs-roee",
+            "why": [
+              "touches a security file"
+            ],
+            "fixes": 0,
+            "openedAt": {
+              "$agoMs": "1h"
+            }
+          }
+        ],
+        "mergedSinceRelease": 1,
+        "lastRelease": {
+          "at": {
+            "$agoMs": "1d"
+          },
+          "version": "0.6.596"
+        },
+        "plan": {
+          "at": {
+            "$agoMs": "2h"
+          },
+          "from": "0.6.596",
+          "version": "0.6.597",
+          "message": "0.6.597: Bottom padding when the green bar is off\n\nDesktop-he: ריווח תחתון כשהפס הירוק כבוי\nPhone-he: אותו תיקון גם בטלפון",
+          "prs": [
+            214
+          ],
+          "result": "dry-run"
+        }
+      }
+    },
+    {
+      "url": "**/api/conversations/c343",
+      "method": "GET",
+      "json": {
+        "id": "c343",
+        "projectId": null,
+        "title": "בקשות המיזוג של הסוכנים",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c343",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "מה מצב בקשות המיזוג של הסוכנים?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c343t",
+            "name": "autonomy_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c343t",
+            "name": "autonomy_status",
+            "ok": true,
+            "output": "2 open (CI running on 2), 1 merged, 2 need Roee. Merges by itself up to 8 files and 300 lines. Self-release: dry run, would release 0.6.597.",
+            "surface": {
+              "kind": "autonomy",
+              "data": {
+                "at": {
+                  "$agoMs": "3m"
+                }
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "שתיים מחכות לך: #212 גדולה מדי למיזוג לבד (11 קבצים, 620 שורות) ו-#215 נוגעת בקובץ אבטחה. שתיים עוד מחכות ל-CI ואחת מוזגה. הגרסה האוטומטית במצב ניסיון: הייתה יוצאת 0.6.597."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c343/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c344",
+      "method": "GET",
+      "json": {
+        "id": "c344",
+        "projectId": null,
+        "title": "Agents' pull requests",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c344",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "Where are the agents' pull requests?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c344t",
+            "name": "autonomy_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c344t",
+            "name": "autonomy_status",
+            "ok": true,
+            "output": "2 open (CI running on 2), 1 merged, 2 need Roee. Merges by itself up to 8 files and 300 lines. Self-release: dry run, would release 0.6.597.",
+            "surface": {
+              "kind": "autonomy",
+              "data": {
+                "at": {
+                  "$agoMs": "3m"
+                }
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "Two wait for you: #212 is too big to merge by itself (11 files, 620 lines) and #215 touches a security file. Two still wait for CI and one was merged. Self-release is a dry run: it would release 0.6.597."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c344/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "ChatAppUpdatesCard",
+      "title": "עדכונים בצ'אט: הכרטיס אחרי app_update_status — הגרסה המותקנת, \"ממתין לרגע פנוי\", רק הממשק השתנה (3.3 MB) והביטול של 0.6.595",
+      "titleEn": "Updates in a chat: the card after app_update_status — installed version, waiting for a free moment, only the UI changed, the 0.6.595 rollback",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "steps": [
+        {
+          "wait": ".status-card.status-done"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAppUpdatesCardLoading",
+      "title": "עדכונים בצ'אט, טוען: הכרטיס לפני שהמחשב ענה — \"טוען…\" ופתיחה",
+      "titleEn": "Updates in a chat, loading: the card before the PC answers — \"Loading…\" and Open",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/ready",
+          "method": "GET",
+          "json": {
+            "whenFree": true,
+            "wait": {
+              "waitingSince": {
+                "$agoMs": "40m"
+              },
+              "blockedBy": [
+                "game"
+              ]
+            },
+            "guard": {
+              "bad": [
+                "0.6.595"
+              ],
+              "lastRollback": {
+                "from": "0.6.595",
+                "to": "0.6.594",
+                "at": {
+                  "$agoMs": "2d"
+                },
+                "reason": "The new version did not answer its health check within 90 s",
+                "reinstalled": true
+              },
+              "checking": "idle"
+            }
+          },
+          "delayMs": 30000
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-loading"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAppUpdatesCardEmpty",
+      "title": "עדכונים בצ'אט, ריק: הגרסה המותקנת ו\"אין עדכון שממתין ואין ביטול ב-14 הימים האחרונים\"",
+      "titleEn": "Updates in a chat, empty: the installed version and \"No update waiting and no rollback in the last 14 days\"",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/ready",
+          "method": "GET",
+          "json": {
+            "whenFree": false,
+            "guard": {
+              "bad": [],
+              "checking": "idle"
+            }
+          }
+        },
+        {
+          "url": "**/api/updates/parts",
+          "method": "GET",
+          "json": {
+            "available": true,
+            "phase": "idle",
+            "running": {
+              "version": "0.6.596",
+              "fromParts": false
+            },
+            "checkedAt": {
+              "$ago": "10m"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-empty"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAppUpdatesCardError",
+      "title": "עדכונים בצ'אט, שגיאה: \"לא נטען\" עם הסיבה ו\"נסה שוב\"",
+      "titleEn": "Updates in a chat, error: \"Could not load\" with the reason and Retry",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/ready",
+          "method": "GET",
+          "status": 503,
+          "json": {
+            "error": "The server is busy: try again in a moment"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-error"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAppUpdatesPanel",
+      "title": "עדכונים בצ'אט: הפאנל (בטלפון מסך מלא) — \"בטל המתנה\" ופרטי הביטול האחרון (סיבה, התקנה קודמת, גרסאות שמדלגים עליהן)",
+      "titleEn": "Updates in a chat: the panel (full screen on the phone) — Stop waiting and the last rollback's details (reason, installer, skipped versions)",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".app-updates-panel .update-rollback-list"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAppUpdatesPanelEmpty",
+      "title": "עדכונים בצ'אט, ריק: הפאנל בלי עדכון שממתין — \"התקן כשהמחשב פנוי\" ו\"אין ביטול ב-14 הימים האחרונים\"",
+      "titleEn": "Updates in a chat, empty: the panel with nothing waiting — \"Install when the computer is free\" and no rollback in 14 days",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/ready",
+          "method": "GET",
+          "json": {
+            "whenFree": false,
+            "guard": {
+              "bad": [],
+              "checking": "idle"
+            }
+          }
+        },
+        {
+          "url": "**/api/updates/parts",
+          "method": "GET",
+          "json": {
+            "available": true,
+            "phase": "idle",
+            "running": {
+              "version": "0.6.596",
+              "fromParts": false
+            },
+            "checkedAt": {
+              "$ago": "10m"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".app-updates-panel button.primary"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAppUpdatesPanelLoading",
+      "title": "עדכונים בצ'אט, טוען: הפאנל נפתח לפני התשובה — \"טוען…\"",
+      "titleEn": "Updates in a chat, loading: the panel opened before the answer — \"Loading…\"",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/ready",
+          "method": "GET",
+          "json": {
+            "whenFree": true,
+            "wait": {
+              "waitingSince": {
+                "$agoMs": "40m"
+              },
+              "blockedBy": [
+                "game"
+              ]
+            },
+            "guard": {
+              "bad": [
+                "0.6.595"
+              ],
+              "lastRollback": {
+                "from": "0.6.595",
+                "to": "0.6.594",
+                "at": {
+                  "$agoMs": "2d"
+                },
+                "reason": "The new version did not answer its health check within 90 s",
+                "reinstalled": true
+              },
+              "checking": "idle"
+            }
+          },
+          "delayMs": 30000
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".app-updates-panel .status-note"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAppUpdatesPanelError",
+      "title": "עדכונים בצ'אט, שגיאה: הפאנל לא נטען — הסיבה ו\"נסה שוב\"",
+      "titleEn": "Updates in a chat, error: the panel did not load — the reason and Retry",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/ready",
+          "method": "GET",
+          "status": 503,
+          "json": {
+            "error": "The server is busy: try again in a moment"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".app-updates-panel .status-note"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAppUpdatesCardEn",
+      "title": "עדכונים בצ'אט באנגלית: הכרטיס עם ההמתנה, החלק שהשתנה והביטול",
+      "titleEn": "Updates in a chat, in English: the card with the wait, the changed part and the rollback",
+      "route": "#/c/c342",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "steps": [
+        {
+          "wait": ".status-card.status-done"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAppUpdatesPanelEn",
+      "title": "עדכונים בצ'אט באנגלית: הפאנל עם \"Stop waiting\" ופרטי הביטול",
+      "titleEn": "Updates in a chat, in English: the panel with Stop waiting and the rollback details",
+      "route": "#/c/c342",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".app-updates-panel .update-rollback-list"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAutonomyCard",
+      "title": "אוטונומיה של קוד בצ'אט: הכרטיס אחרי autonomy_status — ארבעה מונים (פתוחות, CI רץ, מוזגו, מחכות לך), כלל המיזוג לבד ו\"ניסיון: הייתה יוצאת 0.6.597\"",
+      "titleEn": "Code autonomy in a chat: the card after autonomy_status — four counts, the auto-merge rule and \"Dry run: would release 0.6.597\"",
+      "route": "#/c/c343",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "steps": [
+        {
+          "wait": ".status-card.status-done"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAutonomyCardLoading",
+      "title": "אוטונומיה של קוד בצ'אט, טוען: הכרטיס לפני ש-GitHub ענה — \"טוען…\"",
+      "titleEn": "Code autonomy in a chat, loading: the card before GitHub answers — \"Loading…\"",
+      "route": "#/c/c343",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "prs": true,
+              "autoMerge": true,
+              "maxFiles": 8,
+              "maxLines": 300,
+              "release": "dry-run",
+              "releaseAfter": 5,
+              "releaseHours": 12
+            },
+            "prs": [
+              {
+                "taskId": "t-214",
+                "number": 214,
+                "url": "https://github.com/example/kesherai/pull/214",
+                "title": "Bottom padding when the green bar is off",
+                "branch": "kesher-inbox/t-214",
+                "sha": "0214a1b2c3d",
+                "executor": "opencode",
+                "size": "S",
+                "files": 2,
+                "lines": 18,
+                "ci": "success",
+                "stage": "merged",
+                "why": [],
+                "fixes": 0,
+                "openedAt": {
+                  "$agoMs": "5h"
+                }
+              },
+              {
+                "taskId": "t-216",
+                "number": 216,
+                "url": "https://github.com/example/kesherai/pull/216",
+                "title": "Backup chain: ▲▼ on the phone",
+                "branch": "kesher-inbox/t-216",
+                "sha": "0216a1b2c3d",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 64,
+                "ci": "pending",
+                "stage": "watching",
+                "why": [],
+                "fixes": 0,
+                "openedAt": {
+                  "$agoMs": "40m"
+                }
+              },
+              {
+                "taskId": "t-217",
+                "number": 217,
+                "url": "https://github.com/example/kesherai/pull/217",
+                "title": "Logs: sort surging rows first",
+                "branch": "kesher-inbox/t-217",
+                "sha": "0217a1b2c3d",
+                "executor": "local",
+                "size": "M",
+                "files": 5,
+                "lines": 142,
+                "ci": "pending",
+                "stage": "watching",
+                "why": [],
+                "fixes": 0,
+                "openedAt": {
+                  "$agoMs": "25m"
+                }
+              },
+              {
+                "taskId": "t-212",
+                "number": 212,
+                "url": "https://github.com/example/kesherai/pull/212",
+                "title": "Knowledge index: resume from checkpoint",
+                "branch": "kesher-inbox/t-212",
+                "sha": "0212a1b2c3d",
+                "executor": "opencode",
+                "size": "L",
+                "files": 11,
+                "lines": 620,
+                "ci": "success",
+                "stage": "needs-roee",
+                "why": [
+                  "11 files (over 8)",
+                  "620 lines (over 300)"
+                ],
+                "fixes": 0,
+                "openedAt": {
+                  "$agoMs": "3h"
+                }
+              },
+              {
+                "taskId": "t-215",
+                "number": 215,
+                "url": "https://github.com/example/kesherai/pull/215",
+                "title": "Settings › Security: token rotation note",
+                "branch": "kesher-inbox/t-215",
+                "sha": "0215a1b2c3d",
+                "executor": "antigravity",
+                "size": "S",
+                "files": 2,
+                "lines": 40,
+                "ci": "success",
+                "stage": "needs-roee",
+                "why": [
+                  "touches a security file"
+                ],
+                "fixes": 0,
+                "openedAt": {
+                  "$agoMs": "1h"
+                }
+              }
+            ],
+            "mergedSinceRelease": 1,
+            "lastRelease": {
+              "at": {
+                "$agoMs": "1d"
+              },
+              "version": "0.6.596"
+            },
+            "plan": {
+              "at": {
+                "$agoMs": "2h"
+              },
+              "from": "0.6.596",
+              "version": "0.6.597",
+              "message": "0.6.597: Bottom padding when the green bar is off\n\nDesktop-he: ריווח תחתון כשהפס הירוק כבוי\nPhone-he: אותו תיקון גם בטלפון",
+              "prs": [
+                214
+              ],
+              "result": "dry-run"
+            }
+          },
+          "delayMs": 30000
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-loading"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAutonomyCardEmpty",
+      "title": "אוטונומיה של קוד בצ'אט, ריק: \"עדיין אין בקשות מיזוג מהסוכנים\" עם כלל המיזוג לבד",
+      "titleEn": "Code autonomy in a chat, empty: \"No pull requests from the agents yet\" with the auto-merge rule",
+      "route": "#/c/c343",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "prs": true,
+              "autoMerge": true,
+              "maxFiles": 8,
+              "maxLines": 300,
+              "release": "dry-run",
+              "releaseAfter": 5,
+              "releaseHours": 12
+            },
+            "prs": [],
+            "mergedSinceRelease": 0,
+            "lastRelease": {
+              "at": {
+                "$agoMs": "1d"
+              },
+              "version": "0.6.596"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-empty"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAutonomyCardError",
+      "title": "אוטונומיה של קוד בצ'אט, שגיאה: \"לא נטען\" עם הסיבה ו\"נסה שוב\"",
+      "titleEn": "Code autonomy in a chat, error: \"Could not load\" with the reason and Retry",
+      "route": "#/c/c343",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "method": "GET",
+          "status": 503,
+          "json": {
+            "error": "The server is busy: try again in a moment"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-error"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAutonomyPanel",
+      "title": "אוטונומיה של קוד בצ'אט: הפאנל — שתי בקשות שמחכות לך (גדולה מדי, קובץ אבטחה) עם מזג/סגור, מתג המיזוג לבד, מצב הגרסה ונוסח הגרסה",
+      "titleEn": "Code autonomy in a chat: the panel — two PRs that need Roee (too big, a security file) with Merge/Close, the switch, release mode and text",
+      "route": "#/c/c343",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".autonomy-panel .status-switch"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAutonomyPanelLoading",
+      "title": "אוטונומיה של קוד בצ'אט, טוען: הפאנל נפתח לפני התשובה — \"טוען…\"",
+      "titleEn": "Code autonomy in a chat, loading: the panel opened before the answer — \"Loading…\"",
+      "route": "#/c/c343",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "prs": true,
+              "autoMerge": true,
+              "maxFiles": 8,
+              "maxLines": 300,
+              "release": "dry-run",
+              "releaseAfter": 5,
+              "releaseHours": 12
+            },
+            "prs": [
+              {
+                "taskId": "t-214",
+                "number": 214,
+                "url": "https://github.com/example/kesherai/pull/214",
+                "title": "Bottom padding when the green bar is off",
+                "branch": "kesher-inbox/t-214",
+                "sha": "0214a1b2c3d",
+                "executor": "opencode",
+                "size": "S",
+                "files": 2,
+                "lines": 18,
+                "ci": "success",
+                "stage": "merged",
+                "why": [],
+                "fixes": 0,
+                "openedAt": {
+                  "$agoMs": "5h"
+                }
+              },
+              {
+                "taskId": "t-216",
+                "number": 216,
+                "url": "https://github.com/example/kesherai/pull/216",
+                "title": "Backup chain: ▲▼ on the phone",
+                "branch": "kesher-inbox/t-216",
+                "sha": "0216a1b2c3d",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 64,
+                "ci": "pending",
+                "stage": "watching",
+                "why": [],
+                "fixes": 0,
+                "openedAt": {
+                  "$agoMs": "40m"
+                }
+              },
+              {
+                "taskId": "t-217",
+                "number": 217,
+                "url": "https://github.com/example/kesherai/pull/217",
+                "title": "Logs: sort surging rows first",
+                "branch": "kesher-inbox/t-217",
+                "sha": "0217a1b2c3d",
+                "executor": "local",
+                "size": "M",
+                "files": 5,
+                "lines": 142,
+                "ci": "pending",
+                "stage": "watching",
+                "why": [],
+                "fixes": 0,
+                "openedAt": {
+                  "$agoMs": "25m"
+                }
+              },
+              {
+                "taskId": "t-212",
+                "number": 212,
+                "url": "https://github.com/example/kesherai/pull/212",
+                "title": "Knowledge index: resume from checkpoint",
+                "branch": "kesher-inbox/t-212",
+                "sha": "0212a1b2c3d",
+                "executor": "opencode",
+                "size": "L",
+                "files": 11,
+                "lines": 620,
+                "ci": "success",
+                "stage": "needs-roee",
+                "why": [
+                  "11 files (over 8)",
+                  "620 lines (over 300)"
+                ],
+                "fixes": 0,
+                "openedAt": {
+                  "$agoMs": "3h"
+                }
+              },
+              {
+                "taskId": "t-215",
+                "number": 215,
+                "url": "https://github.com/example/kesherai/pull/215",
+                "title": "Settings › Security: token rotation note",
+                "branch": "kesher-inbox/t-215",
+                "sha": "0215a1b2c3d",
+                "executor": "antigravity",
+                "size": "S",
+                "files": 2,
+                "lines": 40,
+                "ci": "success",
+                "stage": "needs-roee",
+                "why": [
+                  "touches a security file"
+                ],
+                "fixes": 0,
+                "openedAt": {
+                  "$agoMs": "1h"
+                }
+              }
+            ],
+            "mergedSinceRelease": 1,
+            "lastRelease": {
+              "at": {
+                "$agoMs": "1d"
+              },
+              "version": "0.6.596"
+            },
+            "plan": {
+              "at": {
+                "$agoMs": "2h"
+              },
+              "from": "0.6.596",
+              "version": "0.6.597",
+              "message": "0.6.597: Bottom padding when the green bar is off\n\nDesktop-he: ריווח תחתון כשהפס הירוק כבוי\nPhone-he: אותו תיקון גם בטלפון",
+              "prs": [
+                214
+              ],
+              "result": "dry-run"
+            }
+          },
+          "delayMs": 30000
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".autonomy-panel .status-note"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAutonomyPanelEmpty",
+      "title": "אוטונומיה של קוד בצ'אט, ריק: הפאנל בלי בקשות — \"אין בקשות מיזוג שמחכות לך\", המתג ומצב הגרסה",
+      "titleEn": "Code autonomy in a chat, empty: the panel with no PRs — \"No pull requests wait for you\", the switch and release mode",
+      "route": "#/c/c343",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "prs": true,
+              "autoMerge": true,
+              "maxFiles": 8,
+              "maxLines": 300,
+              "release": "dry-run",
+              "releaseAfter": 5,
+              "releaseHours": 12
+            },
+            "prs": [],
+            "mergedSinceRelease": 0,
+            "lastRelease": {
+              "at": {
+                "$agoMs": "1d"
+              },
+              "version": "0.6.596"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".autonomy-panel .status-switch"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAutonomyPanelError",
+      "title": "אוטונומיה של קוד בצ'אט, שגיאה: הפאנל לא נטען — הסיבה ו\"נסה שוב\"",
+      "titleEn": "Code autonomy in a chat, error: the panel did not load — the reason and Retry",
+      "route": "#/c/c343",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "method": "GET",
+          "status": 503,
+          "json": {
+            "error": "The server is busy: try again in a moment"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".autonomy-panel .status-note"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAutonomyCardEn",
+      "title": "אוטונומיה של קוד בצ'אט באנגלית: הכרטיס עם המונים, הכלל ומצב הגרסה",
+      "titleEn": "Code autonomy in a chat, in English: the card with the counts, the rule and the release state",
+      "route": "#/c/c344",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "steps": [
+        {
+          "wait": ".status-card.status-done"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAutonomyPanelEn",
+      "title": "אוטונומיה של קוד בצ'אט באנגלית: הפאנל עם Merge/Close, המתג ומצב הגרסה",
+      "titleEn": "Code autonomy in a chat, in English: the panel with Merge/Close, the switch and release mode",
+      "route": "#/c/c344",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".autonomy-panel .status-switch"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    }
+  ]
+}
