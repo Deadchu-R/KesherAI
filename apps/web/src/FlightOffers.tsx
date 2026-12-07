@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getLocale } from "./i18n";
 import type { SecondCurrency } from "./flights-surface";
 import {
-  DAY_PARTS, SOURCE_NAMES, airlinesOf, layoverCitiesOf, amountText, applyFilters, cardOf, detailsOf, filtersOn, longestHours, noFilters, sortRows,
+  DAY_PARTS, SOURCE_NAMES, airlinesOf, alliancesOf, layoverCitiesOf, amountText, applyFilters, cardOf, detailsOf, filtersOn, longestHours, noFilters, sortRows,
   type DayPart, type FlightCard, type FlightFilters, type FlightRowData, type FlightRowsData, type SortBy,
   seatsOf,
 } from "./flight-filters";
+import { ALLIANCE_NAMES } from "./airline-alliances";
 import { L, dayText, openLabel, openPage } from "./travel-ui";
 import { SaveFlight } from "./SaveButton";
 import "./flights.css";
@@ -14,7 +15,7 @@ import "./flight-offers.css";
 /**
  * The flights found for set days, as cards with filters (design boards TravelFlightsFilters and TravelFlightCardDetails,
  * desktop + phone): chips and a slider that work with a thumb (direct only, up to N connections, longest total time,
- * parts of the day, airlines in and out, source, checked bag, layover length and city, the "adventurer" long-stopover
+ * parts of the day, airlines in and out, alliance, source, checked bag, layover length and city, the "adventurer" long-stopover
  * mode), an order (best, cheapest, fastest, fewest connections), and for each
  * option a card (airline, times, connections, flying time, price per person and for the group, source) that opens a
  * details sheet (legs, what the source does not say, where to open it). All of it runs on the rows already fetched, so
@@ -141,6 +142,7 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
   const [more, setMore] = useState(false);
   const adults = seatsOf(data.query);
   const airlines = useMemo(() => airlinesOf(data.rows), [data.rows]);
+  const alliances = useMemo(() => alliancesOf(data.rows), [data.rows]);
   const top = useMemo(() => longestHours(data.rows), [data.rows]);
   const cities = useMemo(() => layoverCitiesOf(data.rows), [data.rows]);
   const hasBags = data.rows.some((r) => r.bags !== undefined);
@@ -217,6 +219,15 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
               {airlines.map((a) => {
                 const s = airlineState(a.name);
                 return <button key={a.name} type="button" className={`fl-chip${s === "in" ? " on" : ""}${s === "out" ? " fo-out" : ""}`} aria-pressed={s !== "off"} title={L("הקשה: רק החברה הזו, שוב: בלי החברה הזו", "Tap: only this airline, again: leave it out")} onClick={() => cycle(a.name)}>{s === "out" ? "⊘ " : ""}<bdi>{a.name}</bdi> <bdi>{a.count}</bdi></button>;
+              })}
+            </div>
+          )}
+          {alliances.length > 0 && (
+            <div className="fl-row" role="group" aria-label={L("ברית תעופה", "Airline alliance")}>
+              <span className="small muted fo-lab">{L("ברית", "Alliance")}</span>
+              {alliances.map((a) => {
+                const on = !!f.alliances?.includes(a.alliance);
+                return <button key={a.alliance} type="button" className={`fl-chip${on ? " on" : ""}`} aria-pressed={on} title={L("רק טיסות שכל החברות בהן באותה ברית (נקודות ומעמד)", "Only trips where every airline is in this alliance (miles and status)")} onClick={() => set({ alliances: toggle(f.alliances ?? [], a.alliance) })}><bdi dir="ltr">{ALLIANCE_NAMES[a.alliance]}</bdi> <bdi>{a.count}</bdi></button>;
               })}
             </div>
           )}

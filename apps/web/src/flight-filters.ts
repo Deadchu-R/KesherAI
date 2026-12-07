@@ -8,6 +8,7 @@
  * KesherAI never books: a card's buttons open the source's page.
  */
 import { priceText, safeFlightUrl, type SecondCurrency } from "./flights-surface";
+import { ALLIANCES, allianceOf, type Alliance } from "./airline-alliances";
 
 /** One connection: the airport code and the wait in minutes (when known). */
 export interface LayoverData {
@@ -131,6 +132,8 @@ export interface FlightFilters {
   exclude: string[];
   /** Only these sources (airline APIs, Travelpayouts, sites). */
   sources: string[];
+  /** Only trips flown wholly inside one of these alliances (airline-alliances.ts); a row without an airline is kept. */
+  alliances?: Alliance[];
   /** A checked bag included (rows that say "not included" are hidden). */
   bags?: boolean;
   /** Every connection's wait at least / at most this many hours (when the row says). */
@@ -211,6 +214,7 @@ export function applyFilters(rows: readonly FlightRowData[], f: FlightFilters): 
     if (f.include.length && !f.include.some((a) => sameAirline(r.airline, a))) return false;
     if (f.exclude.some((a) => sameAirline(r.airline, a))) return false;
     if (f.sources.length && !f.sources.includes(r.source)) return false;
+    if (f.alliances?.length && r.airline && !f.alliances.includes(allianceOf(r.airline) as Alliance)) return false;
     if (f.bags && r.bags === false) return false;
     const lays = layoversOf(r);
     const waits = lays.map((l) => l.minutes).filter((m): m is number => m !== undefined);
@@ -226,7 +230,7 @@ export function applyFilters(rows: readonly FlightRowData[], f: FlightFilters): 
 
 /** @returns How many filters are on (for the "Clear" button and the badge). */
 export function filtersOn(f: FlightFilters): number {
-  return [f.direct, f.maxStops !== undefined && !f.direct, f.maxHours !== undefined, f.departParts.length > 0, f.arriveParts.length > 0, f.include.length > 0, f.exclude.length > 0, f.sources.length > 0, !!f.bags, f.layoverMin !== undefined || f.layoverMax !== undefined, !!f.viaIn?.length || !!f.viaOut?.length, !!f.adventurer].filter(Boolean).length;
+  return [f.direct, f.maxStops !== undefined && !f.direct, f.maxHours !== undefined, f.departParts.length > 0, f.arriveParts.length > 0, f.include.length > 0, f.exclude.length > 0, f.sources.length > 0, !!f.alliances?.length, !!f.bags, f.layoverMin !== undefined || f.layoverMax !== undefined, !!f.viaIn?.length || !!f.viaOut?.length, !!f.adventurer].filter(Boolean).length;
 }
 
 /** @returns The airlines in the rows, by how many rows each has (names as the sources give them). */
@@ -234,6 +238,16 @@ export function airlinesOf(rows: readonly FlightRowData[]): Array<{ name: string
   const m = new Map<string, number>();
   for (const r of rows) if (r.airline) m.set(r.airline, (m.get(r.airline) ?? 0) + 1);
   return [...m].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/** @returns The alliances the rows fly in, by how many rows each has (in the ALLIANCES order; none when no row is in one). */
+export function alliancesOf(rows: readonly FlightRowData[]): Array<{ alliance: Alliance; count: number }> {
+  const m = new Map<Alliance, number>();
+  for (const r of rows) {
+    const a = r.airline ? allianceOf(r.airline) : undefined;
+    if (a) m.set(a, (m.get(a) ?? 0) + 1);
+  }
+  return ALLIANCES.filter((a) => m.has(a)).map((alliance) => ({ alliance, count: m.get(alliance)! }));
 }
 
 /** @returns The longest total flying time in the rows, in whole hours (the slider's top), or 0 when none says. */
