@@ -131,7 +131,7 @@ export type TrayChoice = { kind: "native"; bin: string } | { kind: "powershell" 
 
 /**
  * Picks the tray: the first native file that exists, else the PowerShell one; none off Windows (the native tray could
- * run on macOS and Linux too, but the Companion's process finder and autostart are Windows-only for now).
+ * run on macOS and Linux too, the process finder works there now, but autostart and the installer are still Windows-only).
  *
  * @param o - `platform` (process.platform), `candidates` (native file paths, in order), `exists` (a file check) and
  *   `force` (the KESHER_TRAY setting: `powershell` skips the native tray).

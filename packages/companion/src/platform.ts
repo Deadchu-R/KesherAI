@@ -62,11 +62,42 @@ export function parsePids(out: string): number[] {
 }
 
 /**
+ * Picks KesherAI's main processes from `ps -A -o pid=,args=` (macOS and Linux): the line's program is the app's own
+ * executable (the whole path, so another Electron app never counts), not an Electron helper (`--type=`), not the
+ * Companion (its command line holds "companion") and not this process.
+ *
+ * @param out - What `ps` printed.
+ * @param exe - The app's executable path.
+ * @param self - This process's id.
+ * @returns The process ids.
+ */
+export function pickAppPids(out: string, exe: string, self: number): number[] {
+  const pids: number[] = [];
+  for (const line of out.split(/\r?\n/)) {
+    const m = /^\s*(\d+)\s+(.*)$/.exec(line);
+    if (!m) continue;
+    const pid = Number.parseInt(m[1]!, 10);
+    const args = m[2]!;
+    if (pid === self || !(args === exe || args.startsWith(`${exe} `))) continue;
+    if (/(?:^|\s)--type=/.test(args) || /companion/i.test(args.slice(exe.length))) continue;
+    pids.push(pid);
+  }
+  return pids;
+}
+
+/**
  * The ids of KesherAI's main processes (Electron has many helper processes with the same name; those carry
  * `--type=`, and the Companion itself carries "companion" in its command line, so neither counts).
  */
 export async function appPids(): Promise<number[]> {
-  if (process.platform !== "win32") return [];
+  if (process.platform !== "win32") {
+    try {
+      const { stdout } = await exec("ps", ["-A", "-o", "pid=,args="], { timeout: 15_000, maxBuffer: 8 * 1024 * 1024 });
+      return pickAppPids(stdout, appExe(), process.pid);
+    } catch {
+      return [];
+    }
+  }
   const name = basename(appExe());
   const script = `Get-CimInstance Win32_Process -Filter "Name='${name.replace(/'/g, "")}'" | Where-Object { $_.CommandLine -notmatch '--type=' -and $_.CommandLine -notmatch 'companion' -and $_.ProcessId -ne ${process.pid} } | ForEach-Object { $_.ProcessId }`;
   try {
@@ -97,11 +128,20 @@ export async function startApp(headless: boolean): Promise<void> {
  * @param graceMs - How long to wait for the polite close.
  */
 export async function stopApp(isUp: () => Promise<boolean>, graceMs = 8000): Promise<void> {
-  if (process.platform !== "win32") return;
   const pids = await appPids();
   for (const force of [false, true]) {
     if (!pids.length) return;
-    for (const pid of pids) await exec("taskkill.exe", ["/PID", String(pid), "/T", ...(force ? ["/F"] : [])], { windowsHide: true }).catch(() => undefined);
+    for (const pid of pids) {
+      if (process.platform === "win32") await exec("taskkill.exe", ["/PID", String(pid), "/T", ...(force ? ["/F"] : [])], { windowsHide: true }).catch(() => undefined);
+      // macOS and Linux: SIGTERM lets Electron close its own helpers; SIGKILL only when it is still there after the wait.
+      else {
+        try {
+          process.kill(pid, force ? "SIGKILL" : "SIGTERM");
+        } catch {
+          // Already gone.
+        }
+      }
+    }
     const until = Date.now() + (force ? 4000 : graceMs);
     while (Date.now() < until) {
       if (!(await isUp())) return;
