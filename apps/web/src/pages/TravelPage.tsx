@@ -216,6 +216,7 @@ function FlightsTab({ st, reload, init }: { st: TravelState; reload: () => void;
       </div>
       <label className="travel-check"><input type="checkbox" checked={f.flexible} onChange={(e) => set({ flexible: e.target.checked, depart: "", back: "" })} /> {L("גמיש: כל החודש, עם לוח מחירים", "Flexible: the whole month, with a price calendar")}</label>
       {!f.flexible && <label className="travel-check"><input type="checkbox" checked={!!f.split} onChange={(e) => set({ split: e.target.checked })} /> {L("חפש גם כרטיסים נפרדים זולים יותר דרך עיר ביניים (עם הסיכון)", "Also look for cheaper split tickets via a hub (with the risk)")}</label>}
+      {!f.flexible && <label className="travel-check"><input type="checkbox" checked={!!f.nearby} onChange={(e) => set({ nearby: e.target.checked })} /> {L("גם שדות תעופה קרובים (למשל כל שדות לונדון)", "Nearby airports too (e.g. every London airport)")}</label>}
       {!f.flexible && (
         <div className="fl-row" role="group" aria-label={L("מקורות", "Sources")}>
           <span className="small muted">{L("מקורות", "Sources")}</span>

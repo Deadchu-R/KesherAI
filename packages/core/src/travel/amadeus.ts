@@ -1,5 +1,6 @@
 import { airlineName, isIsraeli } from "./carriers.js";
 import { arr, isoMinutes, layoversOf, nightsBetween, obj, str, TravelError, type FlightOffer, type FlightQuery, type HttpFetch, type Leg, type StayOffer, type StayQuery, type TravelProvider } from "./types.js";
+import { searchCode } from "./metro.js";
 
 /**
  * Amadeus Self-Service (https://developers.amadeus.com): the user's own free key. OAuth2 client credentials; the test
@@ -91,7 +92,7 @@ export function amadeus(o: AmadeusOptions): TravelProvider {
     id: "amadeus",
     label: "Amadeus",
     async searchFlights(q: FlightQuery, signal?: AbortSignal): Promise<FlightOffer[]> {
-      const params: Record<string, string> = { originLocationCode: q.from, destinationLocationCode: q.to, departureDate: q.depart, adults: String(q.adults), travelClass: CABIN[q.cabin] ?? "ECONOMY", max: "20" };
+      const params: Record<string, string> = { originLocationCode: searchCode(q.from, q.nearby), destinationLocationCode: searchCode(q.to, q.nearby), departureDate: q.depart, adults: String(q.adults), travelClass: CABIN[q.cabin] ?? "ECONOMY", max: "20" };
       if (q.return) params.returnDate = q.return;
       // Amadeus counts by kind, not age: under 2 = infants, 2-11 = children, 12-17 pay as adults.
       const ages = q.childAges ?? [];

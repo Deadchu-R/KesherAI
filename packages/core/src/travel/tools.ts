@@ -300,6 +300,7 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
     adults: { type: "integer", description: "Adult passengers, 1-9 (default 1)." },
     child_ages: { type: "array", items: { type: "integer", minimum: 0, maximum: 17 }, description: "Children's ages on the travel day, one number per child (e.g. [8, 1]; under 2 = lap infant, one per adult). Leave out when no children. Adults + children at most 9." },
     cabin: { type: "string", enum: ["economy", "premium_economy", "business", "first"], description: "Default economy." },
+    nearby: { type: "boolean", description: "Also nearby airports at both ends (e.g. LHR -> any London airport, JFK -> EWR/LGA too). Default false." },
   };
   const stayProps = {
     city: { type: "string", description: "City name or 3-letter IATA city code (ROM)." },

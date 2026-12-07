@@ -19,6 +19,8 @@ export interface FlightQuery {
    */
   childAges?: number[];
   cabin: Cabin;
+  /** Nearby airports too, at both ends (LHR -> any London airport; metro.ts). Left out: the asked airports only. */
+  nearby?: boolean;
 }
 
 /** Most travellers in one search (adults + children), the limit the fare sites and APIs share. */

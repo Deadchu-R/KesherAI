@@ -139,3 +139,12 @@ test("flights: children's ages are read (commas or spaces), wrong ages are named
   assert.equal(parseKidAges("5 5 5 5 5 5 5 5 5", 1), undefined);
   assert.deepEqual(parseKidAges("12 3", 1), [12, 3]);
 });
+
+test("flights: \"nearby airports too\" goes with the set-date search only when ticked", () => {
+  const on = buildFlights(flights({ nearby: true }), "TLV", NOW);
+  assert.ok(on.ok);
+  assert.equal(on.body.exact?.nearby, true);
+  const off = buildFlights(flights(), "TLV", NOW);
+  assert.ok(off.ok);
+  assert.equal("nearby" in off.body.exact!, false);
+});

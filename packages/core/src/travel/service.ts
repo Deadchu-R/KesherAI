@@ -82,7 +82,8 @@ export function cleanFlightQuery(raw: Record<string, unknown>, origin: string, n
   const childAges = cleanChildAges(raw.child_ages ?? raw.childAges, adults);
   const cabin = String(raw.cabin ?? "economy").toLowerCase() as Cabin;
   if (!CABINS.includes(cabin)) throw new TravelError("bad-input", `cabin must be one of ${CABINS.join(", ")}.`);
-  return { from, to, depart, ...(ret ? { return: ret } : {}), adults, ...(childAges.length ? { childAges } : {}), cabin };
+  const nearby = raw.nearby === true || raw.nearby === "true";
+  return { from, to, depart, ...(ret ? { return: ret } : {}), adults, ...(childAges.length ? { childAges } : {}), cabin, ...(nearby ? { nearby } : {}) };
 }
 
 /**

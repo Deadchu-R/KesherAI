@@ -50,12 +50,14 @@ export interface FlightsForm {
   split?: boolean;
   /** Set days, return trip: flexible by ± this many days (0 or unset: exactly; 1-7), so cheaper nearby pairs show. */
   flex?: number;
+  /** Set days: nearby airports too at both ends (LHR -> any London airport); the server knows the cities. */
+  nearby?: boolean;
   /** Sources to ask for the set-day search (providers, travelpayouts, google, skyscanner, kayak); empty = all. */
   sources?: string[];
 }
 
 /** Body of `/api/travel/search/flights` (the chat's `travel_search_flights`). */
-export interface FlightsExactBody { from: string; to: string; depart: string; return?: string; adults: number; child_ages?: number[]; sources?: string[]; spread_days?: number }
+export interface FlightsExactBody { from: string; to: string; depart: string; return?: string; adults: number; child_ages?: number[]; sources?: string[]; spread_days?: number; nearby?: boolean }
 
 /** Hubs tried for split tickets when the user names none (common cheap self-transfer cities from Israel). */
 export const DEFAULT_HUBS: readonly string[] = ["ATH", "LCA", "IST"];
@@ -102,6 +104,7 @@ export function buildFlights(f: FlightsForm, origin: string, now: number = Date.
   if (kids.length) exact.child_ages = kids;
   if (f.back) exact.return = f.back;
   if (f.sources?.length) exact.sources = f.sources;
+  if (f.nearby) exact.nearby = true;
   const flex = Math.round(f.flex ?? 0);
   if (f.back && flex >= 1 && flex <= 7) exact.spread_days = flex;
   return { ok: true, body: { month, exact } };
