@@ -141,9 +141,9 @@ export function isApprovedState(state: DesignProposalState): boolean {
   return state === "accepted" || state === "published" || state === "folder";
 }
 
-/** Text for a key: letters and digits only, lower case (so "HealthPage", "Health page" and "health-page" match). */
-function keyText(s: string): string {
-  return s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+/** Text for a key: letters and digits only, lower case (so "HealthPage", "Health page" and "health-page" match). A missing text (a proposal sent without it) is empty. */
+function keyText(s: string | undefined): string {
+  return (typeof s === "string" ? s : "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
 const TITLE_ID = /^\W*KesherAI-D#[\w-]{1,64}\s*[:\-–—]?\s*/i;
@@ -159,8 +159,8 @@ const TITLE_ID = /^\W*KesherAI-D#[\w-]{1,64}\s*[:\-–—]?\s*/i;
  */
 export function proposalDupKey(p: Pick<DupKeyFields, "screen" | "title" | "taskId">): string {
   const screen = keyText(p.screen);
-  const task = p.taskId?.trim();
-  return task ? `t:${task}|s:${screen}` : `s:${screen}|n:${keyText(p.title.replace(TITLE_ID, ""))}`;
+  const task = typeof p.taskId === "string" ? p.taskId.trim() : "";
+  return task ? `t:${task}|s:${screen}` : `s:${screen}|n:${keyText((p.title ?? "").replace(TITLE_ID, ""))}`;
 }
 
 /**
@@ -176,7 +176,7 @@ export function dupKeys(list: ReadonlyArray<Pick<DupKeyFields, "id" | "screen" |
   const keyOf = (p: Pick<DupKeyFields, "id" | "screen" | "title" | "taskId">, seen: Set<string>): string => {
     const done = out.get(p.id);
     if (done) return done;
-    const orig = p.taskId?.startsWith("rev-") ? byId.get(p.taskId.slice(4)) : undefined;
+    const orig = typeof p.taskId === "string" && p.taskId.startsWith("rev-") ? byId.get(p.taskId.slice(4)) : undefined;
     seen.add(p.id);
     const k = orig && !seen.has(orig.id) ? keyOf(orig, seen) : proposalDupKey(p);
     out.set(p.id, k);
@@ -322,8 +322,8 @@ export function taskAddedText(r: { id?: unknown; existing?: unknown } | undefine
  * @param title - The proposal's title.
  * @param he - Whether to write Hebrew.
  */
-export function proposalOpenLabel(title: string, he: boolean): string {
-  const t = title.trim();
+export function proposalOpenLabel(title: string | undefined, he: boolean): string {
+  const t = (title ?? "").trim();
   return he ? `פתח הצעה${t ? `: ${t}` : ""}` : `Open proposal${t ? `: ${t}` : ""}`;
 }
 

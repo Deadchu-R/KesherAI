@@ -14,7 +14,7 @@ import { getLocale } from "../i18n";
 import { clipboardWrite } from "../clipboard";
 import { toast } from "../library";
 import { FolderLine, PublishAllBox, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
-import { ApprovedChoiceBox, ArrivalsChip, decideProposal, markProposalPublished, OlderVersions, ProposalStateChip, PublishedLine, SandboxPreview, UpdateOfBox, type Proposal } from "./GeminiDesigns";
+import { ApprovedChoiceBox, ArrivalsChip, decideProposal, markProposalPublished, OlderVersions, ProposalStateChip, PublishedLine, safeProposals, SandboxPreview, UpdateOfBox, type Proposal } from "./GeminiDesigns";
 import { startPolling } from "../poll";
 import { mergeById, sameItems } from "../stable-rows";
 
@@ -24,7 +24,7 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 export function useDesignProposals(): { items: Proposal[] | null; reload: () => void } {
   const [items, setItems] = useState<Proposal[] | null>(null);
   // Stable, and unchanged proposals keep their object (stable-rows.ts), so the memo rows skip a poll that changed nothing.
-  const reload = useCallback(() => void api<{ items: Proposal[] }>("/api/design-proposals?fields=summary").then((r) => setItems((cur) => mergeById(cur ?? undefined, r.items) as Proposal[]), () => setItems((cur) => cur ?? [])), []);
+  const reload = useCallback(() => void api<{ items: Proposal[] }>("/api/design-proposals?fields=summary").then((r) => setItems((cur) => mergeById(cur ?? undefined, safeProposals(r?.items)) as Proposal[]), () => setItems((cur) => cur ?? [])), []);
   useEffect(() => {
     reload();
     const t = startPolling(reload, 20_000, { whenHidden: "pause", skipFirst: true });

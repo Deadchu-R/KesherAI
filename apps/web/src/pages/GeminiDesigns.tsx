@@ -286,11 +286,31 @@ function DesignCard({ p, reload, all = [], older = [], arrivals = 1 }: { p: Prop
   );
 }
 
+/**
+ * The design list as it came (`GET /api/design-proposals?fields=summary`), made safe once: a proposal sent by an older
+ * PC, the relay or a model may miss its title, screen or notes, and a card must never throw on it (2026-12-07).
+ *
+ * @param raw - The answer's `items` (any JSON).
+ * @returns The proposals with an id, their texts filled (empty when missing).
+ */
+export function safeProposals(raw: unknown): Proposal[] {
+  if (!Array.isArray(raw)) return [];
+  const s = (v: unknown, d = ""): string => (typeof v === "string" ? v : d);
+  return raw.filter((p): p is Record<string, unknown> => typeof p === "object" && p !== null && typeof (p as { id?: unknown }).id === "string").map((p) => {
+    const out: Record<string, unknown> = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== null));
+    for (const k of ["group", "title", "screen", "notes", "receivedAt"]) out[k] = s(p[k]);
+    out.state = s(p.state, "waiting");
+    out.render = s(p.render, "waiting");
+    out.kind = p.kind === "change" ? "change" : "new";
+    return out as unknown as Proposal;
+  });
+}
+
 /** The designs view of the research library. */
 export function GeminiDesigns() {
   const [data, setData] = useState<{ items: Proposal[]; candidates: string; rev?: string } | null>(null);
   const [show, setShow] = useState<"open" | "decided">("open");
-  const load = () => void api<{ items: Proposal[]; candidates: string; rev?: string }>("/api/design-proposals?fields=summary").then((r) => setData((old) => keepIfSame(old, r)), () => setData({ items: [], candidates: "" }));
+  const load = () => void api<{ items: Proposal[]; candidates: string; rev?: string }>("/api/design-proposals?fields=summary").then((r) => setData((old) => keepIfSame(old, { ...r, items: safeProposals(r?.items), candidates: typeof r?.candidates === "string" ? r.candidates : "" })), () => setData({ items: [], candidates: "" }));
   useEffect(() => {
     load();
     const t = startPolling(load, 20_000, { whenHidden: "pause", skipFirst: true });

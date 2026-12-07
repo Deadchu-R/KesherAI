@@ -6,6 +6,7 @@ import { usePersonas } from "./Personas";
 import { Select } from "./ui/Select";
 import { startPolling } from "./poll";
 import { INBOX_SUMMARY_PATH } from "./inbox-delta";
+import { safeInboxSummary } from "@kesher/shared";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -52,7 +53,7 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
   const [inboxTasks, setInboxTasks] = useState<Array<{ id: string; title: string }>>([]);
   const wantsTasks = draft?.action.type === "inbox-run";
   useEffect(() => {
-    if (wantsTasks) void api<{ tasks: Array<{ id: string; title: string; status: string }> }>(INBOX_SUMMARY_PATH).then((r) => setInboxTasks(r.tasks.filter((t) => ["waiting", "failed", "partial", "deferred-quota"].includes(t.status))), () => undefined);
+    if (wantsTasks) void api<unknown>(INBOX_SUMMARY_PATH).then((r) => setInboxTasks(safeInboxSummary(r).tasks.filter((t) => ["waiting", "failed", "partial", "deferred-quota"].includes(t.status))), () => undefined);
   }, [wantsTasks]);
   const setWork = (patch: Record<string, unknown>) => draft && setDraft({ ...draft, action: { ...draft.action, ...patch } as Action });
   useEffect(() => {

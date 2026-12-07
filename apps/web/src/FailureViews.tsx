@@ -43,7 +43,9 @@ const CODE_NAME: Record<FailureCode, { he: string; en: string }> = {
 
 /** A code's short name in the current language (also used by the Provider usage page). */
 export const codeName = (c: FailureCode): string => (CODE_NAME[c] ? L(CODE_NAME[c].he, CODE_NAME[c].en) : c);
-const hintOf = (c: FailureCode, f?: TaskFailure): string => (f ? L(f.hint.he, f.hint.en) : L(FAILURE_HINTS[c].he, FAILURE_HINTS[c].en));
+const hintOf = (c: FailureCode, f?: TaskFailure): string => (f?.hint ? L(f.hint.he ?? "", f.hint.en ?? "") : FAILURE_HINTS[c] ? L(FAILURE_HINTS[c].he, FAILURE_HINTS[c].en) : "");
+/** A side's words; a side this page does not know (a newer PC through the relay) is shown as it came. */
+const sideName = (side: string): string => (SIDE_TEXT[side as FailureSide] ? L(SIDE_TEXT[side as FailureSide].he, SIDE_TEXT[side as FailureSide].en) : side);
 
 /**
  * The chip: side and code; a tap opens what to do (and the detail). `flat` is the same without the tap, for inside a
@@ -53,14 +55,14 @@ export function FailureChip({ f, flat = false }: { f: TaskFailure; flat?: boolea
   if (flat) {
     return (
       <span className={`fail-chip ${f.side}`} dir="auto">
-        <b>{L(SIDE_TEXT[f.side].he, SIDE_TEXT[f.side].en)}</b> · {codeName(f.code)}
+        <b>{sideName(f.side)}</b> · {codeName(f.code)}
       </span>
     );
   }
   return (
     <details className={`fail-chip ${f.side}`}>
       <summary dir="auto">
-        <b>{L(SIDE_TEXT[f.side].he, SIDE_TEXT[f.side].en)}</b> · {codeName(f.code)}
+        <b>{sideName(f.side)}</b> · {codeName(f.code)}
       </summary>
       <p className="small" dir="auto">
         {hintOf(f.code, f)}

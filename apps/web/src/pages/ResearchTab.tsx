@@ -90,7 +90,7 @@ function DesignSection({ filter }: { filter: "all" | "not-sent" | "sent" | "done
   useEffect(() => {
     const load = () => {
       void api<{ designs?: Array<{ id: string; title: string; prompt: string }> }>("/api/gemini-reader/agents").then((r) => setQ(r.designs ?? []), () => undefined);
-      void api<{ items: Array<{ id: string; title: string; state: string }> }>("/api/design-proposals?fields=summary").then((r) => setProps((old) => keepIfSame(old, r.items)), () => undefined);
+      void api<{ items: Array<{ id: string; title: string; state: string }> }>("/api/design-proposals?fields=summary").then((r) => setProps((old) => keepIfSame(old, Array.isArray(r?.items) ? r.items.filter((p) => p && typeof p.id === "string") : [])), () => undefined);
     };
     load();
     const t = startPolling(load, 20_000, { whenHidden: "pause", skipFirst: true });

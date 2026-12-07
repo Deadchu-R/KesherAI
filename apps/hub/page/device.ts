@@ -1144,9 +1144,11 @@ export class HubDevice {
     const pc = this.presence.find((d) => d.id === from);
     const status: TaskStatus = r.state;
     let task = this.tasks.find((t) => t.inbox?.deviceId === from && t.taskId === r.taskId);
-    const label = INBOX_LABEL[r.state];
+    // A newer PC may report a state this page does not know, or no title: shown as it came, never a crash.
+    const label = INBOX_LABEL[r.state] ?? { he: String(r.state), en: String(r.state) };
+    const title = typeof r.title === "string" ? r.title : r.taskId;
     if (!task) {
-      task = { taskId: r.taskId, title: r.title, spec: "", executor: r.executor === "claude" ? "claude-cloud" : r.executor === "local" || r.executor === "gemini" ? "pc-local" : "pc-antigravity", ifOffline: "wait", route: r.executor === "claude" ? "claude-cloud" : "pc", to: from, toName: pc?.name ?? "PC", createdAt: r.at || Date.now(), status, history: [] };
+      task = { taskId: r.taskId, title, spec: "", executor: r.executor === "claude" ? "claude-cloud" : r.executor === "local" || r.executor === "gemini" ? "pc-local" : "pc-antigravity", ifOffline: "wait", route: r.executor === "claude" ? "claude-cloud" : "pc", to: from, toName: pc?.name ?? "PC", createdAt: r.at || Date.now(), status, history: [] };
       this.tasks.unshift(task);
     } else if (task.inbox && task.inbox.at > r.at) {
       return;
@@ -1157,7 +1159,7 @@ export class HubDevice {
     // The PC's report replaces its earlier "Started on the PC." answer: the card follows the report from here on.
     const sent = this.taskActions.get(r.taskId);
     if (sent?.action === "inbox-run" && sent.result?.ok) this.taskActions.delete(r.taskId);
-    task.title = r.title;
+    task.title = title;
     task.status = status;
     task.inbox = inboxMetaOf(r, from);
     if (r.result) task.line = r.result;

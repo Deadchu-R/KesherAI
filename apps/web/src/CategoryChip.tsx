@@ -33,7 +33,8 @@ export function CategorySelect({ category, manual, onPick }: { category: TaskCat
  * @param p.onDone - Called after a change (to load the list again).
  */
 export function CategoryChip({ t, onDone }: { t: InboxTaskSummary; onDone?: () => void }) {
-  if (!t.category) return null;
+  // A category this page does not know (a newer PC through the relay) gets no chip rather than a crash.
+  if (!t.category || !Object.hasOwn(TASK_CATEGORY_NAMES, t.category)) return null;
   const set = (v: string): void => {
     api(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/category`, { method: "PUT", body: { category: v } }).then(
       () => onDone?.(),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { buildPanel, type InboxSummaryState, type MorningProposal, type LeadApproval, type LeadCard, type LeadPanel, type LeadProactiveInput, type LeadTask } from "@kesher/shared";
+import { buildPanel, safeInboxSummary, type MorningProposal, type LeadApproval, type LeadCard, type LeadPanel, type LeadProactiveInput, type LeadTask } from "@kesher/shared";
 import { api, withToken } from "./api";
 import { INBOX_SUMMARY_PATH } from "./inbox-delta";
 
@@ -34,7 +34,8 @@ const set = (s: LeadLive) => {
 /** Reads the board (light list, ETag) and the approvals once; called after each event, never on a timer. */
 export async function refreshLead(): Promise<void> {
   const [inbox, approvals, ready] = await Promise.all([
-    api<InboxSummaryState>(INBOX_SUMMARY_PATH).catch(() => undefined),
+    // Made safe once (shared inbox-summary.ts): an older PC or the relay may leave out or null any field.
+    api<unknown>(INBOX_SUMMARY_PATH).then(safeInboxSummary, () => undefined),
     api<LeadApproval[]>("/api/approvals").catch(() => undefined),
     api<{ wait?: LeadProactiveInput["update"] }>("/api/updates/ready").catch(() => undefined),
   ]);

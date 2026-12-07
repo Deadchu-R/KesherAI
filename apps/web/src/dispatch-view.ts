@@ -125,7 +125,9 @@ export function whyRows(d: DispatchPreview, he: boolean): WhyRow[] {
  */
 export function orderLine(order: { rank: number; reason: DispatchText } | undefined, he: boolean): string | undefined {
   if (!order) return undefined;
-  const reason = (he ? order.reason.he : order.reason.en).trim();
+  // An older PC (or the relay) may send no reason, or one string for both languages.
+  const r = order.reason as DispatchText | string | undefined;
+  const reason = (typeof r === "string" ? r : (he ? r?.he : r?.en) ?? "").trim();
   return reason || undefined;
 }
 

@@ -49,7 +49,7 @@ export function runCountdown(key: string): number | undefined {
  * @param o - `disabled`: the page is busy; `primary`: the main button style.
  */
 export function RunUndoButton({ id, label, send, disabled, primary = true }: { id: string; label: ReactNode; send: () => void; disabled?: boolean; primary?: boolean }) {
-  useSyncExternalStore(subscribe, () => version);
+  useSyncExternalStore(subscribe, () => version, () => version);
   const left = undo.left(id, Date.now());
   if (left === undefined) {
     return (

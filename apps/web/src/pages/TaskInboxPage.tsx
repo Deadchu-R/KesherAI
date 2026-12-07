@@ -14,7 +14,7 @@ import { CodeTab } from "./CodeTab";
 import { GeminiCodeTab } from "./GeminiCodeTab";
 import { GeminiBatchTabCard } from "./GeminiBatch";
 import { DesignsTab, useDesignProposals } from "./DesignsTab";
-import { TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
+import { TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -38,6 +38,7 @@ import { WindowedRows } from "../ShowMoreRows";
 import { ProviderUsage } from "../ProviderUsage";
 import { matchesQuery, taskSearchText, waitingForRun } from "../task-search";
 import { INBOX_SUMMARY_PATH } from "../inbox-delta";
+import { PageBoundary } from "../PageBoundary";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -146,7 +147,8 @@ function statusChip(t: InboxTaskSummary): { text: string; cls: string } {
     "deferred-quota": ["⏸ נדחה: מכסה", "⏸ Deferred: quota", "warn"],
     skipped: ["דולג", "Skipped", ""],
   };
-  const [he, en, cls] = m[t.status];
+  // A status this page does not know (a newer PC through the relay) is shown as it came, never a crash.
+  const [he, en, cls] = m[t.status] ?? [String(t.status), String(t.status), ""];
   // A free-Gemini task deferred by its quota tries once more by itself at the reset: show when.
   const until = t.status === "deferred-quota" && t.retryAt ? ` · ${L("עד", "until")} ${new Date(t.retryAt).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "";
   return { text: L(he, en) + until, cls };
@@ -244,9 +246,14 @@ const runTapped = new Map<string, number>();
 /** Whether a task shows "Starting…": Run was tapped and the PC's next report has not moved it (or 60 s have not passed). */
 const startingNow = (t: InboxTaskSummary): boolean => runStarting(runTapped.get(t.id), t.status === "waiting" || t.status === "failed" || t.status === "partial" || t.status === "deferred-quota" || !!t.runAsk, Date.now());
 
-/** The page. */
-export function TaskInboxPage({ id }: { id?: string }) {
-  const [s, setS] = useState<InboxSummaryState | null>(null);
+/**
+ * The page.
+ *
+ * @param props.id - A task to open on its own page.
+ * @param props.initial - A state to draw before the first answer (the render test draws the page with it; made safe too).
+ */
+export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown }) {
+  const [s, setS] = useState<InboxSummaryState | null>(() => (initial === undefined ? null : safeInboxSummary(initial)));
   const [loadFailed, setLoadFailed] = useState(false);
   const [filter, setFilter] = useState<"all" | "open" | "waiting" | "running" | "ask" | "ended">("open");
   const [prov, setProv] = useState("");
@@ -281,7 +288,9 @@ export function TaskInboxPage({ id }: { id?: string }) {
   // The same answer keeps the old object, so a poll that changed nothing does not re-draw every row (poll.ts keepIfSame).
   // A changed answer keeps the old object of every task that did not change (stable-rows.ts), so the memo rows skip them.
   const take = (old: InboxSummaryState | null, r: InboxSummaryState): InboxSummaryState => { if (!old) return r; const k = keepIfSame(old, r); return k === r ? { ...r, tasks: mergeById(old.tasks, r.tasks) as InboxSummaryState["tasks"] } : k; };
-  const load = useCallback(() => void api<InboxSummaryState>(INBOX_SUMMARY_PATH).then((r) => { setS((old) => take(old, r)); setLoadFailed(false); }, () => setLoadFailed(true)), []);
+  // Every answer is made safe once (shared inbox-summary.ts): an older PC, the relay or a hand-written task file may
+  // leave out or null any field, and a row must never throw on it.
+  const load = useCallback(() => void api<unknown>(INBOX_SUMMARY_PATH).then((raw) => { const r = safeInboxSummary(raw); setS((old) => take(old, r)); setLoadFailed(false); }, () => setLoadFailed(true)), []);
   // Every 3 s while the tab is open, every 10 s while it is hidden (poll.ts); the answer is a light list with an ETag.
   useEffect(() => {
     return startPolling(load, 3000, { whenHidden: "pause" });
@@ -325,7 +334,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
   );
   if (view === "research") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<GeminiBatchTabCard kind="research" /><ResearchTab /></div>;
   if (view === "deep") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<GeminiBatchTabCard kind="deep" /><ResearchTab mode="deep" /></div>;
-  if (view === "design") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<GeminiBatchTabCard kind="design" /><DesignsTab tasks={s?.tasks ?? []} proposals={designs.items ?? []} reload={designs.reload} /></div>;
+  if (view === "design") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<GeminiBatchTabCard kind="design" /><PageBoundary page="task-inbox:designs" compact><DesignsTab tasks={s?.tasks ?? []} proposals={designs.items ?? []} reload={designs.reload} /></PageBoundary></div>;
   if (view === "usage") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<ProviderUsage /></div>;
   if (view === "gcode") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<GeminiBatchTabCard kind="code" /><GeminiCodeTab /></div>;
   if (view === "code") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<CodeTab /></div>;
@@ -382,7 +391,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
         <button type="button" className="primary" onClick={() => setAdding(true)}>{L("＋ משימה", "＋ Task")}</button>
       </div>
       {tabs}
-      {toApprove.length > 0 && <ApproveSection tasks={toApprove} state={s} act={act} busy={busy} />}
+      {toApprove.length > 0 && <PageBoundary page="task-inbox:approve" compact><ApproveSection tasks={toApprove} state={s} act={act} busy={busy} /></PageBoundary>}
       <DispatchBar s={s} put={put} onChat={() => setChat(true)} />
       <PausedStrip s={s} put={put} />
       {s.tasks.some((x) => x.failure) && <WhyTasksFail />}
@@ -431,7 +440,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
       {/* A local-model task only runs while the local agent (self-work) does. */}
       {s.tasks.some((t) => t.runBy === "local" && t.status === "queued") && <LocalAgentNotice className="tinbox-local-off" />}
 
-      {asks.map((t) => <RunAsk key={t.id} t={t} state={s} act={act} busy={busy} />)}
+      <PageBoundary page="task-inbox:asks" compact>{asks.map((t) => <RunAsk key={t.id} t={t} state={s} act={act} busy={busy} />)}</PageBoundary>
 
       {runAll.length > 1 && (
         <div className="row wrap tinbox-runall">
@@ -452,7 +461,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
       {!searching && <>
       <div className="row wrap tinbox-cats" role="group" aria-label={L("סינון לפי קטגוריה", "Filter by category")}>
         {TASK_CATEGORIES.map((k) => {
-          const n = cn?.categories[k] ?? 0;
+          const n = cn?.categories?.[k] ?? 0;
           return (
             <button key={k} type="button" aria-pressed={cat === k} className={`chip-text${cat === k ? " on" : ""}`} onClick={() => setCat(cat === k ? "" : k)}>
               <span dir="auto">{k} {L(TASK_CATEGORY_NAMES[k].he, TASK_CATEGORY_NAMES[k].en)}</span>{n > 0 && <span className="tinbox-chip"> {n}</span>}
@@ -481,7 +490,10 @@ export function TaskInboxPage({ id }: { id?: string }) {
           <span>#</span><span>{L("משימה", "Task")}</span><span>{L("מבצע", "Executor")}</span><span>{L("מצב", "State")}</span><span>{L("ענף", "Branch")}</span><span />
         </div>
         {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
-        <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${dq}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} starting={startingNow(t)} clearBusy={clearBusyRun} />} />
+        {/* A row that still throws shows a small card with "Try again" here, and the rest of the page keeps working. */}
+        <PageBoundary page="task-inbox:rows" compact>
+          <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${dq}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} starting={startingNow(t)} clearBusy={clearBusyRun} />} />
+        </PageBoundary>
       </div>
 
       {chat && <DispatchChat s={s} onClose={() => setChat(false)} onChanged={load} />}
@@ -634,7 +646,7 @@ function RunAsk({ t, state, act, busy }: { t: InboxTaskSummary; state: InboxSumm
 }
 
 /** One task in the queue: a table row on the computer, a card on the phone. */
-const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, starting: _starting, clearBusy }: { t: InboxTaskSummary; run?: RunView | undefined; state: InboxSummaryState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; starting?: boolean; clearBusy?: () => void }) {
+export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, starting: _starting, clearBusy }: { t: InboxTaskSummary; run?: RunView | undefined; state: InboxSummaryState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; starting?: boolean; clearBusy?: () => void }) {
   const st = statusChip(t);
   const ex = executorChip(t.runBy, t.kind);
   const open = () => (location.hash = `#/task-inbox/${t.id}`);
@@ -794,11 +806,13 @@ function AddTask({ onDone }: { onDone: () => void }) {
 }
 
 /** A task's own page: the spec, the live plan, the policy, an asked step, the changes, the checks and the result. */
-function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxSummaryState; act: Act; busy: boolean; run?: RunView | undefined }) {
-  const [t, setT] = useState<InboxTaskView | null>(null);
+export function TaskPage({ id, state, act, busy, run, initial }: { id: string; state: InboxSummaryState; act: Act; busy: boolean; run?: RunView | undefined; initial?: unknown }) {
+  // The whole task, made safe like the list (an older PC or the relay may leave out or null any field).
+  const safe = (r: unknown) => (safeSummaryTask(r) as InboxTaskView | undefined) ?? null;
+  const [t, setT] = useState<InboxTaskView | null>(() => (initial === undefined ? null : safe(initial)));
   const [editing, setEditing] = useState(false);
   useEffect(() => {
-    const get = () => api<InboxTaskView>(`/api/task-inbox/tasks/${encodeURIComponent(id)}`).then((r) => setT((old) => keepIfSame(old, r)), () => setT(null));
+    const get = () => api<unknown>(`/api/task-inbox/tasks/${encodeURIComponent(id)}`).then((r) => setT((old) => keepIfSame(old, safe(r))), () => setT(null));
     return startPolling(get, 3000, { whenHidden: "pause" });
   }, [id]);
   if (!t) return <div className="page"><p><a href="#/task-inbox">📥 {L("תיבת משימות", "Task inbox")}</a></p></div>;
@@ -825,7 +839,7 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxSumma
       <MovedLine t={t} />
       <HandoffLine t={t} />
       {t.modelFallback && <p className="small warn" dir="auto">↘ {L("המודל שנבחר לא היה זמין (מכסה), עבר אוטומטית:", "The chosen model could not run (quota), switched by itself:")} <span dir="ltr">{t.modelFallback}</span></p>}
-      <AgentLabelLines title={t.title} name={t.label?.name} note={t.label?.note} doing={t.status === "running" ? agentDoing({ state: "running", tool: t.decisions?.at(-1)?.what.split(/\s+/)[0] }) : undefined} />
+      <AgentLabelLines title={t.title} name={t.label?.name} note={t.label?.note} doing={t.status === "running" ? agentDoing({ state: "running", tool: t.decisions?.at(-1)?.what?.split(/\s+/)[0] }) : undefined} />
       {editing && (
         <AgentLabelEditor
           title={t.title}
@@ -847,7 +861,7 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxSumma
                 {s.reason ? (
                   <details>
                     <summary>{describeStep(s, getLocale() === "he")}<span className="muted"> · {ago(Date.now() - s.at)}</span></summary>
-                    <span className="small" dir="auto">{s.fail ? `${L(SIDE_TEXT[s.fail.side].he, SIDE_TEXT[s.fail.side].en)}: ` : ""}{s.reason}</span>
+                    <span className="small" dir="auto">{s.fail && SIDE_TEXT[s.fail.side] ? `${L(SIDE_TEXT[s.fail.side].he, SIDE_TEXT[s.fail.side].en)}: ` : ""}{s.reason}</span>
                   </details>
                 ) : (
                   <>
@@ -897,7 +911,7 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxSumma
             <div className="stack">
               <b className="small">{L("סקירה של מודל שני", "Second model's review")}</b>
               <p className="small"><span className={`tinbox-st ${t.review.verdict === "ok" ? "ok" : "bad"}`}>{t.review.verdict === "ok" ? L("תקין", "OK") : t.review.verdict === "doubtful" ? L("מפוקפק", "Doubtful") : L("נדחה", "Rejected")}</span> <span className="muted">({t.review.model})</span></p>
-              {t.review.reasons.map((r, i) => <p key={i} className="small">{r}</p>)}
+              {(t.review.reasons ?? []).map((r, i) => <p key={i} className="small">{r}</p>)}
               {t.review.offTask && <p className="small">{L("השומר ראה עבודה מחוץ למשימה:", "The watchdog saw off-task work:")} {t.review.offTask}</p>}
             </div>
           )}
@@ -915,7 +929,7 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxSumma
         <section className="card stack">
           <div className="row"><h2 className="grow">{L("שינויים", "Changes")}</h2><span className="small muted">{t.files.length} {L("קבצים", "files")} · <span className="tinbox-plus">+{t.files.reduce((n, f) => n + f.added, 0)}</span> <span className="tinbox-minus">−{t.files.reduce((n, f) => n + f.removed, 0)}</span></span></div>
           {t.files.map((f) => <div key={f.path} className="small" dir="ltr">{f.path} <span className="tinbox-plus">+{f.added}</span> <span className="tinbox-minus">−{f.removed}</span></div>)}
-          {t.diff && <pre className="tinbox-diff" dir="ltr">{t.diff.split("\n").slice(0, 400).map((l, i) => <div key={i} className={l.startsWith("+") && !l.startsWith("+++") ? "dp" : l.startsWith("-") && !l.startsWith("---") ? "dm" : l.startsWith("@@") ? "dh" : ""}>{l || " "}</div>)}</pre>}
+          {typeof t.diff === "string" && <pre className="tinbox-diff" dir="ltr">{t.diff.split("\n").slice(0, 400).map((l, i) => <div key={i} className={l.startsWith("+") && !l.startsWith("+++") ? "dp" : l.startsWith("-") && !l.startsWith("---") ? "dm" : l.startsWith("@@") ? "dh" : ""}>{l || " "}</div>)}</pre>}
         </section>
       )}
 

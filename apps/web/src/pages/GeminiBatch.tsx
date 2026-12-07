@@ -65,7 +65,7 @@ function sentWhen(iso: string | undefined, he: boolean): string {
  */
 export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean; kind?: BatchKind }) {
   const [list, setList] = useState<BatchList | null>(null);
-  const ticked = useSyncExternalStore(subscribeTicked, getTicked);
+  const ticked = useSyncExternalStore(subscribeTicked, getTicked, getTicked);
   const [shown, setShown] = useState<BatchKind[]>(kind ? [kind] : []);
   const [built, setBuilt] = useState<Built | null>(null);
   const [done, setDone] = useState<number[]>([]);
@@ -276,7 +276,7 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
 /** The collapsible card every Tasks tab shows (one shared selection): a summary line, the panel when opened. */
 export function GeminiBatchTabCard({ kind }: { kind?: BatchKind }) {
   const [open, setOpen] = useState(false);
-  const n = useSyncExternalStore(subscribeTicked, () => getTicked().length);
+  const n = useSyncExternalStore(subscribeTicked, () => getTicked().length, () => getTicked().length);
   return (
     <div className="card stack gbatch-card">
       <button type="button" className="ghost gbatch-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
