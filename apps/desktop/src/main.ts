@@ -37,6 +37,7 @@ import { startSeparateServer, type CoreLink, type WindowHooks } from "./server-c
 import { wantSeparateProcess, type HostInit, type HostStatus } from "./server-protocol.js";
 import { hybridBox, SERVER_KEY_FILE } from "./server-secrets.js";
 import { startAutoUpdate, type AutoUpdateState } from "./auto-update.js";
+import { showWhenReady } from "./first-show.js";
 
 /**
  * The project's Google and GitHub sign-in clients. Release builds get it from the
@@ -652,6 +653,8 @@ async function createWindow(url: string): Promise<void> {
     minHeight: 600,
     title: branding.productName,
     backgroundColor: "#121213",
+    // Hidden until the page's first paint (or 3 s at most): no empty frame at start (first-show.ts).
+    show: false,
     webPreferences: {
       contextIsolation: true,
       sandbox: true,
@@ -690,7 +693,8 @@ async function createWindow(url: string): Promise<void> {
     }
   });
 
-  if (last?.maximized) win.maximize();
+  // Maximizing a hidden window shows it, so the size the person left it at is applied when it is shown.
+  void showWhenReady(win, { maximize: !!last?.maximized });
   rememberWindow(win);
   // The browser pane is new: if it cannot start, the app still opens (the model uses the extension, if any).
   try {
