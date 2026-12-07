@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildGeminiBatches, cleanBatchLimits, fitSlots, codeBatchEnding, designBatchEnding, GEMINI_BATCH, batchHeading, parseBatchRequest, selectBatchRows, shortDesignBrief, SHORTENED_MARK, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow } from "./gemini-batch.js";
+import { buildGeminiBatches, cleanBatchLimits, GEM_POINTER, geminiGemInstructions, textFingerprint, fitSlots, codeBatchEnding, designBatchEnding, GEMINI_BATCH, batchHeading, parseBatchRequest, selectBatchRows, shortDesignBrief, SHORTENED_MARK, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow } from "./gemini-batch.js";
 
 const item = (kind: GeminiBatchItem["kind"], id: string, size = 200): GeminiBatchItem => ({ kind, id, title: kind === "design" ? `KesherAI-D#${id} מסך ${id}` : kind === "code" ? `KesherAI-C#${id} task ${id}` : `KesherAI#${id} topic ${id}`, prompt: `Brief ${id}: ${"x".repeat(size)}` });
 const row = (kind: GeminiBatchRow["kind"], id: string, over: Partial<GeminiBatchRow> = {}): GeminiBatchRow => ({ key: `${kind}:${id}`, kind, id, title: id, category: "3", state: "waiting", chars: 100, ...over });
@@ -61,7 +61,7 @@ test("ten long design briefs (6.12 bug: only 3 landed in the copy): one copy hol
   const brief = (i: number) => [`Design task KesherAI-D#d${i}: a new look for an existing KesherAI screen: "מסך ${i}".`, `What to change:\n${"שינוי ארוך ".repeat(250)}`, `Why (the goal or the research finding behind it):\n${"research finding ".repeat(400)}`, `The current board (a picture; open it to see the screen as it is now): https://example.test/b${i}.png\nAll boards: https://example.test/`].join("\n\n");
   const items = Array.from({ length: 10 }, (_, i): GeminiBatchItem => ({ kind: "design", id: `d${i}`, title: `KesherAI-D#d${i} מסך ${i}`, prompt: brief(i) }));
   assert.ok(items.every((i) => i.prompt.length > 9_000), "each full brief is long");
-  const r = buildGeminiBatches(items, { kinds: { ...KINDS, design: { rules: "R".repeat(6_500), ending: designBatchEnding } } });
+  const r = buildGeminiBatches(items, { kinds: { ...KINDS, design: { rules: "R".repeat(6_500), ending: designBatchEnding } }, maxChars: GEMINI_BATCH.maxChars });
   assert.equal(r.copies.length, 1, "one copy");
   assert.deepEqual(r.copies[0]!.ids, items.map((i) => `design:${i.id}`), "all ten, in order");
   assert.ok(r.copies[0]!.chars <= GEMINI_BATCH.maxChars);
@@ -119,12 +119,47 @@ test("request: kinds, scope, category, keys and limits are checked", () => {
 });
 
 test("limits: clamped to the range, partial patches keep the rest; slots: items in progress cost none", () => {
-  assert.deepEqual(cleanBatchLimits(undefined), { maxInFlight: 10, perCopy: 10 });
+  assert.deepEqual(cleanBatchLimits(undefined), { maxInFlight: 10, perCopy: 10, copyChars: 7_000 });
   assert.equal(cleanBatchLimits({ perCopy: 99 }).perCopy, 12);
-  assert.deepEqual(cleanBatchLimits({ maxInFlight: 500, perCopy: 0 }), { maxInFlight: 100, perCopy: 1 });
-  assert.deepEqual(cleanBatchLimits({ maxInFlight: 12.9 }, { maxInFlight: 3, perCopy: 6 }), { maxInFlight: 12, perCopy: 6 });
-  assert.deepEqual(cleanBatchLimits({ maxInFlight: "x" }, { maxInFlight: 3, perCopy: 6 }), { maxInFlight: 3, perCopy: 6 });
+  assert.deepEqual(cleanBatchLimits({ maxInFlight: 500, perCopy: 0, copyChars: 1e9 }), { maxInFlight: 100, perCopy: 1, copyChars: 60_000 });
+  assert.deepEqual(cleanBatchLimits({ maxInFlight: 12.9 }, { maxInFlight: 3, perCopy: 6, copyChars: 9_000 }), { maxInFlight: 12, perCopy: 6, copyChars: 9_000 });
+  assert.deepEqual(cleanBatchLimits({ maxInFlight: "x", copyChars: 10 }, { maxInFlight: 3, perCopy: 6, copyChars: 9_000 }), { maxInFlight: 3, perCopy: 6, copyChars: 2_000 });
+  // A base saved before 7.12 (no budget) gets the default.
+  assert.equal(cleanBatchLimits({}, { maxInFlight: 3, perCopy: 6 } as never).copyChars, 7_000);
   const rows = [row("design", "a", { state: "sent" }), row("design", "b"), row("design", "c"), row("code", "d")];
   assert.deepEqual(fitSlots(["design:b", "design:c", "code:d"], rows, 3), { free: 2, fit: ["design:b", "design:c"], over: 1 });
   assert.deepEqual(fitSlots(["design:a", "design:b"], rows, 1), { free: 0, fit: ["design:a"], over: 1 });
+});
+
+test("size budget (7.12): by default a copy stays within 7,000 characters; a task bigger than it goes alone, whole, marked over", () => {
+  const items = [item("code", "a", 2500), item("code", "b", 2500), item("code", "c", 2500), item("code", "big", 9000), item("code", "d", 100)];
+  const r = buildGeminiBatches(items, { kinds: KINDS, maxItems: 12, stamp: "s1" });
+  for (const c of r.copies) assert.ok(c.ids.length === 1 || c.chars <= GEMINI_BATCH.copyChars, `${c.ids} ${c.chars}`);
+  assert.deepEqual(r.copies.flatMap((c) => c.ids), ["code:a", "code:b", "code:c", "code:big", "code:d"], "every item once, in order");
+  const big = r.copies.find((c) => c.ids.includes("code:big"))!;
+  assert.deepEqual([big.ids, big.over], [["code:big"], true]);
+  assert.ok(big.text.includes("x".repeat(9000)), "never cut to fit");
+  assert.ok(r.copies.filter((c) => c !== big).every((c) => !c.over));
+  assert.ok(r.copies.length >= 3);
+});
+
+test("Gem mode: one pointer line instead of the rules; no kind with rules: no pointer; the Gem text holds every kind's rules", () => {
+  const items = [item("design", "a"), item("code", "b")];
+  const withRules = buildGeminiBatches(items, { kinds: KINDS }).copies[0]!.text;
+  const gem = buildGeminiBatches(items, { kinds: KINDS, gem: true }).copies[0]!.text;
+  assert.match(withRules, /DESIGN-RULES/);
+  assert.doesNotMatch(gem, /DESIGN-RULES|CODE-RULES/);
+  assert.equal(count(gem, GEM_POINTER), 1);
+  assert.match(gem, /kesher_submit_design/, "the delivery steps stay");
+  assert.doesNotMatch(buildGeminiBatches([item("deep", "7")], { kinds: KINDS, gem: true }).copies[0]!.text, new RegExp(GEM_POINTER.slice(0, 20)));
+  const g = geminiGemInstructions(KINDS);
+  for (const k of ["DESIGN-RULES", "CODE-RULES", "RESEARCH-RULES"]) assert.equal(count(g, k), 1, k);
+  assert.match(g, /## Rules for the KesherAI design tasks/);
+  assert.equal(geminiGemInstructions({ deep: { rules: "" } }), "");
+});
+
+test("textFingerprint: same text same print, any change a new one", () => {
+  assert.equal(textFingerprint("abc"), textFingerprint("abc"));
+  assert.notEqual(textFingerprint("abc"), textFingerprint("abd"));
+  assert.match(textFingerprint("שלום"), /^[a-z0-9]+-[a-z0-9]+$/);
 });

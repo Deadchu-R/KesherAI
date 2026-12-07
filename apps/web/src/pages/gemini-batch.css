@@ -23,3 +23,5 @@
 .gbatch-full { border-color: var(--warn); color: var(--warn); }
 .gbatch-limit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .gbatch-limit input { width: 5rem; min-height: 44px; }
+/* The one-time Gem setup (7.12): its own block under the copies; long Hebrew lines wrap inside it. */
+.gbatch-gem { border-top: 1px solid var(--border, rgba(127,127,127,.25)); padding-top: 8px; min-width: 0; overflow-wrap: anywhere; }

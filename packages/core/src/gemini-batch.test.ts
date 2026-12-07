@@ -3,13 +3,20 @@ import { test } from "node:test";
 import { GeminiBatches, type GeminiBatchDeps, type GeminiBatchSaved } from "./gemini-batch.js";
 import { geminiBatchText, geminiBatchTools } from "./gemini-batch-tool.js";
 import type { DesignQueueTask } from "./design-queue.js";
+import { GEM_POINTER, type GeminiBatchLimits } from "@kesher/shared";
 
 const task = (id: string, over: Partial<DesignQueueTask> = {}): DesignQueueTask => ({ id, title: `עיצוב: מסך ${id}`, goal: `Design the screen "Screen ${id}" as a board`, kind: "design", status: "queued", ...over });
 const NOW = Date.UTC(2026, 11, 5, 18);
 
-function make(tasks: DesignQueueTask[], o: Partial<GeminiBatchDeps> & { marks?: GeminiBatchSaved["marks"]; limits?: GeminiBatchSaved["limits"] } = {}) {
-  const store = { state: { marks: { ...(o.marks ?? {}) }, ...(o.limits ? { limits: o.limits } : {}) } as GeminiBatchSaved, sent: [] as number[], back: [] as number[] };
-  const { marks: _m, limits: _l, ...rest } = o;
+/**
+ * The service over an in-memory store. The tests from before the size budget (7.12) keep the old wide copy
+ * (`chars` 60,000) so they test the count split; pass `chars: 0` for the real default budget.
+ */
+function make(tasks: DesignQueueTask[], o: Partial<GeminiBatchDeps> & { marks?: GeminiBatchSaved["marks"]; limits?: Partial<GeminiBatchLimits>; chars?: number } = {}) {
+  const chars = o.chars ?? 60_000;
+  const limits = { ...(o.limits ?? {}), ...(chars ? { copyChars: chars } : {}) };
+  const store = { state: { marks: { ...(o.marks ?? {}) }, ...(Object.keys(limits).length ? { limits } : {}) } as GeminiBatchSaved, sent: [] as number[], back: [] as number[] };
+  const { marks: _m, limits: _l, chars: _c, ...rest } = o;
   const svc = new GeminiBatches({ source: async () => ({ tasks, proposals: [] }), leaks: () => false, load: async () => JSON.parse(JSON.stringify(store.state)) as GeminiBatchSaved, save: async (st) => void (store.state = st), markResearch: async (ids) => (store.sent.push(...ids), ids.length), unmarkResearch: async (ids) => (store.back.push(...ids), ids.length), now: () => NOW, ...rest });
   return { svc, store };
 }
@@ -30,7 +37,7 @@ test("list: designs, research, deep and code in one list with kinds, categories,
   assert.deepEqual(l.rows.map((r) => [r.key, r.category, r.state, !!r.held]), [["design:t2", "0a", "sent", false], ["design:t1", "3", "waiting", true], ["research:12", "10", "waiting", false], ["deep:13", "8", "sent", false], ["code:c1", "2", "waiting", false]]);
   assert.deepEqual(l.kinds, { design: 1, research: 1, code: 1 }, "counts are of the waiting items");
   assert.equal(l.rows[3]!.sentAt, "2026-12-05T17:00:00.000Z", "research keeps the reader's own sent time");
-  assert.deepEqual([l.used, l.limits], [2, { maxInFlight: 10, perCopy: 10 }], "ten per copy by default");
+  assert.deepEqual([l.used, l.limits], [2, { maxInFlight: 10, perCopy: 10, copyChars: 60_000 }], "ten per copy by default");
   assert.equal(l.rows[2]!.title, "Quotas");
 });
 
@@ -80,7 +87,7 @@ test("limits: the cap on items at Gemini blocks a build that would pass it; copy
   await assert.rejects(svc.build({ ids: ["design:t2", "design:t3"] }), /Only 1 of 2 slots at Gemini are free, and 2 were picked/);
   assert.equal((await svc.build({ ids: ["design:t2"] })).matched, 1);
   assert.equal((await svc.build({ ids: ["design:t1"] })).matched, 1, "copy again of what is already at Gemini");
-  assert.deepEqual(await svc.setLimits({ maxInFlight: 12 }), { maxInFlight: 12, perCopy: 10 }, "the old default of 4 becomes 10");
+  assert.deepEqual(await svc.setLimits({ maxInFlight: 12 }), { maxInFlight: 12, perCopy: 10, copyChars: 60_000 }, "the old default of 4 becomes 10");
   assert.equal((await svc.build({ ids: ["design:t2", "design:t3"] })).matched, 2);
   assert.equal((await svc.setLimits({ perCopy: 2 })).perCopy, 2);
   assert.deepEqual((await svc.build({ ids: ["design:t1", "design:t2", "design:t3"] })).copies.map((c) => c.ids.length), [2, 1], "the per-copy limit is the owner's");
@@ -142,7 +149,7 @@ test("ten design tasks with long goals (6.12 bug): ONE copy holds all ten; a sav
   const low = await svc.build({ ids: keys });
   assert.deepEqual([low.copies.map((c) => c.ids.length), low.perCopy], [[3, 3, 3, 1], 3], "split by the saved count, nothing left out");
   assert.deepEqual(low.copies.flatMap((c) => c.ids), keys);
-  assert.deepEqual(await svc.setLimits({ perCopy: 10 }), { maxInFlight: 20, perCopy: 10 }, "one tap back to ten");
+  assert.deepEqual(await svc.setLimits({ perCopy: 10 }), { maxInFlight: 20, perCopy: 10, copyChars: 60_000 }, "one tap back to ten");
   assert.equal((await svc.build({ ids: keys })).copies.length, 1);
 });
 
@@ -304,4 +311,54 @@ test("order: the ↑ / ↓ order is saved on the PC, read back with the list (on
   assert.equal(await svc.setOrder(Array.from({ length: 2001 }, (_, i) => `design:t${i}`)), undefined);
   await svc.setState(["design:t1"], "sent");
   assert.deepEqual(store.state.order, ["design:t2", "design:t1", "design:t3", "design:gone"], "other saves keep the order");
+});
+
+test("size budget (7.12 bug: a 26,000-character batch was cut at ~7,500): the default 7,000 splits; an old saved file gets it; it is a setting", async () => {
+  const tasks = Array.from({ length: 12 }, (_, i) => task(`t${i + 1}`, { goal: `Design the screen "Screen ${i + 1}" as a board. ${"detail ".repeat(200)}` }));
+  const { svc, store } = make(tasks, { chars: 0, limits: { maxInFlight: 20, perCopy: 12 } });
+  assert.equal((await svc.limits()).copyChars, 7_000, "an older saved file without a budget gets the default");
+  const b = await svc.build({ scope: "all" });
+  assert.equal(b.maxChars, 7_000);
+  assert.equal(b.gem, false);
+  assert.deepEqual(b.copies.flatMap((c) => c.ids), tasks.map((t) => `design:${t.id}`), "every task in exactly one copy, in order");
+  // Without a Gem the design rules (~6,400 characters) come in each copy, so a copy holds one task and may pass the budget, whole.
+  for (const c of b.copies) assert.ok(c.chars <= 7_000 || (c.ids.length === 1 && c.over), `${c.ids} within the budget or alone`);
+  assert.deepEqual(await svc.setLimits({ copyChars: 12_345 }), { maxInFlight: 20, perCopy: 12, copyChars: 12_345 });
+  assert.equal((await svc.setLimits({ copyChars: 5 })).copyChars, 2_000, "clamped to the smallest budget");
+  assert.equal(store.state.limits?.copyChars, 2_000);
+});
+
+test("Gem instructions: the rules once for a Gem; once set up copies carry one pointer line and fit the budget; a changed text falls back", async () => {
+  const tasks = Array.from({ length: 12 }, (_, i) => task(`t${i + 1}`));
+  let ctx = "KesherAI is an app.";
+  const { svc, store } = make(tasks, { chars: 0, limits: { maxInFlight: 20, perCopy: 12 }, research: async () => ({ ...(await research()), context: ctx }) });
+  const g = await svc.gem();
+  assert.equal(g.setUp, false);
+  assert.match(g.text, /Rules for the KesherAI design tasks/);
+  assert.match(g.text, /Context: KesherAI is an app\./, "research's rules too");
+  const full = await svc.build({ kinds: ["design"] });
+  assert.ok(full.copies.length > 3, "with the rules in each copy the 12 designs need many copies");
+  assert.equal((await svc.setGem(true)).setUp, true);
+  assert.ok(store.state.gem);
+  const slim = await svc.build({ kinds: ["design"] });
+  assert.equal(slim.gem, true);
+  assert.ok(slim.copies.length < full.copies.length, `${slim.copies.length} < ${full.copies.length}`);
+  for (const c of slim.copies) {
+    assert.ok(c.chars <= 7_000, `${c.chars}`);
+    assert.ok(c.text.includes(GEM_POINTER));
+    assert.doesNotMatch(c.text, /Rules for the design tasks below/);
+  }
+  assert.deepEqual(slim.copies.flatMap((c) => c.ids), tasks.map((t) => `design:${t.id}`), "no task dropped");
+  // The rules changed (here research's context): the mark is stale and copies carry the full rules again.
+  ctx = "KesherAI is a desktop app.";
+  const st = await svc.gem();
+  assert.deepEqual([st.setUp, st.stale], [false, true]);
+  assert.equal((await svc.build({ ids: ["design:t1"] })).gem, false);
+  assert.equal((await svc.setGem(false)).setUp, false);
+  assert.equal(store.state.gem, undefined);
+});
+
+test("Gem instructions: private rules are never shown", async () => {
+  const { svc } = make([task("t1")], { leaks: (t) => t.includes("Rules for the KesherAI design tasks") });
+  await assert.rejects(svc.gem(), /private/);
 });

@@ -42,7 +42,7 @@ export function batchPriority(rows: readonly GeminiBatchRow[], order: readonly s
  * @param o.kinds - Only these kinds (empty or absent: every kind).
  * @param o.order - The owner's own order (keys moved up or down).
  */
-export function autoBatchKeys(rows: readonly GeminiBatchRow[], limits: GeminiBatchLimits, o: { kinds?: readonly BatchKind[]; order?: readonly string[] } = {}): AutoBatchPick {
+export function autoBatchKeys(rows: readonly GeminiBatchRow[], limits: Pick<GeminiBatchLimits, "maxInFlight" | "perCopy">, o: { kinds?: readonly BatchKind[]; order?: readonly string[] } = {}): AutoBatchPick {
   const used = rows.filter((r) => r.state === "sent").length;
   const free = Math.max(0, limits.maxInFlight - used);
   const waiting = batchPriority(rows.filter((r) => r.state === "waiting" && !r.held && (!o.kinds?.length || o.kinds.includes(r.kind))), o.order);

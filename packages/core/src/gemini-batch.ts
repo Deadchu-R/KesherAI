@@ -17,7 +17,7 @@
  * ones it takes ({@link GeminiBatches.claim}) and says when they are delivered ({@link GeminiBatches.finish}). An unclaimed
  * copy is offered again after `BATCH_CLAIM.unconfirmedMinutes` (no slot held), so two chats never take the same task.
  */
-import { BATCH_ID, BATCH_KEY, batchKey, buildGeminiBatches, cleanBatchLimits, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type GeminiBatchLimits, categoryOf, codeBatchEnding, codeRules, designBatchEnding, designRules, REVISION_CATEGORY, selectBatchRows, batchLabel, type BatchKind, type BatchSelection, type GeminiBatchCopy, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow, type AgentPromptItem } from "@kesher/shared";
+import { BATCH_ID, BATCH_KEY, batchKey, buildGeminiBatches, geminiGemInstructions, textFingerprint, cleanBatchLimits, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type GeminiBatchLimits, categoryOf, codeBatchEnding, codeRules, designBatchEnding, designRules, REVISION_CATEGORY, selectBatchRows, batchLabel, type BatchKind, type BatchSelection, type GeminiBatchCopy, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow, type AgentPromptItem } from "@kesher/shared";
 import { BATCH_DEFAULT_PROVIDER, batchClaimPhase, type BatchClaimArgs, type BatchClaimResult, type BatchDoneResult } from "@kesher/shared";
 import { buildDesignQueue, REVISION_PREFIX, type DesignQueueInput } from "./design-queue.js";
 import { submitEnding } from "./research-deep.js";
@@ -78,6 +78,22 @@ export interface GeminiBatchSaved {
   limitsVersion?: number;
   /** The owner's own order of the automatic list (↑ / ↓ on the card), item keys first to last; kept on the PC (07.12). */
   order?: string[];
+  /**
+   * The fingerprint of the Gem instructions the owner marked as pasted into a Gemini Gem (7.12); while it matches the
+   * current instructions, copies carry one pointer line instead of the rules. A changed text falls back to the full rules.
+   */
+  gem?: string;
+}
+
+/** The Gem instructions and whether the owner set them up (`GET /api/gemini-batch/gem`). */
+export interface GeminiGemState {
+  /** The rules of every kind, to paste once into a Gem's instructions; "" when no kind has rules here. */
+  text: string;
+  chars: number;
+  /** True when the owner marked these exact instructions as set up: copies leave the rules out. */
+  setUp: boolean;
+  /** True when he marked an older text: the rules changed since, so copies carry them again until he pastes the new text. */
+  stale: boolean;
 }
 
 /** The most keys a saved order holds (the waiting pool is a few hundred items, ~500 at the most seen). */
@@ -138,6 +154,10 @@ export interface GeminiBatchBuilt {
   kinds: Partial<Record<BatchKind, number>>;
   /** The most items per copy this build used (the owner's setting, or the request's own). */
   perCopy: number;
+  /** The size budget of one copy this build used (characters). */
+  maxChars: number;
+  /** True when the copies leave the rules out (the owner's Gem holds them). */
+  gem: boolean;
 }
 
 /** An item with the text to build and the row to show. */
@@ -146,6 +166,21 @@ interface Entry {
   category: string;
   /** When the source itself knows it was sent (research's own mark), ISO time. */
   sentAt?: string;
+}
+
+/**
+ * The rules and ending of each kind (the same for a batch and for the Gem instructions).
+ *
+ * @param research - The reader's research context and output rule; absent: research has no rules here.
+ */
+function kindTexts(research: BatchResearchSource | undefined): Partial<Record<BatchKind, GeminiBatchKindText>> {
+  return {
+    design: { rules: designRules(), ending: designBatchEnding },
+    code: { rules: codeRules(), ending: codeBatchEnding },
+    research: { rules: research ? `Context: ${research.context}\nOutput rule: ${research.rule}` : "", ending: (xs) => submitEnding(xs.map((x) => Number(x.id)).filter(Number.isInteger)) },
+    // A Deep Research prompt is the standalone one (its own rule and ending inside it); Google blocks Deep Research together with the connector.
+    deep: { rules: "", ending: () => "" },
+  };
 }
 
 /** The bulk-copy service. One instance per PC. */
@@ -353,24 +388,50 @@ export class GeminiBatches {
     // Keys asked for by name keep the asked order (the automatic list's priority, or the owner's own moves).
     const asked = new Map((sel.ids ?? []).map((k, i) => [k, i] as const));
     const items = entries.filter((e) => picked.has(batchKey(e.item.kind, e.item.id))).map((e) => e.item).sort((a, b) => (asked.get(batchKey(a.kind, a.id)) ?? asked.size) - (asked.get(batchKey(b.kind, b.id)) ?? asked.size));
-    const kinds: Partial<Record<BatchKind, GeminiBatchKindText>> = {
-      design: { rules: designRules(), ending: designBatchEnding },
-      code: { rules: codeRules(), ending: codeBatchEnding },
-      research: { rules: research ? `Context: ${research.context}\nOutput rule: ${research.rule}` : "", ending: (xs) => submitEnding(xs.map((x) => Number(x.id)).filter(Number.isInteger)) },
-      // A Deep Research prompt is the standalone one (its own rule and ending inside it); Google blocks Deep Research together with the connector.
-      deep: { rules: "", ending: () => "" },
-    };
+    const kinds = kindTexts(research);
+    const gemText = geminiGemInstructions(kinds);
+    const gem = !!st.gem && !!gemText && st.gem === textFingerprint(gemText);
     // The owner's "Most per copy" (a saved value below the default is shown in the card with a one-tap "use 10").
     const perCopy = o.maxItems ?? limits.perCopy;
     // The stamp names each copy (`<stamp>-<n>`) for Gemini's claim (gemini-batch-claim.ts).
     const stamp = (this.d.now ?? Date.now)().toString(36);
-    const r = buildGeminiBatches(items, { kinds, leaks: (t) => this.leaks(t), maxItems: perCopy, stamp, ...(o.maxChars ? { maxChars: o.maxChars } : {}) });
+    const maxChars = o.maxChars ?? limits.copyChars;
+    const r = buildGeminiBatches(items, { kinds, leaks: (t) => this.leaks(t), maxItems: perCopy, stamp, maxChars, gem });
     if (!r.copies.length) throw new Error("Every matching item holds something private, so none was copied.");
     const count: Partial<Record<BatchKind, number>> = {};
     for (const c of r.copies) for (const k of c.ids) count[k.split(":")[0] as BatchKind] = (count[k.split(":")[0] as BatchKind] ?? 0) + 1;
     const chars = r.copies.reduce((n, c) => n + c.chars, 0);
     (this.d.log ?? console.info)(`[perf] gemini-batch build items=${items.length} chars=${chars} copies=${r.copies.length} ms=${Math.round(performance.now() - t0)}`);
-    return { copies: r.copies, held: r.held, matched: items.length, kinds: count, perCopy };
+    return { copies: r.copies, held: r.held, matched: items.length, kinds: count, perCopy, maxChars, gem };
+  }
+
+  /**
+   * The Gem instructions (every kind's rules as one text to paste once into a Gemini Gem) and whether the owner set them up.
+   *
+   * @throws When the rules hold something private (the text never leaves the PC then).
+   */
+  async gem(): Promise<GeminiGemState> {
+    const [research, st] = await Promise.all([this.d.research?.().catch(() => undefined), this.d.load()]);
+    const text = geminiGemInstructions(kindTexts(research));
+    if (text && this.leaks(text)) throw new Error("The rules hold something private, so the Gem instructions cannot be shown.");
+    const fp = text ? textFingerprint(text) : "";
+    return { text, chars: text.length, setUp: !!st.gem && st.gem === fp, stale: !!st.gem && st.gem !== fp };
+  }
+
+  /**
+   * Marks the current Gem instructions as pasted into a Gem (copies then leave the rules out), or clears the mark.
+   *
+   * @param on - True: set up; false: copies carry the full rules again.
+   * @returns The new state.
+   */
+  setGem(on: boolean): Promise<GeminiGemState> {
+    return this.serial(async () => {
+      const cur = await this.gem();
+      const st = await this.d.load();
+      const { gem: _old, ...rest } = st;
+      await this.d.save(on && cur.text ? { ...rest, gem: textFingerprint(cur.text) } : rest);
+      return { ...cur, setUp: on && !!cur.text, stale: false };
+    });
   }
 
   /**

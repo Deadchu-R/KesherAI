@@ -40,6 +40,54 @@ interface Built {
   matched: number;
   /** The most items per copy the build used. */
   perCopy?: number;
+  /** The size budget of one copy (characters; older PCs send none). */
+  maxChars?: number;
+  /** True when the copies leave the rules out (the owner's Gem holds them). */
+  gem?: boolean;
+}
+
+/** What `GET /api/gemini-batch/gem` returns. */
+interface GemState {
+  text: string;
+  chars: number;
+  setUp: boolean;
+  stale: boolean;
+}
+
+/**
+ * The one-time Gem setup (7.12): every kind's rules as one text to paste once into a Gemini Gem's instructions, with Copy
+ * and the "I set it up" switch. Once set up, each copy carries one pointer line instead of ~6,400
+ * characters of rules, so it fits Gemini's message box. A changed text turns the switch off by itself (stale).
+ *
+ * @param p.onChange - Called after the switch changed (the next build uses it).
+ */
+function GeminiGemSetup({ onChange }: { onChange: () => void }) {
+  const [gem, setGem] = useState<GemState | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => void api<GemState>("/api/gemini-batch/gem").then(setGem, () => undefined), []);
+  if (!gem?.text) return null;
+  const toggle = (on: boolean) => void api<GemState>("/api/gemini-batch/gem", { method: "PUT", body: { setUp: on } }).then((g) => { setGem(g); onChange(); }, (e) => toast((e as Error).message));
+  const copy = () => void copyText(gem.text).then((ok) => ok && toast(L("ההוראות הועתקו", "Instructions copied")));
+  return (
+    <div className="stack gbatch-gem">
+      <button type="button" className="ghost gbatch-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <b className="grow" dir="auto">💎 {L("הוראות ל-Gem (הגדרה חד-פעמית)", "Gem instructions (one-time setup)")} · {gem.setUp ? `✓ ${L("מוגדר", "set up")}` : L("לא מוגדר", "not set up")}</b> <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+      </button>
+      {gem.stale && <span className="small research-hint" role="status" dir="auto">{L("הכללים השתנו מאז שהדבקתם אותם ב-Gem. עד שתדביקו את החדשים, כל העתקה כוללת את הכללים המלאים.", "The rules changed since you pasted them into the Gem. Until you paste the new ones, every copy carries the full rules.")}</span>}
+      {open && (
+        <>
+          <span className="small muted" dir="auto">{L(`הדביקו פעם אחת בהוראות של Gem ב-Gemini (Gems › Gem חדש › הוראות), וסמנו "הגדרתי". מאז כל העתקה מכילה רק שורת הפניה והמשימות, בלי ${gem.chars.toLocaleString()} תווי הכללים. פתחו את הצ'אטים של המשימות בתוך ה-Gem.`, `Paste once into a Gem's instructions in Gemini (Gems › New Gem › Instructions), then tick "I set it up". From then on each copy holds only a pointer line and the tasks, without the ${gem.chars.toLocaleString()} characters of rules. Open the task chats inside that Gem.`)}</span>
+          <div className="gbatch-copies">
+            <button type="button" onClick={copy}>📋 {L("העתק הוראות", "Copy instructions")}</button>
+          </div>
+          <label className="small gbatch-row">
+            <input type="checkbox" checked={gem.setUp} onChange={(e) => toggle(e.target.checked)} />
+            <span className="gbatch-title" dir="auto">{L("הגדרתי Gem עם ההוראות האלה (בלי הכללים בכל העתקה)", "I set up a Gem with these instructions (no rules in each copy)")}</span>
+          </label>
+        </>
+      )}
+    </div>
+  );
 }
 
 /** Every open panel (a Tasks tab, the chat card, the side panel): a new list from one goes to all at once. */
@@ -234,19 +282,27 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
           {/* Every build says plainly which items each copy holds, so none is left out without a word. */}
           <span className="small muted" role="status" dir="auto">
             {built.copies.length > 1
-              ? L(`${built.copies.reduce((n, c) => n + c.ids.length, 0)} פריטים ב-${built.copies.length} העתקות (עד ${built.perCopy ?? list.limits.perCopy} בהעתקה). הדביקו כל אחת בצ'אט של Gemini, לפי הסדר.`, `${built.copies.reduce((n, c) => n + c.ids.length, 0)} items in ${built.copies.length} copies (up to ${built.perCopy ?? list.limits.perCopy} per copy). Paste each into the Gemini chat, in order.`)
+              ? L(`${built.copies.reduce((n, c) => n + c.ids.length, 0)} פריטים ב-${built.copies.length} העתקות (עד ${built.perCopy ?? list.limits.perCopy} בהעתקה${built.maxChars ? `, עד ${built.maxChars.toLocaleString()} תווים` : ""}). הדביקו כל אחת בצ'אט של Gemini, לפי הסדר.`, `${built.copies.reduce((n, c) => n + c.ids.length, 0)} items in ${built.copies.length} copies (up to ${built.perCopy ?? list.limits.perCopy} per copy${built.maxChars ? `, up to ${built.maxChars.toLocaleString()} characters` : ""}). Paste each into the Gemini chat, in order.`)
               : `✓ ${copyRangeLabel(built.copies, 1, he)}`}
           </span>
-          {built.copies.length > 1 && (
+          {built.copies.length > 1 && nextOne && (
             <div className="gbatch-copies">
-              {nextOne && <button type="button" className="primary" onClick={() => void copyPart(nextOne)}>⧉ {moreCopiesLabel(built.copies.length - done.length, he)}</button>}
-              {built.copies.map((c) => (
-                <button key={c.index} type="button" className={done.includes(c.index) ? "on" : ""} aria-pressed={done.includes(c.index)} onClick={() => void copyPart(c)}>
-                  {done.includes(c.index) ? "✓ " : "⧉ "}{copyRangeLabel(built.copies, c.index, he)}
-                </button>
-              ))}
+              <button type="button" className="primary" onClick={() => void copyPart(nextOne)}>⧉ {moreCopiesLabel(built.copies.length - done.length, he)}</button>
             </div>
           )}
+          {/* Each copy with its size (Gemini's box cuts a paste at ~7,500 characters, so the budget keeps copies under it). */}
+          {built.copies.map((c) => (
+            <div key={c.index} className="gbatch-copies" role="group" aria-label={copyRangeLabel(built.copies, c.index, he)}>
+              <button type="button" className={done.includes(c.index) ? "on" : ""} aria-pressed={done.includes(c.index)} onClick={() => void copyPart(c)}>
+                {done.includes(c.index) ? "✓ " : "⧉ "}{copyRangeLabel(built.copies, c.index, he)}
+              </button>
+              <span className="tinbox-chip gbatch-chip" dir="ltr">{c.chars.toLocaleString()}{c.over ? " ⚠" : ""}</span>
+            </div>
+          ))}
+          <span className="small muted" dir="auto">
+            {built.copies.some((c) => c.over) ? `${L("⚠ העתקה מעל התקציב: משימה אחת גדולה נשלחת שלמה (לא מקוצרת).", "⚠ A copy over the budget: one big task goes whole (never cut).")} ` : ""}
+            {built.maxChars && !built.gem ? L("הגדרת Gem למטה מוציאה את הכללים מכל העתקה.", "Setting up a Gem below takes the rules out of every copy.") : ""}
+          </span>
         </div>
       )}
       {built && built.held.length > 0 && <span className="small research-hint" dir="auto">🔒 {L(`${built.held.length} משימות לא נכללו: יש בהן טקסט פרטי.`, `${built.held.length} task(s) left out: they hold private text.`)}</span>}
@@ -267,7 +323,8 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
           </div>
         ))}
       </div>
-      <GeminiBatchLimit key={`${list.limits.perCopy}-${list.limits.maxInFlight}`} onChange={load} />
+      <GeminiGemSetup onChange={() => { setBuilt(null); setDone([]); }} />
+      <GeminiBatchLimit key={`${list.limits.perCopy}-${list.limits.maxInFlight}-${list.limits.copyChars}`} onChange={load} />
       <span className="small muted" dir="auto">{L("אחרי ההדבקה Gemini מחזיר כל תוצאה לכאן דרך המחבר: עיצובים ב\"הצעות שהגיעו\", מחקרים בספריית המחקר, קוד בלשונית קוד Gemini. כשהתשובה מגיעה הפריט יוצא מ\"בתהליך\" לבד.", "After you paste it, Gemini sends each result back here through the connector: designs under \"Proposals that arrived\", research in the research library, code in the Gemini code tab. When the answer arrives the item leaves \"In progress\" by itself.")}</span>
     </div>
   );

@@ -259,8 +259,10 @@ export class ConnectorDesk {
           // The slots as the card shows them: copied items hold theirs until their answer arrives.
           const l = await this.deps.geminiBatch.list().catch(() => undefined);
           const slots = l ? ` ${l.used} of ${l.limits.maxInFlight} slots at Gemini in use, up to ${l.limits.perCopy} per copy.` : "";
+          const over = b.copies.filter((c) => c.over).length;
+          const budget = ` Budget ${b.maxChars} characters per copy${b.gem ? ", rules in the owner's Gem (not repeated)" : ", rules included (no Gem set up)"}${over ? `; ${over} copy(ies) hold one task bigger than the budget (sent whole; the owner can use Copy as file)` : ""}.`;
           // The prompt itself is too big for this line and never leaves the PC here: the user copies it in Tasks.
-          return { ok: true, text: `${b.matched} item(s) (${kinds}) fit ${b.copies.length} copy(ies) of up to ${Math.round(Math.max(...b.copies.map((c) => c.chars)) / 1000)}k characters${b.held.length ? `; ${b.held.length} held back (private text)` : ""}.${slots} The user copies them in KesherAI › Tasks › Copy many for Gemini.` };
+          return { ok: true, text: `${b.matched} item(s) (${kinds}) fit ${b.copies.length} copy(ies) of up to ${Math.round(Math.max(...b.copies.map((c) => c.chars)) / 1000)}k characters${b.held.length ? `; ${b.held.length} held back (private text)` : ""}.${slots}${budget} The user copies them in KesherAI › Tasks › Copy many for Gemini.` };
         } catch (e) {
           return { ok: false, text: (e as Error).message.slice(0, 280) };
         }

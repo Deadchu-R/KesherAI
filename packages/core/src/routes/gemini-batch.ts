@@ -31,9 +31,25 @@ export async function geminiBatchRoutes(app: FastifyInstance, batches: GeminiBat
     const changed = await batches.setState(ids as string[], action);
     return { changed, list: await batches.list() };
   });
-  // The owner's limits (items in progress at Gemini at once, items per copy): raised in the card or in Settings.
+  // The owner's limits (items in progress at Gemini at once, items per copy, characters per copy): raised in the card or in Settings.
   app.get("/api/gemini-batch/limits", async () => batches.limits());
   app.put<{ Body: unknown }>("/api/gemini-batch/limits", async (req) => batches.setLimits(req.body));
+  // The Gem instructions (every kind's rules, pasted once into a Gemini Gem) and the owner's "set up" mark (7.12).
+  app.get("/api/gemini-batch/gem", async (_req, reply) => {
+    try {
+      return await batches.gem();
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+  app.put<{ Body: { setUp?: unknown } | null }>("/api/gemini-batch/gem", async (req, reply) => {
+    if (typeof req.body?.setUp !== "boolean") return reply.code(400).send({ error: "setUp must be true or false." });
+    try {
+      return await batches.setGem(req.body.setUp);
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
   // The owner's order of the automatic list (↑ / ↓), kept on the PC so every card and the phone share it.
   app.put<{ Body: { order?: unknown } | null }>("/api/gemini-batch/order", async (req, reply) => {
     const order = await batches.setOrder(req.body?.order);

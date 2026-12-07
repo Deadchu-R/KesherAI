@@ -63,6 +63,15 @@ Common ending (paste at the end of every prompt):
     Which "Python script that saves Claude tokens" tools people share; what each does, measured savings, risks
     (terms, quality, security), and which ideas KesherAI could use for its users and cloud models.
 
+## Long batches: the size budget and the Gem (07.12)
+
+Gemini's message box cuts a long paste (~7,500 characters). KesherAI's "Copy many for Gemini" therefore:
+- splits every batch into copies of at most 7,000 characters (Settings: "Most characters per copy"); one task bigger
+  than that goes alone and whole;
+- offers "Gem instructions (one-time setup)": paste them once into a Gem's instructions (Gems › New Gem), tick
+  "I set up a Gem", and open the task chats in that Gem: each copy then holds one pointer line and the tasks, not the
+  rules. When the rules change the card says so and copies carry the full rules until the new text is pasted;
+
 ## Queued 07.12 through the connector (Tasks › Research; the PC builds each Gemini prompt)
 
 Each asks for a "Language and weight" part, every platform, under 1,200 words and a `## Tasks` list.

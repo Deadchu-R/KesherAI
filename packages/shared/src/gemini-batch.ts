@@ -18,16 +18,21 @@ export { BATCH_ID, BATCH_KEY, BATCH_KINDS, batchKey, parseBatchRequest, type Bat
 export const GEMINI_BATCH = {
   /** The default most items in one copy (Roee, 6.12: ten in one copy, was 4); the owner's `perCopy` setting overrides it. */
   maxItems: 10,
-  /** The most characters in one copy (the rules, the briefs and the endings): room for twelve short briefs, so the count, not the size, splits a copy. */
+  /** The hard top of one copy's size (the rules, the briefs and the endings); the owner's budget ({@link GeminiBatchLimits.copyChars}) is at most this. */
   maxChars: 60_000,
+  /**
+   * The default size budget of one copy (7.12: Gemini's message box cut a 26,000-character batch at ~7,500). A copy is split
+   * so it stays within this; a single task bigger than it goes alone, never cut to fit. The owner changes it in Settings.
+   */
+  copyChars: 7_000,
   /**
    * The most characters of one design item's own brief in a batch (6.12: the full briefs split a selection of 10 into several
    * copies). The shared design rules go once per copy; each item keeps its screen, what to change, the start of why, and its
    * board pictures. The full brief stays on the task.
    */
   designItemChars: 2_500,
-  /** The shortest a copy may be told to be (below this the rules alone would not fit). */
-  minChars: 9_000,
+  /** The smallest budget a copy may be given (a copy below it would hold little more than its header). */
+  minChars: 2_000,
   /** How long a sent item whose answer cannot be seen any more (it left its source) still holds a slot, unless marked done. */
   inFlightHours: 48,
 } as const;
@@ -41,10 +46,17 @@ export interface GeminiBatchLimits {
   maxInFlight: number;
   /** The most items in one copy. */
   perCopy: number;
+  /** The most characters in one copy (the size budget, 7.12): a longer selection splits into more copies. */
+  copyChars: number;
 }
 
 /** The defaults and the allowed range of {@link GeminiBatchLimits}. */
-export const GEMINI_BATCH_LIMITS = { defaults: { maxInFlight: 10, perCopy: GEMINI_BATCH.maxItems } as GeminiBatchLimits, maxInFlight: { min: 1, max: 100 }, perCopy: { min: 1, max: 12 } } as const;
+export const GEMINI_BATCH_LIMITS = {
+  defaults: { maxInFlight: 10, perCopy: GEMINI_BATCH.maxItems, copyChars: GEMINI_BATCH.copyChars } as GeminiBatchLimits,
+  maxInFlight: { min: 1, max: 100 },
+  perCopy: { min: 1, max: 12 },
+  copyChars: { min: GEMINI_BATCH.minChars, max: GEMINI_BATCH.maxChars },
+} as const;
 
 /**
  * Checks limits from untrusted input (the settings route): whole numbers inside the range, the rest keeps `base`.
@@ -56,7 +68,12 @@ export const GEMINI_BATCH_LIMITS = { defaults: { maxInFlight: 10, perCopy: GEMIN
 export function cleanBatchLimits(x: unknown, base: GeminiBatchLimits = GEMINI_BATCH_LIMITS.defaults): GeminiBatchLimits {
   const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
   const pick = (v: unknown, r: { min: number; max: number }, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(r.min, Math.min(r.max, Math.floor(v))) : d);
-  return { maxInFlight: pick(o.maxInFlight, GEMINI_BATCH_LIMITS.maxInFlight, base.maxInFlight), perCopy: pick(o.perCopy, GEMINI_BATCH_LIMITS.perCopy, base.perCopy) };
+  return {
+    maxInFlight: pick(o.maxInFlight, GEMINI_BATCH_LIMITS.maxInFlight, base.maxInFlight),
+    perCopy: pick(o.perCopy, GEMINI_BATCH_LIMITS.perCopy, base.perCopy),
+    // Saved limits from before 7.12 have no budget: they get the default.
+    copyChars: pick(o.copyChars, GEMINI_BATCH_LIMITS.copyChars, base.copyChars ?? GEMINI_BATCH.copyChars),
+  };
 }
 
 /**
@@ -119,6 +136,8 @@ export interface GeminiBatchCopy {
   chars: number;
   /** The copy's id Gemini claims with (`<stamp>-<index>`), when the build had a stamp. */
   copyId?: string;
+  /** True when this copy is bigger than the size budget: one task (or the rules) alone did not fit, and nothing was cut. */
+  over?: true;
 }
 
 /** One item to build: its kind, id, the title it is sent back under, and its own prompt (without the kind's rules). */
@@ -232,12 +251,49 @@ export interface GeminiBatchKindText {
 /** The names of the kinds in the order the sections of a copy appear. */
 const KIND_ORDER = BATCH_KINDS;
 
-function copyText(items: readonly GeminiBatchItem[], kinds: Partial<Record<BatchKind, GeminiBatchKindText>>, index: number, total: number, stamp?: string): string {
+/**
+ * The one line a copy carries instead of the rules when the owner set up a Gem with {@link geminiGemInstructions} (7.12):
+ * the rules live in the Gem's instructions, so each copy is only this line and its tasks.
+ */
+export const GEM_POINTER = "Follow the rules in this Gem's KesherAI instructions (design, code and research rules); they are not repeated here.";
+
+/**
+ * The shared rules of every kind as one text to paste ONCE into a Gemini Gem's instructions (7.12: the design rules alone
+ * are ~6,400 characters, so a batch with them never fit Gemini's message box). Each kind's rules come under its own
+ * heading; a kind without rules is left out.
+ *
+ * @param kinds - The kinds' rules (the same ones a batch would carry).
+ * @returns The instructions text, or "" when no kind has rules.
+ */
+export function geminiGemInstructions(kinds: Partial<Record<BatchKind, Pick<GeminiBatchKindText, "rules">>>): string {
+  const parts = KIND_ORDER.flatMap((k) => (kinds[k]?.rules.trim() ? [`## Rules for the KesherAI ${k} tasks`, kinds[k]!.rules.trim(), ""] : []));
+  if (!parts.length) return "";
+  return [
+    "You do tasks for KesherAI, sent in batches. Each batch message (or uploaded .txt file) names its tasks; do every task fully and separately, and follow the rules of its kind below. Each batch's own steps (claim, delivery) win over these when they differ.",
+    "",
+    ...parts,
+  ].join("\n").trimEnd();
+}
+
+/**
+ * A short fingerprint of a text (FNV-1a, 32 bits, base 36), so the PC can tell when the Gem instructions changed since the
+ * owner pasted them. Not a security hash.
+ *
+ * @param text - The text.
+ */
+export function textFingerprint(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return `${(h >>> 0).toString(36)}-${text.length.toString(36)}`;
+}
+
+function copyText(items: readonly GeminiBatchItem[], kinds: Partial<Record<BatchKind, GeminiBatchKindText>>, index: number, total: number, stamp?: string, gem = false): string {
   const tags = items.map((i) => batchTag(i.id)).join(" ");
   const part = total > 1 ? ` (copy ${index} of ${total})` : "";
   const present = KIND_ORDER.filter((k) => items.some((i) => i.kind === k));
   const names = present.join(", ");
-  const rules = present.flatMap((k) => (kinds[k]?.rules.trim() ? [`Rules for the ${k} tasks below (given once):`, kinds[k]!.rules.trim(), ""] : []));
+  // With a Gem set up the rules are in its instructions: one pointer line instead of the whole block.
+  const rules = gem ? (present.some((k) => kinds[k]?.rules.trim()) ? [GEM_POINTER, ""] : []) : present.flatMap((k) => (kinds[k]?.rules.trim() ? [`Rules for the ${k} tasks below (given once):`, kinds[k]!.rules.trim(), ""] : []));
   const endings = present.flatMap((k) => {
     const e = kinds[k]?.ending(items.filter((i) => i.kind === k)).trim();
     return e ? [e, ""] : [];
@@ -291,6 +347,8 @@ export interface GeminiBatchOptions {
   leaks?: (text: string) => boolean;
   /** A short stamp (`[a-z0-9]{1,16}`, e.g. the time in base 36): each copy gets the id `<stamp>-<index>` and the claim steps (gemini-batch-claim.ts). */
   stamp?: string;
+  /** True when the owner set up a Gem with the rules ({@link geminiGemInstructions}): copies carry {@link GEM_POINTER} instead of the rules. */
+  gem?: boolean;
 }
 
 /** The result: the copies, and the keys held back (private text or an id the prompt cannot carry). */
@@ -300,8 +358,9 @@ export interface GeminiBatchResult {
 }
 
 /**
- * The batch prompt, split into copies. An item goes in the first copy that still has room (by count and by size); one
- * bigger than a copy goes alone. Design briefs are shortened first ({@link shortDesignBrief}), so the count, not the
+ * The batch prompt, split into copies. An item goes in the first copy that still has room (by count and by the size
+ * budget, default {@link GEMINI_BATCH.copyChars}); one bigger than the budget goes alone, whole (never cut to fit), and its
+ * copy says so with `over`. Design briefs are shortened first ({@link shortDesignBrief}), so the count, not the
  * size, decides the split. Every usable item lands in exactly one copy (none is left out silently). Items whose text is private are held back; when a kind's rules are private nothing is
  * built (an error, never a half copy).
  *
@@ -312,7 +371,7 @@ export interface GeminiBatchResult {
 export function buildGeminiBatches(items: readonly GeminiBatchItem[], o: GeminiBatchOptions): GeminiBatchResult {
   for (const k of KIND_ORDER) if (o.leaks?.(o.kinds[k]?.rules ?? "")) throw new Error("The rules hold something private; nothing was copied.");
   const maxItems = Math.max(1, Math.min(o.maxItems ?? GEMINI_BATCH.maxItems, GEMINI_BATCH_LIMITS.perCopy.max));
-  const maxChars = Math.max(GEMINI_BATCH.minChars, o.maxChars ?? GEMINI_BATCH.maxChars);
+  const maxChars = Math.max(GEMINI_BATCH.minChars, Math.min(GEMINI_BATCH.maxChars, o.maxChars ?? GEMINI_BATCH.copyChars));
   const held: string[] = [];
   const seen = new Set<string>();
   const usable: GeminiBatchItem[] = [];
@@ -328,15 +387,15 @@ export function buildGeminiBatches(items: readonly GeminiBatchItem[], o: GeminiB
   let cur: GeminiBatchItem[] = [];
   for (const i of usable) {
     const next = [...cur, i];
-    if (cur.length && (next.length > maxItems || copyText(next, o.kinds, 9, 9, o.stamp).length > maxChars)) {
+    if (cur.length && (next.length > maxItems || copyText(next, o.kinds, 99, 99, o.stamp, o.gem).length > maxChars)) {
       groups.push(cur);
       cur = [i];
     } else cur = next;
   }
   if (cur.length) groups.push(cur);
   const copies = groups.map((g, n): GeminiBatchCopy => {
-    const text = copyText(g, o.kinds, n + 1, groups.length, o.stamp);
-    return { index: n + 1, total: groups.length, text, ids: g.map((i) => batchKey(i.kind, i.id)), chars: text.length, ...(o.stamp ? { copyId: `${o.stamp}-${n + 1}` } : {}) };
+    const text = copyText(g, o.kinds, n + 1, groups.length, o.stamp, o.gem);
+    return { index: n + 1, total: groups.length, text, ids: g.map((i) => batchKey(i.kind, i.id)), chars: text.length, ...(o.stamp ? { copyId: `${o.stamp}-${n + 1}` } : {}), ...(text.length > maxChars ? { over: true } : {}) };
   });
   if (copies.some((c) => o.leaks?.(c.text))) throw new Error("A copy holds something private; nothing was copied.");
   return { copies, held };
