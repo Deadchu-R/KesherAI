@@ -5317,3 +5317,15 @@ Stopped at: done (E5 waits for the PC).
   LiteRT); Hebrew, battery and heat unmeasured. Our own measure is P3 on the phone.
 - Tasks: docs/WORK_LIST.md "Research results 05.12 (Gemini) → tasks".
 - Stopped at: all four broken down; the 03.12/04.12 reports saved only on the PC wait for a sync.
+
+## 2026-12-07 — helper: cat 0 leftovers checked against the code (Claude, no web)
+- RemoteWakeNote chat-card variant (brief docs/design-prompts/09 "compact: status, Wake the screen, Open viewer"): the
+  card had no session token, so a wake from any device was impossible. Taken: the server marks the session's last
+  picture (black / no monitor, 15 s fresh) in `GET /api/remote-desktop`; only the tab that holds the session token
+  (sessionStorage, set by the remote page) shows Wake. Left: a wake from a device without a session (would need a new
+  owner-only route; the PC's own window can already wake itself).
+- Page timers: of ~110 `setInterval` in the web app, 8 polled the server every 3-15 s with no hidden check; moved to
+  `startPolling`. Language and weight: browser-side only, no runtime change; the gain is fewer server reads while
+  the window is in the tray (each read wakes the core's loop); measure with the `[perf]` route lines in main.log.
+- Stale list row: the server's own utilityProcess was built; ticked.
+- Stopped at: the next open cat 0/0a items need the PC, the phone, macOS or a release (compress senders after a hub deploy).
