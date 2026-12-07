@@ -1,0 +1,456 @@
+{
+ "group": "ייבוא מ-Claude והרחבות · Import from Claude and extensions",
+ "now": "2026-12-07T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/onboarding",
+   "method": "GET",
+   "json": {
+    "done": true,
+    "show": false
+   }
+  },
+  {
+   "url": "**/api/github",
+   "json": {
+    "configured": false,
+    "connected": false,
+    "login": null
+   }
+  },
+  {
+   "url": "**/api/mcp/found",
+   "json": {
+    "found": []
+   }
+  },
+  {
+   "url": "**/api/extensions",
+   "method": "GET",
+   "json": {
+    "extensions": [
+     {
+      "id": "ext-files",
+      "name": "files",
+      "displayName": "Files",
+      "version": "1.2.0",
+      "description": "Read and search files in folders you pick.",
+      "author": "Anthropic",
+      "type": "node",
+      "runtimes": {
+       "node": ">=18"
+      },
+      "tools": [
+       {
+        "name": "files_search",
+        "description": "Search"
+       }
+      ],
+      "fields": [],
+      "ready": true,
+      "installedAt": "2026-12-05T09:00:00Z",
+      "runs": {
+       "command": "node",
+       "args": [
+        "${__dirname}/server/index.js"
+       ]
+      },
+      "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+      "approved": true,
+      "sandbox": {
+       "state": "on",
+       "tool": "bwrap",
+       "network": false
+      },
+      "signature": {
+       "status": "signed",
+       "publisher": "Anthropic, PBC",
+       "issuer": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+       "validFrom": "2026-01-10T00:00:00Z",
+       "validTo": "2027-01-10T00:00:00Z",
+       "fingerprint": "a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1"
+      }
+     },
+     {
+      "id": "ext-notes",
+      "name": "notes",
+      "displayName": "Notes",
+      "version": "1.2.0",
+      "description": "Search and edit your notes from the chat.",
+      "author": "Acme",
+      "type": "node",
+      "runtimes": {
+       "node": ">=18"
+      },
+      "tools": [
+       {
+        "name": "notes_search",
+        "description": "Search"
+       }
+      ],
+      "fields": [],
+      "ready": true,
+      "installedAt": "2026-12-05T09:00:00Z",
+      "runs": {
+       "command": "node",
+       "args": [
+        "${__dirname}/server/index.js"
+       ]
+      },
+      "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+      "approved": true,
+      "sandbox": {
+       "state": "on",
+       "tool": "bwrap",
+       "network": true
+      },
+      "signature": {
+       "status": "self-signed",
+       "publisher": "Acme Notes Developer",
+       "issuer": "Acme Notes Developer",
+       "fingerprint": "b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2"
+      }
+     },
+     {
+      "id": "ext-warehouse",
+      "name": "warehouse",
+      "displayName": "Northwind Warehouse Inventory Connector",
+      "version": "1.2.0",
+      "description": "Look up stock levels, purchase orders and shipments in the Northwind warehouse system from any chat.",
+      "author": "Northwind Traders International Logistics Ltd.",
+      "type": "node",
+      "runtimes": {
+       "node": ">=18"
+      },
+      "tools": [
+       {
+        "name": "warehouse_search",
+        "description": "Search"
+       }
+      ],
+      "fields": [],
+      "ready": true,
+      "installedAt": "2026-12-05T09:00:00Z",
+      "runs": {
+       "command": "node",
+       "args": [
+        "${__dirname}/server/index.js"
+       ]
+      },
+      "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+      "approved": true,
+      "sandbox": {
+       "state": "on",
+       "tool": "bwrap",
+       "network": false
+      },
+      "signature": {
+       "status": "untrusted",
+       "publisher": "Northwind Traders International Logistics Ltd.",
+       "issuer": "Northwind Internal Root CA 2025",
+       "fingerprint": "c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3",
+       "reason": "unable to get local issuer certificate"
+      }
+     },
+     {
+      "id": "ext-weather",
+      "name": "weather",
+      "displayName": "Weather",
+      "version": "1.2.0",
+      "description": "Forecasts for any city.",
+      "author": "Unknown",
+      "type": "node",
+      "runtimes": {
+       "node": ">=18"
+      },
+      "tools": [
+       {
+        "name": "weather_search",
+        "description": "Search"
+       }
+      ],
+      "fields": [],
+      "ready": false,
+      "installedAt": "2026-12-05T09:00:00Z",
+      "runs": {
+       "command": "node",
+       "args": [
+        "${__dirname}/server/index.js"
+       ]
+      },
+      "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+      "approved": false,
+      "sandbox": {
+       "state": "off",
+       "network": false
+      },
+      "signature": {
+       "status": "invalid",
+       "reason": "message digest does not match the file"
+      }
+     },
+     {
+      "id": "ext-todo",
+      "name": "todo",
+      "displayName": "Todo",
+      "version": "1.2.0",
+      "description": "A simple to-do list.",
+      "author": "Someone",
+      "type": "node",
+      "runtimes": {
+       "node": ">=18"
+      },
+      "tools": [
+       {
+        "name": "todo_search",
+        "description": "Search"
+       }
+      ],
+      "fields": [],
+      "ready": false,
+      "installedAt": "2026-12-05T09:00:00Z",
+      "runs": {
+       "command": "node",
+       "args": [
+        "${__dirname}/server/index.js"
+       ]
+      },
+      "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+      "approved": false,
+      "sandbox": {
+       "state": "on",
+       "tool": "bwrap",
+       "network": false
+      },
+      "signature": {
+       "status": "unsigned"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/claude-plugins",
+   "method": "GET",
+   "json": {
+    "plugins": [],
+    "marketplaces": []
+   }
+  },
+  {
+   "url": "**/api/claude-plugins/auto-update",
+   "method": "GET",
+   "json": {
+    "on": false,
+    "hours": 24,
+    "last": null
+   }
+  },
+  {
+   "url": "**/api/claude-plugins/sandbox",
+   "method": "GET",
+   "json": {
+    "on": true,
+    "status": {
+     "active": true,
+     "tool": "bwrap"
+    }
+   }
+  },
+  {
+   "url": "**/api/conversations/c95",
+   "method": "GET",
+   "json": {
+    "id": "c95",
+    "projectId": null,
+    "title": "הרחבות חתומות",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "10m"
+    },
+    "updatedAt": {
+     "$ago": "1m"
+    },
+    "messageCount": 3,
+    "session": {
+     "id": "c95",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "user",
+      "text": "ההרחבות שלי חתומות ורצות בארגז חול?"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "tool_call",
+      "callId": "s1",
+      "name": "plugin_sandbox_status",
+      "input": {}
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "tool_result",
+      "callId": "s1",
+      "name": "plugin_sandbox_status",
+      "ok": true,
+      "output": "Sandbox on (bwrap). 5 extensions: Files signed; Notes self-signed; Northwind Warehouse unknown signer; Weather broken signature, not sandboxed (setting off); Todo unsigned.",
+      "surface": {
+       "kind": "plugin-sandbox",
+       "data": {
+        "at": {
+         "$agoMs": "2m"
+        }
+       }
+      }
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "רק Files חתומה ברשות מוכרת. ל-Weather יש חתימה שבורה: אל תאשרו אותה אם אינכם סומכים על המקור. הכול מופיע בכרטיס."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c95/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "ExtensionSignature",
+   "title": "חיבורים › חתימת המפרסם על כל הרחבה: חתום, חתימה עצמית, חתימה לא מוכרת, חתימה שבורה, לא חתום, עם הסיבה, מעל האישור",
+   "titleEn": "Connections › The publisher signature on each extension: Signed, Self-signed, Unknown signer, Broken signature, Unsigned, with the reason, above the approval",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "steps": [
+    {
+     "wait": ".mcp-row [data-signature=\"unsigned\"]"
+    },
+    {
+     "scroll": ".mcp-row [data-signature=\"signed\"]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ExtensionSignatureEn",
+   "title": "חיבורים › חתימת המפרסם על כל הרחבה, באנגלית",
+   "titleEn": "Connections › The publisher signature on each extension, in English",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "steps": [
+    {
+     "wait": ".mcp-row [data-signature=\"unsigned\"]"
+    },
+    {
+     "scroll": ".mcp-row [data-signature=\"signed\"]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ChatExtensionSignaturePanel",
+   "title": "ארגז חול לתוספים בתוך צ'אט: הלוח בצד מראה גם את חתימת המפרסם של כל הרחבה",
+   "titleEn": "Plugin sandbox in a chat: the side panel also shows each extension's publisher signature",
+   "route": "#/c/c95",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "steps": [
+    {
+     "wait": ".sandbox-card"
+    },
+    {
+     "click": ".sandbox-card"
+    },
+    {
+     "wait": ".sandbox-panel [data-signature=\"unsigned\"]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ChatExtensionSignaturePanelEn",
+   "title": "ארגז חול לתוספים בתוך צ'אט, חתימת המפרסם, באנגלית",
+   "titleEn": "Plugin sandbox in a chat, publisher signatures, in English",
+   "route": "#/c/c95",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "steps": [
+    {
+     "wait": ".sandbox-card"
+    },
+    {
+     "click": ".sandbox-card"
+    },
+    {
+     "wait": ".sandbox-panel [data-signature=\"unsigned\"]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
