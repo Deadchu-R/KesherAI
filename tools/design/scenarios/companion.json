@@ -166,6 +166,334 @@
           "waitMs": 400
         }
       ]
+    },
+    {
+      "id": "CompanionChatCard",
+      "title": "Kesher Companion בתוך צ'אט: כרטיס בהודעה אחרי companion_status (רץ · 0.6.551 · יש עדכון) עם \"פתיחה\"",
+      "titleEn": "Kesher Companion inside a chat: the card after companion_status (running · 0.6.551 · update available) with Open",
+      "route": "#/c/c71",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 700,
+        "phone": 844
+      },
+      "mocks": [
+        {
+          "url": "**/api/companion/status",
+          "json": {
+            "at": 1764583200000,
+            "companion": {
+              "version": "0.6.551",
+              "pid": 4120,
+              "startedAt": 1764576000000
+            },
+            "app": {
+              "running": true,
+              "apiAnswering": true,
+              "version": "0.6.551"
+            },
+            "disk": {
+              "drive": "C:",
+              "freeBytes": 229780750336,
+              "lowForUpdate": false
+            },
+            "watchdog": {
+              "used": 0,
+              "max": 3,
+              "stoppedByUser": false
+            },
+            "update": {
+              "phase": "idle",
+              "latest": "0.6.560",
+              "available": true
+            },
+            "autostart": true
+          }
+        },
+        {
+          "url": "**/api/conversations/c71",
+          "method": "GET",
+          "json": {
+            "id": "c71",
+            "projectId": null,
+            "title": "מה מצב ה-Companion",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "20m"
+            },
+            "updatedAt": {
+              "$ago": "2m"
+            },
+            "messageCount": 3,
+            "session": {
+              "id": "c71",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "user",
+                "text": "ה-Companion רץ? יש לו עדכון?"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_call",
+                "callId": "k1",
+                "name": "companion_status",
+                "input": {}
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_result",
+                "callId": "k1",
+                "name": "companion_status",
+                "ok": true,
+                "output": "Kesher Companion 0.6.551 is running. KesherAI: running and answering. Update 0.6.560 available.",
+                "surface": {
+                  "kind": "companion",
+                  "data": {
+                    "at": {
+                      "$agoMs": "3m"
+                    }
+                  }
+                }
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "ה-Companion רץ (0.6.551) ו-KesherAI עונה. יש עדכון 0.6.560: אפשר להתקין אותו מהכרטיס, בלי לכתוב לי."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c71/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".companion-card"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "CompanionChatPanel",
+      "title": "Kesher Companion בתוך צ'אט: הפאנל בצד (בטלפון מסך מלא) עם הכפתורים והצ'אט עם Claude Code — Claude מבקש להריץ פקודה ובוחרים את המספר שעל המחשב",
+      "titleEn": "Companion in a chat: side panel (full screen on the phone), Claude Code chat asks to run a command; pick the PC's number",
+      "route": "#/c/c71",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/companion/status",
+          "json": {
+            "at": 1764583200000,
+            "companion": {
+              "version": "0.6.551",
+              "pid": 4120,
+              "startedAt": 1764576000000
+            },
+            "app": {
+              "running": true,
+              "apiAnswering": true,
+              "version": "0.6.551"
+            },
+            "disk": {
+              "drive": "C:",
+              "freeBytes": 229780750336,
+              "lowForUpdate": false
+            },
+            "watchdog": {
+              "used": 0,
+              "max": 3,
+              "stoppedByUser": false
+            },
+            "update": {
+              "phase": "idle",
+              "latest": "0.6.560",
+              "available": true
+            },
+            "autostart": true
+          }
+        },
+        {
+          "url": "**/api/companion/command",
+          "method": "POST",
+          "json": {
+            "ok": true,
+            "say": {
+              "en": "OK",
+              "he": "בוצע"
+            },
+            "chat": {
+              "busy": true,
+              "folders": [
+                "D:\\Projects\\fox-platformer"
+              ],
+              "folder": "D:\\Projects\\fox-platformer",
+              "progress": [
+                {
+                  "kind": "tool",
+                  "text": "Read src/router.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": "הנתב בוחר ספק לפי המשימה. אריץ את הבדיקות כדי לוודא."
+                }
+              ],
+              "pending": {
+                "id": "p1",
+                "tool": "Bash",
+                "summary": "pnpm test src/router.test.ts",
+                "risk": "high",
+                "choices": [
+                  27,
+                  64,
+                  81
+                ]
+              }
+            }
+          }
+        },
+        {
+          "url": "**/api/conversations/c71",
+          "method": "GET",
+          "json": {
+            "id": "c71",
+            "projectId": null,
+            "title": "מה מצב ה-Companion",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "20m"
+            },
+            "updatedAt": {
+              "$ago": "2m"
+            },
+            "messageCount": 3,
+            "session": {
+              "id": "c71",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "user",
+                "text": "ה-Companion רץ? יש לו עדכון?"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_call",
+                "callId": "k1",
+                "name": "companion_status",
+                "input": {}
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_result",
+                "callId": "k1",
+                "name": "companion_status",
+                "ok": true,
+                "output": "Kesher Companion 0.6.551 is running. KesherAI: running and answering. Update 0.6.560 available.",
+                "surface": {
+                  "kind": "companion",
+                  "data": {
+                    "at": {
+                      "$agoMs": "3m"
+                    }
+                  }
+                }
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "ה-Companion רץ (0.6.551) ו-KesherAI עונה. יש עדכון 0.6.560: אפשר להתקין אותו מהכרטיס, בלי לכתוב לי."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c71/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".companion-card"
+        },
+        {
+          "click": ".companion-card"
+        },
+        {
+          "wait": ".companion-panel .companion-numbers button"
+        },
+        {
+          "top": ".companion-panel .companion-chat"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
     }
   ]
 }
