@@ -56,7 +56,7 @@ export function estimateTaskSteps(t: StepEstimateInput): number {
     const parts = Math.min(researchParts(t.acceptance), t.runBy === "gemini" ? GEMINI_MAX_PARTS : BIG_MAX_PARTS);
     n = parts * 2 + 1;
   } else {
-    n = 3 + Math.min(Math.max(t.maxFiles, 1), 15) + Math.ceil(t.goal.length / 400) + (t.check.trim() ? 2 : 0);
+    n = 3 + Math.min(Math.max(t.maxFiles, 1), 15) + Math.ceil(t.goal.length / 400) + ((t.check ?? "").trim() ? 2 : 0);
   }
   return Math.min(MAX_STEPS, Math.max(MIN_STEPS, Math.round(n)));
 }

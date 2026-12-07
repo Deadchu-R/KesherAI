@@ -40,7 +40,7 @@ export function defaultFamilyFor(t) {
     if (CONVERSION.test(`${t.title}\n${t.goal.slice(0, 400)}`))
         return "opus";
     const docsOnly = t.allowedPaths.length > 0 && t.allowedPaths.every((p) => DOCS_PATH.test(p));
-    if (docsOnly || (!t.check.trim() && t.maxFiles <= 2))
+    if (docsOnly || (!(t.check ?? "").trim() && t.maxFiles <= 2))
         return "flash";
     return "opus";
 }

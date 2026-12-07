@@ -39,7 +39,7 @@ export function estimateTaskSteps(t) {
         n = parts * 2 + 1;
     }
     else {
-        n = 3 + Math.min(Math.max(t.maxFiles, 1), 15) + Math.ceil(t.goal.length / 400) + (t.check.trim() ? 2 : 0);
+        n = 3 + Math.min(Math.max(t.maxFiles, 1), 15) + Math.ceil(t.goal.length / 400) + ((t.check ?? "").trim() ? 2 : 0);
     }
     return Math.min(MAX_STEPS, Math.max(MIN_STEPS, Math.round(n)));
 }

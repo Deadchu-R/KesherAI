@@ -428,7 +428,7 @@ export class GeminiBatches {
         const m = marks[k];
         if (!m) r.unmatched.push(k);
         else if (m.done) r.already.push(k);
-        else if (m.claimedAt && ((m.copy && m.copy !== a.copy) || (m.by ?? BATCH_DEFAULT_PROVIDER) !== (a.by ?? BATCH_DEFAULT_PROVIDER))) r.mismatched.push(k);
+        else if (m.claimedAt && ((m.copy && m.copy !== a.copy) || (m.by ?? BATCH_DEFAULT_PROVIDER) !== (a.by ?? BATCH_DEFAULT_PROVIDER))) (r.mismatched ??= []).push(k);
         else {
           marks[k] = { ...m, done: true };
           r.matched.push(k);

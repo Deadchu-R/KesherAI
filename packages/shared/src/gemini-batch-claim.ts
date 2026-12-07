@@ -115,7 +115,7 @@ export interface BatchDoneResult {
   /** Not in progress here. */
   unmatched: string[];
   /** Claimed by another copy or provider: this call may not finish them. */
-  mismatched: string[];
+  mismatched?: string[];
 }
 
 const list = (keys: readonly string[]) => keys.join(", ");
@@ -140,10 +140,11 @@ export function batchClaimAck(r: BatchClaimResult): string {
  * @param r - What the done call did.
  */
 export function batchDoneAck(r: BatchDoneResult): string {
-  const lines = [`KesherAI received: ${r.matched.length + r.already.length} matched, ${r.unmatched.length + r.mismatched.length} unmatched.`];
+  const mismatched = r.mismatched ?? [];
+  const lines = [`KesherAI received: ${r.matched.length + r.already.length} matched, ${r.unmatched.length + mismatched.length} unmatched.`];
   if (r.matched.length) lines.push(`Done now: ${list(r.matched)}.`);
   if (r.already.length) lines.push(`Already marked done before: ${list(r.already)}.`);
-  if (r.mismatched.length) lines.push(`Refused, claimed by another copy or provider (send the copy id and provider that claimed them; do not finish other chats' tasks): ${list(r.mismatched)}.`);
+  if (mismatched.length) lines.push(`Refused, claimed by another copy or provider (send the copy id and provider that claimed them; do not finish other chats' tasks): ${list(mismatched)}.`);
   if (r.unmatched.length) lines.push(`Not in progress here (check the ids, or they were never claimed): ${list(r.unmatched)}.`);
   return lines.join("\n");
 }

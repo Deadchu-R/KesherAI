@@ -38,3 +38,8 @@ test("a step in plain words, with the user folder hidden", async () => {
   assert.equal(describeStep(stepNote("grep", { pattern: "stepLine" }, 1), false), "Searching for stepLine");
   assert.equal(describeStep(stepNote("edit", { file_path: "/home/dana/app/a.ts" }, 1, true), false), "Editing ~/app/a.ts (failed)");
 });
+
+test("a summary task (no check field, as /api/task-inbox?fields=summary sends it) does not throw", () => {
+  const light = { runBy: "antigravity", maxFiles: 4, goal: "x".repeat(100) } as unknown as Parameters<typeof estimateTaskSteps>[0];
+  assert.equal(estimateTaskSteps(light), estimateTaskSteps({ ...base }));
+});
