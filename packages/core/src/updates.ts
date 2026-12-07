@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { runTempJanitor } from "./temp-janitor.js";
-import { dataLayout } from "./data-drive.js";
+import { dataLayout, systemTempDir } from "./data-drive.js";
 import { compareVersions, expectedSha512, installSpaceError as sharedSpaceError, MIN_INSTALL_FREE, MIN_INSTALL_FREE_AFTER_CLEANUP } from "@kesher/shared/update-helpers";
 import { feedName, keepForFeed, keepPrevious, parseFeed } from "./update-feed.js";
 
@@ -155,6 +155,16 @@ export function installerFor(names: string[], platform = process.platform, arch 
 /** The janitor run before an update's space check: items KesherAI left in the temp folder, quiet for 10 minutes, go. */
 const tempCleanup = () => runTempJanitor(() => undefined, { maxAgeMs: 10 * 60_000 });
 
+/**
+ * Whether an update error is the download server's own trouble (an HTTP 5xx answer), not a number that happens to
+ * start with 5 (a version such as 0.6.589, or a size).
+ *
+ * @param msg - The error text.
+ */
+export function isServerTrouble(msg: string): boolean {
+  return /\banswered 5\d\d\b/.test(msg);
+}
+
 // The version order, the space numbers and the feed checksum are the shared ones (kept under their old names here).
 export { compareVersions, expectedSha512, MIN_INSTALL_FREE, MIN_INSTALL_FREE_AFTER_CLEANUP };
 
@@ -196,20 +206,28 @@ export async function assertInstallSpace(folders: string[], free: (path: string)
 }
 
 /**
- * Where an update's installer is downloaded: one KesherAI folder inside the temp folder, emptied of older installers
- * first. Each update used to leave its installer (~130 MB) loose in the temp folder, one per release, never deleted
- * (drive C filled up, 2026-12). The one being run cannot be deleted while it runs; the next update deletes it.
+ * Where an update's installer is downloaded: one KesherAI folder inside the temp folder (or the data drive's installer
+ * folder), emptied of older installers first. Each update used to leave its installer (~130 MB) loose in the temp
+ * folder, one per release, never deleted (drive C filled up, 2026-12). The one being run cannot be deleted while it
+ * runs; the next update deletes it. The `kesher-installer` folders of the other places an installer may have been
+ * downloaded to before (the system temp folder before the data folder moved to another drive, or the data drive's own
+ * temp, 0.6.588 and older) are emptied too, so moving the data folder never leaves an installer behind.
  *
  * @param name - The installer's file name from the release (only its last part is used).
  * @param root - The temp folder (tests give their own).
+ * @param others - Other folders whose `kesher-installer` folder is emptied (never `root` itself).
  * @returns The path to download to.
  */
-export async function installerPath(name: string, root = tmpdir()): Promise<string> {
+export async function installerPath(name: string, root = tmpdir(), others: string[] = []): Promise<string> {
   const dir = join(root, "kesher-installer");
   const keep = basename(name);
   await mkdir(dir, { recursive: true });
   for (const f of await readdir(dir).catch(() => [] as string[])) {
     if (f !== keep) await rm(join(dir, f), { recursive: true, force: true }).catch(() => undefined);
+  }
+  for (const other of new Set(others.map((o) => resolve(o, "kesher-installer")))) {
+    if (other === resolve(dir)) continue;
+    for (const f of await readdir(other).catch(() => [] as string[])) await rm(join(other, f), { recursive: true, force: true }).catch(() => undefined);
   }
   return join(dir, keep);
 }
@@ -263,6 +281,11 @@ export class Updater {
    * text; the server sends it to the phone.
    */
   onInstallFailed?: (error: string) => void;
+  /**
+   * Told when an update could not even start its installer (download, fingerprint, space, or the window refusing the
+   * file), with the error text; "install when free" waits again instead of keeping new work stopped (library.ts).
+   */
+  onApplyFailed?: (error: string) => void;
 
   /** Marks the install as failed in the progress (with Retry) and tells {@link onInstallFailed}. */
   private installFailed(error: string): void {
@@ -538,8 +561,10 @@ export class Updater {
     line(`Updating to ${p.name} (${(p.size / 1048576).toFixed(0)} MB) from ${p.from ?? "GitHub"}`);
     void (async () => {
       try {
+        // Data folder on another drive: the installer goes to its installers folder (the window's guard allows that
+        // folder, host-guards.ts); older downloads in the system temp and in the data drive's temp are removed.
         const lay = dataLayout();
-        const file = await installerPath(p.name, lay && !lay.onSystemDrive ? lay.installers : undefined);
+        const file = lay && !lay.onSystemDrive ? await installerPath(p.name, lay.installers, [systemTempDir(), lay.tmp]) : await installerPath(p.name);
         let lastLogged = 0;
         await fastDownload(p.url, file, {
           size: p.size,
@@ -589,7 +614,10 @@ export class Updater {
       } catch (err) {
         const msg = (err as Error).message;
         line(`Failed: ${msg}`);
-        this.packagedProgress = { ...this.packagedProgress, running: false, error: /5\d\d/.test(msg) ? `${msg} GitHub's downloads are having trouble; try again in a few minutes.` : msg };
+        // Only a server error of the download itself ("the server answered 503") is GitHub's trouble; a version or a
+        // size in the text (0.6.5xx) is not.
+        this.packagedProgress = { ...this.packagedProgress, running: false, error: isServerTrouble(msg) ? `${msg} GitHub's downloads are having trouble; try again in a few minutes.` : msg };
+        this.onApplyFailed?.(msg);
       } finally {
         await saveLog();
       }

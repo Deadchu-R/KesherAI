@@ -1305,6 +1305,13 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       : {}),
   });
   app.addHook("onClose", async () => whenFree.stop());
+  // An install that could not start (the download, the fingerprint, the window refused the installer): new work starts
+  // again and the wait comes back in an hour, instead of the drain holding every task until a manual restart. The guard
+  // drops its "installing" note, so the next start does not take the old version for a failed install.
+  s.updater.onApplyFailed = (error) => {
+    whenFree.applyFailed(error);
+    void s.updateGuard?.installFailedNow().catch(() => undefined);
+  };
   // On by default (Roee 2026-11-22): every start waits for a free moment again, so updates keep coming by themselves.
   if (s.config.taskInbox?.enabled && s.config.taskInbox.installWhenFree !== false) whenFree.set(true);
   app.get("/api/updates/ready", async () => ({ ...(await freeState()), whenFree: whenFree.on, wait: whenFree.status(), guard: s.updateGuard?.view() ?? null }));

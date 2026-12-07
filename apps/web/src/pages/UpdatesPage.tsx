@@ -155,7 +155,12 @@ function Updates() {
             <span className={ready.gameMode ? "busy" : "free"}>{ready.gameMode ? (he ? "מצב משחק פעיל" : "Game mode on") : he ? "מצב משחק כבוי" : "Game mode off"}</span>
             {!!ready.engineBusy && <span className="busy">{he ? "עורך מנוע מקמפל" : "An engine editor is compiling"}</span>}
           </div>
-          {ready.wait?.gaveUpUntil ? (
+          {ready.wait?.gaveUpUntil && ready.wait.lastError ? (
+            <p className="small" style={{ color: "var(--warn)", overflowWrap: "anywhere" }} role="status" dir="auto">
+              {he ? `ההתקנה האוטומטית נכשלה, ניסיון נוסף ב-${clock(ready.wait.gaveUpUntil)}. הסיבה: ` : `The automatic install failed; it tries again at ${clock(ready.wait.gaveUpUntil)}. The reason: `}
+              <bdi>{ready.wait.lastError}</bdi>
+            </p>
+          ) : ready.wait?.gaveUpUntil ? (
             <p className="small" style={{ color: "var(--warn)" }} role="status">{he ? `לא נמצא רגע פנוי במשך 6 שעות: העדכון האוטומטי ינסה שוב מחר (${clock(ready.wait.gaveUpUntil)}). "עדכן עכשיו" מתקין מיד.` : `No free moment for 6 hours: the automatic update tries again tomorrow (${clock(ready.wait.gaveUpUntil)}). "Update now" installs at once.`}</p>
           ) : ready.wait?.waitingSince ? (
             <p className="small" role="status" dir="auto" style={{ overflowWrap: "anywhere" }}>
@@ -275,7 +280,7 @@ interface ReadyState {
   gameMode?: boolean;
   engineBusy?: number;
   whenFree: boolean;
-  wait?: { waitingSince?: number; gaveUpUntil?: number; blockedBy: string[] };
+  wait?: { waitingSince?: number; gaveUpUntil?: number; blockedBy: string[]; lastError?: string };
   guard?: { bad: string[]; lastRollback?: { from: string; to: string; at: number; reason: string; reinstalled: boolean }; lastNotInstalled?: { from: string; to: string; startedAt: number; at: number }; checking: "idle" | "running" | "passed" | "failed" } | null;
 }
 

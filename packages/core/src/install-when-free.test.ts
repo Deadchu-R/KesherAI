@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { busyReasons, InstallWhenFree, isFree, nextDay, waitStep, type FreeState, type WaitMemory } from "./install-when-free.js";
+import { busyReasons, InstallWhenFree, isFree, nextDay, RETRY_AFTER_FAIL_MS, waitStep, type FreeState, type WaitMemory } from "./install-when-free.js";
+import { UpdateDrain } from "./update-drain.js";
 
 const idle: FreeState = { chats: 0, selfWork: false, downloads: 0, updating: false };
 
@@ -108,5 +109,44 @@ test("a waiter that gave up ends the drain and reports it; a free moment with no
   now = nextDay(2000) + 1;
   await w.tick();
   assert.equal(freeRuns, 1);
+  w.stop();
+});
+
+test("an install that fails after it started: the drain ends, the wait comes back after an hour, with the reason", async () => {
+  let t = 1_000_000;
+  let applied = 0;
+  const drain = new UpdateDrain(() => t);
+  const w = new InstallWhenFree({ state: async () => idle, available: async () => true, apply: async () => void applied++, everyMs: 3_600_000, drain, now: () => t });
+  w.set(true);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(applied, 1);
+  assert.equal(w.on, false);
+  assert.equal(drain.pending, true);
+  // The updater tells it later (the download or the window's guard refused the installer).
+  w.applyFailed("העדכון לא הותקן: x / The update was not installed: x");
+  assert.equal(drain.pending, false);
+  assert.equal(w.on, true);
+  assert.equal(w.status().gaveUpUntil, t + RETRY_AFTER_FAIL_MS);
+  assert.match(w.status().lastError ?? "", /was not installed/);
+  await new Promise((r) => setTimeout(r, 10)); // the look that set(true) starts
+  assert.equal(await w.tick(), false);
+  assert.equal(applied, 1);
+  t += RETRY_AFTER_FAIL_MS + 1;
+  assert.equal(await w.tick(), true);
+  assert.equal(applied, 2);
+  assert.equal(w.status().lastError, undefined);
+  w.stop();
+});
+
+test("an install that throws at once resumes the wait too; a failure of an install it did not start changes nothing", async () => {
+  const drain = new UpdateDrain();
+  const w = new InstallWhenFree({ state: async () => idle, available: async () => true, apply: async () => { throw new Error("Not enough free space"); }, everyMs: 3_600_000, drain });
+  w.applyFailed("from the Update now button");
+  assert.equal(w.on, false);
+  w.set(true);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(w.on, true);
+  assert.equal(drain.pending, false);
+  assert.match(w.status().lastError ?? "", /free space/);
   w.stop();
 });

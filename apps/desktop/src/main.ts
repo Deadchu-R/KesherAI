@@ -18,7 +18,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { totalmem, tmpdir } from "node:os";
-import { RequestLogGate, isUpdaterInstaller } from "./host-guards.js";
+import { RequestLogGate, checkInstallerFile, installerRejectText } from "./host-guards.js";
 import type { KesherServer } from "@kesher/core";
 import { SHORTCUTS, agentOverlayView, branding, shortcutKey, toAccelerator, type AgentOverlayFrame, type ShortcutMap } from "@kesher/shared";
 import { BrowserPane } from "./browser-pane.js";
@@ -519,7 +519,12 @@ function separateHooks(root: string, camera: ReturnType<typeof virtualCamera>): 
     install: async (req) => {
       // The server process's own update check found it: the same choice as in-process (keep it, or install now).
       // Only an installer the updater downloaded: the server process is separate and may not name any file to run.
-      if (!isUpdaterInstaller(req.file, tmpdir())) throw new Error("That file is not an update installer.");
+      // The temp folder is this process's own (the window never moves its temp to the data drive; the server does).
+      const checked = await checkInstallerFile(req.file, tmpdir());
+      if (!checked.ok) {
+        mainLog?.(`update install refused: ${checked.reason}`);
+        throw new Error(installerRejectText(checked.reason, req.file));
+      }
       if (req.latestSeen) upd.latestSeen = req.latestSeen;
       if (req.notes.length) upd.notes = req.notes.map(String).slice(0, 50);
       if (req.auto) {
@@ -1501,7 +1506,10 @@ app.on("before-quit", (event) => {
     updatingTo = readyInstaller.version;
     readyInstaller = undefined;
     void noteCompanion();
-    spawn(file, process.platform === "win32" ? ["/S"] : [], { detached: true, stdio: "ignore" }).unref();
+    // A file removed meanwhile (the next download empties the folder) must not crash the closing app.
+    const child = spawn(file, process.platform === "win32" ? ["/S"] : [], { detached: true, stdio: "ignore" });
+    child.on("error", (err) => mainLog?.(`update on quit could not start: ${err.message}`));
+    child.unref();
   }
   if (!core) return;
   event.preventDefault();

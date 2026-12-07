@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { assertInstallSpace, installerPath, installSpaceError, MIN_INSTALL_FREE } from "./updates.js";
+import { assertInstallSpace, installerPath, installSpaceError, isServerTrouble, MIN_INSTALL_FREE } from "./updates.js";
 
 test("installerPath: one KesherAI folder, older installers deleted, the name cannot leave it", async () => {
   const root = await mkdtemp(join(tmpdir(), "kesher-inst-test-"));
@@ -51,4 +51,33 @@ test("assertInstallSpace: with the janitor run first, 3 GB are enough; the janit
   free = 4 * GB;
   await assert.rejects(assertInstallSpace(["C:\\Temp"], async () => free), /at least 5 GB/);
   await assertInstallSpace(["C:\\Temp"], async () => free, async () => Promise.reject(new Error("locked")));
+});
+
+test("installerPath on the data drive: older installers in the system temp and the data drive's temp are removed too", async () => {
+  const base = await mkdtemp(join(tmpdir(), "kesher-inst-test-"));
+  try {
+    const sys = join(base, "sys-temp");
+    const data = join(base, "E", "KesherAI-data");
+    for (const d of [join(sys, "kesher-installer"), join(data, "tmp", "kesher-installer")]) {
+      await mkdir(d, { recursive: true });
+      await writeFile(join(d, "KesherAI-Setup-0.6.588.exe"), "old");
+    }
+    await writeFile(join(sys, "someone-elses.exe"), "not ours");
+    const file = await installerPath("KesherAI-Setup-0.6.590.exe", join(data, "installers"), [sys, join(data, "tmp"), join(data, "installers")]);
+    assert.equal(file, join(data, "installers", "kesher-installer", "KesherAI-Setup-0.6.590.exe"));
+    assert.deepEqual(await readdir(join(sys, "kesher-installer")), []);
+    assert.deepEqual(await readdir(join(data, "tmp", "kesher-installer")), []);
+    assert.deepEqual(await readdir(sys), ["kesher-installer", "someone-elses.exe"]);
+    // A folder that was never made is no error.
+    await installerPath("x.exe", join(data, "installers"), [join(base, "missing")]);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("isServerTrouble: only a 5xx answer of the server, not a version or a size starting with 5", () => {
+  assert.equal(isServerTrouble("Part 2 failed: the server answered 503."), true);
+  assert.equal(isServerTrouble("העדכון לא הותקן: KesherAI-Setup-0.6.589.exe / not in the folder"), false);
+  assert.equal(isServerTrouble("The download is 512 bytes, not 130000000."), false);
+  assert.equal(isServerTrouble("the server answered 404"), false);
 });

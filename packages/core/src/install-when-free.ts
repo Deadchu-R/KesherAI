@@ -53,6 +53,8 @@ export interface FreeState {
 
 /** A ready update that found no free moment this long gives up until the next day (the drain ends, work goes on). */
 export const GIVE_UP_MS = 6 * 3_600_000;
+/** After an install this waiter started failed, the next try waits this long (the work goes on meanwhile). */
+export const RETRY_AFTER_FAIL_MS = 3_600_000;
 
 /**
  * What holds the install back, as short keys for the Updates card (chat, self-work, download, update, study, agent,
@@ -190,6 +192,8 @@ export interface WhenFreeStatus {
   gaveUpUntil?: number;
   /** What held it back at the last look (busyReasons keys). */
   blockedBy: string[];
+  /** Why the last install it started failed (it tries again after {@link RETRY_AFTER_FAIL_MS}). */
+  lastError?: string;
 }
 
 /** Waits for a free moment and installs the ready update then. */
@@ -201,6 +205,10 @@ export class InstallWhenFree {
   private readonly wait: WaitMemory = {};
   private blockedBy: string[] = [];
   private lastFree = 0;
+  /** True from the moment this waiter started an install until it fails (a restart ends it otherwise). */
+  private applying = false;
+  /** Why the last install this waiter started failed (shown on the Updates card). */
+  private lastError: string | undefined;
   /**
    * @param deps - Reads what is busy, whether a version is ready, and installs it.
    */
@@ -232,11 +240,31 @@ export class InstallWhenFree {
       ...(this.wait.waitingSince !== undefined ? { waitingSince: this.wait.waitingSince } : {}),
       ...(this.wait.gaveUpUntil !== undefined && this.now() < this.wait.gaveUpUntil ? { gaveUpUntil: this.wait.gaveUpUntil } : {}),
       blockedBy: [...this.blockedBy],
+      ...(this.lastError !== undefined ? { lastError: this.lastError } : {}),
     };
   }
 
   private now(): number {
     return this.deps.now?.() ?? Date.now();
+  }
+
+  /**
+   * The install this waiter started failed before the app restarted (the download, the fingerprint, or the window
+   * refused the installer; updates.ts `onApplyFailed`). Without this the drain stayed on and the waiter stopped, so no
+   * new task started until KesherAI was restarted by hand. Now the drain ends, and the wait starts again after
+   * {@link RETRY_AFTER_FAIL_MS}, so a failure that repeats does not download the installer every 30 seconds.
+   * Does nothing for an install this waiter did not start (the "Update now" button).
+   *
+   * @param error - The error text.
+   */
+  applyFailed(error: string): void {
+    if (!this.applying) return;
+    this.applying = false;
+    this.lastError = error.slice(0, 500);
+    this.wait.waitingSince = undefined;
+    this.wait.gaveUpUntil = this.now() + RETRY_AFTER_FAIL_MS;
+    this.deps.drain?.end();
+    this.set(true);
   }
 
   /** Stops waiting (and lets new runs start again). */
@@ -282,7 +310,15 @@ export class InstallWhenFree {
       // The drain stays on until the restart: no run may slip in between this look and the install.
       this.halt();
       await this.deps.beforeApply?.().catch(() => undefined);
-      await this.deps.apply();
+      this.applying = true;
+      this.lastError = undefined;
+      try {
+        await this.deps.apply();
+      } catch (err) {
+        // Could not start the install (no room, nothing to install): work goes on and the wait comes back later.
+        this.applyFailed((err as Error)?.message ?? String(err));
+        return false;
+      }
       return true;
     } catch {
       if (!this.timer) this.deps.drain?.end();

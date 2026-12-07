@@ -15,7 +15,7 @@ import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 interface UpdatesState {
   version: { version: string; commit?: string };
   whenFree: boolean;
-  wait?: { waitingSince?: number; gaveUpUntil?: number; blockedBy: string[] };
+  wait?: { waitingSince?: number; gaveUpUntil?: number; blockedBy: string[]; lastError?: string };
   guard?: { bad: string[]; lastRollback?: RollbackInfo; checking: "idle" | "running" | "passed" | "failed" } | null;
 }
 
@@ -34,6 +34,8 @@ function clock(ms: number): string {
 
 /** The wait for a free moment in one line, or "" when nothing waits. */
 function waitLine(s: UpdatesState): string {
+  // A failed install also waits (an hour), but the line must say it failed, not that no free moment came.
+  if (s.wait?.gaveUpUntil && s.wait.lastError) return L(`ההתקנה האחרונה נכשלה: ניסיון נוסף ב-${clock(s.wait.gaveUpUntil)}`, `The last install failed: tries again ${clock(s.wait.gaveUpUntil)}`);
   if (s.wait?.gaveUpUntil) return L(`לא נמצא רגע פנוי: ניסיון נוסף ב-${clock(s.wait.gaveUpUntil)}`, `No free moment found: tries again ${clock(s.wait.gaveUpUntil)}`);
   if (s.wait?.waitingSince) return `⏳ ${L(`ממתין לרגע פנוי (מאז ${clock(s.wait.waitingSince)})`, `Waiting for a free moment (since ${clock(s.wait.waitingSince)})`)}`;
   if (s.whenFree) return `⏳ ${L("יותקן כשהמחשב יתפנה", "Installs when the computer is free")}`;
