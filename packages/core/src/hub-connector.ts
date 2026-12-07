@@ -73,7 +73,7 @@ export interface ConnectorDeps {
     build(sel: { scope?: "all" | "waiting" | "category"; category?: string; kinds?: readonly ("design" | "research" | "deep" | "code")[]; ids?: readonly string[] }): Promise<GeminiBatchBuilt>;
     /** Gemini's handshake (gemini-batch-claim.ts): claim copied items, then say they were delivered. */
     claim?(a: BatchClaimArgs): Promise<BatchClaimResult>;
-    finish?(a: Pick<BatchClaimArgs, "ids">): Promise<BatchDoneResult>;
+    finish?(a: Pick<BatchClaimArgs, "ids" | "copy" | "by">): Promise<BatchDoneResult>;
   };
   /** The approval cards waiting on this PC and how to answer one (hub-client.ts `approvals`). */
   approvals?: {
@@ -267,11 +267,11 @@ export class ConnectorDesk {
       }
       case "batch-claim": {
         if (!this.deps.geminiBatch?.claim) return { ok: false, text: "This PC has no Gemini batch (an older KesherAI)." };
-        return { ok: true, text: batchClaimAck(await this.deps.geminiBatch.claim({ ids: q.ids ?? [], ...(q.copy ? { copy: q.copy } : {}), ...(q.plan ? { plan: q.plan } : {}) })) };
+        return { ok: true, text: batchClaimAck(await this.deps.geminiBatch.claim({ ids: q.ids ?? [], ...(q.copy ? { copy: q.copy } : {}), ...(q.by ? { by: q.by } : {}), ...(q.plan ? { plan: q.plan } : {}) })) };
       }
       case "batch-done": {
         if (!this.deps.geminiBatch?.finish) return { ok: false, text: "This PC has no Gemini batch (an older KesherAI)." };
-        return { ok: true, text: batchDoneAck(await this.deps.geminiBatch.finish({ ids: q.ids ?? [] })) };
+        return { ok: true, text: batchDoneAck(await this.deps.geminiBatch.finish({ ids: q.ids ?? [], ...(q.copy ? { copy: q.copy } : {}), ...(q.by ? { by: q.by } : {}) })) };
       }
       case "approvals": {
         if (!this.deps.approvals) return { ok: false, text: "This PC has no approvals to show." };

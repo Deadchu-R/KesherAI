@@ -299,7 +299,7 @@ test("connector desk: Gemini's batch-claim and batch-done answer with the acknow
       list: async () => ({ rows: [], categories: [], kinds: {}, limits: { maxInFlight: 10, perCopy: 4 }, used: 0 }),
       build: async () => ({ copies: [], held: [], matched: 0, kinds: {} }),
       claim: async (a) => (asked.push(a), { accepted: ["design:t1"], taken: ["design:t2"], unknown: [] }),
-      finish: async () => ({ matched: ["design:t1"], already: [], unmatched: [] }),
+      finish: async () => ({ matched: ["design:t1"], already: [], unmatched: [], mismatched: [] }),
     },
   });
   const c = await d.answer({ queryId: "q", op: "batch-claim", ids: ["design:t1", "design:t2"], copy: "a-1", plan: "p" }, false);

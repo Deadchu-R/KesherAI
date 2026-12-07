@@ -28,6 +28,12 @@ export const BATCH_CLAIM = {
 /** A copy's id as the prompt names it (`<stamp>-<index>`): lower-case letters and digits, then the copy's number. */
 export const BATCH_COPY_ID = /^[a-z0-9]{1,16}-\d{1,2}$/;
 
+/** A provider or executor id as a claim names it (`gemini`, `antigravity`, `opencode`, ...): lower-case letters, digits and dashes. */
+export const BATCH_PROVIDER = /^[a-z][a-z0-9-]{1,23}$/;
+
+/** The provider a claim without `by` belongs to (the Gemini chat that pasted the copy). */
+export const BATCH_DEFAULT_PROVIDER = "gemini";
+
 /** The claim fields of a saved mark (core gemini-batch.ts `GeminiBatchSaved.marks`). */
 export interface BatchClaimMark {
   /** When it was copied (ISO). */
@@ -37,6 +43,8 @@ export interface BatchClaimMark {
   /** When Gemini claimed it (ISO), and the copy it claimed it from. */
   claimedAt?: string;
   copy?: string;
+  /** The provider that claimed it (absent on older claims: Gemini). */
+  by?: string;
 }
 
 /** Where an item stands: copied and awaiting a claim, claimed, or copied so long ago without a claim that it is offered again. */
@@ -60,7 +68,9 @@ export interface BatchClaimArgs {
   ids: string[];
   /** The copy's id from its prompt (absent: an older copy; then a repeat claim counts as the same chat). */
   copy?: string;
-  /** Gemini's short plan (claim only). */
+  /** The provider or executor making the call ({@link BATCH_PROVIDER}); absent means {@link BATCH_DEFAULT_PROVIDER}. */
+  by?: string;
+  /** The short plan (claim only). */
   plan?: string;
 }
 
@@ -73,16 +83,17 @@ export interface BatchClaimArgs {
 export function parseBatchClaim(x: unknown): { ok: true; value: BatchClaimArgs } | { ok: false; error: string } {
   if (!x || typeof x !== "object" || Array.isArray(x)) return { ok: false, error: "Send an object with ids." };
   const a = x as Record<string, unknown>;
-  const extra = Object.keys(a).find((k) => k !== "ids" && k !== "copy" && k !== "plan");
+  const extra = Object.keys(a).find((k) => k !== "ids" && k !== "copy" && k !== "plan" && k !== "by");
   if (extra) return { ok: false, error: `Unknown field "${extra.slice(0, 40)}".` };
   const ids = a.ids;
   if (!Array.isArray(ids) || !ids.length || ids.length > BATCH_CLAIM.maxIds || ids.some((i) => typeof i !== "string" || !BATCH_KEY.test(i))) {
     return { ok: false, error: `ids must be 1 to ${BATCH_CLAIM.maxIds} task keys exactly as the copy lists them (<kind>:<id>, e.g. design:t12).` };
   }
   if (a.copy !== undefined && (typeof a.copy !== "string" || !BATCH_COPY_ID.test(a.copy))) return { ok: false, error: "copy must be the copy id the prompt gives (e.g. m4k2x1-1)." };
+  if (a.by !== undefined && (typeof a.by !== "string" || !BATCH_PROVIDER.test(a.by))) return { ok: false, error: "by must be a provider id in lower case (e.g. gemini)." };
   if (a.plan !== undefined && typeof a.plan !== "string") return { ok: false, error: "plan must be text." };
   const plan = typeof a.plan === "string" ? a.plan.replace(/\p{Cc}/gu, (c) => (c === "\n" ? c : " ")).trim().slice(0, BATCH_CLAIM.planChars) : "";
-  return { ok: true, value: { ids: [...new Set(ids as string[])], ...(a.copy ? { copy: a.copy as string } : {}), ...(plan ? { plan } : {}) } };
+  return { ok: true, value: { ids: [...new Set(ids as string[])], ...(a.copy ? { copy: a.copy as string } : {}), ...(a.by && a.by !== BATCH_DEFAULT_PROVIDER ? { by: a.by as string } : {}), ...(plan ? { plan } : {}) } };
 }
 
 /** What a claim did with each key. */
@@ -103,6 +114,8 @@ export interface BatchDoneResult {
   already: string[];
   /** Not in progress here. */
   unmatched: string[];
+  /** Claimed by another copy or provider: this call may not finish them. */
+  mismatched: string[];
 }
 
 const list = (keys: readonly string[]) => keys.join(", ");
@@ -127,9 +140,10 @@ export function batchClaimAck(r: BatchClaimResult): string {
  * @param r - What the done call did.
  */
 export function batchDoneAck(r: BatchDoneResult): string {
-  const lines = [`KesherAI received: ${r.matched.length + r.already.length} matched, ${r.unmatched.length} unmatched.`];
+  const lines = [`KesherAI received: ${r.matched.length + r.already.length} matched, ${r.unmatched.length + r.mismatched.length} unmatched.`];
   if (r.matched.length) lines.push(`Done now: ${list(r.matched)}.`);
   if (r.already.length) lines.push(`Already marked done before: ${list(r.already)}.`);
+  if (r.mismatched.length) lines.push(`Refused, claimed by another copy or provider (send the copy id and provider that claimed them; do not finish other chats' tasks): ${list(r.mismatched)}.`);
   if (r.unmatched.length) lines.push(`Not in progress here (check the ids, or they were never claimed): ${list(r.unmatched)}.`);
   return lines.join("\n");
 }

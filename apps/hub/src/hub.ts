@@ -1635,7 +1635,7 @@ export class Hub {
    * @param args - The checked arguments (ids, copy, plan).
    * @returns The PC's answer text, or an error in words.
    */
-  async geminiBatchAsk(op: "batch-claim" | "batch-done", args: { ids: string[]; copy?: string; plan?: string }): Promise<{ text: string; pc: string } | { error: string }> {
+  async geminiBatchAsk(op: "batch-claim" | "batch-done", args: { ids: string[]; copy?: string; by?: string; plan?: string }): Promise<{ text: string; pc: string } | { error: string }> {
     if (this.paused) return { error: "The hub is paused." };
     const row = this.geminiRow();
     if (!row || !this.store.device(row.deviceId)) return { error: "The Gemini connector is not set up (KesherAI › Settings › Kesher Cloud › Connect Gemini)." };

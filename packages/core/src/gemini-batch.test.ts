@@ -267,11 +267,25 @@ test("handshake: done moves claimed items out of progress; repeats say 'already'
   const { svc } = make([task("t1"), task("t2")]);
   await svc.setState(["design:t1"], "sent");
   await svc.claim({ ids: ["design:t1"], copy: "a-1" });
-  assert.deepEqual(await svc.finish({ ids: ["design:t1", "design:t9"] }), { matched: ["design:t1"], already: [], unmatched: ["design:t9"] });
-  assert.deepEqual(await svc.finish({ ids: ["design:t1"] }), { matched: [], already: ["design:t1"], unmatched: [] });
+  assert.deepEqual(await svc.finish({ ids: ["design:t1", "design:t9"], copy: "a-1" }), { matched: ["design:t1"], already: [], unmatched: ["design:t9"], mismatched: [] });
+  assert.deepEqual(await svc.finish({ ids: ["design:t1"], copy: "a-1" }), { matched: [], already: ["design:t1"], unmatched: [], mismatched: [] });
   const l = await svc.list();
   assert.deepEqual(l.rows.map((r) => [r.key, r.state]), [["design:t2", "waiting"]], "done is hidden until its answer arrives");
   assert.deepEqual(await svc.claim({ ids: ["design:t1"], copy: "a-1" }), { accepted: [], taken: [], unknown: ["design:t1"] }, "a done item cannot be claimed");
+});
+
+test("handshake: only the claiming copy and provider may finish an item; others are refused and the item stays in progress", async () => {
+  const { svc, store } = make([task("t1"), task("t2"), task("t3")]);
+  await svc.setState(["design:t1", "design:t2", "design:t3"], "sent");
+  await svc.claim({ ids: ["design:t1", "design:t2"], copy: "a-1" });
+  await svc.claim({ ids: ["design:t3"], copy: "b-1", by: "opencode" });
+  assert.equal(store.state.marks["design:t3"]!.by, "opencode");
+  assert.deepEqual(await svc.finish({ ids: ["design:t1"], copy: "b-2" }), { matched: [], already: [], unmatched: [], mismatched: ["design:t1"] }, "another copy");
+  assert.deepEqual((await svc.finish({ ids: ["design:t2"] })).mismatched, ["design:t2"], "no copy id given");
+  assert.deepEqual((await svc.finish({ ids: ["design:t3"], copy: "b-1" })).mismatched, ["design:t3"], "another provider (default gemini)");
+  assert.deepEqual((await svc.finish({ ids: ["design:t3"], copy: "b-1", by: "opencode" })).matched, ["design:t3"]);
+  assert.equal(store.state.marks["design:t1"]!.done, undefined);
+  assert.deepEqual((await svc.finish({ ids: ["design:t1", "design:t2"], copy: "a-1" })).matched, ["design:t1", "design:t2"]);
 });
 
 test("build: keys asked by name keep the asked order (the automatic list's priority)", async () => {

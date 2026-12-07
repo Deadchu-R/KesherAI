@@ -50,3 +50,11 @@ test("connector query: batch-claim and batch-done pass the checks; plan only on 
   assert.equal(d?.plan, undefined);
   assert.equal(parseConnectorQuery({ queryId: "q3", op: "batch-claim", ids: ["bad"] }), null);
 });
+
+test("by: a provider id is checked, kept only when not Gemini; done says what another claimer owns", () => {
+  const ok = parseBatchClaim({ ids: ["design:t1"], copy: "a-1", by: "opencode" });
+  assert.deepEqual(ok.ok && ok.value.by, "opencode");
+  assert.equal(parseBatchClaim({ ids: ["design:t1"], by: "gemini" }).ok && (parseBatchClaim({ ids: ["design:t1"], by: "gemini" }) as { value: { by?: string } }).value.by, undefined);
+  assert.equal(parseBatchClaim({ ids: ["design:t1"], by: "Bad Id" }).ok, false);
+  assert.match(batchDoneAck({ matched: [], already: [], unmatched: [], mismatched: ["design:t1"] }), /Refused, claimed by another copy or provider.*design:t1/);
+});

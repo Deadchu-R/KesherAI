@@ -152,6 +152,8 @@ export interface ConnectorQuery {
   /** `batch-claim` / `batch-done` (Gemini's handshake, with `ids`): the copy's id, and the claim's optional short plan. */
   copy?: string;
   plan?: string;
+  /** `batch-claim` / `batch-done`: the provider or executor making the call (absent: Gemini). */
+  by?: string;
   /** `action`: what to do; `assign` also names who (`to`), and `confirm` says yes to stopping a running task first. */
   action?: ConnectorAction;
   to?: AssignTo;
@@ -315,8 +317,8 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
     }
     case "batch-claim":
     case "batch-done": {
-      const r = parseBatchClaim({ ids: q.ids, ...(q.copy !== undefined ? { copy: q.copy } : {}), ...(base.op === "batch-claim" && q.plan !== undefined ? { plan: q.plan } : {}) });
-      return r.ok ? { ...base, ids: r.value.ids, ...(r.value.copy ? { copy: r.value.copy } : {}), ...(r.value.plan ? { plan: r.value.plan } : {}) } : null;
+      const r = parseBatchClaim({ ids: q.ids, ...(q.copy !== undefined ? { copy: q.copy } : {}), ...(q.by !== undefined ? { by: q.by } : {}), ...(base.op === "batch-claim" && q.plan !== undefined ? { plan: q.plan } : {}) });
+      return r.ok ? { ...base, ids: r.value.ids, ...(r.value.copy ? { copy: r.value.copy } : {}), ...(r.value.by ? { by: r.value.by } : {}), ...(r.value.plan ? { plan: r.value.plan } : {}) } : null;
     }
     case "action": {
       if (typeof q.taskId !== "string" || !ID.test(q.taskId) || !CONNECTOR_ACTIONS.includes(q.action as ConnectorAction)) return null;

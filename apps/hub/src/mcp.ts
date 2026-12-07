@@ -14,7 +14,7 @@ import { designBatchHowTo } from "../../../packages/shared/src/design-agents.js"
 import { CODE_INPUT_SCHEMA, parseCodeSubmission } from "../../../packages/shared/src/code-agents.js";
 import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../../packages/shared/src/design-submit.js";
 import { designTaskGoal } from "../../../packages/shared/src/design-tab.js";
-import { BATCH_CLAIM, BATCH_COPY_ID, parseBatchClaim } from "../../../packages/shared/src/gemini-batch-claim.js";
+import { BATCH_CLAIM, BATCH_COPY_ID, BATCH_PROVIDER, parseBatchClaim } from "../../../packages/shared/src/gemini-batch-claim.js";
 import { agentsText, approvalsText, quotasText, taskText, tasksText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
 import { scrubSecrets } from "./diag.js";
@@ -549,6 +549,7 @@ function BATCH_CLAIM_SCHEMA(plan: boolean) {
     properties: {
       copy: { type: "string", pattern: BATCH_COPY_ID.source, description: "The copy id the prompt gives (e.g. m4k2x1-1)." },
       ids: { type: "array", items: { type: "string", pattern: "^(design|research|deep|code):[\\w-]{1,64}$" }, minItems: 1, maxItems: BATCH_CLAIM.maxIds, description: "Task keys exactly as the copy lists them (<kind>:<id>)." },
+      by: { type: "string", pattern: BATCH_PROVIDER.source, description: "Optional: your provider id when it is not Gemini (the same in claim and done)." },
       ...(plan ? { plan: { type: "string", maxLength: BATCH_CLAIM.planChars, description: "Optional: one short line per task on how you will do it." } } : {}),
     },
     required: ["copy", "ids"],
@@ -650,7 +651,7 @@ export const RESEARCH_TOOLS = [
   {
     name: "kesher_batch_done",
     title: "Say the claimed tasks were delivered",
-    description: "After the claimed tasks of a KesherAI batch were delivered (each through its own submit tool), call this with the copy id and their keys. KesherAI answers how many matched, moves them from in progress to done, and says which keys it did not find. Calling again changes nothing.",
+    description: "After the claimed tasks of a KesherAI batch were delivered (each through its own submit tool), call this with the SAME copy id (and provider, if you gave one) you claimed them with, and their keys. KesherAI answers how many matched, moves them from in progress to done, refuses keys another copy or provider claimed, and says which keys it did not find. Calling again changes nothing.",
     inputSchema: BATCH_CLAIM_SCHEMA(false),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
