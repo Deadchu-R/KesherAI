@@ -176,3 +176,17 @@ test("a dense model, a path outside the models folder and an unreadable header a
     await broken.cleanup();
   }
 });
+
+test("spec-support reads the engine's help text and the file's MTP head (no model), and says unknown when there is no help", async () => {
+  const a = await rig(128, { help: async () => "--spec-type [none|draft-mtp]\n", mtp: async () => 1 });
+  const b = await rig(128, { help: async () => "", mtp: async () => 0 });
+  try {
+    assert.deepEqual((await a.app.inject({ method: "GET", url: `/api/models/spec-support?path=${encodeURIComponent(a.path)}` })).json(), { specType: true, mtp: true, mtpHead: true, known: true });
+    assert.deepEqual((await b.app.inject({ method: "GET", url: "/api/models/spec-support" })).json(), { specType: false, mtp: false, mtpHead: false, known: false });
+    assert.equal((await a.app.inject({ method: "GET", url: "/api/models/spec-support?path=/etc/passwd" })).statusCode, 400);
+    assert.equal(a.calls.length, 0);
+  } finally {
+    await a.cleanup();
+    await b.cleanup();
+  }
+});

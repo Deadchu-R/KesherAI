@@ -53,6 +53,8 @@ const FLAGS: Array<{ names: string[]; value: boolean }> = [
   { names: ["--yarn-orig-ctx"], value: true },
   { names: ["--reasoning-budget"], value: true },
   { names: ["--reasoning-format"], value: true },
+  { names: ["--spec-type"], value: true },
+  { names: ["--spec-draft-n-max"], value: true },
   { names: ["--draft-max"], value: true },
   { names: ["--draft-min"], value: true },
   { names: ["--no-mmap"], value: false },

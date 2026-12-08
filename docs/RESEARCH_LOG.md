@@ -5695,3 +5695,11 @@ Node 22), not on the PC.
 - One set of maths for the player (`ui/textanim.js`, opacity + translateY %) and the export (`video-textanim.ts`: alpha fades + overlay `y` expression); a test keeps the two the same. Every number in the graph is written by us.
 - Language and weight: plain JS in the page, plain TS in core; one overlay expression per frame, nothing to measure.
 - Stopped at: code and tests done; check the two new rows at 390 px and the slide in the player and an export on the PC. Next in line: per-letter / typewriter animation, or text keyframes.
+
+## 2026-12-08 - #58 M5: KV and MTP presets, and the tune_model chat tool (build note, moe-i)
+- Found while building: the engine already turns MTP on by itself (`LlamaEngine.mtpArgs`, `--spec-type draft-mtp --spec-draft-n-max 2`, b12000+, for files with a NextN head) and lookup decoding (`ngram-simple`) otherwise, and skips both when the arguments hold any `--spec*`. So the M5 draft preset is a per-model choice of the tokens-ahead number (2, 3 or 4), offered only when `--help` shows `draft-mtp` and the file has the head; "Auto" leaves the engine's choice. Nothing is guessed by build number.
+- KV: 8-bit advised from 16384 tokens (halves the context memory, almost no loss); 4-bit allowed with a warning (long context, code, Hebrew). A type the user chose is never replaced.
+- Chat: the `tune_model` tool reuses `POST /api/models/moe-tune`, so the button and the chat share one path (plan from the header, game gate, busy gate).
+- Language and weight: all TypeScript, arithmetic and one `--help` read cached per binary; no native code gains anything here.
+- Not run: no model, benchmark or engine (this build was code and unit tests only). Measure first on the PC: does the installed build's `--help` list `draft-mtp`, and is 3 or 4 tokens ahead faster than 2 on the 3090.
+- Stopped at: code and tests done; waiting for the check on the PC and phone.

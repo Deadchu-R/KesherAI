@@ -4452,6 +4452,9 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 @media (max-width: 600px) { .load-settings-grid { grid-template-columns: 1fr; } }
 /* Nothing leaves the dialog at 390 px: grid cells and fields may shrink, long words and arguments wrap. */
 .load-settings-grid > *, .load-settings .stack, .load-settings input { min-width: 0; max-width: 100%; }
+/* KV and draft choices (KvDraftChoices.tsx): the full row of the grid, long Hebrew/English lines wrap inside it. */
+.load-settings [data-testid="kv-draft"] { grid-column: 1 / -1; }
+.load-settings [data-testid="kv-draft"] span { overflow-wrap: anywhere; min-width: 0; }
 .load-settings p, .load-settings .small, .load-settings strong { overflow-wrap: anywhere; }
 /* RTX 3090 preset (board ModelLoadSettings3090): the "from preset" mark beside each filled field; a full-width button on a phone. */
 .moe-tune-line { flex-basis: 100%; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

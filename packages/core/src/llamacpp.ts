@@ -837,6 +837,30 @@ export class LlamaEngine {
   }
 
   /**
+   * The text of `llama-server --help` (cached per binary), for the presets that must only use flags this build has
+   * (speculative decoding, kv-draft-presets.ts). It starts the program with `--help` only: no model is loaded.
+   * Empty when the engine is not installed or the program fails.
+   */
+  async serverHelp(): Promise<string> {
+    const binary = this.opts.binaryPath;
+    if (!binary || !existsSync(binary)) return "";
+    if (this.helpCache?.binary === binary) return this.helpCache.text;
+    const text = await new Promise<string>((resolve) => {
+      const p = spawn(binary, ["--help"], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+      let out = "";
+      const add = (d: Buffer) => (out = (out + d.toString()).slice(0, 400_000));
+      p.stdout.on("data", add);
+      p.stderr.on("data", add);
+      const timer = setTimeout(() => p.kill(), 15_000);
+      p.once("error", () => (clearTimeout(timer), resolve("")));
+      p.once("close", () => (clearTimeout(timer), resolve(out)));
+    });
+    this.helpCache = { binary, text };
+    return text;
+  }
+  private helpCache: { binary: string; text: string } | undefined;
+
+  /**
    * Runs llama-bench (next to llama-server) with the given arguments and returns its standard output. Used by
    * `bench` and by the MoE sweep (moe-bench.ts). It starts a program only when called, and the callers (routes) call
    * it only on the user's click and behind the game gate.
