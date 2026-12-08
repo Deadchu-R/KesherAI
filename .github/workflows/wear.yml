@@ -1,0 +1,56 @@
+name: Wear OS test build
+
+# A test build of only the watch app (apps/android/wear), without a release: Actions -> "Wear OS test build" ->
+# Run workflow, then download the "KesherAI-wear" artifact (a zip with KesherAI-wear.apk) and follow docs/WEAR_INSTALL.md.
+# Signed with the same project key as the phone app (apps/android/signing/README.md), as the Data Layer needs.
+# The normal phone build (android.yml) also builds the watch app, in a step that may fail without stopping the phone APK.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wear:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      # The watch module is wired into the generated Capacitor project, like in android.yml (it uses its Gradle wrapper).
+      - name: Generate the Android project
+        working-directory: apps/android
+        run: |
+          npx cap add android
+          sed -i -E 's/minSdkVersion = [0-9]+/minSdkVersion = 26/' android/variables.gradle
+          node scripts/vendor.mjs
+          npx cap sync android
+      - name: Build the Wear OS app (unit tests, then the APK)
+        working-directory: apps/android/android
+        run: |
+          VERSION=$(node -p "require('../../../package.json').version")
+          printf "\ninclude ':wear'\nproject(':wear').projectDir = new File('../wear')\n" >> settings.gradle
+          ./gradlew :wear:testDebugUnitTest :wear:assembleDebug --no-daemon -PkesherVersionCode=${{ github.run_number }} -PkesherVersionName="$VERSION (wear test ${{ github.run_number }})"
+          cp ../wear/build/outputs/apk/debug/wear-debug.apk "$GITHUB_WORKSPACE/KesherAI-wear.apk"
+      - name: Check the APK is signed with the project's key
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs KesherAI-wear.apk | tee certs.txt
+          grep -qi "SHA-256 digest: d2415a1e4f3ebc53b70e065edf2393c2e2134331f1da229815a3a1f4aa3648d3" certs.txt \
+            || { echo "::error::The watch APK is not signed with apps/android/signing/debug.keystore."; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KesherAI-wear
+          path: KesherAI-wear.apk
+          retention-days: 7

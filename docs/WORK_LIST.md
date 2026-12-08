@@ -219,11 +219,11 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
      ask (askRisk: dangerous command, sensitive step, screen control) keeps Approve on the phone only — the watch gets
      Deny + "Open on phone", ntfy gets Deny only; a late tap shows "Already answered" on the watch. Board: scenario
      watch-approvals.json (not rendered yet). Needs a check on a real watch with the next phone build.
-   - 🟡 Native Wear OS app (research Tier B, [L]), branch `night/wear` (5.12, not on main): apps/android/wear (Compose
+   - 🟡 Native Wear OS app (research Tier B, [L]), (5.12, merged into main; built by android.yml, test build: wear.yml, install: docs/WEAR_INSTALL.md): apps/android/wear (Compose
      for Wear, Data Layer, 1.5 s hold-to-approve, wrist-lock + screen-lock rule, countdown); high-risk asks keep
      Approve on the phone (Deny + "Open on phone" -> kesherai://open?path=#/…); "Approvals waiting" Tile + watch-face
      complication with the pending count [S]; message contract apps/android/wear/CONTRACT.md + shared fixture tested by
-     both sides. Not compiled here (no Android SDK / Maven): CI builds it on the branch. Needs a real watch check.
+     both sides. Not compiled here (no Android SDK / Maven): CI builds it. Needs a real watch check.
    - ✅ Number match for high-risk asks (5.12): the PC card shows a 2-digit code, another device picks it among 3 before Approve works (wrong = Deny + log; single use, tied to the ask, ends with its 15-min ttl, never in a notification); on by default, Settings > Phone to turn off (this PC only). shared/number-match.ts, GET .../approvals/:id/match, chat/NumberMatch.tsx in both approval cards. Not yet checked on a real phone.
 Finish one category, release it as a set, then the next. PC agents take the small items of the category in progress.
 1. **Check what shipped today** (0.6.511): chat checks re-run (was 11/15), web search re-timed (was 37 s / error),

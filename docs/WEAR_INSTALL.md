@@ -1,0 +1,57 @@
+# KesherAI on a watch (Wear OS) - install and test / התקנה ובדיקה בשעון
+
+Status: test build, not released. Wear OS 3 or newer (API 30+), paired with an Android phone that has the KesherAI app.
+סטטוס: גרסת בדיקה. צריך Wear OS 3 ומעלה, מצומד לטלפון אנדרואיד שיש בו את KesherAI.
+
+If the watch is not Wear OS (Apple Watch, Garmin, Samsung Tizen, Fitbit, Xiaomi band): the app cannot be installed.
+Use the light path that needs no watch app: the phone's ask notifications show Approve / Deny buttons on the watch.
+אם השעון אינו Wear OS (אפל, גרמין, טיזן ישן, פיטביט, צמיד שיאומי) אי אפשר להתקין. עובדים עם התראות הטלפון: כפתורי אישור / דחייה על השעון, בלי אפליקציה.
+
+## 1. Get the APK / להשיג את ה-APK
+- Fast test build: GitHub > Actions > "Wear OS test build" > Run workflow > open the run > download the artifact `KesherAI-wear` (unzip: `KesherAI-wear.apk`).
+- Or, after any phone build: the release `android-latest` has `KesherAI-wear.apk` (only when the watch part built).
+- בנייה מהירה: Actions > "Wear OS test build" > Run workflow > להוריד את `KesherAI-wear` ולפתוח את ה-zip. או מהשחרור `android-latest`.
+- Both are signed with the same key as the phone app (needed: the watch and phone talk over the Data Layer only with the same app id and key).
+
+## 2. Enable ADB on the watch / להפעיל ADB בשעון
+1. Settings > System > About > Versions: tap "Build number" 7 times (developer options on).
+2. Settings > Developer options: turn on "ADB debugging" and "Debug over Wi-Fi". The watch shows its IP and port, e.g. `192.168.1.50:5555`.
+3. The watch and the PC must be on the same Wi-Fi.
+(עברית: הגדרות > מערכת > אודות > גרסאות, 7 לחיצות על "Build number"; אחר כך אפשרויות מפתח > "ניפוי באגים ב-ADB" ו"ניפוי באגים ב-Wi-Fi". אותו Wi-Fi כמו המחשב.)
+
+## 3. Connect and install / חיבור והתקנה
+```
+adb connect <watch-ip>:<port>
+adb -s <watch-ip>:<port> install -r KesherAI-wear.apk
+```
+On the first connect, accept the "Allow debugging" prompt on the watch (tick "Always"). Updates: run the same install again (`-r`).
+בחיבור הראשון לאשר את החלון "Allow debugging" בשעון. עדכון: אותה פקודת install.
+No `adb`? Install Android platform-tools (Google's page) on the PC; nothing else is needed.
+
+## 4. Pair with the phone app / צימוד עם אפליקציית הטלפון
+1. Install or update the KesherAI phone app (release `android-latest`), sign in / connect it to the computer (QR in Settings > Phone).
+2. The watch must be paired to that phone in the Wear OS app (normal watch pairing). Nothing to type on the watch: the phone sends approval cards over the Wear Data Layer.
+3. Open KesherAI on the watch once (it then shows "no approvals waiting").
+4. On the computer, trigger an ask (a chat that wants to run a command or edit a file). The card should reach the watch.
+
+## 5. What the watch app does today / מה האפליקציה עושה
+- Shows an approval card: title, question, risk, countdown.
+- Deny is first and the default; Approve is press-and-hold for 1.5 s.
+- High-risk asks (dangerous command, sensitive step, screen control): Approve stays on the phone (number match). The watch shows Deny and "Open on phone".
+- Refuses Approve when the watch is locked (off the wrist) or has no screen lock; an expired card refuses both.
+- A Tile "Approvals waiting" and a watch-face complication with the pending count ("!" when one needs the phone).
+- Nothing is polled; the watch sleeps until a card arrives.
+
+## 6. What to check / מה לבדוק
+1. The app installs, opens, shows the empty state; Hebrew and English text readable on the round screen (nothing cut off).
+2. A normal ask appears on the watch within a few seconds, with a vibration.
+3. Deny from the watch: the computer's card shows denied.
+4. Approve with a short tap does nothing; press-and-hold 1.5 s approves; the computer continues.
+5. A high-risk ask: no Approve on the watch, "Open on phone" opens the ask in the phone app.
+6. Take the watch off the wrist (or lock it): Approve is refused.
+7. Let a card expire: both buttons refuse; answering on the phone first makes the watch show it as answered.
+8. Add the Tile and the complication; the count rises and falls with the cards.
+9. Battery: after a few hours idle, nothing unusual in the battery screen.
+10. Reinstall over the old build keeps working (same key). Report anything off with a screenshot (`adb exec-out screencap -p > watch.png`).
+
+Files: `apps/android/wear/` (README, CONTRACT.md), workflows `.github/workflows/android.yml` and `wear.yml`.
