@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyBpOps, bpNodeKind, canConnectBp, COMMON_BP_ACTIONS, diffBpGraphs, isChildClass, isPureNode, mapCompileMessages, parseBpDoc, searchBpActions, serializeBpDoc, unrealPinsFit, type BpDoc } from "./unreal-bp.js";
+import { actionPins, applyBpOps, bpNodeKind, canConnectBp, COMMON_BP_ACTIONS, diffBpGraphs, isChildClass, isPureNode, mapCompileMessages, parseBpDoc, searchBpActions, serializeBpDoc, unrealPinsFit, type BpDoc } from "./unreal-bp.js";
 
 /** A Blueprint as the KesherAI Bridge plugin answers `graph`: BeginPlay → Branch → Print String, a getter, a function. */
 function fixture(): BpDoc {
@@ -240,4 +240,39 @@ test("serialization round-trips and diff finds what Unreal changed", () => {
   assert.equal(diff.moved, 1);
   assert.deepEqual(diff.added, ["Branch"]);
   assert.equal(diffBpGraphs(d, parseBpDoc(text)).same, true);
+});
+
+test("offline palette: every common node is unique, well formed and found by its words", () => {
+  const titles = COMMON_BP_ACTIONS.map((a) => a.title);
+  assert.equal(new Set(titles).size, titles.length, "titles are unique");
+  const calls = COMMON_BP_ACTIONS.filter((a) => a.type === "call");
+  const fns = calls.map((a) => a.function);
+  assert.equal(new Set(fns).size, fns.length, "one node per function");
+  for (const a of calls) {
+    assert.match(a.function ?? "", /^[A-Za-z]+:[A-Za-z0-9_]+$/, a.title);
+    const pins = actionPins(a) ?? [];
+    const names = pins.map((p) => `${p.dir}:${p.name}`);
+    assert.equal(new Set(names).size, names.length, `${a.title}: pin names are unique per side`);
+    const exec = pins.filter((p) => p.type === "exec");
+    // A pure node has no exec pins; an impure one has the in and out pair.
+    assert.ok(exec.length === 0 || exec.length === 2, `${a.title}: exec pins come as a pair or not at all`);
+  }
+  for (const q of ["divide", "lerp", "random integer", "to string float", "add actor world offset", "clear array", "delta seconds"]) {
+    assert.ok(searchBpActions(COMMON_BP_ACTIONS, q).length > 0, q);
+  }
+  // From a float output pin the new math nodes are offered; from a vector output the vector ones.
+  const fromReal = searchBpActions(COMMON_BP_ACTIONS, "", { type: "real", dir: "out" }).map((a) => a.title);
+  assert.ok(fromReal.includes("Divide (float)") && fromReal.includes("Lerp (float)"));
+  const fromVec = searchBpActions(COMMON_BP_ACTIONS, "", { type: "struct:Vector", dir: "out" }).map((a) => a.title);
+  assert.ok(fromVec.includes("Add (vector)") && fromVec.includes("Vector Length"));
+});
+
+test("offline palette: the new nodes can be added to a graph with Unreal closed", () => {
+  const ops = [
+    { op: "add", type: "call", function: "KismetMathLibrary:Divide_DoubleDouble", ref: "$d" },
+    { op: "add", type: "call", function: "Actor:K2_AddActorWorldOffset", ref: "$o" },
+    { op: "add", type: "call", function: "KismetArrayLibrary:Array_Clear", ref: "$c" },
+  ];
+  const { results } = applyBpOps(fixture(), "EventGraph", ops);
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
 });
