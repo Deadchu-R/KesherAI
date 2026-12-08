@@ -1,6 +1,6 @@
 import { Suspense, lazy, useMemo, useState } from "react";
 import { closePanel, openSurface } from "./ArtifactPanel";
-import { distanceLabel, filterStays, lowestNight, parseStaysData, safeSiteUrl, type StayCardData, type StayFilters, type StaysData } from "./stays-surface";
+import { distanceLabel, filterStays, lowestNight, parseStaysData, safeSiteUrl, stayMap, type StayCardData, type StayFilters, type StaysData } from "./stays-surface";
 import { getLocale } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { L, Price, TravelPageButton, agoText, dayText, openLabel, openPage, readNoteText } from "./travel-ui";
@@ -92,6 +92,45 @@ function StayRow({ s, d, pick }: { s: StayCardData; d: StaysData; pick?: "near" 
 }
 
 /**
+ * The price-by-distance map: one dot per stay (distance from the named place across, price per night up; no street map,
+ * because the sites' lists carry no coordinates). Tap a dot to see the stay under it and open its page. Plain SVG that
+ * scales to the panel width, so it fits 390 px; the dots are buttons for keyboard and screen readers.
+ *
+ * @param props - `list`: the filtered stays; `d`: the data; `pickOf`: the marked pick of a stay.
+ */
+function StayMap({ list, d, pickOf }: { list: StayCardData[]; d: StaysData; pickOf: (s: StayCardData) => string | undefined }) {
+  const m = useMemo(() => stayMap(list), [list]);
+  const [sel, setSel] = useState<string>();
+  const W = 320, H = 200, L0 = 34, B0 = 22, T0 = 8, R0 = 10;
+  const px = (x: number) => L0 + x * (W - L0 - R0);
+  const py = (y: number) => H - B0 - y * (H - B0 - T0);
+  const chosen = list.find((s) => s.id === sel && m.points.some((p) => p.id === s.id));
+  return (
+    <div className="ts-map">
+      {m.points.length === 0 ? <p className="muted small">{L("אין לינה עם מחיר ומרחק להצגה במפה.", "No stay with both a price and a distance to put on the map.")}</p> : (
+        <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={L("מפת מחיר ומרחק", "Price and distance map")} className="ts-map-svg">
+          <line x1={L0} y1={H - B0} x2={W - R0} y2={H - B0} className="ts-map-axis" />
+          <line x1={L0} y1={T0} x2={L0} y2={H - B0} className="ts-map-axis" />
+          <text x={L0} y={H - 6} className="ts-map-tick">0</text>
+          <text x={W - R0} y={H - 6} textAnchor="end" className="ts-map-tick">{distanceLabel(m.maxM)}</text>
+          <text x={L0 - 4} y={H - B0} textAnchor="end" className="ts-map-tick">$0</text>
+          <text x={L0 - 4} y={T0 + 8} textAnchor="end" className="ts-map-tick">${m.maxUsd}</text>
+          {m.points.map((p) => {
+            const s = list.find((x) => x.id === p.id) as StayCardData;
+            return (
+              <circle key={p.id} cx={px(p.x)} cy={py(p.y)} r={sel === p.id ? 8 : 6} className={`ts-map-dot${pickOf(s) ? " pick" : ""}${sel === p.id ? " on" : ""}`} tabIndex={0} role="button"
+                aria-label={`${s.name}, $${s.perNight}, ${distanceLabel(s.distanceM as number)}`} onClick={() => setSel(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(p.id); } }} />
+            );
+          })}
+        </svg>
+      )}
+      <p className="small muted">{L("קרוב וזול: בפינה השמאלית התחתונה.", "Near and cheap: the bottom-left corner.")}{d.query.near ? <> {L("המרחק מ", "Distance from ")}<bdi>{d.query.near}</bdi>.</> : null}{m.skipped > 0 && <> {L(`${m.skipped} בלי מחיר או מרחק: ברשימה.`, `${m.skipped} without a price or distance: in the list.`)}</>}</p>
+      {chosen && <StayRow s={chosen} d={d} pick={pickOf(chosen) as "near" | "balanced" | "cheap" | undefined} />}
+    </div>
+  );
+}
+
+/**
  * The panel: filter chips, the stay cards in the ranked order (nearest, balance and cheapest marked), the sites' search
  * links and the notes (what was read, how long ago, the rate, "KesherAI never books").
  *
@@ -100,6 +139,7 @@ function StayRow({ s, d, pick }: { s: StayCardData; d: StaysData; pick?: "near" 
 export function StaysPanel({ item, full, onFull }: SurfacePanelProps) {
   const d = useData(item.data);
   const [f, setF] = useState<StayFilters>({ room: "all", freeCancel: false, nearOnly: false });
+  const [asMap, setAsMap] = useState(false);
   const list = useMemo(() => (d ? filterStays(d.stays, f) : []), [d, f]);
   if (!d) return <p className="muted small fl-body">{L("אין נתוני לינה להצגה.", "No stays data to show.")}</p>;
   const set = (p: Partial<StayFilters>) => setF((x) => ({ ...x, ...p }));
@@ -130,9 +170,11 @@ export function StaysPanel({ item, full, onFull }: SurfacePanelProps) {
             <button type="button" className={`fl-chip${f.room === "dorm" ? " on" : ""}`} aria-pressed={f.room === "dorm"} onClick={() => set({ room: f.room === "dorm" ? "all" : "dorm" })}>{L("מעונות", "Dorm")}</button>
             <button type="button" className={`fl-chip${f.freeCancel ? " on" : ""}`} aria-pressed={f.freeCancel} onClick={() => set({ freeCancel: !f.freeCancel })}>{L("ביטול חינם", "Free cancellation")}</button>
             <button type="button" className={`fl-chip${f.nearOnly ? " on" : ""}`} aria-pressed={f.nearOnly} onClick={() => set({ nearOnly: !f.nearOnly })}>{L("קרוב", "Near")} <bdi>≤ 1.5 km</bdi></button>
+            <button type="button" className={`fl-chip${asMap ? " on" : ""}`} aria-pressed={asMap} onClick={() => setAsMap((v) => !v)}>🗺 {L("מפה", "Map")}</button>
           </div>
         )}
-        {d.stays.length > 0 && (list.length ? list.map((s) => <StayRow key={s.id} s={s} d={d} pick={pickOf(s)} />) : <p className="muted small">{L("אין לינה שמתאימה לסינון הזה.", "No stays match this filter.")}</p>)}
+        {d.stays.length > 0 && asMap && <StayMap list={list} d={d} pickOf={pickOf} />}
+        {d.stays.length > 0 && !asMap && (list.length ? list.map((s) => <StayRow key={s.id} s={s} d={d} pick={pickOf(s)} />) : <p className="muted small">{L("אין לינה שמתאימה לסינון הזה.", "No stays match this filter.")}</p>)}
         <h3>{L("חיפוש באתרים", "Search on the sites")}</h3>
         <div className="fl-row">
           {d.links.map((l) => <button key={l.site} type="button" className="fl-grow" onClick={() => openPage(safeSiteUrl(l.url, l.site))}>{openLabel()} · <bdi>{SITE_NAME[l.site]}</bdi></button>)}

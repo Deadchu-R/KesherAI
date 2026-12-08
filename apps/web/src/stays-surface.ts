@@ -146,3 +146,49 @@ export function distanceLabel(m: number): string {
 export function lowestNight(stays: readonly StayCardData[]): number | undefined {
   return stays.reduce<number | undefined>((a, s) => (s.perNight !== undefined && (a === undefined || s.perNight < a) ? s.perNight : a), undefined);
 }
+
+/** One dot of the price-by-distance map: `x` and `y` are 0..1 inside the plot (x: distance, y: price, cheap at the bottom). */
+export interface StayMapPoint {
+  id: string;
+  x: number;
+  y: number;
+}
+
+/** What the map draws (stayMap). */
+export interface StayMapData {
+  points: StayMapPoint[];
+  /** The distance at the right edge, metres (a round number). */
+  maxM: number;
+  /** The price at the top edge, USD per night (a round number). */
+  maxUsd: number;
+  /** How many stays have no price or no distance, so they are not dots (they stay in the list). */
+  skipped: number;
+}
+
+/** @returns `v` rounded up to 1, 2, 2.5 or 5 times a power of ten (a tidy axis end). */
+function niceCeil(v: number): number {
+  if (!(v > 0)) return 1;
+  const p = 10 ** Math.floor(Math.log10(v));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+
+/**
+ * The "map" of the stays: no coordinates come from the sites' list, so it is not a street map but the one thing every card
+ * does carry, distance from the named place against price per night. Cheap and near is the bottom-left corner. A stay with no
+ * price or no distance is left out (counted in `skipped`), never guessed.
+ *
+ * @param stays - The stays to draw (the filtered list).
+ * @returns The dots and the axis ends.
+ */
+export function stayMap(stays: readonly StayCardData[]): StayMapData {
+  const usable = stays.filter((s) => s.perNight !== undefined && s.perNight >= 0 && s.distanceM !== undefined && s.distanceM >= 0);
+  const maxM = niceCeil(Math.max(0, ...usable.map((s) => s.distanceM as number)));
+  const maxUsd = niceCeil(Math.max(0, ...usable.map((s) => s.perNight as number)));
+  return {
+    points: usable.map((s) => ({ id: s.id, x: (s.distanceM as number) / maxM, y: (s.perNight as number) / maxUsd })),
+    maxM,
+    maxUsd,
+    skipped: stays.length - usable.length,
+  };
+}

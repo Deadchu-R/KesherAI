@@ -90,3 +90,15 @@ test("parseToursData, toursFromResult, filterTours, mapsUrl, durationParts", () 
   assert.deepEqual(durationParts(0.75), { n: 45, minutes: true });
   assert.deepEqual(durationParts(2.5), { n: 2.5, minutes: false });
 });
+
+test("stayMap: price against distance, tidy axis ends, stays with no price or distance left out and counted", async () => {
+  const { stayMap } = await import("./stays-surface");
+  const m = stayMap([stay("a", { perNight: 118, distanceM: 350 }), stay("b", { perNight: 29, distanceM: 3200 }), stay("c", { perNight: 52 }), stay("d", { distanceM: 10 })]);
+  assert.equal(m.maxM, 5000);
+  assert.equal(m.maxUsd, 200);
+  assert.deepEqual(m.points.map((p) => p.id), ["a", "b"]);
+  assert.ok(Math.abs(m.points[0]!.x - 0.07) < 1e-9 && Math.abs(m.points[1]!.y - 0.145) < 1e-9);
+  assert.equal(m.skipped, 2);
+  const none = stayMap([]);
+  assert.deepEqual([none.points.length, none.maxM, none.maxUsd, none.skipped], [0, 1, 1, 0]);
+});
