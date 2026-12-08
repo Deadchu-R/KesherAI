@@ -20,7 +20,7 @@
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
     transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `הסר ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
-    opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
+    opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
     nothing: "אין קליפ מתחת לראש הניגון", summary: (n, len) => `${n} קליפים · ${len}`, loading: "טוען את הווידאו…",
     cutLine: "לחתוך את זה מהווידאו", kPlay: "נגן / עצור", kJkl: "אחורה 5 שנ׳ / עצור / קדימה (פעמיים = מהר)", kFrame: "פריים", kSec: "שנייה", kSplit: "פיצול בראש הניגון", kTrim: "קיצוץ ההתחלה / הסוף עד ראש הניגון", kDel: "מחיקת הקליפ (הרווח נסגר)", kUndo: "ביטול / ביצוע שוב", kZoom: "זום בציר הזמן", kMove: "הזזת הקליפ שמאלה / ימינה",
@@ -313,8 +313,7 @@
     }
     lastT = t;
     // The colour of the clip under the playhead (it changes as the playhead crosses a cut).
-    const look = window.KColor.css(clips[locate(now).i]?.color);
-    if (video.style.filter !== look) video.style.filter = look;
+    drawColor();
     drawHead();
     requestAnimationFrame(tick);
   }
@@ -752,7 +751,7 @@
   $("duckDepth").addEventListener("change", () => { if (duckKeys.length) { duckKeys = window.KDuck.setKey(duckKeys, now, Number($("duckDepth").value)); syncDuckKeys(); render(); } });
   const editKey = () => `edit:${source?.path ?? ""}`;
   /** The edit is kept while she is in the sound editor, so coming back finds it as it was. */
-  const saveEdit = () => kesher.call("storage.set", { key: editKey(), value: { clips, media: media.slice(1).map(({ path, kind, duration, name }) => ({ path, kind, duration, name })), texts, at: Date.now() } }).catch(() => undefined);
+  const saveEdit = () => kesher.call("storage.set", { key: editKey(), value: { clips, media: media.slice(1).map(({ path, kind, duration, name }) => ({ path, kind, duration, name })), texts, luts, at: Date.now() } }).catch(() => undefined);
   /** "Edit in…" (editor-handoff.ts): the video's audio goes to the sound editor (installed first when it is missing). */
   async function editInMenu(anchor) {
     const am = await import("./add-media.js");
@@ -1072,13 +1071,23 @@
     $("colUnkey").hidden = !window.KColor.animated(c);
     $("colKey").disabled = !c || media[mOf(c)]?.kind === "image";
     // The player shows the colour of the clip under the playhead.
-    drawColor();
+    syncGrade(c);
   }
   /** The player's colour filter for the clip under the playhead, by its fixed colour and colour curves (colour.js `at`). */
   function drawColor() {
     const { i, start } = locate(now);
-    video.style.filter = window.KColor.css(window.KColor.at(clips[i] ?? {}, now - start));
+    const c = clips[i] ?? {};
+    const grade = window.KGrade.clean(c.grade);
+    // The wheels ride on an SVG filter (grade.js `table`): its three curves are only rewritten when the wheels change.
+    const key = JSON.stringify(grade ?? null);
+    if (key !== gradeKey) {
+      gradeKey = key;
+      for (const [id, ch] of [["kgR", 0], ["kgG", 1], ["kgB", 2]]) $(id).setAttribute("tableValues", window.KGrade.table(grade ?? {}, ch));
+    }
+    const look = `${window.KColor.css(window.KColor.at(c, now - start))}${grade ? " url(#kgrade)" : ""}`.trim();
+    if (video.style.filter !== look) video.style.filter = look;
   }
+  let gradeKey = "null";
   for (const [n, [id, k, label]] of Object.entries(COLOR_SLIDERS)) {
     $(id).oninput = () => { $(id + "V").textContent = label($(id).value); };
     $(id).onchange = () => {
@@ -1117,6 +1126,107 @@
     for (const f of Object.values(window.KColor.KEYS)) delete c[f];
     after();
     void saveEdit();
+  };
+  // ---------- colour wheels and LUTs (grade.js) ----------
+  let luts = []; // [{ name, cube }]: the project's LUTs (.cube texts); a clip's `lut` is a place in this list
+  /** Puts each wheel's puck where the chosen clip's grade has it, and the LUT picker on the clip's LUT. */
+  function syncGrade(c) {
+    const g = window.KGrade.clean(c?.grade) ?? {};
+    for (const d of document.querySelectorAll(".disc")) {
+      const w = g[d.dataset.w] ?? { x: 0, y: 0 };
+      d.firstElementChild.style.left = `${50 + w.x * 50}%`;
+      d.firstElementChild.style.top = `${50 - w.y * 50}%`;
+      d.style.opacity = c && media[mOf(c)]?.kind !== "image" ? "" : "0.4";
+    }
+    $("gradeReset").disabled = !g.lift && !g.gamma && !g.gain && c?.lut === undefined;
+    const pick = $("lutPick");
+    pick.replaceChildren(...[[T("lutNone", "No LUT"), ""], ...luts.map((l, i) => [l.name, String(i)])].map(([text, value]) => Object.assign(document.createElement("option"), { textContent: text, value })));
+    pick.value = c?.lut !== undefined && luts[c.lut] ? String(c.lut) : "";
+    pick.disabled = !c || media[mOf(c)]?.kind === "image";
+    $("lutDel").disabled = !pick.value;
+    $("lutAdd").disabled = !c || luts.length >= window.KGrade.MAX_LUTS;
+    drawColor();
+  }
+  for (const d of document.querySelectorAll(".disc")) {
+    const move = (e, c) => {
+      const box = d.getBoundingClientRect(), r = box.width / 2;
+      const x = (e.clientX - box.left - r) / r, y = -(e.clientY - box.top - r) / r;
+      const g = window.KGrade.set(c.grade, d.dataset.w, x, y);
+      if (g) c.grade = g; else delete c.grade;
+      syncGrade(c);
+    };
+    d.onpointerdown = (e) => {
+      const c = clips[chosen];
+      if (!c || media[mOf(c)]?.kind === "image") return;
+      e.preventDefault();
+      remember();
+      d.setPointerCapture?.(e.pointerId);
+      move(e, c);
+      d.onpointermove = (ev) => move(ev, c);
+      const up = () => { d.onpointermove = null; d.onpointerup = d.onpointercancel = null; after(); void saveEdit(); };
+      d.onpointerup = d.onpointercancel = up;
+    };
+    // A double tap puts one puck back in the middle; the arrow keys nudge it (for a keyboard).
+    d.ondblclick = () => {
+      const c = clips[chosen];
+      if (!c?.grade?.[d.dataset.w]) return;
+      remember();
+      const g = window.KGrade.set(c.grade, d.dataset.w, 0, 0);
+      if (g) c.grade = g; else delete c.grade;
+      after(); void saveEdit();
+    };
+    d.onkeydown = (e) => {
+      const c = clips[chosen], dx = { ArrowRight: 1, ArrowLeft: -1 }[e.key] ?? 0, dy = { ArrowUp: 1, ArrowDown: -1 }[e.key] ?? 0;
+      if (!c || (!dx && !dy)) return;
+      e.preventDefault();
+      remember();
+      const w = c.grade?.[d.dataset.w] ?? { x: 0, y: 0 };
+      const g = window.KGrade.set(c.grade, d.dataset.w, w.x + dx * 0.05, w.y + dy * 0.05);
+      if (g) c.grade = g; else delete c.grade;
+      after(); void saveEdit();
+    };
+  }
+  $("gradeReset").onclick = () => {
+    const c = clips[chosen];
+    if (!c || (!c.grade && c.lut === undefined)) return;
+    remember();
+    delete c.grade;
+    delete c.lut;
+    after(); void saveEdit();
+  };
+  $("lutPick").onchange = () => {
+    const c = clips[chosen];
+    if (!c) return;
+    remember();
+    if ($("lutPick").value === "") delete c.lut; else c.lut = Number($("lutPick").value);
+    after(); void saveEdit();
+  };
+  $("lutAdd").onclick = () => $("lutFile").click();
+  $("lutFile").onchange = async () => {
+    const f = $("lutFile").files?.[0];
+    $("lutFile").value = "";
+    const c = clips[chosen];
+    if (!f || !c) return;
+    if (luts.length >= window.KGrade.MAX_LUTS) return msg(T("lutFull", "A project can hold 4 LUTs"), true);
+    if (f.size > 8_000_000) return msg(T("lutBig", "The LUT is too big"), true);
+    try {
+      const cube = await f.text();
+      const info = window.KGrade.checkCube(cube);
+      const name = (info.title || f.name.replace(/\.cube$/i, "")).replace(/\s+/g, " ").slice(0, 40) || "LUT";
+      remember();
+      luts.push({ name, cube });
+      c.lut = luts.length - 1;
+      after(); void saveEdit();
+    } catch { msg(T("lutBad", "Not a usable 3D LUT (.cube)"), true); }
+  };
+  // Removing a LUT from the project: clips that used it lose it, the later ones move up one place.
+  $("lutDel").onclick = () => {
+    const i = Number($("lutPick").value);
+    if ($("lutPick").value === "" || !luts[i]) return;
+    remember();
+    luts.splice(i, 1);
+    for (const k of clips) { if (k.lut === i) delete k.lut; else if (k.lut > i) k.lut--; }
+    after(); void saveEdit();
   };
   // The chosen clip's volume (0–200 %), heard in the player and applied in the export.
   $("clipVol").oninput = () => { $("clipVolV").textContent = `${$("clipVol").value}%`; };
@@ -1350,7 +1460,7 @@
   /** Empties the editor, as it is before a video is opened. */
   function resetProject() {
     play(false);
-    source = null; media = []; clips = []; texts = []; chosen = -1; chosenText = null; nextId = 1; nextText = 1; loadedM = 0; soundPath = null; quietMarks = [];
+    source = null; media = []; clips = []; texts = []; luts = []; chosen = -1; chosenText = null; nextId = 1; nextText = 1; loadedM = 0; soundPath = null; quietMarks = [];
     undoStack.length = redoStack.length = 0;
     video.removeAttribute("src");
     video.load();
@@ -1422,7 +1532,8 @@
           return bytes ? { ...md, url: URL.createObjectURL(new Blob([bytes])) } : null;
         }));
         media = [media[0], ...back.map((b) => b ?? { kind: "gone" })];
-        clips = kept.clips.filter((c) => media[mOf(c)] && media[mOf(c)].kind !== "gone").map((c) => ({ ...c, color: window.KColor.clean(c.color), ...Object.fromEntries(Object.entries(window.KKeyframes.PROPS).filter(([n]) => c[n]).map(([n, r]) => [n, window.KKeyframes.clean(c[n], r.min, r.max)])) }));
+        clips = kept.clips.filter((c) => media[mOf(c)] && media[mOf(c)].kind !== "gone").map((c) => ({ ...c, color: window.KColor.clean(c.color), grade: window.KGrade.clean(c.grade), ...Object.fromEntries(Object.entries(window.KKeyframes.PROPS).filter(([n]) => c[n]).map(([n, r]) => [n, window.KKeyframes.clean(c[n], r.min, r.max)])) }));
+        luts = Array.isArray(kept.luts) ? kept.luts.filter((l) => typeof l?.cube === "string" && typeof l.name === "string").slice(0, window.KGrade.MAX_LUTS) : [];
         texts = Array.isArray(kept.texts) ? kept.texts.filter((t) => typeof t?.text === "string") : [];
         nextText = Math.max(0, ...texts.map((t) => t.id)) + 1;
         if (!clips.length) clips = [{ id: 1, from: 0, to: video.duration }];
@@ -1460,14 +1571,15 @@
   /** The stretches and the added files for the export: each added file once, numbered in the order it is first used. */
   function cutPlan() {
     const used = [];
+    const lutOrder = []; // the project's LUTs the stretches use, in the order first used: that is the order they are sent in
     const segments = clips.map((c) => {
-      const sp = { ...(spd(c) !== 1 ? { speed: spd(c) } : {}), ...((c.vol ?? 1) !== 1 ? { volume: c.vol } : {}), ...Object.fromEntries(Object.entries(KF.PROPS).filter(([n, r]) => c[n]?.some((k) => k.v !== r.def)).map(([n]) => [n, c[n]])), ...(c.into ? { into: c.into } : {}), ...(window.KColor.clean(c.color) ? { color: window.KColor.clean(c.color) } : {}) };
+      const sp = { ...(spd(c) !== 1 ? { speed: spd(c) } : {}), ...((c.vol ?? 1) !== 1 ? { volume: c.vol } : {}), ...Object.fromEntries(Object.entries(KF.PROPS).filter(([n, r]) => c[n]?.some((k) => k.v !== r.def)).map(([n]) => [n, c[n]])), ...(c.into ? { into: c.into } : {}), ...(window.KColor.clean(c.color) ? { color: window.KColor.clean(c.color) } : {}), ...(window.KGrade.clean(c.grade) ? { grade: window.KGrade.clean(c.grade) } : {}), ...(c.lut !== undefined && luts[c.lut] ? { lut: lutOrder.indexOf(c.lut) < 0 ? lutOrder.push(c.lut) - 1 : lutOrder.indexOf(c.lut) } : {}) };
       if (!mOf(c)) return { from: c.from, to: c.to, ...sp };
       let k = used.indexOf(mOf(c));
       if (k < 0) k = used.push(mOf(c)) - 1;
       return { from: c.from, to: c.to, src: k + 1, ...sp };
     });
-    return { segments, ...(used.length ? { clips: used.map((m) => ({ path: media[m].path })) } : {}) };
+    return { segments, ...(used.length ? { clips: used.map((m) => ({ path: media[m].path })) } : {}), ...(lutOrder.length ? { luts: lutOrder.map((i) => luts[i].cube) } : {}) };
   }
   async function exportCut(send, text, saveAs) {
     if (!source) return;

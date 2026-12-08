@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
-import { LIMITS, advance, autoKey, samePose, animationChatMessages, clipDuration, easeAt, eulerToQuat, quatToEuler, slerp, moveKey, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey } from "../../../plugins/model-editor/ui/animation.js";
+import { CHANNELS, channelValue, curveGraph, easePath, LIMITS, advance, autoKey, samePose, animationChatMessages, clipDuration, easeAt, eulerToQuat, quatToEuler, slerp, moveKey, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey } from "../../../plugins/model-editor/ui/animation.js";
 
 const near = (a: number, b: number, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
 const nearAll = (a: number[], b: number[], tol = 1e-9) => a.forEach((v, i) => near(v, b[i], tol));
@@ -157,4 +157,37 @@ test("samePose: rotation compares as a turn, so 0 and 360 degrees match", () => 
   assert.equal(samePose(pose(1, 0), pose(1, 10)), false);
   assert.equal(samePose(pose(1), pose(1.001)), false);
   assert.equal(samePose(null, pose(1)), false);
+});
+
+test("easePath draws each easing in its box: a line, an S, a curve each way, and a step", () => {
+  assert.equal(easePath("linear", 28, 18, 2), "M3.0 15.0 L14.0 9.0 L25.0 3.0");
+  const step = easePath("hold", 28, 18, 4);
+  assert.match(step, /^M3\.0 15\.0 L8\.5 15\.0 L14\.0 15\.0 L19\.5 15\.0 L25\.0 15\.0 L25\.0 3\.0$/);
+  for (const e of ["ease", "in", "out"]) assert.notEqual(easePath(e, 28, 18), easePath("linear", 28, 18));
+  // in-out starts and ends flat, ease-in is below the line and ease-out above it half way
+  assert.ok(easeAt("in", 0.5) < 0.5 && easeAt("out", 0.5) > 0.5 && easeAt("ease", 0.5) === 0.5);
+});
+
+test("channelValue reads one number of a pose", () => {
+  const pose = { p: [1, 2, 3], r: [10, 20, 30], s: [4, 5, 6] };
+  assert.deepEqual(CHANNELS.map((c: string) => channelValue(pose, c)), [1, 2, 3, 10, 20, 30, 4, 5, 6]);
+  assert.equal(channelValue(pose, "qq"), 0);
+  assert.equal(channelValue(null, "px"), 0);
+});
+
+test("curveGraph: a path through the clip, a dot per key, a hold as a straight step, nothing without keys", () => {
+  assert.equal(curveGraph([], "px", 2, 300, 90), null);
+  const keys = [setKey([], 0, { p: [0, 0, 0], r: [0, 0, 0], s: [1, 1, 1] }, "linear"), ][0]!;
+  const two = setKey(setKey([], 0, { p: [0, 0, 0], r: [0, 0, 0], s: [1, 1, 1] }, "hold"), 1, { p: [10, 0, 0], r: [0, 0, 0], s: [1, 1, 1] }, "linear");
+  const g = curveGraph(two, "px", 2, 300, 90)!;
+  assert.equal(g.dots.length, 2);
+  assert.equal(g.lo, 0);
+  assert.equal(g.hi, 10);
+  assert.deepEqual(g.dots.map((d: { x: number }) => d.x), [0, 150]);
+  // the first key holds: just before 1 s the curve is still at the bottom (y = 84), then it is at the top (y = 6) at 1 s
+  assert.match(g.path, /L149\.9 84\.0 L150\.0 6\.0/);
+  assert.equal(keys.length, 1);
+  // a flat channel is centred, not divided by zero
+  const flat = curveGraph(two, "py", 2, 300, 90)!;
+  assert.ok(flat.dots.every((d: { y: number }) => d.y === 45));
 });

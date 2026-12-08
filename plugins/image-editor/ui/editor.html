@@ -77,6 +77,10 @@
         <span class="muted" data-t="wandHint">Tap a colour · Shift adds · Alt removes</span>
       </div>
       <div class="ctx" data-for="gradient">
+        <select id="gradTarget" title="Paint the gradient on" aria-label="Paint the gradient on">
+          <option value="mask" data-t="gradOnMask">Mask</option>
+          <option value="colour" data-t="gradOnColour">Colour</option>
+        </select>
         <select id="gradType" title="Gradient shape">
           <option value="linear" data-t="gradLinear">Linear</option>
           <option value="radial" data-t="gradRadial">Radial</option>
@@ -84,8 +88,9 @@
         <label><input type="checkbox" id="gradReverse" /> <span data-t="gradReverse">Reverse</span></label>
         <div class="stops" id="gradStops" dir="ltr" role="group" aria-label="Gradient stops" title="Tap the bar to add a stop; drag a stop to move it (down = hidden)"></div>
         <label class="stopv"><span data-t="gradStopV">Shown</span> <input type="range" id="gradStopV" min="0" max="100" step="1" value="100" aria-label="How much shows at the chosen stop" /> <span id="gradStopVN" dir="ltr">100%</span></label>
+        <label class="stopv" id="gradColourRow" hidden><span data-t="gradStopC">Stop colour</span> <input type="color" id="gradStopC" value="#ffffff" aria-label="Colour of the chosen stop" /></label>
         <button id="gradStopDel" data-t="gradStopDel" title="Remove the chosen stop">✕ Stop</button>
-        <span class="muted" data-t="gradHint">Drag on the picture: the mask shows at the start, hides at the end</span>
+        <span class="muted" id="gradHint" data-t="gradHint">Drag on the picture: the mask shows at the start, hides at the end</span>
       </div>
       <div class="ctx" data-for="move hand picker"><span class="muted" id="ctxHint"></span></div>
       <span class="grow"></span>

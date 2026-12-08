@@ -140,12 +140,20 @@
       <div class="row">
         <button id="animKey" class="primary" data-t="animKey">◆ Set key</button>
         <button id="animDel" data-t="animDel">Delete key</button>
-        <select id="animEase" data-ta="animEase" aria-label="Easing"><option value="linear" data-t="eLinear">Linear</option><option value="ease" data-t="eEase">Smooth</option><option value="in" data-t="eIn">Ease in</option><option value="out" data-t="eOut">Ease out</option><option value="hold" data-t="eHold">Hold</option></select>
+<div class="easings" id="animEase" role="group" data-ta="animEase" aria-label="Easing of the key">
+          <button data-e="linear" data-ta="eLinearL" aria-label="Linear"></button><button data-e="ease" data-ta="eEaseL" aria-label="Ease in-out"></button><button data-e="in" data-ta="eInL" aria-label="Ease in"></button><button data-e="out" data-ta="eOutL" aria-label="Ease out"></button><button data-e="hold" data-ta="eHoldL" aria-label="Step"></button>
+        </div>
         <label class="row small"><span data-t="animDurL">Length (s)</span> <input type="number" id="animDur" min="0.1" max="120" step="0.5" value="2" /></label>
         <label class="row small" title="Moving a part while the timeline sits on a time adds a key there"><input type="checkbox" id="animAuto" /> <span data-t="animAuto">Auto-key</span></label>
         <label class="row small"><input type="checkbox" id="animLoop" /> <span data-t="animLoop">Loop</span></label>
       </div>
       <div class="keystrip" id="animKeys"></div>
+      <!-- Curve editor: the chosen part's channel over time; tap a dot to go to its key, pick its easing with the buttons above (ui/animation.js `curveGraph`) -->
+      <div class="row">
+        <select id="animCh" data-ta="animChL" aria-label="Channel to show"><option value="px">X</option><option value="py">Y</option><option value="pz">Z</option><option value="rx" data-t="chRx">Rotate X</option><option value="ry" data-t="chRy">Rotate Y</option><option value="rz" data-t="chRz">Rotate Z</option><option value="sx" data-t="chSx">Scale X</option><option value="sy" data-t="chSy">Scale Y</option><option value="sz" data-t="chSz">Scale Z</option></select>
+        <span class="muted small" id="animCurveInfo"></span>
+      </div>
+      <svg class="curve" id="animCurve" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" data-ta="animCurveL" aria-label="Animation curve"></svg>
       <div class="row"><input id="animPrompt" dir="auto" data-tp="animPromptPh" placeholder="✨ Say it: spin 360° in two seconds…" style="flex:1;min-width:0" /><button id="animAi" data-t="texAi" aria-label="Animate from words">✨</button></div>
     </section>
     <footer class="versions">

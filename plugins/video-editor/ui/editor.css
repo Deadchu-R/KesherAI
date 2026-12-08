@@ -112,3 +112,9 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .curve i { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--text); transform: rotate(45deg); border: 1px solid var(--accent-ink); }
 .curve i.on { background: var(--accent); outline: 2px solid #fff; }
 #opacityBox { min-width: 0; }
+
+/* Colour wheels: three discs side by side that shrink to fit (390 px phone), a puck on each */
+.wheels { display: flex; gap: 8px; justify-content: space-between; }
+.wheel { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; }
+.disc { position: relative; width: 100%; max-width: 96px; aspect-ratio: 1; border-radius: 50%; touch-action: none; cursor: crosshair; background: radial-gradient(circle, #808080 0, rgba(128, 128, 128, 0) 72%), conic-gradient(from 90deg, #f33, #f3f, #33f, #3ff, #3f3, #ff3, #f33); outline-offset: 2px; }
+.disc i { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; background: #000; box-shadow: 0 0 0 1px #000; pointer-events: none; }

@@ -134,15 +134,18 @@ export function gradientPosition(x, y, g) {
 /** The plain two-stop gradient: fully shown at the start, hidden at the end. */
 export const DEFAULT_STOPS = [{ p: 0, v: 1 }, { p: 1, v: 0 }];
 const MAX_STOPS = 16;
+/** A stop's optional colour: `#rrggbb` only (nothing else is ever put into a style or a pixel). */
+const HEX = /^#[0-9a-f]{6}$/i;
 /** Two stops closer than this (0..1 of the drag) are one stop, so a tap on a handle does not make a twin. */
 const STOP_SAME = 0.01;
 
 /**
  * Safe gradient stops from anything saved or sent (Photoshop's gradient editor, for a mask): `p` is the place along the
  * drag (0 to 1), `v` how much shows there (0 hidden to 1 shown). Finite numbers only, clamped, sorted, stops at the
- * same place merged (the later one wins), at most 16. Fewer than two stops gives the default.
+ * same place merged (the later one wins), at most 16. A stop may also carry a colour `c` (`#rrggbb`, for the colour
+ * gradient; a stop without one is white). Fewer than two stops gives the default.
  * @param {unknown} given
- * @returns {{p:number,v:number}[]}
+ * @returns {{p:number,v:number,c?:string}[]}
  */
 export function cleanStops(given) {
   if (!Array.isArray(given)) return DEFAULT_STOPS.map((s) => ({ ...s }));
@@ -150,7 +153,9 @@ export function cleanStops(given) {
   for (const g of given.slice(0, MAX_STOPS * 4)) {
     const p = g?.p, v = g?.v;
     if (typeof p !== "number" || typeof v !== "number" || !Number.isFinite(p) || !Number.isFinite(v)) continue;
-    out.push({ p: Math.round(Math.min(1, Math.max(0, p)) * 1000) / 1000, v: Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000 });
+    const st = { p: Math.round(Math.min(1, Math.max(0, p)) * 1000) / 1000, v: Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000 };
+    if (typeof g.c === "string" && HEX.test(g.c)) st.c = g.c.toLowerCase();
+    out.push(st);
   }
   out.sort((a, b) => a.p - b.p);
   const merged = [];
@@ -177,15 +182,21 @@ export function stopValue(stops, t) {
   return a.v + ((b.v - a.v) * (t - a.p)) / (b.p - a.p);
 }
 
-/** The stops with one at `p` showing `v` (a stop already there is replaced); the editor's "tap the bar" step. */
-export function addStop(stops, p, v) {
-  return cleanStops([...stops.filter((s) => Math.abs(s.p - p) >= STOP_SAME), { p, v }]);
+/** The stops with one at `p` showing `v` (a stop already there is replaced); the editor's "tap the bar" step. `c` is its colour, if any. */
+export function addStop(stops, p, v, c) {
+  return cleanStops([...stops.filter((s) => Math.abs(s.p - p) >= STOP_SAME), { p, v, c }]);
 }
 
 /** Stop number `i` moved to place `p` and amount `v`; the list stays sorted and never drops under two stops. */
 export function moveStop(stops, i, p, v) {
   if (!stops[i]) return stops;
-  return cleanStops([...stops.filter((_, j) => j !== i), { p, v }]);
+  return cleanStops([...stops.filter((_, j) => j !== i), { p, v, c: stops[i].c }]);
+}
+
+/** The stops with stop number `i` given the colour `c` (`#rrggbb`; anything else leaves it as it was). */
+export function setStopColour(stops, i, c) {
+  if (!stops[i] || typeof c !== "string" || !HEX.test(c)) return stops;
+  return stops.map((s, j) => (j === i ? { ...s, c: c.toLowerCase() } : s));
 }
 
 /** The stops without number `i` (the last two cannot be removed). */
@@ -195,15 +206,70 @@ export function removeStop(stops, i) {
 
 /** The stops flipped end to end (Reverse). */
 export function reverseStops(stops) {
-  return stops.map((s) => ({ p: Math.round((1 - s.p) * 1000) / 1000, v: s.v })).reverse();
+  return stops.map((s) => ({ ...s, p: Math.round((1 - s.p) * 1000) / 1000 })).reverse();
 }
 
 /**
  * The CSS `linear-gradient` that previews the stops in the editor's bar: transparent where hidden, white where shown.
  * @param {{p:number,v:number}[]} stops
  */
-export function stopsCss(stops) {
-  return `linear-gradient(to right, ${stops.map((s) => `rgba(255,255,255,${s.v}) ${(s.p * 100).toFixed(1)}%`).join(", ")})`;
+export function stopsCss(stops, colour = false) {
+  const rgb = (s) => (colour ? rgbOf(s.c) : [255, 255, 255]).join(",");
+  return `linear-gradient(to right, ${stops.map((s) => `rgba(${rgb(s)},${s.v}) ${(s.p * 100).toFixed(1)}%`).join(", ")})`;
+}
+
+/** `#rrggbb` as [r, g, b]; anything else is white. */
+function rgbOf(hex) {
+  return typeof hex === "string" && HEX.test(hex) ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) : [255, 255, 255];
+}
+
+/**
+ * The colour at place `t` (0..1) along cleaned stops: a straight line in RGB between the two stops around it, the ends
+ * holding (a stop without a colour is white).
+ * @param {{p:number,v:number,c?:string}[]} stops
+ * @param {number} t
+ * @returns {number[]} [r, g, b], 0 to 255
+ */
+export function stopColour(stops, t) {
+  if (t <= stops[0].p) return rgbOf(stops[0].c);
+  const last = stops[stops.length - 1];
+  if (t >= last.p) return rgbOf(last.c);
+  let i = 0;
+  while (stops[i + 1].p <= t) i++;
+  const a = rgbOf(stops[i].c), b = rgbOf(stops[i + 1].c), k = (t - stops[i].p) / (stops[i + 1].p - stops[i].p);
+  return a.map((x, n) => x + (b[n] - x) * k);
+}
+
+/**
+ * Paints a colour gradient onto a layer's pixels (Photoshop's Gradient tool on a layer): along the drag the colour follows
+ * the stops' colours and the paint's opacity follows their `v`, laid over what is there. One call is one undo step.
+ * @param {Uint8ClampedArray} rgba the layer's pixels (r, g, b, a), `w * h * 4` long; changed in place
+ * @param {number} w
+ * @param {number} h
+ * @param {{x0:number,y0:number,x1:number,y1:number,type?:"linear"|"radial",reverse?:boolean,stops?:{p:number,v:number,c?:string}[],ox?:number,oy?:number}} g the drag in picture pixels; `ox`, `oy` is where the layer's top-left sits in the picture
+ * @param {Uint8ClampedArray|null} [cover] how much each pixel may change (0 to 255); null = all
+ * @returns false when the drag has no length (nothing changed)
+ */
+export function applyColourGradient(rgba, w, h, g, cover = null) {
+  if (g.x0 === g.x1 && g.y0 === g.y1) return false;
+  const ox = g.ox || 0, oy = g.oy || 0;
+  const stops = cleanStops(g.stops);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const c = cover ? cover[i] : 255;
+      if (!c) continue;
+      const t0 = gradientPosition(x + ox, y + oy, g);
+      const t = g.reverse ? 1 - t0 : t0;
+      const a = stopValue(stops, t) * (c / 255);
+      if (a <= 0) continue;
+      const col = stopColour(stops, t), o = i * 4, pa = rgba[o + 3] / 255;
+      const oa = a + pa * (1 - a); // source-over
+      for (let n = 0; n < 3; n++) rgba[o + n] = Math.round((col[n] * a + rgba[o + n] * pa * (1 - a)) / oa);
+      rgba[o + 3] = Math.round(oa * 255);
+    }
+  }
+  return true;
 }
 
 /**

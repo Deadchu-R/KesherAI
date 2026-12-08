@@ -11,7 +11,7 @@
   const HE = {
     editIn: "ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", make3d: "צור מודל תלת ממד מזה", make3dHint: "חפץ אחד, במחשב שלך", making3d: "יוצר את מודל התלת ממד… (כמה דקות, במחשב שלך)", model3dDownloading: "מודל התלת ממד בהורדה (עיגול ההורדות); נסה שוב כשיסתיים.",
     new: "חדש…", open: "פתח תמונה…", openRecent: "פתח אחרונים…", placeChat: "הוסף מהקבצים של הצ׳אט…", placeBank: "הוסף מבנק היצירות…", fromProject: "פתח מפרויקט משחק…", hPlace: "הוספת תמונה", openProject: "פתח פרויקט…", saveProject: "שמור פרויקט", export: "ייצא PNG", fit: "התאם",
-    brushH: "מברשת", hardness: "קשיחות", flow: "אטימות", selectionH: "בחירה", selAll: "הכל", selNone: "בטל", selInvert: "הפוך", selGrow: "הרחב", selShrink: "צמצם", wandNew: "חדשה", wandAdd: "הוסף", wandSub: "הסר", wandContig: "רק האזור הצמוד", wandHint: "הקש על צבע · Shift מוסיף · Alt מסיר", wandNone: "לא נבחר כלום; נסה סבילות גבוהה יותר", hWand: "שרביט קסמים", hSelGrow: "הרחבת הבחירה", featherPx: "מריחה", selFeather: "מרח קצוות", selSmooth: "החלק", hSelFeather: "מריחת קצוות הבחירה", hSelSmooth: "החלקת קצוות הבחירה", selNeed: "אין בחירה; בחר משהו קודם", gradLinear: "ישר", gradRadial: "מעגלי", gradReverse: "הפוך", gradStopV: "מוצג", gradStopDel: "✕ עצירה", gradHint: "גרור על התמונה: המסכה מראה בהתחלה ומסתירה בסוף", maskGradient: "מעבר", hGradient: "מעבר צבע במסכה", gradAdded: "נוספה מסכה והמעבר צויר עליה. אפשר לצייר עליה עוד.", hSelShrink: "צמצום הבחירה", clear: "נקה",
+    brushH: "מברשת", hardness: "קשיחות", flow: "אטימות", selectionH: "בחירה", selAll: "הכל", selNone: "בטל", selInvert: "הפוך", selGrow: "הרחב", selShrink: "צמצם", wandNew: "חדשה", wandAdd: "הוסף", wandSub: "הסר", wandContig: "רק האזור הצמוד", wandHint: "הקש על צבע · Shift מוסיף · Alt מסיר", wandNone: "לא נבחר כלום; נסה סבילות גבוהה יותר", hWand: "שרביט קסמים", hSelGrow: "הרחבת הבחירה", featherPx: "מריחה", selFeather: "מרח קצוות", selSmooth: "החלק", hSelFeather: "מריחת קצוות הבחירה", hSelSmooth: "החלקת קצוות הבחירה", selNeed: "אין בחירה; בחר משהו קודם", gradLinear: "ישר", gradRadial: "מעגלי", gradReverse: "הפוך", gradStopV: "מוצג", gradTarget: "צייר על", gradOnMask: "מסכה", gradOnColour: "צבע", gradStopC: "צבע העצירה", gradHintColour: "גרור על התמונה: הצבעים והשקיפות של העצירות נצבעים על השכבה", hGradientColour: "מעבר צבע על השכבה", gradStopDel: "✕ עצירה", gradHint: "גרור על התמונה: המסכה מראה בהתחלה ומסתירה בסוף", maskGradient: "מעבר", hGradient: "מעבר צבע במסכה", gradAdded: "נוספה מסכה והמעבר צויר עליה. אפשר לצייר עליה עוד.", hSelShrink: "צמצום הבחירה", clear: "נקה",
     aiH: "AI (מודל התמונות שלך)", promptPh: "תאר מה לצייר…", aiLayer: "שכבה חדשה ממילים", aiInpaint: "צייר מחדש את הבחירה", strength: "כמה לשנות", aiUpscale: "הגדל פי 4", aiNoBg: "✂ הסרת רקע", aiExpand: "⤢ הרחבה ב-AI", expandAll: "‎+25% מכל הצדדים", expandSame: "התמונה כבר בצורה הזאת", hExpand: "הרחבה", expandLayer: "הקצוות שהורחבו", tapSel: "🎯 בחירה בהקשה", tapWorking: "מחפש את האובייקט… (Segment Anything במחשב)", tapNone: "לא נמצא שם כלום; הקש באמצע האובייקט", tapDone: "נבחר. Shift והקשה מוסיפים; שורת המשימות עובדת עליו.", maskH: "מסכה", maskApply: "החל", maskInvert: "הפוך", maskDelete: "מחק", hMask: "הוספת מסכה", hMaskApply: "החלת מסכה", hMaskInvert: "היפוך מסכה", hMaskDelete: "מחיקת מסכה", maskThumb: "המסכה: לבן מראה, שקוף מסתיר. הקש כדי לצייר עליה", maskHint: "מציירים עכשיו על המסכה: המכחול מראה, המחק מסתיר. הקש על התמונה הקטנה כדי לחזור לצייר על השכבה.", noBgWorking: "מסיר את הרקע… (BiRefNet במחשב)", noBgSetup: "מתקין את מסיר הרקע… (פעם אחת)", noBgLayer: "בלי רקע", hNoBg: "הסרת רקע",
     filtersH: "פילטרים (לשכבה הפעילה)", apply: "החל", layersH: "שכבות", layerOpacity: "אטימות שכבה",
     newH: "תמונה חדשה", width: "רוחב", height: "גובה", whiteBg: "רקע לבן", cancel: "ביטול", create: "צור",
@@ -1766,18 +1766,18 @@
   function applyGradientDrag(a, b) {
     const l = active();
     if (!S || !l || (a.x === b.x && a.y === b.y)) return;
-    remember(T("hGradient", "Gradient on the mask"));
-    const fresh = !l.mask;
+    const colour = $("gradTarget").value === "colour";
+    remember(colour ? T("hGradientColour", "Colour gradient on the layer") : T("hGradient", "Gradient on the mask"));
+    const fresh = !colour && !l.mask;
     if (fresh) l.mask = makeMask(l, false);
-    onMask = true;
-    const mw = l.mask.width, mh = l.mask.height;
-    const g = l.mask.getContext("2d", { willReadFrequently: true });
+    onMask = !colour && true;
+    const target = colour ? l.canvas : l.mask;
+    const mw = target.width, mh = target.height;
+    const g = target.getContext("2d", { willReadFrequently: true });
     const img = g.getImageData(0, 0, mw, mh);
-    const alpha = new Uint8ClampedArray(mw * mh);
-    for (let i = 0; i < alpha.length; i++) alpha[i] = img.data[i * 4 + 3];
     let cover = null;
     if (selection) {
-      // The selection as 0..255 over the mask's pixels (the mask may be a different size from the picture).
+      // The selection as 0..255 over the target's pixels (it may be a different size from the picture).
       const sc = document.createElement("canvas");
       sc.width = mw; sc.height = mh;
       sc.getContext("2d").drawImage(selectionMask(), -l.x, -l.y);
@@ -1785,8 +1785,16 @@
       cover = new Uint8ClampedArray(mw * mh);
       for (let i = 0; i < cover.length; i++) cover[i] = sd[i * 4];
     }
-    S.applyGradient(alpha, mw, mh, { x0: a.x, y0: a.y, x1: b.x, y1: b.y, type: $("gradType").value, reverse: $("gradReverse").checked, stops: gradStops, ox: l.x, oy: l.y }, cover);
-    for (let i = 0; i < alpha.length; i++) { img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255; img.data[i * 4 + 3] = alpha[i]; }
+    const drag = { x0: a.x, y0: a.y, x1: b.x, y1: b.y, type: $("gradType").value, reverse: $("gradReverse").checked, stops: gradStops, ox: l.x, oy: l.y };
+    if (colour) {
+      // Colour mode: the stops' colours and amounts are painted over the layer's own pixels.
+      S.applyColourGradient(img.data, mw, mh, drag, cover);
+    } else {
+      const alpha = new Uint8ClampedArray(mw * mh);
+      for (let i = 0; i < alpha.length; i++) alpha[i] = img.data[i * 4 + 3];
+      S.applyGradient(alpha, mw, mh, drag, cover);
+      for (let i = 0; i < alpha.length; i++) { img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255; img.data[i * 4 + 3] = alpha[i]; }
+    }
     g.putImageData(img, 0, 0);
     renderLayers();
     draw();
@@ -1803,7 +1811,7 @@
     bar.replaceChildren();
     const fade = document.createElement("div");
     fade.className = "fade";
-    fade.style.background = S.stopsCss(gradStops);
+    fade.style.background = S.stopsCss(gradStops, $("gradTarget").value === "colour");
     bar.append(fade);
     gradStops.forEach((st, n) => {
       const h = document.createElement("i");
@@ -1818,14 +1826,19 @@
     $("gradStopV").value = String(v);
     $("gradStopVN").textContent = `${v}%`;
     $("gradStopDel").disabled = gradStops.length <= 2;
+    $("gradStopC").value = gradStops[stopSel].c ?? "#ffffff";
+    $("gradHint").textContent = $("gradTarget").value === "colour" ? T("gradHintColour", "Drag on the picture: the stops' colours and amounts are painted on the layer") : T("gradHint", "Drag on the picture: the mask shows at the start, hides at the end");
   }
+  // Mask or colour: the colour picker only matters for a colour gradient, so it shows only then.
+  $("gradTarget").onchange = () => { $("gradColourRow").hidden = $("gradTarget").value !== "colour"; if (S) drawStops(); };
+  $("gradStopC").oninput = () => { if (!S) return; gradStops = S.setStopColour(gradStops, stopSel, $("gradStopC").value); drawStops(); };
   $("gradStops").onpointerdown = (e) => {
     if (!S) return;
     const bar = $("gradStops"), box = bar.getBoundingClientRect();
     const at = (ev) => ({ p: Math.min(1, Math.max(0, (ev.clientX - box.left) / box.width)), v: 1 - Math.min(1, Math.max(0, (ev.clientY - box.top) / box.height)) });
     let n = e.target.dataset?.n !== undefined ? Number(e.target.dataset.n) : -1;
     e.preventDefault();
-    if (n < 0) { const a = at(e); gradStops = S.addStop(gradStops, a.p, S.stopValue(gradStops, a.p)); n = gradStops.findIndex((x) => Math.abs(x.p - a.p) < 0.011); }
+    if (n < 0) { const a = at(e); gradStops = S.addStop(gradStops, a.p, S.stopValue(gradStops, a.p), "#" + S.stopColour(gradStops, a.p).map((x) => Math.round(x).toString(16).padStart(2, "0")).join("")); n = gradStops.findIndex((x) => Math.abs(x.p - a.p) < 0.011); }
     stopSel = Math.max(0, n);
     drawStops();
     bar.setPointerCapture?.(e.pointerId);

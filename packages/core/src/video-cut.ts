@@ -5,6 +5,7 @@ import { ffInput } from "./ffmpeg-input.js";
 import { cleanDuckKeys, duckParams, duckRatioCommands, duckStartRatio } from "./video-duck.js";
 import { cleanKeys, keyExpr, type Keyframe } from "./keyframes.js";
 import { cleanColour, colourFilter, type Colour } from "./video-color.js";
+import { cleanGrade, gradeFilter, lutFilter, type Grade } from "./video-lut.js";
 
 /** A kept stretch of the source video, in seconds. */
 export interface Segment {
@@ -24,6 +25,10 @@ export interface Segment {
   cb?: Keyframe[];
   cc?: Keyframe[];
   cs?: Keyframe[];
+  /** Its lift / gamma / gain wheels (see video-lut.ts). */
+  grade?: Grade;
+  /** Which of the edit's LUTs (0 = the first sent) is put over it, after its colour and wheels; see video-lut.ts. */
+  lut?: number;
   /** Its size over time (0.25 to 4, 1 = as it is) and place: `x` / `y` are fractions of the frame from the middle (-1 to 1). */
   scale?: Keyframe[];
   x?: Keyframe[];
@@ -56,6 +61,9 @@ export interface Frame {
   fps: number;
 }
 
+/** At most this many LUTs in one export. */
+export const MAX_LUTS = 4;
+
 /** At most this many stretches, and only this long a video (12 hours), so a page cannot ask for anything silly. */
 const MAX_SEGMENTS = 400;
 const MAX_SECONDS = 12 * 3600;
@@ -85,8 +93,10 @@ export function checkSegments(given: unknown, extras = 0): Segment[] {
     const opacity = cleanKeys((g as Segment)?.opacity);
     const scale = cleanKeys((g as Segment)?.scale, 0.25, 4), x = cleanKeys((g as Segment)?.x, -1, 1), y = cleanKeys((g as Segment)?.y, -1, 1);
     const color = cleanColour((g as Segment)?.color);
+    const grade = cleanGrade((g as Segment)?.grade);
+    const lut = Number((g as Segment)?.lut);
     const cb = cleanKeys((g as Segment)?.cb, -0.5, 0.5), cc = cleanKeys((g as Segment)?.cc, 0.5, 1.5), cs = cleanKeys((g as Segment)?.cs, 0, 2);
-    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(color ? { color } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(scale.some((k) => k.v !== 1) ? { scale } : {}), ...(x.some((k) => k.v !== 0) ? { x } : {}), ...(y.some((k) => k.v !== 0) ? { y } : {}), ...(cb.some((k) => k.v !== 0) ? { cb } : {}), ...(cc.some((k) => k.v !== 1) ? { cc } : {}), ...(cs.some((k) => k.v !== 1) ? { cs } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}) };
+    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(color ? { color } : {}), ...(grade ? { grade } : {}), ...(Number.isInteger(lut) && lut >= 0 && lut < MAX_LUTS ? { lut } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(scale.some((k) => k.v !== 1) ? { scale } : {}), ...(x.some((k) => k.v !== 0) ? { x } : {}), ...(y.some((k) => k.v !== 0) ? { y } : {}), ...(cb.some((k) => k.v !== 0) ? { cb } : {}), ...(cc.some((k) => k.v !== 1) ? { cc } : {}), ...(cs.some((k) => k.v !== 1) ? { cs } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}) };
   });
 }
 
@@ -145,6 +155,8 @@ export interface ExportLook {
   height?: number;
   /** "high" (bigger file), "normal" or "small" (smaller file). */
   quality?: "high" | "normal" | "small";
+  /** The plain names of the LUT files (.cube) beside the output, in the order the page sent them; a stretch's `lut` picks one. */
+  luts?: readonly string[];
 }
 /** The transitions between clips one may choose (FFmpeg's xfade; CapCut's most used ones). */
 export const TRANSITIONS = MEDIA_TRANSITIONS;
@@ -259,7 +271,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
     const dp = dip((s.to - s.from) / k, i);
     const vin = c ? `${first + s.src! - 1}:v` : "0:v";
     const move = frame && hasTransform(s) ? transformFilter(s, frame, i) : "";
-    const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${fit}${move}${opacityFilter(s.opacity)}${colourFilter(s.color, { b: s.cb, c: s.cc, s: s.cs })}${dp.v}[v${i}]`;
+    const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${fit}${move}${opacityFilter(s.opacity)}${colourFilter(s.color, { b: s.cb, c: s.cc, s: s.cs })}${gradeFilter(s.grade)}${s.lut !== undefined && look.luts?.[s.lut] ? lutFilter(look.luts[s.lut]!) : ""}${dp.v}[v${i}]`;
     if (!extra) return audio || sound ? `${v};[${a}]atrim=start=${s.from}:end=${s.to},asetpts=PTS-STARTPTS${tempo(k, s.volume)}${dp.a}[a${i}]` : v;
     const hasSound = c ? c.audio : audio || !!sound;
     const ain = c ? `${first + s.src! - 1}:a` : a;
