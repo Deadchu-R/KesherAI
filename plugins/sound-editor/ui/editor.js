@@ -12,7 +12,7 @@
     addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", recHere: "הקלטה כאן", micToo: "מהמיקרופון", voiceWords: "קול ממילים", howH: "איך להכניס?", insertHere: "להכניס במקום הסמן", insertHint: "השאר זז קדימה", mixHere: "לערבב מעל, מהסמן", mixHint: "האורך לא משתנה", addedSound: (n) => `נוסף: ${n}`,
     kHomeEnd: "התחלה / סוף",
     needSound: "פתח צליל קודם", spectrumBtn: "📊 ספקטרום", spectrumH: "ספקטרום", spectrumHint: "כמה חזק כל גובה צליל בקטע שנבחר (או בכל הצליל)", spectrumSel: "הקטע שנבחר", spectrumAll: "כל הצליל", spectrumDb: "‎0 dB = חזק ביותר; ציר תדרים לוגריתמי",
-    fxL: "אפקטים", fxHint: "אקולייזר, מדחס וחלל על הקטע שנבחר", fxPick: "בחר…", fxLowCut: "חיתוך נמוכים (רעש רחוק)", fxHighCut: "חיתוך גבוהים (סיס)", fxBass: "יותר בס", fxTreble: "יותר גבוהים", fxVoice: "קול ברור יותר", fxCompress: "איזון עוצמה", fxReverb: "חלל (הד טבעי)",
+    fxL: "אפקטים", trackFx: "אפקטים לערוץ", trackFxHint: "רק לערוץ הזה, אפשר לבטל", fxHint: "אקולייזר, מדחס וחלל על הקטע שנבחר", fxPick: "בחר…", fxLowCut: "חיתוך נמוכים (רעש רחוק)", fxHighCut: "חיתוך גבוהים (סיס)", fxBass: "יותר בס", fxTreble: "יותר גבוהים", fxVoice: "קול ברור יותר", fxCompress: "איזון עוצמה", fxReverb: "חלל (הד טבעי)",
     export: "ייצוא WAV", toChat: "שלח לצ'אט", empty: "פתח צליל מצ'אט: \"עריכה בעורך הסאונד\" בתצוגה שלו.",
     cut: "✂ מחיקה", keep: "השאר רק את זה", silence: "השתקה", fadeIn: "◢ דהייה פנימה", fadeOut: "◣ דהייה החוצה", reverse: "⇄ הפוך", echo: "הד", aiSel: "✦ עם AI…", aiH: "הקטע הזה, עם AI", aiSfx: "אפקט קולי בשבילו (גשם, דלת, צעדים…; כמה שניות עד דקה; נכנס לבד)", aiMusic: "מוזיקה בשבילו (מודל השירים של הצ׳אט, כמה דקות; נכנסת לבד)", aiVoice: "מילים אחרות בקול (שלך או טבעי)", aiMix: "מתחת למה שיש (בלי סימון: במקומו)", aiWhat: "מה זה צריך להיות?", aiGo: "צור", aiNoWords: "כתוב מה זה צריך להיות", aiWaiting: "ביקשתי מהצ׳אט; הצליל ייכנס לבד כשיהיה מוכן", aiLate: "הצליל לא הגיע תוך 20 דקות; הוסף אותו מבנק היצירות כשיגיע", aiIn: "הצליל נכנס", gap: "+ שנייה שקטה", speedL: "מהירות", speedHint: "מהיר או איטי יותר; בלי \"שמור גובה\" גם גבוה או נמוך יותר", keepPitch: "שמור גובה", louder: "‎+3 dB", quieter: "‎−3 dB", normalize: "נרמול", normalizeHeadroom: "נרמול -1 dB", dcRemove: "הסר DC", trimZeroCross: "חיתוך לשקט", makeLoop: "צירת לולאה", clean: "🧹 ניקוי רעש", cleaning: "מנקה רעש…", cleanedSel: "הרעש נוקה (נלמד מהקטע שבחרת)", cleanedAuto: "הרעש נוקה (נלמד מהרגעים השקטים)", noLoopPoint: "לא נמצא נקודת לולאה טובה. נסה צליל ארוך וחוזר יותר.", loopDone: (s) => `הלולאה נוצרה (התאמה: ${s}%)`,
     hint: "גרירה לבחירה · Space נגן · Delete מחיקה · Ctrl+A הכל · Esc ביטול בחירה",
@@ -786,7 +786,7 @@
     am.openMenu(anchor, TT("howH", "How should it go in?"), [
       { icon: "⇥", label: TT("insertHere", "Insert at the playhead"), hint: TT("insertHint", "the rest moves on"), run: () => { putAt(d.samples, at, false); msg(addedMsg(fileName)); } },
       { icon: "⇅", label: TT("mixHere", "Mix over, from the playhead"), hint: TT("mixHint", "the length stays"), run: () => { putAt(d.samples, at, true); msg(addedMsg(fileName)); } },
-      { icon: "☰", label: TT("trackHere", "On a track of its own"), hint: TT("trackHint", "move it and mute it freely"), run: () => { layers.push({ id: nextLayer++, name: fileName, samples: d.samples, at, muted: false }); after(); msg(addedMsg(fileName)); } },
+      { icon: "☰", label: TT("trackHere", "On a track of its own"), hint: TT("trackHint", "move it and mute it freely"), run: () => { layers.push({ id: nextLayer++, name: fileName, samples: d.samples, src: d.samples, fx: [], at, muted: false }); after(); msg(addedMsg(fileName)); } },
     ]);
   }
   /**
@@ -904,6 +904,22 @@
     ]);
   }
   $("addBtn").onclick = () => addMenu($("addBtn"));
+  const FX_LABELS = [["lowCut", "fxLowCut", "Low cut (rumble)"], ["highCut", "fxHighCut", "High cut (hiss)"], ["bass", "fxBass", "More bass"], ["treble", "fxTreble", "More treble"], ["voice", "fxVoice", "Clearer voice"], ["compress", "fxCompress", "Even out the volume"], ["reverb", "fxReverb", "Room (reverb)"]];
+  /** Menu of effects for one track: a tap switches an effect on or off, then the track's sound is rebuilt from its original. */
+  async function trackFxMenu(l, anchor) {
+    const [am, { renderChain }] = await Promise.all([import("./add-media.js"), import("./effects.js")]);
+    am.setHebrew(he);
+    am.openMenu(anchor, TT("trackFx", "Effects for this track"), FX_LABELS.map(([id, key, en]) => ({
+      icon: l.fx?.includes(id) ? "✓" : "·",
+      label: TT(key, en),
+      run: () => {
+        l.src ??= l.samples;
+        l.fx = l.fx?.includes(id) ? l.fx.filter((x) => x !== id) : [...(l.fx ?? []), id];
+        l.samples = renderChain(l.src, l.fx, rate);
+        renderLayers();
+      },
+    })));
+  }
   /** The tracks' lanes under the wave, in the wave's own scale: drag a bar to move it, mute, merge or remove it. */
   function renderLayers() {
     const box = $("layers");
@@ -945,10 +961,14 @@
       pan.oninput = () => { l.pan = Number(pan.value) / 100; pan.title = panTitle(); };
       pan.ondblclick = () => { pan.value = "0"; pan.oninput(); };
       pan.onpointerdown = (e) => e.stopPropagation();
+      // Effects on this track only (effects.js, on a copy of its sound; ✓ = on): the menu shows the same names as the Effects list.
+      const fxBtn = b("fx", TT("trackFx", "Effects for this track"), () => void trackFxMenu(l, fxBtn));
+      fxBtn.classList.toggle("on", !!l.fx?.length);
       tools.append(
         vol,
         pan,
-        b("S", l.solo ? TT("unsolo", "Stop solo") : TT("solo", "Solo"), () => { l.solo = !l.solo; renderLayers(); }),
+        fxBtn,
+        Object.assign(b("S", l.solo ? TT("unsolo", "Stop solo") : TT("solo", "Solo"), () => { l.solo = !l.solo; renderLayers(); }), { className: "solo-b" }),
         b(l.muted ? "🔇" : "🔊", l.muted ? TT("unmute", "Unmute") : TT("mute", "Mute"), () => { l.muted = !l.muted; renderLayers(); }),
         b("⤓", TT("mergeT", "Merge into the sound"), () => { putAt(window.KMixer.mixRange(chans.map(() => new Float32Array(l.samples[0].length)), [{ ...l, at: 0, muted: false, solo: false }], 0, l.samples[0].length), Math.min(l.at, length()), true); layers = layers.filter((x) => x !== l); after(); }),
         b("✕", TT("removeT", "Remove the track"), () => { layers = layers.filter((x) => x !== l); after(); }),

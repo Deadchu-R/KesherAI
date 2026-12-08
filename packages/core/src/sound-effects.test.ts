@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { applyEffect, EFFECTS } from "../../../plugins/sound-editor/ui/effects.js";
+import { applyEffect, EFFECTS, renderChain } from "../../../plugins/sound-editor/ui/effects.js";
 
 const RATE = 24000;
 const sine = (hz: number, n = RATE, amp = 0.5) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / RATE));
@@ -49,4 +49,16 @@ test("only the chosen stretch changes; unknown names and empty stretches do noth
   assert.equal(applyEffect("nope", c, 0, 100, RATE), false);
   assert.equal(applyEffect("reverb", c, 50, 50, RATE), false);
   assert.equal(EFFECTS.length, 7);
+});
+
+test("a track's effect chain works on a copy, in order, skipping unknown and repeated names", () => {
+  const x = [sine(20)];
+  const same = renderChain(x, [], RATE);
+  assert.equal(same, x, "an empty chain gives the very source back");
+  const y = renderChain(x, ["lowCut", "nope", "lowCut"], RATE);
+  assert.notEqual(y, x);
+  assert.ok(rms(y[0]) < rms(x[0]) * 0.1, "the rumble is cut");
+  assert.ok(rms(x[0]) > 0.3, "the source is untouched");
+  assert.equal(renderChain(x, "bass" as unknown as string[], RATE), x, "a non-list chain is ignored");
+  assert.deepEqual(renderChain(x, ["voice", "reverb"], RATE)[0].length, x[0].length);
 });

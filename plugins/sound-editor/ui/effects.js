@@ -156,3 +156,21 @@ export function applyEffect(name, chans, a, b, rate) {
   else for (const [t, f, q, g] of EQ[name]) { const k = biquad(t, f, q, g, rate); for (const c of chans) runBiquad(c, a, b, k); }
   return true;
 }
+
+/**
+ * A track's effect chain, for the mixer: the same effects one after another on a COPY of the track's samples, so the
+ * original stays untouched and the chain can be changed or emptied again. Unknown names are skipped; each name is used
+ * once (a repeated one would only stack the same boost).
+ *
+ * @param src - Float32Array per channel (not changed).
+ * @param chain - Effect names from {@link EFFECTS}, applied in order.
+ * @param rate - Samples per second.
+ * @returns New channels with the chain applied (the very `src` array when the chain is empty).
+ */
+export function renderChain(src, chain, rate) {
+  const names = [...new Set(Array.isArray(chain) ? chain : [])].filter((n) => EFFECTS.includes(n));
+  if (!names.length) return src;
+  const out = src.map((c) => Float32Array.from(c));
+  for (const n of names) applyEffect(n, out, 0, out[0]?.length ?? 0, rate);
+  return out;
+}
