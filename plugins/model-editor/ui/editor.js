@@ -45,7 +45,7 @@ const HE = {
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
   modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
-  stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
+  stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", lockedBy: "נעול על ידי {name}: אי אפשר לבחור אותו.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
 };
 let he = false;
 const T = (k, en) => (he && HE[k]) || en;
@@ -311,6 +311,11 @@ async function beat() {
   try {
     r = await kesher.call("room.beat", { tab, camera: { p: camera.position.toArray(), t: controls.target.toArray(), fov: camera.fov }, selection: chosenId && guestRole !== "read" ? [chosenId] : [] });
   } catch { return; }
+  // The owner's PC refused the selection: someone else holds a lock on it. Let go of it and say who.
+  if (guestRole && r?.refused?.length && chosen) {
+    msg(T("lockedBy", "Locked by {name}: you cannot select it.").replace("{name}", String(r.refused[0].heldBy ?? "").slice(0, 60)));
+    choose(null);
+  }
   // A guest: waiting for the owner, or the scene is full (the room is empty for them meanwhile).
   if (guestRole) {
     $("guestNote").hidden = !(r?.waiting || r?.full);

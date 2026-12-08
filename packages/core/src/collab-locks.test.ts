@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LOCK_LIMITS, LockBook, lockKeyProblem } from "./collab-locks.js";
+import { LOCK_LIMITS, LockBook, lockKeyProblem, sceneKeyOf, splitByLocks } from "./collab-locks.js";
 
 const scene = "Assets/Scenes/Main.unity";
 const make = () => {
@@ -76,4 +76,18 @@ test("snapshot and restore keep live locks and ignore junk and expired ones", ()
   assert.equal(again.list()[0].owner, "Dana");
   assert.equal(again.restore("not json"), 0);
   assert.equal(again.restore(JSON.stringify({ locks: [{ key: "../x", owner: "a", takenAt: 1, expiresAt: clock.t + 1000 }, 5] })), 0);
+});
+
+test("sceneKeyOf drops res:// and joins the engine project folder", () => {
+  assert.equal(sceneKeyOf(".", "res://a/b.tscn"), "a/b.tscn");
+  assert.equal(sceneKeyOf("game", "Assets/Main.unity"), "game/Assets/Main.unity");
+});
+
+test("splitByLocks refuses objects under another person's object or scene lock, never their own", () => {
+  const { book } = make();
+  book.take(`${scene}#door`, "Dana");
+  assert.deepEqual(splitByLocks(book, scene, ["door", "wall"], "Eli"), { allowed: ["wall"], refused: [{ id: "door", heldBy: "Dana" }] });
+  assert.deepEqual(splitByLocks(book, scene, ["door"], "Dana").allowed, ["door"]);
+  book.take(scene, "Eli", undefined, true);
+  assert.deepEqual(splitByLocks(book, scene, ["wall"], "Dana").refused, [{ id: "wall", heldBy: "Eli" }]);
 });
