@@ -6,7 +6,8 @@ import { cleanDuckKeys, duckParams, duckRatioCommands, duckStartRatio } from "./
 import { cleanKeys, keyExpr, type Keyframe } from "./keyframes.js";
 import { cleanColour, colourFilter, type Colour } from "./video-color.js";
 import { cleanGrade, gradeFilter, lutFilter, type Grade } from "./video-lut.js";
-import { cleanTextAnim, textAnimFilter, type TextAnim } from "./video-textanim.js";
+import { cleanTextAnim, isTyped, pieceGraph, textAnimFilter, type Piece, type TextAnim } from "./video-textanim.js";
+import { textKeysExpr, type TextKeys } from "./video-textkeys.js";
 
 /** A kept stretch of the source video, in seconds. */
 export interface Segment {
@@ -55,6 +56,12 @@ export interface TextOverlay {
   end: number;
   /** How it comes in and goes out (fade by default; see video-textanim.ts). */
   anim?: TextAnim;
+  /** The letters of a typed text, cut out of the picture in the order they appear (video-textanim.ts). */
+  pieces?: readonly Piece[];
+  /** Opacity, size and place over time (video-textkeys.ts), seconds from the text's start. */
+  keys?: TextKeys;
+  /** The text's middle as a share of the frame's height: the point its size keys keep still. */
+  cy?: number;
 }
 
 /** The picture every stretch is fitted into when the edit has added clips: the opened video's size and frame rate. */
@@ -296,9 +303,17 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
   const firstText = 1 + (sound ? 1 : 0) + (music ? 1 : 0) + (extra?.clips.length ?? 0);
   // Each comes in and goes out as chosen (by default a quarter-second fade, as CapCut's default text animation).
   const textChain = texts.map((t, k) => {
-    const a = textAnimFilter(cleanTextAnim(t.anim), t.start, t.end);
+    const anim = cleanTextAnim(t.anim);
+    const a = textAnimFilter(anim, t.start, t.end);
+    const from = k ? `t${k - 1}` : "vj", to = k === texts.length - 1 ? "v" : `t${k}`;
+    // A typed text or one with keyframes goes through the piece-by-piece graph; every other text keeps the plain path.
+    const typed = isTyped(anim) && !!t.pieces?.length;
+    if (typed || t.keys && Object.keys(t.keys).length) {
+      const pieces: readonly Piece[] = typed ? t.pieces! : [[0, 0, 0, 0]];
+      return pieceGraph({ from, to, src: `${firstText + k}:v`, id: `x${k}`, pieces, anim, start: t.start, end: t.end, keysExpr: textKeysExpr(t.keys ?? {}, t.start), cy: t.cy ?? 0.5, slideY: a.y });
+    }
     const pic = `[${firstText + k}:v]format=rgba${a.fades}[x${k}]`;
-    return `${pic};[${k ? `t${k - 1}` : "vj"}][x${k}]overlay=0:${a.y === "0" ? "0" : `'${a.y}'`}:enable='between(t,${t.start.toFixed(3)},${t.end.toFixed(3)})'[${k === texts.length - 1 ? "v" : `t${k}`}]`;
+    return `${pic};[${from}][x${k}]overlay=0:${a.y === "0" ? "0" : `'${a.y}'`}:enable='between(t,${t.start.toFixed(3)},${t.end.toFixed(3)})'[${to}]`;
   }).join(";");
   const joined = texts.length ? "vj" : "v";
   let join = `${ins}concat=n=${segments.length}:v=1:a=${audio ? 1 : 0}[${joined}]${audio ? "[a]" : ""}`;

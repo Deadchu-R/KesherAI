@@ -14,7 +14,7 @@
     export: "ייצוא", toChat: "שלח לצ'אט", empty: "פתח וידאו מצ'אט: \"עריכה בעורך הווידאו\" בתצוגה שלו.", clipH: "הקליפ הנבחר",
     split: "✂ פיצול", delete: "⌫ מחיקה", trimStart: "⇤ קיצוץ התחלה", trimEnd: "קיצוץ סוף ⇥", moveLeft: "◀ הזזה", moveRight: "הזזה ▶",
     soonH: "בקרוב", soon: "התמלול (מוחקים מילים כדי לחתוך), כתוביות מהדיבור, ו\"מה לעשות כאן?\" עם מודל הווידאו.",
-    kHomeEnd: "התחלה / סוף", videoTrack: "וידאו", musicTrack: "🎵 מוזיקה", musicH: "🎵 מוזיקה", musicNone: "＋ מהצ'אט…", musicFile: "מהמכשיר…", musicVol: "עוצמה", fadeIn: "הופעה", fadeOut: "היעלמות", duck: "להנמיך כשמדברים", musicRemove: "✕", duckDepth: "עומק ההנמכה", duckThr: "רגישות לקול", textColor: "צבע", textOutline: "קו מתאר", textAnim: "אנימציה", aFade: "עמעום", aNone: "בלי", aRise: "עולה", aDrop: "יורד", textSpeed: "מהירות", spFast: "מהירה", spNormal: "רגילה", spSlow: "איטית", cWhite: "לבן", cYellow: "צהוב", cRed: "אדום", cCyan: "תכלת", cGreen: "ירוק", cBlack: "שחור", oAuto: "לפי הסגנון", oNone: "בלי", oThin: "דק", oThick: "עבה", zXS: "זעיר", zXL: "ענק", musicPickL: "מוזיקה מהצ'אט", musicAdding: "מוסיף את המוזיקה לצ'אט…", musicDrag: "גרירה: מאיפה המוזיקה מתחילה", noMusic: "אין קבצי שמע בצ'אט", hint: "Space נגן · J/K/L · S פיצול · Q/W קיצוץ · Delete · המסלול הראשי סוגר רווחים",
+    kHomeEnd: "התחלה / סוף", videoTrack: "וידאו", musicTrack: "🎵 מוזיקה", musicH: "🎵 מוזיקה", musicNone: "＋ מהצ'אט…", musicFile: "מהמכשיר…", musicVol: "עוצמה", fadeIn: "הופעה", fadeOut: "היעלמות", duck: "להנמיך כשמדברים", musicRemove: "✕", duckDepth: "עומק ההנמכה", duckThr: "רגישות לקול", textColor: "צבע", textOutline: "קו מתאר", textAnim: "אנימציה", aFade: "עמעום", aNone: "בלי", aRise: "עולה", aDrop: "יורד", aType: "מכונת כתיבה", aLetters: "אות אחרי אות", tkValueL: "ערך במיקום הנגן", textSpeed: "מהירות", spFast: "מהירה", spNormal: "רגילה", spSlow: "איטית", cWhite: "לבן", cYellow: "צהוב", cRed: "אדום", cCyan: "תכלת", cGreen: "ירוק", cBlack: "שחור", oAuto: "לפי הסגנון", oNone: "בלי", oThin: "דק", oThick: "עבה", zXS: "זעיר", zXL: "ענק", musicPickL: "מוזיקה מהצ'אט", musicAdding: "מוסיף את המוזיקה לצ'אט…", musicDrag: "גרירה: מאיפה המוזיקה מתחילה", noMusic: "אין קבצי שמע בצ'אט", hint: "Space נגן · J/K/L · S פיצול · Q/W קיצוץ · Delete · המסלול הראשי סוגר רווחים",
     splitS: "פיצול", trimS: "התחלה", trimE: "סוף", deleteS: "מחיקה", playS: "נגן",
     toChatH: "שליחה לצ'אט", toChatMsg: "הודעה איתו (לא חובה)", cancel: "ביטול", send: "שלח", keysH: "קיצורים (כמו ב-Premiere וב-CapCut)", close: "סגור",
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
@@ -635,7 +635,7 @@
   /** A text drawn on a clear frame, as a PNG data URL. */
   function textPic(t) {
     const { w, h } = frameSize();
-    const key = `${t.text}|${t.style}|${t.pos}|${t.font ?? ""}|${t.size ?? ""}|${t.color ?? ""}|${t.outline ?? ""}|${w}x${h}`;
+    const key = `${t.text}|${t.style}|${t.pos}|${t.font ?? ""}|${t.size ?? ""}|${t.color ?? ""}|${t.outline ?? ""}|${window.KTextAnim.isTyped(t) ? 1 : 0}|${w}x${h}`;
     if (textPics.get(t.id)?.key === key) return textPics.get(t.id).url;
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
@@ -667,7 +667,10 @@
       g.fillText(l, w / 2, y);
     });
     const url = c.toDataURL("image/png");
-    textPics.set(t.id, { key, url });
+    // A typed text (typewriter / letter by letter) also gets the pieces it appears in, measured from the letters drawn.
+    const rtl = g.direction === "rtl";
+    const pieces = window.KTextAnim.isTyped(t) ? window.KTextAnim.piecesOf(lines.map((l, i) => { const lw = g.measureText(l).width, y0 = cy - block / 2 + lh * i; return { text: l, x0: w / 2 - lw / 2, x1: w / 2 + lw / 2, y0, y1: y0 + lh, rtl }; }), (x) => g.measureText(x).width, w, h) : [];
+    textPics.set(t.id, { key, url, pieces, cy: cy / h });
     return url;
   }
   const textOver = document.createElement("img");
@@ -675,16 +678,52 @@
   textOver.alt = "";
   textOver.hidden = true;
   video.parentElement.append(textOver);
+  // A typed text is drawn piece by piece on a canvas of the frame's size (an <img> cannot show part of itself in steps).
+  const textCanvas = document.createElement("canvas");
+  textCanvas.className = "still text-over";
+  textCanvas.hidden = true;
+  video.parentElement.append(textCanvas);
+  const textImages = new Map();
+  /** The picture of a text as a loaded image (kept by its data URL), or undefined until it has loaded. */
+  function textImage(url) {
+    let im = textImages.get(url);
+    if (!im) { im = document.createElement("img"); im.src = url; im.onload = () => syncText(now); textImages.clear(); textImages.set(url, im); }
+    return im.complete && im.naturalWidth ? im : undefined;
+  }
   /** Shows the text that is on at the playhead over the player. */
   function syncText(t) {
     const on = texts.filter((x) => t >= x.start && t < x.end).at(-1);
-    textOver.hidden = !on;
+    const typed = !!on && window.KTextAnim.isTyped(on);
+    textOver.hidden = !on || typed;
+    textCanvas.hidden = !on || !typed;
     if (!on) return;
-    textOver.src = textPic(on);
-    // The same in and out as the export (textanim.js): a fade by default, or a slide, or none.
+    const url = textPic(on), pic = textPics.get(on.id);
+    // The same in and out as the export (textanim.js): a fade by default, or a slide, or none, or typed letter by letter.
     const look = window.KTextAnim.at(on, t);
-    textOver.style.opacity = String(look.opacity);
-    textOver.style.transform = look.dy ? `translateY(${(look.dy * 100).toFixed(2)}%)` : "";
+    // And the text's own keys (textkeys.js): opacity, size and place over its time.
+    const k = window.KTextKeys.at(on.keys, t - on.start);
+    const el = typed ? textCanvas : textOver;
+    if (typed) {
+      const im = textImage(url);
+      const { w, h } = frameSize();
+      if (textCanvas.width !== w || textCanvas.height !== h) { textCanvas.width = w; textCanvas.height = h; }
+      const g = textCanvas.getContext("2d");
+      g.clearRect(0, 0, w, h);
+      if (im) {
+        const times = window.KTextAnim.pieceTimes(pic.pieces.length, on);
+        pic.pieces.forEach(([x, y, pw, ph], i) => {
+          const a = window.KTextAnim.pieceAlpha(on, times, i, t);
+          if (a <= 0) return;
+          g.globalAlpha = a;
+          g.drawImage(im, x, y, pw, ph, x, y, pw, ph);
+        });
+        g.globalAlpha = 1;
+      }
+    } else textOver.src = url;
+    el.style.opacity = String(look.opacity * k.o);
+    el.style.transformOrigin = `50% ${((pic?.cy ?? 0.5) * 100).toFixed(2)}%`;
+    const dy = (look.dy + k.y) * 100, dx = k.x * 100;
+    el.style.transform = dy || dx || k.s !== 1 ? `translate(${dx.toFixed(2)}%, ${dy.toFixed(2)}%) scale(${k.s.toFixed(4)})` : "";
   }
   const musicAudio = document.createElement("audio");
   /** The depth over the timeline ({ t, v } in seconds and dB; duck.js); none = the fixed "Lowered by" depth everywhere. */
@@ -1461,6 +1500,7 @@
     $("textSpeed").value = t.animSpeed ?? "normal";
     // The times follow a drag on the text lane, but not while one of them is being typed into.
     for (const [id, v] of [["textStart", t.start], ["textEnd", t.end]]) if (document.activeElement !== $(id)) $(id).value = v.toFixed(1);
+    showTextKeys();
   }
   /** Changes one field of the chosen text, then saves and draws again. */
   const setChosenText = (fn) => { const t = texts.find((x) => x.id === chosenText); if (t) { fn(t); void saveEdit(); render(); } };
@@ -1472,6 +1512,25 @@
   const setAnim = () => setChosenText((t) => { delete t.anim; delete t.animSpeed; Object.assign(t, window.KTextAnim.clean({ anim: $("textAnim").value, animSpeed: $("textSpeed").value })); });
   $("textAnim").onchange = setAnim;
   $("textSpeed").onchange = setAnim;
+  // Text keyframes (textkeys.js): the picked curve's value at the playhead; the slider sets a key there, ◆ keeps the value as a key.
+  const tkProp = () => (window.KTextKeys.RANGES[$("tkProp").value] ? $("tkProp").value : "o");
+  const tkText = () => texts.find((x) => x.id === chosenText);
+  const tkRel = (t) => Math.min(Math.max(0, now - t.start), t.end - t.start);
+  /** Puts the slider, its label and the key buttons in step with the chosen text, curve and playhead. */
+  function showTextKeys() {
+    const t = tkText();
+    if (!t) return;
+    const p = tkProp(), [min, max] = window.KTextKeys.RANGES[p], v = window.KTextKeys.at(t.keys, tkRel(t))[p];
+    $("tkValue").min = String(min); $("tkValue").max = String(max);
+    if (document.activeElement !== $("tkValue")) $("tkValue").value = String(v);
+    $("tkLabel").textContent = p === "o" || p === "s" ? `${Math.round(v * 100)}%` : `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
+    $("tkDel").disabled = !window.KTextKeys.hasKeyAt(t.keys, p, tkRel(t));
+  }
+  const setTextKey = (value) => setChosenText((t) => { t.keys = window.KTextKeys.setKey(t.keys, tkProp(), tkRel(t), value, t.end - t.start); if (!Object.keys(t.keys).length) delete t.keys; });
+  $("tkProp").onchange = showTextKeys;
+  $("tkAdd").onclick = () => { const t = tkText(); if (t) setTextKey(window.KTextKeys.at(t.keys, tkRel(t))[tkProp()]); };
+  $("tkValue").oninput = () => setTextKey(Number($("tkValue").value));
+  $("tkDel").onclick = () => setChosenText((t) => { t.keys = window.KTextKeys.removeKey(t.keys, tkProp(), tkRel(t), t.end - t.start); if (!Object.keys(t.keys).length) delete t.keys; });
   // Start and end in seconds: kept inside the edit, the end at least 0.2 s after the start.
   $("textStart").onchange = () => setChosenText((t) => { const v = Number($("textStart").value); if (Number.isFinite(v)) t.start = Math.max(0, Math.min(v, t.end - 0.2)); $("textStart").value = t.start.toFixed(1); });
   $("textEnd").onchange = () => setChosenText((t) => { const v = Number($("textEnd").value); if (Number.isFinite(v)) t.end = Math.min(total(), Math.max(v, t.start + 0.2)); $("textEnd").value = t.end.toFixed(1); });
@@ -1487,7 +1546,9 @@
       const blob = await (await fetch(textPic(t))).blob();
       const { path } = await am.uploadMedia(new File([blob], `text-${t.id}-${Date.now().toString(36)}.png`, { type: "image/png" }));
       if (!path) throw new Error(T("needChat", "To add clips, open the video editor from a chat"));
-      out.push({ path, start: Math.round(t.start * 1000) / 1000, end: Math.round(t.end * 1000) / 1000, ...window.KTextAnim.clean(t) });
+      const pic = textPics.get(t.id);
+      // A typed text goes with the pieces it appears in; keys and the anchor (the text's middle) go with every text.
+      out.push({ path, start: Math.round(t.start * 1000) / 1000, end: Math.round(t.end * 1000) / 1000, ...window.KTextAnim.clean(t), ...(pic?.pieces?.length ? { pieces: pic.pieces } : {}), ...(t.keys ? { keys: t.keys } : {}), cy: Math.round((pic?.cy ?? 0.5) * 1000) / 1000 });
     }
     return { texts: out };
   }

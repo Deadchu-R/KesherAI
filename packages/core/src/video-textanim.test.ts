@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTextAnim, textAnimFilter, textAnimSeconds, TEXT_ANIM_TRAVEL } from "./video-textanim.js";
+import { cleanTextAnim, textAnimFilter, textAnimSeconds, TEXT_ANIM_TRAVEL, cleanPieces, isTyped, pieceTimes, MAX_PIECES, LETTER_FADE, type Piece } from "./video-textanim.js";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { cutArgs } from "./video-cut.js";
 // @ts-expect-error plain browser script, it sets globalThis.KTextAnim
 import "../../../plugins/video-editor/ui/textanim.js";
@@ -58,3 +62,91 @@ test("cutArgs puts the choice into the graph; a text without one keeps the old g
   assert.match(g({ anim: "none" }), /\[1:v\]format=rgba\[x0\];\[vj\]\[x0\]overlay=0:0:enable=/);
   assert.match(g({ anim: "rise" }), /overlay=0:'if\(lt\(t,/);
 });
+
+// ---- typewriter / letter by letter ----
+type TA = { isTyped(t: unknown): boolean; pieceTimes(n: number, t: unknown): number[]; pieceAlpha(t: unknown, times: number[], i: number, now: number): number; piecesOf(lines: unknown[], measure: (s: string) => number, w: number, h: number): number[][] };
+const K = (globalThis as unknown as { KTextAnim: TA }).KTextAnim;
+
+test("typed kinds are known and kept; the page and the export time the pieces the same", () => {
+  assert.deepEqual(cleanTextAnim({ anim: "type" }), { anim: "type" });
+  assert.deepEqual(cleanTextAnim({ anim: "letters", animSpeed: "fast" }), { anim: "letters", animSpeed: "fast" });
+  assert.ok(isTyped({ anim: "type" }) && !isTyped({ anim: "rise" }) && K.isTyped({ anim: "letters" }) && !K.isTyped({}));
+  for (const sp of [undefined, "fast", "slow"]) for (const n of [1, 5, 40]) for (const dur of [0.5, 3, 10]) {
+    const t = { anim: "type", ...(sp ? { animSpeed: sp } : {}), start: 2, end: 2 + dur };
+    const a = pieceTimes(n, cleanTextAnim(t), t.start, t.end), b = K.pieceTimes(n, t);
+    assert.equal(a.length, b.length);
+    a.forEach((x, i) => assert.ok(Math.abs(x - b[i]!) < 1e-9));
+  }
+});
+
+test("typing takes at most 70% of the text's time; the last piece starts before the end", () => {
+  const times = pieceTimes(100, { anim: "type" }, 0, 2);
+  assert.ok(times[99]! < 1.4 + 1e-9);
+  assert.equal(times[0], 0);
+  assert.ok(Math.abs(pieceTimes(8, { anim: "type" }, 1, 20)[7]! - (1 + (7 * 0.5) / 8)) < 1e-9);
+});
+
+test("a typed piece is there or not; a letters piece fades in over LETTER_FADE; the typed text has no fade-in", () => {
+  const t = { anim: "type", start: 0, end: 4 }, times = [1, 2];
+  assert.equal(K.pieceAlpha(t, times, 0, 0.99), 0);
+  assert.equal(K.pieceAlpha(t, times, 0, 1), 1);
+  assert.ok(Math.abs(K.pieceAlpha({ ...t, anim: "letters" }, times, 0, 1 + LETTER_FADE / 2) - 0.5) < 1e-9);
+  assert.equal(G.KTextAnim.at(t, 0).opacity, 1);
+  assert.equal(G.KTextAnim.at(t, 0.01).opacity, 1);
+});
+
+test("the pieces: one per letter in reading order (left to right, or right to left for Hebrew), edges reach the frame", () => {
+  const m = (s: string) => s.length * 10;
+  const ltr = K.piecesOf([{ text: "abc", x0: 100, x1: 130, y0: 40, y1: 60, rtl: false }], m, 400, 100);
+  assert.deepEqual(ltr, [[0, 0, 110, 100], [110, 0, 10, 100], [120, 0, 280, 100]]);
+  const rtl = K.piecesOf([{ text: "שלום", x0: 100, x1: 140, y0: 40, y1: 60, rtl: true }], m, 400, 100);
+  assert.equal(rtl.length, 4);
+  assert.deepEqual(rtl[0], [130, 0, 270, 100]);
+  assert.equal(rtl[3]![0], 0);
+  const two = K.piecesOf([{ text: "a", x0: 0, x1: 10, y0: 10, y1: 30, rtl: false }, { text: "b", x0: 0, x1: 10, y0: 40, y1: 60, rtl: false }], m, 100, 100);
+  assert.equal(two[0]![1], 0);
+  assert.equal(two[0]![1]! + two[0]![3]!, 35);
+  assert.equal(two[1]![1], 35);
+  assert.equal(two[1]![1]! + two[1]![3]!, 100);
+});
+
+test("a long text is grouped to at most MAX_PIECES pieces that still cover every letter", () => {
+  const text = "x".repeat(200);
+  const ps = K.piecesOf([{ text, x0: 0, x1: 2000, y0: 0, y1: 20, rtl: false }], (s) => s.length * 10, 2000, 100);
+  assert.ok(ps.length <= MAX_PIECES);
+  assert.equal(ps.reduce((n, p) => n + p[2]!, 0), 2000);
+});
+
+test("cleanPieces keeps only whole rectangles inside the frame, at most MAX_PIECES", () => {
+  assert.deepEqual(cleanPieces([[1.4, 2, 30, 40], [1, 2, 0, 5], "x", [-1, 0, 5, 5], [1, 2, 3]]), [[1, 2, 30, 40]]);
+  assert.equal(cleanPieces(Array.from({ length: 200 }, () => [0, 0, 5, 5])).length, MAX_PIECES);
+  assert.deepEqual(cleanPieces(null), []);
+});
+
+test("cutArgs: a typed text is cropped into pieces, each shown from its second; one without pieces keeps the fade", () => {
+  const g = (t: object) => { const a = cutArgs("in.mp4", "out.mp4", [{ from: 0, to: 4 }], true, undefined, undefined, undefined, undefined, undefined, 0, [{ file: "t.png", start: 1, end: 3, ...t }]); return a[a.indexOf("-filter_complex") + 1]!; };
+  const typed = g({ anim: { anim: "letters" }, pieces: [[0, 0, 100, 50], [100, 0, 100, 50]] });
+  assert.match(typed, /\[1:v\]format=rgba,split=2\[x0s0\]\[x0s1\]/);
+  assert.match(typed, /crop=100:50:100:0,format=rgba,fade=t=in:st=\d\.\d+:d=0\.180:alpha=1,fade=t=out/);
+  assert.match(typed, /\[x0o0\]\[x0p1\]overlay=x='[^']+':y='[^']+':eval=frame:enable='between\(t,/);
+  assert.match(typed, /\[v\]/);
+  assert.match(g({ anim: { anim: "type" } }), /fade=t=in/); // no pieces: plain path
+});
+
+test("a real FFmpeg run of a typed text with keys finishes", { skip: !hasFfmpeg() }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "kesher-ta-"));
+  const png = join(dir, "t.png"), src = join(dir, "s.mp4"), out = join(dir, "o.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=white@0.8:s=320x180:d=1,format=rgba", "-frames:v", "1", png]);
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=320x180:r=10:d=2", "-pix_fmt", "yuv420p", src]);
+  const keys = { s: [{ t: 0, v: 1 }, { t: 1, v: 1.5 }], x: [{ t: 0, v: 0 }, { t: 1, v: 0.1 }], o: [{ t: 0, v: 1 }, { t: 1, v: 0.5 }] };
+  const text = { file: png, start: 0.2, end: 1.8, anim: { anim: "letters" as const }, pieces: [[0, 0, 100, 180], [100, 0, 100, 180], [200, 0, 120, 180]] as Piece[], cy: 0.5, keys };
+  execFileSync("ffmpeg", cutArgs(src, out, [{ from: 0, to: 2 }], false, undefined, undefined, undefined, undefined, undefined, 0, [text]), { stdio: "pipe" });
+  assert.ok(statSync(out).size > 1000);
+  // a typewriter without keys, and a plain text with only keys
+  const out2 = join(dir, "o2.mp4"), out3 = join(dir, "o3.mp4");
+  execFileSync("ffmpeg", cutArgs(src, out2, [{ from: 0, to: 2 }], false, undefined, undefined, undefined, undefined, undefined, 0, [{ ...text, anim: { anim: "type" }, keys: undefined }]), { stdio: "pipe" });
+  execFileSync("ffmpeg", cutArgs(src, out3, [{ from: 0, to: 2 }], false, undefined, undefined, undefined, undefined, undefined, 0, [{ file: png, start: 0.2, end: 1.8, keys }]), { stdio: "pipe" });
+  assert.ok(statSync(out2).size > 1000 && statSync(out3).size > 1000);
+});
+
+function hasFfmpeg(): boolean { try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); return true; } catch { return false; } }
