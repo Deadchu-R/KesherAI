@@ -5889,3 +5889,4 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 /* The Images page's running request (design ImagesDeviceProgress): who makes it, step x of y, a bar, the newest preview. */
 .images-progress { max-width: min(420px, 100%); margin: 4px 0 8px; }
 .images-progress .job-text b { color: var(--text); font-weight: 600; }
+.study-kinds { margin-top: 8px; }

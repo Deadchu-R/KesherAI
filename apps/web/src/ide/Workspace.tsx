@@ -12,6 +12,7 @@ import { TerminalPane } from "./Terminal";
 import { useSessionEnv } from "../CodeEnvironment";
 import { GitPanel } from "./GitPanel";
 import { AgentCliBar } from "./AgentCliBar";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -142,10 +143,8 @@ export function Workspace({ convId, events, refresh, onFixInChat }: { convId: st
             {current ? (
               <>
                 {PREVIEW_OR_TEXT.test(current) && (
-                  <div className="seg-pills ws-view" role="tablist">
-                    <button type="button" role="tab" aria-selected={!asText} className={asText ? "" : "on"} onClick={() => setAsText(false)}>{L("תצוגה", "Preview")}</button>
-                    <button type="button" role="tab" aria-selected={asText} className={asText ? "on" : ""} onClick={() => setAsText(true)}>{L("טקסט", "Text")}</button>
-                  </div>
+                  <Segmented className="ws-view" aria-label={L("תצוגה", "View")} value={asText ? "text" : "preview"} onChange={(id) => setAsText(id === "text")}
+                    options={[{ id: "preview", label: L("תצוגה", "Preview") }, { id: "text", label: L("טקסט", "Text") }]} />
                 )}
                 {PREVIEW_FIRST.test(current) || (PREVIEW_OR_TEXT.test(current) && !asText)
                   ? <FilePreview convId={convId} path={current} reloadKey={refresh} />

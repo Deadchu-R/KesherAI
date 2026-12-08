@@ -6,6 +6,7 @@ import { useState } from "react";
 import { calcCorrect, LAB_VALUES, practiceProblem, type CalcKind, type LabValue, type StudyDrug, type CalcProblem } from "@kesher/shared";
 import { api } from "../../api";
 import { CourseInfo, L, call } from "./common";
+import { Segmented } from "../../ui/Segmented";
 
 /** The course's drug cards: the list, adding one from the material, and each card's fields. */
 export function Drugs({ courseId, info, onChange }: { courseId: string; info: CourseInfo; onChange: () => void }) {
@@ -107,9 +108,7 @@ export function CalcPractice() {
   return (
     <section className="study-calc">
       <p className="muted small">{L("התשובה מחושבת בקוד, לא במודל — אפשר לסמוך עליה. תמיד לבדוק מול הוראות המחלקה.", "The answer is computed by code, not by a model. Always check against your ward's rules.")}</p>
-      <div className="seg-pills" role="tablist" aria-label={L("סוג חישוב", "Kind")}>
-        {CALC.map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => next(k)}>{L(...n)}</button>)}
-      </div>
+      <Segmented aria-label={L("סוג חישוב", "Kind")} value={kind} onChange={next} options={CALC.map(([k, n]) => ({ id: k, label: L(...n) }))} />
       <div className="card">
         <p className="study-calc-q" dir="auto">{calcQuestion(p)}</p>
         <form className="study-calc-answer" onSubmit={(e) => { e.preventDefault(); setChecked(calcCorrect(Number(answer.replace(",", ".")), p.result)); }}>

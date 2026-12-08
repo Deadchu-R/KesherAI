@@ -5,6 +5,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { DesignCanvas } from "./DesignCanvas";
 import "./design-page.css";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -43,10 +44,11 @@ const when = (iso: string) => new Date(iso).toLocaleString(getLocale() === "he" 
 export function DesignPage() {
   const [tab, setTab] = useState<"canvas" | "boards">("canvas");
   const pills = (
-    <div className="seg-pills" role="tablist" aria-label={L("תצוגה", "View")}>
-      <button type="button" role="tab" aria-selected={tab === "canvas"} className={tab === "canvas" ? "on" : ""} onClick={() => setTab("canvas")}>🎨 {L("קנבס אישורים", "Approvals canvas")}</button>
-      <button type="button" role="tab" aria-selected={tab === "boards"} className={tab === "boards" ? "on" : ""} onClick={() => setTab("boards")}>🖼️ {L("לוחות", "Boards")}</button>
-    </div>
+    <Segmented aria-label={L("תצוגה", "View")} value={tab} onChange={setTab}
+      options={[
+        { id: "canvas" as const, label: `🎨 ${L("קנבס אישורים", "Approvals canvas")}` },
+        { id: "boards" as const, label: `🖼️ ${L("לוחות", "Boards")}` },
+      ]} />
   );
   if (tab === "canvas") {
     return (
@@ -122,10 +124,11 @@ function DesignBoards({ pills }: { pills: ReactNode }) {
         <details className="small"><summary>{L("מה נכשל", "What failed")}</summary><ul dir="ltr">{s.last.errors.map((e) => <li key={e}>{e}</li>)}</ul></details>
       )}
       {s.boards.length > 0 && (
-        <div className="seg-pills" role="tablist" aria-label={L("אילו לוחות", "Which boards")}>
-          <button type="button" role="tab" aria-selected={!onlyNew} className={!onlyNew ? "on" : ""} onClick={() => setOnlyNew(false)}>{L("הכל", "All")} ({s.boards.length})</button>
-          <button type="button" role="tab" aria-selected={onlyNew} className={onlyNew ? "on" : ""} onClick={() => setOnlyNew(true)}>{L("הכי חדש", "Newest")} ({newCount})</button>
-        </div>
+        <Segmented aria-label={L("אילו לוחות", "Which boards")} value={onlyNew ? "new" : "all"} onChange={(id) => setOnlyNew(id === "new")}
+          options={[
+            { id: "all", label: `${L("הכל", "All")} (${s.boards.length})` },
+            { id: "new", label: `${L("הכי חדש", "Newest")} (${newCount})` },
+          ]} />
       )}
       {s.available && !s.boards.length && !s.running && <p className="muted">{L("עוד אין לוחות. לחץ ״צלם שוב״.", "No boards yet. Tap “Render again”.")}</p>}
       {groups.map(([g, list]) => (

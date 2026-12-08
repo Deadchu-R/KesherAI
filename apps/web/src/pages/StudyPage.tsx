@@ -30,6 +30,7 @@ import { BackLink, Benefits, CLINICAL_TABS, CourseModel, ModelWait, SIMPLE_TABS,
 import { Glossary, LectureView, RATINGS } from "./study/StudyLectureView";
 import { CalcPractice, Drugs, LabValues } from "./study/StudyClinical";
 import { clipboardWrite } from "../clipboard";
+import { Segmented } from "../ui/Segmented";
 
 /**
  * Study (students): courses and their lectures, summaries, flashcards on a spaced-repetition schedule, quizzes,
@@ -125,14 +126,9 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
       {info.plan && !lectureId && <ExamPlanCard id={id} plan={info.plan} />}
       {!lectureId && <SyllabusCard id={id} syllabus={info.syllabus ?? null} onChange={load} />}
       <ModelWait />
-      <div className="seg-pills" role="tablist" aria-label={L("חלקי הקורס", "Course sections")}>
-        {TABS.filter(([t]) => clinicalField(info.course.field) || !CLINICAL_TABS.has(t)).filter(([t]) => !prefs?.simple || allTabs || SIMPLE_TABS.has(t) || t === on).map(([t, n]) => (
-          <button key={t} type="button" role="tab" aria-selected={on === t} className={on === t ? "on" : ""} onClick={() => go(`#/study/${id}/${t}`)}>
-            {L(...n)}{t === "review" && info.due ? ` (${info.due})` : ""}
-          </button>
-        ))}
-        {prefs?.simple && <button type="button" className="study-more-tabs" aria-expanded={allTabs} onClick={() => setAllTabs(!allTabs)}>{allTabs ? L("פחות", "Fewer") : `⋯ ${L("עוד כלים", "More tools")}`}</button>}
-      </div>
+      <Segmented aria-label={L("חלקי הקורס", "Course sections")} value={on as string} onChange={(t) => go(`#/study/${id}/${t}`)}
+        options={TABS.filter(([t]) => clinicalField(info.course.field) || !CLINICAL_TABS.has(t)).filter(([t]) => !prefs?.simple || allTabs || SIMPLE_TABS.has(t) || t === on).map(([t, n]) => ({ id: t as string, label: `${L(...n)}${t === "review" && info.due ? ` (${info.due})` : ""}` }))} />
+      {prefs?.simple && <button type="button" className="study-more-tabs" aria-expanded={allTabs} onClick={() => setAllTabs(!allTabs)}>{allTabs ? L("פחות", "Fewer") : `⋯ ${L("עוד כלים", "More tools")}`}</button>}
       {lectureId ? <LectureView key={`${lectureId}-${startAt ?? ""}`} courseId={id} lectureId={lectureId} courseField={info.course.field} {...(startAt !== undefined ? { startAt } : {})} onChange={load} />
         : on === "notes" ? <StudyNotesTab courseId={id} />
         : on === "papers" ? <StudyPapers courseId={id} courseName={info.course.name} />
@@ -210,11 +206,12 @@ function AskCourse({ courseId, hasLectures }: { courseId: string; hasLectures: b
   if (!hasLectures) return <p className="muted">{L("קודם הוסיפי הרצאה: התשובות מגיעות רק מההרצאות שלך.", "Add a lecture first: answers come only from your lectures.")}</p>;
   return (
     <section className="study-ask">
-      <div className="seg-pills" role="tablist" aria-label={L("איך לומדים", "How to study")}>
-        <button type="button" role="tab" aria-selected={mode === "ask"} className={mode === "ask" ? "on" : ""} onClick={() => switchMode("ask")}>{L("השאלות שלי", "My questions")}</button>
-        <button type="button" role="tab" aria-selected={mode === "study"} className={mode === "study" ? "on" : ""} onClick={() => switchMode("study")}>{L("מצב תרגול: המורה שואלת", "Study mode: the tutor asks")}</button>
-        <button type="button" role="tab" aria-selected={mode === "homework"} className={mode === "homework" ? "on" : ""} onClick={() => switchMode("homework")}>{L("שיעורי בית: צעד אחר צעד", "Homework: step by step")}</button>
-      </div>
+      <Segmented aria-label={L("איך לומדים", "How to study")} value={mode} onChange={switchMode}
+        options={[
+          { id: "ask" as const, label: L("השאלות שלי", "My questions") },
+          { id: "study" as const, label: L("מצב תרגול: המורה שואלת", "Study mode: the tutor asks") },
+          { id: "homework" as const, label: L("שיעורי בית: צעד אחר צעד", "Homework: step by step") },
+        ]} />
       <p className="muted small">{mode === "homework" ? L("הדביקי את התרגיל. המורה עוזרת צעד אחר צעד: כתבי כל צעד שעשית והיא תבדוק, בקשי רמז כשנתקעת, ופתרון מלא כשתרצי.", "Paste the exercise. The tutor helps step by step: write each step you took and it checks it, ask for a hint when stuck, and for the full solution when you want it.") : mode === "ask" ? L("התשובות רק מההרצאות שלך, עם שם ההרצאה ליד כל עובדה. כשההרצאות לא מכסות שאלה, זה ייאמר.", "Answers come only from your lectures, with the lecture named by each fact. When they do not cover a question, it says so.") : L("המורה שואלת שאלה אחת מההרצאות שלך, מחכה לתשובה, אומרת אם צדקת ומסבירה, וממשיכה. אפשר לבקש רמז.", "The tutor asks one question from your lectures, waits for your answer, says whether it is right and explains, then goes on. You can ask for a hint.")}</p>
       {(
         <label className="study-check"><input type="checkbox" checked={oral} onChange={(e) => { setOral(e.target.checked); if (!e.target.checked) stopSpeaking(); }} /> 🗣 {mode === "study" ? L("בעל פה: השאלות מוקראות ועונים בקול, כמו מבחן בעל פה", "Oral: questions read aloud, you answer by voice, like an oral exam") : L("בקול: שואלים במיקרופון ושומעים את התשובה", "By voice: ask with the microphone and hear the answer")}</label>
@@ -252,10 +249,11 @@ function StudyGames({ courseId, courseName, terms }: { courseId: string; courseN
   const [game, setGame] = useState<"match" | "palace">("match");
   return (
     <>
-      <div className="seg-pills" role="tablist" aria-label={L("משחק", "Game")}>
-        <button type="button" role="tab" aria-selected={game === "match"} className={game === "match" ? "on" : ""} onClick={() => setGame("match")}>🎯 {L("התאמה נגד השעון", "Match against the clock")}</button>
-        <button type="button" role="tab" aria-selected={game === "palace"} className={game === "palace" ? "on" : ""} onClick={() => setGame("palace")}>🏛 {L("ארמון זיכרון", "Memory palace")}</button>
-      </div>
+      <Segmented aria-label={L("משחק", "Game")} value={game} onChange={setGame}
+        options={[
+          { id: "match" as const, label: `🎯 ${L("התאמה נגד השעון", "Match against the clock")}` },
+          { id: "palace" as const, label: `🏛 ${L("ארמון זיכרון", "Memory palace")}` },
+        ]} />
       {game === "match" ? <StudyMatch courseId={courseId} courseName={courseName} terms={terms} /> : <StudyPalace courseId={courseId} terms={terms} />}
     </>
   );

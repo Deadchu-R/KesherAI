@@ -5,6 +5,7 @@ import { getLocale, he$ } from "../i18n";
 import { LineIcon } from "../ui/Glyph";
 import { fileIcon } from "../attach-lines";
 import { offerPart, usePluginUi } from "../plugins";
+import { Segmented } from "../ui/Segmented";
 
 // three.js is big: the 3D viewer loads only when a model is opened.
 const ModelViewer = lazy(() => import("../ModelViewer"));
@@ -126,9 +127,8 @@ export function FilePreview({ convId, path, reloadKey }: { convId: string; path:
       {p?.kind === "table" && (
         <>
           {p.sheets.length > 1 && (
-            <div className="seg-pills" role="tablist">
-              {p.sheets.map((s, i) => <button key={s.name + i} type="button" role="tab" aria-selected={i === sheet} className={i === sheet ? "on" : ""} onClick={() => setSheet(i)} dir="auto">{s.name}</button>)}
-            </div>
+            <Segmented aria-label={L("גיליונות", "Sheets")} value={String(sheet)} onChange={(id) => setSheet(Number(id))}
+              options={p.sheets.map((s, i) => ({ id: String(i), label: s.name }))} />
           )}
           {(() => {
             const s = p.sheets[sheet];
