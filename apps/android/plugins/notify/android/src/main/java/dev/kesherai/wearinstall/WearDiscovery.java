@@ -88,6 +88,16 @@ final class WearDiscovery {
         if (resolving || toResolve.isEmpty()) return;
         resolving = true;
         NsdServiceInfo info = toResolve.poll();
+        try {
+            resolveOne(info);
+        } catch (RuntimeException e) {
+            // NsdManager refused (e.g. a listener still in use): skip this one; an error here ends the app.
+            done();
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void resolveOne(NsdServiceInfo info) {
         nsd.resolveService(info, new NsdManager.ResolveListener() {
             @Override public void onResolveFailed(NsdServiceInfo i, int code) { done(); }
             @Override public void onServiceResolved(NsdServiceInfo i) {

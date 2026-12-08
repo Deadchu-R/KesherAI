@@ -86,7 +86,7 @@ public class WearInstallPlugin extends Plugin {
     /** Looks again for the paired watch (Wear Data Layer) and the phone's Wi-Fi. */
     @PluginMethod
     public void check(PluginCall call) {
-        worker.execute(() -> {
+        work(() -> {
             refreshWatch();
             refreshWifi();
             publish();
@@ -152,7 +152,7 @@ public class WearInstallPlugin extends Plugin {
         if (!ready(call, where)) return;
         synchronized (flow) { flow.working(); }
         publishAndResolve(call);
-        worker.execute(() -> {
+        work(() -> {
             Socket plain = null;
             try {
                 WearAdbKey key = WearAdbKey.load(getContext());
@@ -193,7 +193,23 @@ public class WearInstallPlugin extends Plugin {
         }
         synchronized (flow) { flow.working(); }
         publishAndResolve(call);
-        worker.execute(() -> runInstall(where[0], Integer.parseInt(where[1])));
+        work(() -> runInstall(where[0], Integer.parseInt(where[1])));
+    }
+
+    /**
+     * Runs a step on the worker thread. An error that escapes there (an Error such as a missing class, not only an
+     * Exception) would end the whole app; here it becomes the guide's "something went wrong" step instead.
+     */
+    private void work(Runnable step) {
+        worker.execute(() -> {
+            try {
+                step.run();
+            } catch (Throwable t) {
+                String detail = t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage());
+                synchronized (flow) { flow.failed(Problem.OTHER, detail.length() > 300 ? detail.substring(0, 300) : detail); }
+                publish();
+            }
+        });
     }
 
     private void runInstall(String host, int port) {

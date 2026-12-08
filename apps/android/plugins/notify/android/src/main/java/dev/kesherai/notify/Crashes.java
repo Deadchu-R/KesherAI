@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
+import dev.kesherai.notify.core.CrashFiles;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
@@ -18,10 +19,21 @@ final class Crashes {
     private Crashes() {}
 
     private static final String PREFS = "kesher-crash";
+    /** The folder (in the app's private files) with the last {@link CrashFiles#KEEP} crash files. */
+    static final String DIR = "crashes";
+    /** The thread Capacitor runs plugin methods on; it rethrows their exceptions, which would end the app. */
+    static final String PLUGIN_THREAD = "CapacitorPlugins";
     private static boolean installed;
+    /** The app's screen, to start it again after a plugin's error (weak: never keeps a closed screen alive). */
+    private static java.lang.ref.WeakReference<android.app.Activity> screen = new java.lang.ref.WeakReference<>(null);
 
-    /** Keeps Android's own handler (it closes the app and shows its dialog) after writing the crash down. */
+    /**
+     * Writes every crash down (preferences for the connect page, a file for the phone's Settings). An error on
+     * Capacitor's plugin thread starts the screen again instead of closing the app (at most twice in five minutes,
+     * so it never loops); anything else goes on to Android's own handler, which closes the app.
+     */
     static synchronized void install(Context context) {
+        if (context instanceof android.app.Activity) screen = new java.lang.ref.WeakReference<>((android.app.Activity) context);
         if (installed) return;
         installed = true;
         final Context app = context.getApplicationContext();
@@ -32,8 +44,29 @@ final class Crashes {
             } catch (Throwable ignored) {
                 // never in the way of the crash itself
             }
+            try {
+                if (PLUGIN_THREAD.equals(thread.getName()) && recover(app)) return;
+            } catch (Throwable ignored) {
+                // fall through to Android's handler
+            }
             if (previous != null) previous.uncaughtException(thread, error);
         });
+    }
+
+    /**
+     * Starts the screen again on the main thread (a new Capacitor bridge with a new plugin thread; the start page then
+     * shows the crash). False when there is no screen or this already happened twice in five minutes.
+     */
+    private static boolean recover(Context app) {
+        final android.app.Activity a = screen.get();
+        if (a == null || a.isFinishing()) return false;
+        SharedPreferences p = app.getSharedPreferences("kesher-plugin-crash", Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        int count = CrashFiles.allowRecovery(p.getLong("first", 0), p.getInt("count", 0), now);
+        if (count < 0) return false;
+        p.edit().putLong("first", count == 1 ? now : p.getLong("first", now)).putInt("count", count).commit();
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(a::recreate);
+        return true;
     }
 
     /** Writes one crash (or a refusal the app survived) down; commit() because the process may end right after. */
@@ -42,6 +75,11 @@ final class Crashes {
         t.printStackTrace(new PrintWriter(s));
         String stack = s.toString();
         if (stack.length() > 6000) stack = stack.substring(0, 6000);
+        try {
+            CrashFiles.write(new java.io.File(c.getFilesDir(), DIR), System.currentTimeMillis(), where + "\n" + t + "\n\n" + stack);
+        } catch (Throwable ignored) {
+            // the preferences below still keep it
+        }
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putLong("at", System.currentTimeMillis())
             .putString("where", where)
@@ -109,6 +147,17 @@ final class Crashes {
         o.put("stack", p.getString("stack", ""));
         o.put("device", p.getString("device", ""));
         p.edit().clear().apply();
+        return o;
+    }
+
+    /** { name, at, text } of the newest crash file (empty when there is none); the file stays. */
+    static JSObject newestFile(Context c) throws java.io.IOException {
+        JSObject o = new JSObject();
+        java.io.File[] all = CrashFiles.list(new java.io.File(c.getFilesDir(), DIR));
+        if (all.length == 0) return o;
+        o.put("name", all[0].getName());
+        o.put("at", CrashFiles.time(all[0]));
+        o.put("text", CrashFiles.read(all[0]));
         return o;
     }
 
