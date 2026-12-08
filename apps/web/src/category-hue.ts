@@ -14,6 +14,13 @@ const HUES: Record<string, number> = {
   everyday: 95,
   system: 225,
   more: 250,
+  // Model kinds (Models page tabs); `code` and `more` above are shared.
+  chat: 150,
+  image: 330,
+  video: 300,
+  music: 20,
+  speech: 60,
+  storage: 180,
 };
 
 /**

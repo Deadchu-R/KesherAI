@@ -1,3 +1,4 @@
+import { categoryStyle } from "../category-hue";
 import { GpuCheck } from "../GpuCheck";
 import { loadReasonText, type LoadReason } from "../load-reason";
 import { ComfyOnlyKind, ModelKindCard } from "../ModelKinds";
@@ -431,7 +432,7 @@ export function ModelsPage() {
       <RouterModelCard />
       <nav className="tabs" role="tablist" aria-label={t("models")}>
         {groups.map((g) => (
-          <button key={g.id} type="button" role="tab" aria-selected={group.id === g.id} className={group.id === g.id ? "on" : ""} onClick={() => setTab(g.kinds[0]!)}>
+          <button key={g.id} type="button" role="tab" aria-selected={group.id === g.id} className={`cat-coded${group.id === g.id ? " on" : ""}`} style={categoryStyle(g.id, document.documentElement.dataset.light === "1")} onClick={() => setTab(g.kinds[0]!)}>
             {g.label}
             {g.id === "storage" && local.length > 0 && <span className="tab-count">{local.length}</span>}
           </button>

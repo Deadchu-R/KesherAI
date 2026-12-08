@@ -23,3 +23,8 @@ test("the colour is darker on a light theme and lighter on a dark one", () => {
 test("the style carries the colour in one custom property", () => {
   assert.deepEqual(categoryStyle("code", true), { "--cat": categoryColor("code", true) });
 });
+
+test("the Models page tabs have their own different hues", () => {
+  const ids = ["chat", "code", "image", "video", "music", "speech", "more", "storage"];
+  assert.equal(new Set(ids.map(categoryHue)).size, ids.length);
+});
