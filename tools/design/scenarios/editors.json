@@ -567,8 +567,8 @@
   },
   {
    "id": "ImageCurves",
-   "title": "עורך התמונות: עקומות בציור חופשי (כמו בפוטושופ) — לכל הצבעים יחד או לאדום, ירוק וכחול לחוד; הקש להוספת נקודה, גרור אותה, גרור החוצה להסרה; גם החל וגם כשכבת התאמה חיה",
-   "titleEn": "Picture editor: free-drawn Curves (as in Photoshop), for all colours or for red, green and blue alone: tap to add a point, drag it, drag it out to remove; with Apply or as a live adjustment layer",
+   "title": "עורך התמונות: עקומות בציור חופשי, לכל הצבעים או לאדום, ירוק וכחול לחוד (הוספה, גרירה, גרירה החוצה להסרה), עם החל או כשכבה חיה",
+   "titleEn": "Picture editor: free-drawn Curves for all colours or red, green and blue alone (add, drag, drag out to remove), with Apply or as a live layer",
    "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
    "height": {
     "desktop": 760,
