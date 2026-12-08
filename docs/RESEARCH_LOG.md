@@ -5703,3 +5703,10 @@ Node 22), not on the PC.
 - Language and weight: all TypeScript, arithmetic and one `--help` read cached per binary; no native code gains anything here.
 - Not run: no model, benchmark or engine (this build was code and unit tests only). Measure first on the PC: does the installed build's `--help` list `draft-mtp`, and is 3 or 4 tokens ahead faster than 2 on the 3090.
 - Stopped at: code and tests done; waiting for the check on the PC and phone.
+
+## 2026-12-08 MoE catalog check, M6 of #58 (build helper; nothing was downloaded or run)
+- **Qwen4-35B-A3B exists** (released 2026-12-04): 35B total, about 3.8B active (plus about 20.5B n-gram embedding and 2B MTP), 1M-token context, **Apache-2.0**. GGUF repo `unsloth/Qwen4-35B-A3B-GGUF` (named by the [Unsloth docs page](https://unsloth.ai/docs/models/qwen4) and [AlphaSignal](https://alphasignal.ai/model/alibaba-s-qwen4-35b-a3b-runs-locally-on-24-gb-with-1m-token-context)); [LM Studio's listing](https://lmstudio.ai/models/qwen4) shows a 21.5 GB file. Unsloth sizes: UD-IQ1_S 21.3 GB, IQ3_XXS 28.7, IQ4_XS 32.0, Q4_K_M 35.2, Q6_K 50.9, Q8_K_XL 62.3. So only the 1-bit file fits a 24 GB card; Q4 needs expert offload. The repo's own file tree could not be fetched (not on the allowlist), so the layout (single files) is assumed from the Qwen3.6 repo; check before wiring a download.
+- **Qwen3.8-Flash-Next** ([unsloth GGUF](https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF)): 125B total, 6B active (the header says 177B, counting n-gram embeddings), licence **qwen-community-1.0** (not Apache: marked `licenseOpen: false`). One folder per quant; UD-IQ3_XXS 83.6 GB (4 parts), IQ4_XS 93.7, Q4_K_XL 111, Q8_0 188. No plain Q4_K_M main file.
+- Added only these two to `packages/shared/src/moe-catalog.ts`. Other MoE models named in the log (gpt-oss-120B, DeepSeek V4-Flash, GLM-class) were not checked here, so they are not in the catalog.
+- Stopped at: M6 code done; next is the badge on the Models screen, then M7 (only after the PC measurement).
+

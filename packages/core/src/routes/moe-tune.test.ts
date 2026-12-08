@@ -190,3 +190,12 @@ test("spec-support reads the engine's help text and the file's MTP head (no mode
     await b.cleanup();
   }
 });
+
+test("GET /api/models/moe-catalog marks the catalog for this machine and downloads nothing", async () => {
+  const r = await rig();
+  const j = (await r.app.inject({ method: "GET", url: "/api/models/moe-catalog" })).json() as { id: string; needsOffload: boolean; tooBig: boolean; license: string }[];
+  assert.ok(j.find((e) => e.id === "qwen4-35b-a3b" && e.needsOffload && !e.tooBig && e.license === "Apache-2.0"));
+  assert.ok(j.find((e) => e.id === "qwen38-flash-next" && e.needsOffload && !e.tooBig));
+  assert.equal(r.calls.length, 0);
+  await r.cleanup();
+});

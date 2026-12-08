@@ -7,6 +7,7 @@
  *                                    `engines.modelSettings` and, with `sweep: true`, also measures it.
  * - `POST /api/models/moe-bench`     the benchmark alone (M3): llama-bench for a few `--n-cpu-moe` values.
  * - `POST /api/models/moe-bench/stop` stops it.
+ * - `GET  /api/models/moe-catalog`    the big MoE models (licence, size, "needs offload") marked for this computer; nothing downloads (M6).
  * - `GET  /api/models/spec-support`  what this engine build's `--help` shows for speculative decoding and whether the file has an MTP head (M5; no model loads).
  *
  * Nothing runs by itself: the benchmark starts only on a click, never while a game runs (it is refused with a plain
@@ -17,7 +18,7 @@ import { availableParallelism } from "node:os";
 import { open, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import type { FastifyInstance } from "fastify";
-import { checkLoadSettings, isMoeHeader, parseSpecSupport, planMoeOffload, readGgufMoeHeader, type GgufMoeHeader, type ModelLoadSettings, type MoeMachine, type MoeOffloadPlan } from "@kesher/shared";
+import { checkLoadSettings, isMoeHeader, markMoeCatalog, parseSpecSupport, planMoeOffload, readGgufMoeHeader, type GgufMoeHeader, type ModelLoadSettings, type MoeMachine, type MoeOffloadPlan } from "@kesher/shared";
 import { detectHardwareCached } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { gameBlockedMessage } from "../game-signal.js";
@@ -206,6 +207,11 @@ export async function moeTuneRoutes(app: FastifyInstance, s: KesherServices, dep
     const text = await (deps.help ?? (() => s.engine.serverHelp()))().catch(() => "");
     const mtpHead = path ? ((await (deps.mtp ?? mtpLayers)(path).catch(() => 0)) > 0) : false;
     return { ...parseSpecSupport(text), mtpHead, known: text.length > 0 };
+  });
+  app.get("/api/models/moe-catalog", async () => {
+    const m = await machine();
+    // Apple: one shared memory, so nothing is "offloaded"; no card: all from RAM.
+    return markMoeCatalog(m.kind === "apple" ? m.ramGb : m.kind === "cpu" ? 0 : m.vramGb, m.kind === "apple" ? 0 : m.ramGb);
   });
   app.get("/api/models/moe-tune", async () => ({ saved: s.config.engines.moeTunings, build: build(), run: view() }));
 
