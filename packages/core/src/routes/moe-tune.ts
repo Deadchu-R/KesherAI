@@ -7,6 +7,7 @@
  *                                    `engines.modelSettings` and, with `sweep: true`, also measures it.
  * - `POST /api/models/moe-bench`     the benchmark alone (M3): llama-bench for a few `--n-cpu-moe` values.
  * - `POST /api/models/moe-bench/stop` stops it.
+ * - `GET  /api/models/spec-support`  what this engine build's `--help` shows for speculative decoding and whether the file has an MTP head (M5; no model loads).
  *
  * Nothing runs by itself: the benchmark starts only on a click, never while a game runs (it is refused with a plain
  * message, and a sweep ends early if a game starts), and the engine's own model is unloaded for it and loaded back.
@@ -16,12 +17,13 @@ import { availableParallelism } from "node:os";
 import { open, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import type { FastifyInstance } from "fastify";
-import { checkLoadSettings, isMoeHeader, planMoeOffload, readGgufMoeHeader, type GgufMoeHeader, type ModelLoadSettings, type MoeMachine, type MoeOffloadPlan } from "@kesher/shared";
+import { checkLoadSettings, isMoeHeader, parseSpecSupport, planMoeOffload, readGgufMoeHeader, type GgufMoeHeader, type ModelLoadSettings, type MoeMachine, type MoeOffloadPlan } from "@kesher/shared";
 import { detectHardwareCached } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { gameBlockedMessage } from "../game-signal.js";
 import { insideAny, looksLikeGguf } from "../model-scan.js";
 import { machineFromHardware, runMoeSweep, sweepValues, type BenchSpawner, type MoeBenchRow } from "../moe-bench.js";
+import { mtpLayers } from "../gguf.js";
 import { engineBusy, loadModel } from "./engine.js";
 
 /** How the header is read: the first bytes of the file and its size. */
@@ -35,6 +37,10 @@ export interface MoeTuneDeps {
   readHead?: HeaderReader;
   /** The machine's numbers (default: detected hardware). */
   machine?: () => Promise<MoeMachine>;
+  /** The engine's `--help` text (default: the engine's; "" when not installed). */
+  help?: () => Promise<string>;
+  /** How many MTP layers a file has (default: reads the GGUF header). */
+  mtp?: (path: string) => Promise<number>;
   /** Loads a model back after a sweep (default: the engine's loader). */
   reload?: (path: string) => Promise<unknown>;
 }
@@ -194,6 +200,13 @@ export async function moeTuneRoutes(app: FastifyInstance, s: KesherServices, dep
     return undefined;
   };
 
+  app.get<{ Querystring: { path?: string } }>("/api/models/spec-support", async (req, reply) => {
+    const path = req.query.path ?? "";
+    if (path && !allowed(path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added" });
+    const text = await (deps.help ?? (() => s.engine.serverHelp()))().catch(() => "");
+    const mtpHead = path ? ((await (deps.mtp ?? mtpLayers)(path).catch(() => 0)) > 0) : false;
+    return { ...parseSpecSupport(text), mtpHead, known: text.length > 0 };
+  });
   app.get("/api/models/moe-tune", async () => ({ saved: s.config.engines.moeTunings, build: build(), run: view() }));
 
   app.post<{ Body: { modelPath?: string; values?: number[] } }>("/api/models/moe-bench", async (req, reply) => {

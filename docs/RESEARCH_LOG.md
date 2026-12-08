@@ -5688,3 +5688,11 @@ Node 22), not on the PC.
 
 
 - Build (8.12, branch moe-g): steps 3 and 4 done. The sweep runs one llama-bench per `--n-cpu-moe` value (`-ncmoe N`, five values around the plan, +-2 and +-4 layers) instead of one run with a list, so the result does not depend on how a build prints the value in its JSON; the parser reads only reading/writing rows (`n_prompt`/`n_gen`, `avg_ts`). The best value is the highest writing speed, fewer processor layers on a tie. Results are kept per file with the engine build they were measured on (a changed build shows "measure again"). The game gate asks the shared signal before the click is accepted and before each value. Nothing was run (no model, no benchmark); the tests use a fake spawner and sample output. Open: confirm `-ncmoe` exists in the installed build, and compare the plan with the sweep on the PC. Stopped at: step 5 (KV presets) next; a chat tool for "tune this model" is missing.
+
+## 2026-12-08 - #58 M5: KV and MTP presets, and the tune_model chat tool (build note, moe-i)
+- Found while building: the engine already turns MTP on by itself (`LlamaEngine.mtpArgs`, `--spec-type draft-mtp --spec-draft-n-max 2`, b12000+, for files with a NextN head) and lookup decoding (`ngram-simple`) otherwise, and skips both when the arguments hold any `--spec*`. So the M5 draft preset is a per-model choice of the tokens-ahead number (2, 3 or 4), offered only when `--help` shows `draft-mtp` and the file has the head; "Auto" leaves the engine's choice. Nothing is guessed by build number.
+- KV: 8-bit advised from 16384 tokens (halves the context memory, almost no loss); 4-bit allowed with a warning (long context, code, Hebrew). A type the user chose is never replaced.
+- Chat: the `tune_model` tool reuses `POST /api/models/moe-tune`, so the button and the chat share one path (plan from the header, game gate, busy gate).
+- Language and weight: all TypeScript, arithmetic and one `--help` read cached per binary; no native code gains anything here.
+- Not run: no model, benchmark or engine (this build was code and unit tests only). Measure first on the PC: does the installed build's `--help` list `draft-mtp`, and is 3 or 4 tokens ahead faster than 2 on the 3090.
+- Stopped at: code and tests done; waiting for the check on the PC and phone.
