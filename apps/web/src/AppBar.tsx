@@ -5,6 +5,7 @@ import { useParts } from "./parts";
 import { useEffect, useRef, useState } from "react";
 import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 import { useAppMenu } from "./AppMenu";
+import { categoryStyle } from "./category-hue";
 import { LeadBadge } from "./pages/LeadLive";
 import { desktop } from "./library";
 import { api, appHome, disconnectComputer, isRemote } from "./api";
@@ -108,7 +109,7 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
             <div key={i} className="kmenu-part">
               {i > 0 && <MenuSeparator />}
               {part.map((e) => (
-                <MenuItem key={e.key} icon={e.icon} {...(e.run ? { onSelect: e.run } : { href: e.href! })}>{e.label}{e.external ? " ↗" : ""}{e.href === "#/lead" && <LeadBadge />}</MenuItem>
+                <MenuItem key={e.key} icon={e.icon} {...(e.tool ? { className: "cat-coded", style: categoryStyle(e.group ?? "", document.documentElement.dataset.light === "1") } : {})} {...(e.run ? { onSelect: e.run } : { href: e.href! })}>{e.label}{e.external ? " ↗" : ""}{e.href === "#/lead" && <LeadBadge />}</MenuItem>
               ))}
             </div>
           ))}

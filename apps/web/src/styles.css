@@ -2165,6 +2165,10 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .kmenu-item[aria-expanded="true"] .kmenu-arrow { transform: rotate(90deg); }
 [dir="rtl"] .kmenu-arrow { transform: scaleX(-1); }
 [dir="rtl"] .kmenu-item[aria-expanded="true"] .kmenu-arrow { transform: rotate(90deg); }
+/* Colour-coded tools in the ☰ menu: the same stripe as the sidebar pins (category-hue.ts), so one menu reads alike on every surface. */
+.kmenu .kmenu-item.cat-coded { border-inline-start: 3px solid var(--cat); }
+.kmenu .kmenu-item.cat-coded .kmenu-icon { color: var(--cat); }
+.kmenu .kmenu-item.cat-coded:hover .kmenu-icon, .kmenu .kmenu-item.cat-coded:focus-visible .kmenu-icon, .kmenu .kmenu-item.cat-coded.slide-hot .kmenu-icon { color: inherit; }
 .kmenu-sep { border: 0; border-top: 1px solid var(--border); margin: 4px 8px; }
 .kmenu-label { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px 2px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 .kmenu-sub { display: flex; flex-direction: column; gap: 1px; margin: 0 0 4px; padding-inline-start: 18px; max-height: 240px; overflow: auto; }
