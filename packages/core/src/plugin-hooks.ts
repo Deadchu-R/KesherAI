@@ -233,6 +233,18 @@ export function readPromptVerdict(text: string): Verdict {
   }
 }
 
+/**
+ * Gates the prompt hooks' model for a running game (scan 08.12: they asked the processor pool or the loaded engine
+ * even while a game ran, which the game mode forbids): while `blocked()` is true there is no model, so the hook is
+ * passed over like any hook without one.
+ *
+ * @param ask - The local model's reader (undefined: none).
+ * @param blocked - Whether local model work is refused now.
+ */
+export function gateAskForGame(ask: () => AskJson | undefined, blocked: () => boolean): () => AskJson | undefined {
+  return () => (blocked() ? undefined : ask());
+}
+
 /** Runs the approved hook commands for the events of a session. */
 export class HookRunner {
   /**

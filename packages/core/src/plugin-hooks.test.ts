@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { claudeToolName, HOOK_INPUT_MAX, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
+import { claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
 
 const hook = (over: Partial<HookCommand> = {}): HookCommand => ({ plugin: "acme", root: "/p/acme", event: "PreToolUse", command: "check", timeoutMs: 5000, ...over });
 const result = (over: Partial<HookResult> = {}): HookResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, ...over });
@@ -189,4 +189,13 @@ test("Stop and PostToolUse command hooks: a refusal comes back as text for the a
   const h = new HookRunner(() => [hook({ event: "PostToolUse", command: "post" }), hook({ event: "Stop", command: "stop" })], exec).forSession({ sessionId: "s1" });
   assert.equal(await h.postTool!({ name: "write_file", input: {} }, { ok: true, output: "x" }), "[acme] lint failed");
   assert.equal(await h.stop!(false), "[acme] run the tests");
+});
+
+test("prompt hooks get no model while a game runs", () => {
+  const model = (async () => "") as unknown as ReturnType<typeof Object>;
+  let blocked = true;
+  const ask = gateAskForGame(() => model as never, () => blocked);
+  assert.equal(ask(), undefined, "a game runs: no model");
+  blocked = false;
+  assert.equal(ask(), model, "no game: the model");
 });

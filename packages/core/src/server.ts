@@ -174,7 +174,7 @@ import { Devices } from "./devices.js";
 import { McpManager, type McpServerConfig } from "./mcp.js";
 import { ExtensionStore } from "./mcpb.js";
 import { ClaudePluginStore } from "./claude-plugin-store.js";
-import { HookRunner } from "./plugin-hooks.js";
+import { gateAskForGame, HookRunner } from "./plugin-hooks.js";
 import { allowedOrigin, isLocalRequest } from "./auth.js";
 import type { KesherServices } from "./services.js";
 import { TERMINATED_FILE } from "./routes/system.js";
@@ -321,7 +321,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     if (cpu?.enabled()) return (system, user, schema, signal) => cpu.complete("chat", [{ role: "system", content: system }, { role: "user", content: user }], { temperature: 0, maxTokens: 200, schema }, signal);
     return engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, maxTokens: 200 });
   };
-  const pluginHooks = new HookRunner(() => claudePlugins.hookCommands(), undefined, (h, cwd) => claudePlugins.sandboxHook(h, cwd), promptHookAsk);
+  const pluginHooks = new HookRunner(() => claudePlugins.hookCommands(), undefined, (h, cwd) => claudePlugins.sandboxHook(h, cwd), gateAskForGame(promptHookAsk, () => services.gameSignal?.blocksLocal() ?? false));
   void claudePlugins.load().then(() => undefined, () => undefined);
   const journal = buildJournal(paths, config, registry, options.screen);
   // Study (students): courses, lectures, flashcards and quizzes, with the active chat model.

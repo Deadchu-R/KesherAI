@@ -5353,3 +5353,19 @@ loops and caches, and the new pages' polling.
   memory to unpack (bounded by the 600/900 MB limits); the shell does not re-hash part folders at start (same trust as
   the rest of the data folder); many IPs guessing `/gb/` ids can use up the PC's per-minute connector asks.
 - Stopped at: scan done; next scan after 0.6.601.
+
+## 2026-12-08 - Security and performance scan (v0.6.596..HEAD, 46 commits)
+
+- Fixed: plugin prompt hooks (PreToolUse, PostToolUse, UserPromptSubmit, Stop) asked the processor pool or the loaded
+  engine even while a game ran, against the game mode's "no local models during a game" rule. They are now passed over
+  while the game signal blocks local work (`gateAskForGame`, test in plugin-hooks.test.ts).
+- Fine as is: the system-browser shooter (pipe, no port, JavaScript off, every request failed, dead proxy, browser closes
+  8 s after the last shot, `--no-sandbox` only as root); `/api/devices/heavy-run` (token-gated, tool allow-list via
+  `Object.hasOwn`, sent file name sanitised, base64 and 25 MB caps, result files media-only, no `..`, job ids are UUIDs,
+  one job cap); `files/silences` (path resolved in the chat folder, numbers clamped); `.mcpb` signature is only shown,
+  never skips the approval; Stop hook continues are capped at two per message; no email, Windows user or personal path
+  in the diff (tests use made-up paths); only `Claude` as commit author; no new idle polling (6 h unref'd timer only).
+- Left (low): `readSendFile` checks the path lexically, so a symlink inside a chat folder could point outside it; the
+  files are the user's own and the route is token-gated. A prompt hook with no matcher asks the model on every tool call
+  (one small call, cost is the plugin author's choice).
+- Stopped at: scan done; next scan after 5 more releases.
