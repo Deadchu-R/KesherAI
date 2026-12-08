@@ -25,6 +25,15 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/kesher/answer" />
             </intent-filter>
         </service>
+        <!-- Other apps' notifications for the Translate block: works only after the owner allows it in Android's
+             "Notification access" screen; the system alone may bind to it. -->
+        <service android:name="dev.kesherai.notify.OtherNotes" android:exported="true"
+            android:label="@string/kesher_widget_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <receiver android:name="dev.kesherai.notify.FocusAlarm" android:exported="false" />
         <!-- The home-screen widget (ask, speak, tasks, health). -->
         <receiver android:name="dev.kesherai.notify.KesherWidget" android:exported="false" android:label="@string/kesher_widget_label">

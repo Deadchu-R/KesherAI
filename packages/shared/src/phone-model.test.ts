@@ -167,3 +167,13 @@ test("translate: direction by script, injection-safe prompt, answer checked (no 
   assert.equal(readTranslation("x", "Hello world, how are you doing today my friend"), "", "cut off");
   assert.equal(readTranslation("y".repeat(500), "Hi there"), "", "an essay, not a translation");
 });
+
+test("incoming notifications: shape checked, one clean row each, empty dropped, at most 10", async () => {
+  const { parseIncomingNotes, INCOMING_LIMITS, TRANSLATE_CHARS } = await import("./phone-model.js");
+  assert.deepEqual(parseIncomingNotes("x"), []);
+  assert.deepEqual(parseIncomingNotes(null), []);
+  const rows = parseIncomingNotes([{ app: "Mail", title: " Hi\u0000 there ", body: "line1\n\nline2" }, { app: "X", title: "", body: "" }, null, 5, { title: "Only title" }, { app: "B", body: "x".repeat(TRANSLATE_CHARS * 2) }]);
+  assert.deepEqual(rows.slice(0, 2), [{ app: "Mail", text: "Hi there\nline1 line2" }, { app: "?", text: "Only title" }]);
+  assert.equal(rows[2].text.length, TRANSLATE_CHARS);
+  assert.equal(parseIncomingNotes(Array.from({ length: 30 }, (_, i) => ({ app: "a", title: `t${i}` }))).length, INCOMING_LIMITS.notes);
+});

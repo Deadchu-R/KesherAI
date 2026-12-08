@@ -1201,7 +1201,36 @@
     });
     btn(T("העתק", "Copy"), "", async () => { try { await navigator.clipboard.writeText(result.value); out.textContent = T("הועתק", "Copied"); } catch { /* no clipboard */ } });
     btn(T("הדבק", "Paste"), "", async () => { try { text.value = (await navigator.clipboard.readText()).slice(0, PM?.TRANSLATE_CHARS ?? 2000); } catch { /* no clipboard */ } });
-    box.append(h, intro, text, row, result, out);
+    // Other apps' notifications (Android "Notification access", memory only on the phone): tap one to translate it.
+    const KN = window.Capacitor?.Plugins?.KesherNotify;
+    const inbox = Object.assign(document.createElement("div"), { className: "row" });
+    const inboxNote = Object.assign(document.createElement("p"), { className: "status" });
+    const loadInbox = async () => {
+      inbox.replaceChildren();
+      if (!KN?.otherAccess) return;
+      let on = false;
+      try { on = !!(await KN.otherAccess()).enabled; } catch { /* not the app's own screen */ }
+      if (!on) {
+        inboxNote.textContent = T("כדי לתרגם התראות מאפליקציות אחרות, אשרו ל-KesherAI גישה להתראות. הן נשארות בזיכרון הטלפון בלבד.", "To translate other apps' notifications, allow KesherAI notification access. They stay in the phone's memory only.");
+        const allow = Object.assign(document.createElement("button"), { type: "button", textContent: T("אישור גישה להתראות", "Allow notification access") });
+        allow.onclick = () => KN.openOtherAccess().catch(() => {});
+        inbox.append(allow);
+        return;
+      }
+      let rows = [];
+      try { rows = PM?.parseIncomingNotes((await KN.otherList()).notes) ?? []; } catch { /* none */ }
+      inboxNote.textContent = rows.length ? T("התראות אחרונות מאפליקציות אחרות, הקישו לתרגום:", "Latest notifications from other apps, tap one to translate:") : T("אין עדיין התראות חדשות.", "No new notifications yet.");
+      for (const r of rows) {
+        const b = Object.assign(document.createElement("button"), { type: "button", textContent: `${r.app}: ${r.text.split("\n")[0]}`.slice(0, 60) });
+        b.onclick = () => { text.value = r.text; go.click(); };
+        inbox.append(b);
+      }
+      const refresh = Object.assign(document.createElement("button"), { type: "button", textContent: T("רענון", "Refresh") });
+      refresh.onclick = loadInbox;
+      inbox.append(refresh);
+    };
+    void loadInbox();
+    box.append(h, intro, inboxNote, inbox, text, row, result, out);
     return box;
   }
 

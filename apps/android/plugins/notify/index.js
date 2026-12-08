@@ -2,4 +2,6 @@
 //   .configure({ base, key, live, push }) → { permission, live, push }
 //   .status() → { permission, live, connected, push, distributor }
 //   .askPermission() → the same state, after Android's question; .setLive({ live }) → the app's own switch
+//   .otherAccess() → { enabled }, .openOtherAccess(), .otherList() → { notes: [{ app, title, body, at }] }, .otherClear():
+//     other apps' notifications for the Translate block (Android "Notification access", memory only, own screen only).
 //   .clear({ id }), .takeOpen() → { path }, and the "open" event ({ path }) when a notification is tapped.

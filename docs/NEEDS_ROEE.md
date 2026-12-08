@@ -3,6 +3,7 @@
 Decisions
 - Architecture audit: Q1-Q3 approved and done 8.12. Q4-Q8 and the Structural refactors wait for his pick (ARCHITECTURE_AUDIT.md section 4).
 - Quiet-part button in the video editor: keep or remove.
+- Rust `windows` crate (Microsoft's official Windows API bindings) for the DXGI screen capture + hardware H.264 on the PC: approve or not. Without it the native capture stays on the fake backend.
 - Self-release switch (Settings > Task inbox > Autonomy).
 - Hub deploy (needed for the Gemini batch link mode): needs his go.
 

@@ -405,3 +405,36 @@ export function readTranslation(reply: string, text: string): string {
   t = t.replace(/^["“”«](.*)["“”»]$/s, "$1").trim();
   return t && t.length >= src.length * 0.25 && t.length <= src.length * 3 + 60 ? t : "";
 }
+
+// ---------- P9: other apps' notifications, picked for translation (phone only, memory only) ----------
+
+/** One notification another app posted, as the phone's notification access hands it over. */
+export interface IncomingNote {
+  app: string;
+  /** The text to translate: title and body on separate lines. */
+  text: string;
+}
+
+/** Most notifications listed, and the characters kept of the app name. */
+export const INCOMING_LIMITS = { notes: 10, app: 40 } as const;
+
+/**
+ * Turns the native plugin's `otherList` notes (untrusted shape) into rows for the Translate block: control characters
+ * removed, title and body joined by a line break, empty ones dropped, at most 10, cut to the translation limit.
+ *
+ * @param raw - The `notes` value from the plugin, newest first.
+ * @returns The rows, newest first.
+ */
+export function parseIncomingNotes(raw: unknown): IncomingNote[] {
+  if (!Array.isArray(raw)) return [];
+  const clean = (v: unknown) => (typeof v === "string" ? v.replace(/\p{Cc}+/gu, " ").replace(/\s+/g, " ").trim() : "");
+  const out: IncomingNote[] = [];
+  for (const r of raw) {
+    if (out.length >= INCOMING_LIMITS.notes) break;
+    const n = r as { app?: unknown; title?: unknown; body?: unknown } | null;
+    const text = [clean(n?.title), clean(n?.body)].filter(Boolean).join("\n").slice(0, TRANSLATE_CHARS);
+    if (!text) continue;
+    out.push({ app: clean(n?.app).slice(0, INCOMING_LIMITS.app) || "?", text });
+  }
+  return out;
+}

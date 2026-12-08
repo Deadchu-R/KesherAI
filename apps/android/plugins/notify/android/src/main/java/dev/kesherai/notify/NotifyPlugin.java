@@ -468,4 +468,46 @@ public class NotifyPlugin extends Plugin {
         getContext().startActivity(i);
         call.resolve();
     }
+    /** True when this call comes from the app's own screen (never a computer's page): other apps' notifications are private. */
+    private boolean ownPage() {
+        String page = getBridge().getWebView().getUrl();
+        String own = getBridge().getScheme() + "://" + getBridge().getHost();
+        return page != null && own.equals(RemoteBridge.origin(page));
+    }
+
+    /** { enabled }: whether the owner allowed "Notification access" for KesherAI (the app's own screen only). */
+    @PluginMethod
+    public void otherAccess(PluginCall call) {
+        if (!ownPage()) { call.reject("Only the app's own screen can use this."); return; }
+        String on = android.provider.Settings.Secure.getString(getContext().getContentResolver(), "enabled_notification_listeners");
+        JSObject r = new JSObject();
+        r.put("enabled", on != null && on.contains(getContext().getPackageName()));
+        call.resolve(r);
+    }
+
+    /** Opens Android's "Notification access" screen, where the owner switches KesherAI on or off. */
+    @PluginMethod
+    public void openOtherAccess(PluginCall call) {
+        if (!ownPage()) { call.reject("Only the app's own screen can use this."); return; }
+        Intent i = new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    /** { notes: [{ app, title, body, at }] }: the last few notifications other apps posted, newest first (memory only). */
+    @PluginMethod
+    public void otherList(PluginCall call) {
+        if (!ownPage()) { call.reject("Only the app's own screen can use this."); return; }
+        JSObject r = new JSObject();
+        r.put("notes", OtherNotes.list());
+        call.resolve(r);
+    }
+
+    /** Forgets the kept notifications. */
+    @PluginMethod
+    public void otherClear(PluginCall call) {
+        if (!ownPage()) { call.reject("Only the app's own screen can use this."); return; }
+        OtherNotes.clear();
+        call.resolve();
+    }
 }
