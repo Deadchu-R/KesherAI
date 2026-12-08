@@ -9,6 +9,8 @@ import { findFfmpeg } from "../ffmpeg.js";
 import { CaptureMeter } from "../capture-meter.js";
 import { ffmpegExec } from "../media-prep.js";
 import { EncoderPicker, type VideoEncoder } from "../video-encoder.js";
+import { createRequire } from "node:module";
+import { NativeLive, loadNativeAddon } from "../native-live.js";
 import { BITRATE_STEPS, LiveVideo, spawnFfmpeg, stepBitrate, streamArgs, type RateState } from "../remote-video.js";
 
 /** The input kinds the phone may send. */
@@ -310,6 +312,12 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       return reply.code(403).send({ error: (err as Error).message });
     }
   });
+  // The native addon, when the desktop app found one that works (native-live.ts); one session at a time owns it.
+  const nativeLive = (() => {
+    const addon = loadNativeAddon(process.env.KESHER_NATIVE_ADDON, createRequire(import.meta.url));
+    return addon ? new NativeLive(addon) : undefined;
+  })();
+  let nativeOwner: unknown;
   /** FFmpeg and the encoder for the live H.264 stream, found once (undefined: no FFmpeg here, the viewer gets JPEG). */
   let setup: Promise<{ ff: string; enc: VideoEncoder } | undefined> | undefined;
   const videoSetup = () =>
@@ -366,6 +374,27 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
         },
       });
     };
+    // Native capture (docs/REMOTE_CAPTURE.md part 2): when the desktop app found a working addon, one monitor at a time
+    // comes as H.264 from the GPU; any trouble gives that picture (and, after three, the session) to the path above.
+    const useNative = () => (nativeLive && nativeLive.active && (nativeOwner === undefined || nativeOwner === socket) ? nativeLive : undefined);
+    /** Sends one native picture when native can serve this view; returns whether a picture or "unchanged" was handled. */
+    const nativeStep = (): boolean => {
+      const nl = useNative();
+      if (!nl || !view.video || videoOff || view.d === "all") return false;
+      const t = rd.nativeTarget(token, view.d);
+      if (!t) return false;
+      nl.setBitrate(BITRATE_STEPS[rate.level]!);
+      const u = nl.next(t.list, t.display, 60);
+      if (u === undefined) return false;
+      nativeOwner = socket;
+      if (u === null) return true;
+      if (socket.readyState === 1 && socket.bufferedAmount <= 1024 * 1024) {
+        say({ t: "frame", display: t.display, key: t.key, width: u.width, height: u.height, video: true, keyframe: u.key, ...(u.codec ? { codec: u.codec } : {}) });
+        socket.send(u.data);
+        meter.record(Date.now(), 0, u.data.length);
+      }
+      return true;
+    };
     let captureFailed = false;
     /** Ends the pause between capture tries at once (set only during that pause). */
     let retryNow: (() => void) | undefined;
@@ -375,7 +404,12 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       while (open && socket.readyState === 1) {
         const started = Date.now();
         try {
-          if (socket.bufferedAmount < 512 * 1024) {
+          if (socket.bufferedAmount < 512 * 1024 && nativeStep()) {
+            // Native waits for a changed screen itself (60 ms), so only a short pause here.
+            captureFailed = false;
+            await new Promise((r) => setTimeout(r, 4));
+            continue;
+          } else if (socket.bufferedAmount < 512 * 1024) {
             const f = await rd.frame(token, view.w, view.d);
             if (!open) return;
             const meta: Meta = { display: f.display, key: f.key, width: f.width, height: f.height, ...(f.dark ? { dark: true } : {}) };
@@ -435,7 +469,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       lastTouch = Date.now();
       // stats: the JPEG path's frame time, fps, bandwidth and CPU (the baseline for native capture, docs/REMOTE_CAPTURE.md).
       if (m.t === "ping") return void say({ t: "pong", n: m.n, stats: meter.summary() });
-      if (m.t === "keyframe") return live?.keyframe();
+      if (m.t === "keyframe") return nativeOwner === socket ? nativeLive?.keyframe() : live?.keyframe();
       if (m.t === "retry") return retryNow?.();
       if (m.t === "view") {
         view = { w: Math.min(1920, Math.max(320, Math.round(m.w ?? view.w))), d: m.d ?? view.d, active: m.active === true, video: m.video ?? view.video };
@@ -450,6 +484,10 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     socket.on("close", () => {
       open = false;
       live?.close();
+      if (nativeOwner === socket) {
+        nativeOwner = undefined;
+        nativeLive?.close();
+      }
       void rd.release();
     });
   });

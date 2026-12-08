@@ -251,3 +251,20 @@ test("monitors off: a black picture is marked, no monitor is a capture error (no
   assert.deepEqual(done, ["move 40,50"], "the cursor stays where it was");
   await assert.rejects(rd.wake("nope"), /ended/);
 });
+
+test("nativeTarget: the monitor shown is recorded for taps and the monitors are kept awake; 'all' and no monitors are left to JPEG", () => {
+  let viewing = 0;
+  const mk = (id: string, primary: boolean) => ({ id, index: 1, label: id, bounds: { x: 0, y: 0, width: 800, height: 600 }, input: { x: 0, y: 0, width: 800, height: 600 }, scaleFactor: 1, primary });
+  let list = [mk("a", true), mk("b", false)];
+  const screens = { list: () => list, capture: async () => [], viewing: () => void viewing++ };
+  const rd = new RemoteDesktop(() => ({ enabled: true, pinHash: hashPin("246810") }), () => ({}) as Backend, () => screens);
+  const s = rd.start("246810", "phone");
+  assert.throws(() => rd.nativeTarget("nope"), /ended/);
+  assert.equal(rd.nativeTarget(s, "b")?.display, "b");
+  assert.equal(rd.status().display, "b");
+  assert.equal(rd.nativeTarget(s, "gone")?.display, "a", "a monitor that is gone falls back to the main one");
+  assert.equal(rd.nativeTarget(s, "all"), undefined);
+  assert.equal(viewing, 2);
+  list = [];
+  assert.equal(rd.nativeTarget(s, "a"), undefined);
+});

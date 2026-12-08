@@ -179,9 +179,25 @@ function wirePlayStandby(app: FastifyInstance, services: KesherServices, guard: 
   guard.onIdle = () => void standby.poke().catch(() => undefined);
   // Downloads give way to the chat and to the game: the guard knows a local model answers, standby knows Play.
   services.downloads.busySource = () => ({ chat: guard.runningCount() > 0, playing: standby.isPlaying("unity") || standby.isPlaying("unreal") });
-  const busyTimer = setInterval(() => services.downloads.refreshBusy(), 1000);
-  busyTimer.unref();
-  app.addHook("onClose", async () => clearInterval(busyTimer));
+  // The 1 s look at what keeps the PC busy runs only while a download needs it (it starts on any download change).
+  let busyTimer: ReturnType<typeof setInterval> | undefined;
+  const watchBusy = (): void => {
+    if (busyTimer || !services.downloads.needsBusyWatch()) return;
+    busyTimer = setInterval(() => {
+      services.downloads.refreshBusy();
+      if (!services.downloads.needsBusyWatch() && busyTimer) {
+        clearInterval(busyTimer);
+        busyTimer = undefined;
+      }
+    }, 1000);
+    busyTimer.unref();
+  };
+  services.downloads.on("update", watchBusy);
+  watchBusy();
+  app.addHook("onClose", async () => {
+    services.downloads.off("update", watchBusy);
+    if (busyTimer) clearInterval(busyTimer);
+  });
   services.unreal.on((event) => {
     if (event === "play") void standby.setPlay("unreal", services.unreal.playing).catch(() => undefined);
     // A closed editor is not in Play.

@@ -313,6 +313,25 @@ export class RemoteDesktop {
   }
 
   /**
+   * For the native capture path (native-live.ts), which makes its own pictures: checks the session, keeps the monitors
+   * awake, and records which monitor is shown (so taps map to it) like {@link frame} does.
+   *
+   * @param display - The monitor wanted (`"all"` or none: the native path is not used, it only does one monitor).
+   * @returns The monitors, their topology key and the monitor shown; undefined when native cannot serve this view.
+   */
+  nativeTarget(token: string, display?: string): { list: DisplayInfo[]; key: string; display: string } | undefined {
+    this.check(token);
+    const list = this.monitors();
+    const src = this.screens();
+    if (!src || !list.length || display === "all") return undefined;
+    src.viewing?.();
+    const d = list.find((x) => x.id === display) ?? list.find((x) => x.primary) ?? list[0]!;
+    this.session!.display = d.id;
+    this.noteScreens(undefined);
+    return { list, key: topologyKey(list), display: d.id };
+  }
+
+  /**
    * Wakes the monitors when the picture is black (they went to sleep): moves the mouse onto the spot where it already
    * is, which counts as input to the system, as a touch on a real mouse would. It cannot unlock a locked computer.
    *

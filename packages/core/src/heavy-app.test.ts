@@ -135,11 +135,11 @@ test("full game mode: new defaults, CPU models and local work stop, status says 
 test("saved settings equal to the old defaults move to the full game mode, once; a changed setting stays", () => {
   const old = { ...LIGHT_DEFAULTS_V1, programs: {} } as LightProfileSettings;
   assert.equal(migrateGameMode(old), true);
-  assert.deepEqual([old.keepCpuPool, old.pauseInbox, old.reloadWhenDone, old.v], [false, true, true, 2]);
+  assert.deepEqual([old.keepCpuPool, old.pauseInbox, old.reloadWhenDone, old.v], [false, true, true, 3]);
   const own = { ...LIGHT_DEFAULTS_V1, unloadGpu: false, programs: {} } as LightProfileSettings;
   migrateGameMode(own);
   assert.deepEqual([own.keepCpuPool, own.pauseInbox, own.reloadWhenDone], [true, false, false], "a user's own choice is not touched");
-  const again = { ...LIGHT_DEFAULTS_V1, programs: {}, v: 2 } as LightProfileSettings;
+  const again = { ...LIGHT_DEFAULTS_V1, programs: {}, v: 3 } as LightProfileSettings;
   assert.equal(migrateGameMode(again), false, "after the migration the old values are the user's choice");
   assert.equal(again.keepCpuPool, true);
 });
@@ -203,7 +203,7 @@ test("after the game: \"the models are back\" once the chat model loaded back, g
 });
 
 test("chat on the small CPU model: the stop keeps the chat roles, follows the setting, and the status says so", async () => {
-  let s: LightProfileSettings = { ...QUICK };
+  let s: LightProfileSettings = { ...QUICK, chatOnCpu: true };
   const stops: string[] = [];
   const lp = new LightProfile({
     settings: () => s,
@@ -231,10 +231,16 @@ test("chat on the small CPU model: the stop keeps the chat roles, follows the se
   assert.deepEqual(lp.chatsOnCpu(), ["G"]);
 });
 
-test("the setting merges as a boolean and defaults on", () => {
-  assert.equal(LIGHT_DEFAULTS.chatOnCpu, true);
-  assert.equal(mergeLightSettings(LIGHT_DEFAULTS, { chatOnCpu: false }).chatOnCpu, false);
-  assert.equal(mergeLightSettings(LIGHT_DEFAULTS, { chatOnCpu: "no" }).chatOnCpu, true);
+test("the setting merges as a boolean and defaults off (no local model while a game runs)", () => {
+  assert.equal(LIGHT_DEFAULTS.chatOnCpu, false);
+  assert.equal(mergeLightSettings(LIGHT_DEFAULTS, { chatOnCpu: true }).chatOnCpu, true);
+  assert.equal(mergeLightSettings(LIGHT_DEFAULTS, { chatOnCpu: "no" }).chatOnCpu, false);
+});
+
+test("saved settings from v2 move to v3: the chat models no longer stay on the CPU while a game runs", () => {
+  const v2 = { ...LIGHT_DEFAULTS, chatOnCpu: true, v: 2 } as LightProfileSettings;
+  assert.equal(migrateGameMode(v2), true);
+  assert.deepEqual([v2.chatOnCpu, v2.v], [false, 3]);
 });
 
 test("the model processes run at a lower priority while heavy and get theirs back after", async () => {

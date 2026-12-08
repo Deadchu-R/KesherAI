@@ -541,6 +541,17 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
     this.pump();
   }
 
+  /**
+   * True while {@link refreshBusy} has something to do: a download that runs, waits, or was held back by a game or the
+   * chat. The server polls only then, so an idle download list wakes nothing up.
+   */
+  needsBusyWatch(): boolean {
+    for (const { job } of this.jobs.values()) {
+      if (job.status === "downloading" || job.status === "queued" || job.busy) return true;
+    }
+    return false;
+  }
+
   private setBusy(job: DownloadJob, busy: DownloadJob["busy"]): void {
     if (job.busy === busy) return;
     if (busy) this.update(job, { busy });

@@ -51,7 +51,7 @@ export interface LightProfileSettings {
 export const LIGHT_DEFAULTS_V1 = { enabled: true, unloadGpu: true, keepCpuPool: true, pauseInbox: false, reloadWhenDone: false } as const;
 
 /** The defaults: the full game mode ("while I play: all models off, tasks paused, everything freed"). */
-export const LIGHT_DEFAULTS: LightProfileSettings = { enabled: true, unloadGpu: true, keepCpuPool: false, pauseInbox: true, reloadWhenDone: true, chatOnCpu: true, stopRuns: true, releaseMinutes: 3, v: 2, programs: {} };
+export const LIGHT_DEFAULTS: LightProfileSettings = { enabled: true, unloadGpu: true, keepCpuPool: false, pauseInbox: true, reloadWhenDone: true, chatOnCpu: false, stopRuns: true, releaseMinutes: 3, v: 3, programs: {} };
 
 /** The CPU roles that answer a chat on the small model (the gate's model is the chat role's copy or its own). */
 export const CHAT_ROLES = ["chat", "gate"] as const;
@@ -66,10 +66,18 @@ export const RELOAD_DELAY_MS = 60_000;
  * @returns Whether they were changed.
  */
 export function migrateGameMode(s: LightProfileSettings): boolean {
-  if (s.v !== undefined && s.v >= 2) return false;
+  // v3 (Roee, 8.12: no local models while a game runs): the chat models no longer stay on the CPU by default.
+  if (s.v === 2) {
+    if (s.chatOnCpu === true) s.chatOnCpu = false;
+    s.v = 3;
+    return true;
+  }
+  if (s.v !== undefined && s.v >= 3) return false;
   const old = (Object.keys(LIGHT_DEFAULTS_V1) as Array<keyof typeof LIGHT_DEFAULTS_V1>).every((k) => s[k] === LIGHT_DEFAULTS_V1[k]);
   if (old) Object.assign(s, { keepCpuPool: false, pauseInbox: true, reloadWhenDone: true });
   s.v = 2;
+  if (s.chatOnCpu === true) s.chatOnCpu = false;
+  s.v = 3;
   return true;
 }
 

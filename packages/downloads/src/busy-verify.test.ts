@@ -218,3 +218,7 @@ test("damage that is not a hole is repaired by downloading the whole file again"
     server.close();
   }
 });
+
+test("needsBusyWatch: nothing to watch while the list is empty, so the server's 1 s look can sleep", () => {
+  assert.equal(new DownloadManager().needsBusyWatch(), false);
+});
