@@ -11,6 +11,7 @@
     musicWords: "מוזיקה ממילים", musicWordsHint: "דרך הצ׳אט", musicAsk: "איזו מוזיקה? (למשל: פופ שמח עם גיטרה, 40 שניות)", musicSent: "ביקשתי מהצ׳אט. כשהשיר מוכן (כמה דקות), הוסף אותו מ״מבנק היצירות״.", trackHere: "לערוץ משלו", trackVol: "עוצמה", trackPan: "מיקום", solo: "סולו", unsolo: "בטל סולו", trackHint: "אפשר להזיז ולהשתיק", trackN: (n) => `ערוץ ${n}`, mute: "השתק", unmute: "בטל השתקה", mergeT: "מזג לצליל", removeT: "הסר את הערוץ", dragT: "גרירה: מתי הוא מתחיל",
     addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", recHere: "הקלטה כאן", micToo: "מהמיקרופון", voiceWords: "קול ממילים", howH: "איך להכניס?", insertHere: "להכניס במקום הסמן", insertHint: "השאר זז קדימה", mixHere: "לערבב מעל, מהסמן", mixHint: "האורך לא משתנה", addedSound: (n) => `נוסף: ${n}`,
     kHomeEnd: "התחלה / סוף",
+    needSound: "פתח צליל קודם", spectrumBtn: "📊 ספקטרום", spectrumH: "ספקטרום", spectrumHint: "כמה חזק כל גובה צליל בקטע שנבחר (או בכל הצליל)", spectrumSel: "הקטע שנבחר", spectrumAll: "כל הצליל", spectrumDb: "‎0 dB = חזק ביותר; ציר תדרים לוגריתמי",
     fxL: "אפקטים", fxHint: "אקולייזר, מדחס וחלל על הקטע שנבחר", fxPick: "בחר…", fxLowCut: "חיתוך נמוכים (רעש רחוק)", fxHighCut: "חיתוך גבוהים (סיס)", fxBass: "יותר בס", fxTreble: "יותר גבוהים", fxVoice: "קול ברור יותר", fxCompress: "איזון עוצמה", fxReverb: "חלל (הד טבעי)",
     export: "ייצוא WAV", toChat: "שלח לצ'אט", empty: "פתח צליל מצ'אט: \"עריכה בעורך הסאונד\" בתצוגה שלו.",
     cut: "✂ מחיקה", keep: "השאר רק את זה", silence: "השתקה", fadeIn: "◢ דהייה פנימה", fadeOut: "◣ דהייה החוצה", reverse: "⇄ הפוך", echo: "הד", aiSel: "✦ עם AI…", aiH: "הקטע הזה, עם AI", aiSfx: "אפקט קולי בשבילו (גשם, דלת, צעדים…; כמה שניות עד דקה; נכנס לבד)", aiMusic: "מוזיקה בשבילו (מודל השירים של הצ׳אט, כמה דקות; נכנסת לבד)", aiVoice: "מילים אחרות בקול (שלך או טבעי)", aiMix: "מתחת למה שיש (בלי סימון: במקומו)", aiWhat: "מה זה צריך להיות?", aiGo: "צור", aiNoWords: "כתוב מה זה צריך להיות", aiWaiting: "ביקשתי מהצ׳אט; הצליל ייכנס לבד כשיהיה מוכן", aiLate: "הצליל לא הגיע תוך 20 דקות; הוסף אותו מבנק היצירות כשיגיע", aiIn: "הצליל נכנס", gap: "+ שנייה שקטה", speedL: "מהירות", speedHint: "מהיר או איטי יותר; בלי \"שמור גובה\" גם גבוה או נמוך יותר", keepPitch: "שמור גובה", louder: "‎+3 dB", quieter: "‎−3 dB", normalize: "נרמול", normalizeHeadroom: "נרמול -1 dB", dcRemove: "הסר DC", trimZeroCross: "חיתוך לשקט", makeLoop: "צירת לולאה", clean: "🧹 ניקוי רעש", cleaning: "מנקה רעש…", cleanedSel: "הרעש נוקה (נלמד מהקטע שבחרת)", cleanedAuto: "הרעש נוקה (נלמד מהרגעים השקטים)", noLoopPoint: "לא נמצא נקודת לולאה טובה. נסה צליל ארוך וחוזר יותר.", loopDone: (s) => `הלולאה נוצרה (התאמה: ${s}%)`,
@@ -1054,6 +1055,24 @@
     applyEffect(name, chans, sel[0], sel[1], rate);
     after();
   }
+  /** Draws the spectrum (spectrum.js) of the selection, or of the whole sound, as bars in a dialog; the first channel is read. */
+  async function showSpectrum() {
+    if (!length()) { msg(T("needSound", "Open a sound first"), true); return; }
+    const { spectrum } = await import("./spectrum.js");
+    const [a, b] = sel || [0, length()];
+    const r = spectrum(chans[0], a, b, rate, 48);
+    if (!r) return;
+    $("spectrumDialog").showModal();
+    const cv = $("spectrumCanvas"), g = cv.getContext("2d"), w = cv.width, h = cv.height, s = window.getComputedStyle(document.body);
+    g.clearRect(0, 0, w, h);
+    const bw = w / r.db.length;
+    g.fillStyle = s.getPropertyValue("--accent").trim() || "#4a9eff";
+    r.db.forEach((v, i) => { const bh = Math.max(1, ((v + 100) / 100) * (h - 14)); g.fillRect(i * bw + 1, h - 14 - bh, Math.max(1, bw - 2), bh); });
+    g.fillStyle = s.getPropertyValue("--muted").trim() || "#999"; g.font = "10px sans-serif";
+    [100, 1000, 10000].forEach((f) => { const i = r.freqs.findIndex((x) => x >= f); if (i >= 0) g.fillText(f >= 1000 ? f / 1000 + "k" : String(f), Math.min(w - 22, i * bw), h - 3); });
+    $("spectrumInfo").textContent = (sel ? T("spectrumSel", "The selection") : T("spectrumAll", "The whole sound")) + " · " + T("spectrumDb", "0 dB = loudest; log frequency axis");
+  }
+  $("spectrumBtn").onclick = () => void showSpectrum();
   $("fx").onchange = () => { const n = $("fx").value; $("fx").value = ""; void changeEffect(n); };
   $("speed").onchange = () => { const k = Number($("speed").value); $("speed").value = "1"; if (k !== 1) void changeSpeed(k); };
   Object.keys(ops).forEach((k) => ($(k).onclick = ops[k]));
@@ -1084,7 +1103,7 @@
   kesher.call("info").then((i) => {
     he = i.locale === "he";
     openFile?.setHebrew(he);
-    if (he) { document.documentElement.dir = "rtl"; document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent))); $("fxBox").title = T("fxHint", "Equaliser, compressor and room on the selection"); $("speedBox").title = T("speedHint", "Faster or slower; without \"keep pitch\" also higher or lower"); }
+    if (he) { document.documentElement.dir = "rtl"; document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent))); $("fxBox").title = T("fxHint", "Equaliser, compressor and room on the selection"); $("spectrumBtn").title = T("spectrumHint", "How loud each pitch is in the selection (or the whole sound)"); $("speedBox").title = T("speedHint", "Faster or slower; without \"keep pitch\" also higher or lower"); }
     draw();
   }).catch(() => undefined);
   open();
