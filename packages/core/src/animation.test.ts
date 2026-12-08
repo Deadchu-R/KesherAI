@@ -1,0 +1,86 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+// @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
+import { LIMITS, advance, animationChatMessages, clipDuration, easeAt, moveKey, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey } from "../../../plugins/model-editor/ui/animation.js";
+
+type Key = { t: number; p: number[]; r: number[]; s: number[]; e: string };
+const pose = (x: number, rot = 0, sc = 1) => ({ p: [x, 0, 0], r: [0, rot, 0], s: [sc, sc, sc] });
+
+test("setKey keeps keys sorted, replaces one at the same time and keeps its easing", () => {
+  let k: Key[] = setKey([], 2, pose(10), "linear");
+  k = setKey(k, 0, pose(0));
+  k = setKey(k, 2, pose(20));
+  assert.deepEqual(k.map((x) => x.t), [0, 2]);
+  assert.equal(k[1].p[0], 20);
+  assert.equal(k[1].e, "linear");
+  assert.equal(k[0].e, "ease");
+});
+
+test("remove, move and ease return new lists; moving onto a key replaces it", () => {
+  const k: Key[] = setKey(setKey(setKey([], 0, pose(0)), 1, pose(5)), 2, pose(9));
+  assert.equal(removeKey(k, 7), k);
+  assert.deepEqual(removeKey(k, 1).map((x) => x.t), [0, 2]);
+  const m: Key[] = moveKey(k, 1, 2);
+  assert.deepEqual(m.map((x) => [x.t, x.p[0]]), [[0, 0], [2, 5]]);
+  assert.equal(moveKey(k, 5, 6), k);
+  assert.equal(setEase(k, 1, "hold")[1].e, "hold");
+  assert.equal(setEase(k, 1, "bogus"), k);
+});
+
+test("sampleKeys holds outside the keys and interpolates with the earlier key's easing", () => {
+  assert.equal(sampleKeys([], 1), null);
+  const k: Key[] = setKey(setKey([], 0, pose(0, 0, 1), "linear"), 2, pose(10, 90, 3));
+  assert.deepEqual(sampleKeys(k, -1)?.p, [0, 0, 0]);
+  assert.deepEqual(sampleKeys(k, 9)?.p, [10, 0, 0]);
+  const mid = sampleKeys(k, 1);
+  assert.deepEqual([mid.p[0], mid.r[1], mid.s[0]], [5, 45, 2]);
+  const held: Key[] = setEase(k, 0, "hold");
+  assert.equal(sampleKeys(held, 1.9)?.p[0], 0);
+  const eased: Key[] = setEase(k, 0, "ease");
+  assert.equal(sampleKeys(eased, 0.5)?.p[0], 10 * easeAt("ease", 0.25));
+});
+
+test("easings run from 0 to 1 and stay inside", () => {
+  for (const e of ["linear", "ease", "in", "out", "hold"]) {
+    assert.equal(easeAt(e, 0), 0);
+    assert.equal(easeAt(e, 1), 1);
+    assert.equal(easeAt(e, -3), 0);
+    assert.equal(easeAt(e, 4), 1);
+  }
+});
+
+test("restoreKeys drops bad data, sorts, dedupes by time, clamps and caps; never throws", () => {
+  assert.deepEqual(restoreKeys("not json"), []);
+  assert.deepEqual(restoreKeys(null), []);
+  const k: Key[] = restoreKeys([{ t: 2, p: [1e12, "x"], e: "bogus", evil: 1 }, null, { t: "no" }, { t: 1 }, { t: 2, p: [3, 0, 0] }]);
+  assert.deepEqual(k.map((x) => x.t), [1, 2]);
+  assert.deepEqual(k[1].p, [3, 0, 0]);
+  assert.equal(k[1].e, "ease");
+  assert.deepEqual(Object.keys(k[1]).sort(), ["e", "p", "r", "s", "t"]);
+  assert.equal(restoreKeys([{ t: 1, p: [1e12, 0, 0] }])[0].p[0], LIMITS.pos[1]);
+  const many = Array.from({ length: 500 }, (_, i) => ({ t: i / 10 }));
+  assert.equal(restoreKeys(many).length, LIMITS.keys);
+  assert.deepEqual(restoreKeys(JSON.stringify(k)), k);
+});
+
+test("duration, neighbour keys and play advance", () => {
+  const a: Key[] = setKey([], 1, pose(0)), b: Key[] = setKey(setKey([], 0.5, pose(0)), 4, pose(1));
+  assert.equal(clipDuration(2, [a, b]), 4);
+  assert.equal(clipDuration(10, [a, b]), 10);
+  assert.equal(clipDuration(NaN, []), 2);
+  assert.equal(neighbourKey([a, b], 1, 1), 4);
+  assert.equal(neighbourKey([a, b], 1, -1), 0.5);
+  assert.equal(neighbourKey([a, b], 4, 1), 4);
+  assert.deepEqual(advance(1, 0.5, 2, false), { t: 1.5, done: false });
+  assert.deepEqual(advance(1.8, 0.5, 2, false), { t: 2, done: true });
+  assert.equal(advance(1.8, 0.5, 2, true).t.toFixed(2), "0.30");
+});
+
+test("the chat reply is read from JSON text and cleaned", () => {
+  assert.equal(parseAnimationReply("no json"), undefined);
+  assert.equal(parseAnimationReply('{"keys":"x"}'), undefined);
+  const k: Key[] = parseAnimationReply('Sure: {"keys":[{"t":1,"r":[0,360,0]},{"t":0}]}');
+  assert.deepEqual(k.map((x) => x.t), [0, 1]);
+  assert.equal(k[1].r[1], 360);
+  assert.match(animationChatMessages([], "spin", 2)[1].content, /Request: spin/);
+});

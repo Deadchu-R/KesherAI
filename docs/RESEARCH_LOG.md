@@ -5463,3 +5463,10 @@ Add / Remove list stands in for Shift and Alt on a phone. Language and weight: p
 a few megapixels is milliseconds); a WebGL pass is only worth it for live Colour Range preview. Tasks: feather and
 smooth edge, layer-mask gradient tool, adjustment-layer clipping. Stopped at: the wand and grow / shrink are in; the
 masks gradient tool is next.
+
+## 2026-12-08 3D editor: keyframe animation of part transforms (build helper, model-n)
+- Competitors: Blender's Dope Sheet / Graph Editor (a key = a snapshot of the object's transform at a frame; interpolation set per key: constant, linear, Bezier; before the first and after the last key the value holds), Spline's timeline (keys per object, easing presets, loop, play), Maya's time slider (set key, prev / next key).
+- Taken: keys per part (time, position, rotation in degrees, scale, easing of the key it leaves: linear, smooth, in, out, hold), playhead scrub, play with loop, prev / next key, ✨ keys from words, GLB export with the clip baked at 30 fps (easing included). Pure logic in `plugins/model-editor/ui/animation.js`, test `packages/core/src/animation.test.ts`.
+- Left: Bezier handles / curve editor, auto-key, quaternion slerp (rotation is Euler lerp as Blender's default), camera / material / modifier keys, rigging and skinning (bones, weights: needs a skeleton model and is the next slice), NLA clips. Language and weight: plain JS in the page; sampling is a few multiplications per key.
+- Stopped at: check the timeline in the editor at 390 px and in remote; next: bones (a skeleton of joints with parenting) or auto-key.
+

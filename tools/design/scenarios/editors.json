@@ -861,6 +861,65 @@
     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #gradType"
    }
   ]
+ },
+ {
+  "id": "ModelBooleanRow",
+  "title": "עורך התלת ממד: שורת \"בוליאני עם…\" – בוחרים חלק שני ופעולה (איחוד, חיסור, חיתוך), והשניים הופכים לחלק חדש; ביטול מחזיר אותם",
+  "titleEn": "3D editor: the Boolean with… row – pick a second part and an operation (union, subtract, intersect); the two become one new part, undo brings them back",
+  "route": "#/p/model-editor/editor",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"inspector\"]",
+    "optional": true
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #boolWith"
+   }
+  ]
+ },
+ {
+  "id": "ModelAnimationTimeline",
+  "title": "עורך התלת ממד: ציר זמן לאנימציה – מפתח למיקום, סיבוב וגודל של החלק, מעבר חלק/ישר/החזקה, ניגון ולולאה, ✨ במילים וייצוא ל-GLB",
+  "titleEn": "3D editor: an animation timeline – keys for position, rotation and scale, smooth / linear / hold easing, play and loop, a ✨ line for words, and GLB export",
+  "route": "#/p/model-editor/editor",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #animBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #animKey",
+    "optional": true
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #animDock:visible"
+   }
+  ]
  }
 ]
 }
