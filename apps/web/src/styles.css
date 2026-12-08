@@ -4454,6 +4454,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .load-settings-grid > *, .load-settings .stack, .load-settings input { min-width: 0; max-width: 100%; }
 .load-settings p, .load-settings .small, .load-settings strong { overflow-wrap: anywhere; }
 /* RTX 3090 preset (board ModelLoadSettings3090): the "from preset" mark beside each filled field; a full-width button on a phone. */
+.moe-tune-line { flex-basis: 100%; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .load-settings .preset-mark { display: inline-block; margin-inline-start: 6px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--accent, currentColor); font-weight: 600; white-space: nowrap; }
 .load-settings .gpu-preset-filled { color: var(--text, inherit); }
 @media (max-width: 600px) { .load-settings .gpu-preset-row > button { flex: 1 1 100%; min-height: 44px; } }

@@ -1,0 +1,178 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import Fastify from "fastify";
+import type { KesherServices } from "../services.js";
+import { loadMoeHeader, moeTuneRoutes, type MoeTuneDeps } from "./moe-tune.js";
+
+const GIB = 1024 ** 3;
+
+/** A small GGUF header in memory (metadata and tensor list; the sizes are declared, no weights exist). */
+function buildGguf(experts: number): { buf: Buffer; size: number } {
+  const u32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
+  const u64 = (n: number) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; };
+  const str = (s: string) => Buffer.concat([u64(Buffer.byteLength(s)), Buffer.from(s)]);
+  const kvs = [Buffer.concat([str("general.architecture"), u32(8), str("testmoe")])];
+  const n = (k: string, v: number) => kvs.push(Buffer.concat([str(`testmoe.${k}`), u32(4), u32(v)]));
+  n("block_count", 48); n("expert_count", experts); n("expert_used_count", experts ? 8 : 0);
+  n("context_length", 32768); n("embedding_length", 2048); n("attention.head_count", 16); n("attention.head_count_kv", 4);
+  const other = 4 * GIB;
+  const exp = 60 * GIB;
+  const tensors = [{ name: "token_embd.weight", offset: 0 }, { name: "blk.0.ffn_gate_exps.weight", offset: other }];
+  const info = tensors.map((t) => Buffer.concat([str(t.name), u32(2), u64(8), u64(8), u32(0), u64(t.offset)]));
+  const head = Buffer.concat([Buffer.from("GGUF"), u32(3), u64(tensors.length), u64(kvs.length), ...kvs, ...info]);
+  return { buf: head, size: Math.ceil(head.length / 32) * 32 + other + exp };
+}
+
+interface Rig {
+  app: ReturnType<typeof Fastify>;
+  path: string;
+  s: KesherServices;
+  calls: string[][];
+  reloaded: string[];
+  game: { apps: string[] };
+  cleanup: () => Promise<void>;
+}
+
+async function rig(experts = 128, deps: Partial<MoeTuneDeps> = {}): Promise<Rig> {
+  const models = await mkdtemp(join(tmpdir(), "kesher-moe-"));
+  const path = join(models, "big.gguf");
+  await writeFile(path, "GGUF");
+  const calls: string[][] = [];
+  const reloaded: string[] = [];
+  const game = { apps: [] as string[] };
+  const s = {
+    paths: { models },
+    config: { modelFolders: [], engines: { modelSettings: {} as Record<string, unknown>, moeTunings: {} as Record<string, unknown> } },
+    engine: { status: () => ({ running: true, modelPath: "/m/chat.gguf", version: "b9999" }), stop: async () => undefined, fail: () => undefined },
+    conversations: { activity: () => ({}) },
+    guard: { touch: () => undefined },
+    gameSignal: { playing: async () => game.apps, blocksLocal: () => game.apps.length > 0 },
+    saveConfig: async () => undefined,
+  } as unknown as KesherServices;
+  const head = buildGguf(experts);
+  const app = Fastify();
+  await moeTuneRoutes(app, s, {
+    readHead: async () => head,
+    machine: async () => ({ kind: "nvidia", vramGb: 24, ramGb: 90, cpuThreads: 32 }),
+    spawn: async (args) => {
+      calls.push(args);
+      const v = Number(args[args.indexOf("-ncmoe") + 1]);
+      return `[{"n_prompt":512,"n_gen":0,"avg_ts":600},{"n_prompt":0,"n_gen":64,"avg_ts":${100 - Math.abs(v - 20)}}]`;
+    },
+    reload: async (p) => void reloaded.push(p),
+    ...deps,
+  });
+  return { app, path, s, calls, reloaded, game, cleanup: async () => (await rm(models, { recursive: true, force: true }), await app.close()) };
+}
+
+/** Waits until the sweep is no longer running. */
+async function finished(r: Rig): Promise<{ run: { status: string; rows: unknown[]; best?: { nCpuMoe: number }; gameStopped?: boolean } }> {
+  for (let i = 0; i < 100; i++) {
+    const j = (await r.app.inject({ method: "GET", url: "/api/models/moe-tune" })).json() as { run: { status: string } | null };
+    if (j.run && j.run.status !== "running") return j as never;
+    await new Promise((res) => setTimeout(res, 10));
+  }
+  throw new Error("the sweep did not finish");
+}
+
+test("loadMoeHeader reads a header and reports a dense file's header too", async () => {
+  const h = buildGguf(128);
+  const r = await loadMoeHeader("x", async () => h);
+  assert.ok(r.ok && r.header.expertCount === 128);
+  const bad = await loadMoeHeader("x", async () => ({ buf: Buffer.from("hello world"), size: 11 }));
+  assert.deepEqual(bad, { ok: false, error: "not-gguf" });
+});
+
+test("benchmark is refused with a plain message while a game runs, and nothing is started", async () => {
+  const r = await rig();
+  try {
+    r.game.apps.push("TestGame.exe");
+    const res = await r.app.inject({ method: "POST", url: "/api/models/moe-bench", payload: { modelPath: r.path } });
+    assert.equal(res.statusCode, 409);
+    const j = res.json() as { error: string; he: string; game: boolean };
+    assert.match(j.error, /game is running/i);
+    assert.match(j.he, /משחק/);
+    assert.equal(j.game, true);
+    const tune = await r.app.inject({ method: "POST", url: "/api/models/moe-tune", payload: { modelPath: r.path, sweep: true } });
+    assert.equal(tune.statusCode, 409);
+    assert.equal(r.calls.length, 0);
+  } finally {
+    await r.cleanup();
+  }
+});
+
+test("benchmark runs the sweep without a model, then loads the chat model back", async () => {
+  const r = await rig();
+  try {
+    const res = await r.app.inject({ method: "POST", url: "/api/models/moe-bench", payload: { modelPath: r.path, values: [10, 20, 30, 99, -1, 2.5] } });
+    assert.equal(res.statusCode, 200);
+    const done = await finished(r);
+    assert.equal(done.run.status, "done");
+    assert.equal(r.calls.length, 3, "out-of-range and non-integer values are dropped");
+    assert.equal(done.run.best?.nCpuMoe, 20);
+    assert.deepEqual(r.reloaded, ["/m/chat.gguf"]);
+  } finally {
+    await r.cleanup();
+  }
+});
+
+test("tune plans, saves to modelSettings and a tuning line, without running anything", async () => {
+  const r = await rig();
+  try {
+    const res = await r.app.inject({ method: "POST", url: "/api/models/moe-tune", payload: { modelPath: r.path } });
+    assert.equal(res.statusCode, 200);
+    const j = res.json() as { plan: { nCpuMoe: number; flags: string[]; reason: { he: string; en: string } }; run: unknown };
+    assert.ok(j.plan.nCpuMoe > 0 && j.plan.flags.includes("--n-cpu-moe"));
+    assert.equal(j.run, null);
+    assert.equal(r.calls.length, 0);
+    const eng = r.s.config.engines as unknown as { modelSettings: Record<string, { cpuMoe?: number }>; moeTunings: Record<string, { source: string; build: string }> };
+    assert.equal(eng.modelSettings["big.gguf"]?.cpuMoe, j.plan.nCpuMoe);
+    assert.equal(eng.moeTunings["big.gguf"]?.source, "plan");
+    assert.equal(eng.moeTunings["big.gguf"]?.build, "b9999");
+  } finally {
+    await r.cleanup();
+  }
+});
+
+test("tune with the sweep saves the fastest value", async () => {
+  const r = await rig();
+  try {
+    const res = await r.app.inject({ method: "POST", url: "/api/models/moe-tune", payload: { modelPath: r.path, sweep: true } });
+    assert.equal(res.statusCode, 200);
+    const done = await finished(r);
+    assert.equal(done.run.status, "done");
+    const eng = r.s.config.engines as unknown as { modelSettings: Record<string, { cpuMoe?: number }>; moeTunings: Record<string, { source: string; nCpuMoe: number; tg?: number; rows: unknown[] }> };
+    const t = eng.moeTunings["big.gguf"]!;
+    assert.equal(t.source, "sweep");
+    assert.equal(t.nCpuMoe, done.run.best?.nCpuMoe);
+    assert.equal(eng.modelSettings["big.gguf"]?.cpuMoe, t.nCpuMoe);
+    assert.ok(t.rows.length >= 3 && t.tg);
+  } finally {
+    await r.cleanup();
+  }
+});
+
+test("a dense model, a path outside the models folder and an unreadable header are refused", async () => {
+  const dense = await rig(0);
+  try {
+    const res = await dense.app.inject({ method: "POST", url: "/api/models/moe-tune", payload: { modelPath: dense.path } });
+    assert.equal(res.statusCode, 400);
+    assert.match((res.json() as { error: string }).error, /not a mixture-of-experts/i);
+    const out = await dense.app.inject({ method: "POST", url: "/api/models/moe-tune", payload: { modelPath: join(tmpdir(), "x.gguf") } });
+    assert.equal(out.statusCode, 400);
+    assert.match((out.json() as { error: string }).error, /models folder/i);
+  } finally {
+    await dense.cleanup();
+  }
+  const broken = await rig(128, { readHead: async () => ({ buf: Buffer.from("not a gguf file"), size: 15 }) });
+  try {
+    const res = await broken.app.inject({ method: "POST", url: "/api/models/moe-tune", payload: { modelPath: broken.path } });
+    assert.equal(res.statusCode, 400);
+    assert.match((res.json() as { error: string }).error, /header/i);
+  } finally {
+    await broken.cleanup();
+  }
+});

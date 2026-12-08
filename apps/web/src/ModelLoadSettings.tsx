@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { applyGpuPreset, checkExtraArgs, presetChangedFields, rtx3090Preset, splitEngineArgs, type ModelLoadSettings, type PresetField, type SamplingValues } from "@kesher/shared";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Segmented } from "./ui/Segmented";
+import { TuneForThisPc } from "./MoeTune";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -50,6 +51,9 @@ function LoadSettingsDialog({ path, name, onClose }: { path: string; name: strin
   const [moe, setMoe] = useState("");
   const [extra, setExtra] = useState("");
   const [busy, setBusy] = useState(false);
+  // Bumped when "Tune for this PC" saved new settings: the form reads them again.
+  const [tick, setTick] = useState(0);
+  const tuned = useCallback(() => setTick((n) => n + 1), []);
   // Fields the RTX 3090 preset just filled; each keeps a "from preset" mark until the user changes it.
   const [marks, setMarks] = useState<ReadonlySet<PresetField>>(new Set());
   const unmark = (f: PresetField) => setMarks((m) => { if (!m.has(f)) return m; const n = new Set(m); n.delete(f); return n; });
@@ -67,7 +71,7 @@ function LoadSettingsDialog({ path, name, onClose }: { path: string; name: strin
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     addEventListener("keydown", esc);
     return () => removeEventListener("keydown", esc);
-  }, [path, onClose]);
+  }, [path, onClose, tick]);
   const extraArgs = splitEngineArgs(extra);
   const extraWrong = extra.trim() ? checkExtraArgs(extraArgs) : undefined;
   const save = async (settings: ModelLoadSettings, reload: boolean) => {
@@ -128,6 +132,8 @@ function LoadSettingsDialog({ path, name, onClose }: { path: string; name: strin
                 <Pills label="Flash attention" value={s.flash} onChange={(flash) => (setS({ ...s, ...{ flash } }), unmark("flash"))} options={[[undefined, L("אוטומטי", "Auto")], ["on", L("פועל", "On")], ["off", L("כבוי", "Off")]]} />
               </div>
             </div>
+            {/* MoE models: plan (and optionally measure) the expert split for this computer. */}
+            <TuneForThisPc path={path} name={name} onTuned={tuned} />
             {/* A ready-made set for an RTX 3090: fills the fields above, saved only with the buttons below. */}
             <div className="stack" data-testid="gpu-preset">
               <div className="row wrap gpu-preset-row">

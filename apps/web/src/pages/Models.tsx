@@ -20,6 +20,7 @@ import { TaskPicksCard } from "../TaskPicksCard";
 import { DebateCard } from "../DebateCard";
 import { CalibrateButton, FitButton } from "../FitPreview";
 import { LoadSettingsButton } from "../ModelLoadSettings";
+import { MoeTuneLine } from "../MoeTune";
 import { HarnessButton } from "../ModelHarness";
 import { ModelFolders } from "../ModelFolders";
 import { RouterModelCard } from "../settings/AutoModelSection";
@@ -474,6 +475,7 @@ export function ModelsPage() {
                     {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && loadButton(f)}
                     {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <BesideButton path={f.path} />}
                     {kindOf(tab) === "chat" && f.gguf && <LoadSettingsButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
+                    {kindOf(tab) === "chat" && f.gguf && <MoeTuneLine name={f.name.split(/[\\/]/).pop() ?? f.name} />}
                   </div>
                 ))}
               </div>
