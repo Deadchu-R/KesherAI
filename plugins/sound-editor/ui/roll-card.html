@@ -18,7 +18,8 @@
     const he = /^he\b/i.test(navigator.language || "");
     kesher.call("surface.item").then(async (i) => {
       document.getElementById("title").textContent = i.title || i.id;
-      const v = await kesher.call("storage.get", { key: "roll:" + i.id }), notes = cleanNotes(v?.notes);
+      const v = await kesher.call("storage.get", { key: "roll-" + i.id }), notes = cleanNotes(v?.notes);
+      if (!i.title && typeof v?.title === "string") document.getElementById("title").textContent = v.title.slice(0, 120);
       document.getElementById("count").textContent = notes.length ? (he ? `${notes.length} תווים` : `${notes.length} notes`) : he ? "גריד ריק" : "Empty grid";
       const cv = document.getElementById("mini"), w = Math.max(60, cv.clientWidth), h = 40, dpr = window.devicePixelRatio || 1, g = cv.getContext("2d");
       cv.width = w * dpr; cv.height = h * dpr;

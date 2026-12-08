@@ -24,7 +24,7 @@
     instMix: "ערבב מעל הסאונד", withChords: "אקורדים מתחת", cPiano: "פסנתר", cGuitar: "גיטרה", cStrings: "כלי קשת", cChoir: "מקהלה", instReplace: "החלף בכלי", instS: "כלי", instHint: "זמזם או שרוק צלילים נפרדים (\"טה טה\" עוזר); ביטבוקס הופך לתופים. הכלים: FluidR3 (CC BY 3.0, Frank Wen).",
     found: (n) => `נמצאו ${n} תווים`, hitsFound: (n) => `נמצאו ${n} מכות`, none: "לא נמצאו תווים ברורים. נסה לזמזם חזק וברור יותר.", rendering: "מנגן את הכלי…", countIn: "ספירה…", recording: "מקליט… (R או עצור)", micNo: "אין גישה למיקרופון",
     keyName: (k) => `לסולם: ${k}`,
-    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", trackLevel: "עוצמת הרצועה", busFit: "התאם", busLim: "מגביל −1 dB", busGr: (d) => `המגביל מנמיך עד ${d} dB`, liveLevel: "עוצמה חיה", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
+    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", trackLevel: "עוצמת הרצועה", busFit: "התאם", busFit14: "התאם ל־14− LUFS", busFit16: "התאם ל־16− LUFS", busLufs: (v) => `עוצמה ${v} LUFS`, lufsHint: "עוצמה נתפסת (LUFS), כמו בסטרימינג", fitDone: (t, lim) => `הוגדר ל־${t} LUFS${lim ? " (המגביל הופעל)" : ""}`, fitShort: (v) => `הכי קרוב שאפשר: ${v} LUFS`, fitBusy: "מודד…", busLim: "מגביל −1 dB", busGr: (d) => `המגביל מנמיך עד ${d} dB`, liveLevel: "עוצמה חיה", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
     humLoading: "מוצא תווים… (בפעם הראשונה נטען המודל)", humPct: (p) => `מוצא תווים… ${p}%`, humTooLong: "הקטע ארוך מדקה. בחר קטע קצר יותר.", humSilent: "אין צליל בקטע הזה.",
     humBlocked: "משחק רץ עכשיו, אז המודל לא נטען. נסה שוב אחרי המשחק.", humLoad: "לא הצלחנו לטעון את מודל התווים. טען את העמוד מחדש ונסה שוב.", humOutput: "מודל התווים החזיר תשובה לא תקינה.", humCheck: "לא ניתן לבדוק אם משחק רץ, אז המודל לא נטען.",
     toVoice: "🗣 בקול אחר…", voiceH: "בקול אחר", voiceText: "מה להגיד (מהשורה שנבחרה, או לכתוב)", voicePick: "הקול", voiceNone: "אין עדיין קולות: צור קול משלך בקול ← \"קול משלך\", או הפעל את הקול הטבעי בהגדרות ← דיבור.",
@@ -728,13 +728,15 @@
   let rollSrc = null; // the preview that is playing
   const rollBeatsNow = () => roll.mod.rollBeats(roll.syn.lengthBeats(roll.notes));
   /** Redraws the grid (sharp on a phone's dense screen) and the note count. */
-  function rollDraw(active = -1) {
+  const rollSel = { list: [], mode: false }; // the selected notes (roll-select.js) and the Select switch (roll-view.js)
+  let rollBarRefresh = () => {};
+  function rollDraw(active = -1, band = null) {
     const { mod } = roll, beats = rollBeatsNow(), { w, h } = mod.rollSize(beats), dpr = window.devicePixelRatio || 1, cv = $("prCanvas");
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = `${w}px`; cv.style.height = `${h}px`;
     const g = cv.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const css = window.getComputedStyle(document.documentElement), v = (n, d) => css.getPropertyValue(n).trim() || d;
-    mod.drawRoll(g, beats, roll.notes, { ink: v("--muted", "#9b9fa8"), accent: v("--accent", "#8fa2ff"), line: v("--line", "#3a3c42"), dark: "rgba(0,0,0,0.28)" }, active);
+    mod.drawRoll(g, beats, roll.notes, { ink: v("--muted", "#9b9fa8"), accent: v("--accent", "#8fa2ff"), line: v("--line", "#3a3c42"), dark: "rgba(0,0,0,0.28)" }, active, rollSel.list, band);
     $("prInfo").textContent = roll.notes.length ? (he ? HE.prCount(roll.notes.length) : `${roll.notes.length} notes`) : T("prEmpty", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize");
   }
   function rollStop() { try { rollSrc?.stop(); } catch { /* already stopped */ } rollSrc = null; $("prPlay").textContent = T("prPlay", "▶ Play"); }
@@ -742,6 +744,7 @@
   async function rollOpen(notes = [], bpm) {
     const [mod, syn] = await Promise.all([import("./pianoroll.js"), import("./synth.js")]);
     roll = { notes: syn.cleanNotes(notes), mod, syn };
+    rollSel.list = []; rollSel.mode = false;
     if (bpm) $("prBpm").value = String(Math.round(bpm));
     $("rollBox").hidden = false;
     rollDraw();
@@ -757,17 +760,21 @@
   async function rollAttach() {
     if (rollPointer) return;
     rollPointer = true;
-    const { attachRollPointer } = await import("./roll-view.js");
-    attachRollPointer($("prCanvas"), {
+    const { attachRollPointer, mountSelectionBar } = await import("./roll-view.js");
+    const h = {
       notes: () => roll?.notes ?? [],
       set: (notes) => { if (roll) roll.notes = notes; },
       beats: () => (roll ? rollBeatsNow() : 8),
       len: () => +$("prLen").value || 0.5,
-      draw: (active) => { if (roll) rollDraw(active); },
-    });
+      draw: (active, band) => { if (roll) rollDraw(active, band); },
+      selection: rollSel,
+      changed: () => rollBarRefresh(),
+    };
+    rollBarRefresh = mountSelectionBar($("prSel"), h, (a, b) => (he ? a : b));
+    attachRollPointer($("prCanvas"), h);
   }
-  $("prQuant").onclick = () => { if (roll) { roll.notes = roll.syn.quantize(roll.notes, Math.min(+$("prLen").value || 0.5, 1)); rollDraw(); } };
-  $("prClear").onclick = () => { if (roll) { rollStop(); roll.notes = []; rollDraw(); } };
+  $("prQuant").onclick = () => { if (roll) { rollSel.list = []; rollBarRefresh(); roll.notes = roll.syn.quantize(roll.notes, Math.min(+$("prLen").value || 0.5, 1)); rollDraw(); } };
+  $("prClear").onclick = () => { if (roll) { rollStop(); rollSel.list = []; rollBarRefresh(); roll.notes = []; rollDraw(); } };
   $("prPlay").onclick = async () => {
     if (rollSrc) return rollStop();
     if (!roll?.notes.length) return msg(T("prEmpty", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize"), true);
@@ -788,7 +795,7 @@
     if (!roll?.notes.length) return msg(T("prEmpty", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize"), true);
     const id = `r${Date.now().toString(36)}`;
     try {
-      await kesher.call("storage.set", { key: `roll:${id}`, value: { notes: roll.notes, bpm: +$("prBpm").value || 100, wave: $("prWave").value } });
+      await kesher.call("storage.set", { key: `roll-${id}`, value: { notes: roll.notes, bpm: +$("prBpm").value || 100, wave: $("prWave").value } });
       await kesher.call("newChat", { prompt: `Open my piano roll in the chat with open_in_chat at #/s/sound-editor/roll/${id}, then ask me what to do with it.` });
     } catch (e) { msg(String(e?.message ?? e), true); }
   };
@@ -1140,6 +1147,31 @@
     }));
   }
   // ---------- master bus: the mix's volume and its loudest point (mixer.js meterMix), shown under the tracks ----------
+  /** A loudness for the readout: one decimal with a real minus sign. */
+  const fmtLufs = (x) => `${x < 0 ? "−" : x > 0 ? "+" : ""}${Math.abs(x).toFixed(1)}`;
+  /**
+   * One tap to a streaming loudness (-14 LUFS for most services, -16 for podcasts): finds the master volume that gets the
+   * mix there (loudness.js fitToLufs, which measures the real mix, limiter included). If that would clip it turns the
+   * -1 dB limiter on and finds the volume again; if it cannot get there (the volume cap, or the limiter holding it back)
+   * it says how close it came.
+   */
+  function fitLoudness(target) {
+    $("busLufs").textContent = T("fitBusy", "Measuring…");
+    setTimeout(() => {
+      const K = window.KLoudness, M = window.KMixer;
+      const at = (m) => { const lm = K.createMeter(rate, chans.length); M.meterMix(chans, layers, m, -1, limitSet(), lm.push); return lm.result().lufs; };
+      let r = K.fitToLufs(at, target, master, { maxMaster: 4 }), turnedOn = false;
+      if (!limitOn && M.meterMix(chans, layers, r.master, -1, null).over > 0) {
+        limitOn = turnedOn = true; $("busLim").checked = true;
+        r = K.fitToLufs(at, target, r.master, { maxMaster: 4 });
+      }
+      master = r.master; liveMix = null; busUpdate();
+      const t = fmtLufs(target);
+      msg(r.reached || r.lufs === null ? (he ? HE.fitDone(t, turnedOn) : `Set to ${t} LUFS${turnedOn ? " (limiter turned on)" : ""}`) : he ? HE.fitShort(fmtLufs(r.lufs)) : `Closest it can get: ${fmtLufs(r.lufs)} LUFS`, !r.reached && r.lufs !== null);
+    }, 20);
+  }
+  $("busFit14").onclick = () => fitLoudness(-14);
+  $("busFit16").onclick = () => fitLoudness(-16);
   /** Shows the bus when there are tracks, and reads the meter a moment after the last change (a long sound takes a moment). */
   function busUpdate() {
     const bus = $("bus");
@@ -1147,12 +1179,17 @@
     bus.hidden = !layers.length;
     $("busVol").value = String(Math.round(master * 100));
     $("busVal").textContent = `${Math.round(master * 100)}%`;
+    $("busLufs").title = T("lufsHint", "Perceived loudness (LUFS), as streaming services measure it");
     clearTimeout(busTimer);
     if (!layers.length) return;
     $("busMeter").textContent = "…";
     busTimer = setTimeout(() => {
-      const m = window.KMixer.meterMix(chans, layers, master, -1, limitSet()), clip = m.over > 0;
+      const lm = window.KLoudness.createMeter(rate, chans.length);
+      const m = window.KMixer.meterMix(chans, layers, master, -1, limitSet(), lm.push), clip = m.over > 0;
       busFit = m.fit;
+      const lufs = lm.result().lufs;
+      $("busLufs").textContent = lufs === null ? "" : he ? HE.busLufs(fmtLufs(lufs)) : `${fmtLufs(lufs)} LUFS`;
+      $("busFit14").hidden = $("busFit16").hidden = lufs === null;
       showTrackMeters();
       const db = (x) => (x <= -119 ? "−∞" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)}`);
       $("busMeter").textContent = he ? HE.busMeter(db(m.peakDb), db(m.rmsDb), clip) : `Peak ${db(m.peakDb)} dB · average ${db(m.rmsDb)} dB${clip ? " · clips" : ""}`;

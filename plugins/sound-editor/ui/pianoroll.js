@@ -94,8 +94,11 @@ export function dragNote(n, zone, dx, dy, step = GRID.step) {
  * @param {CanvasRenderingContext2D} g  @param {number} beats  @param {{at: number, len: number, note: number, vel?: number}[]} notes
  * @param {{ink: string, accent: string, line: string, dark: string}} colors CSS colours read from the page
  * @param {number} [active] index of the note being dragged (drawn with an outline), -1 or none for no note
+ * @param {number[]} [selected] indexes of the selected notes (drawn lighter with an outline; roll-select.js)
+ * @param {{x0: number, y0: number, x1: number, y1: number} | null} [band] the rubber band being dragged, in canvas pixels
  */
-export function drawRoll(g, beats, notes, colors, active = -1) {
+export function drawRoll(g, beats, notes, colors, active = -1, selected = [], band = null) {
+  const picked = new Set(selected);
   const { w, h } = rollSize(beats);
   g.clearRect(0, 0, w, h);
   g.font = "10px system-ui, sans-serif";
@@ -118,6 +121,12 @@ export function drawRoll(g, beats, notes, colors, active = -1) {
     g.fillRect(r.x, r.y, r.w, r.h);
     // A grip at the right end of a note wide enough to have one: this is where a drag changes the length.
     if (r.w >= 2 * TOUCH.handlePx) { g.fillStyle = colors.dark; g.fillRect(r.x + r.w - 3, r.y + 3, 2, r.h - 6); }
+    if (picked.has(i)) { g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(r.x, r.y, r.w, r.h); g.strokeStyle = colors.ink; g.lineWidth = 2; g.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2); }
     if (i === active) { g.strokeStyle = colors.ink; g.lineWidth = 2; g.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2); }
   });
+  if (band) {
+    const x = Math.min(band.x0, band.x1), y = Math.min(band.y0, band.y1), bw = Math.abs(band.x1 - band.x0), bh = Math.abs(band.y1 - band.y0);
+    g.fillStyle = "rgba(143,162,255,0.2)"; g.fillRect(x, y, bw, bh);
+    g.strokeStyle = colors.accent; g.lineWidth = 1; g.setLineDash([4, 3]); g.strokeRect(x + 0.5, y + 0.5, bw, bh); g.setLineDash([]);
+  }
 }

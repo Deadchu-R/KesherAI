@@ -40,7 +40,10 @@
           <input type="range" id="busVol" min="0" max="150" value="100" aria-label="Master volume" />
           <span class="mono" id="busVal">100%</span>
           <span class="grow muted small" id="busMeter" role="status"></span>
+          <span class="mono small" id="busLufs" role="status"></span>
           <button id="busFit" data-t="busFit" hidden>Fit</button>
+          <button id="busFit14" data-t="busFit14" hidden>Fit −14 LUFS</button>
+          <button id="busFit16" data-t="busFit16" hidden>Fit −16 LUFS</button>
           <label class="bus-lim"><input type="checkbox" id="busLim" /> <span data-t="busLim" id="busLimT">Limiter −1 dB</span></label>
           <span class="live-meter" id="busLive" role="meter" aria-label="Live level" aria-valuemin="-60" aria-valuemax="0" aria-valuenow="-60"><i id="busLiveBar"></i></span>
           <span class="mono small muted" id="busGr" hidden></span>
@@ -85,6 +88,7 @@
             <label class="row"><span data-t="prWave">Sound</span> <select id="prWave"><option value="saw" data-t="wSaw">Saw</option><option value="triangle" data-t="wTri">Triangle</option><option value="square" data-t="wSq">Square</option><option value="sine" data-t="wSine">Sine</option></select></label>
             <label class="row"><input type="number" id="prBpm" value="100" min="20" max="300" aria-label="BPM" /> BPM</label>
           </div>
+          <div id="prSel"></div>
           <div class="rollScroll" id="rollScroll"><canvas id="prCanvas" aria-label="Piano roll"></canvas></div>
           <div class="row">
             <button id="prPlay" data-t="prPlay">▶ Play</button>
@@ -200,6 +204,7 @@
   <script src="instrument.js"></script>
   <script src="clean.js"></script>
   <script src="mixer.js"></script>
+  <script src="loudness.js"></script>
   <script src="editor.js" crossorigin="anonymous"></script>
 </body>
 </html>

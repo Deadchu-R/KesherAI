@@ -115,12 +115,15 @@
    * @param base - The sound's channels.  @param tracks - The tracks (gain, pan, mute, solo as for mixRange).
    * @param master - The master volume now (default 1).  @param ceilingDb - Where the loudest sample should end (default -1).
    * @param limit - The master limiter's settings (see mixTracks), or null; then `peak` is after the limiter and `grDb` the deepest turn-down.
+   * @param onBlock - Optional `(channels) => void`, called with each block of the mix in order (the loudness meter's `push`, loudness.js).
    */
-  function meterMix(base, tracks, master = 1, ceilingDb = -1, limit = null) {
+  function meterMix(base, tracks, master = 1, ceilingDb = -1, limit = null, onBlock = null) {
     const n = mixLength(base, tracks), BLOCK = 65536, lim = limiterFor(limit);
     let peak = 0, sum = 0, count = 0, over = 0;
     for (let from = 0; from < n; from += BLOCK) {
-      for (const c of mixRange(base, tracks, from, Math.min(n, from + BLOCK), master, false, lim)) {
+      const block = mixRange(base, tracks, from, Math.min(n, from + BLOCK), master, false, lim);
+      if (onBlock) onBlock(block);
+      for (const c of block) {
         for (let i = 0; i < c.length; i++) {
           const a = Math.abs(c[i]);
           if (a > peak) peak = a;

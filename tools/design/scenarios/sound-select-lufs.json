@@ -1,0 +1,69 @@
+{
+ "group": "עורכים · Editors",
+ "now": "2026-12-09T09:00:00Z",
+ "boards": [
+  {
+   "id": "SoundPianoRollSelect",
+   "title": "עורך הסאונד › פסנתר: בחירת כמה תווים (מלבן גרירה, Shift, מצב \"בחירה\" בטלפון) והזזה, חצי טון, אוקטבה, שכפול ומחיקה של הבחירה",
+   "titleEn": "Sound editor › Piano roll: select several notes (drag a box, Shift, \"Select\" mode on the phone) and move, transpose, duplicate or delete them together",
+   "route": "#/p/sound-editor/editor?c=c1",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #rollBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #rollBtn"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #prCanvas"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #prCanvas"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #prSel [data-act=all]"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #prSel [data-act=dup]"
+    }
+   ]
+  },
+  {
+   "id": "SoundLoudnessFit",
+   "title": "עורך הסאונד › מיקס ראשי: קריאת עוצמה ב־LUFS ליד השיא והממוצע, וכפתורי \"התאם ל־14− / 16− LUFS\" בלחיצה אחת",
+   "titleEn": "Sound editor › Master bus: a LUFS loudness readout beside peak and average, and one-tap \"Fit −14 / −16 LUFS\" buttons",
+   "route": "#/p/sound-editor/editor?c=c1",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #rollBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #rollBtn"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #prCanvas"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #prCanvas"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #prAdd"
+    },
+    {
+     "waitMs": 1500
+    },
+    {
+     "scroll": "iframe.plugin-frame >> internal:control=enter-frame >> #bus"
+    }
+   ]
+  }
+ ]
+}
