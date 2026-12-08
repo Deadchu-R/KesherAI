@@ -25,7 +25,7 @@ const STATUS: Record<Result["status"], [string, string, string]> = {
   not: ["✕ לא יובא", "✕ Not imported", "bad"],
 };
 
-interface HookRow { id: string; event: string; matcher?: string; preview: string; timeoutSec: number; supported: boolean; secret: boolean; have: boolean }
+interface HookRow { id: string; event: string; matcher?: string; preview: string; timeoutSec: number; type?: "prompt"; supported: boolean; secret: boolean; have: boolean }
 
 /**
  * The hooks in Claude Code's settings file. Nothing is read until the button is pressed; then each hook is shown with its
@@ -83,6 +83,7 @@ function SettingsHooks() {
                   <input type="checkbox" checked={picked.has(h.id)} disabled={busy || !h.supported || h.secret} onChange={(e) => { setConfirm(false); setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(h.id); else n.delete(h.id); return n; }); }} />
                   <span className="grow">
                     <strong dir="ltr">{h.event}{h.matcher ? ` · ${h.matcher}` : ""}</strong>
+                    {h.type === "prompt" && <span className="pill">{L("שאלה למודל המקומי", "Question for the local model")}</span>}
                     {h.have && <span className="pill">{L("כבר ב-KesherAI", "Already in KesherAI")}</span>}
                     {!h.supported && <span className="pill warn">{L("האירוע לא נתמך", "Event not supported")}</span>}
                     {h.secret && <span className="pill warn">{L("יש סוד בפקודה: לא יובא", "Secret in the command: not imported")}</span>}

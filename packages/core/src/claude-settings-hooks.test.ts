@@ -98,3 +98,24 @@ test("no settings file, a broken one, or one without hooks gives an empty list",
   const home = await mkdtemp(join(tmpdir(), "kesher-home-"));
   assert.deepEqual(await scanSettingsHooks({ ...empty.d, home }), []);
 });
+
+test("prompt hooks on PreToolUse and UserPromptSubmit are imported as prompt hooks; on other events they are skipped", async () => {
+  const w = await world({
+    hooks: {
+      PreToolUse: [{ matcher: "Bash", hooks: [{ type: "prompt", prompt: "Is $ARGUMENTS safe?", timeout: 10 }, { type: "prompt", prompt: "  " }] }],
+      UserPromptSubmit: [{ hooks: [{ type: "prompt", prompt: "Allow this? token=abcdef123456" }] }],
+      Stop: [{ hooks: [{ type: "prompt", prompt: "done?" }] }],
+    },
+  });
+  const rows = await scanSettingsHooks(w.d);
+  assert.deepEqual(rows.map((r) => [r.event, r.type]).sort(), [["PreToolUse", "prompt"], ["UserPromptSubmit", "prompt"]]);
+  const pre = rows.find((r) => r.event === "PreToolUse")!;
+  assert.equal(pre.timeoutSec, 10);
+  assert.equal(rows.find((r) => r.event === "UserPromptSubmit")!.secret, true, "a secret in a prompt is masked and not imported");
+  const res = await importSettingsHooks(w.d, rows.map((r) => r.id));
+  assert.equal(res.find((r) => r.id === pre.id)!.status, "partly");
+  const p = (await w.d.plugins.list()).find((x) => x.name === SETTINGS_HOOKS_PLUGIN)!;
+  assert.deepEqual(p.adds.hooks.map((h) => [h.event, h.matcher, h.command, h.type, h.timeoutMs]), [["PreToolUse", "Bash", "Is $ARGUMENTS safe?", "prompt", 10000]]);
+  assert.equal(p.hooks, "needs-approval");
+  assert.ok((await scanSettingsHooks(w.d)).find((r) => r.id === pre.id)!.have, "found again after the import");
+});

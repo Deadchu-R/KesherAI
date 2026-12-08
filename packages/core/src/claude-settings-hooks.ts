@@ -17,7 +17,7 @@ import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { PluginError, type ClaudePluginStore } from "./claude-plugin-store.js";
-import { HOOK_DEFAULT_MS, HOOK_EVENTS } from "./plugin-hooks.js";
+import { HOOK_DEFAULT_MS, HOOK_EVENTS, PROMPT_HOOK_EVENTS } from "./plugin-hooks.js";
 
 /** The plugin the imported hooks live in. */
 export const SETTINGS_HOOKS_PLUGIN = "claude-settings-hooks";
@@ -31,6 +31,8 @@ export interface HookPreview {
   /** The command with secrets masked, at most 1000 characters. */
   preview: string;
   timeoutSec: number;
+  /** `prompt`: a question for the local model (Claude Code's prompt hook); absent: a shell command. */
+  type?: "prompt";
   /** KesherAI runs this event. */
   supported: boolean;
   /** The command holds what looks like a secret: shown masked, not importable. */
@@ -44,7 +46,9 @@ interface RawHook {
   id: string;
   event: string;
   matcher?: string;
+  /** The shell command; for a prompt hook, its prompt. */
   command: string;
+  type?: "prompt";
   timeoutMs: number;
 }
 
@@ -87,13 +91,14 @@ export function maskSecrets(command: string): { secret: boolean; masked: string 
 }
 
 /** A short stable id for a hook. */
-const hookId = (event: string, matcher: string | undefined, command: string) => `hook:${createHash("sha256").update(JSON.stringify([event, matcher ?? "", command])).digest("hex").slice(0, 12)}`;
+const hookId = (event: string, matcher: string | undefined, command: string, type?: "prompt") =>
+  `hook:${createHash("sha256").update(JSON.stringify(type ? [event, matcher ?? "", command, type] : [event, matcher ?? "", command])).digest("hex").slice(0, 12)}`;
 
 /**
  * Reads the `hooks` of `~/.claude/settings.json` (read only; any other key is ignored).
  *
  * @param home - The home folder.
- * @returns The command hooks in the file; nothing when the file is missing, too big or not JSON.
+ * @returns The command hooks and the prompt hooks on the events KesherAI acts on in the file; nothing when the file is missing, too big or not JSON.
  */
 async function readRaw(home: string): Promise<RawHook[]> {
   const file = join(home, ".claude", "settings.json");
@@ -114,10 +119,14 @@ async function readRaw(home: string): Promise<RawHook[]> {
       const group = g as { matcher?: unknown; hooks?: unknown } | null;
       const matcher = typeof group?.matcher === "string" && group.matcher ? group.matcher.slice(0, 200) : undefined;
       for (const h of Array.isArray(group?.hooks) ? (group!.hooks as unknown[]).slice(0, 50) : []) {
-        const hook = h as { type?: unknown; command?: unknown; timeout?: unknown } | null;
-        if (hook?.type !== "command" || typeof hook.command !== "string" || !hook.command.trim() || hook.command.length > 4000) continue;
-        const timeoutMs = typeof hook.timeout === "number" && hook.timeout > 0 ? Math.round(hook.timeout * 1000) : HOOK_DEFAULT_MS;
-        out.push({ id: hookId(event, matcher, hook.command), event, ...(matcher ? { matcher } : {}), command: hook.command, timeoutMs });
+        const hook = h as { type?: unknown; command?: unknown; prompt?: unknown; timeout?: unknown } | null;
+        // A prompt hook is kept only where KesherAI acts on its answer (the same events as a plugin's prompt hook).
+        const isPrompt = hook?.type === "prompt" && (PROMPT_HOOK_EVENTS as readonly string[]).includes(event);
+        const text = isPrompt ? hook?.prompt : hook?.command;
+        if ((hook?.type !== "command" && !isPrompt) || typeof text !== "string" || !text.trim() || text.length > (isPrompt ? 8000 : 4000)) continue;
+        const timeoutMs = typeof hook!.timeout === "number" && hook!.timeout > 0 ? Math.round(hook!.timeout * 1000) : HOOK_DEFAULT_MS;
+        const type = isPrompt ? ("prompt" as const) : undefined;
+        out.push({ id: hookId(event, matcher, text, type), event, ...(matcher ? { matcher } : {}), command: text, ...(type ? { type } : {}), timeoutMs });
       }
     }
   }
@@ -127,7 +136,7 @@ async function readRaw(home: string): Promise<RawHook[]> {
 /** The hooks already saved in the plugin (event, matcher, command), for `have` and for merging. */
 async function existing(plugins: SettingsHooksDeps["plugins"]): Promise<RawHook[]> {
   const p = (await plugins.list()).find((x) => x.name === SETTINGS_HOOKS_PLUGIN);
-  return (p?.adds.hooks ?? []).filter((h) => h.used).map((h) => ({ id: hookId(h.event, h.matcher, h.command), event: h.event, ...(h.matcher ? { matcher: h.matcher } : {}), command: h.command, timeoutMs: h.timeoutMs }));
+  return (p?.adds.hooks ?? []).filter((h) => h.used).map((h) => ({ id: hookId(h.event, h.matcher, h.command, h.type), event: h.event, ...(h.matcher ? { matcher: h.matcher } : {}), command: h.command, ...(h.type ? { type: h.type } : {}), timeoutMs: h.timeoutMs }));
 }
 
 /**
@@ -140,7 +149,7 @@ export async function scanSettingsHooks(d: SettingsHooksDeps): Promise<HookPrevi
   const have = new Set((await existing(d.plugins)).map((h) => h.id));
   return (await readRaw(d.home ?? homedir())).map((h) => {
     const { secret, masked } = maskSecrets(h.command);
-    return { id: h.id, event: h.event, ...(h.matcher ? { matcher: h.matcher } : {}), preview: masked.slice(0, 1000), timeoutSec: Math.round(h.timeoutMs / 1000), supported: (HOOK_EVENTS as readonly string[]).includes(h.event), secret, have: have.has(h.id) };
+    return { id: h.id, event: h.event, ...(h.matcher ? { matcher: h.matcher } : {}), preview: masked.slice(0, 1000), timeoutSec: Math.round(h.timeoutMs / 1000), ...(h.type ? { type: h.type } : {}), supported: (HOOK_EVENTS as readonly string[]).includes(h.event), secret, have: have.has(h.id) };
   });
 }
 
@@ -179,8 +188,8 @@ export async function importSettingsHooks(d: SettingsHooksDeps, ids: string[]): 
     await mkdir(join(dir, ".claude-plugin"), { recursive: true });
     await mkdir(join(dir, "hooks"), { recursive: true });
     await writeFile(join(dir, ".claude-plugin", "plugin.json"), JSON.stringify({ name: SETTINGS_HOOKS_PLUGIN, version: "1.0.0", description: "Hooks imported from the Claude Code settings file" }));
-    const byEvent: Record<string, Array<{ matcher?: string; hooks: Array<{ type: "command"; command: string; timeout: number }> }>> = {};
-    for (const h of all.values()) (byEvent[h.event] ??= []).push({ ...(h.matcher ? { matcher: h.matcher } : {}), hooks: [{ type: "command", command: h.command, timeout: Math.round(h.timeoutMs / 1000) }] });
+    const byEvent: Record<string, Array<{ matcher?: string; hooks: Array<{ type: "command" | "prompt"; command?: string; prompt?: string; timeout: number }> }>> = {};
+    for (const h of all.values()) (byEvent[h.event] ??= []).push({ ...(h.matcher ? { matcher: h.matcher } : {}), hooks: [{ type: h.type ?? "command", ...(h.type ? { prompt: h.command } : { command: h.command }), timeout: Math.round(h.timeoutMs / 1000) }] });
     await writeFile(join(dir, "hooks", "hooks.json"), JSON.stringify({ hooks: byEvent }));
     await d.plugins.installFolder(dir);
     for (const h of take) results.push({ id: h.id, status: "partly", why: "Saved as the plugin claude-settings-hooks. It does not run until you approve it on Connections." });
