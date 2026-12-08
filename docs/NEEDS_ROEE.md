@@ -1,6 +1,7 @@
 # Waiting on Roee (kept short; Claude repeats the open ones in the morning message)
 
 Decisions
+- Sound editor, chords from a hum (Basic Pitch): needs a model dependency (ONNX/TF.js model, about 20 MB, Apache 2.0, runs in the page). Not added. Yes or no? Without it the editor keeps YIN (one voice) and the new built-in synth track.
 - Architecture audit: Q1-Q3 approved and done 8.12. Q4-Q8 and the Structural refactors wait for his pick (ARCHITECTURE_AUDIT.md section 4).
 - Self-release switch (Settings > Task inbox > Autonomy).
 

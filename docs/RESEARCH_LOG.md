@@ -5437,3 +5437,12 @@ Stopped at: built and unit tested with fakes; waiting for a second computer.
 - Unverified (no GPU here): the first build with `--kv-unified` (guess b6730), how `--fit-ctx` plans 3 slots, and that the router's call really stops evicting the chat's cache. Check on the PC with `llama-server --help` and one chat plus a router call.
 - Language and weight: no new runtime; the change is arguments only. Same on AMD/Intel/CPU (llama.cpp flag), no per-platform switch needed.
 - Stopped at: measuring on the PC, then default on and a Settings switch with a design board.
+
+## 2026-12-08 Sound editor: built-in synth track (build note, sound-i)
+Built the slice that needs no model: `plugins/sound-editor/ui/synth.js`, a note grid as pure data (tap toggles a note,
+move, quantize, clean for untrusted input, limits) and a polyphonic synth (sine, triangle, saw, square; attack, decay,
+sustain, release; chord level scaled by the busiest chord) that renders a mixer track, so pan, solo, mute, gain and
+per-track effects already apply (mixer.js, effects.js). Test `sound-synth.test.ts`. Language and weight: plain JS in the
+page is enough (a minute of audio renders in well under a second); it can move into the mixer's AudioWorklet later.
+Chords from a hum (Basic Pitch) wait for Roee's yes (docs/NEEDS_ROEE.md). Stopped at: the piano-roll screen (needs a
+design board first), bus levels.
