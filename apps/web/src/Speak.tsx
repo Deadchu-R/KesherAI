@@ -141,8 +141,10 @@ let hebrewNoteAt = 0;
  * @param onEnd - Called when it finishes or stops.
  * @param rate - The speed (0.25–4; the lecture video and audio overview pass their player's).
  * @param host - In a two-host talk, the second host gets another voice (or, with one voice, a higher pitch).
+ * @param inner - Part of a longer reading: stop the voice but not a two-host talk.
+ * @param systemOnly - Only the device's own voice (the phone app's, or the browser's): never a model, a cloud voice or a download.
  */
-export async function speak(text: string, done?: () => void, rate = 1, host: 0 | 1 = 0, inner = false): Promise<void> {
+export async function speak(text: string, done?: () => void, rate = 1, host: 0 | 1 = 0, inner = false, systemOnly = false): Promise<void> {
   if (inner) stopNow();
   else stopSpeaking();
   const say = speakable(text);
@@ -171,10 +173,10 @@ export async function speak(text: string, done?: () => void, rate = 1, host: 0 |
     audio.onended = () => { URL.revokeObjectURL(url); current = null; onEnd(); };
     await audio.play().catch(() => onEnd());
   };
-  const voice = read(VOICE_KEY);
+  const voice = systemOnly ? "" : read(VOICE_KEY);
   // Hebrew with a Hebrew voice on this computer chosen (Settings › Speech: F5-TTS Hebrew): it reads, here and on the
   // phone (the audio comes from the computer). When it cannot, the system's voice reads and a short note says why.
-  if (/[֐-׿]/.test(say) && (await hebrewVoice()) === "f5") {
+  if (!systemOnly && /[֐-׿]/.test(say) && (await hebrewVoice()) === "f5") {
     const res = await fetch(withToken("/api/speech/tts"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: say, provider: "hebrew" }), signal }).catch(() => undefined);
     if (stale()) return onEnd();
     if (res?.ok) return playAudio(res);
