@@ -1,0 +1,68 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+// @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
+import { LIMITS, addModifier, moveModifier, planStack, removeModifier, restoreStack, serializeStack, toggleModifier, updateModifier } from "../../../plugins/model-editor/ui/modifier-stack.js";
+
+type M = { kind: string; on: boolean; axis?: string; count?: number; gap?: number };
+const size = { x: 2, y: 1, z: 1 };
+
+test("add, remove, move and toggle return new stacks and leave the old one alone", () => {
+  const a: M[] = addModifier(addModifier([], "mirror"), "array");
+  assert.deepEqual(a.map((m) => m.kind), ["mirror", "array"]);
+  assert.equal(addModifier(a, "bogus"), a);
+  assert.deepEqual(moveModifier(a, 0, 1).map((m: M) => m.kind), ["array", "mirror"]);
+  assert.equal(moveModifier(a, 0, 0), a);
+  assert.equal(moveModifier(a, 5, 0), a);
+  assert.deepEqual(moveModifier(a, 1, -9).map((m: M) => m.kind), ["array", "mirror"]);
+  assert.equal(toggleModifier(a, 0)[0].on, false);
+  assert.equal(a[0].on, true);
+  assert.deepEqual(removeModifier(a, 0).map((m: M) => m.kind), ["array"]);
+});
+
+test("mirror flips each copy about the centre plane; array steps by size plus gap", () => {
+  const mirror = planStack([{ kind: "mirror", on: true, axis: "x" }], size).copies;
+  assert.deepEqual(mirror, [{ pos: [0, 0, 0], scale: [-1, 1, 1] }]);
+  const arr = planStack([{ kind: "array", on: true, axis: "x", count: 3, gap: 1 }], size).copies;
+  assert.deepEqual(arr.map((c: { pos: number[] }) => c.pos[0]), [3, 6]);
+});
+
+test("order matters: array then mirror is not mirror then array", () => {
+  const am = planStack([{ kind: "array", on: true, axis: "x", count: 2, gap: 0 }, { kind: "mirror", on: true, axis: "x" }], size).copies;
+  const ma = planStack([{ kind: "mirror", on: true, axis: "x" }, { kind: "array", on: true, axis: "x", count: 2, gap: 0 }], size).copies;
+  assert.equal(am.length, 3);
+  assert.equal(ma.length, 3);
+  assert.deepEqual(am.map((c: { pos: number[] }) => c.pos[0]).sort((a: number, b: number) => a - b), [-2, 0, 2]);
+  assert.deepEqual(ma.map((c: { pos: number[] }) => c.pos[0]).sort((a: number, b: number) => a - b), [0, 2, 2]);
+});
+
+test("an off modifier makes nothing; smooth makes no copies but is reported", () => {
+  assert.equal(planStack([{ kind: "mirror", on: false, axis: "x" }], size).copies.length, 0);
+  const s = planStack([{ kind: "smooth", on: true }], size);
+  assert.deepEqual([s.copies.length, s.smooth], [0, true]);
+  assert.equal(planStack([{ kind: "smooth", on: false }], size).smooth, false);
+});
+
+test("stacked arrays stop at the copy limit", () => {
+  const big = Array.from({ length: 4 }, () => ({ kind: "array", on: true, axis: "x", count: 50, gap: 0 }));
+  assert.ok(planStack(big, size).copies.length < LIMITS.copies);
+});
+
+test("serialize and restore round-trip; untrusted data is cleaned", () => {
+  const s: M[] = updateModifier(addModifier(addModifier([], "array"), "smooth"), 0, { count: 5, axis: "z" });
+  assert.deepEqual(restoreStack(serializeStack(s)), s);
+  assert.deepEqual(restoreStack("not json"), []);
+  assert.deepEqual(restoreStack({ kind: "mirror" }), []);
+  const dirty = restoreStack([null, 3, { kind: "evil" }, { kind: "array", axis: "w", count: 9999, gap: "x", on: false, extra: 1 }]);
+  assert.deepEqual(dirty, [{ kind: "array", on: false, axis: "x", count: 50, gap: 0.05 }]);
+  assert.equal(restoreStack(Array.from({ length: 40 }, () => ({ kind: "mirror" }))).length, LIMITS.stack);
+});
+
+test("the chat reply becomes a cleaned stack; a reply without one is undefined", async () => {
+  // @ts-expect-error: plain browser module
+  const { modifierChatMessages, parseModifierReply } = await import("../../../plugins/model-editor/ui/modifier-stack.js");
+  const got = parseModifierReply('Sure: {"stack":[{"kind":"mirror","axis":"y"},{"kind":"nope"}]}');
+  assert.deepEqual(got, [{ kind: "mirror", on: true, axis: "y" }]);
+  assert.equal(parseModifierReply("no json"), undefined);
+  assert.equal(parseModifierReply('{"x":1}'), undefined);
+  assert.match(modifierChatMessages([], "mirror it")[1].content, /mirror it/);
+});

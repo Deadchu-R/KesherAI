@@ -1,0 +1,118 @@
+// The 3D editor's non-destructive modifier stack as pure logic (no three.js, no DOM): an ordered list of modifiers
+// that is edited (add, remove, reorder, toggle), saved and restored, and turned into a plan of copies of the object.
+// editor.js draws the plan; the tests (packages/core/src/modifier-stack.test.ts) run the same file.
+//
+// Boolean (manifold-3d) is not here: the dependency waits for approval (docs/NEEDS_ROEE.md); mirror, array and
+// smooth shading are pure JavaScript and need no download.
+
+/** The kinds the stack knows, with the axis-bearing ones marked. */
+export const MODIFIER_KINDS = ["mirror", "array", "smooth"];
+export const AXES = ["x", "y", "z"];
+/** Limits that keep a stack from freezing a phone: an array's count, the stack's length, all copies together. */
+export const LIMITS = { count: [2, 50], gap: [-100, 100], stack: 16, copies: 2000 };
+
+const clamp = (v, [lo, hi], fallback) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback);
+
+/** A new modifier of a kind with its defaults, or null for an unknown kind. */
+export function newModifier(kind) {
+  if (kind === "mirror") return { kind, on: true, axis: "x" };
+  if (kind === "array") return { kind, on: true, axis: "x", count: 3, gap: 0.05 };
+  if (kind === "smooth") return { kind, on: true };
+  return null;
+}
+
+/** One modifier from untrusted data (a saved file, a chat tool): only known fields, in range; null when it is no modifier. */
+export function cleanModifier(m) {
+  if (!m || typeof m !== "object") return null;
+  const base = newModifier(m.kind);
+  if (!base) return null;
+  base.on = m.on !== false;
+  if ("axis" in base && AXES.includes(m.axis)) base.axis = m.axis;
+  if (base.kind === "array") {
+    base.count = Math.round(clamp(Number(m.count), LIMITS.count, base.count));
+    base.gap = clamp(Number(m.gap), LIMITS.gap, base.gap);
+  }
+  return base;
+}
+
+/** Restore a stack from saved data: bad entries are dropped, the length is capped. Never throws. */
+export function restoreStack(data) {
+  const list = typeof data === "string" ? safeParse(data) : data;
+  return Array.isArray(list) ? list.map(cleanModifier).filter(Boolean).slice(0, LIMITS.stack) : [];
+}
+/** The stack as JSON text (a stable form to keep in a file or a version). */
+export const serializeStack = (stack) => JSON.stringify(restoreStack(stack));
+function safeParse(text) { try { return JSON.parse(text); } catch { return []; } }
+
+/** New stack with a modifier of `kind` added at the end (the same stack when the kind is unknown or the stack is full). */
+export function addModifier(stack, kind) {
+  const m = newModifier(kind);
+  return m && stack.length < LIMITS.stack ? [...stack, m] : stack;
+}
+/** New stack without the modifier at `i`. */
+export const removeModifier = (stack, i) => stack.filter((_, j) => j !== i);
+/** New stack with the modifier at `from` moved to `to` (both clamped; the same stack when nothing moves). */
+export function moveModifier(stack, from, to) {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= stack.length) return stack;
+  const t = Math.min(stack.length - 1, Math.max(0, to));
+  if (t === from) return stack;
+  const next = [...stack];
+  next.splice(t, 0, next.splice(from, 1)[0]);
+  return next;
+}
+/** New stack with the modifier at `i` turned on or off (`on` omitted: flipped). */
+export const toggleModifier = (stack, i, on) => stack.map((m, j) => (j === i ? { ...m, on: on ?? !m.on } : m));
+/** New stack with fields of the modifier at `i` changed, through the same cleaning as a restore. */
+export const updateModifier = (stack, i, patch) => stack.map((m, j) => (j === i ? (cleanModifier({ ...m, ...patch }) ?? m) : m));
+
+/**
+ * What the stack makes from an object of `size` ({x,y,z}): a list of copies, the object itself not included.
+ * Each modifier works on everything the ones before it made, in order, as Blender's does; off ones are skipped.
+ * A copy is { pos:[x,y,z], scale:[x,y,z] } relative to the object (scale -1 on an axis = mirrored there).
+ * `smooth` is true when an enabled smooth-shading modifier is present. Copies stop at LIMITS.copies.
+ */
+export function planStack(stack, size) {
+  const on = stack.filter((m) => m.on);
+  let all = [{ pos: [0, 0, 0], scale: [1, 1, 1] }];
+  for (const m of on) {
+    if (m.kind === "smooth") continue;
+    const k = AXES.indexOf(m.axis);
+    const made = [];
+    for (const src of all) {
+      if (m.kind === "mirror") {
+        // About the object's own centre plane (Blender's Mirror about the origin).
+        const c = { pos: [...src.pos], scale: [...src.scale] };
+        c.scale[k] *= -1;
+        c.pos[k] = 0 - src.pos[k]; // (0 - x keeps a zero from becoming -0)
+        made.push(c);
+      } else if (m.kind === "array") {
+        const step = (Number(size?.[m.axis]) || 0) + m.gap;
+        for (let i = 1; i < m.count; i++) {
+          const c = { pos: [...src.pos], scale: [...src.scale] };
+          c.pos[k] = src.pos[k] + i * step;
+          made.push(c);
+        }
+      }
+      if (all.length + made.length > LIMITS.copies) break;
+    }
+    all = [...all, ...made].slice(0, LIMITS.copies);
+  }
+  return { copies: all.slice(1), smooth: on.some((m) => m.kind === "smooth") };
+}
+
+/** The chat model's messages for "change the stack from words": it answers with the whole new stack as JSON. */
+export function modifierChatMessages(stack, words) {
+  const system = `You edit a 3D object's modifier stack. Kinds: mirror {axis}, array {axis, count 2-${LIMITS.count[1]}, gap}, smooth. `
+    + `Each has "on" (true/false); they apply in order. Axis is "x", "y" or "z". Answer only JSON: {"stack":[...]} with the whole new stack.`;
+  return [{ role: "system", content: system }, { role: "user", content: `Current: ${serializeStack(stack)}\nRequest: ${String(words).slice(0, 500)}` }];
+}
+/** The new stack from the model's reply (cleaned like any restore), or undefined when the reply holds none. */
+export function parseModifierReply(text) {
+  const s = String(text ?? "");
+  const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a < 0 || b <= a) return undefined;
+  try {
+    const j = JSON.parse(s.slice(a, b + 1));
+    return Array.isArray(j?.stack) ? restoreStack(j.stack) : undefined;
+  } catch { return undefined; }
+}
