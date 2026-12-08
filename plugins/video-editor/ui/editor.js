@@ -14,7 +14,7 @@
     export: "ייצוא", toChat: "שלח לצ'אט", empty: "פתח וידאו מצ'אט: \"עריכה בעורך הווידאו\" בתצוגה שלו.", clipH: "הקליפ הנבחר",
     split: "✂ פיצול", delete: "⌫ מחיקה", trimStart: "⇤ קיצוץ התחלה", trimEnd: "קיצוץ סוף ⇥", moveLeft: "◀ הזזה", moveRight: "הזזה ▶",
     soonH: "בקרוב", soon: "התמלול (מוחקים מילים כדי לחתוך), כתוביות מהדיבור, ו\"מה לעשות כאן?\" עם מודל הווידאו.",
-    kHomeEnd: "התחלה / סוף", videoTrack: "וידאו", musicTrack: "🎵 מוזיקה", musicH: "🎵 מוזיקה", musicNone: "＋ מהצ'אט…", musicFile: "מהמכשיר…", musicVol: "עוצמה", fadeIn: "הופעה", fadeOut: "היעלמות", duck: "להנמיך כשמדברים", musicRemove: "✕", duckDepth: "עומק ההנמכה", duckThr: "רגישות לקול", textColor: "צבע", textOutline: "קו מתאר", cWhite: "לבן", cYellow: "צהוב", cRed: "אדום", cCyan: "תכלת", cGreen: "ירוק", cBlack: "שחור", oAuto: "לפי הסגנון", oNone: "בלי", oThin: "דק", oThick: "עבה", zXS: "זעיר", zXL: "ענק", musicPickL: "מוזיקה מהצ'אט", musicAdding: "מוסיף את המוזיקה לצ'אט…", musicDrag: "גרירה: מאיפה המוזיקה מתחילה", noMusic: "אין קבצי שמע בצ'אט", hint: "Space נגן · J/K/L · S פיצול · Q/W קיצוץ · Delete · המסלול הראשי סוגר רווחים",
+    kHomeEnd: "התחלה / סוף", videoTrack: "וידאו", musicTrack: "🎵 מוזיקה", musicH: "🎵 מוזיקה", musicNone: "＋ מהצ'אט…", musicFile: "מהמכשיר…", musicVol: "עוצמה", fadeIn: "הופעה", fadeOut: "היעלמות", duck: "להנמיך כשמדברים", musicRemove: "✕", duckDepth: "עומק ההנמכה", duckThr: "רגישות לקול", textColor: "צבע", textOutline: "קו מתאר", textAnim: "אנימציה", aFade: "עמעום", aNone: "בלי", aRise: "עולה", aDrop: "יורד", textSpeed: "מהירות", spFast: "מהירה", spNormal: "רגילה", spSlow: "איטית", cWhite: "לבן", cYellow: "צהוב", cRed: "אדום", cCyan: "תכלת", cGreen: "ירוק", cBlack: "שחור", oAuto: "לפי הסגנון", oNone: "בלי", oThin: "דק", oThick: "עבה", zXS: "זעיר", zXL: "ענק", musicPickL: "מוזיקה מהצ'אט", musicAdding: "מוסיף את המוזיקה לצ'אט…", musicDrag: "גרירה: מאיפה המוזיקה מתחילה", noMusic: "אין קבצי שמע בצ'אט", hint: "Space נגן · J/K/L · S פיצול · Q/W קיצוץ · Delete · המסלול הראשי סוגר רווחים",
     splitS: "פיצול", trimS: "התחלה", trimE: "סוף", deleteS: "מחיקה", playS: "נגן",
     toChatH: "שליחה לצ'אט", toChatMsg: "הודעה איתו (לא חובה)", cancel: "ביטול", send: "שלח", keysH: "קיצורים (כמו ב-Premiere וב-CapCut)", close: "סגור",
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
@@ -681,9 +681,10 @@
     textOver.hidden = !on;
     if (!on) return;
     textOver.src = textPic(on);
-    // The same quarter-second fade in and out as the export.
-    const d = Math.min(0.25, (on.end - on.start) / 3);
-    textOver.style.opacity = String(Math.max(0, Math.min(1, (t - on.start) / d, (on.end - t) / d)));
+    // The same in and out as the export (textanim.js): a fade by default, or a slide, or none.
+    const look = window.KTextAnim.at(on, t);
+    textOver.style.opacity = String(look.opacity);
+    textOver.style.transform = look.dy ? `translateY(${(look.dy * 100).toFixed(2)}%)` : "";
   }
   const musicAudio = document.createElement("audio");
   /** The depth over the timeline ({ t, v } in seconds and dB; duck.js); none = the fixed "Lowered by" depth everywhere. */
@@ -1456,6 +1457,8 @@
     $("textSize").value = t.size ?? "";
     $("textColor").value = t.color ?? "#ffffff";
     $("textOutline").value = t.outline ?? "";
+    $("textAnim").value = t.anim ?? "fade";
+    $("textSpeed").value = t.animSpeed ?? "normal";
     // The times follow a drag on the text lane, but not while one of them is being typed into.
     for (const [id, v] of [["textStart", t.start], ["textEnd", t.end]]) if (document.activeElement !== $(id)) $(id).value = v.toFixed(1);
   }
@@ -1465,6 +1468,10 @@
   $("textSize").onchange = () => setChosenText((t) => { if ($("textSize").value) t.size = $("textSize").value; else delete t.size; });
   $("textColor").onchange = () => setChosenText((t) => { const c = window.KTextStyle.clean({ color: $("textColor").value }).color; if (c && c !== "#ffffff") t.color = c; else delete t.color; });
   $("textOutline").onchange = () => setChosenText((t) => { if ($("textOutline").value) t.outline = $("textOutline").value; else delete t.outline; });
+  // In / out animation: the default (fade, normal) is not stored, so an older text is unchanged.
+  const setAnim = () => setChosenText((t) => { delete t.anim; delete t.animSpeed; Object.assign(t, window.KTextAnim.clean({ anim: $("textAnim").value, animSpeed: $("textSpeed").value })); });
+  $("textAnim").onchange = setAnim;
+  $("textSpeed").onchange = setAnim;
   // Start and end in seconds: kept inside the edit, the end at least 0.2 s after the start.
   $("textStart").onchange = () => setChosenText((t) => { const v = Number($("textStart").value); if (Number.isFinite(v)) t.start = Math.max(0, Math.min(v, t.end - 0.2)); $("textStart").value = t.start.toFixed(1); });
   $("textEnd").onchange = () => setChosenText((t) => { const v = Number($("textEnd").value); if (Number.isFinite(v)) t.end = Math.min(total(), Math.max(v, t.start + 0.2)); $("textEnd").value = t.end.toFixed(1); });
@@ -1480,7 +1487,7 @@
       const blob = await (await fetch(textPic(t))).blob();
       const { path } = await am.uploadMedia(new File([blob], `text-${t.id}-${Date.now().toString(36)}.png`, { type: "image/png" }));
       if (!path) throw new Error(T("needChat", "To add clips, open the video editor from a chat"));
-      out.push({ path, start: Math.round(t.start * 1000) / 1000, end: Math.round(t.end * 1000) / 1000 });
+      out.push({ path, start: Math.round(t.start * 1000) / 1000, end: Math.round(t.end * 1000) / 1000, ...window.KTextAnim.clean(t) });
     }
     return { texts: out };
   }

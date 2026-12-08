@@ -6,6 +6,7 @@ import { cleanDuckKeys, duckParams, duckRatioCommands, duckStartRatio } from "./
 import { cleanKeys, keyExpr, type Keyframe } from "./keyframes.js";
 import { cleanColour, colourFilter, type Colour } from "./video-color.js";
 import { cleanGrade, gradeFilter, lutFilter, type Grade } from "./video-lut.js";
+import { cleanTextAnim, textAnimFilter, type TextAnim } from "./video-textanim.js";
 
 /** A kept stretch of the source video, in seconds. */
 export interface Segment {
@@ -52,6 +53,8 @@ export interface TextOverlay {
   /** Seconds of the edited video. */
   start: number;
   end: number;
+  /** How it comes in and goes out (fade by default; see video-textanim.ts). */
+  anim?: TextAnim;
 }
 
 /** The picture every stretch is fitted into when the edit has added clips: the opened video's size and frame rate. */
@@ -291,11 +294,11 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
   // Text over the picture: each its own still input, laid over the whole frame while it shows (before the new shape,
   // so it is cut with the picture).
   const firstText = 1 + (sound ? 1 : 0) + (music ? 1 : 0) + (extra?.clips.length ?? 0);
-  // Each fades in and out over a quarter second (a third of it when shorter), as CapCut's default text animation.
+  // Each comes in and goes out as chosen (by default a quarter-second fade, as CapCut's default text animation).
   const textChain = texts.map((t, k) => {
-    const d = Math.min(0.25, (t.end - t.start) / 3).toFixed(3);
-    const pic = `[${firstText + k}:v]format=rgba,fade=t=in:st=${t.start.toFixed(3)}:d=${d}:alpha=1,fade=t=out:st=${(t.end - Number(d)).toFixed(3)}:d=${d}:alpha=1[x${k}]`;
-    return `${pic};[${k ? `t${k - 1}` : "vj"}][x${k}]overlay=0:0:enable='between(t,${t.start.toFixed(3)},${t.end.toFixed(3)})'[${k === texts.length - 1 ? "v" : `t${k}`}]`;
+    const a = textAnimFilter(cleanTextAnim(t.anim), t.start, t.end);
+    const pic = `[${firstText + k}:v]format=rgba${a.fades}[x${k}]`;
+    return `${pic};[${k ? `t${k - 1}` : "vj"}][x${k}]overlay=0:${a.y === "0" ? "0" : `'${a.y}'`}:enable='between(t,${t.start.toFixed(3)},${t.end.toFixed(3)})'[${k === texts.length - 1 ? "v" : `t${k}`}]`;
   }).join(";");
   const joined = texts.length ? "vj" : "v";
   let join = `${ins}concat=n=${segments.length}:v=1:a=${audio ? 1 : 0}[${joined}]${audio ? "[a]" : ""}`;
