@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { createHash, randomUUID } from "node:crypto";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import type {
   AgentEvent,
   RunGuardReason,
@@ -27,6 +27,8 @@ import { SAY_ONLY_NUDGE, cleanSaid, SAY_FIRST_STEPS_NUDGE, STEPS_NOTE, TURN_SHAP
 import { DISTILLED_MARK, RESTORE_TOOL, distillOutput, openOriginal, type DistillAsk } from "./distill.js";
 import { DEFAULT_TOOL_CAP, OPEN_CHARS, PRUNED_MARK, SUPERSEDED_MARK, TOOL_OUTPUT_TOOL, capTools, isTurnStart, openToolOutput, pinnedBefore, pinnedOutputs, pruneToolOutputs } from "./budget.js";
 import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRESENT_PLAN_TOOL, REQUEST_ACCESS_TOOL, askUserSpec, presentPlanSpec, requestAccessSpec, truncate, type AgentTool, type GateResult, type ToolContext } from "./tools.js";
+import { checkerFor, problemsFrom } from "./code-intel.js";
+import { displayPath } from "./workspace.js";
 
 import { splitPrompt } from "./prompt.js";
 import { PrefixWatch, prefixTokens } from "./prefix-watch.js";
@@ -217,7 +219,13 @@ export interface AgentSessionOptions {
   external?: ExternalAgent;
   mode: PermissionMode;
   /** Absolute folder for file and terminal tools. */
-  workspace?: string;
+      workspace?: string;
+      /**
+       * Git worktree root for isolated runs: when set, file operations and checkpoints
+       * are scoped to this path instead of `workspace`, enabling concurrent sessions
+       * to work in separate worktrees without clobbering each other.
+       */
+      worktreeRoot?: string;
   /** Tools besides `ask_user`, which every session has. */
   tools: AgentTool[];
   /** System prompt, rebuilt by the caller for every session. */
@@ -484,7 +492,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   /** Tokens the model can read; see {@link AgentSessionOptions.contextTokens}. */
   contextTokens: number;
   private changes: Array<{ path: string; before: string | null }> = [];
-  private readonly undoStore?: UndoStore;
+      private readonly undoStore?: UndoStore;
+      /** Git worktree root for isolated runs (see AgentSessionOptions.worktreeRoot). */
+      private readonly worktreeRoot?: string;
   /** The runs' receipts this session made (kept in memory too, for a store that fails). */
   private readonly runs = new Map<string, RunFiles>();
   private toolsUnsupported = false;
@@ -650,7 +660,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.timeZone = opts.timeZone;
     this.team = opts.team;
     if (opts.undoStore) this.undoStore = opts.undoStore;
-    this.toolSearch = opts.toolSearch;
+          this.worktreeRoot = opts.worktreeRoot;
+          this.toolSearch = opts.toolSearch;
     this.stablePrefix = opts.stablePrefix;
     this.toolCap = opts.toolCap;
     this.route = opts.route;
@@ -2115,9 +2126,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     }
     if (!shown.length) return;
     const run = randomUUID().slice(0, 8);
-    this.runs.set(run, kept);
-    await this.undoStore?.save(run, kept).catch(() => undefined);
-    this.push({ type: "receipt", run, files: shown });
+          this.runs.set(run, kept);
+          // Namespace undo store keys by session ID to prevent concurrent sessions from clobbering each other's checkpoints.
+          const storeKey = `${this.id}:${run}`;
+          await this.undoStore?.save(storeKey, kept).catch(() => undefined);
+          this.push({ type: "receipt", run, files: shown });
   }
 
   /**
@@ -2127,7 +2140,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * @param run - The id on the run's receipt.
    */
   async runDiff(run: string): Promise<Array<{ path: string; diff: string }>> {
-    const kept = this.runs.get(run) ?? (await this.undoStore?.load(run).catch(() => undefined));
+        const storeKey = `${this.id}:${run}`;
+        const kept = this.runs.get(run) ?? (await this.undoStore?.load(storeKey).catch(() => undefined));
     if (!kept) throw new Error("This run's earlier files are no longer kept.");
     const show = (p: string) => (this.workspace ? displayPath(this.workspace, p) : p);
     let room = 400_000;
@@ -2151,8 +2165,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * @throws Error while the agent is busy, or when the run's files are no longer kept.
    */
   async undoRun(run: string, force = false, only?: string): Promise<{ files: string[]; conflicts: string[] }> {
-    if (this.busy) throw new Error("Stop the agent before undoing.");
-    const kept = this.runs.get(run) ?? (await this.undoStore?.load(run).catch(() => undefined));
+        if (this.busy) throw new Error("Stop the agent before undoing.");
+        const storeKey = `${this.id}:${run}`;
+        const kept = this.runs.get(run) ?? (await this.undoStore?.load(storeKey).catch(() => undefined));
     if (!kept) throw new Error("This run's earlier files are no longer kept.");
     const show = (p: string) => (this.workspace ? displayPath(this.workspace, p) : p);
     // One file of the run (its receipt's "undo" on that file, like Cursor's per-file reject), or all of them.
@@ -2169,15 +2184,15 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.changes = this.changes.filter((c) => !paths.has(c.path));
     const left = kept.files.filter((f) => !paths.has(f.path));
     if (left.length) {
-      const rest = { ...kept, files: left };
-      this.runs.set(run, rest);
-      await this.undoStore?.save(run, rest).catch(() => undefined);
-    } else {
-      this.runs.delete(run);
-      await this.undoStore?.remove(run).catch(() => undefined);
-    }
-    const files = chosen.map((f) => show(f.path));
-    this.push({ type: "undo_run", run, files });
+            const rest = { ...kept, files: left };
+            this.runs.set(run, rest);
+            await this.undoStore?.save(storeKey, rest).catch(() => undefined);
+          } else {
+            this.runs.delete(run);
+            await this.undoStore?.remove(storeKey).catch(() => undefined);
+          }
+          const files = chosen.map((f) => show(f.path));
+          this.push({ type: "undo_run", run, files });
     this.messages.push({ role: "user", content: only === undefined && !left.length ? `(The user undid all your changes from one run: ${files.join(", ")}. Those files are as they were before it.)` : `(The user undid your changes to ${files.join(", ")} from one run; that file is as it was before it. Your other changes stay.)` });
     return { files, conflicts };
   }
@@ -2189,8 +2204,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * @throws Error while the agent is busy, when the run's files are no longer kept, or the hunk no longer fits.
    */
   async undoRunHunk(run: string, only: string, hunk: number): Promise<{ files: string[] }> {
-    if (this.busy) throw new Error("Stop the agent before undoing.");
-    const kept = this.runs.get(run) ?? (await this.undoStore?.load(run).catch(() => undefined));
+   if (this.busy) throw new Error("Stop the agent before undoing.");
+   const storeKey = `${this.id}:${run}`;
+   const kept = this.runs.get(run) ?? (await this.undoStore?.load(storeKey).catch(() => undefined));
     if (!kept) throw new Error("This run's earlier files are no longer kept.");
     const show = (p: string) => (this.workspace ? displayPath(this.workspace, p) : p);
     const f = kept.files.find((x) => show(x.path) === only);
@@ -2203,13 +2219,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const back = next === f.before;
     const files = back ? kept.files.filter((x) => x !== f) : kept.files.map((x) => (x === f ? { ...x, after: print(next) } : x));
     if (files.length) {
-      const rest = { ...kept, files };
-      this.runs.set(run, rest);
-      await this.undoStore?.save(run, rest).catch(() => undefined);
-    } else {
-      this.runs.delete(run);
-      await this.undoStore?.remove(run).catch(() => undefined);
-    }
+     const rest = { ...kept, files };
+     this.runs.set(run, rest);
+     await this.undoStore?.save(storeKey, rest).catch(() => undefined);
+     } else {
+     this.runs.delete(run);
+     await this.undoStore?.remove(storeKey).catch(() => undefined);
+     }
     if (back) {
       this.changes = this.changes.filter((c) => c.path !== f.path);
       this.push({ type: "undo_run", run, files: [only] });
@@ -2493,20 +2509,41 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       if (n > 2) return fail(`You already ran ${call.name} with exactly these arguments twice for this message. Do not repeat it: tell the user what happened and what you need, or try something different.`);
     }
 
-    const ctx: ToolContext = {
-      ...(this.workspace ? { workspace: this.workspace } : {}),
-      extraRoots: this.grants,
-      signal,
-      recordChange: (path, before) => this.changes.push({ path, before }),
-      progress: this.liveOutput(call.id),
-      jobProgress: this.jobProgress(call.id),
-      callId: call.id,
-      ...(this.askedLately().at(-1) ? { lastUser: this.askedLately().at(-1)!.split("\n\n[KesherAI]")[0]! } : {}),
-      ...(this.envOf ? { env: this.envOf() } : {}),
-      ...(this.webOf?.() ? { web: this.webOf()! } : {}),
-      ...(this.torOf?.() ? { viaTor: this.torOf()! } : {}),
-      ...(this.unattended ? {} : { handOver: (question: string, info: SignInInfo, watch?: (s: AbortSignal) => Promise<boolean>) => this.handOver(question, info, signal, watch) }),
-    };
+    const effectiveWorkspace = this.worktreeRoot ?? this.workspace;
+          const ctx: ToolContext = {
+            ...(effectiveWorkspace ? { workspace: effectiveWorkspace } : {}),
+            extraRoots: this.grants,
+            signal,
+            recordChange: (path, before) => this.changes.push({ path, before }),
+            postEditCheck: async (absolutePath: string) => {
+              // Lightweight per-file diagnostic: run the project checker scoped to the touched file when possible.
+              if (!effectiveWorkspace) return undefined;
+              try {
+                const top = await readdir(effectiveWorkspace).catch(() => [] as string[]);
+                const c = checkerFor(effectiveWorkspace, top);
+                if (!c) return undefined;
+                // For TypeScript/JS projects, prefer tsc --noEmit on the single file via a temp tsconfig override is heavy;
+                // fall back to the project-wide checker but filter output to the edited file only.
+                const r = await runShell(c.command, effectiveWorkspace, 60_000, signal).catch(() => undefined);
+                if (!r) return undefined;
+                const { lines } = problemsFrom(r.output);
+                const rel = displayPath(effectiveWorkspace, absolutePath);
+                const hits = lines.filter((l) => l.includes(rel) || l.includes(absolutePath));
+                if (!hits.length) return undefined;
+                return `${c.name} diagnostics for ${rel}:\n${hits.slice(0, 20).join("\n")}`;
+              } catch {
+                return undefined;
+              }
+            },
+            progress: this.liveOutput(call.id),
+            jobProgress: this.jobProgress(call.id),
+            callId: call.id,
+            ...(this.askedLately().at(-1) ? { lastUser: this.askedLately().at(-1)!.split("\n\n[KesherAI]")[0]! } : {}),
+            ...(this.envOf ? { env: this.envOf() } : {}),
+            ...(this.webOf?.() ? { web: this.webOf()! } : {}),
+            ...(this.torOf?.() ? { viaTor: this.torOf()! } : {}),
+            ...(this.unattended ? {} : { handOver: (question: string, info: SignInInfo, watch?: (s: AbortSignal) => Promise<boolean>) => this.handOver(question, info, signal, watch) }),
+          };
     // A scoped tool (the browser) is "always allowed" per site, not as a whole.
     let scope: string | undefined;
     try {
