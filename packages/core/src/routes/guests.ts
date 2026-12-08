@@ -8,6 +8,7 @@ import { cleanForShare } from "../shares.js";
 import { BeatLimit, roomKey, SceneRooms } from "../scene-rooms.js";
 import { guestEngineProjects, guestPathPrivate, guestProjectFolder, type GuestEngine } from "../guest-scenes.js";
 import { collabLockRoutes, guestLockLabel } from "./collab-locks.js";
+import { sceneKeyOf, splitByLocks } from "../collab-locks.js";
 import { godotAssetOf, godotSceneOf, godotScenes } from "./godot-scene.js";
 import { unityAssetOf, unitySceneOf, unityScenes } from "./unity-scene.js";
 
@@ -355,14 +356,17 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     try {
       const sc = await sceneOf(g, req.body ?? {});
       const who = g.name.replace(/ \(guest\)$/, "");
-      const r = rooms.beat(sc.room, `${g.id}:${tab}`, who, req.body ?? {}, Date.now(), g.role);
+      // Editors obey locks: an object (or a scene) someone else holds cannot be selected from here.
+      const asked = Array.isArray(req.body?.selection) ? req.body.selection.filter((x): x is string => typeof x === "string").slice(0, 50) : [];
+      const { allowed, refused } = lockStore && asked.length ? splitByLocks(lockStore.book(g.projectId), sceneKeyOf(String(req.body?.project ?? ""), sc.scene), asked, guestLockLabel(g.name)) : { allowed: asked, refused: [] };
+      const r = rooms.beat(sc.room, `${g.id}:${tab}`, who, { ...(req.body ?? {}), selection: allowed }, Date.now(), g.role);
       if ("error" in r) return reply.code(409).send(r);
       if (r.joined && Date.now() - (entered.get(g.id) ?? -Infinity) > 600_000) {
         entered.set(g.id, Date.now());
         const project = s.library.getProject(g.projectId)?.name ?? "";
         void s.notifier.send({ title: "KesherAI: a guest", body: `${who} opened the scene ${sc.scene.split("/").pop()} in "${project}" with you (${g.role === "edit" ? "can select" : "watching"}).`, tags: ["busts_in_silhouette"] }).catch(() => undefined);
       }
-      return { others: r.others };
+      return { others: r.others, ...(refused.length ? { refused } : {}) };
     } catch (e) {
       return failed(reply, e);
     }

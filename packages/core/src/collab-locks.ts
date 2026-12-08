@@ -133,3 +133,31 @@ export class LockBook {
     return this.locks.size;
   }
 }
+
+/**
+ * The lock key of a scene as the Scenes list builds it: the scene path (Godot's `res://` dropped) under its engine
+ * project folder ("." or empty for the shared folder itself). Same text as apps/web/src/scene-lock.ts `sceneLockKey`.
+ */
+export function sceneKeyOf(project: string, scene: string): string {
+  const path = scene.replace(/^res:\/\//, "");
+  return project === "." || project === "" ? path : `${project}/${path}`;
+}
+
+/**
+ * Splits the object ids a person wants to select into those they may and those under someone else's lock (the scene's
+ * own lock covers every object). The editors obey this: a refused id is not selected and cannot be moved.
+ * @param book - The project's lock book.
+ * @param sceneKey - The scene's lock key ({@link sceneKeyOf}).
+ * @param ids - Object ids asked for.
+ * @param owner - The asker's lock label.
+ */
+export function splitByLocks(book: LockBook, sceneKey: string, ids: string[], owner: string): { allowed: string[]; refused: { id: string; heldBy: string }[] } {
+  const allowed: string[] = [];
+  const refused: { id: string; heldBy: string }[] = [];
+  for (const id of ids) {
+    const r = book.canWrite(`${sceneKey}#${id.replace(/#/g, "_")}`, owner);
+    if (r.ok) allowed.push(id);
+    else refused.push({ id, heldBy: r.heldBy });
+  }
+  return { allowed, refused };
+}
