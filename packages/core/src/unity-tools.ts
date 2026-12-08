@@ -8,6 +8,7 @@ import { readResult, type UnityCli } from "./unity-cli.js";
 import { targetFps, unityFrameRateScript, type Phone } from "./phones.js";
 import { clampInt, hierarchyCs, unityEditTools, type UnityEditDeps } from "./unity-edit-tools.js";
 import { unityBuildTools } from "./engine-build-tools.js";
+import { unityProjectCheckTools } from "./unity-project-check.js";
 import { unityVfxReadTools } from "./unity-vfx-read.js";
 import { unityAssetWriteTools } from "./unity-asset-write.js";
 import { unityProBuilderTools } from "./unity-probuilder-tool.js";
@@ -53,6 +54,7 @@ export const UNITY_TOOL_NAMES = [
   "unity_list_scripts",
   "unity_modify_scene",
   "unity_performance",
+  "unity_project_check",
   "unity_read_script",
   "unity_recompile",
   "unity_scene",
@@ -582,6 +584,8 @@ return "Changed " + PathOf(go.transform) + report + " (not saved yet: unity_scen
     ...unityProBuilderTools({ project, need, evalCs: async (code) => cut(await evalCs(code)) }),
     // A VFX Graph asset read from its file, Unity closed or open (unity-vfx-read.ts).
     ...unityVfxReadTools(project, need),
+    // References to deleted or moved assets in scenes and prefabs, Unity closed or open (unity-project-check.ts).
+    ...unityProjectCheckTools(project, need),
     // A generated file plus a .meta with a stable GUID, Unity closed or open (unity-asset-write.ts).
     ...unityAssetWriteTools(project, need),
     {
