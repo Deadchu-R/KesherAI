@@ -49,7 +49,7 @@ const BUDGET_KB: Record<string, number> = {
   "plugin-sandbox": 4.1, // 2026-12-07: +signature pill, measured 3.7 KB; measured 2.8 KB (2878 B), budget ~10% above; 2026-12-05: card + panel share PluginSandbox.tsx (badge, setting, network switch); not measured yet, set like companion; measured 2.8 KB 2026-12-05
   "notify-categories": 3.5, // 2026-12-07: measured 3.2 KB (3238 B), budget ~10% above; 2026-12-06: card + panel share PhoneCategories.tsx (9 switches, 4 states); measured 3.2 KB
   "plugin-updates": 2.6, // 2026-12-07: measured 2.3 KB (2382 B), budget ~10% above; 2026-12-06: card + panel share PluginUpdates.tsx (switch, interval, Check now); measured 2.3 KB
-  "app-updates": 4.5, // 2026-12-07: measured 4.1 KB (4185 B), budget ~10% above; 2026-12-06: AppUpdatesSurface.tsx + the shared StatusSurfaceShell.tsx and status-surfaces-view.ts; measured 4.0 KB (4125 B, just over 4)
+  "app-updates": 11.3, // 2026-12-08 (perf scan after 0.6.608): measured 10.2 KB once the Updates page (PartsUpdateBox, UpdateWaitList) left the first paint (first paint 391.4 -> 381.0 KB); 2026-12-07: measured 4.1 KB (4185 B), budget ~10% above; 2026-12-06: AppUpdatesSurface.tsx + the shared StatusSurfaceShell.tsx and status-surfaces-view.ts; measured 4.0 KB (4125 B, just over 4)
   autonomy: 5, // 2026-12-06: pages/AutonomySurface.tsx + PrRow.tsx + the shared shell; measured 4.5 KB (6.1 before PrRow left CodeTab.tsx)
   "stale-move": 5, // 2026-12-06: settings/StaleMoveSurface.tsx + the shared shell + the backup chain list; measured 4.5 KB
   dispatcher: 10.7, // 2026-12-07: measured 9.7 KB (9902 B), budget ~10% above; 2026-12-06: pages/DispatcherSurface.tsx + Dispatcher.tsx (bar, why?, its chat) + dispatch-view + css; measured 9.7 KB

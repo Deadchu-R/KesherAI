@@ -191,6 +191,12 @@ export class DesignProposals {
   private resumeTimer: NodeJS.Timeout | undefined;
   /** Serializes every read-modify-write of a `proposal.json` (see `locked`). */
   private metaLock: Promise<unknown> = Promise.resolve();
+  /**
+   * Each proposal's `proposal.json` text as last read or written by this store (by id). Only this store writes those
+   * files, so the list (polled every 20 s by the Designs canvas, 200+ designs) reads each file once per start instead
+   * of on every poll. Text, not the parsed object: every reader gets its own copy, so no caller can change the cache.
+   */
+  private metaText = new Map<string, string>();
   private readonly now: () => number;
 
   /**
@@ -240,7 +246,7 @@ export class DesignProposals {
         receivedAt: new Date(t).toISOString(), state: "new", render: "waiting",
       };
       await writeAtomic(join(dir, "page.html"), p.html);
-      await writeAtomic(join(dir, "proposal.json"), JSON.stringify(meta, null, 1));
+      await this.writeMeta(meta);
       ids.push(id);
     }
     await writeAtomic(seenFile, JSON.stringify([...list, key].slice(-SEEN_KEEP)));
@@ -425,7 +431,11 @@ export class DesignProposals {
 
   /** One proposal's meta, or undefined. */
   async read(id: string): Promise<DesignProposal | undefined> {
-    const text = await readFile(join(this.folder(id), "proposal.json"), "utf8").catch(() => "");
+    let text = this.metaText.get(id);
+    if (text === undefined) {
+      text = await readFile(join(this.folder(id), "proposal.json"), "utf8").catch(() => "");
+      if (text) this.metaText.set(id, text);
+    }
     try {
       return text ? (JSON.parse(text) as DesignProposal) : undefined;
     } catch {
@@ -434,7 +444,15 @@ export class DesignProposals {
   }
 
   private async save(meta: DesignProposal): Promise<void> {
-    await writeAtomic(join(this.folder(meta.id), "proposal.json"), JSON.stringify(meta, null, 1));
+    await this.writeMeta(meta);
+  }
+
+  /** Writes a proposal's `proposal.json` and keeps its text for {@link DesignProposals.read} (dropped if the write fails). */
+  private async writeMeta(meta: DesignProposal): Promise<void> {
+    const text = JSON.stringify(meta, null, 1);
+    this.metaText.delete(meta.id);
+    await writeAtomic(join(this.folder(meta.id), "proposal.json"), text);
+    this.metaText.set(meta.id, text);
   }
 
   /**
@@ -453,8 +471,11 @@ export class DesignProposals {
 
   /** Every proposal as saved, newest first (no duplicate pass). */
   private async readAll(): Promise<DesignProposal[]> {
-    const names = await readdir(this.deps.dir).catch(() => [] as string[]);
-    const all = await Promise.all(names.filter((n) => ID.test(n)).map((n) => this.read(n)));
+    const names = (await readdir(this.deps.dir).catch(() => [] as string[])).filter((n) => ID.test(n));
+    // A folder removed from outside the app also leaves the cache.
+    const present = new Set(names);
+    for (const id of this.metaText.keys()) if (!present.has(id)) this.metaText.delete(id);
+    const all = await Promise.all(names.map((n) => this.read(n)));
     return all.filter((p): p is DesignProposal => !!p).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id));
   }
 

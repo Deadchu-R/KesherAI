@@ -47,6 +47,30 @@ export interface JobState extends JobRecord {
 }
 
 const EXIT = /__KESHER_EXIT__ (-?\d+)\s*$/m;
+/** How much of a log's end {@link JobStore.running} reads to find the exit marker (it is the log's last line). */
+const TAIL_BYTES = 4096;
+
+/**
+ * The last bytes of a file as text ("" when it cannot be read).
+ *
+ * @param file - The file.
+ * @param bytes - How many bytes from its end.
+ */
+async function tailOf(file: string, bytes: number): Promise<string> {
+  const fh = await open(file, "r").catch(() => undefined);
+  if (!fh) return "";
+  try {
+    const { size } = await fh.stat();
+    const len = Math.min(size, bytes);
+    const buf = Buffer.alloc(len);
+    await fh.read(buf, 0, len, size - len);
+    return buf.toString("utf8");
+  } catch {
+    return "";
+  } finally {
+    await fh.close().catch(() => undefined);
+  }
+}
 
 /** Whether a process id is alive (signal 0 checks without touching it). */
 function alive(pid?: number): boolean {
@@ -121,6 +145,11 @@ export class JobStore {
 
   /** Every job, newest first. */
   async list(): Promise<JobState[]> {
+    return Promise.all((await this.records()).map((r) => this.state(r)));
+  }
+
+  /** Every job's record (no log read), newest first. */
+  private async records(): Promise<JobRecord[]> {
     const files = (await readdir(this.dir).catch(() => [] as string[])).filter((f) => f.endsWith(".json"));
     const recs: JobRecord[] = [];
     for (const f of files) {
@@ -130,13 +159,24 @@ export class JobStore {
         // a broken record is skipped
       }
     }
-    recs.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-    return Promise.all(recs.map((r) => this.state(r)));
+    return recs.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   }
 
-  /** Jobs still running (an update should wait for them). */
+  /**
+   * Jobs still running (an update should wait for them). Polled every few seconds (the update's wait list, the
+   * install-when-free check), so it never reads whole logs: a job whose process is gone is skipped at once, and a live
+   * one is checked for the exit marker in the last {@link TAIL_BYTES} of its log only.
+   *
+   * @returns The running jobs, newest first, with `output` left empty (read a job's log with {@link JobStore.find}).
+   */
   async running(): Promise<JobState[]> {
-    return (await this.list()).filter((j) => j.state === "running");
+    const out: JobState[] = [];
+    for (const rec of await this.records()) {
+      if (!alive(rec.pid)) continue;
+      if (EXIT.test(await tailOf(rec.log, TAIL_BYTES))) continue;
+      out.push({ ...rec, state: "running", output: "" });
+    }
+    return out;
   }
 
   /**
