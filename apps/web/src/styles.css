@@ -2928,6 +2928,8 @@ html.handheld .palette-list button { min-height: 44px; }
 .seg-pills button:hover { background: var(--raised); color: var(--text); }
 .seg-pills button.on { background: var(--raised); color: var(--text); font-weight: 500; box-shadow: inset 0 0 0 1px var(--border-strong); }
 @media (pointer: coarse) { .seg-pills button { height: 36px; } }
+.seg-pills .seg-label { overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
+.seg-pills button:disabled { opacity: .45; cursor: not-allowed; }
 
 /* PC and phone health: the score on top (redesign 2026-11). */
 .health-score { display: flex; flex-direction: row; align-items: center; gap: 16px; border-color: var(--border-strong); }
