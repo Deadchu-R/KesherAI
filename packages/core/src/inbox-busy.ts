@@ -3,6 +3,7 @@ import { resolve, sep } from "node:path";
 import type { InboxBusy, InboxSettings } from "@kesher/shared";
 import { EDITOR } from "./heavy-folder.js";
 import { libraryGame } from "./game-signal.js";
+import { parsePsLine } from "./proc-usage.js";
 
 /**
  * "Not while the PC is busy" for the task inbox (Settings > Task inbox): Run waits while a game is running, while an
@@ -46,6 +47,16 @@ export interface RunningProgram {
   path?: string;
   /** The process id (Windows only), to match the graphics card's per-process list. */
   pid?: number;
+  /** Total processor time this process has used, seconds (for the "what counts as a game" processor rule). */
+  cpuSec?: number;
+  /** Memory this process holds, MB. */
+  ramMb?: number;
+}
+
+/** A number from a tab-separated field, or undefined when it is empty or not a number. */
+function numberOf(v: string | undefined): number | undefined {
+  const n = v?.trim() ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : undefined;
 }
 
 /**
@@ -56,20 +67,22 @@ export interface RunningProgram {
 export async function runningPrograms(): Promise<RunningProgram[]> {
   const win = process.platform === "win32";
   const [cmd, args] = win
-    ? ["powershell", ["-NoProfile", "-Command", "Get-Process | ForEach-Object { \"$($_.ProcessName)`t$($_.Path)`t$($_.Id)\" }"]]
-    : ["ps", ["-eo", "args="]];
+    ? ["powershell", ["-NoProfile", "-Command", "Get-Process | ForEach-Object { \"$($_.ProcessName)`t$($_.Path)`t$($_.Id)`t$([math]::Round([double]$_.CPU,1).ToString([cultureinfo]::InvariantCulture))`t$([int]($_.WorkingSet64/1MB))\" }"]]
+    : ["ps", ["-eo", "rss=,time=,args="]];
   const out = await new Promise<string>((ok) => execFile(cmd as string, args as string[], { windowsHide: true, timeout: 20_000, maxBuffer: 8 * 1024 * 1024 }, (_e, stdout) => ok(String(stdout ?? ""))));
   return out
     .split(/\r?\n/)
     .filter((l) => l.trim())
     .map((l) => {
       if (win) {
-        const [name, path, id] = l.split("\t");
+        const [name, path, id, cpu, ram] = l.split("\t");
         const pid = Number(id);
-        return { name: name ?? "", ...(path ? { path } : {}), ...(Number.isInteger(pid) && pid > 0 ? { pid } : {}) };
+        return { name: name ?? "", ...(path ? { path } : {}), ...(Number.isInteger(pid) && pid > 0 ? { pid } : {}), ...(numberOf(cpu) !== undefined ? { cpuSec: numberOf(cpu)! } : {}), ...(numberOf(ram) !== undefined ? { ramMb: numberOf(ram)! } : {}) };
       }
-      const first = l.trim().split(/\s+/)[0] ?? "";
-      return { name: first.split("/").pop() ?? first, path: first };
+      // rss (KB), processor time, then the command line (the usage numbers: proc-usage.ts).
+      const ps = parsePsLine(l);
+      const first = ps?.first ?? l.trim().split(/\s+/)[0] ?? "";
+      return { name: first.split("/").pop() ?? first, path: first, ...(ps ? { cpuSec: ps.cpuSec, ramMb: ps.ramMb } : {}) };
     });
 }
 

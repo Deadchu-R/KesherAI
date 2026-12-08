@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BACK_SHOW_MS, HeavyAppDetector, LightProfile, LIGHT_DEFAULTS, LIGHT_DEFAULTS_V1, RELOAD_DELAY_MS, migrateGameMode, heavyHits, mergeLightSettings, parseGpuCounters, programKey, type HeavySnapshot, type LightProfileSettings } from "./heavy-app.js";
+import { BACK_SHOW_MS, HeavyAppDetector, LightProfile, LIGHT_DEFAULTS, LIGHT_DEFAULTS_V1, RELOAD_DELAY_MS, migrateGameMode, heavyHits, heavyReasons, resolveThresholds, THRESHOLD_DEFAULTS, mergeLightSettings, parseGpuCounters, programKey, type HeavySnapshot, type LightProfileSettings } from "./heavy-app.js";
 
 const none: HeavySnapshot = { games: [] };
 /** The defaults with the old one-minute release, so the timings below stay as they were. */
@@ -331,4 +331,81 @@ test("LosslessScaling alone is not a game, but a rule can still make it count", 
   assert.deepEqual(heavyHits({ games: ["LosslessScaling.exe"] }, {}), []);
   assert.deepEqual(heavyHits({ games: ["LosslessScaling.exe", "GTA5.exe"] }, {}), ["GTA5"]);
   assert.deepEqual(heavyHits({ games: ["LosslessScaling.exe"] }, { losslessscaling: "light" }), ["LosslessScaling"]);
+});
+
+test("thresholds: the defaults are today's numbers, CPU and RAM rules are off, a missing or broken saved value falls back", () => {
+  assert.deepEqual(resolveThresholds(), THRESHOLD_DEFAULTS);
+  assert.deepEqual([THRESHOLD_DEFAULTS.vramMb, THRESHOLD_DEFAULTS.gpuPct, THRESHOLD_DEFAULTS.gpuPctAlone, THRESHOLD_DEFAULTS.cpuOn, THRESHOLD_DEFAULTS.ramOn], [500, 30, 60, false, false]);
+  const t = resolveThresholds({ gpuPct: 500, vramMb: -5, cpuSeconds: Number.NaN, ramGb: 16.4, cpuOn: "yes" as unknown as boolean });
+  assert.deepEqual([t.gpuPct, t.vramMb, t.cpuSeconds, t.ramGb, t.cpuOn], [100, 0, 60, 16, false]);
+});
+
+test("thresholds: the graphics numbers follow the settings", () => {
+  const gpu = (vramMb: number, gpuPct: number) => ({ games: [], gpu: [{ name: "render.exe", vramMb, gpuPct }] });
+  const strict = resolveThresholds({ vramMb: 2000, gpuPct: 50, gpuPctAlone: 80 });
+  assert.deepEqual(heavyHits(gpu(1500, 90), {}, strict), [], "under the video memory limit");
+  assert.deepEqual(heavyHits(gpu(2500, 40), {}, strict), [], "under the 3D limit");
+  assert.deepEqual(heavyHits(gpu(2500, 60), {}, strict), ["render"]);
+  assert.deepEqual(heavyHits(gpu(0, 70), {}, strict), [], "memory unknown: needs 80% alone");
+  assert.deepEqual(heavyHits(gpu(0, 80), {}, strict), ["render"]);
+});
+
+test("thresholds: CPU needs the rule on, the percent and the seconds; RAM needs the rule on; allow-list and ignore still win", () => {
+  const use = (cpuPct: number, cpuForS: number, ramMb: number, name = "sim.exe") => ({ games: [], usage: [{ name, cpuPct, cpuForS, ramMb }] });
+  assert.deepEqual(heavyHits(use(99, 999, 99_999), {}), [], "both rules are off by default");
+  const on = resolveThresholds({ cpuOn: true, ramOn: true, cpuPct: 40, cpuSeconds: 30, ramGb: 6 });
+  assert.deepEqual(heavyHits(use(45, 30, 100), {}, on), ["sim"]);
+  assert.deepEqual(heavyHits(use(45, 29, 100), {}, on), [], "not long enough");
+  assert.deepEqual(heavyHits(use(39, 300, 100), {}, on), [], "under the percent");
+  assert.deepEqual(heavyHits(use(1, 0, 6 * 1024), {}, on), ["sim"], "RAM alone");
+  assert.deepEqual(heavyHits(use(1, 0, 6 * 1024 - 1), {}, on), []);
+  assert.deepEqual(heavyHits(use(90, 300, 9000), { sim: "ignore" }, on), [], "the program list overrides");
+  assert.deepEqual(heavyHits(use(90, 300, 9000, "chrome"), {}, on), [], "browsers never count");
+  assert.deepEqual(heavyHits(use(90, 300, 9000, "chrome"), { chrome: "light" }, on), ["chrome"], "unless set to light");
+});
+
+test("why: each hit names the program, the rule and the number that tripped it", () => {
+  const on = resolveThresholds({ cpuOn: true, ramOn: true, cpuPct: 40, cpuSeconds: 30, ramGb: 6 });
+  const why = heavyReasons({
+    games: ["Slay the Spire 2"],
+    fullscreen: "Blender",
+    gpu: [{ name: "render.exe", vramMb: 2100.4, gpuPct: 71.6 }, { name: "wddm.exe", vramMb: 0, gpuPct: 65 }],
+    usage: [{ name: "sim.exe", cpuPct: 55.2, cpuForS: 61, ramMb: 100 }, { name: "big.exe", cpuPct: 1, cpuForS: 0, ramMb: 7168 }],
+  }, {}, on);
+  const by = Object.fromEntries(why.map((r) => [r.app, r]));
+  assert.equal(by["Slay the Spire 2"]?.kind, "game");
+  assert.equal(by["Blender"]?.kind, "fullscreen");
+  assert.deepEqual(by["render"], { app: "render", kind: "gpu", value: 72, limit: 30, vramMb: 2100 });
+  assert.deepEqual(by["wddm"], { app: "wddm", kind: "gpu", value: 65, limit: 60, vramMb: 0 });
+  assert.deepEqual(by["sim"], { app: "sim", kind: "cpu", value: 55, limit: 40, seconds: 61 });
+  assert.deepEqual(by["big"], { app: "big", kind: "ram", value: 7, limit: 6 });
+});
+
+test("the detector keeps the reasons while heavy and the status shows them; none when light", async () => {
+  let now = 0;
+  const d = new HeavyAppDetector(() => now);
+  const snap: HeavySnapshot = { games: [], gpu: [{ name: "render.exe", vramMb: 900, gpuPct: 80 }] };
+  d.feed(snap);
+  const on = d.feed(snap);
+  assert.equal(on.changed, "on");
+  assert.deepEqual(on.why.map((r) => [r.app, r.kind, r.value]), [["render", "gpu", 80]]);
+  d.feed(none);
+  now += 120_000;
+  const off = d.feed(none);
+  assert.deepEqual([off.heavy, off.why], [false, []]);
+  const lp = new LightProfile({ settings: () => ({ ...QUICK, thresholds: { gpuPct: 90 } }), now: () => now, look: async () => snap, actions: { unloadGpu: async () => [], reloadGpu: async () => undefined } });
+  await lp.tick();
+  assert.equal((await lp.tick()).on, false, "the saved limit of 90% is used by the controller");
+  const lp2 = new LightProfile({ settings: () => QUICK, now: () => now, look: async () => snap, actions: { unloadGpu: async () => [], reloadGpu: async () => undefined } });
+  await lp2.tick();
+  assert.equal((await lp2.tick()).why[0]?.kind, "gpu");
+});
+
+test("settings: thresholds merge field by field, numbers are held to their range, junk is ignored", () => {
+  const a = mergeLightSettings(QUICK, { thresholds: { gpuPct: 45, cpuOn: true, ramGb: 5000, vramMb: "x", bogus: 1 } });
+  assert.deepEqual(a.thresholds, { gpuPct: 45, cpuOn: true, ramGb: 1024 });
+  const b = mergeLightSettings(a, { thresholds: { cpuPct: 70, cpuOn: "no" } });
+  assert.deepEqual(b.thresholds, { gpuPct: 45, cpuOn: true, ramGb: 1024, cpuPct: 70 }, "earlier fields stay");
+  assert.equal(mergeLightSettings(QUICK, { thresholds: [1] }).thresholds, undefined);
+  assert.equal(mergeLightSettings(QUICK, {}).thresholds, undefined, "old saved settings stay without the field");
 });

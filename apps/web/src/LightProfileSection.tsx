@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
-import { modelsBackLine, type ModelsBack } from "./models-back";
+import { modelsBackLine, whyGameLine, type ModelsBack, type WhyGame } from "./models-back";
 import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 type Rule = "light" | "ignore";
-interface Settings { enabled: boolean; unloadGpu: boolean; keepCpuPool: boolean; pauseInbox: boolean; reloadWhenDone: boolean; chatOnCpu: boolean; stopRuns?: boolean; releaseMinutes?: number; programs: Record<string, Rule> }
-interface Info { on: boolean; enabled: boolean; apps: string[]; unloaded: string[]; chatOnCpu?: boolean; freed?: string[]; waits?: Array<"local-work" | "cpu-models">; reloadAt?: number; back?: ModelsBack; settings: Settings }
+/** What counts as a game by how much a program takes (core heavy-app.ts `Thresholds`; all filled by the server). */
+interface Limits { vramMb: number; gpuPct: number; gpuPctAlone: number; cpuOn: boolean; cpuPct: number; cpuSeconds: number; ramOn: boolean; ramGb: number }
+interface Settings { thresholds?: Partial<Limits>; enabled: boolean; unloadGpu: boolean; keepCpuPool: boolean; pauseInbox: boolean; reloadWhenDone: boolean; chatOnCpu: boolean; stopRuns?: boolean; releaseMinutes?: number; programs: Record<string, Rule> }
+interface Info { on: boolean; enabled: boolean; apps: string[]; why?: WhyGame[]; unloaded: string[]; chatOnCpu?: boolean; freed?: string[]; waits?: Array<"local-work" | "cpu-models">; reloadAt?: number; back?: ModelsBack; settings: Settings }
 
 /**
  * The status line of the light profile ("Light profile: on (Slay the Spire 2)"), also shown on the phone.
@@ -63,7 +65,7 @@ export function LightProfileSection() {
     setError("");
     api<Info>("/api/light-profile", { method: "PUT", body: patch }).then(setInfo, (e: Error) => setError(e.message));
   };
-  const flag = (key: Exclude<keyof Settings, "programs" | "releaseMinutes">, he: string, en: string) => (
+  const flag = (key: Exclude<keyof Settings, "programs" | "releaseMinutes" | "thresholds">, he: string, en: string) => (
     <label className="row small"><input type="checkbox" disabled={remote} checked={s[key] !== false} onChange={(e) => save({ [key]: e.target.checked })} /> {L(he, en)}</label>
   );
   const setRule = (k: string, rule?: Rule) => {
@@ -73,6 +75,18 @@ export function LightProfileSection() {
     save({ programs: next });
   };
   const entries = Object.entries(s.programs);
+  const lim = s.thresholds ?? {};
+  const setLimit = (patch: Partial<Limits>) => save({ thresholds: patch });
+  /** One number box of the limits (a whole number inside its range; saved when the box is left). */
+  const num = (key: Exclude<keyof Limits, "cpuOn" | "ramOn">, he: string, en: string, unit: string, min: number, max: number) => (
+    <label className="row small wrap">
+      <span className="grow">{L(he, en)}</span>
+      <input type="number" inputMode="numeric" min={min} max={max} disabled={remote} defaultValue={lim[key]} key={`${key}-${lim[key]}`} dir="ltr" style={{ width: "6.5em", maxWidth: "100%" }}
+        onBlur={(e) => { const v = Math.round(Number(e.target.value)); if (e.target.value !== "" && Number.isFinite(v) && v !== lim[key]) setLimit({ [key]: Math.min(max, Math.max(min, v)) }); }} />
+      <span className="muted">{unit}</span>
+    </label>
+  );
+  const why = whyGameLine(info.why, getLocale() === "he");
 
   return (
     <section className="card stack light-profile">
@@ -81,6 +95,7 @@ export function LightProfileSection() {
         {flag("enabled", "פעיל", "On")}
       </div>
       <p className={info.on ? "small" : "muted small"} dir="auto"><b>{lightLine(info)}</b>{lightDetail(info) && <span className="muted"> · <bdi>{lightDetail(info)}</bdi></span>}</p>
+      {info.on && why && <p className="small" dir="auto">{L("למה זה משחק: ", "Why this is a game: ")}<bdi>{why}</bdi></p>}
       <p className="muted small">{L("מצב משחק מלא: משחק, תוכנה במסך מלא או תוכנה שמעסיקה את כרטיס המסך מפעילים אותו מיד; הוא נגמר אחרי שהמשחק סגור מספר הדקות שבחרת, ודקה אחר כך מודל הצ'אט חוזר.", "Full game mode: a game, a full-screen program or a program working the graphics card turns it on at once; it ends once the game has been closed for the minutes you chose, and a minute later the chat model comes back.")}</p>
       <label className="row small wrap">
         <span>{L("לחזור אחרי שהמשחק סגור", "Come back once the game is closed for")}</span>
@@ -94,6 +109,15 @@ export function LightProfileSection() {
       {flag("pauseInbox", "לעצור עבודה מקומית חדשה: הפעלת מודל מקומי (צ'אט במודל הגדול, כלים, משימות, תמונות ווידאו) מקבלת הודעה קצרה; משימות בענן ממשיכות", "Stop new local work: a local model start (chat on the big model, tools, tasks, pictures and video) gets a short message; cloud tasks go on")}
       {flag("stopRuns", "לעצור מיד ריצה מקומית שכבר רצה ולהחזיר אותה לתור (ממשיכה אחרי המשחק, לא נכשלת)", "Stop a local run already going at once and put it back (it goes on after the game, not failed)")}
       {flag("reloadWhenDone", "לטעון את מודל הצ'אט חזרה דקה אחרי שהמשחק נסגר", "Load the chat model back a minute after the game closes")}
+      <h3>{L("מה נחשב משחק לפי השימוש במשאבים", "What counts as a game by how much it takes")}</h3>
+      <p className="muted small">{L("תוכנה שעוברת את הספים נחשבת משחק, גם אם היא לא ברשימת המשחקים. הרשימה למטה גוברת תמיד.", "A program over these limits counts as a game even when it is not on the games list. The list below always wins.")}</p>
+      {num("gpuPct", "כרטיס מסך (3D), מעל", "Graphics card (3D), over", "%", 1, 100)}
+      {num("vramMb", "זיכרון וידאו, מעל", "Video memory, over", "MB", 0, 262144)}
+      {num("gpuPctAlone", "כרטיס מסך לבד כשהזיכרון לא מדווח (Windows), מעל", "Graphics card alone when memory is not reported (Windows), over", "%", 1, 100)}
+      <label className="row small"><input type="checkbox" disabled={remote} checked={lim.cpuOn === true} onChange={(e) => setLimit({ cpuOn: e.target.checked })} /> {L("גם לפי המעבד (כבוי כברירת מחדל)", "Also by the processor (off by default)")}</label>
+      {lim.cpuOn === true && <>{num("cpuPct", "מעבד (כל הליבות), לפחות", "Processor (all cores), at least", "%", 1, 100)}{num("cpuSeconds", "ברצף של", "for", L("שניות", "seconds"), 10, 3600)}</>}
+      <label className="row small"><input type="checkbox" disabled={remote} checked={lim.ramOn === true} onChange={(e) => setLimit({ ramOn: e.target.checked })} /> {L("גם לפי הזיכרון (כבוי כברירת מחדל)", "Also by memory (off by default)")}</label>
+      {lim.ramOn === true && num("ramGb", "זיכרון, לפחות", "Memory, at least", "GB", 1, 1024)}
       <h3>{L("תוכנות", "Programs")}</h3>
       {entries.length === 0 && <p className="muted small">{L("אין תוכנות ברשימה.", "No programs in the list.")}</p>}
       {entries.map(([k, rule]) => (

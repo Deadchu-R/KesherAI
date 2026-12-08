@@ -39,6 +39,8 @@ export interface LightProfileSettings {
   stopRuns?: boolean;
   /** Everything comes back once the game has been closed this many minutes (1-30; undefined: 3, game-signal.ts). */
   releaseMinutes?: number;
+  /** What counts as "a game" by resource use (Settings › Computer); undefined = the defaults. See {@link Thresholds}. */
+  thresholds?: Partial<Thresholds>;
   /** Which defaults the saved settings were last migrated to (see `migrateGameMode`); not shown. */
   v?: number;
   /** Program (game or process name, lower case, no .exe) → rule. */
@@ -99,6 +101,8 @@ export interface HeavySnapshot {
   fullscreen?: string;
   /** Processes using the graphics card, when it is read. */
   gpu?: GpuProcess[];
+  /** Processor and memory use per program, when the processor or memory rule is on. */
+  usage?: ProgramUsage[];
 }
 
 /** Programs that never count when they fill the screen or use the card: the shell, browsers, editors, KesherAI and its engines. */
@@ -109,9 +113,11 @@ export const NOT_HEAVY = new Set([
   "kesherai", "kesher", "electron", "llama-server", "comfyui", "python", "python3", "ollama", "node",
   // Frame-generation helper, not a game (Roee, 8.12): never counts as a game by itself.
   "losslessscaling",
+  // System and background services (the processor and memory rules would otherwise see them).
+  "system", "idle", "registry", "memcompression", "svchost", "msmpeng", "searchindexer", "tiworker", "xorg", "gnome-shell", "systemd",
 ]);
 
-/** The gate for the graphics rule: more than this much video memory and more than this much 3D use. */
+/** The gate for the graphics rule: more than this much video memory and more than this much 3D use (the defaults). */
 export const GPU_VRAM_MB = 500;
 export const GPU_PCT = 30;
 /**
@@ -119,6 +125,72 @@ export const GPU_PCT = 30;
  * memory is unknown counts when its 3D use alone is this high.
  */
 export const GPU_PCT_ALONE = 60;
+
+/**
+ * What counts as a game by how much a program takes (Roee, 8.12: "what counts as a game is by how much it takes").
+ * The graphics numbers are on by default (as they always were); the processor and memory rules are off until the user
+ * turns them on, so nothing changes by itself.
+ */
+export interface Thresholds {
+  /** A program using more than this much video memory (MB) ... */
+  vramMb: number;
+  /** ... and more than this much of the card's 3D engine (percent). */
+  gpuPct: number;
+  /** A program whose video memory is not reported counts when its 3D use alone is this high (percent). */
+  gpuPctAlone: number;
+  /** Whether the processor rule is on. */
+  cpuOn: boolean;
+  /** A program using at least this share of the whole processor (percent of all cores) ... */
+  cpuPct: number;
+  /** ... for at least this many seconds in a row. */
+  cpuSeconds: number;
+  /** Whether the memory rule is on. */
+  ramOn: boolean;
+  /** A program holding at least this much memory (GB). */
+  ramGb: number;
+}
+
+/** The defaults: today's graphics numbers, the processor and memory rules off (with a sensible number ready for when they are turned on). */
+export const THRESHOLD_DEFAULTS: Thresholds = { vramMb: GPU_VRAM_MB, gpuPct: GPU_PCT, gpuPctAlone: GPU_PCT_ALONE, cpuOn: false, cpuPct: 50, cpuSeconds: 60, ramOn: false, ramGb: 8 };
+
+/** The allowed range of each number (min, max). */
+export const THRESHOLD_RANGE = {
+  vramMb: [0, 262_144],
+  gpuPct: [1, 100],
+  gpuPctAlone: [1, 100],
+  cpuPct: [1, 100],
+  cpuSeconds: [10, 3600],
+  ramGb: [1, 1024],
+} as const satisfies Record<string, readonly [number, number]>;
+
+/**
+ * The saved thresholds with the defaults filled in and every number held to its range (a hand-edited or older config
+ * never breaks the detector).
+ *
+ * @param t - The saved (possibly partial or missing) thresholds.
+ */
+export function resolveThresholds(t?: Partial<Thresholds>): Thresholds {
+  const out: Thresholds = { ...THRESHOLD_DEFAULTS };
+  for (const k of Object.keys(THRESHOLD_RANGE) as Array<keyof typeof THRESHOLD_RANGE>) {
+    const v = t?.[k];
+    if (typeof v === "number" && Number.isFinite(v)) out[k] = Math.min(THRESHOLD_RANGE[k][1], Math.max(THRESHOLD_RANGE[k][0], Math.round(v)));
+  }
+  if (t?.cpuOn === true) out.cpuOn = true;
+  if (t?.ramOn === true) out.ramOn = true;
+  return out;
+}
+
+/** One program's use of the processor and memory (from the process list; see proc-usage.ts). */
+export interface ProgramUsage {
+  name: string;
+  /** Share of the whole processor now (percent of all cores), over the last gap between two reads. */
+  cpuPct: number;
+  /** How many seconds in a row it has been at or above the processor limit (0 when under it). */
+  cpuForS: number;
+  /** Memory held, MB (the sum of the program's processes). */
+  ramMb: number;
+}
+
 /** Looks in a row before it counts, and quiet time before it is over. */
 export const HEAVY_AFTER_LOOKS = 2;
 export const LIGHT_AFTER_MS = 60_000;
@@ -132,27 +204,61 @@ export function programKey(name: string): string {
   return name.trim().replace(/^.*[\\/]/, "").replace(/\.exe$/i, "").toLowerCase();
 }
 
+/** Why one program counts as a game: which rule, and the number that tripped it (for the "why is this a game" line). */
+export interface HeavyReason {
+  /** The program, as shown. */
+  app: string;
+  /** `game`: on the known-games list; `list`: set to "light" by the user; `fullscreen`; `gpu`; `cpu`; `ram`. */
+  kind: "game" | "list" | "fullscreen" | "gpu" | "cpu" | "ram";
+  /** The number that tripped it: gpu and cpu percent, ram in GB (one decimal). Not set for the first three kinds. */
+  value?: number;
+  /** The limit it passed (same unit as `value`). */
+  limit?: number;
+  /** `gpu`: the video memory (MB) when reported, 0 when the driver does not say. */
+  vramMb?: number;
+  /** `cpu`: the seconds it has held the limit. */
+  seconds?: number;
+}
+
 /**
- * Which heavy programs the snapshot shows under the rules.
+ * Which programs count as heavy in the snapshot, and why (the first rule that fits each program wins).
+ *
+ * @param s - The look.
+ * @param programs - The per-program list (overrides every number rule).
+ * @param t - The thresholds (defaults: today's numbers).
+ * @returns One reason per program (empty when nothing is heavy).
+ */
+export function heavyReasons(s: HeavySnapshot, programs: Record<string, ProgramRule>, t: Thresholds = THRESHOLD_DEFAULTS): HeavyReason[] {
+  const out = new Map<string, HeavyReason>();
+  const add = (name: string, why: Omit<HeavyReason, "app">) => {
+    const k = programKey(name);
+    if (k && programs[k] !== "ignore" && (programs[k] === "light" || !NOT_HEAVY.has(k)) && !out.has(k)) out.set(k, { app: name.replace(/\.exe$/i, ""), ...why });
+  };
+  for (const g of s.games) add(g, { kind: "game" });
+  for (const p of s.programs ?? []) if (programs[programKey(p)] === "light") add(p, { kind: "list" });
+  if (s.fullscreen && !NOT_HEAVY.has(programKey(s.fullscreen))) add(s.fullscreen, { kind: "fullscreen" });
+  for (const g of s.gpu ?? []) {
+    const known = g.vramMb > 0;
+    const heavy = known ? g.vramMb > t.vramMb && g.gpuPct > t.gpuPct : g.gpuPct >= t.gpuPctAlone;
+    if (heavy && !NOT_HEAVY.has(programKey(g.name))) add(g.name, { kind: "gpu", value: Math.round(g.gpuPct), limit: known ? t.gpuPct : t.gpuPctAlone, vramMb: Math.round(g.vramMb) });
+  }
+  for (const u of s.usage ?? []) {
+    if (t.cpuOn && u.cpuPct >= t.cpuPct && u.cpuForS >= t.cpuSeconds) add(u.name, { kind: "cpu", value: Math.round(u.cpuPct), limit: t.cpuPct, seconds: Math.round(u.cpuForS) });
+    if (t.ramOn && u.ramMb >= t.ramGb * 1024) add(u.name, { kind: "ram", value: Math.round(u.ramMb / 102.4) / 10, limit: t.ramGb });
+  }
+  return [...out.values()];
+}
+
+/**
+ * Which heavy programs the snapshot shows under the rules (the names of {@link heavyReasons}).
  *
  * @param s - The look.
  * @param programs - The per-program list.
+ * @param t - The thresholds (defaults: today's numbers).
  * @returns Display names, deduplicated (empty when nothing is heavy).
  */
-export function heavyHits(s: HeavySnapshot, programs: Record<string, ProgramRule>): string[] {
-  const out = new Map<string, string>();
-  const add = (name: string) => {
-    const k = programKey(name);
-    if (k && programs[k] !== "ignore" && (programs[k] === "light" || !NOT_HEAVY.has(k)) && !out.has(k)) out.set(k, name.replace(/\.exe$/i, ""));
-  };
-  for (const g of s.games) add(g);
-  for (const p of s.programs ?? []) if (programs[programKey(p)] === "light") add(p);
-  if (s.fullscreen && !NOT_HEAVY.has(programKey(s.fullscreen))) add(s.fullscreen);
-  for (const g of s.gpu ?? []) {
-    const heavy = g.vramMb > GPU_VRAM_MB ? g.gpuPct > GPU_PCT : g.vramMb <= 0 && g.gpuPct >= GPU_PCT_ALONE;
-    if (heavy && !NOT_HEAVY.has(programKey(g.name))) add(g.name);
-  }
-  return [...out.values()];
+export function heavyHits(s: HeavySnapshot, programs: Record<string, ProgramRule>, t: Thresholds = THRESHOLD_DEFAULTS): string[] {
+  return heavyReasons(s, programs, t).map((r) => r.app);
 }
 
 /** What the detector says after a look. */
@@ -160,6 +266,8 @@ export interface HeavyState {
   heavy: boolean;
   /** The programs that make it heavy (the last look that saw them). */
   apps: string[];
+  /** Why each of them counts (the rule and the number that tripped it), same order as `apps`. */
+  why: HeavyReason[];
   /** Set only on the look where it changed. */
   changed?: "on" | "off";
 }
@@ -168,7 +276,7 @@ export interface HeavyState {
 export class HeavyAppDetector {
   private streak = 0;
   private quietSince: number | undefined;
-  private state = { heavy: false, apps: [] as string[] };
+  private state: { heavy: boolean; apps: string[]; why: HeavyReason[] } = { heavy: false, apps: [], why: [] };
 
   /**
    * @param now - The clock (tests pass a fake).
@@ -181,24 +289,26 @@ export class HeavyAppDetector {
    * @param s - The snapshot.
    * @param programs - The per-program list.
    * @param quietMs - How long it must be quiet before it is light again.
+   * @param limits - The thresholds (defaults: today's numbers).
    */
-  feed(s: HeavySnapshot, programs: Record<string, ProgramRule> = {}, quietMs = LIGHT_AFTER_MS): HeavyState {
-    const hits = heavyHits(s, programs);
+  feed(s: HeavySnapshot, programs: Record<string, ProgramRule> = {}, quietMs = LIGHT_AFTER_MS, limits: Thresholds = THRESHOLD_DEFAULTS): HeavyState {
+    const why = heavyReasons(s, programs, limits);
+    const hits = why.map((r) => r.app);
     const t = this.now();
     let changed: HeavyState["changed"];
     if (hits.length) {
       this.streak++;
       this.quietSince = undefined;
-      if (this.state.heavy) this.state.apps = hits;
+      if (this.state.heavy) this.state = { heavy: true, apps: hits, why };
       else if (this.streak >= HEAVY_AFTER_LOOKS) {
-        this.state = { heavy: true, apps: hits };
+        this.state = { heavy: true, apps: hits, why };
         changed = "on";
       }
     } else {
       this.streak = 0;
       this.quietSince ??= t;
       if (this.state.heavy && t - this.quietSince >= quietMs) {
-        this.state = { heavy: false, apps: [] };
+        this.state = { heavy: false, apps: [], why: [] };
         changed = "off";
       }
     }
@@ -210,7 +320,7 @@ export class HeavyAppDetector {
     const was = this.state.heavy;
     this.streak = 0;
     this.quietSince = undefined;
-    this.state = { heavy: false, apps: [] };
+    this.state = { heavy: false, apps: [], why: [] };
     return was;
   }
 }
@@ -227,6 +337,14 @@ export function mergeLightSettings(cur: LightProfileSettings, body: unknown): Li
   const out: LightProfileSettings = { ...cur, programs: { ...cur.programs } };
   for (const k of ["enabled", "unloadGpu", "keepCpuPool", "pauseInbox", "reloadWhenDone", "chatOnCpu", "stopRuns"] as const) if (typeof b[k] === "boolean") out[k] = b[k];
   if (b.releaseMinutes !== undefined) out.releaseMinutes = releaseMinutes(b.releaseMinutes);
+  if (b.thresholds && typeof b.thresholds === "object" && !Array.isArray(b.thresholds)) {
+    // Only the fields sent change (the rest keep what was saved); numbers are held to their range, switches must be booleans.
+    const t = b.thresholds as Record<string, unknown>;
+    const next: Partial<Thresholds> = { ...cur.thresholds };
+    for (const k of Object.keys(THRESHOLD_RANGE) as Array<keyof typeof THRESHOLD_RANGE>) if (typeof t[k] === "number" && Number.isFinite(t[k])) next[k] = resolveThresholds({ [k]: t[k] })[k];
+    for (const k of ["cpuOn", "ramOn"] as const) if (typeof t[k] === "boolean") next[k] = t[k];
+    out.thresholds = next;
+  }
   if (Array.isArray(b.fullscreenOff)) out.fullscreenOff = FULLSCREEN_PLATFORMS.filter((p) => (b.fullscreenOff as unknown[]).includes(p));
   if (b.programs && typeof b.programs === "object" && !Array.isArray(b.programs)) {
     const next: Record<string, ProgramRule> = {};
@@ -283,6 +401,8 @@ export interface LightStatus {
   on: boolean;
   enabled: boolean;
   apps: string[];
+  /** Why each program counts as a game: the rule and the number that tripped it (empty when light). */
+  why: HeavyReason[];
   /** Models unloaded by the profile, waiting to come back. */
   unloaded: string[];
   /** Chat goes to the small CPU model now (see {@link LightProfileSettings.chatOnCpu}). */
@@ -310,7 +430,7 @@ export const BACK_SHOW_MS = 10 * 60_000;
 /** Runs the detector on a timer and applies the profile when it changes. */
 export class LightProfile {
   private readonly detector: HeavyAppDetector;
-  private state: HeavyState = { heavy: false, apps: [] };
+  private state: HeavyState = { heavy: false, apps: [], why: [] };
   private unloaded: string[] = [];
   /** CPU models unloaded by the profile (roles). */
   private cpuFreed: string[] = [];
@@ -356,11 +476,11 @@ export class LightProfile {
       const s = this.d.settings();
       if (!s.enabled) {
         if (this.detector.reset()) await this.leave(s);
-        this.state = { heavy: false, apps: [] };
+        this.state = { heavy: false, apps: [], why: [] };
         this.d.signal?.set(false, [], false);
         return this.status();
       }
-      this.state = this.detector.feed(await this.d.look().catch(() => ({ games: [] })), s.programs, releaseMinutes(s.releaseMinutes) * 60_000);
+      this.state = this.detector.feed(await this.d.look().catch(() => ({ games: [] })), s.programs, releaseMinutes(s.releaseMinutes) * 60_000, resolveThresholds(s.thresholds));
       // Every reader sees the same answer (game-signal.ts); set before the actions, so a start racing them is refused.
       this.d.signal?.set(this.state.heavy, this.state.apps, s.pauseInbox);
       if (this.state.changed === "on") {
@@ -480,6 +600,7 @@ export class LightProfile {
       on: this.state.heavy,
       enabled: this.d.settings().enabled,
       apps: this.state.apps,
+      why: this.state.why,
       unloaded: this.unloaded,
       freed: [...this.unloaded, ...this.cpuFreed],
       chatOnCpu: this.chatsOnCpu().length > 0,

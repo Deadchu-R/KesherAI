@@ -3,6 +3,7 @@
  * the card is too hot or paused, unloads idle models), closing KesherAI's own engines left running by an update or a
  * crash, and bringing back the model loaded last time without delaying start-up.
  */
+import { cpus } from "node:os";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import type { FastifyInstance } from "fastify";
@@ -15,7 +16,8 @@ import type { LlamaEngine } from "../llamacpp.js";
 import type { CpuRole } from "../cpu-pool.js";
 import type { GameWatch } from "../game-watch.js";
 import { GpuReader } from "../gpu-watch.js";
-import { LightProfile, readFullscreen } from "../heavy-app.js";
+import { LightProfile, readFullscreen, resolveThresholds } from "../heavy-app.js";
+import { sumByProgram, UsageTracker } from "../proc-usage.js";
 import { GameSignal } from "../game-signal.js";
 import { CPU_PROVIDER } from "./build-cpu-pool.js";
 import { PlayStandby } from "../play-standby.js";
@@ -38,6 +40,7 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
   // One look every 10 s; the process list is the game watch's own (cached 30 s), the full-screen read is one PowerShell.
   // The graphics rule's reader: nvidia-smi (pmon), at most every 10 s, only while the light profile is on.
   const priority = new PriorityHold(() => guard.ownPids());
+  const usageTracker = new UsageTracker(cpus().length);
   const gpuReader = new GpuReader({ names: () => games.programPids(), ownPids: () => guard.ownPids() });
   // "A game is running" (game-signal.ts): the light profile writes it, the guard, the watchdog, the CPU pool and the
   // inbox read it. Made in server.ts with the same game watch; one here only when it was not.
@@ -66,7 +69,11 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
     },
     look: async () => {
       const [g, fullscreen, gpu] = await Promise.all([games.running(), readFullscreen(config.lightProfile.fullscreenOff), config.lightProfile.enabled ? gpuReader.read() : []]);
-      return { games: g, programs: games.programNames(), ...(fullscreen ? { fullscreen } : {}), ...(gpu.length ? { gpu } : {}) };
+      // The processor and memory rules read the process list the game watch just refreshed (no extra process).
+      const t = resolveThresholds(config.lightProfile.thresholds);
+      const sample = games.programSample();
+      const usage = t.cpuOn || t.ramOn ? usageTracker.update(sumByProgram(sample.list), sample.at, t.cpuPct) : [];
+      return { games: g, programs: games.programNames(), ...(fullscreen ? { fullscreen } : {}), ...(gpu.length ? { gpu } : {}), ...(usage.length ? { usage } : {}) };
     },
     log: (line) => app.log.info(line),
   }));

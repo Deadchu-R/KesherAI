@@ -579,6 +579,19 @@ export const KesherConfigSchema = z.object({
       releaseMinutes: z.number().int().min(1).max(30).default(3),
       /** Which defaults these were migrated to (heavy-app.ts `migrateGameMode`); undefined = not yet. */
       v: z.number().int().optional(),
+      /** What counts as a game by how much it takes (heavy-app.ts `Thresholds`); a missing field is the default, so older configs load as they were. */
+      thresholds: z
+        .object({
+          vramMb: z.number().int().min(0).max(262_144).optional(),
+          gpuPct: z.number().int().min(1).max(100).optional(),
+          gpuPctAlone: z.number().int().min(1).max(100).optional(),
+          cpuOn: z.boolean().optional(),
+          cpuPct: z.number().int().min(1).max(100).optional(),
+          cpuSeconds: z.number().int().min(10).max(3600).optional(),
+          ramOn: z.boolean().optional(),
+          ramGb: z.number().int().min(1).max(1024).optional(),
+        })
+        .optional(),
       programs: z.record(z.string().max(120), z.enum(["light", "ignore"])).default({}),
       /** Platforms whose full-screen reader is switched off (fullscreen-posix.ts); none by default. */
       fullscreenOff: z.array(z.enum(["windows", "macos", "linux"])).max(3).optional(),
