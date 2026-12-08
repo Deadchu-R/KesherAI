@@ -116,6 +116,30 @@ export function offlineTerms(text: string, max = 12): StudyTerm[] {
   return out;
 }
 
+/**
+ * The stem function for a text's words (Hebrew prefixes off, knowing the whole text); for grading, where the answer, the
+ * model answer and the lecture are read together.
+ * @param whole all the text the words are read against
+ */
+export function stemWith(whole: string): (w: string) => string {
+  return stemmer(whole);
+}
+
+/**
+ * The distinct key words of a short text, in order: 4+ letters, no stop words or numbers, Hebrew prefixes off.
+ * @param text the text
+ * @param max the most words (default 12)
+ * @param stem the stemmer to use (default: from the text itself)
+ */
+export function keyWords(text: string, max = 12, stem: (w: string) => string = stemmer(text)): string[] {
+  const out = new Set<string>();
+  for (const w of words(text, stem)) {
+    if (w.length >= 4) out.add(w);
+    if (out.size >= max) break;
+  }
+  return [...out];
+}
+
 /** Escapes a word for a regular expression. */
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

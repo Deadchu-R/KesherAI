@@ -5,7 +5,7 @@
  * model is the one chosen on the phone (Chat tab). Everything is kept on this phone (localStorage).
  * The same shapes as the computer's Study page (packages/shared/src/study.ts), so courses can move to it later.
  */
-import { schedulerFor, courseRetention, suggestRetention, clampRetention, RETENTION_MIN_REVIEWS, RETENTION_MIN, RETENTION_MAX, DEFAULT_RETENTION, backlogOrder, calcCorrect, createEmptyCard, jsonIn, LAB_VALUES, practiceProblem, clinicalField, detectField, formatStats, weakLectures, STUDY_FIELDS, benefitsFor, mergeCourseData, examPlan, cardsToReview, findPassages, tutorMessages, explainMessages, gradeMessages, gradeLine, cleanScript, MISSED_PROMPT, TRANSLATE_PROMPT, AUDIO_PROMPT, shareCourse, openSharedCourse, parseFlow, studyStreak, studyDays, focusWeek, pastExamStyle, parseSyllabus, syllabusNow, SYLLABUS_PROMPT, dayKey, checkCalcQuestion, studyNext, cardsToTsv, cardsFromTsv, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, toolsFor, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, searchStudy, courseSummaryInput, parseCourseSummary, extractiveSummary, offlineCourseSummary, offlineTerms, clozeQuestions, exportDeck, parseDeck, mergeDeck, withDeckPictures, picturesForDeck, parsePictures, withPicture, pictureKey, fitSize, placeDeckPictures, applyPlacement, TERM_PICS_KEY } from "./vendor/study-core.js";
+import { schedulerFor, courseRetention, suggestRetention, clampRetention, RETENTION_MIN_REVIEWS, RETENTION_MIN, RETENTION_MAX, DEFAULT_RETENTION, backlogOrder, calcCorrect, createEmptyCard, jsonIn, LAB_VALUES, practiceProblem, clinicalField, detectField, formatStats, weakLectures, STUDY_FIELDS, benefitsFor, mergeCourseData, examPlan, cardsToReview, findPassages, tutorMessages, explainMessages, gradeMessages, gradeLine, cleanScript, MISSED_PROMPT, TRANSLATE_PROMPT, AUDIO_PROMPT, shareCourse, openSharedCourse, parseFlow, studyStreak, studyDays, focusWeek, pastExamStyle, parseSyllabus, syllabusNow, SYLLABUS_PROMPT, dayKey, checkCalcQuestion, studyNext, cardsToTsv, cardsFromTsv, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, toolsFor, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, rubricMessages, parseRubric, rulesGrade, rubricLine, gradeMark, parseOpenQuestions, searchStudy, courseSummaryInput, parseCourseSummary, extractiveSummary, offlineCourseSummary, offlineTerms, clozeQuestions, exportDeck, parseDeck, mergeDeck, withDeckPictures, picturesForDeck, parsePictures, withPicture, pictureKey, fitSize, placeDeckPictures, applyPlacement, TERM_PICS_KEY } from "./vendor/study-core.js";
 import { studyPlus } from "./phone-study-plus.js";
 
 const KEY = "kesherai-study";
@@ -1532,7 +1532,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
         const r = await need([{ role: "system", content: `${OPEN_QUIZ_PROMPT(kind)}${levelLine()}${hint(c)}` }, { role: "user", content: `Write exactly 3 questions, then stop.\n\n${material}` }], b);
         const qs = r ? parseOpenQuestions(r, chosen.map((l) => l.id), 3) : [];
         if (!qs.length) return r !== undefined && alert(L("המודל לא החזיר שאלות. נסי שוב.", "The model returned no questions. Try again."));
-        go({ at: "quiz", course: c.id, quiz: { kind, questions: qs, i: 0, picked: [], texts: [], marks: [], feedback: [] } });
+        go({ at: "quiz", course: c.id, quiz: { kind, questions: qs, i: 0, picked: [], texts: [], marks: [], feedback: [], grades: [] } });
       };
       openBtn.onclick = () => makeOpen("open", openBtn);
       caseBtn.onclick = () => makeOpen("case", caseBtn);
@@ -1608,7 +1608,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
       const score = z.marks.reduce((a, b) => a + b, 0);
       if (!z.saved) {
         z.saved = true;
-        (c.quizzes ??= []).push({ id: uid(), t: Date.now(), kind: z.kind, ...(view.level ? { level: view.level } : {}), questions: z.questions, answers: z.questions.map(() => -1), texts: z.texts, marks: z.marks, feedback: z.feedback, score });
+        (c.quizzes ??= []).push({ id: uid(), t: Date.now(), kind: z.kind, ...(view.level ? { level: view.level } : {}), questions: z.questions, answers: z.questions.map(() => -1), texts: z.texts, marks: z.marks, feedback: z.feedback, grades: z.grades, score });
         commit();
       }
       return root.append(el("section", { class: "api" }, el("h2", {}, L(`${score} מתוך ${z.questions.length}`, `${score} of ${z.questions.length}`)), el("button", { type: "button", class: "primary", onclick: () => go({ at: "quiz", course: c.id }) }, L("בוחן נוסף", "Another quiz"))));
@@ -1618,22 +1618,30 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
     const ta = el("textarea", { rows: "5", dir: "auto", "aria-label": L("התשובה שלך", "Your answer"), placeholder: L("התשובה שלך, במילים שלך", "Your answer, in your words") });
     ta.value = z.texts[z.i] || "";
     if (done) ta.disabled = true;
-    const check = el("button", { type: "button", class: "primary" }, L("בדיקה", "Check"));
+    const check = el("button", { type: "button", class: "primary" }, L("בדיקה", "Grade"));
     check.onclick = async () => {
       const text = ta.value.trim();
       if (!text) return;
       z.texts[z.i] = text;
-      const r = await need(openGradeMessages({ lectures: c.lectures, question: q, text, budget: 2500 }), check);
+      // The model grades only now, when she presses Grade; with no model (null) or a reply that cannot be read, the
+      // key-term rules grade it and the result is labelled as such.
+      const he = /[\u0590-\u05ff]/.test(q.q);
+      const r = await need(rubricMessages({ lectures: c.lectures, question: q, text, budget: 2500 }), check, true);
       if (r === undefined) return;
-      const m = openMark(r, /[\u0590-\u05ff]/.test(q.q));
-      z.marks[z.i] = m?.mark ?? 0;
-      z.feedback[z.i] = m?.line ?? L("לא הצלחתי לבדוק את התשובה הזאת.", "Could not check this answer.");
+      const g = (r === null ? undefined : parseRubric(r, he)) ?? rulesGrade({ question: q, text, lectureText: (c.lectures.find((l) => l.id === q.lectureId)?.text ?? "").slice(0, 20000), he });
+      (z.grades ??= [])[z.i] = g;
+      z.marks[z.i] = gradeMark(g.score);
+      z.feedback[z.i] = rubricLine(g, he);
       draw();
     };
+    const gr = z.grades?.[z.i];
+    const points = gr ? el("div", { dir: "auto", class: "small", style: "overflow-wrap: anywhere" },
+      ...gr.covered.map((t) => el("p", { dir: "auto", style: "margin: 2px 0; color: var(--good, #2e7d32)" }, `✓ ${t}`)),
+      ...gr.missing.map((t) => el("p", { dir: "auto", style: "margin: 2px 0; color: var(--bad, #c62828)" }, `✗ ${t}`))) : "";
     root.append(el("section", { class: "api" },
       el("p", { class: "muted" }, L(`שאלה ${z.i + 1} מתוך ${z.questions.length}`, `Question ${z.i + 1} of ${z.questions.length}`)),
       el("p", { dir: "auto", style: "font-size: 17px; white-space: pre-wrap" }, q.q), ta,
-      done ? el("p", { dir: "auto" }, z.feedback[z.i]) : "",
+      done ? el("p", { dir: "auto" }, z.feedback[z.i]) : "", done ? points : "",
       done ? el("p", { dir: "auto", class: "muted small" }, L("תשובה לדוגמה: ", "Model answer: ") + q.explain) : "",
       done ? el("button", { type: "button", class: "primary", onclick: () => { z.i++; draw(); } }, L("הבא", "Next")) : check));
   }

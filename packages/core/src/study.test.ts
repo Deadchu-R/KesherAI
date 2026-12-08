@@ -413,3 +413,64 @@ test("desired retention: kept inside 0.80-0.95, the default clears it, and a lon
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+/** A model for open questions: it writes one, and grades with whatever `grade` returns (a rubric, bad JSON, or an error). */
+const openModel = (grade: () => string) => () => ({
+  id: "open",
+  turn: (async (req: { messages: Array<{ role: string; content: string }> }) => {
+    const sys = req.messages[0]!.content;
+    if (sys.includes("write open questions")) return { text: '[{"q":"What do mitochondria do in the cell?","answer":"Mitochondria produce ATP. They do it through cellular respiration.","lecture":1}]' };
+    if (sys.includes("against a rubric")) return { text: grade() };
+    return { text: "" };
+  }) as never,
+});
+
+test("open quiz: graded with a rubric by the model only when Grade is pressed", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "study-"));
+  try {
+    let calls = 0;
+    const st = new Study(dir, openModel(() => (calls++, '{"covered":["makes ATP"],"missing":["respiration"],"score":50,"feedback":"Add respiration."}')));
+    const c = await st.addCourse("Biology");
+    await st.addLecture(c.id, { title: "Cells", text: "Mitochondria produce ATP through cellular respiration. The nucleus stores DNA." });
+    const quiz = await st.makeQuiz(c.id, { kind: "open", count: 3 });
+    assert.equal(calls, 0, "no grading before she presses Grade");
+    const done = await st.answerOpenQuiz(c.id, quiz.id, ["They produce ATP."]);
+    assert.equal(calls, 1);
+    assert.equal(done.grades?.[0]?.source, "model");
+    assert.deepEqual(done.grades?.[0]?.missing, ["respiration"]);
+    assert.deepEqual(done.marks, [0.5]);
+    assert.equal(done.score, 0.5);
+    assert.match(done.feedback![0]!, /Add respiration/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("open quiz: malformed model output falls back to the key-term rules, labelled", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "study-"));
+  try {
+    const st = new Study(dir, openModel(() => "Sorry, she did fine {score: high"));
+    const c = await st.addCourse("Biology");
+    await st.addLecture(c.id, { title: "Cells", text: "Mitochondria produce ATP through cellular respiration." });
+    const quiz = await st.makeQuiz(c.id, { kind: "open", count: 3 });
+    const done = await st.answerOpenQuiz(c.id, quiz.id, ["Mitochondria produce ATP, doing it through cellular respiration."]);
+    assert.equal(done.grades?.[0]?.source, "rules");
+    assert.equal(done.score, 1);
+    assert.match(done.feedback![0]!, /Key-term check, no model/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("open quiz: with no model at grading time the rules grade it and an empty answer is 0", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "study-"));
+  try {
+    let on = true;
+    const st = new Study(dir, (() => (on ? openModel(() => "")() : undefined)) as never);
+    const c = await st.addCourse("Biology");
+    await st.addLecture(c.id, { title: "Cells", text: "Mitochondria produce ATP through cellular respiration." });
+    const quiz = await st.makeQuiz(c.id, { kind: "open", count: 3 });
+    on = false;
+    const done = await st.answerOpenQuiz(c.id, quiz.id, ["Mitochondria produce ATP."]);
+    assert.equal(done.grades?.[0]?.source, "rules");
+    assert.equal(done.marks?.[0], 0.5);
+    const blank = await st.answerOpenQuiz(c.id, quiz.id, [""]);
+    assert.deepEqual(blank.marks, [0]);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

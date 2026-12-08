@@ -4,11 +4,13 @@ export * from "./study-clinical.js";
 export * from "./study-fields.js";
 export * from "./study-goals.js";
 export * from "./study-offline.js";
+export * from "./study-grading.js";
 export * from "./study-deck.js";
 export * from "./study-pictures.js";
 import { STUDY_FIELDS } from "./study-fields.js";
 import { dayKey, type StudyFocus } from "./study-goals.js";
 import type { StudyDrug } from "./study-clinical.js";
+import { clampScore, RUBRIC_MAX_POINTS, type OpenGrade } from "./study-grading.js";
 /**
  * Study (students): the shapes shared by the computer and the page, the medication calculations (always computed
  * here, never by a model), and "what works for me" — recall per study format from the student's own reviews.
@@ -242,6 +244,8 @@ export interface StudyQuiz {
   marks?: number[];
   /** What the grader said about each written answer. */
   feedback?: string[];
+  /** The rubric result of each written answer (score, points covered and missing, who graded); `marks` come from it. */
+  grades?: OpenGrade[];
   /** A part of a mock exam (students part 27 #1): the parts of one exam share `group`. */
   mock?: StudyMock;
 }
@@ -344,6 +348,40 @@ export const OPEN_QUIZ_PROMPT = (kind: "open" | "case") =>
 /** Grading a written answer against the model answer and her lecture. */
 export const OPEN_GRADE_PROMPT =
   'You grade a student\'s written answer. You get the question, the model answer (the points a full answer has) and passages of her lecture. Judge the meaning, not the wording: "right" when it has the main points, "partly" when some are missing or one is wrong, "wrong" otherwise. Answer with JSON only: {"verdict": "right" | "partly" | "wrong", "answer": "what was missing or wrong, in one or two short sentences in the question\'s language (empty when right)"}';
+
+/** Grading a written answer with a rubric: the model answer's points, which she covered, which are missing, a score. */
+export const OPEN_RUBRIC_PROMPT =
+  'You grade a student\'s written answer against a rubric. You get the question, the model answer (the points a full answer has) and passages of her lecture. Split the model answer into its key points; judge by meaning, not wording; use only the lecture and the model answer, never your own knowledge. List the key points her answer covers and those it misses or gets wrong, each as a short phrase in the question\'s language. "score" is 0 to 100: the share of the key points covered, lower when she says something the lecture contradicts. "feedback" is one or two short sentences to her in the question\'s language (what to add or fix; encouraging when she is right). Answer with JSON only: {"covered": ["..."], "missing": ["..."], "score": 0, "feedback": "..."}';
+
+/** The messages for grading one written answer with the rubric (the passages and the question as in `openGradeMessages`). */
+export function rubricMessages(o: { lectures: StudyLecture[]; question: StudyQuestion; text: string; budget?: number }): TutorMessage[] {
+  const [, user] = openGradeMessages(o);
+  return [{ role: "system", content: OPEN_RUBRIC_PROMPT }, user!];
+}
+
+/** A list of short texts from a model's field: strings only, cleaned, cut, at most `RUBRIC_MAX_POINTS`. */
+function rubricList(v: unknown, he: boolean): string[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((x): x is string => typeof x === "string").map((x) => cleanScript(x.trim(), he).slice(0, 200)).filter(Boolean).slice(0, RUBRIC_MAX_POINTS);
+}
+
+/**
+ * A grader's rubric reply as a grade, or undefined when it cannot be read (no JSON, no points and no score). A missing
+ * score is worked out from the points; a score with no points is kept. The grade says "model".
+ * @param raw the model's reply (it may wrap the JSON in text or a code fence)
+ * @param he the question's language, for removing letters of other scripts a model slips in
+ */
+export function parseRubric(raw: string, he: boolean): OpenGrade | undefined {
+  const j = jsonIn(raw) as { covered?: unknown; missing?: unknown; score?: unknown; feedback?: unknown } | undefined;
+  if (!j || typeof j !== "object" || Array.isArray(j)) return undefined;
+  const covered = rubricList(j.covered, he);
+  const missing = rubricList(j.missing, he);
+  const hasScore = typeof j.score === "number" || (typeof j.score === "string" && /^\s*\d+(\.\d+)?\s*%?\s*$/.test(j.score));
+  if (!hasScore && !covered.length && !missing.length) return undefined;
+  const score = hasScore ? clampScore(typeof j.score === "string" ? j.score.replace("%", "") : j.score) : clampScore((covered.length / (covered.length + missing.length)) * 100);
+  const feedback = cleanScript(String(typeof j.feedback === "string" ? j.feedback : "").trim(), he).slice(0, 600);
+  return { score, covered, missing, feedback, source: "model" };
+}
 
 /** The messages for grading one written answer. */
 export function openGradeMessages(o: { lectures: StudyLecture[]; question: StudyQuestion; text: string; budget?: number }): TutorMessage[] {

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { createEmptyCard, fsrs, generatorParameters, Rating, type Card, type Grade } from "ts-fsrs";
 import { downloadPicture } from "./look-pictures.js";
-import { clampRetention, courseRetention, exportDeck, parseDeck, mergeDeck, extractiveSummary, offlineCourseSummary, offlineTerms, clozeQuestions, QUESTION_CHECK_PROMPT, parseQuestionCheck, fixQuizQuestion, type QuestionCheck, backlogPlan, backlogOrder, type BacklogPlan, cleanStudyPrefs, type StudyPrefs, parseBibtex, parseRis, cleanProject, type StudyProject, ENGLISH_PROMPT, cleanEnglish, type EnglishPractice, speechStats, REHEARSE_PROMPT, LETTER_KINDS, letterPrompt, parseLetter, type LetterKind, TIMETABLE_PHOTO_PROMPT, cleanReadClasses, type ReadClass, noteCards, leechCards, LEECH_PROMPT, type LeechFix, PODCAST_PROMPT, parsePodcast, PALACE_PROMPT, cleanPalace, type StudyPalace, QUIZ_TALK_PROMPT, cleanSources, cleanDoi, parseOpenAlex, PAPERS_PROMPT, type StudySource, cleanGroupLinks, AUDIO_PROMPT, VIDEO_PROMPT, parseVideoSlides, CHAPTERS_PROMPT, parseChapters, lastStamp, TEACH_BACK_PROMPT, parseTeachBack, type TeachBackResult, cardsToReview, detectField, examPlan, findPassages, openSharedCourse, shareCourse, MISSED_PROMPT, tutorMessages, gradeMessages, gradeLine, cleanScript, explainMessages, TRANSLATE_PROMPT, type TutorMessage, type StudyPassage, type SharedCourse, jsonIn, mergeCourseData, STUDY_FIELDS, STUDY_FORMATS, topicMastery, weakLectures, type StudyCard, type StudyCourse, type StudyCourseData, type StudyFocus, type StudyPastExam, pastExamStyle, parseSyllabus, SYLLABUS_PROMPT, checkCalcQuestion, studyNext, type StudyNext, cardsFromTsv, dayKey, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, RECORDING_DEFAULTS, recordingExpired, semesterEnd, type StudyRecordingSettings, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, type StudyPicture, type StudyMediaKind, STUDY_TOOLS, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, type StudyLevel, type StudyMock, cleanGrades, type Grades, cleanHighlights, type StudyHighlight, alignSlides, stampedChunks, type StudySlide, cleanBoxes, cleanTimetable, classRemindNow, attendanceAskNow, type Timetable, searchStudy, type StudyHit, courseSummaryInput, parseCourseSummary, type StudyCourseSummary, type StudySyllabus, studyStreak, studyDays, focusWeek, goalToday, goalRemindNow, GOAL_DEFAULTS, GOAL_KINDS, type StudyGoal, type StudyActivity, type GoalKind, type StudyEnergy, weekRecap, studyBadges, type StudyBadge, WRITING_PROMPT, parseWritingFeedback, type WritingFeedback, type WritingStage, type StudyDrug, type StudyFormat, type StudyLecture, type StudyQuestion, type StudyQuiz, type StudyReview, type StudyTerm } from "@kesher/shared";
+import { clampRetention, courseRetention, exportDeck, parseDeck, mergeDeck, extractiveSummary, offlineCourseSummary, offlineTerms, clozeQuestions, QUESTION_CHECK_PROMPT, parseQuestionCheck, fixQuizQuestion, type QuestionCheck, backlogPlan, backlogOrder, type BacklogPlan, cleanStudyPrefs, type StudyPrefs, parseBibtex, parseRis, cleanProject, type StudyProject, ENGLISH_PROMPT, cleanEnglish, type EnglishPractice, speechStats, REHEARSE_PROMPT, LETTER_KINDS, letterPrompt, parseLetter, type LetterKind, TIMETABLE_PHOTO_PROMPT, cleanReadClasses, type ReadClass, noteCards, leechCards, LEECH_PROMPT, type LeechFix, PODCAST_PROMPT, parsePodcast, PALACE_PROMPT, cleanPalace, type StudyPalace, QUIZ_TALK_PROMPT, cleanSources, cleanDoi, parseOpenAlex, PAPERS_PROMPT, type StudySource, cleanGroupLinks, AUDIO_PROMPT, VIDEO_PROMPT, parseVideoSlides, CHAPTERS_PROMPT, parseChapters, lastStamp, TEACH_BACK_PROMPT, parseTeachBack, type TeachBackResult, cardsToReview, detectField, examPlan, findPassages, openSharedCourse, shareCourse, MISSED_PROMPT, tutorMessages, gradeMessages, gradeLine, cleanScript, explainMessages, TRANSLATE_PROMPT, type TutorMessage, type StudyPassage, type SharedCourse, jsonIn, mergeCourseData, STUDY_FIELDS, STUDY_FORMATS, topicMastery, weakLectures, type StudyCard, type StudyCourse, type StudyCourseData, type StudyFocus, type StudyPastExam, pastExamStyle, parseSyllabus, SYLLABUS_PROMPT, checkCalcQuestion, studyNext, type StudyNext, cardsFromTsv, dayKey, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, RECORDING_DEFAULTS, recordingExpired, semesterEnd, type StudyRecordingSettings, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, type StudyPicture, type StudyMediaKind, STUDY_TOOLS, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, rubricMessages, parseRubric, rulesGrade, rubricLine, gradeMark, type OpenGrade, parseOpenQuestions, type StudyLevel, type StudyMock, cleanGrades, type Grades, cleanHighlights, type StudyHighlight, alignSlides, stampedChunks, type StudySlide, cleanBoxes, cleanTimetable, classRemindNow, attendanceAskNow, type Timetable, searchStudy, type StudyHit, courseSummaryInput, parseCourseSummary, type StudyCourseSummary, type StudySyllabus, studyStreak, studyDays, focusWeek, goalToday, goalRemindNow, GOAL_DEFAULTS, GOAL_KINDS, type StudyGoal, type StudyActivity, type GoalKind, type StudyEnergy, weekRecap, studyBadges, type StudyBadge, WRITING_PROMPT, parseWritingFeedback, type WritingFeedback, type WritingStage, type StudyDrug, type StudyFormat, type StudyLecture, type StudyQuestion, type StudyQuiz, type StudyReview, type StudyTerm } from "@kesher/shared";
 import { documentText, type ModelTurn } from "@kesher/agent";
 
 /** Everything kept for one course. */
@@ -1924,29 +1924,48 @@ export class Study {
   }
 
   /** Grades a quiz by code and keeps the answers (for the weak topics). */
-  /** Grades her written answers to an open or case quiz, one by one, against each model answer and her lecture. */
+  /**
+   * Grades her written answers to an open or case quiz against a rubric (key points covered and missing, a score, a
+   * short feedback), one answer at a time, against each model answer and her lecture. Runs only when she presses
+   * Grade. The chat model grades when there is one; with no model, or when its reply cannot be read, the key-term rules
+   * (`rulesGrade`) grade that answer, and the grade says `source: "rules"` so the screens label it.
+   */
   async answerOpenQuiz(id: string, quizId: string, texts: string[], signal?: AbortSignal): Promise<StudyQuiz> {
     const d = await this.get(id);
     const z = d.quizzes.find((q) => q.id === quizId);
     if (!z?.kind) throw Object.assign(new Error("No such open quiz."), { statusCode: 404 });
     const m = this.model(d.course.model);
-    if (!m) throw Object.assign(new Error("Choose a chat model first (Models page)."), { statusCode: 409 });
     const he = /[\u0590-\u05ff]/.test(z.questions.map((q) => q.q).join(" "));
     const marks: number[] = [];
     const feedback: string[] = [];
+    const grades: OpenGrade[] = [];
     for (const [i, q] of z.questions.entries()) {
       const text = String(texts?.[i] ?? "").trim().slice(0, 3000);
-      if (!text) { marks.push(0); feedback.push(he ? "✗ לא נענתה." : "✗ Not answered."); continue; }
-      const raw = await this.turnFit(m, openGradeMessages({ lectures: d.lectures, question: q, text }), signal ?? AbortSignal.timeout(180_000));
-      const r = openMark(raw, he);
-      marks.push(r?.mark ?? 0);
-      feedback.push(r?.line ?? (he ? "לא הצלחתי לבדוק את התשובה הזאת." : "Could not check this answer."));
+      if (!text) {
+        grades.push({ score: 0, covered: [], missing: [], feedback: he ? "לא נענתה." : "Not answered.", source: m ? "model" : "rules" });
+        marks.push(0);
+        feedback.push(he ? "✗ לא נענתה." : "✗ Not answered.");
+        continue;
+      }
+      let g: OpenGrade | undefined;
+      if (m) {
+        try {
+          g = parseRubric(await this.turnFit(m, rubricMessages({ lectures: d.lectures, question: q, text }), signal ?? AbortSignal.timeout(180_000)), he);
+        } catch (e) {
+          if (signal?.aborted) throw e;
+        }
+      }
+      g ??= rulesGrade({ question: q, text, lectureText: (d.lectures.find((l) => l.id === q.lectureId)?.text ?? "").slice(0, 20_000), he });
+      grades.push(g);
+      marks.push(gradeMark(g.score));
+      feedback.push(rubricLine(g, he));
     }
     const fresh = await this.get(id);
     const fz = fresh.quizzes.find((q) => q.id === quizId) ?? z;
     fz.texts = z.questions.map((_, i) => String(texts?.[i] ?? "").slice(0, 3000));
     fz.marks = marks;
     fz.feedback = feedback;
+    fz.grades = grades;
     fz.answers = z.questions.map(() => -1);
     fz.score = marks.reduce((a, b) => a + b, 0);
     await this.save(fresh);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StudyWriting } from "../StudyWriting";
+import { OpenGradeView } from "./study/OpenGradeView";
 import { Mic } from "../Mic";
 import { StudyMistakes } from "../StudyMistakes";
 import { StudyMock } from "../StudyMock";
@@ -880,7 +881,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
         <button type="button" disabled={busy} onClick={() => setLive(true)}>🎮 {L("בוחן חי עם חברים", "Live quiz with friends")}</button>
       </div>
       {!only && <PastExams courseId={courseId} exams={pastExams} onChange={onChange} />}
-      <p className="muted small">{kind === "choice" ? L("השאלות נכתבות מהחומר שלך בלבד, והבדיקה נעשית בקוד.", "Questions come from your material only; grading is done by code.") : L("השאלות נכתבות מהחומר שלך בלבד. את התשובות בודק המודל מול תשובה לדוגמה ומול ההרצאה.", "Questions come from your material only. The model checks answers against a model answer and the lecture.")}</p>
+      <p className="muted small">{kind === "choice" ? L("השאלות נכתבות מהחומר שלך בלבד, והבדיקה נעשית בקוד.", "Questions come from your material only; grading is done by code.") : L("השאלות נכתבות מהחומר שלך בלבד. כשתלחצי על בדיקה, המודל נותן ציון ומראה אילו נקודות כיסית ואילו חסרות; בלי מודל, הבדיקה היא לפי מילות מפתח והיא מסומנת כך.", "Questions come from your material only. When you press Grade, the model scores the answer and shows which points you covered and which are missing; with no model the check is by key terms and says so.")}</p>
     </section>
   );
   if (quiz.kind && quiz.score !== undefined) return (
@@ -891,7 +892,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
           <li key={k} className={(quiz.marks?.[k] ?? 0) >= 1 ? "good" : "bad"}>
             <b dir="auto">{q.q}</b>
             {quiz.texts?.[k] && <span dir="auto" className="muted">{L("ענית", "You answered")}: {quiz.texts[k]}</span>}
-            <span dir="auto">{quiz.feedback?.[k]}</span>
+            {quiz.grades?.[k] ? <OpenGradeView grade={quiz.grades[k]!} /> : <span dir="auto">{quiz.feedback?.[k]}</span>}
             <small dir="auto">{L("תשובה לדוגמה: ", "Model answer: ")}{q.explain}</small>
           </li>
         ))}
@@ -912,7 +913,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
         <div className="study-actions">
           {i > 0 && <button type="button" onClick={() => setI(i - 1)}>{L("לשאלה הקודמת", "Previous")}</button>}
           {!last ? <button type="button" className="primary" onClick={() => setI(i + 1)}>{L("לשאלה הבאה", "Next question")}</button>
-            : <button type="button" className="primary" disabled={busy} onClick={() => void finish()}>{busy ? L("בודק את התשובות…", "Checking the answers…") : L("סיום ובדיקה", "Finish and check")}</button>}
+            : <button type="button" className="primary" disabled={busy} onClick={() => void finish()}>{busy ? L("בודק את התשובות…", "Grading the answers…") : L("סיום ובדיקת התשובות", "Finish and grade")}</button>}
         </div>
       </section>
     );
