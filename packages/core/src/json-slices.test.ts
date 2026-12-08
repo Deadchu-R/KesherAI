@@ -47,6 +47,6 @@ test("stringifyInSlices gives the loop a turn once a slice runs out", async () =
 
 test("stringifyInSlices does not yield for a small value", async () => {
   let yields = 0;
-  await stringifyInSlices({ a: 1, b: [1, 2] }, { yieldNow: async () => void yields++ });
+  await stringifyInSlices({ a: 1, b: [1, 2] }, { now: () => 0, yieldNow: async () => void yields++ });
   assert.equal(yields, 0);
 });
