@@ -5735,3 +5735,8 @@ Node 22), not on the PC.
 - Chat card: the sound editor's own plugin surface (manifest `ui.surfaces`), not the built-in Sound surface, because the built-in one is at 8.2 of 9.1 KB gzip; a plugin surface loads in its own frame and adds nothing to the chat page. The card is a small note map; the panel is the full roll (phone: edit).
 - Language and weight: plain JS, nothing to measure; the canvas redraws the whole grid per move (37 rows by up to 512 beats), fine for a phone, a dirty-rectangle redraw only if a long roll feels slow.
 - Left: a way for the model to make a roll item itself (a tool that returns the address; today the editor's "Open in chat" button asks the model to open it), multi-select. Stopped at: code and tests done; check the drag with a finger on a phone and in remote.
+
+## 2026-12-08 - Sound editor: master bus levels (build note, ed-m)
+- Checked first: Audition's Mixer and Reaper have a master fader with a peak meter and a clip light per bus; Audacity shows the playback meter and a clip warning only. Taken: one master volume applied after the tracks are summed and before the clip, a peak and average readout in dB, a clip warning, and a one-tap Fit (-1 dBFS ceiling, the usual true-peak-safe headroom). Left out: per-track meters, a limiter, LUFS.
+- Language and weight: plain JS; the meter reads the mix in 64 K-sample blocks (no second copy of a long sound), 350 ms after the last change. A 5-minute stereo sound is about 26 M samples, so measure the wait on a phone; if it is slow, run `meterMix` in the worklet's own thread or meter only the part in view.
+- Left: per-track meters, a limiter at the master. Stopped at: code and tests done; check the row at 390 px and a play with the master down.

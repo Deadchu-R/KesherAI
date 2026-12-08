@@ -103,3 +103,49 @@ test("the worklet module renders what the mixer renders (driven by a fake workle
   assert.deepEqual(all, M.mixRange(base, tracks, 0, 10));
   assert.deepEqual(posted, [{ ended: true }]);
 });
+
+test("the master bus scales the whole mix before the clip, and 1 changes nothing", () => {
+  const base = [f(0.6, 0.6)], tracks: Track[] = [{ samples: [f(0.6, 0.6)], at: 0 }];
+  close(mix(base, tracks)[0], [1, 1]); // 1.2 clips
+  close((M.mixTracks(base, tracks, 0.5) as Float32Array[])[0], [0.6, 0.6]);
+  assert.equal(M.mixTracks(base, [], 1), base, "no track, master 1: the base itself");
+  close((M.mixTracks(base, [], 0.5) as Float32Array[])[0], [0.3, 0.3]);
+  close((M.mixRange(base, [], 0, 2, 7) as Float32Array[])[0], [1, 1]);
+  close((M.mixRange(base, [], 0, 2, -3) as Float32Array[])[0], [0, 0]);
+});
+
+test("the meter reads the sum before the clip: peak, loudness, clipped samples and the master that fits", () => {
+  const base = [f(0.6, 0.3, 0, 0.6)], tracks: Track[] = [{ samples: [f(0.6, 0, 0, 0)], at: 0 }];
+  const m = M.meterMix(base, tracks) as { peak: number; rms: number; over: number; peakDb: number; fit: number };
+  assert.ok(Math.abs(m.peak - 1.2) < 1e-6);
+  assert.equal(m.over, 1);
+  assert.ok(Math.abs(m.peakDb - 1.584) < 0.01);
+  assert.ok(Math.abs(m.rms - Math.sqrt((1.44 + 0.09 + 0 + 0.36) / 4)) < 1e-6);
+  assert.ok(Math.abs(m.fit - 0.891 / 1.2) < 0.001, "-1 dBFS over a 1.2 peak");
+  const down = M.meterMix(base, tracks, m.fit) as { peak: number; over: number; fit: number };
+  assert.equal(down.over, 0);
+  assert.ok(Math.abs(down.peak - 0.891) < 0.001);
+  assert.ok(Math.abs(down.fit - m.fit) < 1e-6, "already fitted: asking again gives the same master");
+  const quiet = M.meterMix([f(0.1)], [], 1) as { fit: number; peakDb: number };
+  assert.equal(quiet.fit, 1);
+  assert.ok(Math.abs(quiet.peakDb + 20) < 0.01);
+  assert.equal((M.meterMix([f()], []) as { peakDb: number }).peakDb, -120, "silence is a number");
+});
+
+test("a long mix is metered block by block with the same answer as one pass", () => {
+  const n = 65536 * 2 + 5, a = new Float32Array(n).fill(0.25);
+  a[n - 1] = 0.9;
+  const m = M.meterMix([a], [{ samples: [new Float32Array(n).fill(0.25)], at: 0 }]) as { peak: number; over: number };
+  assert.ok(Math.abs(m.peak - 1.15) < 1e-6);
+  assert.equal(m.over, 1);
+});
+
+test("the worklet carries the master too", () => {
+  let Processor: new (o: unknown) => { process(i: unknown, o: Float32Array[][]): boolean } | undefined;
+  class FakeBase { port = { onmessage: null, postMessage() {} }; }
+  new Function("registerProcessor", "AudioWorkletProcessor", (M.workletSource as () => string)())((_n: string, c: typeof Processor) => { Processor = c; }, FakeBase);
+  const node = new Processor!({ processorOptions: { base: [f(0.8, 0.8)], tracks: [], from: 0, to: 2, master: 0.5 } });
+  const out = [new Float32Array(2)];
+  node.process([], [out] as never);
+  close(out[0], [0.4, 0.4]);
+});

@@ -24,7 +24,7 @@
     instMix: "ערבב מעל הסאונד", withChords: "אקורדים מתחת", cPiano: "פסנתר", cGuitar: "גיטרה", cStrings: "כלי קשת", cChoir: "מקהלה", instReplace: "החלף בכלי", instS: "כלי", instHint: "זמזם או שרוק צלילים נפרדים (\"טה טה\" עוזר); ביטבוקס הופך לתופים. הכלים: FluidR3 (CC BY 3.0, Frank Wen).",
     found: (n) => `נמצאו ${n} תווים`, hitsFound: (n) => `נמצאו ${n} מכות`, none: "לא נמצאו תווים ברורים. נסה לזמזם חזק וברור יותר.", rendering: "מנגן את הכלי…", countIn: "ספירה…", recording: "מקליט… (R או עצור)", micNo: "אין גישה למיקרופון",
     keyName: (k) => `לסולם: ${k}`,
-    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
+    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", busFit: "התאם", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
     humLoading: "מוצא תווים… (בפעם הראשונה נטען המודל)", humPct: (p) => `מוצא תווים… ${p}%`, humTooLong: "הקטע ארוך מדקה. בחר קטע קצר יותר.", humSilent: "אין צליל בקטע הזה.",
     humBlocked: "משחק רץ עכשיו, אז המודל לא נטען. נסה שוב אחרי המשחק.", humLoad: "לא הצלחנו לטעון את מודל התווים. טען את העמוד מחדש ונסה שוב.", humOutput: "מודל התווים החזיר תשובה לא תקינה.", humCheck: "לא ניתן לבדוק אם משחק רץ, אז המודל לא נטען.",
     toVoice: "🗣 בקול אחר…", voiceH: "בקול אחר", voiceText: "מה להגיד (מהשורה שנבחרה, או לכתוב)", voicePick: "הקול", voiceNone: "אין עדיין קולות: צור קול משלך בקול ← \"קול משלך\", או הפעל את הקול הטבעי בהגדרות ← דיבור.",
@@ -55,8 +55,10 @@
   // muted freely, and is mixed in only when played, exported or merged. [{ id, name, samples, at, muted, solo, gain, pan }]
   let layers = [];
   let nextLayer = 1;
+  let busTimer = 0, busFit = 1; // the bus meter's wait and the master that would fit the loudest point
+  let master = 1; // the master bus volume (mixer.js): one level for the whole mix, before the clip
   /** The sound with its tracks mixed in (what is played and exported); the maths is in mixer.js. */
-  const mixed = () => window.KMixer.mixTracks(chans, layers);
+  const mixed = () => window.KMixer.mixTracks(chans, layers, master);
   function remember() {
     undoStack.push(chans.map((c) => c.slice()));
     if (undoStack.length > 20) undoStack.shift();
@@ -284,7 +286,7 @@
     if (worklet === "ready") {
       const node = new AudioWorkletNode(ctx, window.KMixer.WORKLET_NAME, {
         numberOfInputs: 0, outputChannelCount: [chans.length],
-        processorOptions: { base: chans, tracks: layers, from: a, to: b },
+        processorOptions: { base: chans, tracks: layers, from: a, to: b, master },
       });
       node.connect(ctx.destination);
       src = { stop() { node.port.postMessage({ stop: true }); } };
@@ -1054,6 +1056,7 @@
     const box = $("layers");
     if (!box) return;
     box.hidden = !layers.length;
+    busUpdate();
     box.replaceChildren(...layers.map((l, k) => {
       const row = document.createElement("div");
       row.className = `layer${l.muted ? " muted" : ""}${l.solo ? " solo" : ""}`;
@@ -1106,6 +1109,28 @@
       return row;
     }));
   }
+  // ---------- master bus: the mix's volume and its loudest point (mixer.js meterMix), shown under the tracks ----------
+  /** Shows the bus when there are tracks, and reads the meter a moment after the last change (a long sound takes a moment). */
+  function busUpdate() {
+    const bus = $("bus");
+    if (!bus) return;
+    bus.hidden = !layers.length;
+    $("busVol").value = String(Math.round(master * 100));
+    $("busVal").textContent = `${Math.round(master * 100)}%`;
+    clearTimeout(busTimer);
+    if (!layers.length) return;
+    $("busMeter").textContent = "…";
+    busTimer = setTimeout(() => {
+      const m = window.KMixer.meterMix(chans, layers, master), clip = m.over > 0;
+      busFit = m.fit;
+      const db = (x) => (x <= -119 ? "−∞" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)}`);
+      $("busMeter").textContent = he ? HE.busMeter(db(m.peakDb), db(m.rmsDb), clip) : `Peak ${db(m.peakDb)} dB · average ${db(m.rmsDb)} dB${clip ? " · clips" : ""}`;
+      $("busMeter").classList.toggle("clip", clip);
+      $("busFit").hidden = !clip;
+    }, 350);
+  }
+  $("busVol").oninput = () => { master = +$("busVol").value / 100; liveMix = null; busUpdate(); };
+  $("busFit").onclick = () => { master = Math.max(0, Math.min(1.5, busFit)); liveMix = null; busUpdate(); };
   // Open… / Ctrl+O replace the sound with the file; a drop on an empty editor opens it, on a sound adds it at the playhead.
   let openFile = null; // open-file.js, once loaded
   void import("./open-file.js").then((of) => { openFile = of; of.setHebrew(he); of.wireOpen({
@@ -1219,7 +1244,7 @@
   function liveSpectrum() {
     const dlg = $("spectrumDialog");
     if (!spectrumMod || !dlg.open || !src) return;
-    liveMix ??= window.KMixer.mixTracks(chans, layers)[0];
+    liveMix ??= window.KMixer.mixTracks(chans, layers, master)[0];
     const r = spectrumMod.frameSpectrum(liveMix, head, rate, 48);
     if (!r) return;
     liveBars = spectrumMod.smoothBars(liveBars, r.db);

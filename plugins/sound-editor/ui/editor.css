@@ -111,3 +111,10 @@ select { background: var(--well); border: 1px solid var(--line); border-radius: 
 .rollPage { overflow: auto; padding: 8px; }
 .rollFull { height: calc(100% - 0px); }
 .rollFull .rollScroll { flex: 1; max-height: none; min-height: 160px; }
+/* The master bus under the tracks: volume, the loudest point and a Fit button when the sum clips. */
+.bus { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 4px; padding: 4px 8px; background: var(--well); border-radius: 6px; min-width: 0; }
+.bus[hidden], .bus button[hidden] { display: none; }
+.bus input[type=range] { width: 120px; max-width: 40vw; }
+.bus #busMeter { min-width: 0; overflow-wrap: anywhere; }
+.bus #busMeter.clip { color: #ff8a80; }
+@media (max-width: 600px) { .bus button { min-height: 40px; } .bus input[type=range] { min-height: 32px; } }
