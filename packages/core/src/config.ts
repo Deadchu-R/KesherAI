@@ -20,6 +20,16 @@ const StoredProviderSchema = z.object({
 });
 
 /**
+ * A stored weekly schedule (schedule.ts): the weekly shape ({ enabled, rows }) and the old one-window shape
+ * ({ enabled, from, to }, migrated by normalizeSchedule). Used by the autonomous hours, the update hours and the quiet hours.
+ */
+const weeklyScheduleSchema = (() => {
+  const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+  const row = z.object({ id: z.string().regex(/^[\w-]{1,40}$/), enabled: z.boolean().default(true), days: z.array(z.number().int().min(0).max(6)).max(7), from: time, to: time });
+  return z.object({ enabled: z.boolean().default(false), from: time.optional(), to: time.optional(), rows: z.array(row).max(20).optional() });
+})();
+
+/**
  * Schema of `config.json` in the data folder. Every field has a default, so
  * an empty file (or no file) is a valid config.
  */
@@ -424,11 +434,9 @@ export const KesherConfigSchema = z.object({
       askBeforeNext: z.object({ antigravity: z.boolean().default(true), local: z.boolean().default(false) }).prefault({}),
       // Autonomous work hours (shared autonomous-hours.ts + schedule.ts): absent = off, so every other install is unchanged.
       // Reads the weekly shape ({ enabled, rows }) and the old one-window shape ({ enabled, from, to }, migrated by normalizeSchedule).
-      autonomousHours: (() => {
-        const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-        const row = z.object({ id: z.string().regex(/^[\w-]{1,40}$/), enabled: z.boolean().default(true), days: z.array(z.number().int().min(0).max(6)).max(7), from: time, to: time });
-        return z.object({ enabled: z.boolean().default(false), from: time.optional(), to: time.optional(), rows: z.array(row).max(20).optional() }).optional();
-      })(),
+      autonomousHours: weeklyScheduleSchema.optional(),
+      // Update hours (shared schedule-uses.ts): when a waiting update may install by itself. Absent = always (as before).
+      updateHours: weeklyScheduleSchema.optional(),
       // Wait after an Antigravity run that failed quickly, before a remote start (agy-start.ts; absent: 90 s, 0: off).
       agyRestartGapSec: z.number().int().min(0).max(3600).optional(),
       // Research → tasks loop (research-tasks.ts): on unless turned off.
@@ -993,6 +1001,8 @@ export const KesherConfigSchema = z.object({
        * default (6 on, 3 quiet). Off: its notes stay in this computer's list only.
        */
       categories: z.record(z.string(), z.boolean()).default({}),
+      /** Quiet hours (shared schedule-uses.ts): inside the schedule the phone and watch get only what needs the owner. Absent = off. */
+      quietHours: weeklyScheduleSchema.optional(),
     })
     .prefault({}),
   /** Parts of KesherAI turned off (Settings → Parts); see PARTS in @kesher/shared. Missing = on. */

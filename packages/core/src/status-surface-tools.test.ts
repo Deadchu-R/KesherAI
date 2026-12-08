@@ -72,3 +72,18 @@ test("the schedule text: off, the old one-window shape, and a weekly row", () =>
   assert.match(scheduleText({ autonomousHours: { enabled: true, rows: [row] } }, at), /Active now until 17:00\./);
   assert.match(scheduleText({ autonomousHours: { enabled: true, rows: [] } }, at), /Rows: none\. Never active\./);
 });
+
+test("schedule_status shows the update hours and the quiet hours by `which`", async () => {
+  const night = { enabled: true, rows: [{ id: "r1", enabled: true, days: [0, 1, 2, 3, 4, 5, 6], from: "23:00", to: "08:00" }] };
+  const tools = statusSurfaceTools({ version: async () => ({ version: "1" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({ updateHours: night }), quietHours: () => undefined, now: () => 42 });
+  const tool = tools.find((t) => t.spec.name === "schedule_status")!;
+  const up = await tool.run({ which: "updates" }, {} as never);
+  assert.match(up.output, /^Update hours are on/);
+  assert.deepEqual(up.surface, { kind: "schedule", data: { at: 42, which: "updates" } });
+  const quiet = await tool.run({ which: "quiet" }, {} as never);
+  assert.match(quiet.output, /^Quiet hours are off: the phone and watch get every notification/);
+  assert.deepEqual(quiet.surface, { kind: "schedule", data: { at: 42, which: "quiet" } });
+  const auto = await tool.run({ which: "nonsense" }, {} as never);
+  assert.match(auto.output, /^Autonomous work hours are off/);
+  assert.deepEqual(auto.surface, { kind: "schedule", data: { at: 42 } });
+});

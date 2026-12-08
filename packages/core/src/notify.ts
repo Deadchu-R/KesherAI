@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import type { AgentEvent, HelperRunInfo, NotifyCategory } from "@kesher/shared";
-import { categoryOfNote, categoryReachesPhone } from "@kesher/shared";
+import { categoryOfNote, categoryReachesPhone, quietMutesNote } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
 import type { PhoneMessage } from "./phone-push.js";
 import { phoneMessage } from "./phone-push.js";
@@ -268,7 +268,10 @@ export class Notifier {
     this.emit(n);
     if (!this.opts.app || !this.opts.app.hasReceivers()) return false;
     // A progress update is a phone note by nature: only its category's switch can keep it off the phone.
-    if (!phoneAllowed({ ...n, phone: true },this.settings().categories)) return false;
+    const st = this.settings();
+    if (!phoneAllowed({ ...n, phone: true }, st.categories)) return false;
+    // Quiet hours: only what needs the owner reaches the phone and watch (schedule-uses.ts).
+    if (quietMutesNote({ ...n, phone: true }, st.quietHours, new Date())) return false;
     return this.opts.app.deliver(phoneMessage(n)).catch(() => false);
   }
 
@@ -283,6 +286,8 @@ export class Notifier {
     const s = this.settings();
     // Background notes and categories switched off stay on this computer (still in its list); a test always goes.
     if (!force && !n.test && !n.computerOnly && !phoneAllowed(n, s.categories)) n = { ...n, computerOnly: true };
+    // Quiet hours (schedule-uses.ts): the phone and the watch get only what needs the owner; the rest stays on this computer.
+    if (!force && !n.test && !n.computerOnly && quietMutesNote(n, s.quietHours, new Date())) n = { ...n, computerOnly: true };
     const channels: string[] = [];
     const jobs: Array<Promise<unknown>> = [];
     if (s.desktop && this.opts.desktop) {

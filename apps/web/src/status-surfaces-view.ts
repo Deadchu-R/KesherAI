@@ -48,9 +48,12 @@ export function rankedWaiting<T extends { order?: { rank: number } }>(tasks: rea
  */
 export function statusFromResult(kind: StatusKind, tool: string, ok: boolean, extra?: ResultExtra): { kind: string; id: string; title: string; data: string } | undefined {
   if (!ok || (STATUS_TOOL_KIND as Record<string, string>)[tool] !== kind || extra?.surface?.kind !== kind) return undefined;
-  const raw = extra.surface.data as { at?: unknown } | undefined;
+  const raw = extra.surface.data as { at?: unknown; which?: unknown } | undefined;
   const at = typeof raw?.at === "number" && Number.isFinite(raw.at) ? Math.round(raw.at) : undefined;
-  return at === undefined ? undefined : { kind, id: `${kind}-${at}`, title: TITLE[kind], data: JSON.stringify({ at }) };
+  if (at === undefined) return undefined;
+  // The schedule surface shows one of three schedules (update or quiet hours carry `which`; the first one has none).
+  const which = kind === "schedule" && (raw?.which === "updates" || raw?.which === "quiet") ? raw.which : undefined;
+  return which ? { kind, id: `${kind}-${which}-${at}`, title: which === "updates" ? "Update hours" : "Quiet hours", data: JSON.stringify({ at, which }) } : { kind, id: `${kind}-${at}`, title: TITLE[kind], data: JSON.stringify({ at }) };
 }
 
 /** The four states every card and panel shows. */

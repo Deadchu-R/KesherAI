@@ -2,14 +2,15 @@
  * The weekly schedule ("לוז") editor: one reusable component for anything that runs by hours and days, like an
  * alarm-clock app or the Sensibo AC app. A master switch, rows (on/off switch, start and end time, day chips, duplicate
  * and delete), quick presets and the "next change" line. First used for the autonomous work hours (Settings › Task
- * inbox and its chat surface); later for updates, model-unload hours and quiet hours.
+ * inbox and its chat surface), the update hours (Settings › Updates) and the quiet hours (Settings › Notifications);
+ * later for model-unload hours.
  *
  * It is controlled by its caller: `value` is whatever is stored (the weekly shape or the old one-window shape) and
  * `onChange` gets the new weekly schedule to save. The maths is `@kesher/shared` schedule.ts; the words are
  * schedule-view.ts. Every box wraps and shrinks (see weekly-schedule.css), so nothing escapes at 390 px.
  */
 import { useEffect, useRef, useState } from "react";
-import { ALL_DAYS, defaultSchedule, MAX_SCHEDULE_ROWS, minutesOfDay, newScheduleRow, normalizeSchedule, presetRows, SCHEDULE_PRESETS, type SchedulePreset, type ScheduleRow, type WeekDay, type WeeklySchedule } from "@kesher/shared";
+import { ALL_DAYS, defaultSchedule, MAX_SCHEDULE_ROWS, minutesOfDay, newScheduleRow, normalizeSchedule, presetRows, SCHEDULE_PRESETS, type SchedulePreset, type ScheduleRow, type ScheduleUse, type WeekDay, type WeeklySchedule } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import { dayChip, dayName, scheduleSummary, type Lang } from "./schedule-view";
 import "./weekly-schedule.css";
@@ -33,6 +34,8 @@ export interface WeeklyScheduleEditorProps {
   onChange: (next: WeeklySchedule) => void;
   /** The master switch's label ("Only in these hours"). */
   masterLabel: string;
+  /** Which use this is (the summary line's words); default the autonomous work hours. */
+  use?: ScheduleUse;
   /** The clock, for the summary line (tests inject it). */
   now?: () => Date;
 }
@@ -42,9 +45,9 @@ export interface WeeklyScheduleEditorProps {
  *
  * @param props - `value`: the stored schedule.
  */
-export function ScheduleSummary({ value, now }: { value: unknown; now?: () => Date }) {
+export function ScheduleSummary({ value, now, use }: { value: unknown; now?: () => Date; use?: ScheduleUse }) {
   const lang = (getLocale() === "he" ? "he" : "en") as Lang;
-  return <span className="wsched-summary" dir="auto" role="status">{scheduleSummary(value, (now ?? (() => new Date()))(), lang)}</span>;
+  return <span className="wsched-summary" dir="auto" role="status">{scheduleSummary(value, (now ?? (() => new Date()))(), lang, use)}</span>;
 }
 
 /**
@@ -86,7 +89,7 @@ function Row({ row, lang, onChange, onDuplicate, onDelete }: { row: ScheduleRow;
  *
  * @param props - See {@link WeeklyScheduleEditorProps}.
  */
-export function WeeklyScheduleEditor({ value, onChange, masterLabel, now }: WeeklyScheduleEditorProps) {
+export function WeeklyScheduleEditor({ value, onChange, masterLabel, use, now }: WeeklyScheduleEditorProps) {
   const lang = (getLocale() === "he" ? "he" : "en") as Lang;
   const stored = normalizeSchedule(value) ?? defaultSchedule();
   const storedKey = JSON.stringify(stored);
@@ -115,7 +118,7 @@ export function WeeklyScheduleEditor({ value, onChange, masterLabel, now }: Week
         <input type="checkbox" checked={draft.enabled} onChange={(e) => commit({ ...draft, enabled: e.target.checked })} />
         <span className="grow" dir="auto">{masterLabel}</span>
       </label>
-      <ScheduleSummary value={draft} now={now} />
+      <ScheduleSummary value={draft} now={now} use={use} />
       <div className="wsched-presets" role="group" aria-label={L("תבניות מהירות", "Quick presets")}>
         {SCHEDULE_PRESETS.map((p) => (
           <button key={p} type="button" className="ghost wsched-preset" onClick={() => commit({ ...draft, rows: presetRows(p, lang === "he") })}>{L(...PRESET_WORDS[p])}</button>

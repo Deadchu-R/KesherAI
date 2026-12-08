@@ -6,6 +6,8 @@ import { getLocale, he$ } from "./i18n";
 import { Select } from "./ui/Select";
 import { PhoneAppNotifications } from "./PhoneAppNotifications";
 import { PhoneCategories } from "./PhoneCategories";
+import { ScheduleSetting } from "./settings/ScheduleSetting";
+import { USE_TITLE } from "./schedule-view";
 import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -73,6 +75,11 @@ export function NotificationsSection() {
     <PhoneApps />
     {/* What reaches the phone, per category (approved board "Phone notifications settings"). */}
     <section className="card"><PhoneCategories /></section>
+    {/* Quiet hours: the same weekly schedule editor as the update hours; approvals always reach the phone. */}
+    <section className="card stack">
+      <h2 dir="auto" style={{ overflowWrap: "anywhere" }}>🌙 {L(...USE_TITLE.quiet)}</h2>
+      <ScheduleSetting use="quiet" />
+    </section>
     <section className="card stack">
       <h2>{L("התראות", "Notifications")}</h2>
       <p className="muted">{L("הודעה כשעבודה ארוכה מסתיימת (צ׳אט, סוכן או הורדה), או כשסוכן מחכה לאישור שלכם — גם כשאתם רחוקים מהמחשב.", "A message when long work ends (a chat, an agent or a download), or when an agent waits for your approval — even away from the computer.")}</p>

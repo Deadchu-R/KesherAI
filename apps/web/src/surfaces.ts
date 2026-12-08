@@ -555,11 +555,11 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./DeviceTarget").then((m) => ({ default: m.DeviceTargetPanel })),
     tools: ["device_target_status"],
   }),
-  // Settings › Task inbox's autonomous work hours (schedule_status): the weekly schedule by days and hours, edited with
-  // the shared WeeklyScheduleEditor; the card shows the "next change" line (settings/ScheduleSurface.tsx).
+  // The weekly schedules (schedule_status `which`: autonomous work hours, update hours, quiet hours) by days and hours,
+  // edited with the shared WeeklyScheduleEditor; the card shows the "next change" line (settings/ScheduleSurface.tsx).
   viewSurface({
     id: "schedule",
-    title: { he: "לוז עבודה אוטונומית", en: "Autonomous work schedule" },
+    title: { he: "לוזים: עבודה, עדכונים ושקט", en: "Schedules: work, updates, quiet" },
     kinds: ["schedule"],
     card: () => import("./settings/ScheduleSurface").then((m) => ({ default: m.ScheduleCard })),
     panel: () => import("./settings/ScheduleSurface").then((m) => ({ default: m.SchedulePanel })),

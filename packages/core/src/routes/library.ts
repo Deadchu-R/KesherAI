@@ -9,7 +9,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { basename, dirname, join, resolve as resolvePath, sep as pathSep } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentEvent, ConversationKind, PermissionMode, Project, RunChoice, Teammate, ThinkingLevel } from "@kesher/shared";
-import { cleanRunChoice, NumberMatchStore, phoneView, STOP_AND_UPDATE_LABEL, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, VOICE_CUT_MAX } from "@kesher/shared";
+import { cleanRunChoice, NumberMatchStore, phoneView, STOP_AND_UPDATE_LABEL, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, updatesAllowedNow, VOICE_CUT_MAX } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
 import { assertFolder, NoModelError } from "../conversations.js";
@@ -1277,6 +1277,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     ...(s.components ? { onFree: () => s.components!.runIdle() } : {}),
     // Only the changed parts when the release allows it (routes/parts-update.ts), else the full installer.
     apply: () => applyPartsOrInstaller(s),
+    // Update hours (Settings > Updates): the automatic install waits for them; missing = always, as before.
+    allowed: () => updatesAllowedNow(s.config.taskInbox?.updateHours, new Date()),
     ...(drain
       ? {
           drain,

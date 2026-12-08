@@ -180,6 +180,11 @@ export interface InstallWhenFreeDeps {
   freeEveryMs?: number;
   /** How long a wait may last before it gives up for the day (default {@link GIVE_UP_MS}). */
   giveUpMs?: number;
+  /**
+   * Whether the update hours allow an automatic install now (schedule-uses.ts `updatesAllowedNow`). Absent or true:
+   * as before. False: the waiter does nothing and the drain is off, so work goes on; "Update now" is not asked.
+   */
+  allowed?: () => boolean;
   now?: () => number;
 }
 
@@ -192,6 +197,8 @@ export interface WhenFreeStatus {
   gaveUpUntil?: number;
   /** What held it back at the last look (busyReasons keys). */
   blockedBy: string[];
+  /** The update hours are on and it is outside them: nothing installs by itself until they open. */
+  outsideHours?: boolean;
   /** Why the last install it started failed (it tries again after {@link RETRY_AFTER_FAIL_MS}). */
   lastError?: string;
 }
@@ -209,6 +216,8 @@ export class InstallWhenFree {
   private applying = false;
   /** Why the last install this waiter started failed (shown on the Updates card). */
   private lastError: string | undefined;
+  /** The last look found the update hours closed. */
+  private outsideHours = false;
   /**
    * @param deps - Reads what is busy, whether a version is ready, and installs it.
    */
@@ -240,6 +249,7 @@ export class InstallWhenFree {
       ...(this.wait.waitingSince !== undefined ? { waitingSince: this.wait.waitingSince } : {}),
       ...(this.wait.gaveUpUntil !== undefined && this.now() < this.wait.gaveUpUntil ? { gaveUpUntil: this.wait.gaveUpUntil } : {}),
       blockedBy: [...this.blockedBy],
+      ...(this.outsideHours ? { outsideHours: true } : {}),
       ...(this.lastError !== undefined ? { lastError: this.lastError } : {}),
     };
   }
@@ -291,6 +301,14 @@ export class InstallWhenFree {
         this.ready = await within(this.deps.available(), this.deps.lookMs ?? LOOK_MS).catch(() => false);
       }
       const drain = this.deps.drain;
+      // Outside the update hours nothing installs by itself and nothing drains: work goes on until the hours open.
+      this.outsideHours = this.deps.allowed ? !this.deps.allowed() : false;
+      if (this.outsideHours) {
+        this.wait.waitingSince = undefined;
+        this.blockedBy = [];
+        drain?.end();
+        return false;
+      }
       const freeDue = !!this.deps.onFree && this.now() - this.lastFree >= (this.deps.freeEveryMs ?? 3_600_000);
       // What is busy is read only when it matters (a ready version, or the plugins' turn), to keep the look light.
       const paused = this.wait.gaveUpUntil !== undefined && this.now() < this.wait.gaveUpUntil;

@@ -152,3 +152,20 @@ test("an install that throws at once resumes the wait too; a failure of an insta
   assert.match(w.status().lastError ?? "", /free space/);
   w.stop();
 });
+
+test("update hours: closed hours hold the install and the drain; open hours (or no setting) install", async () => {
+  let open = false;
+  let applied = 0;
+  const drain = new UpdateDrain();
+  const w = new InstallWhenFree({ state: async () => idle, available: async () => true, apply: async () => void applied++, drain, allowed: () => open, everyMs: 3_600_000 });
+  w.set(true);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(await w.tick(), false);
+  assert.equal(applied, 0);
+  assert.equal(w.status().outsideHours, true);
+  assert.equal(drain.pending, false); // work goes on while the hours are closed
+  open = true;
+  assert.equal(await w.tick(), true);
+  assert.equal(applied, 1);
+  assert.equal(w.status().outsideHours, undefined);
+});

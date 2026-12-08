@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dayChip, dayName, scheduleSummary } from "./schedule-view";
+import { dayChip, dayName, scheduleSummary, scheduleUseOf, USE_WORDS } from "./schedule-view";
 
 const night = { enabled: true, rows: [{ id: "r1", enabled: true, days: [0, 1, 2, 3, 4, 5, 6], from: "23:00", to: "08:00" }] };
 const at = (h: number, m = 0) => new Date(2026, 11, 8, h, m); // a Tuesday
@@ -29,4 +29,22 @@ test("day names and chips", () => {
   assert.equal(dayName(6, "en"), "Saturday");
   assert.equal(dayChip(1, "en"), "Mo");
   assert.equal(dayChip(6, "he"), "ש׳");
+});
+
+test("the update and quiet hours say what the hours do", () => {
+  assert.equal(scheduleSummary(night, at(2), "en", "quiet"), "Quiet now until 08:00");
+  assert.equal(scheduleSummary(night, at(12), "he", "quiet"), "השקט יתחיל היום ב-23:00");
+  assert.equal(scheduleSummary(night, at(12), "en", "updates"), "Automatic install allowed today at 23:00");
+  assert.equal(scheduleSummary(undefined, at(12), "en", "updates"), "Off: installs at any free moment");
+  assert.equal(scheduleSummary(undefined, at(12), "en", "quiet"), "Off: every notification reaches you");
+  for (const u of ["autonomous", "updates", "quiet"] as const) for (const k of ["until", "startsFrom", "off", "master", "hint"] as const) assert.ok(USE_WORDS[u][k][0] && USE_WORDS[u][k][1]);
+});
+
+test("which schedule a chat item shows", () => {
+  assert.equal(scheduleUseOf(JSON.stringify({ at: 1 })), "autonomous");
+  assert.equal(scheduleUseOf(JSON.stringify({ at: 1, which: "quiet" })), "quiet");
+  assert.equal(scheduleUseOf(JSON.stringify({ at: 1, which: "updates" })), "updates");
+  assert.equal(scheduleUseOf(JSON.stringify({ which: "x" })), "autonomous");
+  assert.equal(scheduleUseOf("not json"), "autonomous");
+  assert.equal(scheduleUseOf(undefined), "autonomous");
 });
