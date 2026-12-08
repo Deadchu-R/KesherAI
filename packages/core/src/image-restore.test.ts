@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { bilateralDenoise, coverScale, detectSkew, medianDenoise, rotateStraight } from "../../../plugins/image-editor/ui/restore.js";
+import { bilateralDenoise, coverScale, denoiseBand, detectSkew, medianDenoise, rotateStraight, workerSource } from "../../../plugins/image-editor/ui/restore.js";
+// @ts-expect-error plain browser JS, no types
+import { previewRect, startDenoise } from "../../../plugins/image-editor/ui/restore-run.js";
 
 /** A grey RGBA picture from a function of (x, y). */
 function grey(w: number, h: number, f: (x: number, y: number) => number): Uint8ClampedArray {
@@ -83,4 +85,66 @@ test("detectSkew also reads vertical lines", () => {
   const tilted = rotateStraight(cols, w, h, -5) as Uint8ClampedArray;
   const r = detectSkew(tilted, w, h) as { deg: number };
   assert.ok(Math.abs(r.deg - 5) <= 0.6, String(r.deg));
+});
+
+/** A noisy picture, the same every run. */
+function noisy(w: number, h: number): Uint8ClampedArray {
+  let seed = 11;
+  const n = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % 40);
+  const d = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) d.set([100 + n(), 120 + n(), 90 + n(), 255 - (i % 3)], i * 4);
+  return d;
+}
+
+test("bands put together equal the whole-picture denoise (both kinds, 3x3, 5x5 and mixed back)", () => {
+  const w = 23, h = 19, img = noisy(w, h);
+  for (const kind of ["denoise-median", "denoise-bilateral"]) {
+    for (const amount of [40, 100, 160]) {
+      const whole = (kind === "denoise-median" ? medianDenoise : bilateralDenoise)(img, w, h, amount) as Uint8ClampedArray;
+      const parts = new Uint8ClampedArray(w * h * 4);
+      for (let y = 0; y < h; y += 7) parts.set(denoiseBand(kind, img, w, h, amount, y, Math.min(h, y + 7)), y * w * 4);
+      assert.deepEqual(parts, whole, `${kind} ${amount}`);
+    }
+  }
+});
+
+test("the worker's own source runs and answers band by band, then done", () => {
+  const w = 16, h = 20, img = noisy(w, h);
+  const posted: Array<Record<string, unknown>> = [];
+  const self: { onmessage?: (e: { data: unknown }) => void; postMessage: (m: Record<string, unknown>) => void } = { postMessage: (m) => posted.push(m) };
+  new Function("self", workerSource())(self);
+  self.onmessage!({ data: { id: 5, kind: "denoise-median", buf: img.buffer.slice(0), w, h, amount: 100, y0: 0, y1: h, band: 8 } });
+  assert.deepEqual(posted.map((m) => [m.y0, m.y1]).filter((p) => p[0] !== undefined), [[0, 8], [8, 16], [16, 20]]);
+  assert.deepEqual(posted.at(-1), { id: 5, done: true });
+  const whole = medianDenoise(img, w, h, 100) as Uint8ClampedArray;
+  const first = new Uint8ClampedArray(posted[0]!.buf as ArrayBuffer);
+  assert.deepEqual(first, whole.subarray(0, 8 * w * 4));
+  posted.length = 0;
+  self.onmessage!({ data: { id: 6, kind: "denoise-median", buf: null, w, h, amount: 100, y0: 0, y1: h, band: 8 } });
+  assert.equal(posted[0]!.id, 6);
+  assert.ok(typeof posted[0]!.error === "string", "a bad message answers with an error");
+});
+
+test("startDenoise (no Worker here: the page fallback) reports progress and equals the direct call", async () => {
+  const w = 40, h = 30, img = noisy(w, h), seen: number[] = [];
+  const run = startDenoise({ kind: "denoise-bilateral", data: new Uint8ClampedArray(img), w, h, amount: 100, onProgress: (p: number) => seen.push(p) });
+  const out = (await run.promise) as Uint8ClampedArray;
+  assert.deepEqual(out, bilateralDenoise(img, w, h, 100));
+  assert.equal(seen.at(-1), 1);
+  assert.ok(seen.every((p, i) => i === 0 || p > seen[i - 1]!), "progress only grows");
+});
+
+test("cancel stops a denoise with an AbortError and leaves the input alone", async () => {
+  const w = 1500, h = 400, img = noisy(w, h), copy = new Uint8ClampedArray(img);
+  const run = startDenoise({ kind: "denoise-median", data: img, w, h, amount: 100 });
+  setTimeout(() => run.cancel(), 0);
+  await assert.rejects(run.promise, (e: Error) => e.name === "AbortError");
+  assert.deepEqual(img, copy);
+  assert.throws(() => startDenoise({ kind: "autostraighten", data: img, w, h, amount: 1 }));
+});
+
+test("previewRect stays inside the picture, centred by default", () => {
+  assert.deepEqual(previewRect(1000, 800), { x: 420, y: 320, w: 160, h: 160 });
+  assert.deepEqual(previewRect(100, 50), { x: 0, y: 0, w: 100, h: 50 });
+  assert.deepEqual(previewRect(1000, 800, { x: 5, y: 790 }), { x: 0, y: 640, w: 160, h: 160 });
 });

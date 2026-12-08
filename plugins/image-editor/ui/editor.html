@@ -180,6 +180,14 @@
             <div class="row"><span class="muted small" data-t="curveHint">Tap to add a point, drag it; drag it out to remove.</span><button id="curveReset" data-t="curveReset">Straight line</button></div>
           </div>
           <input type="range" id="amount" min="0" max="200" value="120" aria-label="Amount" />
+          <div class="dnbox" id="dnBox" hidden>
+            <div class="dnpics">
+              <figure><canvas id="dnBefore" aria-label="Before"></canvas><figcaption data-t="dnBefore">Before</figcaption></figure>
+              <figure><canvas id="dnAfter" aria-label="After"></canvas><figcaption data-t="dnAfter">After</figcaption></figure>
+            </div>
+            <div class="row"><progress id="dnProg" max="1" value="0" hidden aria-label="Progress"></progress><button id="dnCancel" hidden data-t="dnCancel">Cancel</button></div>
+            <span class="muted small" id="dnNote" data-t="dnNote">Preview of a piece at full size; Apply works on the whole picture.</span>
+          </div>
           <label class="row small"><input type="checkbox" id="adjClip" disabled /> <span data-t="adjClip" title="The adjustment layer changes only the layer under it, not the whole picture">Clip to the layer below</span></label>
           <div class="row"><button id="applyFilter" class="primary" data-t="apply">Apply</button><button id="addAdj" data-t="addAdj" title="Keep it editable, as a layer">As adjustment layer</button><span class="muted small" data-t="adjustHint">To the active layer, inside the selection.</span></div>
         </div>

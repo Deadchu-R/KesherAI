@@ -2,7 +2,7 @@
 // local picture model (new layer from words, repaint a selection, enlarge).
 // A plugin page with no build step: it talks to KesherAI only through
 // window.kesher (kesher.js). Read it as an example of an app plugin.
-/* global window, document, kesher, Image, Path2D, Blob, URL, requestAnimationFrame, getComputedStyle, Event, matchMedia, addEventListener, devicePixelRatio, ResizeObserver, setInterval, setTimeout, innerWidth, PointerEvent, removeEventListener */
+/* global window, document, kesher, Image, Path2D, Blob, URL, requestAnimationFrame, getComputedStyle, Event, matchMedia, addEventListener, devicePixelRatio, ResizeObserver, setInterval, setTimeout, innerWidth, clearTimeout, PointerEvent, removeEventListener */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -19,7 +19,7 @@
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", curveHint: "הקש להוספת נקודה וגרור אותה; גרור החוצה כדי להסיר.", curveReset: "קו ישר", curveChan: "ערוץ", curveAria: "עקומה: הקש להוספת נקודה, גרור להזזה, גרור החוצה או הקש פעמיים להסרה", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
-    affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjClip: "הגבל לשכבה שמתחת", hAdjClip: "הגבלת התאמה לשכבה שמתחת", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", hCurve: "נקודת עקומה", curveFull: "עקומה שומרת עד 16 נקודות.", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", reWork: "מעבד…", reDone: "ניקוי הרעש הוחל.", stDone: "התמונה יושרה ב-{deg}°.", stNone: "לא נמצאו קווים ברורים ליישור; התמונה לא שונתה.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
+    affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjClip: "הגבל לשכבה שמתחת", hAdjClip: "הגבלת התאמה לשכבה שמתחת", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", hCurve: "נקודת עקומה", curveFull: "עקומה שומרת עד 16 נקודות.", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", reWork: "מעבד…", dnBefore: "לפני", dnAfter: "אחרי", dnCancel: "ביטול", dnNote: "תצוגה של חלק בגודל מלא; 'החל' עובד על כל התמונה.", dnProgress: "מעבד… {pct}%", dnStopped: "בוטל; התמונה לא שונתה.", dnFail: "ניקוי הרעש נכשל; התמונה לא שונתה.", dnGone: "השכבה השתנתה בזמן העיבוד; התוצאה נזרקה.", reDone: "ניקוי הרעש הוחל.", stDone: "התמונה יושרה ב-{deg}°.", stNone: "לא נמצאו קווים ברורים ליישור; התמונה לא שונתה.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
     hCrop: "חיתוך", h_cw: "סיבוב 90° עם השעון", h_ccw: "סיבוב 90° נגד השעון", h_h: "היפוך התמונה לרוחב", h_v: "היפוך התמונה לגובה", h_lh: "היפוך השכבה לרוחב", h_lv: "היפוך השכבה לגובה", crop: "חיתוך", ratio: "יחס", cropHint: "גרור מסגרת. Enter מחיל, Esc מבטל.", apply2: "החל", free: "חופשי",
     uvGuide: "קווי UV (מדריך, לא נשמר)", paintLayer: "ציור", "back_model-editor": "חזרה למודל", fromModel: "הטקסטורה של המודל. כשתסיים: \"חזרה למודל\".",
     taskPh: "מה לעשות כאן? (ריק = מילוי שמתאים לסביבה)", pSelect: "בחירה", keysH: "קיצורים (כמו בפוטושופ)", close: "סגור",
@@ -783,6 +783,7 @@
   // ---------- layers ----------
   function renderLayers() {
     syncAdjControls();
+    onLayersShown?.(); // the denoise preview follows the picked layer (set further down; var: hoisted, null until then)
     const box = $("layers");
     box.textContent = "";
     [...doc.layers].reverse().forEach((l) => {
@@ -982,6 +983,7 @@
   $("filter").addEventListener("change", () => {
     $("ranges").hidden = !rangeKind();
     showCurve();
+    refreshDenoisePreview();
   });
   $("ranges").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-range]");
@@ -1007,6 +1009,7 @@
   };
   // The slider edits the active adjustment layer live; the layer's settings come back into the controls when it is picked.
   $("amount").addEventListener("input", () => {
+    if (isDenoise()) refreshDenoisePreview();
     const l = active();
     if (!l?.adj || l.adj.amount === undefined) {
       drawCurve();
@@ -1196,7 +1199,48 @@
     if (curveLayer()) remember(T("hCurve", "Curve point"));
     setCurvePoints(null);
   };
+  var onLayersShown = null;
   let R = null; // restore.js: denoise and auto-straighten, loaded the first time one is used
+  let RUN = null; // restore-run.js: the denoise worker and its preview, loaded the first time one is used
+  let denoiseRun = null; // the denoise running now ({ cancel }), or null
+  let previewRun = null, previewTimer = 0, previewSeq = 0;
+  const isDenoise = () => $("filter").value === "denoise-median" || $("filter").value === "denoise-bilateral";
+  /** While a denoise runs: Apply and the slider rest, the progress bar and Cancel show. */
+  function setDenoiseBusy(on) {
+    $("applyFilter").disabled = on;
+    $("addAdj").disabled = on;
+    $("dnProg").hidden = !on;
+    $("dnCancel").hidden = !on;
+    $("dnProg").value = 0;
+  }
+  $("dnCancel").onclick = () => denoiseRun?.cancel();
+  onLayersShown = () => { if (isDenoise()) refreshDenoisePreview(); };
+  /** Shows (or hides) the live before/after piece for the picked denoise; a newer request cancels the older one. */
+  function refreshDenoisePreview() {
+    clearTimeout(previewTimer);
+    const on = isDenoise();
+    $("dnBox").hidden = !on;
+    previewRun?.cancel();
+    previewRun = null;
+    const l = active();
+    if (!on || !l || l.adj) return;
+    previewTimer = setTimeout(async () => {
+      const mine = ++previewSeq;
+      try {
+        RUN ||= await import("./restore-run.js");
+        if (mine !== previewSeq) return;
+        previewRun = RUN.startPreview({ kind: $("filter").value, canvas: l.canvas, amount: +$("amount").value });
+        const { before, after } = await previewRun.promise;
+        if (mine !== previewSeq) return;
+        for (const [id, img] of [["dnBefore", before], ["dnAfter", after]]) {
+          const c = $(id);
+          c.width = img.width;
+          c.height = img.height;
+          c.getContext("2d").putImageData(img, 0, 0);
+        }
+      } catch { /* cancelled by a newer request, or no readable pixels: the old piece stays */ }
+    }, 250);
+  }
   $("applyFilter").onclick = async () => {
     const l = active();
     if (!l) return;
@@ -1224,23 +1268,47 @@
       const d = t.getImageData(0, 0, tmp.width, tmp.height);
       A.applyLut(d.data, A.autoLuts(d.data, f, a));
       t.putImageData(d, 0, 0);
+    } else if (f === "denoise-median" || f === "denoise-bilateral") {
+      // Denoise runs in a Web Worker band by band (restore-run.js): the page stays alive, progress shows, Cancel works.
+      if (denoiseRun) return;
+      const layer = l, w0 = tmp.width, h0 = tmp.height;
+      t.drawImage(l.canvas, 0, 0);
+      const d = t.getImageData(0, 0, w0, h0);
+      R ||= await import("./restore.js");
+      RUN ||= await import("./restore-run.js");
+      setDenoiseBusy(true);
+      msg(T("dnProgress", "Working… {pct}%").replace("{pct}", "0"));
+      denoiseRun = RUN.startDenoise({ kind: f, data: d.data, w: w0, h: h0, amount: a, onProgress: (p) => {
+        $("dnProg").value = p;
+        msg(T("dnProgress", "Working… {pct}%").replace("{pct}", String(Math.round(p * 100))));
+      } });
+      let bytes;
+      try {
+        bytes = await denoiseRun.promise;
+      } catch (err) {
+        denoiseRun = null;
+        setDenoiseBusy(false);
+        return msg(err?.name === "AbortError" ? T("dnStopped", "Cancelled; the picture was not changed.") : T("dnFail", "Noise reduction failed; the picture was not changed."), err?.name !== "AbortError");
+      }
+      denoiseRun = null;
+      setDenoiseBusy(false);
+      // The layer may have been removed or resized while the worker ran: do not write onto something else.
+      if (!doc.layers.includes(layer) || layer.canvas.width !== w0 || layer.canvas.height !== h0) return msg(T("dnGone", "The layer changed while working; the result was dropped."), true);
+      d.data.set(bytes);
+      t.putImageData(d, 0, 0);
+      msg(T("reDone", "Noise reduction applied."));
     } else if (RESTORE_KINDS.includes(f)) {
-      // Denoise and auto-straighten (restore.js, no model). Heavy on a big picture: say so and let the page paint first.
+      // Auto-straighten (restore.js, no model). Heavy on a big picture: say so and let the page paint first.
       msg(T("reWork", "Working…"));
       await new Promise((ok) => setTimeout(ok, 30));
       R ||= await import("./restore.js");
       t.drawImage(l.canvas, 0, 0);
       const d = t.getImageData(0, 0, tmp.width, tmp.height);
-      if (f === "autostraighten") {
-        // The slider is the strength of the correction (100 = fully straight); nothing clear found = no change.
-        const { deg } = R.detectSkew(d.data, tmp.width, tmp.height);
-        if (deg === 0) return msg(T("stNone", "No clear lines to straighten; the picture was not changed."));
-        d.data.set(R.rotateStraight(d.data, tmp.width, tmp.height, deg * Math.min(2, a / 100)));
-        msg(T("stDone", "Straightened by {deg}°.").replace("{deg}", (deg * Math.min(2, a / 100)).toFixed(1)));
-      } else {
-        d.data.set(f === "denoise-median" ? R.medianDenoise(d.data, tmp.width, tmp.height, a) : R.bilateralDenoise(d.data, tmp.width, tmp.height, a));
-        msg(T("reDone", "Noise reduction applied."));
-      }
+      // The slider is the strength of the correction (100 = fully straight); nothing clear found = no change.
+      const { deg } = R.detectSkew(d.data, tmp.width, tmp.height);
+      if (deg === 0) return msg(T("stNone", "No clear lines to straighten; the picture was not changed."));
+      d.data.set(R.rotateStraight(d.data, tmp.width, tmp.height, deg * Math.min(2, a / 100)));
+      msg(T("stDone", "Straightened by {deg}°.").replace("{deg}", (deg * Math.min(2, a / 100)).toFixed(1)));
       t.putImageData(d, 0, 0);
     } else if (A?.COLOR_KINDS.includes(f)) {
       t.drawImage(l.canvas, 0, 0);

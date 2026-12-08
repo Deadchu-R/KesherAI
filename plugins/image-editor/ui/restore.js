@@ -8,15 +8,18 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 /** The kinds of this file the Adjustments list offers; each can only be applied (the result depends on the pixels). */
 export const RESTORE_KINDS = ["denoise-median", "denoise-bilateral", "autostraighten"];
 
+/** The kinds that run in a Web Worker, band by band, with a live preview and Cancel (restore-run.js). */
+export const WORKER_KINDS = ["denoise-median", "denoise-bilateral"];
+
 /**
  * Mixes a filtered picture back with the original: `amount` 100 = the full filter, 0 = the original (only the colour
  * channels; the alpha channel is never changed).
  * @param {Uint8ClampedArray} src original  @param {Uint8ClampedArray} out filtered, same size (changed in place)
- * @param {number} k 0..1
+ * @param {number} k 0..1  @param {number} [from] index in `src` where `out` starts (a band of rows)
  */
-function mixBack(src, out, k) {
+function mixBack(src, out, k, from = 0) {
   if (k >= 1) return out;
-  for (let i = 0; i < out.length; i += 4) for (let c = 0; c < 3; c++) out[i + c] = Math.round(src[i + c] + (out[i + c] - src[i + c]) * k);
+  for (let i = 0; i < out.length; i += 4) for (let c = 0; c < 3; c++) out[i + c] = Math.round(src[from + i + c] + (out[i + c] - src[from + i + c]) * k);
   return out;
 }
 
@@ -25,15 +28,16 @@ function mixBack(src, out, k) {
  * specks and hot pixels and keeps hard edges. Edges of the picture use the nearest pixels (clamped). Alpha is kept.
  * @param {Uint8ClampedArray} data RGBA bytes  @param {number} w  @param {number} h
  * @param {number} [amount] the slider, 0-200: 100 = a 3x3 window, above 100 a 5x5 window, below 100 mixes the result back
- * @returns {Uint8ClampedArray} a new RGBA array
+ * @param {number} [y0] first row to work out (default 0)  @param {number} [y1] row after the last (default h): a band
+ * @returns {Uint8ClampedArray} a new RGBA array of the rows y0..y1 (the whole picture by default)
  */
-export function medianDenoise(data, w, h, amount = 100) {
+export function medianDenoise(data, w, h, amount = 100, y0 = 0, y1 = h) {
   const r = amount > 100 ? 2 : 1, side = 2 * r + 1, count = side * side, mid = count >> 1;
-  const out = new Uint8ClampedArray(data.length);
+  const out = new Uint8ClampedArray((y1 - y0) * w * 4);
   const win = new Uint8Array(count);
-  for (let y = 0; y < h; y++) {
+  for (let y = y0; y < y1; y++) {
     for (let x = 0; x < w; x++) {
-      const o = (y * w + x) * 4;
+      const o = ((y - y0) * w + x) * 4, src = (y * w + x) * 4;
       for (let c = 0; c < 3; c++) {
         let n = 0;
         for (let dy = -r; dy <= r; dy++) {
@@ -44,10 +48,10 @@ export function medianDenoise(data, w, h, amount = 100) {
         for (let i = 1; i < count; i++) { const v = win[i]; let j = i - 1; while (j >= 0 && win[j] > v) { win[j + 1] = win[j]; j--; } win[j + 1] = v; }
         out[o + c] = win[mid];
       }
-      out[o + 3] = data[o + 3];
+      out[o + 3] = data[src + 3];
     }
   }
-  return mixBack(data, out, clamp(amount, 0, 100) / 100);
+  return mixBack(data, out, clamp(amount, 0, 100) / 100, y0 * w * 4);
 }
 
 /**
@@ -56,20 +60,21 @@ export function medianDenoise(data, w, h, amount = 100) {
  * @param {Uint8ClampedArray} data RGBA bytes  @param {number} w  @param {number} h
  * @param {number} [amount] the slider, 0-200: how different two colours may be and still be averaged (sigma = 8 + 0.4 x
  *   amount, so 100 = about 48 of 255); the window is 5x5 (7x7 above 150); below 100 the result is mixed back
- * @returns {Uint8ClampedArray} a new RGBA array
+ * @param {number} [y0] first row to work out (default 0)  @param {number} [y1] row after the last (default h): a band
+ * @returns {Uint8ClampedArray} a new RGBA array of the rows y0..y1 (the whole picture by default)
  */
-export function bilateralDenoise(data, w, h, amount = 100) {
+export function bilateralDenoise(data, w, h, amount = 100, y0 = 0, y1 = h) {
   const r = amount > 150 ? 3 : 2, sigmaS = r, sigmaR = 8 + 0.4 * Math.max(0, amount);
-  const out = new Uint8ClampedArray(data.length);
+  const out = new Uint8ClampedArray((y1 - y0) * w * 4);
   // The spatial weights are the same for every pixel; the colour weights come from a table of the colour distance.
   const side = 2 * r + 1, space = new Float32Array(side * side);
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) space[(dy + r) * side + dx + r] = Math.exp(-(dx * dx + dy * dy) / (2 * sigmaS * sigmaS));
   // Colour distance is the sum of the three channels' absolute differences (0..765).
   const range = new Float32Array(766);
   for (let d = 0; d < 766; d++) range[d] = Math.exp(-((d / 3) * (d / 3)) / (2 * sigmaR * sigmaR));
-  for (let y = 0; y < h; y++) {
+  for (let y = y0; y < y1; y++) {
     for (let x = 0; x < w; x++) {
-      const o = (y * w + x) * 4, r0 = data[o], g0 = data[o + 1], b0 = data[o + 2];
+      const src = (y * w + x) * 4, o = ((y - y0) * w + x) * 4, r0 = data[src], g0 = data[src + 1], b0 = data[src + 2];
       let sr = 0, sg = 0, sb = 0, sw = 0;
       for (let dy = -r; dy <= r; dy++) {
         const row = clamp(y + dy, 0, h - 1) * w;
@@ -79,10 +84,10 @@ export function bilateralDenoise(data, w, h, amount = 100) {
           sr += data[p] * wt; sg += data[p + 1] * wt; sb += data[p + 2] * wt; sw += wt;
         }
       }
-      out[o] = Math.round(sr / sw); out[o + 1] = Math.round(sg / sw); out[o + 2] = Math.round(sb / sw); out[o + 3] = data[o + 3];
+      out[o] = Math.round(sr / sw); out[o + 1] = Math.round(sg / sw); out[o + 2] = Math.round(sb / sw); out[o + 3] = data[src + 3];
     }
   }
-  return mixBack(data, out, clamp(amount, 0, 100) / 100);
+  return mixBack(data, out, clamp(amount, 0, 100) / 100, y0 * w * 4);
 }
 
 /**
@@ -196,4 +201,44 @@ export function detectSkew(data, w, h, opt = {}) {
   const confidence = base > 0 ? bestScore / base : 1;
   if (confidence < 1.05) return { deg: 0, confidence };
   return { deg: Math.round(clamp(best, -maxDeg, maxDeg) * 100) / 100, confidence };
+}
+
+/**
+ * One band of a denoise: the rows y0..y1 of the picture, so a big picture can be done in slices (progress, Cancel, and
+ * the page painting between slices). The same maths as the whole-picture call, so slices put together equal it.
+ * @param {string} kind one of WORKER_KINDS  @param {Uint8ClampedArray} data the whole RGBA picture  @param {number} w  @param {number} h
+ * @param {number} amount the slider  @param {number} y0 first row  @param {number} y1 row after the last
+ * @returns {Uint8ClampedArray} RGBA bytes of the rows y0..y1
+ */
+export function denoiseBand(kind, data, w, h, amount, y0, y1) {
+  return kind === "denoise-median" ? medianDenoise(data, w, h, amount, y0, y1) : bilateralDenoise(data, w, h, amount, y0, y1);
+}
+
+/**
+ * The source text of a classic Web Worker that runs denoiseBand. The page is sandboxed (no origin, no connections), so a
+ * worker cannot be loaded by address; it is built from these very functions' own text instead, and the page's policy
+ * allows blob: workers. Message in: `{ id, kind, buf, w, h, amount, y0, y1, band }` (buf = the RGBA bytes, handed over);
+ * messages out: `{ id, y0, y1, buf }` per finished band (handed over), then `{ id, done: true }`; a failure is `{ id, error }`.
+ * @returns {string}
+ */
+export function workerSource() {
+  return [
+    `const clamp = ${clamp.toString()};`,
+    mixBack.toString(), medianDenoise.toString(), bilateralDenoise.toString(), denoiseBand.toString(),
+    `self.onmessage = (e) => {
+  const m = e.data;
+  try {
+    if (!(m.buf instanceof ArrayBuffer) || m.buf.byteLength !== m.w * m.h * 4) throw new Error("bad picture");
+    const data = new Uint8ClampedArray(m.buf);
+    for (let y = m.y0; y < m.y1; y += m.band) {
+      const end = Math.min(m.y1, y + m.band);
+      const out = denoiseBand(m.kind, data, m.w, m.h, m.amount, y, end);
+      self.postMessage({ id: m.id, y0: y, y1: end, buf: out.buffer }, [out.buffer]);
+    }
+    self.postMessage({ id: m.id, done: true });
+  } catch (err) {
+    self.postMessage({ id: m.id, error: String((err && err.message) || err) });
+  }
+};`,
+  ].join("\n");
 }
