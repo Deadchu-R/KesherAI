@@ -8,6 +8,7 @@ import { readResult, type UnityCli } from "./unity-cli.js";
 import { targetFps, unityFrameRateScript, type Phone } from "./phones.js";
 import { clampInt, hierarchyCs, unityEditTools, type UnityEditDeps } from "./unity-edit-tools.js";
 import { unityBuildTools } from "./engine-build-tools.js";
+import { unityVfxReadTools } from "./unity-vfx-read.js";
 import { unityProBuilderTools } from "./unity-probuilder-tool.js";
 import { MAX_COMPILE_FIXES, UNITY_EDIT_TOOLS, compileErrors, type UnityTurnHandle } from "./unity-turns.js";
 import { UNITY_FAST_NOTE, unityFastTools } from "./unity-fast-tools.js";
@@ -56,6 +57,7 @@ export const UNITY_TOOL_NAMES = [
   "unity_screenshot",
   "unity_script_eval",
   "unity_status",
+  "unity_vfx_read",
   "unity_wait_ready",
   "unity_write_script",
 ] as const;
@@ -576,6 +578,8 @@ return "Changed " + PathOf(go.transform) + report + " (not saved yet: unity_scen
     // The engine specialists' tools (engine-build-tools.ts): block-out, effects, texture settings.
     ...unityBuildTools({ project, need, evalCs: async (code) => cut(await evalCs(code)) }),
     ...unityProBuilderTools({ project, need, evalCs: async (code) => cut(await evalCs(code)) }),
+    // A VFX Graph asset read from its file, Unity closed or open (unity-vfx-read.ts).
+    ...unityVfxReadTools(project, need),
     {
       risk: "read",
       spec: {

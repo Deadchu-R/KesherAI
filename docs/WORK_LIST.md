@@ -110,7 +110,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 
 ## Order of work by whole categories (Roee 28.11 11:42)
 **Roee 30.11 16:04 — moved to the top, before 1:**
-0a. **Autonomy** (most important): research queue fills itself (loop 5/5), updates install themselves by component (4/5),
+0a. **Autonomy** (most important): research queue fills itself (loop 5/5), updates install themselves by component (4/5; checked 08.12: engine plugins for Unity/Unreal/Godot at free moments and signed core/ui parts with rollback are all in code, nothing buildable is left; 🟨 the real run on the PC: first CI run's four release assets, one real swap and one rollback),
     self-release from dry-run to real (✅ 06.12 the loop now tells the phone + Claude's lead channel once when 3 PRs merged
     cleanly in dry run — green CI, no fix run, no "Needs Roee" reason: `readyForRealRelease` in core/autonomy.ts; the switch
     itself stays Roee's, Settings › Task inbox › Autonomy), GitHub sign-in on the PC so PRs/auto-merge run (✅ 30.11 signed in
@@ -902,7 +902,7 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
     ✅ Unity ProBuilder (research gemini-2026-12-01-kesherai-engines-automating-un): `unity_probuilder` chat tool (unity-probuilder-tool.ts; create cube/stair/cylinder/prism, extrude faces by direction, describe; one Undo step; probe says "install ProBuilder" when missing; in the level agent's allowlist; the approval card is the scene-diff card, board SceneDiffProBuilder in scene-diff.json, not rendered); ⬜ check the generated C# in a real Unity with ProBuilder (PC);
     ⬜ Unity VFX Graph authoring (the research says: internal assembly `InternalsVisibleTo`, op-script, bridge assembly with soft references): needs a C# editor module compiled in real Unity, so it waits for the PC;
     ⬜ Unreal 4.27: not covered by the new research (it is UE5 only); stays with the local model (t203);
-    ⬜ Unity VFX Graph assets: no tool yet (marked "not supported yet"; ProBuilder is done above);
+    🟨 Unity VFX Graph assets: ✅ (08.12) read-only `unity_vfx_read` (unity-vfx-read.ts; lists `.vfx` files or reads one with Unity closed: systems, contexts in order, particle capacity, spawners, exposed properties; only Assets/Packages, plain file, 8 MB; no screen, the chat shows its text on desktop, phone and remote); ⬜ check against a real `.vfx` on the PC (type names read from `m_Name`); ⬜ authoring waits for the C# module above;
     ⬜ verify the screenshot check and the compile read-back on real editors (Unity console may hold older errors).
 - ✅ Unity package 0.2.12 installs on 2021.3, 2022.3 and Unity 6 (Pipeline and Visual Scripting parts by versionDefines; docs/UNITY.md)
 - ✅ Unreal plugin 0.1.27: "Install in all projects" with each project's engine version and result; current ones skipped; 5.8+ MCP offer per project
