@@ -131,7 +131,7 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     }));
     // The engine specialists' Unreal tools (engine-build-tools.ts): block-out and Niagara effects through the Bridge.
     tools.push(...unrealBuildTools(deps.unreal ? { bridge: deps.unreal } : {}));
-    notes.push("unreal_inspect_level lists a level's actors (labels, classes, transforms, mesh slots and materials), also with Unreal closed; unreal_apply_material puts a material in an actor's mesh slot (the user sees the old → new material before it runs); unreal_phone_budget checks a level against the chosen target phones.");
+    notes.push("unreal_inspect_level lists a level's actors (labels, classes, transforms, mesh slots and materials), also with Unreal closed; unreal_apply_material puts a material in an actor's mesh slot (the user sees the old → new material before it runs); unreal_phone_budget checks a level against the chosen target phones; unreal_niagara_check checks a planned Niagara system's user parameters and scalability against the weakest phone.");
   }
   // Level design on Unity scenes and Unreal levels, engine open or closed (level-design-tools.ts).
   if (deps.unity?.activeProject || p.unreal.project || deps.unreal?.connected) {
