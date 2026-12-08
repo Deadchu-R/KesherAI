@@ -4,6 +4,7 @@ Decisions
 - Architecture audit: Q1-Q3 approved and done 8.12. Q4-Q8 and the Structural refactors wait for his pick (ARCHITECTURE_AUDIT.md section 4).
 - Quiet-part button in the video editor: keep or remove.
 - Rust `windows` crate (Microsoft's official Windows API bindings) for the DXGI screen capture + hardware H.264 on the PC: approve or not. Without it the native capture stays on the fake backend.
+- 3D editor boolean (union/subtract): add the manifold-3d package (Apache-2.0, about 0.5 MB WASM, loaded only when a boolean is used)? Not added yet (AGENTS.md: no dependencies without asking); the modifier stack (mirror, array, smooth) is pure JavaScript meanwhile.
 - Self-release switch (Settings > Task inbox > Autonomy).
 - Hub deploy (needed for the Gemini batch link mode): needs his go.
 

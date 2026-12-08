@@ -16,6 +16,7 @@ import { openMenu, pickDevice, pickMedia, setHebrew, takeMedia, uploadMedia } fr
 import { kindOfName, saveAs, setHebrew as setOpenHebrew, wireOpen } from "./open-file.js";
 import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.js";
 import * as matGraph from "./material-graph.js";
+import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
 
 const $ = (id) => document.getElementById(id);
 const kesher = window.kesher;
@@ -41,7 +42,7 @@ const HE = {
   pickFaces: "🎯 בחירה בלחיצה", angle: "זווית", separate: "הפרד", pickHint: "לחץ על המודל: הבחירה מתפשטת עד פינה חדה. Shift מוסיף.", picked: (n) => `נבחרו ${n} משולשים`, separated: "הבחירה הפכה לחלק משלה",
   texPromptPh: "✨ טקסטורה ממילים: עץ אלון ישן, קטיפה אדומה…", texAi: "✨", texMaking: "מודל התמונות מצייר טקסטורה… (במחשב)", texDone: "הטקסטורה החדשה על החלק", needWords: "כתוב איזו טקסטורה",
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
-  modsH: "מודיפיירים", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", remove: "הסר",
+  modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
 };
@@ -1245,41 +1246,39 @@ document.querySelectorAll("[data-shade]").forEach((b) => (b.onclick = () => shad
 const MOD_NAMES = { mirror: ["mMirror", "Mirror"], array: ["mArray", "Array"], smooth: ["mSmooth", "Smooth shading"] };
 function applyMods(obj) {
   obj.getObjectByName("⚙ modifiers")?.removeFromParent();
-  const mods = (obj.userData.mods ?? []).filter((m) => m.on);
+  const stack = obj.userData.mods ?? [];
+  const plan = planStack(stack, sizeOf(obj));
   // Shading first: it changes the object's own normals (and is undone by turning it off).
-  obj.traverse((o) => { if (o.isMesh && o.name !== "⚙ modifiers") [].concat(o.material).forEach((m) => { m.flatShading = !mods.some((x) => x.kind === "smooth") && !!o.userData.wasFlat; m.needsUpdate = true; }); });
-  const gen = mods.filter((m) => m.kind !== "smooth");
-  if (!gen.length) return;
+  obj.traverse((o) => { if (o.isMesh && o.name !== "⚙ modifiers") [].concat(o.material).forEach((m) => { m.flatShading = !plan.smooth && !!o.userData.wasFlat; m.needsUpdate = true; }); });
+  if (!plan.copies.length) return;
   const out = new THREE.Group();
   out.name = "⚙ modifiers";
   out.userData.generated = true;
-  // Each modifier works on what the ones before it made (the object itself first).
-  let copies = [obj];
-  const base = () => { const c = obj.clone(); c.getObjectByName("⚙ modifiers")?.removeFromParent(); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.set(1, 1, 1); return c; };
-  const box = new THREE.Box3();
-  obj.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox); } });
-  const size = box.getSize(new THREE.Vector3());
-  for (const m of gen) {
-    const made = [];
-    for (const src of copies) {
-      if (m.kind === "mirror") {
-        const c = src === obj ? base() : src.clone();
-        c.scale[m.axis] *= -1;
-        // About the object's own centre plane (Blender's Mirror about the origin).
-        c.position[m.axis] = src === obj ? 0 : -src.position[m.axis];
-        made.push(c);
-      } else if (m.kind === "array") {
-        for (let i = 1; i < m.count; i++) {
-          const c = src === obj ? base() : src.clone();
-          c.position[m.axis] = (src === obj ? 0 : src.position[m.axis]) + i * (size[m.axis] + m.gap);
-          made.push(c);
-        }
-      }
-    }
-    made.forEach((c) => { c.userData.generated = true; out.add(c); });
-    copies = [...copies, ...made];
+  // The copies come from modifier-stack.js (pure, tested); each is the object, placed and flipped as the plan says.
+  for (const p of plan.copies) {
+    const c = obj.clone();
+    c.getObjectByName("⚙ modifiers")?.removeFromParent();
+    c.rotation.set(0, 0, 0);
+    c.position.set(...p.pos);
+    c.scale.set(...p.scale);
+    c.userData.generated = true;
+    out.add(c);
   }
   obj.add(out);
+}
+/** The object's own size (its meshes' bounds, before any scale), as {x, y, z}. */
+function sizeOf(obj) {
+  const box = new THREE.Box3();
+  obj.traverse((o) => { if (o.isMesh && !o.userData.generated && o.name !== "⚙ modifiers") { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox); } });
+  return box.isEmpty() ? { x: 0, y: 0, z: 0 } : box.getSize(new THREE.Vector3());
+}
+/** Change the chosen part's stack through a pure function from modifier-stack.js, then redraw everything that shows it. */
+function setStack(next) {
+  remember();
+  chosen.userData.mods = next;
+  applyMods(chosen);
+  renderMods();
+  stats();
 }
 function renderMods() {
   const box = $("mods");
@@ -1292,18 +1291,18 @@ function renderMods() {
     head.className = "head";
     const name = document.createElement("b");
     name.textContent = T(...MOD_NAMES[m.kind]);
-    const mk = (txt, title, fn) => { const b = document.createElement("button"); b.textContent = txt; b.title = title; b.onclick = () => { remember(); fn(); applyMods(chosen); renderMods(); stats(); }; return b; };
-    head.append(name, mk(m.on ? "👁" : "◌", T("on", "On"), () => (m.on = !m.on)), mk("↑", T("up", "Up"), () => { if (i) [mods[i - 1], mods[i]] = [mods[i], mods[i - 1]]; }), mk("✕", T("remove", "Remove"), () => mods.splice(i, 1)));
+    const mk = (txt, title, fn, off) => { const b = document.createElement("button"); b.textContent = txt; b.title = title; b.setAttribute("aria-label", title); b.disabled = !!off; b.onclick = () => setStack(fn()); return b; };
+    head.append(name, mk(m.on ? "👁" : "◌", T("on", "On"), () => toggleModifier(mods, i)), mk("↑", T("up", "Up"), () => moveModifier(mods, i, i - 1), i === 0), mk("↓", T("down", "Down"), () => moveModifier(mods, i, i + 1), i === mods.length - 1), mk("✕", T("remove", "Remove"), () => removeModifier(mods, i)));
     li.append(head);
-    const field = (key, labelText, el) => { const l = document.createElement("label"); l.append(labelText, el); el.onchange = () => { remember(); m[key] = el.type === "number" ? Number(el.value) : el.value; applyMods(chosen); stats(); }; li.append(l); };
+    const field = (key, labelText, el) => { const l = document.createElement("label"); l.append(labelText, el); el.onchange = () => setStack(updateModifier(mods, i, { [key]: el.type === "number" ? Number(el.value) : el.value })); li.append(l); };
     if (m.kind !== "smooth") {
       const ax = document.createElement("select");
-      ["x", "y", "z"].forEach((a) => { const o = document.createElement("option"); o.value = a; o.textContent = a.toUpperCase(); ax.append(o); });
+      AXES.forEach((a) => { const o = document.createElement("option"); o.value = a; o.textContent = a.toUpperCase(); ax.append(o); });
       ax.value = m.axis;
       field("axis", T("axis", "Axis"), ax);
     }
     if (m.kind === "array") {
-      const n = document.createElement("input"); n.type = "number"; n.min = "2"; n.max = "50"; n.value = String(m.count);
+      const n = document.createElement("input"); n.type = "number"; n.min = String(LIMITS.count[0]); n.max = String(LIMITS.count[1]); n.value = String(m.count);
       field("count", T("count", "Count"), n);
       const g = document.createElement("input"); g.type = "number"; g.step = "0.01"; g.value = String(m.gap);
       field("gap", T("gap", "Gap"), g);
@@ -1315,12 +1314,22 @@ $("addMod").onchange = () => {
   const kind = $("addMod").value;
   $("addMod").value = "";
   if (!chosen || !kind) return;
-  remember();
   chosen.traverse((o) => { if (o.isMesh && o.userData.wasFlat === undefined) o.userData.wasFlat = !![].concat(o.material)[0]?.flatShading; });
-  (chosen.userData.mods ??= []).push(kind === "array" ? { kind, on: true, axis: "x", count: 3, gap: 0.05 } : kind === "mirror" ? { kind, on: true, axis: "x" } : { kind, on: true });
-  applyMods(chosen);
-  renderMods();
-  stats();
+  setStack(addModifier(chosen.userData.mods ?? [], kind));
+};
+
+/** The chat model changes the stack from words (the chosen part only); the reply is cleaned like any saved stack. */
+$("modAi").onclick = async () => {
+  const words = $("modPrompt").value.trim();
+  if (!chosen || !words) return;
+  busy(T("modBusy", "The model is changing the modifiers…"));
+  try {
+    const next = parseModifierReply(await kesher.call("chat", { messages: modifierChatMessages(chosen.userData.mods ?? [], words), temperature: 0 }));
+    if (!next) return msg(T("modNone", "The model gave no modifiers. Try other words."), true);
+    chosen.traverse((o) => { if (o.isMesh && o.userData.wasFlat === undefined) o.userData.wasFlat = !![].concat(o.material)[0]?.flatShading; });
+    setStack(next);
+    $("modPrompt").value = "";
+  } catch (e) { msg(e.message || String(e), true); } finally { busy(""); }
 };
 
 // ---------- textures: glTF's PBR slots (colour, roughness, normal), each edited in the image editor (a hand-off with the way back) ----------
@@ -1894,7 +1903,7 @@ function apply(state) {
     if (m && x.mt !== undefined) m.metalness = x.mt;
     // Textures too: each change (and each paint stroke) works on a new copy, so the one kept here is as it was.
     if (m && x.maps) { [m.map, m.roughnessMap, m.normalMap] = x.maps; m.needsUpdate = true; }
-    if (x.mods || x.o.userData.mods) { x.o.userData.mods = x.mods; applyMods(x.o); }
+    if (x.mods || x.o.userData.mods) { x.o.userData.mods = restoreStack(x.mods); applyMods(x.o); }
   }
   rebuild();
   choose(chosen && keep.has(chosen) ? chosen : null);

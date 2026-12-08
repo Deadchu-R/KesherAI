@@ -639,6 +639,34 @@
      "click": "iframe.plugin-frame >> internal:control=enter-frame >> #keyAdd"
     }
    ]
-  }
+  },
+ {
+  "id": "ModelModifierStack",
+  "title": "עורך התלת ממד: ערימת מודיפיירים – מראה, מערך והצללה לפי סדר, כל אחד עם עין, ↑ ↓ ו-✕, ושורת ✨ לשינוי במילים",
+  "titleEn": "3D editor: the modifier stack – mirror, array and smooth in order, each with eye, up, down and remove, plus a ✨ line to change it in words",
+  "route": "#/p/model-editor/editor",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"inspector\"]",
+    "optional": true
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #mods"
+   }
+  ]
+ }
  ]
 }
