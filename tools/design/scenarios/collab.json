@@ -120,8 +120,8 @@
   },
   {
    "id": "CollabSceneLocked",
-   "title": "משתפת פעולה: סצנה נעולה על ידי מישהו אחר (Level2 עם דנה; לא ניתן לערוך עד שתשחרר או תפוג)",
-   "titleEn": "A collaborator: a scene locked by someone else (Level2 held by Dana; read only until released or expired)",
+   "title": "שבב נעילה ברשימת הסצנות: Level1 \"נעול על ידך\" עם שחרור, Level2 \"🔒 דנה\" לקריאה בלבד; לבעלים גם \"קח שליטה\". נעילה רכה, פגה אחרי 30 שניות",
+   "titleEn": "Scenes list lock chip: Level1 \"Locked by you\" with Release, Level2 \"🔒 Dana\" read only; the owner also gets Take over. Soft lock, 30 s expiry",
    "route": "#/join/dsgnCollabToken0123456789abcdefghijklmnopq",
    "viewports": [
     "phone",
@@ -171,13 +171,13 @@
        {
         "engine": "unity",
         "project": ".",
-        "scene": "Assets/Scenes/Level1.unity 🔒 רועי",
+        "scene": "Assets/Scenes/Level1.unity",
         "open": true
        },
        {
         "engine": "unity",
         "project": ".",
-        "scene": "Assets/Scenes/Level2.unity 🔒 דנה",
+        "scene": "Assets/Scenes/Level2.unity",
         "open": true
        },
        {
@@ -194,6 +194,29 @@
        "uses": [],
        "filesKey": "design-files-key"
       }
+     }
+    },
+    {
+     "url": "**/api/guest/locks",
+     "json": {
+      "locks": [
+       {
+        "key": "Assets/Scenes/Level1.unity",
+        "owner": "דנה",
+        "color": 3,
+        "takenAt": 0,
+        "expiresAt": 4102444800000
+       },
+       {
+        "key": "Assets/Scenes/Level2.unity",
+        "owner": "רועי",
+        "color": 5,
+        "takenAt": 0,
+        "expiresAt": 4102444800000
+       }
+      ],
+      "you": "דנה",
+      "canEdit": true
      }
     }
    ],
@@ -215,7 +238,7 @@
      "click": ".guest-tabs button >> nth=1"
     },
     {
-     "wait": ".guest-scene"
+     "wait": ".scene-lock"
     },
     {
      "waitMs": 400

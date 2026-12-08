@@ -2,12 +2,30 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
+import { SceneLockChip, useSceneLocks } from "./SceneLockChip";
+import { sceneLockKey } from "./scene-lock";
 import { cmpVersion, installOf, orderProjects, pluginAtLeast, type InstallPoll, type StandInProject } from "./standin-levels";
 
 /** A file size on disk, short: 1.2 GB, 340 MB, 85 KB (levels and scenes show how heavy they are). */
 const fileSize = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : b >= 1024 ** 2 ? `${Math.round(b / 1024 ** 2)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/**
+ * The lock chips of the owner's Scenes list: only when the folder is a library project's workspace (locks belong to a
+ * project), else nothing. The owner may take over and release anyone's lock.
+ */
+function OwnerSceneLocks({ project, scenes }: { project: string; scenes: string[] }) {
+  const [id, setId] = useState("");
+  useEffect(() => {
+    let alive = true;
+    void api<Array<{ id: string; workspace?: string }>>("/api/projects").then((r) => alive && setId(r.find((p) => p.workspace === project)?.id ?? ""), () => undefined);
+    return () => { alive = false; };
+  }, [project]);
+  const lk = useSceneLocks(id ? `/api/projects/${encodeURIComponent(id)}/locks` : "");
+  if (!id) return null;
+  return <div className="stack">{scenes.map((sc) => <div key={sc} className="small muted" dir="ltr">{sc.split("/").pop()}<SceneLockChip lockKey={sceneLockKey(".", sc)} locks={lk.locks} you="Owner" canEdit isOwner send={lk.send} /></div>)}</div>;
+}
 
 /** Each engine's words and addresses for the stand-in. */
 const ENGINES = {
@@ -88,6 +106,7 @@ export function StandInScenes({ engine, connectedProject }: { engine: keyof type
       {scenes && (scenes.length ? (
         <div className="standin-scenes">
           {scenes.map((sc) => <a key={sc} className="button" dir="ltr" href={e.open(project, sc)}>{e.label(sc)}{sceneSizes[sc] ? <span className="muted small"> · {fileSize(sceneSizes[sc]!)}</span> : null}</a>)}
+          <OwnerSceneLocks project={project} scenes={scenes} />
         </div>
       ) : <p className="muted small">{L("אין סצנות בפרויקט.", "No scenes in this project.")}{note && <span dir="auto"> {note}</span>}</p>)}
     </section>
