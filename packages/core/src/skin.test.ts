@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
-import { addSkinToGlb, boneBranch, bonePoses, cleanBones, removeBoneKeepChildren, setBoneParent, worldPoses, poseSkin, distToSegment, inverseBindMatrices, readGlb, writeGlb, envelopeWeight, poseVertex, skinSummary, skinWeights } from "../../../plugins/model-editor/ui/skin.js";
+import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, removeBoneKeepChildren, setBoneParent, worldPoses, poseSkin, distToSegment, inverseBindMatrices, readGlb, writeGlb, envelopeWeight, poseVertex, skinSummary, skinWeights } from "../../../plugins/model-editor/ui/skin.js";
 // @ts-expect-error: same
 import { eulerToQuat } from "../../../plugins/model-editor/ui/animation.js";
 
@@ -266,4 +266,39 @@ test("the GLB nests each joint under its parent joint, relative to its head, and
   const acc = back.json.accessors[anim.samplers[move.sampler].output], v = floats(back.bin, back.json.bufferViews[acc.bufferView].byteOffset, acc.count * 3);
   assert.deepEqual(v.slice(0, 3), [0, 1, 0]); // at the start: the knee's offset from the hip, not its place in the model
   assert.deepEqual(v.slice(-3), [0.5, 1, 0]);
+});
+
+test("mirrorName swaps sides, keeps the case and marks a name with no side", async () => {
+  const { mirrorName } = await import("../../../plugins/model-editor/ui/skin.js");
+  assert.equal(mirrorName("arm.L"), "arm.R");
+  assert.equal(mirrorName("Leg_r"), "Leg_l");
+  assert.equal(mirrorName("Left hand"), "Right hand");
+  assert.equal(mirrorName("יד שמאל"), "יד ימין");
+  assert.equal(mirrorName("spine"), "spine.mirror");
+  assert.equal(mirrorName("lower"), "lower.mirror"); // "lower" holds an l and an r but not as a side word
+});
+
+test("mirrorBones copies the bones across the plane, links the copies, and skips the middle and twins", () => {
+  const rig = cleanBones([
+    { id: "spine", head: [0, 0, 0], tail: [0, 1, 0] },
+    { id: "shoulder.L", parent: "spine", head: [0, 1, 0], tail: [1, 1, 0], radius: 0.2, falloff: 2 },
+    { id: "arm.L", parent: "shoulder.L", head: [1, 1, 0], tail: [2, 1, 0] },
+  ]);
+  const r = mirrorBones(rig, 0, 0);
+  assert.equal(r.added, 2); // the spine is on the plane
+  const byId = Object.fromEntries(r.bones.map((b: { id: string }) => [b.id, b]));
+  assert.deepEqual(byId["shoulder.R"].tail, [-1, 1, 0]);
+  assert.equal(byId["shoulder.R"].parent, "spine"); // its parent is on the plane, so no twin: the same parent
+  assert.equal(byId["arm.R"].parent, "shoulder.R"); // its parent's own copy
+  assert.equal(byId["shoulder.R"].radius, 0.2);
+  assert.equal(byId["shoulder.R"].falloff, 2);
+  // Done again, nothing more is added (the twins exist); the original bones are unchanged.
+  assert.equal(mirrorBones(r.bones, 0, 0).added, 0);
+  assert.deepEqual(byId["arm.L"].head, [1, 1, 0]);
+  // Another plane and centre: z = 5.
+  const z = mirrorBones(cleanBones([{ id: "a", head: [0, 0, 6], tail: [0, 1, 7] }]), 2, 5);
+  assert.deepEqual(z.bones[1].head, [0, 0, 4]);
+  assert.equal(z.bones[1].id, "a.mirror");
+  assert.equal(mirrorBones(z.bones, 2, 5).added, 0);
+  assert.equal(mirrorBones("nope" as never).added, 0);
 });

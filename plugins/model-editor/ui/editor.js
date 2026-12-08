@@ -18,7 +18,7 @@ import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.j
 import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
-import { addSkinToGlb, boneBranch, bonePoses, cleanBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
+import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
@@ -26,7 +26,7 @@ import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseMod
 const $ = (id) => document.getElementById(id);
 const kesher = window.kesher;
 const HE = {
-  boneChild: "+ עצם בת", boneParentL: "עצם אב", boneGrabL: "הגרירה מזיזה", boneNoParent: "ללא אב", boneGrabWhole: "כל העצם", boneGrabHead: "ראש העצם", boneGrabTail: "קצה העצם", boneLoop: "אי אפשר: העצם היא אב של עצמה", boneNeedBone: "בחר עצם קודם",
+  boneChild: "+ עצם בת", boneMirror: "⇋ שיקוף עצמות", boneMirrored: (n) => `נוספו ${n} עצמות מושקפות`, boneMirrorNone: "אין מה לשקף: העצמות על הציר או כבר משוקפות", boneParentL: "עצם אב", boneGrabL: "הגרירה מזיזה", boneNoParent: "ללא אב", boneGrabWhole: "כל העצם", boneGrabHead: "ראש העצם", boneGrabTail: "קצה העצם", boneLoop: "אי אפשר: העצם היא אב של עצמה", boneNeedBone: "בחר עצם קודם",
   editIn: "✎ ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", editTex: "ערוך טקסטורה בעורך התמונות", editTexHint: "החלק שנבחר, וחוזר לחומר שלו",
   matB: "◇ גרף חומר", graphS: "גרף", addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס למרכז התצוגה, נבחר", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", aCube: "קובייה", aSphere: "כדור", aCylinder: "גליל", aCone: "חרוט", aPlane: "מישור", aTorus: "טבעת", aLight: "אור", aCamera: "מצלמה", aRef: "תמונת רפרנס", aRefHint: "מאחורי המודל, לא נשמרת", aWords: "מודל ממילים, צורה בלבד", aWordsHint: "Hunyuan3D 2, מהיר יותר", aWordsColour: "מודל ממילים, עם צבעים", aWordsColourHint: "TRELLIS.2, במחשב שלך", aFromPic: "מודל מתמונה, עם צבעים", aFromPicHint: "חפץ אחד בתמונה", wordsPainting: "בונה וצובע את המודל… (כמה דקות, במחשב שלך)", added: (n) => `נוסף: ${n}`, notModel: "אפשר להוסיף כאן מודל (GLB, GLTF, FBX, OBJ) או תמונה", wordsDrawing: "מצייר את החפץ… (דקה-שתיים)", wordsModelling: "הופך את התמונה למודל… (כמה דקות, במחשב שלך)", wordsDownload: "מודל התלת-ממד עוד לא במחשב הזה. להוריד אותו עכשיו?", wordsPicKept: "התמונה בקבצי הצ׳אט; אפשר ליצור ממנה מודל אחר כך", wordsDownloading: "מודל התלת-ממד יורד (בעיגול ההורדות); נסה שוב כשיסתיים. התמונה בקבצי הצ׳אט.", needChat: "פתח את עורך התלת-ממד מצ׳אט כדי ליצור כאן מודל", wordsAsk: "מה לבנות? (למשל: כיסא עץ עתיק)", wordsSent: "ביקשתי מהצ׳אט. כשהמודל מוכן (כמה דקות), הוסף אותו מ״מהקבצים של הצ׳אט״.", scene: "סצנה",
   export: "ייצוא GLB", toChat: "שלח לצ'אט", empty: "פתח מודל מצ'אט: \"עריכה בעורך התלת ממד\" בתצוגה שלו.", partsH: "חלקים", noPart: "בחר חלק",
@@ -2262,6 +2262,7 @@ function setBones(list, at = boneAt) {
 /** The list of bones as buttons (tap one to edit it), the chosen bone's name and radius boxes, and the count. */
 function boneUpdate() {
   $("boneClear").hidden = !bones.length;
+  $("boneMirror").hidden = !bones.length;
   $("boneList").hidden = !bones.length;
   $("boneList").replaceChildren(...bones.map((b, i) => {
     const el = document.createElement("button");
@@ -2427,6 +2428,13 @@ $("boneChild").onclick = () => {
   const next = cleanBones([...bones, { id: `bone ${n}`, parent: p.id, head: p.tail, tail: p.tail.map((v, k) => v + (p.tail[k] - p.head[k])), radius: p.radius, falloff: p.falloff }]);
   if (next.length === bones.length) return msg(T("boneMax", "That is the most bones in one rig"), true);
   changeBones(next, next.length - 1);
+};
+/** Mirrors the bones across the model's middle plane (x = 0; Blender's Symmetrize): left/right names are swapped, one undo step. */
+$("boneMirror").onclick = () => {
+  const r = mirrorBones(bones, 0, 0);
+  if (!r.added) return msg(he ? HE.boneMirrorNone : "Nothing to mirror: the bones are on the middle or already mirrored");
+  changeBones(r.bones, bones.length);
+  msg(he ? HE.boneMirrored(r.added) : `Added ${r.added} mirrored bones`);
 };
 /** Every plain mesh that carries a skin (the ones this editor skinned), with its geometry. */
 function skinnedMeshes() { const out = []; model?.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && o.geometry.getAttribute("skinIndex") && o.geometry.getAttribute("skinWeight")) out.push(o); }); return out; }

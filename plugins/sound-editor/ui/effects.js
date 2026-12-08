@@ -1,11 +1,11 @@
 // Track effects for the sound editor, as pure functions on sample arrays (no audio device, no clock): an equaliser
 // (RBJ "Audio EQ Cookbook" biquads: cuts, shelves and a presence bell), a compressor (a feed-forward peak compressor
 // with attack and release, one level for all channels so stereo keeps its place) and a reverb (Schroeder: four
-// parallel combs into two all-passes). They are the DAW basics of Audition, Audacity and GarageBand, with no library.
+// parallel combs into two all-passes), a noise gate and a de-esser. They are the DAW basics of Audition, Audacity and GarageBand, with no library.
 // Every function changes only samples [a, b) of the channels it is given and keeps them inside -1 … 1.
 
 /** The effects the editor offers, by name. */
-export const EFFECTS = ["lowCut", "highCut", "bass", "treble", "voice", "compress", "reverb"];
+export const EFFECTS = ["lowCut", "highCut", "bass", "treble", "voice", "compress", "reverb", "gate", "deess"];
 
 const clip = (v) => (v > 1 ? 1 : v < -1 ? -1 : v);
 
@@ -139,6 +139,63 @@ export function reverb(chans, a, b, rate, wet = 0.25) {
 }
 
 /**
+ * A noise gate: while the level (the loudest channel, smoothed) is under `threshold` dB the sound is pulled down by
+ * `floor` dB, so hiss and room noise between words go quiet; above it the sound passes. A short `hold` keeps the gate
+ * open through the tail of a word, and the attack and release ramps keep it from clicking. Stereo stays together.
+ *
+ * @param chans - Float32Array per channel.
+ * @param a - First sample.
+ * @param b - End sample (not included).
+ * @param rate - Samples per second.
+ * @param o - Optional `{ threshold: -45, floor: -30, attack: 0.005, hold: 0.06, release: 0.05 }` (dB, dB, seconds).
+ */
+export function gate(chans, a, b, rate, o = {}) {
+  const th = Math.pow(10, (o.threshold ?? -45) / 20), low = Math.pow(10, -Math.abs(o.floor ?? 30) / 20);
+  const atk = 1 - Math.exp(-1 / (Math.max(0.0005, o.attack ?? 0.005) * rate));
+  const rel = 1 - Math.exp(-1 / (Math.max(0.005, o.release ?? 0.05) * rate));
+  const hold = Math.round(Math.max(0, o.hold ?? 0.06) * rate);
+  // A peak follower that falls over ~20 ms, so one zero crossing does not close the gate.
+  const fall = Math.exp(-1 / (0.02 * rate));
+  let env = 0, left = 0, g = low;
+  for (let i = a; i < b; i++) {
+    let lvl = 0;
+    for (const c of chans) lvl = Math.max(lvl, Math.abs(c[i]));
+    env = lvl > env ? lvl : env * fall;
+    if (env >= th) left = hold;
+    const open = env >= th || left-- > 0;
+    g += ((open ? 1 : low) - g) * (open ? atk : rel);
+    for (const c of chans) c[i] = clip(c[i] * g);
+  }
+}
+
+/**
+ * A de-esser: the highs (above `freq`) are watched, and when they rise over `threshold` dB only that band is pulled
+ * down, by up to `max` dB, so sharp "s" and "sh" sounds soften while the rest of the voice is left alone.
+ *
+ * @param chans - Float32Array per channel.
+ * @param a - First sample.
+ * @param b - End sample (not included).
+ * @param rate - Samples per second.
+ * @param o - Optional `{ freq: 5500, threshold: -30, max: 9, attack: 0.002, release: 0.04 }` (Hz, dB, dB, seconds).
+ */
+export function deess(chans, a, b, rate, o = {}) {
+  const th = Math.pow(10, (o.threshold ?? -30) / 20), maxCut = Math.pow(10, -Math.abs(o.max ?? 9) / 20);
+  // The band is what a low-pass leaves out (x - lowpass(x)), so band + the rest always add back to the original sound.
+  const k = biquad("lowpass", o.freq ?? 5500, 0.707, 0, rate);
+  const atk = Math.exp(-1 / (Math.max(0.0005, o.attack ?? 0.002) * rate)), rel = Math.exp(-1 / (Math.max(0.005, o.release ?? 0.04) * rate));
+  const bands = chans.map((c) => { const lp = Float32Array.from(c.subarray(a, b)); runBiquad(lp, 0, lp.length, k); return lp.map((v, i) => c[a + i] - v); });
+  let env = 0;
+  for (let i = 0; i < b - a; i++) {
+    let lvl = 0;
+    for (const h of bands) lvl = Math.max(lvl, Math.abs(h[i]));
+    env = lvl > env ? atk * env + (1 - atk) * lvl : rel * env + (1 - rel) * lvl;
+    // Over the threshold the band is lowered towards the threshold, but never by more than `max`.
+    const g = env > th ? Math.max(maxCut, th / env) : 1;
+    chans.forEach((c, n) => { c[a + i] = clip(c[a + i] - bands[n][i] * (1 - g)); });
+  }
+}
+
+/**
  * Applies a named effect to samples [a, b) of every channel, in place.
  *
  * @param name - One of {@link EFFECTS}.
@@ -153,6 +210,8 @@ export function applyEffect(name, chans, a, b, rate) {
   if (!(b > a) || !EFFECTS.includes(name)) return false;
   if (name === "compress") compress(chans, a, b, rate);
   else if (name === "reverb") reverb(chans, a, b, rate);
+  else if (name === "gate") gate(chans, a, b, rate);
+  else if (name === "deess") deess(chans, a, b, rate);
   else for (const [t, f, q, g] of EQ[name]) { const k = biquad(t, f, q, g, rate); for (const c of chans) runBiquad(c, a, b, k); }
   return true;
 }

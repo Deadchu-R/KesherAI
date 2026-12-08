@@ -48,7 +48,7 @@ test("only the chosen stretch changes; unknown names and empty stretches do noth
   assert.deepEqual(c[0].subarray(4000), x.subarray(4000));
   assert.equal(applyEffect("nope", c, 0, 100, RATE), false);
   assert.equal(applyEffect("reverb", c, 50, 50, RATE), false);
-  assert.equal(EFFECTS.length, 7);
+  assert.equal(EFFECTS.length, 9);
 });
 
 test("a track's effect chain works on a copy, in order, skipping unknown and repeated names", () => {
@@ -61,4 +61,35 @@ test("a track's effect chain works on a copy, in order, skipping unknown and rep
   assert.ok(rms(x[0]) > 0.3, "the source is untouched");
   assert.equal(renderChain(x, "bass" as unknown as string[], RATE), x, "a non-list chain is ignored");
   assert.deepEqual(renderChain(x, ["voice", "reverb"], RATE)[0].length, x[0].length);
+});
+
+const level = (x: Float32Array, a: number, b: number) => { a = Math.round(a); b = Math.round(b); let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / (b - a)); };
+
+test("the noise gate silences hiss between words and passes the words", () => {
+  // 0.4 s of a quiet hiss, 0.4 s of a loud tone (a word), 0.6 s of hiss again.
+  const x = Float32Array.from({ length: Math.round(RATE * 1.4) }, (_, i) => (i >= RATE * 0.4 && i < RATE * 0.8 ? 0.5 : 0.004) * Math.sin((2 * Math.PI * 300 * i) / RATE));
+  const y = run("gate", x);
+  assert.ok(level(y, RATE * 1.1, RATE * 1.4) < level(x, RATE * 1.1, RATE * 1.4) * 0.1, "hiss after the word is down");
+  assert.ok(level(y, RATE * 0.45, RATE * 0.75) > level(x, RATE * 0.45, RATE * 0.75) * 0.97, "the word passes");
+  assert.equal(y.length, x.length);
+  assert.ok(y.every((v) => Number.isFinite(v) && Math.abs(v) <= 1));
+});
+
+test("the de-esser lowers a sharp S band and leaves a low voice alone", () => {
+  const s = sine(8000, RATE, 0.4), v = sine(300, RATE, 0.4);
+  assert.ok(rms(run("deess", s)) < rms(s) * 0.6, "8 kHz hiss is softened");
+  assert.ok(rms(run("deess", s)) > rms(s) * 0.1, "but not silenced");
+  assert.ok(rms(run("deess", v)) > rms(v) * 0.97, "a 300 Hz voice is not touched");
+  // Only the chosen stretch changes.
+  const c = [s.slice()];
+  applyEffect("deess", c, RATE / 2, RATE, RATE);
+  assert.deepEqual(Array.from(c[0].subarray(0, 1000)), Array.from(s.subarray(0, 1000)));
+});
+
+test("the new effects work in a track's chain too", () => {
+  assert.ok(EFFECTS.includes("gate") && EFFECTS.includes("deess"));
+  const src = [sine(8000, RATE, 0.4)];
+  const out = renderChain(src, ["deess", "gate"], RATE);
+  assert.notEqual(out, src);
+  assert.equal(out[0].length, src[0].length);
 });

@@ -84,6 +84,48 @@ export function removeBoneKeepChildren(bones, i) {
   });
 }
 
+/**
+ * The other side's name for a bone: ".L" / ".R", "_L" / "_R", " Left" / " Right" (and the Hebrew שמאל / ימין) are swapped,
+ * keeping the case; a name with no side gets ".mirror" added.
+ * @param {string} id
+ * @returns {string}
+ */
+export function mirrorName(id) {
+  const swap = (side) => ({ l: "r", r: "l", left: "right", right: "left", "שמאל": "ימין", "ימין": "שמאל" })[side.toLowerCase()];
+  const re = /(^|[._\- ])(l|r|left|right|שמאל|ימין)(?=$|[._\- ])/i;
+  const m = re.exec(id);
+  if (!m) return `${id}.mirror`.slice(0, 60);
+  const to = swap(m[2]), asked = m[2];
+  const out = asked === asked.toUpperCase() && asked !== asked.toLowerCase() ? to.toUpperCase() : asked[0] === asked[0].toUpperCase() && asked !== asked.toLowerCase() ? to[0].toUpperCase() + to.slice(1) : to;
+  return (id.slice(0, m.index) + m[1] + out + id.slice(m.index + m[0].length)).slice(0, 60);
+}
+
+/**
+ * Blender's Symmetrize for bones: a mirrored copy of the bones across the plane `axis` = `center` (axis 0 = x, 1 = y, 2 = z),
+ * named by {@link mirrorName}. A bone lying on the plane (both ends within 1e-4 of it), one whose mirrored name already
+ * exists, and a bone that is itself a mirrored copy of another are left out. A copy's parent is the parent's own copy when
+ * that was made, else the same parent (a bone on the plane, such as the spine). Keys on the timeline are not copied.
+ * Never throws; the result goes through {@link cleanBones} so the limit of MAX_BONES holds.
+ * @param {ReturnType<typeof cleanBones>} bones  @param {0 | 1 | 2} [axis]  @param {number} [center]
+ * @returns {{ bones: ReturnType<typeof cleanBones>, added: number }}
+ */
+export function mirrorBones(bones, axis = 0, center = 0) {
+  const list = cleanBones(bones), k = axis === 1 ? 1 : axis === 2 ? 2 : 0, c = num(center, 0), names = new Set(list.map((b) => b.id));
+  const flip = (p) => p.map((v, i) => (i === k ? 2 * c - v : v));
+  const copies = [], made = new Map();
+  for (const b of list) {
+    if (Math.abs(b.head[k] - c) < 1e-4 && Math.abs(b.tail[k] - c) < 1e-4) continue;
+    const id = mirrorName(b.id);
+    // Already mirrored: its twin exists, or it is itself the ".mirror" copy of a bone that is there.
+    if (names.has(id) || (b.id.endsWith(".mirror") && names.has(b.id.slice(0, -7)))) continue;
+    made.set(b.id, id);
+    copies.push({ id, head: flip(b.head), tail: flip(b.tail), radius: b.radius, falloff: b.falloff, ...(b.parent ? { parent: b.parent } : {}) });
+  }
+  copies.forEach((n) => { if (n.parent && made.has(n.parent)) n.parent = made.get(n.parent); });
+  const out = cleanBones([...list, ...copies]);
+  return { bones: out, added: out.length - list.length };
+}
+
 /** The distance from point `p` to the segment a-b (a zero-length bone is a point). */
 export function distToSegment(p, a, b) {
   const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
