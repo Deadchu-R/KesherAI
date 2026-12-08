@@ -17,6 +17,7 @@ import { kindOfName, saveAs, setHebrew as setOpenHebrew, wireOpen } from "./open
 import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.js";
 import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
+import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
 
 const $ = (id) => document.getElementById(id);
@@ -33,6 +34,7 @@ const HE = {
   sceneH: "מבנה הסצנה", cMove: "מיקום", cRotate: "סיבוב°", cScale: "גודל", dup: "שכפל", del: "מחק", vFront: "חזית", vRight: "ימין", vTop: "עליון", vPersp: "פרספקטיבה",
   kMove: "הזזה / סיבוב / שינוי גודל", kAxis: "נעילה לציר (אחרי מקש הכלי)", kDup: "שכפול", kDel: "מחיקה", kViews: "חזית / ימין / עליון", kShade: "תיל / מוצק / חומר", kSnap: "הצמדה", kEsc: "ביטול בחירה",
   texH: "טקסטורה", toUnity: "שמור ל-Unity", standInUnity: "תחליף של סצנת Unity: מזיזים, ואז \"שמור ל-Unity\"; Unity מכניס את זה כשהסצנה פתוחה", unityQueued: "מחכה ל-Unity", unityHow: "Unity מכניס את זה כשהסצנה פתוחה (Ctrl+Z אחד)", toGodot: "שמור לסצנה", standIn: "תחליף של סצנת Godot: מזיזים, ואז \"שמור לסצנה\" (כש-Godot סגור)", noMoves: "עוד לא זז כלום", savingScene: "שומר לסצנה…", clash: "אלה זזו גם ב-Godot:", keepMine: "לשמור את ההזזות שלך?", sceneSaved: "נשמר לסצנה", notFound: "לא נמצאו", quadT: "ארבעה מבטים (Alt+W)", blender: "פתח ב-Blender", fromBlender: "⟲ להביא מ-Blender", toBlender: "פותח ב-Blender…", noBlender: "Blender לא מותקן במחשב (blender.org, חינם).", inBlender: "נפתח ב-Blender. שמור שם (Ctrl+S) והוא חוזר לכאן.", fromBlenderDone: "המודל חזר מ-Blender", taskPh: "מה לעשות עם החלק? (עץ אלון ישן, אדום מבריק, פצל אותו…)", taskThinking: "מבין מה לעשות…", tColour: "המראה", tTexture: "טקסטורה", tHide: "הוסתר", tDup: "עותק", tSplit: "פיצול", tDone: "בוצע", tNone: "לא ברור מה לעשות; נסה צבע, חומר או \"פצל אותו\"", stop: "עצור", paint: "🖌 ציור על המודל", paintColorL: "צבע המכחול", paintSizeL: "גודל", paintHint: "צייר על המודל; גרירה מחוץ לו מסובבת את המבט", madeUv: "לחלק הזה לא היו UV: נוצרו (הטלת קופסה)", texKindL: "סוג הטקסטורה", kMap: "צבע", kRough: "חספוס", kNormal: "נורמל (בליטות)", texDerive: "◐ ליצור מטקסטורת הצבע", noColorTex: "אין לחלק טקסטורת צבע ליצור ממנה", derived: "נוצר מטקסטורת הצבע", noTex: "אין טקסטורה", texEdit: "✎ עריכה בעורך התמונות", texNew: "＋ טקסטורה חדשה", texRemove: "✕", texSent: "פותח את הטקסטורה בעורך התמונות…", texBack: "הטקסטורה חזרה מעורך התמונות", needMesh: "בחר חלק עם צורה", noUv: "לחלק הזה אין UV, אז אין קווים מנחים",
+  boolWith: "🧊 בוליאני עם…", bUnion: "איחוד", bSubtract: "חיסור", bIntersect: "חיתוך", boolBusy: "מחשב איחוד/חיסור/חיתוך…", boolDone: "הפעולה הושלמה", boolNeed: "בחרו חלק, ואז חלק שני לפעולה", boolNoLib: "ספריית הבוליאני לא נטענה, אפשר לנסות שוב", boolOpen: "אחד החלקים אינו גוף סגור (בלי חורים)", boolEmpty: "התוצאה ריקה: החלקים לא נוגעים", boolBig: "לחלק יש יותר מדי משולשים",
   splitH: "✂ חלוקה לחלקים…", sLoose: "לפי חלקים נפרדים", sMaterial: "לפי חומר", sAi: "לפי משמעות (AI)…", splitDone: (n) => `חולק ל-${n} חלקים`, splitNone: "החלק הזה הוא כבר חתיכה אחת",
   piece: "חתיכה",
   inGodot: "בסצנה הפתוחה ב-Godot (Ctrl+Z אחד; שומרים שם)", movedThere: "זזו גם ב-Godot, נשארו כמו שם",
@@ -1694,6 +1696,58 @@ function separateInto(mesh, groups) {
   stats();
   msg(he ? HE.splitDone(groups.length) : `Split into ${groups.length} parts`);
 }
+// ---------- boolean: the chosen part with another part (union, subtract, intersect) through manifold-3d ----------
+/** Lists the other parts in the "Boolean with…" menu (called when it is opened, so it is never stale). */
+function fillBoolWith() {
+  const sel = $("boolWith"), keep = sel.value;
+  while (sel.options.length > 1) sel.remove(1);
+  const me = meshOfChosen();
+  meshes.forEach((p, i) => { if (p.mesh !== me && !isGenerated(p.mesh)) { const o = document.createElement("option"); o.value = String(i); o.textContent = p.name; sel.add(o); }; });
+  sel.value = [...sel.options].some((o) => o.value === keep) ? keep : "";
+}
+/** A mesh's corners in world space (and its triangles), the form booleanMeshes takes. */
+function worldMesh(mesh) {
+  mesh.updateWorldMatrix(true, false);
+  const pos = mesh.geometry.getAttribute("position"), v = new THREE.Vector3(), out = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld); out.set([v.x, v.y, v.z], i * 3); }
+  return { positions: out, index: mesh.geometry.index ? mesh.geometry.index.array : null };
+}
+/**
+ * Combines the chosen part with the part picked in the menu; the two become one new part (undo brings them back).
+ * The library loads here for the first time. If its WASM cannot load, a message says so and nothing changes.
+ */
+async function booleanChosen() {
+  const a = meshOfChosen(), b = meshes[Number($("boolWith").value)]?.mesh, op = $("boolOp").value;
+  $("boolWith").value = "";
+  if (!a || !b || a === b || !b.parent) return msg(T("boolNeed", "Choose a part, then another part for the operation"), true);
+  busy(T("boolBusy", "Working out the union / subtract / intersect…"));
+  try {
+    const wasm = await loadBoolean();
+    const r = booleanMeshes(wasm, op, worldMesh(a), worldMesh(b));
+    remember();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
+    geo.setIndex(new THREE.BufferAttribute(r.index, 1));
+    // The result lives in the first part's parent, so the corners go from world space to that parent's space.
+    a.parent.updateWorldMatrix(true, false);
+    geo.applyMatrix4(new THREE.Matrix4().copy(a.parent.matrixWorld).invert());
+    geo.computeVertexNormals();
+    const out = new THREE.Mesh(geo, matOf(a).clone());
+    out.name = `${label(a)} ${{ union: "∪", subtract: "−", intersect: "∩" }[op]} ${label(b)}`;
+    a.parent.add(out);
+    a.removeFromParent();
+    b.removeFromParent();
+    rebuild();
+    choose(out);
+    stats();
+    msg(T("boolDone", "Done"));
+  } catch (e) {
+    const code = e instanceof BooleanError ? e.code : "load";
+    msg(code === "open" ? T("boolOpen", "A part is not a closed solid (no holes)") : code === "empty" ? T("boolEmpty", "The result is empty: the parts do not touch") : code === "input" ? T("boolBig", "A part cannot be used (too many triangles or broken)") : T("boolNoLib", "The boolean library did not load; try again"), true);
+  } finally { busy(""); }
+}
+$("boolWith").onfocus = fillBoolWith;
+$("boolWith").onchange = () => { if ($("boolWith").value) booleanChosen(); };
 /** Split by meaning with P3-SAM on the computer: the mesh goes in world space, each triangle's part comes back. */
 async function splitByMeaning(mesh) {
   const st = await kesher.call("model.parts.status").catch(() => null);
