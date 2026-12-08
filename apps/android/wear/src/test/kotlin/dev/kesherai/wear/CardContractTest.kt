@@ -20,6 +20,7 @@ class CardContractTest {
         assertEquals(p.getString("answer"), WearPaths.ANSWER)
         assertEquals(p.getString("seen"), WearPaths.SEEN)
         assertEquals(p.getString("answered"), WearPaths.ANSWERED)
+        assertEquals(p.getString("status"), WearPaths.STATUS)
     }
 
     @Test fun answerAndOpenLinkMatch() {
@@ -48,5 +49,29 @@ class CardContractTest {
     @Test fun invalidCardsAreRefused() {
         val bad = fx.getJSONArray("invalid")
         for (i in 0 until bad.length()) assertNull(bad.getString(i), Card.parse(bad.getString(i)))
+    }
+
+    @Test fun everyFixtureStatusReadsAsExpected() {
+        val cases = fx.getJSONObject("status").getJSONArray("cases")
+        for (i in 0 until cases.length()) {
+            val k = cases.getJSONObject(i)
+            val name = k.getString("name")
+            val w = k.getJSONObject("watch")
+            val s = Status.parse(k.getJSONObject("json").toString())
+            assertNotNull(name, s)
+            assertEquals(name, w.getInt("tasks"), s!!.tasks)
+            assertEquals(name, w.getInt("approvals"), s.approvals)
+            assertEquals(name, w.getBoolean("quiet"), s.quiet)
+            assertEquals(name, w.getString("short"), s.short)
+            assertEquals(name, w.getString("lineEn"), s.line(hebrew = false))
+            assertEquals(name, w.getString("lineHe"), s.line(hebrew = true))
+            assertEquals(name, w.getLong("until"), s.until)
+            assertEquals(name, s, Status.parse(s.toJson()))
+        }
+    }
+
+    @Test fun invalidStatusesAreRefused() {
+        val bad = fx.getJSONObject("status").getJSONArray("invalid")
+        for (i in 0 until bad.length()) assertNull(bad.getString(i), Status.parse(bad.getString(i)))
     }
 }

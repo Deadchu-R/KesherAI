@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import type { AgentEvent, HelperRunInfo, NotifyCategory } from "@kesher/shared";
+import type { AgentEvent, HelperRunInfo, NotifyCategory, WatchStatusMessage } from "@kesher/shared";
 import { categoryOfNote, categoryReachesPhone, quietMutesNote } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
 import type { PhoneMessage } from "./phone-push.js";
@@ -71,6 +71,11 @@ export interface Note {
    * this computer) always, and through ntfy (a public server) only with "include text" on. Never kept in the history file.
    */
   question?: string;
+  /**
+   * A running task's id: {@link Notifier.phone} adds a one-time "Stop task" button to this note (phone and watch),
+   * and a later note for the same `ref` without it takes the button away.
+   */
+  stopTask?: string;
   /** False: ntfy gets no buttons (an ask with "Approve / Deny buttons" off); the phone app still gets them. */
   ntfyButtons?: boolean;
 }
@@ -176,6 +181,10 @@ export class Notifier {
    * answerMessage, the same path as the hub's Run button). `by` names the notification as the answerer.
    */
   runAnswer?: (requestId: string, decision: "allow" | "deny", by: string) => Promise<boolean>;
+  /** Stops a running task from a notification's "Stop task" (build-inbox.ts: false when it is not running any more). */
+  stopTask?: (taskId: string) => Promise<boolean>;
+  /** The notes (by `ref`) that carry a Stop button now, to take it away when the task's note changes. */
+  private readonly stopRefs = new Set<string>();
   /** Last notifications, newest last (for tests and the settings page). */
   readonly sent: Array<Note & { at: number; channels: string[] }> = [];
   private readonly listeners = new Set<(n: Note & { at: number }) => void>();
@@ -272,7 +281,48 @@ export class Notifier {
     if (!phoneAllowed({ ...n, phone: true }, st.categories)) return false;
     // Quiet hours: only what needs the owner reaches the phone and watch (schedule-uses.ts).
     if (quietMutesNote({ ...n, phone: true }, st.quietHours, new Date())) return false;
-    return this.opts.app.deliver(phoneMessage(n)).catch(() => false);
+    return this.opts.app.deliver(phoneMessage(this.withStop(n))).catch(() => false);
+  }
+
+  /**
+   * Hands the watch's status line to the phone app, which passes it to the watch (watch-status-push.ts). Silent: it
+   * shows nothing, so the quiet hours do not hold it back.
+   *
+   * @param status - The counts and the next schedule change.
+   * @returns Whether a phone got it.
+   */
+  async sendStatus(status: WatchStatusMessage): Promise<boolean> {
+    if (!this.opts.app?.hasReceivers()) return false;
+    return this.opts.app.deliver({ t: "status", id: "watch-status", status }).catch(() => false);
+  }
+
+  /**
+   * Gives a running task's note its "Stop task" button (one-time code, 15 minutes, the same code rules as every ask), or
+   * takes it away when the note no longer asks for it (the task ended: its watch card is cleared).
+   *
+   * @param n - The note.
+   * @returns The note, with the button when it should have one.
+   */
+  private withStop(n: Note): Note {
+    const ref = n.ref;
+    if (!n.stopTask || !ref || !this.stopTask) {
+      this.endStop(ref);
+      return n;
+    }
+    const group = `stop:${ref}`;
+    // Keep the code a watch may be holding while it has 5 minutes left; then a new one.
+    const kept = this.codes.live(group, 5 * 60_000);
+    const code = kept?.code ?? this.codes.issue(group, [{ route: "quick-stop", taskId: n.stopTask }])[0]!;
+    this.stopRefs.add(ref);
+    const label = askLabel("stop", this.lang());
+    return { ...n, actions: [{ label, path: askButtonPath({ route: "quick-stop", taskId: n.stopTask }, code) }], ttl: kept?.ms ?? ASK_CODE_MS };
+  }
+
+  /** A task's note lost its Stop button (it ended, or the task is not running): voids the code and clears the watch's card. */
+  private endStop(ref: string | undefined): void {
+    if (!ref || !this.stopRefs.delete(ref)) return;
+    this.codes.close(`stop:${ref}`);
+    void this.opts.app?.deliver({ t: "clear", id: ref }).catch(() => undefined);
   }
 
   /**
@@ -284,6 +334,8 @@ export class Notifier {
    */
   async send(n: Note, force = false): Promise<string[]> {
     const s = this.settings();
+    // A task's last note (done, failed) takes the Stop button of its progress note away.
+    if (!n.stopTask) this.endStop(n.ref);
     // Background notes and categories switched off stay on this computer (still in its list); a test always goes.
     if (!force && !n.test && !n.computerOnly && !phoneAllowed(n, s.categories)) n = { ...n, computerOnly: true };
     // Quiet hours (schedule-uses.ts): the phone and the watch get only what needs the owner; the rest stays on this computer.
@@ -636,6 +688,7 @@ export class Notifier {
   private canAnswer(a: AskAction): boolean {
     if (a.route === "quick-approve") return !!this.opts.decide;
     if (a.route === "quick-answer") return !!this.opts.answer;
+    if (a.route === "quick-stop") return !!this.stopTask;
     return !!this.runAnswer;
   }
 
@@ -655,6 +708,7 @@ export class Notifier {
     let ok = false;
     if (a.route === "quick-approve") ok = !!(await this.opts.decide?.(a.convId, a.requestId, a.decision).catch(() => false));
     else if (a.route === "quick-answer") ok = !!(await this.opts.answer?.(a.convId, a.questionId, a.text).catch(() => false));
+    else if (a.route === "quick-stop") ok = !!(await this.stopTask?.(a.taskId).catch(() => false));
     else ok = !!(await this.runAnswer?.(a.requestId, a.route === "quick-run" ? "allow" : "deny", "notification").catch(() => false));
     // Nothing waited any more: it was answered or ended elsewhere a moment ago.
     return ok ? "ok" : "answered";

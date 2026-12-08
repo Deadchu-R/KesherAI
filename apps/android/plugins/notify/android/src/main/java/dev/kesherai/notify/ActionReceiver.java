@@ -19,7 +19,7 @@ public class ActionReceiver extends BroadcastReceiver {
 
     /** Whether a path is one of the computer's one-time ask addresses (ask-note.ts; the same set watch-card.ts allows). */
     static boolean allowedPath(String path) {
-        return path != null && path.matches("^/?api/(quick-approve/[\\w-]{32}\\?d=(allow|deny)|quick-(run|cancel|answer|install)/[\\w-]{32})$");
+        return path != null && path.matches("^/?api/(quick-approve/[\\w-]{32}\\?d=(allow|deny)|quick-(run|cancel|answer|install|stop)/[\\w-]{32})$");
     }
 
     @Override

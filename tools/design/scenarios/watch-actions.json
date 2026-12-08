@@ -1,0 +1,28 @@
+{
+ "group": "האב · Hub",
+ "target": "hub",
+ "now": "2026-12-09T09:00:00Z",
+ "boards": [
+  {
+   "id": "WatchStopAndStatus",
+   "title": "שעון: עצור משימה בהקשה ארוכה ושורת מצב באריח (משימות, אישורים, השינוי הבא בלוח)",
+   "route": "/design/watch-stop-status",
+   "hub": {},
+   "height": {
+    "desktop": 1100,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".w"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/watch-stop-status",
+     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(160deg,#1c2433,#0d0f14);font-family:Roboto,system-ui,sans-serif;color:#e8eaed;display:flex;justify-content:center}\n.shade{width:100%;max-width:420px;padding:18px 12px 30px}.lbl{font-size:12px;color:#9aa3b5;margin:18px 8px 8px;text-align:center;line-height:1.4}\n.w{width:240px;height:240px;margin:0 auto;border-radius:50%;background:#000;border:6px solid #2b2f38;box-shadow:0 0 0 2px #444a57;padding:30px 26px 18px;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden}\n.hd{display:flex;align-items:center;gap:6px;font-size:11px;color:#b9c0cf}.ic{width:16px;height:16px;border-radius:50%;background:#a5b4ff;color:#111;display:grid;place-items:center;font-size:9px;font-weight:700}\n.t{font-weight:600;font-size:13px;margin:6px 0 2px}.q{font-size:12px;color:#c9cdd6;line-height:1.35}\n.a{width:150px;text-align:center;background:#3a3f4b;border-radius:999px;padding:7px 0;font-size:13px;font-weight:600;color:#dfe3ff;margin-top:6px}.a.s{background:#2e5d36;color:#e4ffe9}.bar{width:150px;height:6px;border-radius:3px;background:#2b2f38;margin-top:8px}.bar i{display:block;height:6px;width:40%;border-radius:3px;background:#a5b4ff}\n.n{font-size:34px;font-weight:700;color:#f2c14e;line-height:1}.l{font-size:13px;margin-top:2px}.s2{font-size:11px;color:#b0b0b0;margin-top:6px;line-height:1.3}\n.note{font-size:12px;color:#9aa3b5;margin:8px 16px 0;text-align:center;line-height:1.4}.hold{font-size:10px;color:#b9c0cf;margin-top:3px}</style></head><body><div class=\"shade\">\n<div class=\"lbl\">התראת משימה רצה: הקשה ארוכה על \"עצור משימה\" (1.5 שניות) · A running task: hold \"Stop task\"</div>\n<div class=\"w\"><div class=\"hd\"><span class=\"ic\">K</span>KesherAI</div><div class=\"t\">משימה t1 · 40%</div><div class=\"bar\"><i></i></div><div class=\"a s\">עצור משימה</div><div class=\"hold\">החזק 1.5 שנ׳ · hold 1.5 s</div></div>\n<div class=\"note\">אותה התראה כמו בטלפון. הכפתור פועל פעם אחת, פג אחרי 15 דקות, ונעלם כשהמשימה נגמרת. הקשה מאוחרת: \"כבר נענה\".</div>\n<div class=\"lbl\">אריח השעון: שורת מצב · The watch Tile: status line</div>\n<div class=\"w\" style=\"justify-content:center\"><div class=\"n\">1</div><div class=\"l\">ממתין לאישור</div><div class=\"s2\">2 רצות · 1 ממתינות · שקט עד 07:00</div></div>\n<div class=\"note\">בשעות שקט רק אישורים מגיעים לשעון. השורה נעלמת כשהטלפון לא מעדכן יותר משעתיים.</div>\n<div class=\"lbl\">English Tile</div>\n<div class=\"w\" style=\"justify-content:center\"><div class=\"n\">0</div><div class=\"l\">Nothing waiting</div><div class=\"s2\">2 running · Work hours from tomorrow 23:00</div></div>\n</div></body></html>"
+    }
+   ]
+  }
+ ]
+}

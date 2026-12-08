@@ -69,6 +69,7 @@ import { buildResume } from "./server/build-resume.js";
 import { matchRecommended, scanComputer, scanFolder } from "./model-scan.js";
 import { Prompts } from "./prompts.js";
 import { Notifier } from "./notify.js";
+import { WatchStatusPush } from "./watch-status-push.js";
 import { UpdateDrain } from "./update-drain.js";
 import { ApiKeys } from "./api-keys.js";
 import { ConversationSearch } from "./conversation-search.js";
@@ -959,6 +960,16 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
   });
   services.taskInbox = taskInbox;
+  // The watch's status line for the Wear OS Tile and complication: sent to the phone app when it changes.
+  services.watchStatus = new WatchStatusPush({
+    tasks: async () => (await taskInbox.list()).filter((t) => t.status === "running" || t.status === "needs-approval").length,
+    approvals: () => services.conversations.pendingApprovals().length,
+    autonomousHours: () => config.taskInbox.autonomousHours,
+    quietHours: () => config.notifications.quietHours,
+    send: (status) => notifier.sendStatus(status),
+  });
+  notifier.onNote(() => services.watchStatus?.poke());
+  services.watchStatus.start();
   // The lead's morning pass (lead-morning.ts): once a day, at the time in Settings, proposals as approval cards. Off by default.
   services.leadMorning = await new LeadMorning({
     file: join(paths.root, "lead-morning.json"),

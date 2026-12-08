@@ -5,7 +5,8 @@
     "clear": "/kesher/approval/clear",
     "answer": "/kesher/answer",
     "seen": "/kesher/answer/seen",
-    "answered": "/kesher/answered"
+    "answered": "/kesher/answered",
+    "status": "/kesher/status"
   },
   "openUrl": {
     "path": "#/chat/c1",
@@ -173,6 +174,48 @@
         "phoneOnly": false,
         "open": "#/inbox"
       }
+    },
+    {
+      "name": "running task: Stop task on a progress note (any channel), held",
+      "now": 1000,
+      "message": {
+        "t": "show",
+        "id": "agy-t1",
+        "ch": "downloads",
+        "title": "Task t1",
+        "path": "#/task-inbox/t1",
+        "ttl": 900000,
+        "actions": [
+          {
+            "label": "Stop task",
+            "path": "api/quick-stop/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "card": {
+        "v": 1,
+        "id": "agy-t1",
+        "title": "Task t1",
+        "risk": "normal",
+        "open": "#/task-inbox/t1",
+        "expiresAt": 901000,
+        "buttons": [
+          {
+            "kind": "stop",
+            "label": "Stop task",
+            "path": "api/quick-stop/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "hold": true
+          }
+        ]
+      },
+      "watch": {
+        "kinds": [
+          "stop"
+        ],
+        "high": false,
+        "phoneOnly": false,
+        "open": "#/task-inbox/t1"
+      }
     }
   ],
   "invalid": [
@@ -180,5 +223,71 @@
     "{\"v\":1,\"id\":\"\",\"buttons\":[{\"kind\":\"deny\",\"label\":\"Deny\",\"path\":\"p\"}]}",
     "{\"v\":1,\"id\":\"c1\",\"buttons\":[]}",
     "not json"
-  ]
+  ],
+  "status": {
+    "_about": "A status message as the computer builds it (watchStatusMessage in packages/shared/src/watch-status.ts) and what the watch reads from it (Status.kt).",
+    "cases": [
+      {
+        "name": "two tasks, one approval, quiet hours end at 07:00",
+        "json": {
+          "v": 1,
+          "tasks": 2,
+          "approvals": 1,
+          "quiet": true,
+          "next": {
+            "use": "quiet",
+            "active": false,
+            "at": 7000000,
+            "hhmm": "07:00",
+            "days": 0,
+            "wd": 1
+          },
+          "short": "2▶ 1!",
+          "line": {
+            "he": "2 רצות · 1 ממתינות · שקט עד 07:00",
+            "en": "2 running · 1 waiting · Quiet until 07:00"
+          },
+          "until": 7000000
+        },
+        "watch": {
+          "tasks": 2,
+          "approvals": 1,
+          "quiet": true,
+          "short": "2▶ 1!",
+          "lineEn": "2 running · 1 waiting · Quiet until 07:00",
+          "lineHe": "2 רצות · 1 ממתינות · שקט עד 07:00",
+          "until": 7000000
+        }
+      },
+      {
+        "name": "nothing running, no schedule",
+        "json": {
+          "v": 1,
+          "tasks": 0,
+          "approvals": 0,
+          "quiet": false,
+          "short": "-",
+          "line": {
+            "he": "שום דבר לא רץ",
+            "en": "Nothing running"
+          },
+          "until": 9000000
+        },
+        "watch": {
+          "tasks": 0,
+          "approvals": 0,
+          "quiet": false,
+          "short": "-",
+          "lineEn": "Nothing running",
+          "lineHe": "שום דבר לא רץ",
+          "until": 9000000
+        }
+      }
+    ],
+    "invalid": [
+      "{\"v\":2,\"tasks\":0,\"approvals\":0,\"quiet\":false,\"short\":\"-\",\"line\":{\"he\":\"a\",\"en\":\"b\"},\"until\":1}",
+      "{\"v\":1,\"tasks\":0}",
+      "not json"
+    ]
+  }
 }

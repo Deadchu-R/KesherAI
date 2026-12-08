@@ -26,14 +26,19 @@ export const WATCH_PATHS = {
   answer: "/kesher/answer",
   /** Watch -> phone: a card was shown ({id}). */
   seen: "/kesher/answer/seen",
+  /** Phone -> watch: the status line for the Tile and complication ({@link WatchStatusMessage}, shared/watch-status.ts). */
+  status: "/kesher/status",
   /** Phone -> watch: how an answer went ({id, status}: 2xx sent, 410 already answered, else failed). */
   answered: "/kesher/answered",
 } as const;
 
 /** One button on the watch. */
 export interface WatchButton {
-  /** What it does: `deny` (Deny, Not now, cancel) or `approve` (anything that says yes). */
-  kind: "approve" | "deny";
+  /**
+   * What it does: `deny` (Deny, Not now, cancel), `approve` (anything that says yes) or `stop` (Stop task on a running
+   * task's note). Anything but `deny` needs the hold and an unlocked watch on the watch.
+   */
+  kind: "approve" | "deny" | "stop";
   /** Its label (at most 20 characters). */
   label: string;
   /** The one-time answer path on the computer (the same as the notification button's). */
@@ -64,7 +69,7 @@ export interface WatchCard {
 }
 
 /** The answer paths the phone accepts from a watch (the same set as the notification button's receiver). */
-const ANSWER_PATH = /^\/?api\/(quick-approve\/[\w-]{32}\?d=(allow|deny)|quick-(run|cancel|answer|install)\/[\w-]{32})$/;
+const ANSWER_PATH = /^\/?api\/(quick-approve\/[\w-]{32}\?d=(allow|deny)|quick-(run|cancel|answer|install|stop)\/[\w-]{32})$/;
 
 /**
  * Whether a path is one of the computer's one-time ask addresses (what the phone may post for a watch).
@@ -73,6 +78,11 @@ const ANSWER_PATH = /^\/?api\/(quick-approve\/[\w-]{32}\?d=(allow|deny)|quick-(r
  */
 export function isWatchAnswerPath(path: string): boolean {
   return ANSWER_PATH.test(path);
+}
+
+/** Whether a button's path is a task's "Stop task" (ask-note.ts `quick-stop`). */
+function isStop(path: string): boolean {
+  return /^\/?api\/quick-stop\//.test(path);
 }
 
 /** Whether a button's path says no (a plain Deny or a cancel). */
@@ -88,16 +98,19 @@ function isDeny(path: string): boolean {
  * @returns The card; none for a message without buttons, or without a button that passes {@link isWatchAnswerPath}.
  */
 export function watchCardOf(m: PhoneMessage, now = Date.now()): WatchCard | undefined {
-  if (m.t !== "show" || m.ch !== "waiting" || !m.actions?.length) return undefined;
+  if (m.t !== "show" || !m.actions?.length) return undefined;
+  // An ask waits on the "waiting" channel; a running task's note (any channel) may carry a Stop button.
+  if (m.ch !== "waiting" && !m.actions.some((a) => isStop(a.path))) return undefined;
   const high = m.risk === "high";
   const all: WatchButton[] = m.actions
     .slice(0, 3)
     .filter((a) => a.watch !== false && isWatchAnswerPath(a.path))
     .map((a) => {
       const deny = isDeny(a.path);
-      return { kind: deny ? ("deny" as const) : ("approve" as const), label: a.label.slice(0, 20), path: a.path, hold: !deny };
+      const kind = deny ? ("deny" as const) : isStop(a.path) ? ("stop" as const) : ("approve" as const);
+      return { kind, label: a.label.slice(0, 20), path: a.path, hold: !deny };
     })
-    .sort((a, b) => Number(a.kind === "approve") - Number(b.kind === "approve"));
+    .sort((a, b) => Number(a.kind !== "deny") - Number(b.kind !== "deny"));
   // A button kept off watches stays on the phone, and so does any yes of a high-risk ask (it also needs the number
   // match): the watch gets "Open on phone" for it.
   const buttons = high ? all.filter((b) => b.kind === "deny") : all;

@@ -397,3 +397,59 @@ test("quiet hours keep the phone quiet except approvals; missing setting changes
   assert.deepEqual(await run({ ...allDay, enabled: false }), ["Done", "Approve", "Disk", "Test"]);
   assert.deepEqual(await run(allDay), ["Approve", "Disk", "Test"]);
 });
+
+test("Stop task on a running task's note: one-time, idempotent, off in quiet hours, gone when the task ends", async () => {
+  const allDay = { enabled: true, rows: [{ id: "r1", enabled: true, days: [0, 1, 2, 3, 4, 5, 6], from: "00:00", to: "00:00" }] };
+  const run = (quietHours?: unknown) => {
+    const got: PhoneMessage[] = [];
+    const stops: string[] = [];
+    let running = true;
+    const n = new Notifier(() => ({ ...settings, desktop: false, ...(quietHours ? { quietHours } : {}) }), { lang: () => "en", app: { deliver: async (m) => (got.push(m), true), hasReceivers: () => true } });
+    // The same guard build-inbox.ts has: only a task that runs now is stopped.
+    n.stopTask = async (id) => (running ? (stops.push(id), (running = false), true) : false);
+    const progress = () => n.phone({ title: "Task t1", body: "40%", ref: "agy-t1", path: "#/task-inbox/t1", tags: ["inbox_tray"], category: "bigTasks", progress: { v: 4, max: 10 }, stopTask: "t1" });
+    return { n, got, stops, progress };
+  };
+  const a = run();
+  await a.progress();
+  const m = a.got[0]!;
+  assert.deepEqual(m.actions!.map((x) => x.label), ["Stop task"]);
+  assert.match(m.actions![0]!.path, /^api\/quick-stop\/[\w-]{32}$/);
+  assert.equal(m.ttl, 15 * 60_000);
+  // The watch gets a card with a held Stop button (any channel, not only "waiting").
+  assert.deepEqual(m.wear?.buttons.map((b) => [b.kind, b.hold]), [["stop", true]]);
+  // A second progress note keeps the same code (a watch may be holding it).
+  await a.progress();
+  assert.equal(a.got[1]!.actions![0]!.path, m.actions![0]!.path);
+  const code = m.actions![0]!.path.split("/").pop()!;
+  assert.equal(await a.n.quickAsk("quick-stop", code), "ok");
+  assert.deepEqual(a.stops, ["t1"]);
+  assert.equal(await a.n.quickAsk("quick-stop", code), "answered", "a second tap changes nothing");
+  assert.equal(await a.n.quickAsk("quick-run", code), "gone", "the code works only on its own route");
+  // The task's last note takes the button away and clears the watch's card.
+  const b = run();
+  await b.progress();
+  await b.n.send({ title: "Done", body: "x", ref: "agy-t1", phone: true, category: "bigTasks" });
+  assert.deepEqual(b.got.at(-2), { t: "clear", id: "agy-t1" });
+  const used = b.got[0]!.actions![0]!.path.split("/").pop()!;
+  assert.equal(await b.n.quickAsk("quick-stop", used), "answered", "ended: the old button is void");
+  // A task that stopped on its own: the tap is told "already answered" and nothing is stopped.
+  const c = run();
+  await c.progress();
+  c.n.stopTask = async () => false;
+  assert.equal(await c.n.quickAsk("quick-stop", c.got[0]!.actions![0]!.path.split("/").pop()!), "answered");
+  // Quiet hours hold the progress note (and its button) back; an approval still passes.
+  const q = run(allDay);
+  assert.equal(await q.progress(), false);
+  assert.equal(q.got.length, 0);
+  const quietAsk = new Notifier(() => ({ ...settings, desktop: false, waitingSeconds: 0, quietHours: allDay }), { lang: () => "en", publicUrl: () => "https://abc.trycloudflare.com", decide: async () => true, app: { deliver: async (m) => (q.got.push(m), true), hasReceivers: () => true } });
+  quietAsk.onConversationEvent("c9", () => "Build", ev({ type: "approval_request", requestId: "r9", callId: "x", name: "run_command", input: {}, preview: "npm test", reason: "Runs a command." }), () => undefined);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(q.got.map((x) => x.id), ["c9"], "an approval still passes");
+  quietAsk.close();
+  // No stop handler: no button.
+  const d = run();
+  d.n.stopTask = undefined;
+  await d.progress();
+  assert.equal(d.got[0]!.actions, undefined);
+});

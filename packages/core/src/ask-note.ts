@@ -11,6 +11,7 @@ import { redact } from "./fault-log.js";
  * - `quick-cancel`: "Not now" for an inbox ask.
  * - `quick-approve`: Approve / Deny a chat's approval card.
  * - `quick-answer`: one option of an ask_user question (or Continue / Cancel of a sign-in card).
+ * - `quick-stop`: "Stop task" on a running task's progress note (phone and watch; the same stop as the hub's button).
  *
  * The codes follow the quick-approve rules: 24 random bytes, 15 minutes, single use. All the buttons of one ask form a
  * group: using one, or the ask being answered elsewhere, voids the whole group, and a later tap on any of them is told
@@ -20,15 +21,16 @@ import { redact } from "./fault-log.js";
 /** What an ask is: Run / Not now, Approve / Deny, or a choice among options. */
 export type AskKind = "run" | "approve" | "choose";
 
-/** The four button routes (each under `/api/<route>/<code>`). */
-export type AskRoute = "quick-run" | "quick-cancel" | "quick-approve" | "quick-answer";
+/** The five button routes (each under `/api/<route>/<code>`). */
+export type AskRoute = "quick-run" | "quick-cancel" | "quick-approve" | "quick-answer" | "quick-stop";
 
 /** What one button does when its code is used. */
 export type AskAction =
   | { route: "quick-run"; requestId: string }
   | { route: "quick-cancel"; requestId: string }
   | { route: "quick-approve"; convId: string; requestId: string; decision: "allow" | "deny" }
-  | { route: "quick-answer"; convId: string; questionId: string; text: string };
+  | { route: "quick-answer"; convId: string; questionId: string; text: string }
+  | { route: "quick-stop"; taskId: string };
 
 /** The language of the button labels (the phone app's own language, as it told this computer). */
 export type AskLang = "he" | "en";
@@ -50,6 +52,7 @@ const LABELS = {
   deny: { he: "דחה", en: "Deny" },
   continue: { he: "המשך", en: "Continue" },
   cancel: { he: "בטל", en: "Cancel" },
+  stop: { he: "עצור משימה", en: "Stop task" },
 } as const;
 
 /** Fixed lines of ask notifications, in Hebrew and English (the phone's language decides which one is shown). */
@@ -154,6 +157,20 @@ export class AskCodes {
     if (c.used) return "answered";
     this.close(c.group);
     return { action: c.action };
+  }
+
+  /**
+   * The live, unused code of an ask that still has time left (so a repeated note, such as a task's progress, keeps one
+   * button instead of voiding the one a watch is holding).
+   *
+   * @param group - The ask's id.
+   * @param minMs - It must still work for at least this long.
+   * @returns The code and how long it still works, or undefined.
+   */
+  live(group: string, minMs: number): { code: string; ms: number } | undefined {
+    const now = this.now();
+    for (const [code, c] of this.codes) if (c.group === group && !c.used && c.expires - now >= minMs) return { code, ms: c.expires - now };
+    return undefined;
   }
 
   /**

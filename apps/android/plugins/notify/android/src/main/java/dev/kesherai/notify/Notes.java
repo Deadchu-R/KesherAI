@@ -102,12 +102,17 @@ public final class Notes {
     }
 
     /**
-     * Handles one message from the computer: {t: show|clear, id, ch, title, body, path, actions, pg}.
+     * Handles one message from the computer: {t: show|clear|status, id, ch, title, body, path, actions, pg}.
      * pg {v, max}: a running task's progress (Antigravity on the PC): Android's own bar, updated quietly in place
      * under the same id (max 0 = going, length unknown); the next note without pg (the freed-slot one) replaces it.
      */
     static void handle(Context c, JSONObject m) {
         String id = m.optString("id", "kesher");
+        // The watch's status line: silent, nothing to show on the phone (needs no notification permission either).
+        if ("status".equals(m.optString("t"))) {
+            WearBridge.status(c, m.optJSONObject("status"));
+            return;
+        }
         if ("clear".equals(m.optString("t"))) {
             // Only the "waiting" one: a "finished" note for the same chat may already have replaced it.
             NotificationManagerCompat.from(c).cancel("w:" + id, 0);

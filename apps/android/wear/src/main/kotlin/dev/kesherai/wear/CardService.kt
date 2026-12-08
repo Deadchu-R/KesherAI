@@ -12,8 +12,8 @@ import com.google.android.gms.wearable.WearableListenerService
 import org.json.JSONObject
 
 /**
- * Receives the phone's messages: a card (`/kesher/approval`), its removal (`/kesher/approval/clear`) and the result of
- * an answer (`/kesher/answered`, {id, status}). The watch sleeps in between; a card posts a heads-up notification that
+ * Receives the phone's messages: a card (`/kesher/approval`), its removal (`/kesher/approval/clear`), the result of
+ * an answer (`/kesher/answered`, {id, status}) and the status line (`/kesher/status`). The watch sleeps in between; a card posts a heads-up notification that
  * opens the app on the card.
  */
 class CardService : WearableListenerService() {
@@ -21,6 +21,7 @@ class CardService : WearableListenerService() {
         val text = String(event.data, Charsets.UTF_8)
         when (event.path) {
             PATH_CARD -> Card.parse(text)?.let { show(it); acknowledge(event.sourceNodeId, it.id) }
+            PATH_STATUS -> Status.parse(text)?.let { StatusStore.put(this, it) }
             PATH_CLEAR -> JSONObject(text).optString("id").takeIf { it.isNotEmpty() }?.let { CardStore.remove(this, it); NotificationManagerCompat.from(this).cancel(it, 0) }
             PATH_ANSWERED -> {
                 val o = JSONObject(text)
@@ -58,6 +59,7 @@ class CardService : WearableListenerService() {
         const val PATH_CARD = WearPaths.CARD
         const val PATH_CLEAR = WearPaths.CLEAR
         const val PATH_ANSWERED = WearPaths.ANSWERED
+        const val PATH_STATUS = WearPaths.STATUS
         const val PATH_ANSWER = WearPaths.ANSWER
         const val PATH_SEEN = WearPaths.SEEN
         const val CAPABILITY_PHONE = "kesher_phone"

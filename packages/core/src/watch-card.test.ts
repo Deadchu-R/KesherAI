@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cardReplacesBridge, isWatchAnswerPath, watchCardOf, WATCH_ACK_TTL_MS, WATCH_PATHS } from "./watch-card.js";
+import { isWatchStatus, watchShortText, watchStatusLine, type WatchStatusMessage } from "@kesher/shared";
 import { phoneMessage, type PhoneMessage } from "./phone-push.js";
 
 const code = "a".repeat(32);
@@ -48,6 +49,7 @@ const contract = JSON.parse(readFileSync(new URL("../../../apps/android/wear/src
   openUrl: { path: string; url: string };
   answer: { id: string; path: string; json: string };
   cases: Array<{ name: string; now: number; message: PhoneMessage; card: unknown }>;
+  status: { cases: Array<{ name: string; json: WatchStatusMessage }> };
 };
 
 test("contract: the message paths, the open link and the answer are the shared fixture's", () => {
@@ -59,6 +61,27 @@ test("contract: the message paths, the open link and the answer are the shared f
 
 test("contract: every fixture message builds exactly the fixture's card", () => {
   for (const c of contract.cases) assert.deepEqual(watchCardOf(c.message, c.now), c.card, c.name);
+});
+
+test("contract: the status messages' words are the shared functions' words", () => {
+  for (const c of contract.status.cases) {
+    assert.equal(isWatchStatus(c.json), true, c.name);
+    assert.equal(c.json.short, watchShortText(c.json), c.name);
+    assert.deepEqual(c.json.line, { he: watchStatusLine(c.json, "he"), en: watchStatusLine(c.json, "en") }, c.name);
+  }
+});
+
+test("watchCardOf: Stop task on a task's note (any channel): a held button, never on a high-risk card, no other note gets a card", () => {
+  const stop = { label: "Stop task", path: `api/quick-stop/${code}` };
+  const c = watchCardOf({ t: "show", id: "agy-t1", ch: "downloads", title: "Task t1", ttl: 60_000, actions: [stop] }, 5)!;
+  assert.deepEqual(c.buttons.map((b) => [b.kind, b.hold]), [["stop", true]]);
+  assert.equal(c.expiresAt, 60_005);
+  assert.equal(isWatchAnswerPath(stop.path), true);
+  assert.equal(isWatchAnswerPath(`api/quick-stop/${code}x`), false);
+  assert.equal(watchCardOf({ t: "show", id: "n1", ch: "done", title: "Done", actions: [{ label: "Run", path: `api/quick-run/${code}` }] }), undefined, "only an ask on the waiting channel, or a Stop");
+  assert.equal(watchCardOf({ t: "show", id: "agy-t1", ch: "downloads", title: "T", risk: "high", actions: [stop] }), undefined, "a high-risk card keeps only its Deny: none here");
+  const both = watchCardOf({ t: "show", id: "x", ch: "waiting", title: "T", actions: [stop, { label: "Not now", path: `api/quick-cancel/${code}` }] })!;
+  assert.deepEqual(both.buttons.map((b) => b.kind), ["deny", "stop"], "Deny first");
 });
 
 test("watchCardOf: Run and Not now (inbox ask), a cancel answers no; anything else that says yes needs a hold", () => {

@@ -13,6 +13,8 @@ object WearPaths {
     const val ANSWER = "/kesher/answer"
     /** Watch -> phone: a card was shown ({id}). */
     const val SEEN = "/kesher/answer/seen"
+    /** Phone -> watch: the status line for the Tile ([Status]). */
+    const val STATUS = "/kesher/status"
     /** Phone -> watch: how an answer went ({id, status}). */
     const val ANSWERED = "/kesher/answered"
 }
