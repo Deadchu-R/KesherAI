@@ -3,7 +3,7 @@
  * Shared by the hub's MCP server (apps/hub/src/mcp.ts) and KesherAI's own MCP server (the Claude Desktop extension),
  * so Claude sees the same words from both. Plain data in, a string out; no Node or browser API.
  */
-import type { ConnectorAgent, ConnectorApproval, ConnectorTaskRow } from "./hub-connector.js";
+import type { ConnectorAgent, ConnectorApproval, ConnectorJob, ConnectorTaskRow } from "./hub-connector.js";
 import type { ConnectorAnswer } from "./hub-connector.js";
 import type { ProviderQuota } from "./provider-quotas.js";
 
@@ -61,4 +61,15 @@ export function approvalsText(items: readonly ConnectorApproval[], canAnswer: bo
   if (!items.length) return "Nothing waits for approval.";
   const lines = items.map((a) => `${a.requestId} (chat ${a.conversationId}) ${a.tool}${a.who ? ` by ${a.who}` : ""} · ${a.reason}${a.locked ? " [only the user may allow this, in KesherAI]" : ""}\n${a.preview}`);
   return [...lines, canAnswer === false ? "The PC does not let the connector answer these (KesherAI › Settings › Use KesherAI from other apps › let the connected app answer approval cards)." : ""].filter(Boolean).join("\n\n");
+}
+
+/**
+ * The PC's picture, sound, video and 3D jobs: one line each, with what Cancel or Retry applies to.
+ *
+ * @param jobs - The rows, newest first.
+ * @returns The lines, or "No model jobs."
+ */
+export function jobsText(jobs: readonly ConnectorJob[]): string {
+  if (!jobs.length) return "No model jobs.";
+  return jobs.map((j) => `${j.jobId} [${j.state}] ${j.kind}${j.title ? `: ${j.title}` : ""}${j.outputs ? ` (${j.outputs} file${j.outputs === 1 ? "" : "s"}${j.firstFile ? `, ${j.firstFile}` : ""})` : ""}${j.error ? ` - ${j.error}` : ""}${j.canRetry ? " [can retry]" : ""}`).join("\n");
 }

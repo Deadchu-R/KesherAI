@@ -326,3 +326,19 @@ test("connector desk: Gemini's batch-get answers one part of a copy without the 
   assert.deepEqual([gone.ok, gone.text], [false, "Copy b-1 is not offered any more."]);
   assert.deepEqual(asked, [{ copy: "a-1", part: 1 }, { copy: "b-1", part: 1 }]);
 });
+
+test("connector desk: model jobs are listed and acted on only with the opt-in; ComfyUI down says so", async () => {
+  const did: string[] = [];
+  const jobs = [{ jobId: "p-1", kind: "image" as const, state: "done" as const, title: `fox in ${HOME}/pics`, canRetry: true }];
+  const { d } = desk({ modelJobs: { list: async () => jobs, act: async (id, action) => (did.push(`${action} ${id}`), { ok: true, text: "Queued the same job again." }) } });
+  const a = await d.answer({ queryId: "q", op: "jobs" }, true);
+  assert.equal(a.jobs![0]!.jobId, "p-1");
+  assert.ok(!JSON.stringify(a).includes(HOME), "the home folder is scrubbed");
+  const r = await d.answer({ queryId: "q", op: "job-action", jobId: "p-1", jobAction: "retry" }, true);
+  assert.deepEqual([r.ok, did], [true, ["retry p-1"]]);
+  assert.equal((await d.answer({ queryId: "q", op: "job-action", jobId: "p-1", jobAction: "cancel" }, false)).ok, false, "the opt-in gates it");
+  assert.deepEqual(did, ["retry p-1"]);
+  const down = desk({ modelJobs: { list: async () => undefined, act: async () => ({ ok: false, text: "" }) } });
+  const none = await down.d.answer({ queryId: "q", op: "jobs" }, true);
+  assert.deepEqual([none.ok, /ComfyUI is not running/.test(none.text!)], [false, true]);
+});

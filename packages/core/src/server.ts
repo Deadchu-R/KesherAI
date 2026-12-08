@@ -150,6 +150,7 @@ import { diskGrowth } from "./disk-snapshots.js";
 import { diskEnv } from "./disk-rules.js";
 import { DesignProposals, designShooter } from "./design-proposals.js";
 import { GameSignal, waitForNoGame } from "./game-signal.js";
+import { cancelComfyJob, readComfyJobs, retryComfyJob } from "./comfy-jobs.js";
 import { boardsReader, buildDesignQueue, chatDesignSubmission } from "./design-queue.js";
 import { findDesignRepo } from "./design-render.js";
 import { engineAsk, type AskJson } from "./tool-router.js";
@@ -1352,6 +1353,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       return { id, title: p?.title ?? `KesherAI#${id}`, deep };
     },
     cancelResearch: (id) => geminiReader.cancelPrompt(id),
+    // The "Model jobs" view: ComfyUI's queue and history; retry only while no game blocks local work.
+    modelJobs: {
+      list: () => readComfyJobs({ url: () => comfy.status().url }),
+      act: (id, action) => {
+        const env = { url: () => comfy.status().url };
+        return action === "cancel" ? cancelComfyJob(env, id) : retryComfyJob(env, id, () => (services.gameSignal?.blocksLocal() ? "A game is running on the PC, so no model job starts now." : undefined));
+      },
+    },
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,
     // Each connector request goes to the app's log (op, task id, outcome; never a title or text).

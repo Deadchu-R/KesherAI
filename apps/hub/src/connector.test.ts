@@ -285,8 +285,8 @@ test("mcp: initialize, tools/list, notifications, bad requests, a foreign Origin
   assert.ok(result.capabilities.tools);
   assert.equal(((await rpc(hub, access, "initialize", { protocolVersion: "1999-01-01" })).data.result as { protocolVersion: string }).protocolVersion, "2025-11-25");
   const tools = ((await rpc(hub, access, "tools/list")).data.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
-  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_agents", "kesher_tools"]);
-  const writes = ["send_task", "kesher_add_task", "kesher_add_design", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_approve"];
+  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_jobs", "kesher_job", "kesher_agents", "kesher_tools"]);
+  const writes = ["send_task", "kesher_add_task", "kesher_add_design", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_approve", "kesher_job"];
   assert.ok(MCP_TOOLS.filter((t) => !writes.includes(t.name)).every((t) => t.annotations.readOnlyHint));
   assert.ok(MCP_TOOLS.filter((t) => writes.includes(t.name)).every((t) => !t.annotations.readOnlyHint));
   const note = await call(hub, "POST", "/mcp", { body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), headers: { authorization: `Bearer ${access}` } });
@@ -557,8 +557,9 @@ test("MCP Apps: tools name their views; resources/list and resources/read serve 
   assert.equal(uriOf("kesher_quotas"), "ui://kesher/quotas");
   assert.equal(uriOf("kesher_task"), "ui://kesher/task");
   assert.equal(uriOf("kesher_approvals"), "ui://kesher/approvals");
+  assert.equal(uriOf("kesher_jobs"), "ui://kesher/jobs");
   const list = ((await rpc(hub, access, "resources/list")).data.result as { resources: Array<{ uri: string; mimeType: string }> }).resources;
-  assert.deepEqual(list.map((r) => r.uri), ["ui://kesher/board", "ui://kesher/quotas", "ui://kesher/task", "ui://kesher/approvals"]);
+  assert.deepEqual(list.map((r) => r.uri), ["ui://kesher/board", "ui://kesher/quotas", "ui://kesher/task", "ui://kesher/jobs", "ui://kesher/approvals"]);
   assert.ok(list.every((r) => r.mimeType === "text/html;profile=mcp-app"));
   for (const { uri } of list) {
     const read = (await rpc(hub, access, "resources/read", { uri })).data.result as { contents: Array<{ uri: string; mimeType: string; text: string }> };

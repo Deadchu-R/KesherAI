@@ -147,3 +147,38 @@ test("approvals view: a locked card, one the PC will not let Claude answer, and 
   v.result({ canAnswer: true, approvals: [] });
   assert.match(v.app.textContent, /Nothing waits for approval/);
 });
+
+const job = (over: Record<string, unknown> = {}) => ({ jobId: "p-1", kind: "image", state: "done", title: EVIL, outputs: 2, firstFile: "a_00001_.png", canRetry: true, ...over });
+
+test("jobs view: listed with the shared rules, values shown as text, Cancel only for live jobs and Retry only for ended ones", async () => {
+  const v = VIEWS.find((x) => x.uri === VIEW_URIS.jobs)!;
+  assert.equal(VIEW_URIS.jobs, "ui://kesher/jobs");
+  assert.ok(v.html.length < 40_000 && !/<script[^>]+src=|@import|https?:\/\//i.test(v.html) && !/innerHTML/.test(v.html));
+  const page = runView(VIEW_URIS.jobs, (m) => (m === "ui/initialize" ? { hostContext: { locale: "en" } } : {}));
+  await page.flush();
+  page.result({ pc: "Desk", jobs: [job(), job({ jobId: "p-2", state: "running", canRetry: false }), job({ jobId: "p-3", state: "failed", error: "out of memory", kind: "video" }), job({ jobId: "p-4", state: "cancelled", canRetry: false })] });
+  assert.ok(page.created.every((n) => TAGS.has(n.tag)));
+  assert.ok(page.app.textContent.includes(`<img src=x onerror="alert(1)">`), "the prompt shows as text");
+  assert.match(page.app.textContent, /out of memory/);
+  assert.deepEqual(page.app.all().filter((n) => n.tag === "button").map((n) => n.textContent), ["Retry", "Cancel", "Retry"]);
+  page.result({ error: "ComfyUI is not running on this PC.", jobs: [] });
+  assert.match(page.app.textContent, /ComfyUI is not running/);
+});
+
+test("jobs view: Cancel and Retry call kesher_job through the host, then refresh the list", async () => {
+  const calls: Array<{ name: string; arguments: Record<string, unknown> }> = [];
+  const page = runView(VIEW_URIS.jobs, (m, p) => {
+    if (m === "ui/initialize") return { hostContext: { locale: "he" } };
+    if (m === "tools/call") calls.push(JSON.parse(JSON.stringify(p)));
+    return { content: [{ type: "text", text: "בוצע" }], structuredContent: { ok: true } };
+  });
+  await page.flush();
+  page.result({ pc: "Desk", jobs: [job({ state: "waiting", canRetry: false }), job({ jobId: "p-9", state: "failed" })] });
+  page.press(/^בטל$/);
+  page.press(/^הפעל שוב$/);
+  await page.flush();
+  assert.deepEqual(calls.slice(0, 2), [
+    { name: "kesher_job", arguments: { jobId: "p-1", action: "cancel", device: "Desk" } },
+    { name: "kesher_job", arguments: { jobId: "p-9", action: "retry", device: "Desk" } },
+  ]);
+});
