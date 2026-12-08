@@ -72,8 +72,11 @@
           <label class="row"><span data-t="textSize">Size</span> <select id="textSize"><option value="" data-t="zAuto">As the look</option><option value="xs" data-t="zXS">Tiny</option><option value="s" data-t="zS">Small</option><option value="m" data-t="zM">Medium</option><option value="l" data-t="zL">Large</option><option value="xl" data-t="zXL">Huge</option></select></label>
           <label class="row"><span data-t="textColor">Colour</span> <select id="textColor"><option value="#ffffff" data-t="cWhite">White</option><option value="#ffd400" data-t="cYellow">Yellow</option><option value="#ff4d4d" data-t="cRed">Red</option><option value="#4dd2ff" data-t="cCyan">Cyan</option><option value="#7dff6b" data-t="cGreen">Green</option><option value="#000000" data-t="cBlack">Black</option></select></label>
           <label class="row"><span data-t="textOutline">Outline</span> <select id="textOutline"><option value="" data-t="oAuto">As the look</option><option value="none" data-t="oNone">None</option><option value="thin" data-t="oThin">Thin</option><option value="thick" data-t="oThick">Thick</option></select></label>
-          <label class="row"><span data-t="textAnim">Animation</span> <select id="textAnim"><option value="fade" data-t="aFade">Fade</option><option value="none" data-t="aNone">None</option><option value="rise" data-t="aRise">Rise</option><option value="drop" data-t="aDrop">Drop</option></select></label>
+          <label class="row"><span data-t="textAnim">Animation</span> <select id="textAnim"><option value="fade" data-t="aFade">Fade</option><option value="none" data-t="aNone">None</option><option value="rise" data-t="aRise">Rise</option><option value="drop" data-t="aDrop">Drop</option><option value="type" data-t="aType">Typewriter</option><option value="letters" data-t="aLetters">Letter by letter</option></select></label>
           <label class="row"><span data-t="textSpeed">Speed</span> <select id="textSpeed"><option value="fast" data-t="spFast">Fast</option><option value="normal" data-t="spNormal">Normal</option><option value="slow" data-t="spSlow">Slow</option></select></label>
+          <!-- Text keyframes: opacity, size and place over the text's own time, straight lines between keys -->
+          <div class="row"><select id="tkProp" class="grow" aria-label="What to animate" data-ta="propL"><option value="o" data-t="opacityH">Opacity</option><option value="s" data-t="pScale">Size</option><option value="x" data-t="pX">Horizontal place</option><option value="y" data-t="pY">Vertical place</option></select><button id="tkAdd" data-t="keyAdd" title="A key at the playhead">◆ Key</button><button id="tkDel" data-t="keyDel" title="Remove the key at the playhead">✕ Key</button></div>
+          <label class="row"><span id="tkLabel" dir="ltr"></span> <input type="range" id="tkValue" class="grow" min="0" max="1" step="0.01" aria-label="Value at the playhead" data-ta="tkValueL" /></label>
           <div class="row wrap"><label class="row"><span data-t="textStart">From (s)</span> <input type="number" id="textStart" min="0" step="0.1" inputmode="decimal" dir="ltr" /></label><label class="row"><span data-t="textEnd">To (s)</span> <input type="number" id="textEnd" min="0" step="0.1" inputmode="decimal" dir="ltr" /></label></div>
           <button id="textDel" data-t="textDel">Delete the text</button>
         </div>
@@ -185,6 +188,7 @@
 
   <script src="kesher.js"></script>
   <script src="keyframes.js"></script>
+  <script src="textkeys.js"></script>
   <script src="quiet.js"></script>
   <script src="color.js"></script>
   <script src="grade.js"></script>

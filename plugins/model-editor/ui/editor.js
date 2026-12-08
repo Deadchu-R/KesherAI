@@ -18,7 +18,7 @@ import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.j
 import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
-import { canParent, depthOf, parentOptions } from "./rig.js";
+import { canParent, depthOf, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
 
@@ -47,7 +47,7 @@ const HE = {
   pickFaces: "🎯 בחירה בלחיצה", angle: "זווית", separate: "הפרד", pickHint: "לחץ על המודל: הבחירה מתפשטת עד פינה חדה. Shift מוסיף.", picked: (n) => `נבחרו ${n} משולשים`, separated: "הבחירה הפכה לחלק משלה",
   texPromptPh: "✨ טקסטורה ממילים: עץ אלון ישן, קטיפה אדומה…", texAi: "✨", texMaking: "מודל התמונות מצייר טקסטורה… (במחשב)", texDone: "הטקסטורה החדשה על החלק", needWords: "כתוב איזו טקסטורה",
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
-  parentL: "הורה", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו עכשיו ביחס להורה החדש.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eInOut: "האצה והאטה", eStep: "צעד", chRx: "סיבוב X", chRy: "סיבוב Y", chRz: "סיבוב Z", chSx: "גודל X", chSy: "גודל Y", chSz: "גודל Z", animChL: "ערוץ להצגה", animCurveL: "עקומת האנימציה", eLinearL: "ישר", eEaseL: "האצה והאטה", eInL: "האצה", eOutL: "האטה", eHoldL: "צעד", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
+  parentL: "הורה", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו הועברו להורה החדש, התנועה נראית אותו דבר.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eInOut: "האצה והאטה", eStep: "צעד", chRx: "סיבוב X", chRy: "סיבוב Y", chRz: "סיבוב Z", chSx: "גודל X", chSy: "גודל Y", chSz: "גודל Z", animChL: "ערוץ להצגה", animCurveL: "עקומת האנימציה", eLinearL: "ישר", eEaseL: "האצה והאטה", eInL: "האצה", eOutL: "האטה", eHoldL: "צעד", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
   modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", lockedBy: "נעול על ידי {name}: אי אפשר לבחור אותו.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
@@ -2173,11 +2173,16 @@ function setPartParent(o, to) {
   if (!o || o === model || !canParent(rigLinks(), o.uuid, to?.uuid ?? null)) return showParent();
   restoreRest(); // a preview pose must not be frozen into the new place
   remember();
+  // Where the old and the new parent stand (in the model's frame), so the keys can be put in the new parent's space.
+  const frame = (p) => { const inv = new THREE.Matrix4().copy(model.matrixWorld).invert(), m = new THREE.Matrix4().multiplyMatrices(inv, (p ?? model).matrixWorld), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(); m.decompose(P, Q, S); return { p: P.toArray(), q: Q.toArray(), s: S.toArray() }; };
+  model.updateMatrixWorld(true);
+  const was = frame(o.parent), will = frame(to);
   (to ?? model).attach(o);
+  if (o.userData.anim?.length) o.userData.anim = reexpressKeys(restoreKeys(o.userData.anim), was, will);
   if (to) folded.delete(to.uuid);
   rebuild();
   choose(o);
-  if (o.userData.anim?.length) msg(T("parentKeys", "Its keys are now relative to the new parent."));
+  if (o.userData.anim?.length) msg(T("parentKeys", "Its keys were moved to the new parent, the motion looks the same."));
 }
 $("partParent").onchange = () => { const id = $("partParent").value; let to = null; if (id) model.traverse((o) => { if (o.uuid === id) to = o; }); setPartParent(chosen, to); };
 $("dup").onclick = duplicate;

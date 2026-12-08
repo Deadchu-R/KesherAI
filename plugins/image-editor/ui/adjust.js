@@ -11,6 +11,12 @@ export const TONE_KINDS = ["curves", "shadows", "highlights"];
 /** The colour adjustments that work per pixel (they need the pixel's own colour): vibrance and warmth. Same 0-200 slider. */
 export const COLOR_KINDS = ["vibrance", "warmth"];
 
+/**
+ * The one-tap automatic fixes (Photoshop's Auto Tone / Auto Color, Affinity's Auto Levels / Auto White Balance), worked out
+ * from the picture's own pixels, no model: they can only be applied (the table depends on the pixels under them).
+ */
+export const AUTO_KINDS = ["autotone", "autocolor", "autowhite"];
+
 /** Every kind an adjustment layer may hold (the CSS ones, levels which is a lookup table, the tone ones and the colour ones). */
 export const ADJ_KINDS = [...CSS_KINDS, "levels", ...TONE_KINDS, ...COLOR_KINDS];
 
@@ -362,4 +368,67 @@ export function clipBase(layers, i) {
   if (!layers[i]?.adj?.clip) return -1;
   for (let j = i - 1; j >= 0; j--) if (!layers[j].adj?.clip) return j;
   return -1;
+}
+
+/** The share of pixels at each end that the automatic levels let clip (so one stray pixel does not stop the stretch). */
+const AUTO_CLIP = 0.005;
+
+/** The lowest and highest level of a 256-bin histogram once `clip` of the `total` pixels is let go at each end. */
+function histEnds(hist, total, clip) {
+  const cut = total * clip;
+  let lo = 0, hi = 255, n = 0;
+  for (; lo < 255; lo++) { n += hist[lo]; if (n > cut) break; }
+  n = 0;
+  for (; hi > 0; hi--) { n += hist[hi]; if (n > cut) break; }
+  return [lo, hi];
+}
+
+/** Table that stretches [lo, hi] to 0-255, with `gamma` (above 1 brightens); the identity when the range is too narrow to trust. */
+function stretchLut(lo, hi, gamma) {
+  if (hi - lo < 16) return levelsLut(0, 255, 1);
+  return levelsLut(lo, hi, gamma);
+}
+
+/**
+ * The lookup tables [red, green, blue] of an automatic fix, worked out from RGBA bytes (fully transparent pixels are
+ * ignored; a big picture is sampled, so it stays fast). The result is blended with "no change" by `amount`
+ * (0-200, 100 = the full fix; above 100 pushes further, never past the table's ends).
+ * - `autotone`: one black and white point for all three colours from the brightness (0.5% clipped at each end), and a mild
+ *   gamma that moves the average brightness towards the middle; colours keep their balance (Auto Contrast).
+ * - `autocolor`: each colour stretched on its own, which also removes a colour cast (Auto Color / Auto Levels).
+ * - `autowhite`: gray-world white balance: each colour is scaled so the three averages meet.
+ * @param {Uint8ClampedArray} data RGBA bytes  @param {string} kind  @param {number} [amount]
+ * @returns {Uint8ClampedArray[]} three tables of 256 entries
+ */
+export function autoLuts(data, kind, amount = 100) {
+  const hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)], luma = new Uint32Array(256), sum = [0, 0, 0];
+  const step = 4 * Math.max(1, Math.floor(data.length / 4 / 1_000_000));
+  let n = 0;
+  for (let i = 0; i < data.length; i += step) {
+    if (data[i + 3] === 0) continue;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    hist[0][r]++; hist[1][g]++; hist[2][b]++;
+    luma[Math.round(0.299 * r + 0.587 * g + 0.114 * b)]++;
+    sum[0] += r; sum[1] += g; sum[2] += b;
+    n++;
+  }
+  const same = () => [0, 1, 2].map(() => levelsLut(0, 255, 1));
+  if (!AUTO_KINDS.includes(kind) || n === 0) return same();
+  let tables;
+  if (kind === "autocolor") {
+    tables = hist.map((h) => { const [lo, hi] = histEnds(h, n, AUTO_CLIP); return stretchLut(lo, hi, 1); });
+  } else if (kind === "autotone") {
+    const [lo, hi] = histEnds(luma, n, AUTO_CLIP);
+    let mean = 0;
+    for (let i = 0; i < 256; i++) mean += i * luma[i];
+    const mid = clamp((mean / n - lo) / Math.max(1, hi - lo), 0.05, 0.95);
+    const gamma = clamp(Math.log(mid) / Math.log(0.5), 0.8, 1.25);
+    const t = stretchLut(lo, hi, gamma);
+    tables = [t, t, t];
+  } else {
+    const mean = sum.map((v) => v / n), grey = (mean[0] + mean[1] + mean[2]) / 3;
+    tables = mean.map((m) => { const gain = m > 1 ? clamp(grey / m, 0.5, 2) : 1; const t = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) t[i] = Math.round(clamp(i * gain, 0, 255)); return t; });
+  }
+  const k = clamp(Number(amount) / 100, 0, 2);
+  return tables.map((t) => { const out = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) out[i] = Math.round(clamp(i + (t[i] - i) * k, 0, 255)); return out; });
 }
