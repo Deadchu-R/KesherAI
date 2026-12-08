@@ -1,7 +1,6 @@
 # Waiting on Roee (kept short; Claude repeats the open ones in the morning message)
 
 Decisions
-- Sound editor, chords from a hum (Basic Pitch): needs a model dependency (ONNX/TF.js model, about 20 MB, Apache 2.0, runs in the page). Not added. Yes or no? Without it the editor keeps YIN (one voice) and the new built-in synth track.
 - Architecture audit: Q1-Q3 approved and done 8.12. Q4-Q8 and the Structural refactors wait for his pick (ARCHITECTURE_AUDIT.md section 4).
 - Self-release switch (Settings > Task inbox > Autonomy).
 
@@ -20,5 +19,6 @@ Checks on his devices
 - Watch app from the phone (code done, waiting for a check on device; branch wear-install): phone app > Settings > Watch > "Install on watch", follow the 7 steps with a Wear OS 3+ watch on the same Wi-Fi. Check: the watch is found, the address fills in by itself, a right code pairs, a wrong code is explained, install shows progress and opens the app on the watch, "Install again / update" updates in place. If anything fails, the screen's "Details" line is what Claude needs.
 
 Answered 8.12 15:07: hub deploy approved; the hub already deploys itself from GitHub (Cloudflare Workers Builds), 0.6.606 is live, nothing left to do. Quiet-part button kept (marks quiet parts, he then selects and deletes).
+Answered 8.12 16:32: Basic Pitch approved (hum/whistle to notes in the sound editor; Apache-2.0, model ~20 MB, loaded only at first use, never while a game runs; build next, pick the lightest runtime).
 Answered 8.12 15:04: Rust `windows` crate approved (DXGI capture + hardware H.264: code done, see the check above); manifold-3d approved (3D boolean, build next).
 Answered 8.12: LosslessScaling is not a game (done); native capture packages (napi) approved; parts-signing-key file deleted.
