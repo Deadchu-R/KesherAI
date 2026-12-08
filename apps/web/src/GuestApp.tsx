@@ -4,6 +4,8 @@ import { getLocale, he$ } from "./i18n";
 import { RichText } from "./RichText";
 import { PluginFrame, type GuestSceneInput } from "./plugins";
 import { GuestLiveChat } from "./GuestLiveChat";
+import { SceneLockChip, useSceneLocks } from "./SceneLockChip";
+import { sceneLockKey } from "./scene-lock";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const TOKEN_KEY = "kesher-token";
@@ -61,18 +63,22 @@ interface SceneEditor {
  * folder, the ones the owner has open now first. A guest joins only those: the others wait for the owner.
  */
 function GuestScenes({ scenes, editor, onOpen }: { scenes: SceneRow[]; editor: SceneEditor | null; onOpen: (s: SceneRow) => void }) {
+  const lk = useSceneLocks("/api/guest/locks");
   if (!editor) return <p className="muted small">{L("עורך התלת ממד לא פעיל במחשב של הבעלים.", "The 3D editor is not on in the owner's KesherAI.")}</p>;
   return (
     <section className="stack guest-scenes">
       <p className="muted small">{L("פותחים סצנה שהבעלים פתוח בה עכשיו: רואים איפה כל אחד מסתכל ואפשר לעקוב אחריו. שום דבר לא זז ולא נשמר מכאן.", "Open a scene the owner has open now: see where everyone looks and follow them. Nothing is moved or saved from here.")}</p>
       {scenes.map((sc) => (
-        <button key={`${sc.engine}|${sc.project}|${sc.scene}`} type="button" className="card guest-scene" onClick={() => onOpen(sc)}>
+        <div key={`${sc.engine}|${sc.project}|${sc.scene}`} className="stack guest-scene-wrap">
+        <button type="button" className="card guest-scene" onClick={() => onOpen(sc)}>
           <span className="row guest-scene-top">
             <b className="grow" dir="ltr">🧊 {sc.scene.split("/").pop()}</b>
             {sc.open ? <span className="pill small guest-live">● {L("פתוח עכשיו", "Open now")}</span> : <span className="muted small">{L("סגור", "Closed")}</span>}
           </span>
           <span className="muted small" dir="ltr">{sc.engine === "godot" ? "Godot" : "Unity"} · {sc.project === "." ? "" : `${sc.project}/`}{sc.scene.replace(/^res:\/\//, "")}</span>
         </button>
+        <SceneLockChip lockKey={sceneLockKey(sc.project, sc.scene)} locks={lk.locks} you={lk.you} canEdit={lk.canEdit} isOwner={false} send={lk.send} />
+        </div>
       ))}
     </section>
   );

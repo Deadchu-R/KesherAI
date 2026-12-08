@@ -5896,3 +5896,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .images-progress { max-width: min(420px, 100%); margin: 4px 0 8px; }
 .images-progress .job-text b { color: var(--text); font-weight: 600; }
 .study-kinds { margin-top: 8px; }
+/* The lock chip under a scene on the Scenes list (guest and owner): wraps, never leaves its box. */
+.scene-lock { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; min-width: 0; }
+.scene-lock .pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-lock button { min-height: 36px; }
+.standin-scenes > .stack { flex-basis: 100%; min-width: 0; }
