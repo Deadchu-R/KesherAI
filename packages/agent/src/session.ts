@@ -2030,7 +2030,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
               continue;
             }
           }
-          if (!abort.signal.aborted && stopContinues < 2) {
+          if (this.hooks?.stop && !abort.signal.aborted && stopContinues < 2) {
             stopRan = true;
             const again = await this.hooks?.stop?.(stopContinues > 0).catch(() => undefined);
             if (again) {
