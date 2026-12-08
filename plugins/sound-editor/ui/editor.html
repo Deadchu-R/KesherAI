@@ -57,8 +57,14 @@
           <button id="spectrumBtn" data-t="spectrumBtn" title="How loud each pitch is in the selection (or the whole sound)">📊 Spectrum</button>
           <button id="clean" data-t="clean" title="Select a stretch of only noise first, or nothing (the quiet moments are used)">🧹 Clean noise</button>
           <button id="toInst" class="primary" data-t="toInst">🎻 To an instrument…</button>
+          <button id="toNotes" data-t="toNotes" title="Hum or whistle to notes on a synth track (an AI model on this device, loaded when you first press it)">🎼 Hum to notes</button>
           <button id="toVoice" data-t="toVoice">🗣 In another voice…</button>
           <button id="aiSel" class="primary" data-t="aiSel">✦ With AI…</button>
+        </div>
+        <div id="notesRow" class="notesRow" hidden role="status">
+          <span id="notesInfo" class="grow"></span>
+          <button id="notesAdd" class="primary" data-t="notesAdd">＋ Add as a synth track</button>
+          <button id="notesDrop" data-t="notesDrop" aria-label="Dismiss">✕</button>
         </div>
         <p class="hint muted small" data-t="hint">Drag to select · Space play · Delete cut · Ctrl+A all · Esc let go</p>
       </section>

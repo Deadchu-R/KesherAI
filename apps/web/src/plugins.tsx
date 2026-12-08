@@ -365,6 +365,13 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
           }
           return { path, captions };
         }
+        // "A game is running" (the shared game signal behind the light profile): the sound editor's note model must not
+        // load while it is true, on this computer or from the phone.
+        case "sound.busy": {
+          need("sound");
+          const lp = await api<{ game?: { message?: string } }>("/api/light-profile").catch(() => ({}) as { game?: { message?: string } });
+          return lp.game ? { busy: true, message: String(lp.game.message ?? "") } : { busy: false };
+        }
         // Voices on this computer for the sound editor's "In another voice": the cloned ones (any language, Hebrew too)
         // and Kokoro's (English).
         case "sound.voices": {

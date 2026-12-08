@@ -50,6 +50,7 @@ Browser libraries shipped inside a plugin's own folder (no network at runtime):
 | Library | Licence | Why |
 |---|---|---|
 | manifold-3d 3.5.5 (exact version pinned in `package.json`; copy in `plugins/model-editor/ui/vendor/manifold`, made by `tools/vendor-manifold.mjs`, its LICENSE kept beside it) | Apache-2.0 | The 3D editor's boolean: union, subtract, intersect (approved 8.12). Loaded only when a boolean is used. |
+| @spotify/basic-pitch 1.0.1 (model files) and TensorFlow.js 3.21.0 (core, converter, CPU and WebGL backends), exact versions pinned in `package.json` (dev dependencies); copies in `plugins/sound-editor/ui/vendor/basic-pitch`, made by `tools/vendor-basic-pitch.mjs`, the LICENSE kept beside them | Apache-2.0 | The sound editor's "Hum to notes" (approved 8.12 16:32). Loaded only at first use, never while a game runs, no network. |
 
 ## Privacy
 
