@@ -108,3 +108,6 @@ select { background: var(--well); border: 1px solid var(--line); border-radius: 
 .rollBox #prInfo { min-width: 0; overflow-wrap: anywhere; }
 .rollBox input[type=number] { width: 64px; }
 @media (max-width: 600px) { .rollBox button, .rollBox select { min-height: 40px; } }
+.rollPage { overflow: auto; padding: 8px; }
+.rollFull { height: calc(100% - 0px); }
+.rollFull .rollScroll { flex: 1; max-height: none; min-height: 160px; }

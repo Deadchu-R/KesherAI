@@ -1,0 +1,95 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Piano roll</title>
+  <link rel="stylesheet" href="editor.css" />
+</head>
+<body class="rollPage">
+  <!-- The piano roll as a chat surface (manifest ui.surfaces "roll"): the side panel, or full screen on a phone and in remote.
+       The notes are kept in the plugin's storage under "roll:<item id>"; nothing leaves the computer and no model runs. -->
+  <div class="rollBox rollFull">
+    <div class="row"><b class="grow" id="title"></b><span class="muted small" id="status" role="status"></span></div>
+    <div class="row">
+      <label class="row"><span id="lLen"></span> <select id="len"><option value="0.25">¼</option><option value="0.5" selected>½</option><option value="1">1</option><option value="2">2</option></select></label>
+      <label class="row"><span id="lWave"></span> <select id="wave"><option value="saw"></option><option value="triangle"></option><option value="square"></option><option value="sine"></option></select></label>
+      <label class="row"><input type="number" id="bpm" value="100" min="20" max="300" aria-label="BPM" /> BPM</label>
+    </div>
+    <div class="rollScroll" id="scroll"><canvas id="cv" aria-label="Piano roll"></canvas></div>
+    <div class="row">
+      <button id="play" class="primary"></button>
+      <button id="quant"></button>
+      <button id="clear"></button>
+      <span class="grow muted small" id="info"></span>
+      <button id="ask"></button>
+    </div>
+  </div>
+  <script src="kesher.js"></script>
+  <script type="module">
+    import { rollBeats, rollSize, drawRoll } from "./pianoroll.js";
+    import { attachRollPointer } from "./roll-view.js";
+    import { cleanNotes, lengthBeats, quantize, renderSynth } from "./synth.js";
+    const $ = (id) => document.getElementById(id);
+    const he = /^he\b/i.test(navigator.language || "");
+    const L = (a, b) => (he ? a : b);
+    const TEXT = {
+      lLen: L("תו", "Note"), lWave: L("צליל", "Sound"), play: L("▶ נגן", "▶ Play"), stop: L("■ עצור", "■ Stop"), quant: L("יישור", "Align"), clear: L("ניקוי", "Clear"),
+      ask: L("שאל את הצ׳אט", "Ask the chat"), saved: L("נשמר", "Saved"), hint: L("הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize"),
+      count: (n) => L(`${n} תווים`, `${n} notes`), sent: L("נשלח לצ׳אט", "Sent to the chat"),
+    };
+    ["lLen", "lWave", "play", "quant", "clear", "ask"].forEach((id) => ($(id).textContent = TEXT[id]));
+    [...$("wave").options].forEach((o, i) => (o.textContent = [L("משונן", "Saw"), L("משולש", "Triangle"), L("מרובע", "Square"), L("סינוס", "Sine")][i]));
+    let item = null, notes = [], timer = 0, src = null, ctx = null;
+    const len = () => +$("len").value || 0.5;
+    const beats = () => rollBeats(lengthBeats(notes));
+    /** Repaints the grid at the screen's density; `active` is the dragged note (or -1). */
+    function draw(active = -1) {
+      const { w, h } = rollSize(beats()), dpr = window.devicePixelRatio || 1, cv = $("cv");
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = `${w}px`; cv.style.height = `${h}px`;
+      const g = cv.getContext("2d"), css = getComputedStyle(document.documentElement), v = (n, d) => css.getPropertyValue(n).trim() || d;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawRoll(g, beats(), notes, { ink: v("--muted", "#9b9fa8"), accent: v("--accent", "#8fa2ff"), line: v("--line", "#3a3c42"), dark: "rgba(0,0,0,0.28)" }, active);
+      $("info").textContent = notes.length ? TEXT.count(notes.length) : TEXT.hint;
+    }
+    /** Keeps the notes (a moment after the last edit) and tells the chat, which shows "Saved". */
+    function save() {
+      clearTimeout(timer);
+      timer = setTimeout(() => kesher.call("storage.set", { key: "roll:" + item.id, value: { notes, bpm: +$("bpm").value || 100, wave: $("wave").value } })
+        .then(() => { $("status").textContent = TEXT.saved; kesher.call("surface.saved", {}); }, (e) => { $("status").textContent = String(e.message ?? e); }), 400);
+    }
+    function stop() { try { src?.stop(); } catch { /* already stopped */ } src = null; $("play").textContent = TEXT.play; }
+    $("play").onclick = async () => {
+      if (src) return stop();
+      if (!notes.length) { $("status").textContent = TEXT.hint; return; }
+      ctx ??= new AudioContext();
+      const out = renderSynth(notes, { bpm: +$("bpm").value || 100, rate: ctx.sampleRate, wave: $("wave").value });
+      const buf = ctx.createBuffer(1, out.samples[0].length, ctx.sampleRate);
+      buf.copyToChannel(out.samples[0], 0);
+      const s = ctx.createBufferSource();
+      s.buffer = buf; s.connect(ctx.destination);
+      s.onended = () => { if (src === s) stop(); };
+      src = s;
+      $("play").textContent = TEXT.stop;
+      await ctx.resume();
+      s.start();
+    };
+    $("quant").onclick = () => { notes = quantize(notes, Math.min(len(), 1)); draw(); save(); };
+    $("clear").onclick = () => { stop(); notes = []; draw(); save(); };
+    $("bpm").onchange = $("wave").onchange = save;
+    // surface.ask: a message in the chat this roll was opened from, with the notes, so the model can suggest changes.
+    $("ask").onclick = () => kesher.call("surface.ask", { selection: notes.map((n) => `${n.note}@${n.at}x${n.len}`).join(" "), instruction: L("מה כדאי לשנות בתווים האלה?", "What should I change in these notes?") })
+      .then(() => ($("status").textContent = TEXT.sent), (e) => ($("status").textContent = String(e.message ?? e)));
+    attachRollPointer($("cv"), { notes: () => notes, set: (n, final) => { notes = n; if (final) save(); }, beats, len, draw });
+    kesher.call("surface.item").then(async (i) => {
+      item = i;
+      $("title").textContent = i.title || i.id;
+      const v = await kesher.call("storage.get", { key: "roll:" + i.id });
+      notes = cleanNotes(v?.notes);
+      if (Number.isFinite(v?.bpm)) $("bpm").value = String(Math.round(v.bpm));
+      if (["saw", "triangle", "square", "sine"].includes(v?.wave)) $("wave").value = v.wave;
+      draw();
+    }, (e) => { $("status").textContent = String(e.message ?? e); draw(); });
+  </script>
+</body>
+</html>
