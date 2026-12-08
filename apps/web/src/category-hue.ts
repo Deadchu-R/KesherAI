@@ -22,6 +22,10 @@ const HUES: Record<string, number> = {
   music: 20,
   speech: 60,
   storage: 180,
+  // The menu's page groups (sidebar pins and the home tools): the same colours as the nearest tool category.
+  create: 330,
+  work: 45,
+  assistant: 150,
 };
 
 /**

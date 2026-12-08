@@ -33,6 +33,7 @@ import { api, isRemote } from "./api";
 import { startPolling } from "./poll";
 import { getLocale, t } from "./i18n";
 import { Sidebar } from "./Sidebar";
+import { categoryStyle } from "./category-hue";
 import { useAppMenu } from "./AppMenu";
 import { ToolIcon } from "./ToolIcon";
 import { useAppearance } from "./appearance";
@@ -277,7 +278,7 @@ function Home() {
         ) : (
           app.pinned.length > 0 && (
             <nav key="pins" className="home-pins" aria-label={t("allTools")}>
-              {app.pinned.map((e) => <a key={e.key} href={e.href}><span aria-hidden="true"><ToolIcon href={e.href!} fallback={e.icon} /></span> {e.label}</a>)}
+              {app.pinned.map((e) => <a key={e.key} href={e.href} className="cat-coded" style={categoryStyle(e.group ?? "", document.documentElement.dataset.light === "1")}><span aria-hidden="true"><ToolIcon href={e.href!} fallback={e.icon} /></span> {e.label}</a>)}
             </nav>
           )
         ),

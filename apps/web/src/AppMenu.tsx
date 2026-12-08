@@ -11,7 +11,7 @@ import { useShortcuts } from "./SidebarShortcuts";
 import { useParts } from "./parts";
 
 /** One entry of the menu. `href` opens a page (or, for http/https, a site outside); `run` does an action. */
-export interface MenuEntry { key: string; label: string; icon: string; href?: string; run?: () => void; external?: boolean; tool?: boolean }
+export interface MenuEntry { key: string; label: string; icon: string; href?: string; run?: () => void; external?: boolean; tool?: boolean; group?: string }
 
 /** The menu's three parts, in their order. */
 export interface AppMenu { main: MenuEntry[]; pinned: MenuEntry[]; shortcuts: MenuEntry[] }
@@ -31,7 +31,7 @@ export function useAppMenu(): AppMenu {
     ],
     pinned: pins.flatMap((href) => {
       const n = nav.find((x) => x.href === href);
-      return n ? [{ key: href, label: n.label, icon: NAV_ICONS[href] ?? "•", href, tool: true }] : [];
+      return n ? [{ key: href, label: n.label, icon: NAV_ICONS[href] ?? "•", href, tool: true, group: n.group }] : [];
     }),
     shortcuts: shortcuts.map((s) => ({ key: `sc:${s.id}`, label: s.label, icon: s.image ? "🌐" : s.icon ?? "⭐", href: s.href, external: /^https?:/i.test(s.href) })),
   };

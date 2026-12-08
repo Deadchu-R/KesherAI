@@ -28,3 +28,9 @@ test("the Models page tabs have their own different hues", () => {
   const ids = ["chat", "code", "image", "video", "music", "speech", "more", "storage"];
   assert.equal(new Set(ids.map(categoryHue)).size, ids.length);
 });
+
+test("the menu's page groups have fixed hues apart from each other", () => {
+  const ids = ["create", "work", "assistant", "system"];
+  assert.equal(new Set(ids.map(categoryHue)).size, ids.length);
+  assert.equal(categoryHue("create"), 330);
+});
