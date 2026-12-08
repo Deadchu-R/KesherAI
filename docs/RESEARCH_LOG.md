@@ -5675,3 +5675,5 @@ Node 22), not on the PC.
 - Term pictures live in the browser (localStorage, shrunk to 220 px, at most 60), so the deck file gets them on the client when the checkbox is ticked; the server route is unchanged.
 - Language and weight: no new runtime; one scheduler object per target value (cached). Nothing to measure.
 - Stopped at: placing imported term pictures into matching lectures (match by lecture title and term) and a phone-side picture picker.
+
+- Build (8.12, branch moe-f): steps 1 and 2 done (`gguf-moe.ts`, `moe-offload.ts` in packages/shared). Design choices: tensor sizes come from the gaps between tensor offsets (no ggml type table to keep in sync; the last tensor needs the file size); the reader takes a buffer so the caller reads only the header bytes; `--n-cpu-moe` is the primary flag and `-ot` an option (same split, first N layers); reserve 2 GB VRAM and 6 GB RAM; q8_0 KV when ctx >= 32k or f16 KV > 15% of the card; -b/-ub 2048 only when experts are offloaded (to be confirmed by the sweep). Nothing was run. Stopped at: step 3 (benchmark route) next.
