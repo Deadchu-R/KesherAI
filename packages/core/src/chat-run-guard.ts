@@ -57,7 +57,7 @@ export function watchChatTurns(chat: GuardedChat, o: { on: () => boolean; limits
     seen = 0;
     waiting = false;
     const probe = async () => ({ fp: waiting ? `w${now()}` : String(seen), files: [] });
-    const guard = new RunGuard(new RunWatch(limitsFor(0, o.limits()), now, probe), { log: () => undefined, advise: ({ reason }) => chat.runGuardAdvice(reason) }, now);
+    const guard = new RunGuard(new RunWatch(limitsFor(0, o.limits()), now, probe), { log: () => undefined, advise: ({ reason }) => chat.runGuardAdvice(reason === "danger" ? "stuck" : reason) }, now);
     const timer = setInterval(() => void guard.tick().catch(() => undefined), o.everyMs ?? CHAT_GUARD_EVERY_MS);
     timer.unref?.();
     turn = { guard, timer };

@@ -16,10 +16,11 @@
  * Everything takes its clock and model calls as parameters, so tests run with fakes and no real waiting.
  */
 import { createHash } from "node:crypto";
+import { dangerReason } from "@kesher/agent";
 import { HEAVY_STEP_CHARS } from "./usage-log.js";
 
 /** Why a run is stopped: no progress, the same step again and again, the request budget, or the safety ceiling. */
-export type StopReason = "stall" | "repeat" | "budget" | "ceiling";
+export type StopReason = "stall" | "repeat" | "budget" | "ceiling" | "danger";
 
 /** What makes a rescue or an advice: a hard rule, or the watchdog's verdict. */
 export type Worry = StopReason | "stuck" | "off-task";
@@ -108,6 +109,8 @@ export function stopNote(reason: StopReason, o: { stallMinutes: number; maxReque
       return `Stopped at the request budget (${o.maxRequests}).`;
     case "ceiling":
       return `Stopped at the ${o.ceilingMinutes}-minute safety limit.`;
+    case "danger":
+      return "Stopped: a step ran a dangerous command (the reason is in the watch log).";
   }
 }
 
@@ -267,6 +270,27 @@ export interface GuardHooks {
   log: (line: string) => void;
 }
 
+/** Tool names of an outside coder's shell step (OpenCode `bash`, Claude `Bash`, Gemini `run_shell_command`, ...). */
+const SHELL_TOOLS = /^(bash|shell|sh|run_command|run_shell_command|execute|exec|terminal|powershell|cmd|command)$/i;
+
+/**
+ * Reads the command line of a shell step of an outside coder, which has its own permissions and so never goes through
+ * KesherAI's approval gate.
+ *
+ * @param s - The step.
+ * @returns The command line, or undefined when the step is not a shell step or holds no command.
+ */
+export function shellCommandOf(s: AgentStep): string | undefined {
+  if (!SHELL_TOOLS.test(s.tool.trim())) return undefined;
+  const a = s.args;
+  if (typeof a === "string") return a.trim() || undefined;
+  if (!a || typeof a !== "object") return undefined;
+  const o = a as Record<string, unknown>;
+  const inner = o.input && typeof o.input === "object" ? (o.input as Record<string, unknown>) : o;
+  for (const k of ["command", "cmd", "script", "input"]) if (typeof inner[k] === "string" && (inner[k] as string).trim()) return (inner[k] as string).trim();
+  return undefined;
+}
+
 /** Joins a {@link RunWatch}, the rescue and the watchdog for one run. Call {@link RunGuard.step} per step and {@link RunGuard.tick} on a timer. */
 export class RunGuard {
   /** Set once a stop was ordered. */
@@ -285,14 +309,24 @@ export class RunGuard {
    * @param now - The clock.
    * @param lookEveryMs - How often the watchdog looks.
    * @param overBaseline - Says why a request count is far above the usual for this kind of run (usage-log.ts), or undefined.
+   * @param workspace - The run's project folder. Set only for an outside coder with its own permissions (inbox): a shell step
+   *   that `dangerReason` (the same list as the chat's approval gate) names stops the run, because nobody can be asked.
    */
-  constructor(readonly watch: RunWatch, private readonly hooks: GuardHooks, private readonly now: () => number, private readonly lookEveryMs = LOOK_EVERY_MS, private readonly overBaseline?: (requests: number) => string | undefined) {
+  constructor(readonly watch: RunWatch, private readonly hooks: GuardHooks, private readonly now: () => number, private readonly lookEveryMs = LOOK_EVERY_MS, private readonly overBaseline?: (requests: number) => string | undefined, private readonly workspace?: string) {
     this.lastLook = now();
   }
 
   /** Records one step; a limit reached acts at once. */
   step(s: AgentStep): void {
     if (this.stopped) return;
+    const cmd = this.workspace !== undefined ? shellCommandOf(s) : undefined;
+    const danger = cmd ? dangerReason(cmd, this.workspace) : undefined;
+    if (danger && this.hooks.stop) {
+      this.hooks.log(`Dangerous command (${danger}): ${cmd!.replace(/\s+/g, " ").slice(0, 160)}`);
+      this.stopped = "danger";
+      this.hooks.stop("danger");
+      return;
+    }
     const size = (typeof s.args === "string" ? s.args : JSON.stringify(s.args ?? "")).length;
     if (size > HEAVY_STEP_CHARS) this.flag(`Heavy step: ${s.tool} (${size} characters of input)`);
     const r = this.watch.step(s);

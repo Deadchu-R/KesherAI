@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { limitsFor, parseReview, parseWatchVerdict, REPEAT_LIMIT, RunGuard, RunWatch, stepKey, stepLine, stopNote, type GuardHooks, type StopReason } from "./agent-watch.js";
+import { limitsFor, parseReview, parseWatchVerdict, REPEAT_LIMIT, RunGuard, RunWatch, shellCommandOf, stepKey, stepLine, stopNote, type GuardHooks, type StopReason } from "./agent-watch.js";
 
 /** A fake clock the tests move by hand. */
 function clock() {
@@ -211,4 +211,38 @@ test("stepLine: a huge step becomes one short line quickly", () => {
   assert.ok(line.startsWith(`write_file {"path":"a.ts","content":"const x = 1;\\n const`), line.slice(0, 80));
   assert.ok(line.length < 300);
   assert.ok(!/\s{2}/.test(line));
+});
+
+test("shellCommandOf: reads the command of an outside coder's shell step, nothing else", () => {
+  assert.equal(shellCommandOf({ tool: "bash", args: { command: " ls -la " } }), "ls -la");
+  assert.equal(shellCommandOf({ tool: "Bash", args: { input: { command: "git status" } } }), "git status");
+  assert.equal(shellCommandOf({ tool: "run_shell_command", args: "pnpm test" }), "pnpm test");
+  assert.equal(shellCommandOf({ tool: "read", args: { command: "rm -rf /" } }), undefined);
+  assert.equal(shellCommandOf({ tool: "bash", args: { cwd: "x" } }), undefined);
+  assert.equal(shellCommandOf({ tool: "bash" }), undefined);
+});
+
+test("RunGuard: with a workspace, a dangerous shell step of an outside coder stops the run and is logged; safe ones pass", () => {
+  const c = clock();
+  const log: string[] = [];
+  const stops: StopReason[] = [];
+  const w = new RunWatch(limits, c.now, async () => ({ fp: "a", files: [] }));
+  const g = new RunGuard(w, { log: (l) => log.push(l), stop: (r) => stops.push(r) }, c.now, undefined, undefined, "/work/tree");
+  g.step({ tool: "bash", args: { command: "pnpm test" } });
+  assert.deepEqual(stops, []);
+  g.step({ tool: "bash", args: { command: "git push --force origin main" } });
+  assert.deepEqual(stops, ["danger"]);
+  assert.match(log[0]!, /^Dangerous command/);
+  g.step({ tool: "bash", args: { command: "git push --force origin main" } });
+  assert.deepEqual(stops, ["danger"]); // once
+});
+
+test("RunGuard: without a workspace (a chat or self-work with its own gate) a dangerous command is not judged here", () => {
+  const { g, stops } = guardFor({});
+  g.step({ tool: "bash", args: { command: "git push --force origin main" } });
+  assert.deepEqual(stops, []);
+});
+
+test("stopNote: the danger stop says so", () => {
+  assert.match(stopNote("danger", { stallMinutes: 1, maxRequests: 1, ceilingMinutes: 1 }), /dangerous command/);
 });
