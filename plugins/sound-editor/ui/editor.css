@@ -93,3 +93,5 @@ select { background: var(--well); border: 1px solid var(--line); border-radius: 
 .layer-vol { width: 80px; height: 24px; margin: 0; }
 .layer-pan { width: 56px; height: 24px; margin: 0; }
 .layer.solo .layer-tools button:first-of-type { background: var(--accent, #b9a6ff); color: #121213; }
+.spectrum { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 9 / 4; background: var(--well); border: 1px solid var(--line); border-radius: 6px; }
+#spectrumInfo { display: block; overflow-wrap: anywhere; }

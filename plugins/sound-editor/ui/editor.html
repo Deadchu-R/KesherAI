@@ -54,6 +54,7 @@
           <button id="dcRemove" data-t="dcRemove">DC Remove</button>
           <button id="trimZeroCross" data-t="trimZeroCross">Trim to zero</button>
           <button id="makeLoop" data-t="makeLoop">🔁 Make loop</button>
+          <button id="spectrumBtn" data-t="spectrumBtn" title="How loud each pitch is in the selection (or the whole sound)">📊 Spectrum</button>
           <button id="clean" data-t="clean" title="Select a stretch of only noise first, or nothing (the quiet moments are used)">🧹 Clean noise</button>
           <button id="toInst" class="primary" data-t="toInst">🎻 To an instrument…</button>
           <button id="toVoice" data-t="toVoice">🗣 In another voice…</button>
@@ -145,6 +146,14 @@
     <form method="dialog" class="stack">
       <strong data-t="keysH">Shortcuts (as in Audition)</strong>
       <table class="keys" id="keysTable"></table>
+      <div class="row"><span class="grow"></span><button value="ok" class="primary" data-t="close">Close</button></div>
+    </form>
+  </dialog>
+  <dialog id="spectrumDialog">
+    <form method="dialog" class="stack">
+      <strong data-t="spectrumH">Spectrum</strong>
+      <canvas id="spectrumCanvas" class="spectrum" width="360" height="160" role="img" aria-label="Spectrum"></canvas>
+      <small id="spectrumInfo"></small>
       <div class="row"><span class="grow"></span><button value="ok" class="primary" data-t="close">Close</button></div>
     </form>
   </dialog>
