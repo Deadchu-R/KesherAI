@@ -5558,3 +5558,9 @@ Node 22), not on the PC.
   200+ real boards on the phone.
 - Language and weight: all fixes stay in TypeScript (file I/O bound; nothing to move to a native helper).
 - Stopped at: scan done (3 fixes, tests, budgets); the device checks above are left for the PC.
+
+## 2026-12-08 Study: per-lesson visual aids (first slice, no model)
+- What shipped: lecture view "🧩 Aids" built by pure logic from the lecture text and terms (`apps/web/src/study-aids.ts`): concept map (terms linked by shared sentences), timeline (sentences with a year), formula and definition cards, "what to do next" checklist. Hebrew and English, wraps at 390 px, same page in the chat panel and remote.
+- Language and weight: TypeScript only, runs in the page in milliseconds, no model, nothing resident.
+- Next slices: card counts in the checklist (pass `LectureRow.cards`), a drawn graph for the map on wide screens, pictures per term, and a real student's feedback on which aid is used.
+- Stopped at: code and tests done; device checks (phone and PC) and rendering the board are left to the lead.

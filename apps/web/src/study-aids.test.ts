@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { conceptMap, factCards, nextSteps, splitSentences, timeline } from "./study-aids";
+
+const terms = [
+  { term: "לב", en: "Heart", explain: "x" },
+  { term: "עורק", explain: "y" },
+  { term: "כליה", explain: "z" },
+  { term: "נשכח", explain: "never mentioned" },
+];
+const text = "[00:05] הלב שואב דם אל העורק הראשי. העורק מוביל דם לכליה. The Heart pumps blood. הכליה מסננת.";
+
+test("sentences lose transcript marks and tiny pieces", () => {
+  const s = splitSentences(text);
+  assert.equal(s.length, 4);
+  assert.ok(!s[0]!.includes("[00:05]"));
+});
+
+test("concept map links terms that share a sentence and skips unmentioned terms", () => {
+  const map = conceptMap(terms, text);
+  assert.ok(!map.some((n) => n.term === "נשכח"));
+  const heart = map.find((n) => n.term === "לב")!;
+  assert.deepEqual(heart.links.map((l) => l.term), ["עורק"]);
+  assert.equal(heart.mentions, 2);
+});
+
+test("timeline sorts by year and ignores numbers that are not years", () => {
+  const t = timeline("In 1998 the drug was approved. In 1901 it was found. It has 12345 parts and 2.5 mg. הבדיקה בשנת 2015 נוספה.");
+  assert.deepEqual(t.map((i) => i.year), [1901, 1998, 2015]);
+});
+
+test("fact cards find formulas and definitions", () => {
+  const cards = factCards("Ohm: V = I * R holds here. Bradycardia is defined as a pulse under 60. הלחץ הוא כוח ליחידת שטח. A plain remark about nothing.");
+  assert.equal(cards[0]!.kind, "formula");
+  assert.equal(cards.filter((c) => c.kind === "definition").length, 2);
+  assert.equal(cards.length, 3);
+});
+
+test("next steps point at the first open step", () => {
+  assert.equal(nextSteps({}).next, "summarize");
+  const r = nextSteps({ summary: "s", terms, notes: "n", audio: "a", cardCount: 0 });
+  assert.equal(r.next, "cards");
+  assert.equal(r.steps.find((x) => x.id === "summarize")!.done, true);
+});
