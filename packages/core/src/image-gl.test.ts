@@ -248,7 +248,7 @@ test("WebGL2 layer stack (blend modes, masks, opacity, offsets) matches the canv
       const cut = make(30, 20, 77, (i) => (i % 5 === 0 ? 128 : 255));
       const cutMask = make(30, 20, 5, (i) => (i % 3 === 0 ? 0 : i % 3 === 1 ? 255 : 100));
       const gl = createGlStack();
-      const modes = ["source-over", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "soft-light", "difference"];
+      const modes = ["source-over", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "soft-light", "difference", "hue", "saturation", "color", "luminosity"];
       const worst: Record<string, number> = {};
       const worstOpaque: Record<string, number> = {};
       let on = true;
@@ -289,7 +289,7 @@ test("WebGL2 layer stack (blend modes, masks, opacity, offsets) matches the canv
         (opaque ? worstOpaque : worst)[blend] = m;
       }
       if (!on) return { gl: false };
-      const refused = [gl.compose(w, h, [{ canvas: base, x: 0, y: 0, opacity: 1, blend: "luminosity" }]), gl.compose(w, h, [])];
+      const refused = [gl.compose(w, h, [{ canvas: base, x: 0, y: 0, opacity: 1, blend: "no-such-mode" }]), gl.compose(w, h, [])];
       const sized = gl.compose(w, h, [{ canvas: base, x: 0, y: 0, opacity: 1, blend: "source-over", mask: cutMask }]);
       return { gl: true, worst, worstOpaque, refused, sized, ready: gl.ready() };
     });

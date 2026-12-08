@@ -1,9 +1,9 @@
 // WebGL2 layer compositor, first slice: the plain pixel layers of the stack (position, opacity, blend mode, layer mask)
 // are composed on the graphics card, one small pass per layer, instead of a canvas drawImage plus a masked copy per
 // layer. The separable blend modes are here (normal, multiply, screen, overlay, darken, lighten, color-dodge,
-// color-burn, soft-light, difference), with the W3C compositing maths the canvas uses. Anything else (colour,
-// luminosity, an unknown mode, a layer larger than the card allows, a mask of another size, no WebGL2, a lost
-// context) makes `compose` answer null and the caller keeps the canvas path.
+// color-burn, soft-light, difference) and the four non-separable ones (hue, saturation, color, luminosity), with the
+// W3C compositing maths the canvas uses. Anything else (an unknown mode, a layer larger than the card allows, a mask
+// of another size, no WebGL2, a lost context) makes `compose` answer null and the caller keeps the canvas path.
 // Checked against the canvas result in packages/core/src/image-gl.test.ts.
 
 /* global document */
@@ -28,6 +28,21 @@ vec3 soft(vec3 b, vec3 s) {
   vec3 d = mix(sqrt(b), ((16.0 * b - 12.0) * b + 4.0) * b, vec3(lessThanEqual(b, vec3(0.25))));
   return mix(b + (2.0 * s - 1.0) * (d - b), b - (1.0 - 2.0 * s) * b * (1.0 - b), vec3(lessThanEqual(s, vec3(0.5))));
 }
+// The W3C non-separable helpers: Lum, ClipColor, SetLum, Sat, SetSat.
+float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
+vec3 clipColor(vec3 c) {
+  float l = lum(c), n = min(c.r, min(c.g, c.b)), x = max(c.r, max(c.g, c.b));
+  if (n < 0.0) c = l + (c - l) * l / (l - n);
+  if (x > 1.0) c = l + (c - l) * (1.0 - l) / (x - l);
+  return c;
+}
+vec3 setLum(vec3 c, float l) { return clipColor(c + (l - lum(c))); }
+float sat(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
+vec3 setSat(vec3 c, float s) {
+  float n = min(c.r, min(c.g, c.b)), x = max(c.r, max(c.g, c.b));
+  if (x <= n) return vec3(0.0);
+  return (c - n) * s / (x - n);
+}
 vec3 blend(vec3 b, vec3 s) {
   if (mode == 1) return b * s;
   if (mode == 2) return b + s - b * s;
@@ -38,6 +53,10 @@ vec3 blend(vec3 b, vec3 s) {
   if (mode == 7) return vec3(b.r == 1.0 ? 1.0 : s.r == 0.0 ? 0.0 : 1.0 - min(1.0, (1.0 - b.r) / s.r), b.g == 1.0 ? 1.0 : s.g == 0.0 ? 0.0 : 1.0 - min(1.0, (1.0 - b.g) / s.g), b.b == 1.0 ? 1.0 : s.b == 0.0 ? 0.0 : 1.0 - min(1.0, (1.0 - b.b) / s.b));
   if (mode == 8) return soft(b, s);
   if (mode == 9) return abs(b - s);
+  if (mode == 10) return setLum(setSat(s, sat(b)), lum(b));   // hue
+  if (mode == 11) return setLum(setSat(b, sat(s)), lum(b));   // saturation
+  if (mode == 12) return setLum(s, lum(b));                   // color
+  if (mode == 13) return setLum(b, lum(s));                   // luminosity
   return s;
 }
 
@@ -61,7 +80,7 @@ void main() {
 }`;
 
 /** The canvas globalCompositeOperation names this compositor knows, with the shader's mode number. */
-export const GL_BLEND_MODES = { "source-over": 0, multiply: 1, screen: 2, overlay: 3, darken: 4, lighten: 5, "color-dodge": 6, "color-burn": 7, "soft-light": 8, difference: 9 };
+export const GL_BLEND_MODES = { "source-over": 0, multiply: 1, screen: 2, overlay: 3, darken: 4, lighten: 5, "color-dodge": 6, "color-burn": 7, "soft-light": 8, difference: 9, hue: 10, saturation: 11, color: 12, luminosity: 13 };
 
 /**
  * A reusable WebGL2 layer compositor. Nothing is created until the first `compose`; when WebGL2 is missing or fails it
