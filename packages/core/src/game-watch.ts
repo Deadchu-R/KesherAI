@@ -46,6 +46,11 @@ export class GameWatch {
     return this.programs.list.map((p) => p.name);
   }
 
+  /** The last read of the process list and when it was read (for the processor and memory rules; no new scan). */
+  programSample(): { at: number; list: Array<{ name: string; cpuSec?: number; ramMb?: number }> } {
+    return this.programs;
+  }
+
   /** Process id → name for the programs in the last look (Windows; empty elsewhere). For the graphics card's per-process list. */
   programPids(): Map<number, string> {
     return new Map(this.programs.list.flatMap((p) => (p.pid ? [[p.pid, p.name] as [number, string]] : [])));

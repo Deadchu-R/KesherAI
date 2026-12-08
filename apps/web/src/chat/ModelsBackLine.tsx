@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale } from "../i18n";
-import { gameNowLine, modelsBackLine, showModelsBack, type GameNow, type ModelsBack } from "../models-back";
+import { gameNowLine, modelsBackLine, showModelsBack, whyGameLine, type GameNow, type ModelsBack, type WhyGame } from "../models-back";
 
 /** Where the chat keeps the time of the line the user closed (one line per game, for every chat). */
 const CLOSED_KEY = "kesher.modelsBackClosed";
@@ -15,12 +15,14 @@ const CLOSED_KEY = "kesher.modelsBackClosed";
 export function ModelsBackLine() {
   const [back, setBack] = useState<ModelsBack | undefined>();
   const [game, setGame] = useState<GameNow | undefined>();
+  const [why, setWhy] = useState<WhyGame[]>([]);
   const [closedAt, setClosedAt] = useState<number | undefined>(() => Number(localStorage.getItem(CLOSED_KEY)) || undefined);
   useEffect(() => {
     let alive = true;
-    const look = () => void api<{ back?: ModelsBack; game?: GameNow }>("/api/light-profile").then((s) => {
+    const look = () => void api<{ back?: ModelsBack; game?: GameNow; why?: WhyGame[] }>("/api/light-profile").then((s) => {
       if (!alive) return;
       setBack(s.back);
+      setWhy(s.why ?? []);
       setGame(s.game?.active && s.game.blocksLocal ? s.game : undefined);
     }, () => undefined);
     look();
@@ -39,7 +41,7 @@ export function ModelsBackLine() {
     };
     return (
       <div className="models-back-line" role="status">
-        <span className="grow" dir="auto">{gameNowLine(game, he)}</span>
+        <span className="grow" dir="auto">{gameNowLine(game, he)}{whyGameLine(why, he) && <span className="muted"> · <bdi>{whyGameLine(why, he)}</bdi></span>}</span>
         <button type="button" className="chip-text" aria-label={he ? "סגור" : "Close"} onClick={closeGame}>×</button>
       </div>
     );

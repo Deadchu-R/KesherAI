@@ -51,3 +51,43 @@ export interface GameNow {
 export function gameNowLine(game: GameNow, he: boolean): string {
   return he ? game.message.he : game.message.en;
 }
+
+/** Why one program counts as a game (core heavy-app.ts `HeavyReason`, as /api/light-profile sends it). */
+export interface WhyGame {
+  app: string;
+  kind: "game" | "list" | "fullscreen" | "gpu" | "cpu" | "ram";
+  value?: number;
+  limit?: number;
+  vramMb?: number;
+  seconds?: number;
+}
+
+/**
+ * The "why is this a game" line: the program and the number that tripped the rule. Shared by Settings, the phone and the
+ * chat line. At most two programs are named.
+ *
+ * @param why - The reasons from the status.
+ * @param he - Hebrew (else English).
+ * @returns One short line, or an empty string when there is no reason.
+ */
+export function whyGameLine(why: readonly WhyGame[] | undefined, he: boolean): string {
+  const one = (r: WhyGame): string => {
+    switch (r.kind) {
+      case "game":
+        return he ? `${r.app}: ברשימת המשחקים` : `${r.app}: on the games list`;
+      case "list":
+        return he ? `${r.app}: מסומן אצלך "תמיד קל"` : `${r.app}: set to "Always light" by you`;
+      case "fullscreen":
+        return he ? `${r.app}: ממלא את כל המסך` : `${r.app}: fills the whole screen`;
+      case "gpu": {
+        const mem = r.vramMb ? (he ? `, זיכרון וידאו ${r.vramMb} MB` : `, video memory ${r.vramMb} MB`) : he ? ", זיכרון הווידאו לא מדווח" : ", video memory not reported";
+        return he ? `${r.app}: כרטיס מסך ${r.value}% (סף ${r.limit}%)${mem}` : `${r.app}: graphics card ${r.value}% (limit ${r.limit}%)${mem}`;
+      }
+      case "cpu":
+        return he ? `${r.app}: מעבד ${r.value}% (סף ${r.limit}%) כבר ${r.seconds} שנ'` : `${r.app}: processor ${r.value}% (limit ${r.limit}%) for ${r.seconds} s`;
+      case "ram":
+        return he ? `${r.app}: זיכרון ${r.value} GB (סף ${r.limit} GB)` : `${r.app}: memory ${r.value} GB (limit ${r.limit} GB)`;
+    }
+  };
+  return (why ?? []).slice(0, 2).map(one).join(he ? " · " : " · ");
+}

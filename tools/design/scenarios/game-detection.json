@@ -1,0 +1,83 @@
+{
+  "group": "מחשב · Computer",
+  "mocks": [
+    {
+      "url": "**/api/light-profile",
+      "json": {
+        "on": true,
+        "enabled": true,
+        "apps": [
+          "Cities Skylines 2",
+          "Blender"
+        ],
+        "why": [
+          {
+            "app": "Cities Skylines 2",
+            "kind": "gpu",
+            "value": 72,
+            "limit": 30,
+            "vramMb": 2100
+          },
+          {
+            "app": "Blender",
+            "kind": "cpu",
+            "value": 64,
+            "limit": 50,
+            "seconds": 75
+          }
+        ],
+        "unloaded": [
+          "chat model"
+        ],
+        "settings": {
+          "enabled": true,
+          "unloadGpu": true,
+          "keepCpuPool": false,
+          "pauseInbox": true,
+          "reloadWhenDone": true,
+          "chatOnCpu": false,
+          "stopRuns": true,
+          "releaseMinutes": 3,
+          "thresholds": {
+            "vramMb": 500,
+            "gpuPct": 30,
+            "gpuPctAlone": 60,
+            "cpuOn": true,
+            "cpuPct": 50,
+            "cpuSeconds": 60,
+            "ramOn": false,
+            "ramGb": 8
+          },
+          "programs": {
+            "blender": "light",
+            "obs64": "ignore"
+          }
+        }
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "SettingsGameDetection",
+      "title": "הגדרות › מחשב: מה נחשב משחק לפי השימוש במשאבים (כרטיס מסך, זיכרון וידאו, מעבד, זיכרון) ושורת \"למה זה משחק\"",
+      "titleEn": "Settings › Computer: what counts as a game by resource use (graphics card, video memory, processor, memory) and the \"why is this a game\" line",
+      "route": "#/settings/computer",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 1100,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "wait": ".light-profile"
+        },
+        {
+          "scroll": ".light-profile"
+        }
+      ]
+    }
+  ]
+}
