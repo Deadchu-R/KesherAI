@@ -168,6 +168,8 @@ export interface MenuItemProps {
   title?: string;
   dir?: "auto" | "ltr" | "rtl";
   className?: string;
+  /** Inline style, e.g. `categoryStyle(...)` that sets `--cat` for a colour-coded item (class `cat-coded`). */
+  style?: CSSProperties;
   /** Shown at the end (a shortcut, a count). */
   end?: ReactNode;
   children: ReactNode;
@@ -193,12 +195,12 @@ export function MenuItem(p: MenuItemProps) {
   };
   if (p.href)
     return (
-      <a role={role} href={p.href} className={cls} title={p.title} tabIndex={-1} onClick={run}>
+      <a role={role} href={p.href} className={cls} style={p.style} title={p.title} tabIndex={-1} onClick={run}>
         {body}
       </a>
     );
   return (
-    <button type="button" role={role} aria-checked={p.checked} className={cls} title={p.title} tabIndex={-1} disabled={p.disabled} onClick={run}>
+    <button type="button" role={role} aria-checked={p.checked} className={cls} style={p.style} title={p.title} tabIndex={-1} disabled={p.disabled} onClick={run}>
       {body}
     </button>
   );
