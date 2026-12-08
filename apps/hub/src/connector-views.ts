@@ -15,7 +15,7 @@
 export const MCP_APP_MIME = "text/html;profile=mcp-app";
 
 /** The views' addresses. */
-export const VIEW_URIS = { board: "ui://kesher/board", quotas: "ui://kesher/quotas", task: "ui://kesher/task", approvals: "ui://kesher/approvals" } as const;
+export const VIEW_URIS = { board: "ui://kesher/board", quotas: "ui://kesher/quotas", task: "ui://kesher/task", approvals: "ui://kesher/approvals", jobs: "ui://kesher/jobs" } as const;
 
 /** Shared look: the hub page's palette (apps/hub/public/app.css), a light variant, chips, buttons and bars. */
 const CSS = `
@@ -61,7 +61,7 @@ function ctx(c){if(!c)return;if(c.locale){LANG=/^he/i.test(c.locale)?"he":"en";d
 function callTool(name,args){return rpc("tools/call",{name:name,arguments:args}).then(function(r){var sc=(r&&r.structuredContent)||{};
  var text=r&&r.content&&r.content[0]&&r.content[0].text||"";return {ok:!(r&&r.isError),sc:sc,text:text}})}
 var STATE={"waiting":["c-wait","ממתינה","Waiting"],"waiting-run":["c-wait","מחכה להפעלה","Waits for Run"],"deferred":["c-off","נדחתה","Deferred"],
- "running":["c-run","רצה","Running"],"done":["c-ok","הושלמה","Done"],"partial":["c-wait","חלקית","Partial"],"failed":["c-bad","נכשלה","Failed"]};
+ "running":["c-run","רצה","Running"],"cancelled":["c-off","בוטלה","Cancelled"],"done":["c-ok","הושלמה","Done"],"partial":["c-wait","חלקית","Partial"],"failed":["c-bad","נכשלה","Failed"]};
 function chip(state){var s=STATE[state]||["c-off",state,state];return h("span",{"class":"chip "+s[0],text:T(s[1],s[2])})}
 var EXEC={antigravity:"Antigravity",opencode:"OpenCode Go",ghostcli:"GhostCLI",gemini:"Gemini",claude:"Claude",opus:"Claude"};
 function execName(e){return e==="local"?T("מודל מקומי","Local model"):EXEC[e]||e}
@@ -176,6 +176,33 @@ function render(sc){var items=sc.approvals||[];canAnswer=sc.canAnswer===true;var
 boot("kesher-approvals",render);
 `;
 
+/**
+ * The model jobs: one card per ComfyUI job (what it makes, its prompt, how many files, why it failed) with Cancel for a
+ * running or waiting job and Retry for one that ended. Text only: the files stay on the PC, so there is no picture.
+ */
+const JOBS_JS = `
+var KIND={image:["🖼","תמונה","Picture"],audio:["🔊","שמע","Sound"],video:["🎞","וידאו","Video"],model3d:["🧊","תלת-ממד","3D"],other:["⚙","עבודה","Job"]};
+function refresh(){var a={};if(PC)a.device=PC;callTool("kesher_jobs",a).then(function(r){render(r.sc)},function(){})}
+function act(j,action,status,btn){btn.disabled=true;status.className="status";status.textContent=T("שולח…","Sending…");
+ var args={jobId:j.jobId,action:action};if(PC)args.device=PC;
+ callTool("kesher_job",args).then(function(r){status.textContent=r.text;status.className="status "+(r.ok?"ok":"bad");btn.disabled=false;if(r.ok)setTimeout(refresh,800)},
+  function(e){status.textContent=e.message;status.className="status bad";btn.disabled=false})}
+function render(sc){var jobs=sc.jobs||[];var wrap=h("main",{});
+ wrap.appendChild(h("h1",{},T("עבודות מודלים","Model jobs"),sc.pc?h("small",{text:"· "+sc.pc+" · "+jobs.length}):null));
+ if(!jobs.length)wrap.appendChild(h("div",{"class":"empty",text:sc.error||T("אין עבודות ב-ComfyUI.","No jobs in ComfyUI.")}));
+ jobs.forEach(function(j){var k=KIND[j.kind]||KIND.other;var status=h("div",{"class":"status"});var box=h("div",{"class":"actions"});
+  var live=j.state==="running"||j.state==="waiting";
+  if(live)box.appendChild(h("button",{"class":"danger",text:T("בטל","Cancel"),on:function(ev){act(j,"cancel",status,ev.currentTarget)}}));
+  else if(j.canRetry)box.appendChild(h("button",{text:T("הפעל שוב","Retry"),on:function(ev){act(j,"retry",status,ev.currentTarget)}}));
+  var made=j.outputs?T(j.outputs+" קבצים","files: "+j.outputs)+(j.firstFile?" · "+j.firstFile:""):"";
+  wrap.appendChild(h("div",{"class":"card"},h("div",{"class":"row"},chip(j.state==="waiting"?"waiting":j.state),h("span",{"class":"title grow",dir:"auto",text:k[0]+" "+T(k[1],k[2])+(j.title?" · "+j.title:"")})),
+   made?h("div",{"class":"mut",dir:"auto",text:made}):null,
+   j.error?h("div",{"class":"bad",dir:"auto",text:j.error}):null,
+   (live||j.canRetry)?box:null,status))});
+ paint(wrap)}
+boot("kesher-jobs",render);
+`;
+
 /** One whole view page. */
 function page(title: string, js: string): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${CSS}</style></head><body><div id="app"></div><script>${BRIDGE}${js}</script></body></html>`;
@@ -186,5 +213,6 @@ export const VIEWS: ReadonlyArray<{ uri: string; name: string; description: stri
   { uri: VIEW_URIS.board, name: "Kesher task board", description: "The PC's task inbox with Run, Queue, Stop and Assign.", html: page("Kesher tasks", BOARD_JS) },
   { uri: VIEW_URIS.quotas, name: "Kesher quotas", description: "What is left of each provider the PC's agents use.", html: page("Kesher quotas", QUOTAS_JS) },
   { uri: VIEW_URIS.task, name: "Kesher task", description: "One task: progress, result and its latest steps.", html: page("Kesher task", TASK_JS) },
+  { uri: VIEW_URIS.jobs, name: "Kesher model jobs", description: "The PC's ComfyUI picture, sound, video and 3D jobs, with Cancel and Retry.", html: page("Kesher model jobs", JOBS_JS) },
   { uri: VIEW_URIS.approvals, name: "Kesher approvals", description: "Approval cards waiting on the PC, with Allow, Allow for 10 minutes and Deny.", html: page("Kesher approvals", APPROVALS_JS) },
 ];

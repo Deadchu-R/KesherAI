@@ -138,3 +138,23 @@ test("batch-get: a checked copy or link and part; the answer keeps the part's li
   const odd = parseConnectorAnswer({ queryId: "q1", ok: true, at: 1, doc: "x", part: 4, parts: 3 })!;
   assert.equal(odd.part, undefined);
 });
+
+test("jobs and job-action: a checked job id and action; the answer keeps clean rows with a plain file name", () => {
+  assert.deepEqual(parseConnectorQuery({ queryId: "q1", op: "jobs" }), { queryId: "q1", op: "jobs" });
+  assert.deepEqual(parseConnectorQuery({ queryId: "q1", op: "job-action", jobId: "p-1", jobAction: "retry" }), { queryId: "q1", op: "job-action", jobId: "p-1", jobAction: "retry" });
+  for (const bad of [{ jobId: "../x", jobAction: "cancel" }, { jobId: "p-1", jobAction: "delete" }, { jobAction: "cancel" }]) assert.equal(parseConnectorQuery({ queryId: "q1", op: "job-action", ...bad }), null);
+  const a = parseConnectorAnswer({
+    queryId: "q1",
+    ok: true,
+    jobs: [
+      { jobId: "p-1", kind: "video", state: "done", title: "a\nfox", outputs: 2, firstFile: "C:\\Users\\x\\out\\a.mp4", canRetry: true },
+      { jobId: "bad id", kind: "image", state: "done" },
+      { jobId: "p-2", kind: "weird", state: "nope" },
+      { jobId: "p-3", kind: "weird", state: "failed", error: "x".repeat(400) },
+    ],
+  })!;
+  assert.deepEqual(a.jobs!.map((j) => [j.jobId, j.kind, j.state]), [["p-1", "video", "done"], ["p-3", "other", "failed"]]);
+  assert.equal(a.jobs![0]!.title, "a fox");
+  assert.equal(a.jobs![0]!.firstFile, "a.mp4");
+  assert.equal(a.jobs![1]!.error!.length, 160);
+});

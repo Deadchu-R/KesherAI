@@ -29,6 +29,8 @@ import {
   type ConnectorAgent,
   type ConnectorApproval,
   type ConnectorAnswer,
+  type ConnectorJob,
+  type ConnectorJobAction,
   type ConnectorKind,
   type ConnectorQuery,
   type ConnectorTaskDetail,
@@ -82,6 +84,11 @@ export interface ConnectorDeps {
   approvals?: {
     pending(): PendingApproval[];
     answer(conversationId: string, requestId: string, decision: "allow" | "deny", from: { id: string; kind: string }, forMinutes?: number): Promise<boolean>;
+  };
+  /** The PC's ComfyUI jobs and what Claude may do with one (comfy-jobs.ts); undefined from `list` when ComfyUI is not up. */
+  modelJobs?: {
+    list(): Promise<ConnectorJob[] | undefined>;
+    act(id: string, action: ConnectorJobAction): Promise<{ ok: boolean; text: string }>;
   };
   /** Whether the user let connected apps answer approval cards (`mcpServer.allowApprovals`). */
   allowApprovals?: () => boolean;
@@ -283,6 +290,16 @@ export class ConnectorDesk {
       case "batch-done": {
         if (!this.deps.geminiBatch?.finish) return { ok: false, text: "This PC has no Gemini batch (an older KesherAI)." };
         return { ok: true, text: batchDoneAck(await this.deps.geminiBatch.finish({ ids: q.ids ?? [], ...(q.copy ? { copy: q.copy } : {}), ...(q.by ? { by: q.by } : {}) })) };
+      }
+      case "jobs": {
+        if (!this.deps.modelJobs) return { ok: false, text: "This PC does not report model jobs." };
+        const jobs = await this.deps.modelJobs.list();
+        return jobs ? { ok: true, jobs } : { ok: false, text: "ComfyUI is not running on this PC, so there are no model jobs to show." };
+      }
+      case "job-action": {
+        if (!this.deps.modelJobs || !q.jobId || !q.jobAction) return { ok: false, text: "This PC does not report model jobs." };
+        const r = await this.deps.modelJobs.act(q.jobId, q.jobAction);
+        return { ok: r.ok, text: r.text };
       }
       case "approvals": {
         if (!this.deps.approvals) return { ok: false, text: "This PC has no approvals to show." };

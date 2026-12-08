@@ -32,6 +32,8 @@ Claude plan: custom connectors are part of the plan, and the hub runs on Cloudfl
 | `kesher_task_action` | Run, queue, unqueue, stop, or assign (give it to another executor). Only the buttons the hub page already has. |
 | `kesher_quotas` | What is left of each provider (Antigravity, Claude, OpenCode Go, GhostCLI, Gemini, the local model). Shows the **quotas** view. |
 | `kesher_approvals` | The approval cards waiting in the PC's chats (tool, why, preview). Shows the **approvals** view with Allow, Deny and Allow for 10 minutes. |
+| `kesher_jobs` | The PC's ComfyUI jobs (picture, sound, video, 3D): running, waiting and the latest finished, with prompt, file count and the failure. Shows the **jobs** view with Cancel and Retry. Text only (files stay on the PC); needs ComfyUI up. |
+| `kesher_job` | `cancel` (leave the queue / interrupt) or `retry` (same graph again; refused while a game runs or ComfyUI is down, never starts ComfyUI). |
 | `kesher_approve` | Allows or denies one card. Needs the connector opt-in **and** "let the connected app answer approval cards" (Settings › Use KesherAI from other apps). Dangerous commands and screen control are never answered from here; Deny always works. "For N minutes" keeps the tool allowed in that chat, as the hub page's "Allow for a while". |
 | `kesher_agents` | The PC's agents and the task each works on, with its last step. |
 | `kesher_tools` | Tool search: every tool with one line, or only those matching a word. Asks no device. |

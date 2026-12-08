@@ -16,7 +16,7 @@ import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../
 import { designTaskGoal } from "../../../packages/shared/src/design-tab.js";
 import { BATCH_CLAIM, BATCH_COPY_ID, BATCH_PROVIDER, parseBatchClaim } from "../../../packages/shared/src/gemini-batch-claim.js";
 import { BATCH_REMOTE, parseBatchGet } from "../../../packages/shared/src/gemini-batch-remote.js";
-import { agentsText, approvalsText, quotasText, taskText, tasksText } from "../../../packages/shared/src/connector-text.js";
+import { agentsText, approvalsText, jobsText, quotasText, taskText, tasksText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
 import { scrubSecrets } from "./diag.js";
 import type { Hub } from "./hub.js";
@@ -313,6 +313,30 @@ export const MCP_TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },
   {
+    name: "kesher_jobs",
+    title: "Picture, sound, video and 3D jobs",
+    description: "The PC's ComfyUI jobs (pictures, music and sound, video, 3D): running, waiting and the latest finished ones, with the prompt, what each made and why one failed. Shows the **jobs** view with Cancel and Retry. Only text: the files stay on the PC. Needs ComfyUI running and the PC's \"Claude connector may read and run\" setting.",
+    inputSchema: { type: "object", properties: { device: DEVICE_ARG }, additionalProperties: false },
+    annotations: READ_ONLY,
+    _meta: { ui: { resourceUri: VIEW_URIS.jobs } },
+  },
+  {
+    name: "kesher_job",
+    title: "Cancel or retry a model job",
+    description: "cancel takes a waiting job out of ComfyUI's queue or stops the running one; retry queues a finished, failed or cancelled job's graph again (refused while a game runs or ComfyUI is down; it never starts ComfyUI). jobId from kesher_jobs.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        jobId: { type: "string", description: "The job's id (from kesher_jobs).", pattern: "^[\\w-]{1,64}$" },
+        action: { type: "string", enum: ["cancel", "retry"] },
+        device: DEVICE_ARG,
+      },
+      required: ["jobId", "action"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+  },
+  {
     name: "kesher_agents",
     title: "Running agents",
     description: "The PC's agents (local model, Antigravity, OpenCode Go, GhostCLI…): on/off/busy, and the task each works on with its last step.",
@@ -413,6 +437,10 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       }));
     case "kesher_approvals":
       return viaPc(hub, grantId, args, { op: "approvals" }, (a, pc) => ({ data: { pc, approvals: a.approvals ?? [], canAnswer: a.canAnswer === true }, text: approvalsText(a.approvals ?? [], a.canAnswer) }));
+    case "kesher_jobs":
+      return viaPc(hub, grantId, args, { op: "jobs" }, (a, pc) => ({ data: { pc, jobs: a.jobs ?? [], ...(a.ok ? {} : { error: a.text ?? "" }) }, text: a.jobs ? jobsText(a.jobs) : a.text ?? "No model jobs." }));
+    case "kesher_job":
+      return viaPc(hub, grantId, args, { op: "job-action", jobId: args.jobId, jobAction: args.action }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "kesher_approve":
       return viaPc(hub, grantId, args, { op: "approve", conversationId: args.conversationId, requestId: args.requestId, decision: args.decision, forMinutes: args.forMinutes }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "list_devices":
