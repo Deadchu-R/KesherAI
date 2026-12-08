@@ -103,6 +103,12 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices): Prom
     const name = encodeURIComponent(`${d.course.name}.anki.txt`);
     return reply.header("content-type", "text/plain; charset=utf-8").header("content-disposition", `attachment; filename*=UTF-8''${name}`).send(`#separator:tab\n#html:true\n${cardsToTsv(d.cards)}\n`);
   });
+  /** The deck with its progress (FSRS state and reviews) as a JSON file, and such a file added back. */
+  app.get<C>("/api/study/courses/:id/deck", async (req, reply) => {
+    const f = await st.exportDeckFile(req.params.id);
+    return reply.header("content-disposition", `attachment; filename*=UTF-8''${encodeURIComponent(`${f.name}.kesherai-deck.json`)}`).send(f);
+  });
+  app.post<C & { Body: unknown }>("/api/study/courses/:id/deck", { bodyLimit: 80 * 1024 * 1024 }, async (req) => st.importDeckFile(req.params.id, req.body));
   app.post<C & { Body: { text?: string } }>("/api/study/courses/:id/cards/import", { bodyLimit: 8 * 1024 * 1024 }, async (req) => st.importCards(req.params.id, String(req.body?.text ?? "")));
   /** A field tool (case brief, formula sheet, code trace…): `{ text }` for the tools that take pasted text. */
   app.post<C & { Params: { tool: string }; Body: { text?: string } }>("/api/study/courses/:id/tools/:tool", { bodyLimit: 1024 * 1024 }, async (req) => st.runTool(req.params.id, req.params.tool, String(req.body?.text ?? "")));

@@ -5,7 +5,7 @@
  * model is the one chosen on the phone (Chat tab). Everything is kept on this phone (localStorage).
  * The same shapes as the computer's Study page (packages/shared/src/study.ts), so courses can move to it later.
  */
-import { backlogOrder, calcCorrect, createEmptyCard, fsrs, jsonIn, LAB_VALUES, practiceProblem, clinicalField, detectField, formatStats, weakLectures, STUDY_FIELDS, benefitsFor, mergeCourseData, examPlan, cardsToReview, findPassages, tutorMessages, explainMessages, gradeMessages, gradeLine, cleanScript, MISSED_PROMPT, TRANSLATE_PROMPT, AUDIO_PROMPT, shareCourse, openSharedCourse, parseFlow, studyStreak, studyDays, focusWeek, pastExamStyle, parseSyllabus, syllabusNow, SYLLABUS_PROMPT, dayKey, checkCalcQuestion, studyNext, cardsToTsv, cardsFromTsv, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, toolsFor, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, searchStudy, courseSummaryInput, parseCourseSummary, extractiveSummary, offlineTerms, clozeQuestions } from "./vendor/study-core.js";
+import { backlogOrder, calcCorrect, createEmptyCard, fsrs, jsonIn, LAB_VALUES, practiceProblem, clinicalField, detectField, formatStats, weakLectures, STUDY_FIELDS, benefitsFor, mergeCourseData, examPlan, cardsToReview, findPassages, tutorMessages, explainMessages, gradeMessages, gradeLine, cleanScript, MISSED_PROMPT, TRANSLATE_PROMPT, AUDIO_PROMPT, shareCourse, openSharedCourse, parseFlow, studyStreak, studyDays, focusWeek, pastExamStyle, parseSyllabus, syllabusNow, SYLLABUS_PROMPT, dayKey, checkCalcQuestion, studyNext, cardsToTsv, cardsFromTsv, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, toolsFor, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, searchStudy, courseSummaryInput, parseCourseSummary, extractiveSummary, offlineTerms, clozeQuestions, exportDeck, parseDeck, mergeDeck } from "./vendor/study-core.js";
 import { studyPlus } from "./phone-study-plus.js";
 
 const KEY = "kesherai-study";
@@ -114,6 +114,16 @@ async function shareFile(c) {
 /** The course's cards for Anki or Quizlet (tab-separated text), through Android's share sheet. */
 async function ankiShare(c) {
   const f = new File([`#separator:tab\n#html:true\n${cardsToTsv(c.cards ?? [])}\n`], `${c.name}.anki.txt`, { type: "text/plain" });
+  if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f], title: c.name }).catch(() => undefined);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(f);
+  a.download = f.name;
+  a.click();
+}
+
+/** The course's cards with their progress (schedule and reviews) as a JSON deck file, through the share sheet. */
+async function deckShare(c) {
+  const f = new File([JSON.stringify(exportDeck(c.name, c.cards ?? [], c.reviews ?? []))], `${c.name}.kesherai-deck.json`, { type: "application/json" });
   if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f], title: c.name }).catch(() => undefined);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(f);
@@ -612,6 +622,8 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
         el("button", { type: "button", onclick: () => void shareFile(c) }, L("שיתוף הקורס", "Share the course")),
         c.cards?.length ? el("button", { type: "button", onclick: () => void ankiShare(c) }, L("ייצוא ל-Anki / Quizlet", "Export to Anki / Quizlet")) : "",
         el("button", { type: "button", onclick: () => ankiPick.click() }, L("ייבוא כרטיסיות", "Import cards")),
+        c.cards?.length ? el("button", { type: "button", onclick: () => void deckShare(c) }, L("ייצוא חפיסה עם התקדמות", "Export deck with progress")) : "",
+        el("button", { type: "button", onclick: () => deckPick.click() }, L("ייבוא חפיסה", "Import deck")),
         el("button", { type: "button", onclick: () => go({ at: "summary", course: c.id }) }, L("סיכום הקורס", "Course summary")),
         el("button", { type: "button", onclick: () => go({ at: "tools", course: c.id }) }, L("כלים לתחום", "Field tools")),
         el("button", { type: "button", onclick: () => go({ at: "terms", course: c.id }) }, L("מילון", "Glossary")),
@@ -642,6 +654,20 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
       if (commit()) { alert(L(`נוספו ${n} כרטיסיות`, `${n} cards added`)); draw(); }
     } });
     root.append(ankiPick);
+    // A KesherAI deck file (cards with their schedules and reviews); cards already here are skipped (study-deck.ts).
+    const deckPick = el("input", { type: "file", hidden: true, accept: ".json,application/json", onchange: async (e) => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (!f) return;
+      let deck;
+      try { deck = parseDeck(JSON.parse(await f.text())); } catch { deck = undefined; }
+      if (!deck) return alert(L("זה לא קובץ חפיסה של KesherAI.", "This is not a KesherAI deck file."));
+      const m = mergeDeck(c.cards ?? [], c.reviews ?? [], deck, uid);
+      c.cards = m.cards;
+      c.reviews = m.reviews;
+      if (commit()) { alert(L(`נוספו ${m.added} כרטיסיות עם ההתקדמות`, `${m.added} cards added with their progress`)); draw(); }
+    } });
+    root.append(deckPick);
     const exam = el("input", { type: "date", value: c.examDate || "", "aria-label": L("תאריך המבחן", "Exam date"), onchange: (e) => { const v = e.target.value; if (v) c.examDate = v; else delete c.examDate; if (commit()) draw(); } });
     root.append(el("label", { class: "ph-filter" }, L("מבחן: ", "Exam: "), exam));
     root.append(syllabusCard(c));

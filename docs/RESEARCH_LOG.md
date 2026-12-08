@@ -5565,3 +5565,5 @@ Node 22), not on the PC.
 - Language and weight: plain TypeScript string work, a few ms per lecture on a phone, no model memory; nothing to measure beyond very long (100k+ characters) lectures, where `pieces` could cap input.
 - Tasks: deck JSON export/import with progress; offline audio overview from the rule summary; fallback in the computer Study page; Hebrew prefixes (ה, ב, ל) not stripped from terms yet.
 - Stopped at: fallback built and tested; device check on the phone open.
+
+- 2026-12-08 (study-v) Offline Study, step 2: prefix stripping is conservative on purpose (a wrong strip makes a wrong term, a missed one only a longer term): ה always, other letters need the bare stem seen in the same notes. Deck JSON with progress is separate from the course share file (which resets cards). Stopped at: code and tests done; phone check open. Next: offline audio overview from the rule summary.

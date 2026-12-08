@@ -4,6 +4,7 @@ export * from "./study-clinical.js";
 export * from "./study-fields.js";
 export * from "./study-goals.js";
 export * from "./study-offline.js";
+export * from "./study-deck.js";
 import { STUDY_FIELDS } from "./study-fields.js";
 import { dayKey, type StudyFocus } from "./study-goals.js";
 import type { StudyDrug } from "./study-clinical.js";
@@ -74,6 +75,8 @@ export interface StudyLecture {
   date: string;
   text: string;
   summary?: string;
+  /** The summary and terms were made by plain rules from her text, with no model (study-offline.ts); shown as "offline summary". */
+  summaryOffline?: boolean;
   terms?: StudyTerm[];
   /** A Mermaid diagram of the lecture's main process, when it has one. */
   diagram?: string;
@@ -224,6 +227,8 @@ export interface StudyQuiz {
   score?: number;
   /** "open": questions answered in her words; "case": a short case, then a question. Missing: multiple choice. */
   kind?: "open" | "case";
+  /** The questions were made by plain rules from her notes, with no model (fill in the blank); shown as "offline quiz". */
+  offline?: boolean;
   /** How hard she asked for. */
   level?: StudyLevel;
   /** Her written answers (open and case quizzes). */

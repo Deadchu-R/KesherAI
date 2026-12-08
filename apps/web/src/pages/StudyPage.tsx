@@ -64,6 +64,18 @@ async function shareCourseFile(id: string, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
+/** The deck with its progress (each card's schedule and the reviews) as a JSON file: a backup, or a move to the phone. */
+async function deckFile(id: string, name: string) {
+  const res = await fetch(withToken(`/api/study/courses/${id}/deck`)).catch(() => undefined);
+  if (!res?.ok) return toast(L("לא הצלחתי להכין את הקובץ.", "Could not make the file."));
+  const file = new File([await res.blob()], `${name}.kesherai-deck.json`, { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
 /** The course's cards for Anki or Quizlet (tab-separated text), downloaded or shared. */
 async function ankiFile(id: string, name: string) {
   const res = await fetch(withToken(`/api/study/courses/${id}/anki`)).catch(() => undefined);
@@ -107,6 +119,18 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
         <button type="button" className="small" onClick={() => void shareCourseFile(id, info.course.name)}>{L("שיתוף הקורס", "Share the course")}</button>
         <button type="button" className="small" aria-expanded={letter} onClick={() => setLetter(!letter)}>✉️ {L("מכתב למרצה", "Letter to the lecturer")}</button>
         {info.cards > 0 && <button type="button" className="small" title={L("קובץ טקסט שנכנס ל-Anki (ייבוא ← הערות בטקסט פשוט) ול-Quizlet", "A text file for Anki (Import → Notes in plain text) and Quizlet")} onClick={() => void ankiFile(id, info.course.name)}>{L("ייצוא ל-Anki / Quizlet", "Export to Anki / Quizlet")}</button>}
+        {info.cards > 0 && <button type="button" className="small" title={L("הכרטיסיות עם ההתקדמות (לוח החזרות וההיסטוריה) בקובץ JSON, לגיבוי או להעברה לטלפון", "The cards with their progress (schedule and history) as a JSON file, for a backup or a move to the phone")} onClick={() => void deckFile(id, info.course.name)}>{L("ייצוא חפיסה עם התקדמות", "Export deck with progress")}</button>}
+        <label className="button small" title={L("קובץ חפיסה של KesherAI (JSON עם התקדמות)", "A KesherAI deck file (JSON with progress)")}>{L("ייבוא חפיסה", "Import deck")}
+          <input type="file" hidden accept=".json,application/json" onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (!f) return;
+            let body: unknown;
+            try { body = JSON.parse(await f.text()); } catch { return toast(L("זה לא קובץ חפיסה של KesherAI.", "This is not a KesherAI deck file.")); }
+            const r = await call(api<{ added: number; skipped: number }>(`/api/study/courses/${id}/deck`, { method: "POST", body }));
+            if (r) { toast(L(`נוספו ${r.added} כרטיסיות עם ההתקדמות${r.skipped ? ` (${r.skipped} כבר היו)` : ""}`, `${r.added} cards added with their progress${r.skipped ? ` (${r.skipped} already there)` : ""}`)); load(); }
+          }} />
+        </label>
         <label className="button small" title={L("קובץ ייצוא של Anki או Quizlet (טקסט מופרד בטאבים)", "An Anki or Quizlet export (tab-separated text)")}>{L("ייבוא כרטיסיות", "Import cards")}
           <input type="file" hidden accept=".txt,.tsv,.csv,text/plain" onChange={async (e) => {
             const f = e.target.files?.[0];
@@ -838,7 +862,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
           </li>
         ))}
       </ol>
-      {quiz.score < quiz.questions.length && <QuizTalk courseId={courseId} quizId={quiz.id} />}
+      {quiz.score < quiz.questions.length && !quiz.offline && <QuizTalk courseId={courseId} quizId={quiz.id} />}
       <button type="button" className="primary" onClick={() => setQuiz(null)}>{L("בוחן נוסף", "Another quiz")}</button>
     </section>
   );
@@ -862,6 +886,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
   if (quiz.score !== undefined) return (
     <section className="card study-quiz-done">
       <h2>{L(`${quiz.score} מתוך ${quiz.questions.length}`, `${quiz.score} of ${quiz.questions.length}`)}</h2>
+      {quiz.offline && <p className="muted small" dir="auto" style={{ overflowWrap: "anywhere" }}>📴 {L("בוחן לא מקוון (בלי מודל): משפטים מהחומר שלך עם מילה חסרה.", "Offline quiz (no model): sentences from your material with a missing word.")}</p>}
       <ol className="study-quiz-review">
         {quiz.questions.map((q, k) => (
           <li key={q.q} className={quiz.answers?.[k] === q.answer ? "good" : "bad"}>
@@ -870,7 +895,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
             {quiz.answers?.[k] !== q.answer && quiz.answers?.[k] !== undefined && quiz.answers[k]! >= 0 && <span dir="auto" className="muted">{L("ענית", "You answered")}: {q.options[quiz.answers[k]!]}</span>}
             <small dir="auto">{q.explain}</small>
             {q.fixed ? <small className="muted">{q.fixed.by === "her" ? L("✎ תוקן לפי התשובה שלך", "✎ Fixed to your answer") : L("✎ תוקן לפי ההרצאה", "✎ Fixed by the lecture")}</small>
-              : quiz.answers?.[k] !== q.answer && <QuestionCheck courseId={courseId} quizId={quiz.id} index={k} mine={quiz.answers?.[k]} onQuiz={setQuiz} />}
+              : quiz.answers?.[k] !== q.answer && !quiz.offline && <QuestionCheck courseId={courseId} quizId={quiz.id} index={k} mine={quiz.answers?.[k]} onQuiz={setQuiz} />}
           </li>
         ))}
       </ol>
@@ -886,6 +911,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
     <section className="card study-quiz">
       <p className="muted small">{L(`שאלה ${i + 1} מתוך ${quiz.questions.length}`, `Question ${i + 1} of ${quiz.questions.length}`)}{ends ? <span className={left < 300 ? "warn" : ""} dir="ltr"> · {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span> : null}</p>
       <progress max={quiz.questions.length} value={i + (picked !== undefined ? 1 : 0)} aria-hidden="true" />
+      {quiz.offline && <p className="muted small" dir="auto" style={{ overflowWrap: "anywhere" }}>📴 {L("בוחן לא מקוון (בלי מודל): משפטים מהחומר שלך עם מילה חסרה.", "Offline quiz (no model): sentences from your material with a missing word.")}</p>}
       <h2 dir="auto">{q.q}</h2>
       <div className="study-options" role="radiogroup">
         {q.options.map((o, k) => {

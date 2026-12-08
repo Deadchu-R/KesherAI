@@ -252,8 +252,8 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
               <p className="muted">{L("עוד לא סוכם. הסיכום, המונחים והתרשים נכתבים מהטקסט של ההרצאה בלבד.", "Not summarized yet. The summary, terms and diagram come from the lecture's text only.")}</p>
               <button type="button" className="primary" disabled={!!busy} onClick={() => void summarize()}>{busy === "summary" ? L("מסכם… (הרצאה ארוכה לוקחת כמה דקות)", "Summarizing… (a long lecture takes a few minutes)") : L("סכם את ההרצאה", "Summarize the lecture")}</button>
             </div>
-          ) : view === "summary" ? <ReadAlong text={l.summary} />
-          : view === "terms" ? <TermList terms={l.terms ?? []} courseId={courseId} />
+          ) : view === "summary" ? <>{l.summaryOffline && <OfflineNote />}<ReadAlong text={l.summary} /></>
+          : view === "terms" ? <>{l.summaryOffline && <OfflineNote />}<TermList terms={l.terms ?? []} courseId={courseId} /></>
           : l.diagram ? <FlowView src={l.diagram} /> : <p className="muted">{L("בהרצאה הזאת אין תהליך שמתאים לתרשים.", "This lecture has no process that fits a diagram.")}</p>}
       </div>
       <LectureNotes key={l.id} base={base} notes={l.notes ?? ""} />
@@ -426,3 +426,8 @@ export const RATINGS: Array<[number, [string, string], string]> = [
   [3, ["טוב", "Good"], "accent"],
   [4, ["קל", "Easy"], "good"],
 ];
+
+/** Says the summary was made with no model, by plain rules from her own text (study-offline.ts); a model summary replaces it. */
+function OfflineNote() {
+  return <p className="muted small" dir="auto" style={{ overflowWrap: "anywhere" }}>📴 {L("סיכום לא מקוון (בלי מודל): משפטים נבחרים מהטקסט שלך. בחרי מודל צ'אט לסיכום מלא.", "Offline summary (no model): sentences picked from your own text. Choose a chat model for a full summary.")}</p>;
+}
