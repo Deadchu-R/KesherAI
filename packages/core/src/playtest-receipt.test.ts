@@ -3,12 +3,12 @@
  */
 import { strict as assert } from "node:assert";
 import { before, describe, it } from "node:test";
-import { mkdtemp } from "node:fs/promises";
+import { access, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestLine } from "./blueprint-test.js";
 import type { PositionSample } from "./playtest-receipt.js";
-import { detectAnomalies, buildReceipt, saveReceipt, loadReceipt, findReceiptFiles, anomalySeverity, receiptDir } from "./playtest-receipt.js";
+import { detectAnomalies, buildReceipt, saveReceipt, loadReceipt, findReceiptFiles, anomalySeverity, receiptDir, receiptToolOutput } from "./playtest-receipt.js";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -251,4 +251,66 @@ describe("receipt storage", () => {
     assert.ok(dir.includes("MyGame"), "path includes project name");
     assert.ok(dir.includes("2026-11-22"), "path includes date");
   });
-});
+  });
+
+  // ── Chat card (ToolOutput) ──────────────────────────────────────────────────
+
+  describe("receiptToolOutput", () => {
+  let dataDir: string;
+  const picture = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  before(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), "kesher-receipt-card-"));
+  });
+
+  it("saves a receipt per anomaly and builds the card with the screenshot", async () => {
+  const out = await receiptToolOutput({
+    dataDir,
+    project: "CardGame",
+    engine: "unity",
+    scene: "Main",
+    samples: [
+      sample(0, 0, 0, 0, 1, 0, 1),
+      sample(1000, 1, 0, 1, 0.01, 0, 0.01),
+      sample(3000, 1, 0, 1, 0.01, 0, 0.01),
+      sample(6000, 1, 0, 1, 0.01, 0, 0.01),
+    ],
+    log: [{ kind: "error", category: "LogShaderCompilers", text: "Failed to compile shader" }],
+    picture,
+    seconds: 10,
+    saveImage: async () => "asset-card-1",
+  });
+  assert.equal(out.anomalies.length, 2, "STUCK from the stream + SHADER_ERROR from the log");
+  assert.ok(out.output.includes("STUCK"), "the card names the kind found in the stream");
+  assert.ok(out.output.includes("SHADER_ERROR"), "the card names the kind found in the log");
+  assert.ok(out.output.includes("חריגות"), "the card also has a Hebrew line");
+  assert.deepEqual(out.assetIds, ["asset-card-1"], "the screenshot is an asset on the card");
+  assert.equal(out.images?.length, 1, "the card carries the screenshot for the model");
+  const files = await findReceiptFiles(dataDir, "CardGame");
+  assert.equal(files.length, 2, "one JSON file per anomaly");
+  const receipt = await loadReceipt("CardGame", files[0]!);
+  assert.ok(receipt, "the receipt loads back from disk");
+  assert.ok(receipt.screenshot_path.endsWith(".png"), "the receipt names its screenshot");
+  const shot = join(dataDir, "playtest-receipts", "CardGame", receipt.timestamp_utc.slice(0, 10), receipt.screenshot_path);
+  await access(shot);
+  assert.equal((await readFile(shot)).length, picture.length, "the screenshot file was written next to the JSON");
+  });
+
+  it("a clean run saves nothing and returns an empty card", async () => {
+  const out = await receiptToolOutput({
+    dataDir,
+    project: "CleanGame",
+    engine: "unreal",
+    scene: "Arena",
+    samples: [
+      sample(0, 0, 0, 0, 1, 0, 1),
+      sample(1000, 1, 0, 1, 1, 0, 1, 60),
+      sample(2000, 2, 0, 2, 1, 0, 1, 60),
+    ],
+    log: [],
+  });
+  assert.equal(out.anomalies.length, 0, "no anomalies in a clean run");
+  assert.equal(out.output, "", "the card is empty when there is nothing to report");
+  assert.equal((await findReceiptFiles(dataDir, "CleanGame")).length, 0, "nothing was written");
+  });
+  });

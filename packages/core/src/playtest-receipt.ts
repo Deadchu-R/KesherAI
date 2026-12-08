@@ -13,7 +13,9 @@
  */
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import type { ToolOutput } from "@kesher/agent";
+import { dataPaths } from "./config.js";
 import type { TestLine } from "./blueprint-test.js";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -412,5 +414,65 @@ export function buildReceipt(
     exploration_seconds_elapsed: anomaly.t_ms / 1000,
     total_run_seconds: totalSeconds,
     agent_phase: agentPhase,
-  };
-}
+    };
+    }
+
+    // ── Chat card ──────────────────────────────────────────────────────────────────
+
+    /** One playtest run fed to {@link receiptToolOutput}. */
+    export interface ReceiptRunInput {
+    /** Project name (no paths). */
+    project: string;
+    /** Engine that ran the test. */
+    engine: "unity" | "unreal";
+    /** Scene or level that was playing. */
+    scene: string;
+    /** Position samples from the run (may be empty — the log detectors still run). */
+    samples?: PositionSample[];
+    /** Engine log lines the run wrote. */
+    log?: TestLine[];
+    /** Game-view screenshot of the run. */
+    picture?: Buffer;
+    /** How long the run lasted, in seconds. */
+    seconds?: number;
+    /** Root data directory (defaults to the data folder). */
+    dataDir?: string;
+    /** Registers the screenshot as a chat asset so the card shows it (also on the phone). */
+    saveImage?: (png: Buffer) => Promise<string>;
+    }
+
+    /**
+    * Runs the detectors on one playtest run, saves a bug receipt for each anomaly
+    * (its JSON plus the screenshot) under `<data>/playtest-receipts/<project>/<date>/`,
+    * and builds the chat card: what was found where, the log excerpt and the
+    * screenshot as an asset — the phone card shows the screenshot too.
+    *
+    * @param input - The run: project, engine, scene, position stream, log lines, screenshot.
+    * @returns The `ToolOutput` card (`output` is empty when nothing was found) plus the anomalies found.
+    */
+    export async function receiptToolOutput(input: ReceiptRunInput): Promise<ToolOutput & { anomalies: DetectedAnomaly[] }> {
+    const samples = input.samples ?? [];
+    const log = input.log ?? [];
+    const { anomalies } = detectAnomalies(samples, log);
+    if (!anomalies.length) return { output: "", anomalies };
+    const dataDir = input.dataDir ?? dataPaths().root;
+    const totalSeconds = input.seconds ?? (samples.length ? samples[samples.length - 1]!.t_ms / 1000 : 0);
+    const lines: string[] = [];
+    for (const anomaly of anomalies.slice(0, 5)) {
+    const sample: PositionSample = samples[anomaly.sampleIndex] ?? { t_ms: anomaly.t_ms, position: { x: 0, y: 0, z: 0 } };
+    const shot = input.picture ? `${randomUUID()}.png` : "";
+    const receipt = buildReceipt(anomaly, sample, input.engine, input.project, input.scene, log, shot, totalSeconds, "playtest");
+    const file = await saveReceipt(dataDir, input.project, receipt);
+    if (input.picture && shot) await writeFile(join(dirname(file), shot), input.picture);
+    lines.push(`${receipt.anomaly_type} (${receipt.severity}) at ${anomaly.t_ms} ms, position (${sample.position.x}, ${sample.position.y}, ${sample.position.z}): ${anomaly.reason}\nsaved: ${file}`);
+    }
+    const assetId = input.picture && input.saveImage ? await input.saveImage(input.picture).catch(() => undefined) : undefined;
+    const en = `${anomalies.length} anomal${anomalies.length === 1 ? "y" : "ies"} in the playtest of ${input.scene}; receipt${anomalies.length === 1 ? "" : "s"} saved.`;
+    const he = `נמצאו ${anomalies.length} חריגות בפלייטסט — הקבלה נשמרה תחת playtest-receipts/${input.project}.`;
+    return {
+    output: `${en} (${he})\n${lines.join("\n")}`.slice(0, 4000),
+    ...(assetId ? { assetIds: [assetId] } : {}),
+    ...(input.picture ? { images: [{ mimeType: "image/png", data: input.picture.toString("base64") }] } : {}),
+    anomalies,
+    };
+    }

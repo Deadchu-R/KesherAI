@@ -5,6 +5,7 @@ import { blueprintPrompt, parseOps, unityPrompt, type BlueprintJson, type Unreal
 import { blueprintToCode, changeLine, codeText, proposalItems, summarizeChange, type BpDoc, type CodeNode, type GraphChange, type Proposal } from "@kesher/shared";
 import type { UnityCli } from "./unity-cli.js";
 import { describeRun, runBlueprintTest } from "./blueprint-test.js";
+import { receiptToolOutput } from "./playtest-receipt.js";
 
 type Bridge = UnrealBridge | UnityCli;
 
@@ -152,7 +153,9 @@ export function graphTools(kind: "unreal" | "unity", b: Bridge, registry: Provid
         const path = String(input.path ?? "");
         const run = await runBlueprintTest(b as UnrealBridge, path, { seconds: Math.min(30, Number(input.seconds ?? 6)), place: input.place !== false, signal: ctx.signal });
         const id = run.picture && saveImage ? await saveImage(run.picture) : undefined;
-        return { output: describeRun(run, path).slice(0, 8000), ...(id ? { assetIds: [id] } : {}), ...(run.picture ? { images: [{ mimeType: "image/png", data: run.picture.toString("base64") }] } : {}) };
+        const rec = await receiptToolOutput({ project: (await b.project()) ?? "Project", engine: "unreal", scene: path || "the level", log: run.log, picture: run.picture, seconds: run.seconds }).catch(() => undefined);
+        const body = describeRun(run, path);
+        return { output: (rec && rec.anomalies.length ? `${body}\n\n${rec.output}` : body).slice(0, 8000), ...(id ? { assetIds: [id] } : {}), ...(run.picture ? { images: [{ mimeType: "image/png", data: run.picture.toString("base64") }] } : {}) };
       },
     });
   }
