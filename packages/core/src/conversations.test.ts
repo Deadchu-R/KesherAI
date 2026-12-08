@@ -383,7 +383,7 @@ test("conversation search finds words in messages and answers, Hebrew prefixes t
   }
 });
 
-test("a working chat is on disk at once (an update's installer gives no time to save), and updates wait for it", async () => {
+test("a working chat is on disk at once (an update's installer gives no time to save); one that only waits for an answer does not hold the update", async () => {
   const { server, dataDir } = await setup();
   const folder = await mkdtemp(join(tmpdir(), "kesher-proj-"));
   try {
@@ -398,9 +398,9 @@ test("a working chat is on disk at once (an update's installer gives no time to 
     const files = (await rd(dataDir, { recursive: true })).filter((f) => String(f).endsWith("working.json"));
     assert.equal(files.length, 1, "working.json written");
     await until(async () => ((await rf(join(dataDir, String(files[0])), "utf8")).includes(c.id) ? true : undefined));
+    // This chat waits for an approval, so it is not "working": it does not hold an update (8.12, a waiting chat blocked updates for hours).
     const upd = await server.app.inject({ method: "POST", url: "/api/updates/apply", payload: {} });
-    assert.equal(upd.statusCode, 409);
-    assert.equal((upd.json() as { code?: string }).code, "chats-working");
+    assert.notEqual((upd.json() as { code?: string }).code, "chats-working");
   } finally {
     await server.close();
   }
