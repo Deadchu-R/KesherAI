@@ -5463,3 +5463,21 @@ Add / Remove list stands in for Shift and Alt on a phone. Language and weight: p
 a few megapixels is milliseconds); a WebGL pass is only worth it for live Colour Range preview. Tasks: feather and
 smooth edge, layer-mask gradient tool, adjustment-layer clipping. Stopped at: the wand and grow / shrink are in; the
 masks gradient tool is next.
+
+## 2026-12-08 Sound editor: hum to notes with Basic Pitch (build note, pitch-m)
+Runtime choice. Basic Pitch ships as a TF.js graph model (`@spotify/basic-pitch` 1.0.1, Apache-2.0): 0.74 MB weights
++ 0.17 MB graph, not the ~20 MB guessed earlier. Option A, ONNX through onnxruntime-web: the wasm alone is about
+10 MB, it fetches its files and starts workers, which the plugin CSP (`connect-src 'none'`) blocks unless the binary is
+inlined. Option B, TF.js 3.21.0 slimmed to core + converter + CPU and WebGL backends, bundled by esbuild into one 0.8 MB
+module, no wasm, no fetch (the graph and weights are passed from memory as base64 modules). Chosen: B. Total shipped
+about 1.9 MB of files (base64 weights). Checked in headless Chromium under the plugin's CSP: a 440 Hz window gives MIDI
+69; a hummed A4 then C5 gives `[69 0.03-1.49 s, 72 1.54-2.98 s]`; 3 s of audio took 5 s with the software WebGL of that
+test machine, 2.5 s a 2 s window on the CPU backend (fallback when WebGL is missing or fails).
+How competitors do it: Spotify's own demo and Logic/Ableton/Melodyne run the model or DSP and give a piano roll to fix
+notes; none unloads the model. We take: onsets + frame activity to notes (Basic Pitch's method, without its "melodia"
+pass and pitch bends), one voice by default for a hum, quantising to the synth grid. We leave: polyphony UI, pitch bends.
+Language and weight: plain JS in the page; the model runs on WebGL (GPU of the device running the page, so a phone page
+uses the phone) and falls back to the CPU; the pure post-processing is tiny. Measure first: seconds per second of audio
+on the phone and the PC with a real GPU. Idle unload after 3 minutes.
+Tasks: the piano-roll screen to fix notes (also in the chat card); a polyphony switch; pitch bends; cancel button.
+Stopped at: code and tests done; the in-editor check at 390/1280 and a real hum are open.

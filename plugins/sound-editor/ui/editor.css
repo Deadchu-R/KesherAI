@@ -96,3 +96,8 @@ select { background: var(--well); border: 1px solid var(--line); border-radius: 
 .layer.solo .layer-tools button.solo-b { background: var(--accent, #b9a6ff); color: #121213; }
 .spectrum { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 9 / 4; background: var(--well); border: 1px solid var(--line); border-radius: 6px; }
 #spectrumInfo { display: block; overflow-wrap: anywhere; }
+
+/* The result row of "Hum to notes": the notes found and the way to put them on a synth track; wraps, never wider than the page. */
+.notesRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: center; max-width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+.notesRow[hidden] { display: none; }
+.notesRow #notesInfo { min-width: 0; overflow-wrap: anywhere; text-align: center; }

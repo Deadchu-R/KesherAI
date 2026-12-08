@@ -24,6 +24,9 @@
     instMix: "ערבב מעל הסאונד", withChords: "אקורדים מתחת", cPiano: "פסנתר", cGuitar: "גיטרה", cStrings: "כלי קשת", cChoir: "מקהלה", instReplace: "החלף בכלי", instS: "כלי", instHint: "זמזם או שרוק צלילים נפרדים (\"טה טה\" עוזר); ביטבוקס הופך לתופים. הכלים: FluidR3 (CC BY 3.0, Frank Wen).",
     found: (n) => `נמצאו ${n} תווים`, hitsFound: (n) => `נמצאו ${n} מכות`, none: "לא נמצאו תווים ברורים. נסה לזמזם חזק וברור יותר.", rendering: "מנגן את הכלי…", countIn: "ספירה…", recording: "מקליט… (R או עצור)", micNo: "אין גישה למיקרופון",
     keyName: (k) => `לסולם: ${k}`,
+    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳",
+    humLoading: "מוצא תווים… (בפעם הראשונה נטען המודל)", humPct: (p) => `מוצא תווים… ${p}%`, humTooLong: "הקטע ארוך מדקה. בחר קטע קצר יותר.", humSilent: "אין צליל בקטע הזה.",
+    humBlocked: "משחק רץ עכשיו, אז המודל לא נטען. נסה שוב אחרי המשחק.", humLoad: "לא הצלחנו לטעון את מודל התווים. טען את העמוד מחדש ונסה שוב.", humOutput: "מודל התווים החזיר תשובה לא תקינה.", humCheck: "לא ניתן לבדוק אם משחק רץ, אז המודל לא נטען.",
     toVoice: "🗣 בקול אחר…", voiceH: "בקול אחר", voiceText: "מה להגיד (מהשורה שנבחרה, או לכתוב)", voicePick: "הקול", voiceNone: "אין עדיין קולות: צור קול משלך בקול ← \"קול משלך\", או הפעל את הקול הטבעי בהגדרות ← דיבור.",
     voiceInsert: "הכנס בראש הניגון", voiceReplace: "החלף את הבחירה", speaking: "הקול מדבר… (במחשב)", clone: "הקול שלך", kokoro: "טבעי (אנגלית)",
     emptyRec: "פתח צליל מצ'אט, או לחץ ● הקלטה וזמזם או שרוק.",
@@ -673,6 +676,54 @@
   $("instReplace").onclick = () => apply(false);
   $("instMix").onclick = () => apply(true);
 
+  // ---------- hum to notes: Basic Pitch finds the notes, a synth track plays them (design HumToNotes) ----------
+  let humBusy = false;
+  let humFound = null; // { grid, from, bpm }: the notes waiting to be added
+  /** Whether a game is running (the model must not load then): a text when it must wait, else "". Fails closed. */
+  const gameGuard = async () => {
+    const g = await kesher.call("sound.busy").catch(() => null);
+    if (!g) return T("humCheck", "Could not check whether a game is running, so the model was not loaded.");
+    return g.busy ? T("humBlocked", "A game is running, so the model was not loaded. Try again after the game.") : "";
+  };
+  $("toNotes").onclick = async () => {
+    if (!length() || humBusy) return;
+    stop();
+    const [a, b] = sel ?? [0, length()];
+    const mono = new Float32Array(b - a);
+    chans.forEach((c) => { for (let i = 0; i < mono.length; i++) mono[i] += c[a + i] / chans.length; });
+    const bpm = Math.max(40, +$("bpm").value || 100);
+    humBusy = true;
+    busy(T("humLoading", "Finding the notes… (the first time loads the model)"));
+    try {
+      // Loaded here, at the first press: nothing of the model is read when the page opens.
+      const [{ humToNotes }, pn, syn] = await Promise.all([import("./basic-pitch.js"), import("./pitch-notes.js"), import("./synth.js")]);
+      const found = await humToNotes(mono, rate, { guard: gameGuard, onProgress: (p) => { if (p > 0) $("busyText").textContent = he ? HE.humPct(Math.round(p * 100)) : `Finding the notes… ${Math.round(p * 100)}%`; } });
+      const grid = pn.toGridNotes(found, bpm, syn.GRID.step);
+      const info = pn.summary(grid, syn.noteName);
+      if (!info) return msg(T("none", "No clear notes found. Try humming louder and clearer."), true);
+      humFound = { grid, from: a, bpm };
+      $("notesInfo").textContent = he ? HE.notesFound(info.count, info.low, info.high) : `${info.count} notes, ${info.low} to ${info.high}`;
+      $("notesRow").hidden = false;
+    } catch (e) {
+      const known = { tooLong: "humTooLong", silent: "humSilent", load: "humLoad", output: "humOutput" }[e?.code];
+      const en = { tooLong: "The stretch is longer than a minute. Select a shorter one.", silent: "There is no sound in this stretch.", load: "The note model could not be loaded. Reload the page and try again.", output: "The note model gave an unusable answer." }[e?.code];
+      msg(e?.code === "blocked" ? e.message : known ? T(known, en) : String(e?.message ?? e), true);
+    } finally { humBusy = false; busy(""); }
+  };
+  $("notesDrop").onclick = () => { humFound = null; $("notesRow").hidden = true; };
+  /** Puts the found notes on a track of their own (the built-in synth, synth.js) where the stretch starts; it can be moved, muted and given effects like any track. */
+  $("notesAdd").onclick = async () => {
+    if (!humFound) return;
+    const { renderSynth } = await import("./synth.js");
+    const { grid, from, bpm } = humFound;
+    const out = renderSynth(grid, { bpm, rate, wave: "triangle" });
+    layers.push({ id: nextLayer++, name: T("synthName", "Synth"), samples: out.samples, src: out.samples, fx: [], at: from, muted: false });
+    humFound = null;
+    $("notesRow").hidden = true;
+    after();
+    msg(he ? HE.addedSound(T("synthName", "Synth")) : "Added: Synth");
+  };
+
   // ---------- in another voice: the words said again by a cloned or a natural voice ----------
   let said = null; // { text, voice, samples } of the last thing said, so Listen then Replace does not say it twice
   async function say() {
@@ -1142,7 +1193,7 @@
   kesher.call("info").then((i) => {
     he = i.locale === "he";
     openFile?.setHebrew(he);
-    if (he) { document.documentElement.dir = "rtl"; document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent))); $("fxBox").title = T("fxHint", "Equaliser, compressor and room on the selection"); $("spectrumBtn").title = T("spectrumHint", "How loud each pitch is in the selection (or the whole sound)"); $("speedBox").title = T("speedHint", "Faster or slower; without \"keep pitch\" also higher or lower"); }
+    if (he) { document.documentElement.dir = "rtl"; document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent))); $("fxBox").title = T("fxHint", "Equaliser, compressor and room on the selection"); $("toNotes").title = T("toNotesHint", "Hum or whistle to notes on a synth track (an AI model on this device, loaded when you first press it)"); $("spectrumBtn").title = T("spectrumHint", "How loud each pitch is in the selection (or the whole sound)"); $("speedBox").title = T("speedHint", "Faster or slower; without \"keep pitch\" also higher or lower"); }
     draw();
   }).catch(() => undefined);
   open();

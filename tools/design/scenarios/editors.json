@@ -622,6 +622,21 @@
     }
    ]
   },
+ {
+  "id": "SoundHumToNotes",
+  "title": "עורך הסאונד: כפתור \"זמזום לתווים\" (מודל בינה במכשיר, נטען בלחיצה הראשונה) ושורת תוצאה: כמה תווים נמצאו ו\"הוסף כרצועת סינת׳\"",
+  "titleEn": "Sound editor: a \"Hum to notes\" button (on-device AI model, loaded at first press) and a result row: notes found and \"Add as a synth track\"",
+  "route": "#/p/sound-editor/editor?c=c1",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #toNotes"
+   }
+  ]
+ },
   {
    "id": "VideoOpacityKeyframes",
    "title": "עורך הווידאו: שקיפות הקליפ לאורך הזמן, מפתחות (◆) עם עקומה ישרה, חלקה או מחזיקה, נראים בנגן, נשמרים בפרויקט ובייצוא",
