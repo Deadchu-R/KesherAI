@@ -191,3 +191,14 @@ test("silencedetect: the quiet stretches of the sound, an open one closed at the
   assert.deepEqual(silenceRanges(log), [[0, 1.52]]);
   assert.deepEqual(silenceRanges("silence_end: 3"), []);
 });
+
+test("an opacity curve is checked, and fades only the stretch that has one", () => {
+  const keys = [{ t: 1, v: 1 }, { t: 0, v: 0, ease: "ease" }, { t: 2, v: 9 }, { t: "x", v: 1 }];
+  const [kept, same] = checkSegments([{ from: 0, to: 3, opacity: keys }, { from: 3, to: 5, opacity: [{ t: 0, v: 1 }] }]);
+  assert.deepEqual(kept!.opacity, [{ t: 0, v: 0, ease: "ease" }, { t: 1, v: 1 }, { t: 2, v: 1 }]);
+  assert.equal(same!.opacity, undefined);
+  const g = cutArgs("in.mp4", "out.mp4", [kept!, { from: 3, to: 5 }], false);
+  const graph = g[g.indexOf("-filter_complex") + 1]!;
+  assert.match(graph, /\[0:v\]trim=start=0:end=3,setpts=PTS-STARTPTS,format=yuv420p,geq=lum='16\+\(lum\(X,Y\)-16\)\*\(if\(lt\(T,0\),0,/);
+  assert.equal((graph.match(/geq=/g) ?? []).length, 1);
+});

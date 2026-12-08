@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { MEDIA_TRANSITIONS } from "@kesher/shared";
 import { dirname } from "node:path";
 import { ffInput } from "./ffmpeg-input.js";
+import { cleanKeys, keyExpr, type Keyframe } from "./keyframes.js";
 
 /** A kept stretch of the source video, in seconds. */
 export interface Segment {
@@ -13,6 +14,8 @@ export interface Segment {
   speed?: number;
   /** Its sound louder or quieter (0 to 2). */
   volume?: number;
+  /** Its opacity over time (0 = black, 1 = as it is): keys at seconds into the stretch as played; see keyframes.ts. */
+  opacity?: Keyframe[];
   /** How it comes in after the stretch before it, instead of the edit's transition: "cut" or one of TRANSITIONS. */
   into?: { kind: string; seconds: number };
 }
@@ -66,8 +69,20 @@ export function checkSegments(given: unknown, extras = 0): Segment[] {
     // Its own way in: only "cut" or a listed transition, 0.1–1.5 s (anything else is dropped).
     const ik = String((g as Segment)?.into?.kind ?? "");
     const into = ik === "cut" || TRANSITIONS.includes(ik) ? { kind: ik, seconds: Math.min(1.5, Math.max(0.1, Number((g as Segment)?.into?.seconds) || 0.5)) } : undefined;
-    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}) };
+    // Keys that leave the picture as it is (all at 1) are dropped, so an untouched clip costs nothing in the export.
+    const opacity = cleanKeys((g as Segment)?.opacity);
+    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}) };
   });
+}
+
+/**
+ * The filter that fades a stretch's picture to black by its opacity curve (FFmpeg's `geq`, with the time `T` of the
+ * stretch as played; limited-range black is luma 16, chroma 128). Empty when the stretch has no curve.
+ */
+export function opacityFilter(keys?: readonly Keyframe[]): string {
+  if (!keys?.length) return "";
+  const e = keyExpr(keys);
+  return `,format=yuv420p,geq=lum='16+(lum(X,Y)-16)*(${e})':cb='128+(cb(X,Y)-128)*(${e})':cr='128+(cr(X,Y)-128)*(${e})'`;
 }
 
 /** The shapes the export can cut the picture to. */
@@ -196,7 +211,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
     const vs = k === 1 ? "" : `,setpts=PTS/${k.toFixed(4)}`;
     const dp = dip((s.to - s.from) / k, i);
     const vin = c ? `${first + s.src! - 1}:v` : "0:v";
-    const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${fit}${dp.v}[v${i}]`;
+    const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${fit}${opacityFilter(s.opacity)}${dp.v}[v${i}]`;
     if (!extra) return audio || sound ? `${v};[${a}]atrim=start=${s.from}:end=${s.to},asetpts=PTS-STARTPTS${tempo(k, s.volume)}${dp.a}[a${i}]` : v;
     const hasSound = c ? c.audio : audio || !!sound;
     const ain = c ? `${first + s.src! - 1}:a` : a;

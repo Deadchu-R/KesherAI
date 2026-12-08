@@ -2,7 +2,7 @@
 // stretches of one source video, split / trim / delete / move with the keys editors know, played back as the edit,
 // and exported by FFmpeg on the computer (video.cut). A plugin page with no build step: it talks to KesherAI only
 // through window.kesher (kesher.js).
-/* global fetch, File, window, performance, document, kesher, Blob, URL, requestAnimationFrame, addEventListener, setTimeout, clearTimeout, ResizeObserver, FileReader, setInterval, clearInterval */
+/* global fetch, File, window, performance, document, kesher, Blob, URL, requestAnimationFrame, addEventListener, setTimeout, clearTimeout, ResizeObserver, FileReader, setInterval, clearInterval, removeEventListener */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -20,6 +20,7 @@
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
     transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, silences: (n) => `הסר ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
+    opacityH: "שקיפות", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
     nothing: "אין קליפ מתחת לראש הניגון", summary: (n, len) => `${n} קליפים · ${len}`, loading: "טוען את הווידאו…",
     cutLine: "לחתוך את זה מהווידאו", kPlay: "נגן / עצור", kJkl: "אחורה 5 שנ׳ / עצור / קדימה (פעמיים = מהר)", kFrame: "פריים", kSec: "שנייה", kSplit: "פיצול בראש הניגון", kTrim: "קיצוץ ההתחלה / הסוף עד ראש הניגון", kDel: "מחיקת הקליפ (הרווח נסגר)", kUndo: "ביטול / ביצוע שוב", kZoom: "זום בציר הזמן", kMove: "הזזת הקליפ שמאלה / ימינה",
@@ -102,6 +103,10 @@
   const undoStack = [];
   const redoStack = [];
   const LAB = 56; // the track label's width
+  const KF = window.KKeyframes; // opacity keys (keyframes.js)
+  let keySel = -1; // the chosen key of the chosen clip
+  let keyClip = 0; // the clip that key belongs to
+  let sliding = false; // one undo step for a whole drag of the slider
 
   // A clip's speed (CapCut's Speed: 0.25× to 4×): it lasts its stretch of the file divided by its speed.
   const spd = (c) => c?.speed ?? 1;
@@ -117,6 +122,11 @@
     }
     return { i: -1, src: 0, start: 0 };
   }
+  /**
+   * The opacity keys of clip `c` for the part of it from `a` to `b` seconds (as played), moved to start at 0, as
+   * { opacity } to spread into a clip (nothing when the clip has no keys). Used when a clip is split or trimmed.
+   */
+  const keysOf = (c, a, b) => (c.opacity?.length ? { opacity: window.KKeyframes.slice(c.opacity, a, b) } : {});
   const startOf = (i) => clips.slice(0, i).reduce((s, c) => s + len(c), 0);
   const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
@@ -150,7 +160,8 @@
     const c = clips[i];
     if (!c || src - c.from < 0.1 || c.to - src < 0.1) return msg(T("tooShort", "Too short to split here"), true);
     remember();
-    clips.splice(i, 1, { ...c, id: nextId++, from: c.from, to: src }, { ...c, id: nextId++, from: src, to: c.to });
+    const cut = (src - c.from) / spd(c);
+    clips.splice(i, 1, { ...c, id: nextId++, from: c.from, to: src, ...keysOf(c, 0, cut) }, { ...c, id: nextId++, from: src, to: c.to, ...keysOf(c, cut, len(c)) });
     chosen = i + 1;
     render();
   }
@@ -205,7 +216,8 @@
     if (!c) return msg(T("nothing", "No clip under the playhead"), true);
     if (edge === "start" ? src - c.from < 0.05 || c.to - src < 0.1 : c.to - src < 0.05 || src - c.from < 0.1) return;
     remember();
-    if (edge === "start") { c.from = src; now = start; } else c.to = src;
+    const was = len(c);
+    if (edge === "start") { Object.assign(c, keysOf(c, (src - c.from) / spd(c), was)); c.from = src; now = start; } else { c.to = src; Object.assign(c, keysOf(c, 0, len(c))); }
     chosen = i;
     after();
   }
@@ -293,7 +305,7 @@
       if (mOf(c)) d.classList.add("added");
       const s = document.createElement("small");
       // Its speed and volume, when changed, so a faster or quieter clip shows on the timeline.
-      const marks = [(c.speed ?? 1) !== 1 ? `${c.speed}×` : "", (c.vol ?? 1) !== 1 ? `🔊${Math.round(c.vol * 100)}%` : ""].filter(Boolean).join(" ");
+      const marks = [(c.speed ?? 1) !== 1 ? `${c.speed}×` : "", (c.vol ?? 1) !== 1 ? `🔊${Math.round(c.vol * 100)}%` : "", c.opacity?.length ? "◐" : ""].filter(Boolean).join(" ");
       s.textContent = `${fmt(c.from)}–${fmt(c.to)}${marks ? ` · ${marks}` : ""}`;
       d.append(s);
       d.onpointerdown = (e) => {
@@ -382,6 +394,7 @@
     $("into").value = c?.into?.kind ?? "";
     $("clipInfo").textContent = c ? `${T("clip", "Clip")} ${chosen + 1} ${T("of", "of")} ${clips.length} · ${T("length", "length")} ${fmt(len(c))} · ${T("from", "from ")}${fmt(c.from)}` : "";
     if (parts.length) renderTranscript();
+    drawCurve();
     $("undo").disabled = !undoStack.length;
     $("redo").disabled = !redoStack.length;
     drawHead();
@@ -392,6 +405,7 @@
     $("time").textContent = `${fmt(now)} / ${fmt(total())}`;
     syncMusic(now, playing);
     syncText(now);
+    drawOpacity();
     // Keep the playhead in view while playing (the phone's timeline follows it).
     if (x < tracks.scrollLeft + LAB || x > tracks.scrollLeft + tracks.clientWidth - 30) tracks.scrollLeft = x - tracks.clientWidth / 2;
     const all = total() || 1;
@@ -980,10 +994,121 @@
     if (!c) return;
     remember();
     const v = Number($("speed").value);
+    // The keys are in played seconds: a faster clip is shorter, so they move closer.
+    if (c.opacity?.length) c.opacity = window.KKeyframes.clean(c.opacity.map((k) => ({ ...k, t: (k.t * spd(c)) / v })));
     if (v === 1) delete c.speed; else c.speed = v;
     after();
     void saveEdit();
   };
+  // ---------- opacity keys (keyframes.js) ----------
+  /** The chosen clip's opacity keys, and the playhead's time inside it. */
+  const opacityNow = () => {
+    const c = clips[chosen];
+    return { c, keys: c?.opacity ?? [], at: c ? Math.max(0, Math.min(len(c), now - startOf(chosen))) : 0 };
+  };
+  /** The picture's opacity at the playhead (the player shows it over the dark well, so 0 is black), and the inspector with it. */
+  function drawOpacity() {
+    const { i, start } = locate(now);
+    const o = KF.valueAt(clips[i]?.opacity, now - start, 1);
+    video.style.opacity = still.style.opacity = o >= 1 ? "" : String(o);
+    const { c, keys, at } = opacityNow();
+    $("opacity").disabled = !c;
+    if (!sliding) $("opacity").value = String(Math.round(KF.valueAt(keys, at, 1) * 100));
+    $("opacityV").textContent = `${$("opacity").value}%`;
+    $("curvePh").style.left = c ? `${(at / Math.max(0.001, len(c))) * 100}%` : "0";
+  }
+  /** The curve's line and one diamond for each key. */
+  function drawCurve() {
+    const { c, keys } = opacityNow();
+    const l = c ? Math.max(0.001, len(c)) : 1;
+    const box = $("curve");
+    box.querySelectorAll("i").forEach((x) => x.remove());
+    if (keySel >= keys.length || keyClip !== c?.id) keySel = -1;
+    keyClip = c?.id ?? 0;
+    // Sampled, so ease and hold show their real shape.
+    const pts = [];
+    for (let s = 0; s <= 100; s += 2) pts.push(`${s},${(4 + (1 - KF.valueAt(keys, (s / 100) * l, 1)) * 32).toFixed(1)}`);
+    $("curveLine").setAttribute("points", pts.join(" "));
+    keys.forEach((k, n) => {
+      const d = document.createElement("i");
+      d.style.left = `${Math.min(100, (k.t / l) * 100)}%`;
+      d.style.top = `calc(${((4 + (1 - k.v) * 32) / 40) * 100}%)`;
+      d.className = n === keySel ? "on" : "";
+      d.dataset.k = String(n);
+      box.append(d);
+    });
+    $("easeRow").hidden = keySel < 0;
+    if (keySel >= 0) $("keyEase").value = keys[keySel].ease ?? "linear";
+    $("keyDel").disabled = keySel < 0;
+    $("keyAdd").disabled = !c;
+    drawOpacity();
+  }
+  /** Puts the key (at the playhead, or `t`) with value `v` into the chosen clip; the clip keeps no key of its own until then. */
+  function putKey(v, t) {
+    const { c, keys, at } = opacityNow();
+    if (!c) return;
+    const next = keys.length ? KF.addKey(keys, t ?? at, v) : [{ t: 0, v }];
+    keySel = next.findIndex((k) => Math.abs(k.t - (keys.length ? t ?? at : 0)) < 0.05);
+    c.opacity = next;
+    drawCurve();
+  }
+  $("opacity").oninput = () => {
+    if (!clips[chosen]) return;
+    if (!sliding) { remember(); sliding = true; }
+    putKey(Number($("opacity").value) / 100);
+  };
+  $("opacity").onchange = () => { sliding = false; void saveEdit(); render(); };
+  $("keyAdd").onclick = () => {
+    const { c, keys, at } = opacityNow();
+    if (!c) return;
+    remember();
+    putKey(KF.valueAt(keys, at, 1));
+    void saveEdit();
+    render();
+  };
+  $("keyDel").onclick = () => {
+    const { c, keys } = opacityNow();
+    if (!c || keySel < 0) return;
+    remember();
+    const next = KF.removeKey(keys, keySel);
+    if (next.length) c.opacity = next; else delete c.opacity;
+    keySel = -1;
+    void saveEdit();
+    render();
+  };
+  $("keyEase").onchange = () => {
+    const { c, keys } = opacityNow();
+    if (!c || keySel < 0) return;
+    remember();
+    c.opacity = KF.setEase(keys, keySel, $("keyEase").value);
+    void saveEdit();
+    render();
+  };
+  // A tap on a diamond chooses its key and goes to it; a tap on the strip goes to that time; a drag on a chosen
+  // diamond moves the key (time and value).
+  $("curve").onpointerdown = (e) => {
+    const { c, keys } = opacityNow();
+    if (!c) return;
+    const box = $("curve").getBoundingClientRect();
+    const l = Math.max(0.001, len(c));
+    const timeOf = (ev) => Math.max(0, Math.min(1, (ev.clientX - box.left) / box.width)) * l;
+    const valueOf = (ev) => Math.max(0, Math.min(1, 1 - ((ev.clientY - box.top) / box.height - 0.1) / 0.8));
+    const hit = e.target.dataset?.k;
+    if (hit === undefined) { seek(startOf(chosen) + timeOf(e)); return; }
+    keySel = Number(hit);
+    seek(startOf(chosen) + keys[keySel].t);
+    let moved = false;
+    const move = (ev) => {
+      if (!moved) { remember(); moved = true; }
+      c.opacity = KF.moveKey(c.opacity, keySel, timeOf(ev), valueOf(ev));
+      keySel = c.opacity.findIndex((k) => Math.abs(k.t - timeOf(ev)) < 0.05);
+      drawCurve();
+    };
+    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); if (moved) { void saveEdit(); render(); } else drawCurve(); };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+  };
+
   /** Text over the video from the playhead (3 s, a dark box low in the frame; change it in the inspector). */
   function addText() {
     if (!source) return msg(T("startVideo", "Start with a video: a picture goes in once there is one"), true);
@@ -1128,7 +1253,7 @@
           return bytes ? { ...md, url: URL.createObjectURL(new Blob([bytes])) } : null;
         }));
         media = [media[0], ...back.map((b) => b ?? { kind: "gone" })];
-        clips = kept.clips.filter((c) => media[mOf(c)] && media[mOf(c)].kind !== "gone");
+        clips = kept.clips.filter((c) => media[mOf(c)] && media[mOf(c)].kind !== "gone").map((c) => (c.opacity ? { ...c, opacity: window.KKeyframes.clean(c.opacity) } : c));
         texts = Array.isArray(kept.texts) ? kept.texts.filter((t) => typeof t?.text === "string") : [];
         nextText = Math.max(0, ...texts.map((t) => t.id)) + 1;
         if (!clips.length) clips = [{ id: 1, from: 0, to: video.duration }];
@@ -1167,7 +1292,7 @@
   function cutPlan() {
     const used = [];
     const segments = clips.map((c) => {
-      const sp = { ...(spd(c) !== 1 ? { speed: spd(c) } : {}), ...((c.vol ?? 1) !== 1 ? { volume: c.vol } : {}), ...(c.into ? { into: c.into } : {}) };
+      const sp = { ...(spd(c) !== 1 ? { speed: spd(c) } : {}), ...((c.vol ?? 1) !== 1 ? { volume: c.vol } : {}), ...(c.opacity?.some((k) => k.v !== 1) ? { opacity: c.opacity } : {}), ...(c.into ? { into: c.into } : {}) };
       if (!mOf(c)) return { from: c.from, to: c.to, ...sp };
       let k = used.indexOf(mOf(c));
       if (k < 0) k = used.push(mOf(c)) - 1;

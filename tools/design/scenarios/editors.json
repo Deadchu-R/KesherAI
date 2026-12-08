@@ -621,6 +621,24 @@
      "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu"
     }
    ]
+  },
+  {
+   "id": "VideoOpacityKeyframes",
+   "title": "עורך הווידאו: שקיפות הקליפ לאורך הזמן, מפתחות (◆) עם עקומה ישרה, חלקה או מחזיקה, נראים בנגן, נשמרים בפרויקט ובייצוא",
+   "titleEn": "Video editor: a clip's opacity over time with keys (◆) on a straight, smooth or hold curve, seen in the player, kept in the project and in the export",
+   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #keyAdd"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #keyAdd"
+    }
+   ]
   }
  ]
 }

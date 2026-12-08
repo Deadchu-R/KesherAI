@@ -35,6 +35,13 @@
         <label class="row"><span data-t="speedL">Speed</span> <select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="4">4×</option></select></label>
         <label class="row" id="intoRow" hidden><span data-t="intoL">Comes in with</span> <select id="into"><option value="" data-t="intoAll">As between all clips</option><option value="cut" data-t="tCut">A cut</option><option value="dissolve" data-t="tDissolve">Dissolve</option><option value="fade" data-t="tFade">Cross-fade</option><option value="fadeblack" data-t="tDip">Fade to black</option><option value="fadewhite" data-t="tWhite">Through white</option><option value="slideleft" data-t="tSlide">Slide</option><option value="wipeleft" data-t="tWipe">Wipe</option><option value="circleopen" data-t="tCircle">Circle</option><option value="zoomin" data-t="tZoom">Zoom in</option><option value="pixelize" data-t="tPixel">Pixels</option></select></label>
         <label class="row"><span data-t="clipVol">Volume</span> <input type="range" id="clipVol" min="0" max="200" step="5" value="100" /> <span id="clipVolV" class="muted">100%</span></label>
+        <!-- Opacity over time (After Effects' and Premiere's keyframes): ◆ puts a key at the playhead, the curve shows them -->
+        <div id="opacityBox" class="stack">
+          <div class="row"><b class="grow" data-t="opacityH">Opacity</b><button id="keyAdd" data-t="keyAdd" title="A key at the playhead">◆ Key</button><button id="keyDel" data-t="keyDel" title="Remove the chosen key">✕ Key</button></div>
+          <label class="row"><input type="range" id="opacity" min="0" max="100" step="1" value="100" aria-label="Opacity" data-ta="opacityL" style="flex:1;min-width:0" /> <span id="opacityV" class="mono" dir="ltr">100%</span></label>
+          <div class="curve" id="curve" dir="ltr" aria-label="Opacity keys" data-ta="curveL"><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline id="curveLine" fill="none" points="" /></svg><b class="ph" id="curvePh"></b></div>
+          <label class="row" id="easeRow" hidden><span data-t="keyEase">From this key</span> <select id="keyEase"><option value="linear" data-t="eLinear">Straight</option><option value="ease" data-t="eEase">Smooth</option><option value="hold" data-t="eHold">Hold</option></select></label>
+        </div>
         <div id="textTools" class="stack" hidden>
           <label class="row"><span data-t="textStyle">Look</span> <select id="textStyle"><option value="box" data-t="sBox">Dark box</option><option value="plain" data-t="sPlain">Outline</option><option value="big" data-t="sBig">Big</option></select></label>
           <label class="row"><span data-t="textPos">Place</span> <select id="textPos"><option value="bottom" data-t="pBottom">Bottom</option><option value="center" data-t="pCenter">Middle</option><option value="top" data-t="pTop">Top</option></select></label>
@@ -138,6 +145,7 @@
   <footer class="status" id="msg" role="status"></footer>
 
   <script src="kesher.js"></script>
+  <script src="keyframes.js"></script>
   <script src="editor.js" crossorigin="anonymous"></script>
 </body>
 </html>
