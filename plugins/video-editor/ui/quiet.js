@@ -20,6 +20,19 @@
     return [...ranges].sort((x, y) => x[0] - y[0]).map(([a, b], i) => ({ id: firstId + i, a, b, on: true }));
   }
 
+  /**
+   * Adds marks for more stretches (e.g. the pauses found in a transcript) to the marks already there. A stretch that
+   * overlaps an existing mark by more than 0.05 s is skipped, so marking twice never doubles a mark and keeps the user's
+   * ticks. New marks start selected; the result is sorted by time.
+   * @param {Array<{id:number,a:number,b:number,on:boolean}>} marks the marks now
+   * @param {Array<[number, number]>} ranges stretches in source seconds
+   * @param {number} firstId the id of the first new mark
+   */
+  function merge(marks, ranges, firstId) {
+    const fresh = ranges.filter(([a, b]) => b > a && !marks.some((m) => m.a < b - 0.05 && m.b > a + 0.05));
+    return [...marks, ...make(fresh, firstId)].sort((x, y) => x.a - y.a);
+  }
+
   /** The marks still in the edit. `kept(a, b)` tells whether a source stretch is still in some clip. */
   const visible = (marks, kept) => marks.filter((m) => kept(m.a, m.b));
 
@@ -72,5 +85,5 @@
     return out;
   }
 
-  globalThis.KQuiet = { make, visible, toggle, setAll, selected, cut, layout };
+  globalThis.KQuiet = { make, merge, visible, toggle, setAll, selected, cut, layout };
 })();

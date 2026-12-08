@@ -83,5 +83,5 @@
     return { size, title };
   }
 
-  globalThis.KGrade = { WHEELS, STRENGTH, MAX_LUTS, clean, set, wheelRgb, value, table, checkCube };
+  globalThis.KGrade = { WHEELS, STRENGTH, MAX_LUTS, clean, set, wheelRgb, channel, value, table, checkCube };
 })();
