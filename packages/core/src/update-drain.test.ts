@@ -26,11 +26,24 @@ test("the drain starts and ends, tells the phone once after 90 minutes, and its 
   assert.equal(d.takeLongNotice(), false);
   const code = d.makeCode();
   assert.equal(d.useCode("x".repeat(code.length)), false);
+  // A wrong guess does not spend the owner's code.
+  assert.equal(d.useCode(code), true);
+  assert.equal(d.useCode(code), false);
   const again = d.makeCode();
+  assert.equal(d.useCode(again.slice(1)), false);
   assert.equal(d.useCode(again), true);
   assert.equal(d.useCode(again), false);
   d.end();
   assert.equal(d.pending, false);
+});
+
+test("the install code ends after its time even when never used", () => {
+  let t = 0;
+  const d = new UpdateDrain(() => t);
+  d.begin();
+  const code = d.makeCode();
+  t = 10 * 24 * 3600_000;
+  assert.equal(d.useCode(code), false);
 });
 
 test("install-when-free drains while a version waits, notifies once when long, installs when free", async () => {

@@ -7,8 +7,8 @@ import { FaultLog, redact } from "./fault-log.js";
 import { doctorTool } from "./doctor.js";
 
 test("redact: keys, tokens, passwords in addresses and the home path", () => {
-  const t = redact("key sk-abcdefghijkl and ghp_abcdefghijk at https://u:pw@host/x?token=12345678 in /home/roee/proj", "/home/roee");
-  assert.doesNotMatch(t, /abcdefghijkl|pw@|12345678|roee/);
+  const t = redact("key sk-abcdefghijkl and ghp_abcdefghijk at https://u:pw@host/x?token=12345678 in /home/dana/proj", "/home/dana");
+  assert.doesNotMatch(t, /abcdefghijkl|pw@|12345678|dana/);
   assert.match(t, /~\/proj/);
 });
 

@@ -4,8 +4,8 @@ import { blameLines, boardDates, boardsJson, collectGroups, newestOverall, pdfKe
 
 test("scrub stops an email, a Windows user path and token-like strings", () => {
   assert.equal(scrub('"to": "someone@gmail.com"', "a.json").length, 1);
-  assert.equal(scrub('"path": "C:\\\\Users\\\\Roee\\\\Desktop"', "a.json").length, 1);
-  assert.equal(scrub("C:/Users/roee/x", "a.json").length, 1);
+  assert.equal(scrub('"path": "C:\\\\Users\\\\Dana\\\\Desktop"', "a.json").length, 1);
+  assert.equal(scrub("C:/Users/dana/x", "a.json").length, 1);
   assert.equal(scrub("/home/someone/project", "a.json").length, 1);
   assert.equal(scrub("key sk-abcdefghijklmnopqrstuvwx", "a.json").length, 1);
   assert.equal(scrub("ghp_" + "a".repeat(36), "a.json").length, 1);

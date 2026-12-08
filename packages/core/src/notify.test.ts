@@ -311,12 +311,12 @@ test("a scheduled run's end tells the phone with a short redacted excerpt, howev
   n.onScheduledEnd = (c, excerpt, error) => ended.push([c, excerpt, error]);
   n.scheduledRun("c1");
   n.onConversationEvent("c1", () => "Morning news", ev({ type: "status", status: "running" }), () => undefined);
-  const answer = `Top story: ${"a very long headline ".repeat(20)} saved to C:\\Users\\roee\\news.md with key sk-abcdef1234567890`;
+  const answer = `Top story: ${"a very long headline ".repeat(20)} saved to C:\\Users\\dana\\news.md with key sk-abcdef1234567890`;
   n.onConversationEvent("c1", () => "Morning news", ev({ type: "status", status: "idle" }), () => answer);
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(delivered.length, 1);
   assert.ok(delivered[0]!.body.length <= 120 && delivered[0]!.body.startsWith("Top story:") && delivered[0]!.body.endsWith("…"), delivered[0]!.body);
-  assert.doesNotMatch(delivered[0]!.body, /sk-abc|roee/);
+  assert.doesNotMatch(delivered[0]!.body, /sk-abc|dana/);
   assert.equal(ended.length, 1);
   assert.equal(ended[0]![0], "c1");
   assert.ok(ended[0]![1].length <= 200 && !ended[0]![2]);

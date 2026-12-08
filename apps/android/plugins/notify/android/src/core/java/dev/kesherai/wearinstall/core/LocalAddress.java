@@ -27,7 +27,8 @@ public final class LocalAddress {
         String v6 = h.toLowerCase(java.util.Locale.ROOT);
         if (v6.startsWith("[") && v6.endsWith("]")) v6 = v6.substring(1, v6.length() - 1);
         if (!v6.matches("[0-9a-f:]+(%[0-9a-z._-]+)?") || !v6.contains(":")) return false;
-        return v6.matches("fe[89ab][0-9a-f]?:.*") || v6.matches("f[cd][0-9a-f]{0,2}:.*");
+        // The first group must be written in full: "fd::1" is 00fd::1 and "fe8::1" is 0fe8::1, neither local.
+        return v6.matches("fe[89ab][0-9a-f]:.*") || v6.matches("f[cd][0-9a-f]{2}:.*");
     }
 
     /**

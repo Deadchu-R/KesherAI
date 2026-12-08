@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { constants as fsConstants } from "node:fs";
 import { copyFile, mkdir, realpath, stat } from "node:fs/promises";
 import { basename, extname, join, relative, isAbsolute } from "node:path";
 import { slug } from "./training.js";
@@ -186,7 +187,8 @@ export class TrainingRunner {
    * @param req - The request (its dryRun flag is ignored here).
    */
   async plan(req: RunRequest): Promise<RunPlan> {
-    const spec = KIND_SPECS[req.kind];
+    // Own keys only: "constructor" or "__proto__" are not kinds (security scan after 0.6.608).
+    const spec = Object.hasOwn(KIND_SPECS, req.kind) ? KIND_SPECS[req.kind] : undefined;
     if (!spec) throw new Error("Unknown kind of training.");
     const problems: string[] = [];
     const name = slug(req.name);
@@ -226,7 +228,7 @@ export class TrainingRunner {
     const abort = (this.abort = new AbortController());
     const log = (line: string) => void (job.log.push(line.slice(0, 300)), job.log.length > LOG_LINES && job.log.splice(0, job.log.length - LOG_LINES));
     void runner
-      .run({ dataset, workDir, name: plan.name, steps: Math.max(10, Math.min(20_000, Math.round(req.steps ?? 600))), signal: abort.signal, log })
+      .run({ dataset, workDir, name: plan.name, steps: Math.max(10, Math.min(20_000, Math.round(Number.isFinite(req.steps) ? req.steps! : 600))), signal: abort.signal, log })
       .then(async (made) => {
         job.file = await this.plug(spec, made, workDir, plan.name);
         Object.assign(job, { status: "done", finishedAt: new Date().toISOString() });
@@ -249,7 +251,8 @@ export class TrainingRunner {
     await mkdir(dir, { recursive: true });
     let file = `${name}${ext}`;
     for (let n = 2; await stat(join(dir, file)).then(() => true, () => false); n++) file = `${name}-${n}${ext}`;
-    await copyFile(real, join(dir, file));
+    // Never over a file that appeared since the check (or a link planted there).
+    await copyFile(real, join(dir, file), fsConstants.COPYFILE_EXCL);
     return file;
   }
 

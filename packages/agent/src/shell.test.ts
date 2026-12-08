@@ -25,7 +25,7 @@ test("a WSL project folder runs its commands in that Linux distribution", async 
 
 test("an SSHFS-Win path runs commands on the other computer, in its folder, never asking for a password", async () => {
   const { sshTarget, sshArgs } = await import("./shell.js");
-  assert.deepEqual(sshTarget("\\\\sshfs.kr\\roee@192.168.1.20!2222\\home\\roee\\game"), { user: "roee", host: "192.168.1.20", port: 2222, dir: "/home/roee/game", fromRoot: true });
+  assert.deepEqual(sshTarget("\\\\sshfs.kr\\dana@192.168.1.20!2222\\home\\dana\\game"), { user: "dana", host: "192.168.1.20", port: 2222, dir: "/home/dana/game", fromRoot: true });
   assert.deepEqual(sshTarget("\\\\sshfs.k\\me@box\\game"), { user: "me", host: "box", port: 22, dir: "game", fromRoot: false });
   assert.equal(sshTarget("C:\\projects\\x"), undefined);
   assert.equal(sshTarget("\\\\sshfs\\me;rm@box\\x"), undefined);

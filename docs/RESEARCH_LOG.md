@@ -5495,3 +5495,32 @@ Stopped at: code and tests done; the in-editor check at 390/1280 and a real hum 
 - Left: bones and skinning, drag-to-parent, auto-key, keys re-expressed on reparent, a turn above 180 degrees needs a middle key (said in the chat model's prompt).
 - Language and weight: all of it is plain JS on the page, a few float operations per part per frame; nothing to move to another runtime.
 - Stopped at: check the Parent menu and a played clip in the editor at 390 px and in remote; next: bones or auto-key.
+
+## 2026-12-08 - Security scan after 0.6.608 (v0.6.604..0.6.608, security half only; Claude helper, code only)
+
+Checked: auth on the new routes (all under the global token hook in auth.ts, default deny; guest and connector keys
+stay in their own paths): `/api/updates/stop-and-update`, `/api/quick-install/:code`, `/api/cluster/status|rpc|rpc/start|rpc/stop`,
+`/api/training/catalog|run`, `/api/design/*`, `/api/guest/locks*` and `/api/projects/:id/locks*`, light-profile thresholds;
+path traversal and link writes (training dataset by name, realpath inside its folder, result only from the job folder;
+unity_asset_write lstat per folder and `wx`; project checks never follow links; design board names by regex); SSRF and
+binds (rpc gate refuses 0.0.0.0, `::`, names and public addresses, handshake token 256 bits, 8 connections, child env
+stripped; design render server and CDP on 127.0.0.1; watch adb only literal private/link-local IPs); input limits;
+CSP (`wasm-unsafe-eval` only, no `unsafe-eval`, `connect-src 'none'` kept); vendored manifold-3d 3.5.5, Basic Pitch 1.0.1
+and TF.js 3.21.0 (Apache-2.0, LICENSE files kept, exact pins, dev dependencies only); phone crash note (local only,
+query cut, shown with textContent); tracked files grepped for webmail addresses and Windows/home user names (values not printed).
+
+- Fixed (medium): the long-wait notification's "Stop and update now" code was cleared by ANY call to the open
+  `/api/quick-install/<code>` route, so anyone who reached the address could disable the owner's button with a wrong
+  guess. A wrong guess now leaves it; compare in constant time; still single use and 6 h (update-drain.test.ts).
+- Fixed (low): `/api/training/run` took `constructor`/`__proto__` as a kind (`in` reads the prototype); NaN steps
+  reached the trainer; the result copy could overwrite a file made after the name check (COPYFILE_EXCL)
+  (training-runner.test.ts). project.godot was read without the size cap (godot-project-check.test.ts). The watch adb
+  IPv6 check took `fd::1`/`fe8::1` (short first group) as local (LocalAddressTest).
+- Fixed (privacy): test fixtures used the owner's first name as a Windows/Linux user name in paths, and a webmail
+  address; now made-up names (`dana`, example.com).
+- Left (low): plugin CSP allows WASM for every plugin, not only those that ship it (scope it by a manifest flag if a
+  third-party plugin store opens); two guests with the same display name share one lock label; llama.cpp rpc-server
+  listens unauthenticated on 127.0.0.1 (local programs only; the gate is the only remote way in); `openRpcForward`
+  accepts any host name: not called yet, limit it to paired peers' addresses when it is wired.
+- Not covered here: native Windows capture, comfy-jobs, remote-desktop changes, and the performance half.
+- Stopped at: security half done; performance half next.

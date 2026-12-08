@@ -42,7 +42,7 @@ test("Linux mounts: real disks only, removable under /media, shares as network, 
     "/dev/loop3 /snap/core/1 squashfs ro 0 0",
     "/dev/sdb1 /mnt/big\\040data ext4 rw 0 0",
     "/dev/sdb1 /srv/again ext4 rw 0 0",
-    "/dev/sdc1 /media/roee/USB vfat rw 0 0",
+    "/dev/sdc1 /media/dana/USB vfat rw 0 0",
     "//nas/share /mnt/nas cifs rw 0 0",
     "C:\\134 /mnt/c 9p rw 0 0",
     "overlay /var/lib/docker/overlay2/x/merged overlay rw 0 0",
@@ -50,7 +50,7 @@ test("Linux mounts: real disks only, removable under /media, shares as network, 
   assert.deepEqual(parseLinuxMounts(mounts), [
     { root: "/", kind: "fixed", system: true },
     { root: "/mnt/big data", kind: "fixed" },
-    { root: "/media/roee/USB", kind: "removable" },
+    { root: "/media/dana/USB", kind: "removable" },
     { root: "/mnt/nas", kind: "network" },
     { root: "/mnt/c", kind: "network" },
   ]);
@@ -63,7 +63,7 @@ test("macOS mount: the system disk and /Volumes; hidden and system volumes left 
     "/dev/disk3s5 on /System/Volumes/Data (apfs, local, journaled, nobrowse)",
     "map auto_home on /System/Volumes/Data/home (autofs, automounted, nobrowse)",
     "/dev/disk5s1 on /Volumes/Backup (apfs, local, nodev, nosuid, journaled, noowners)",
-    "//roee@nas/share on /Volumes/share (smbfs, nodev, nosuid, mounted by roee)",
+    "//dana@nas/share on /Volumes/share (smbfs, nodev, nosuid, mounted by dana)",
   ].join("\n");
   assert.deepEqual(parseMacMount(text), [
     { root: "/", kind: "fixed", system: true },
@@ -75,7 +75,7 @@ test("macOS mount: the system disk and /Volumes; hidden and system volumes left 
 test("driveFor picks the longest matching root (letters without case)", () => {
   const d = (id: string, root: string) => ({ id, root, kind: "fixed" as const, totalBytes: 1, freeBytes: 1 });
   assert.equal(driveFor([d("C:", "C:\\"), d("D:", "D:\\")], "d:/Users/x")?.id, "D:");
-  assert.equal(driveFor([d("/", "/"), d("/home", "/home")], "/home/roee")?.id, "/home");
+  assert.equal(driveFor([d("/", "/"), d("/home", "/home")], "/home/dana")?.id, "/home");
   assert.equal(driveFor([d("/", "/"), d("/home", "/home")], "/homework")?.id, "/");
 });
 

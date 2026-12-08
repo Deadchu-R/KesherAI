@@ -28,8 +28,8 @@ test("a run: start, step, done build the whole state and numbered events", () =>
 });
 
 test("labels and summaries are scrubbed: no home paths, keys or tokens; one line", () => {
-  const t = scrub("read /home/roee/kesher/a.ts and C:\\Users\\Someone\\x.txt\nkey sk-abcdefghijk token=abcdef123", 300);
-  assert.ok(!/roee|Someone|abcdefghijk|abcdef123/.test(t), t);
+  const t = scrub("read /home/dana/kesher/a.ts and C:\\Users\\Someone\\x.txt\nkey sk-abcdefghijk token=abcdef123", 300);
+  assert.ok(!/dana|Someone|abcdefghijk|abcdef123/.test(t), t);
   assert.ok(!t.includes("\n"));
   assert.equal(scrub("x".repeat(500), 80).length, 80);
 });

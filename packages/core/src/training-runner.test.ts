@@ -84,3 +84,19 @@ test("one job at a time, and stop marks the job stopped", async () => {
   r.stop();
   assert.equal((await done(r)).status, "stopped");
 });
+
+test("names of the object's own machinery are not kinds of training", async () => {
+  const { r, dataset } = await setup();
+  for (const kind of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+    await assert.rejects(r.start({ kind: kind as never, name: "x", dataset, dryRun: true }), /Unknown kind/);
+  }
+});
+
+test("a step count that is not a number falls back to the default", async () => {
+  let steps = 0;
+  const fake: TrainRunner = { run: async (c) => { steps = c.steps; const f = join(c.workDir, "out.gguf"); await writeFile(f, "x"); return f; } };
+  const { r, dataset } = await setup(fake);
+  await r.start({ kind: "embeddings", name: "nan", dataset, steps: Number.NaN });
+  await done(r);
+  assert.equal(steps, 600);
+});

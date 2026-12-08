@@ -81,7 +81,10 @@ export async function checkGodotProject(project: string): Promise<GodotCheck> {
     const file = resFile(root, to);
     if (!file || !(await exists(file))) result.broken.push({ from, to });
   };
-  const projectText = await readFile(join(root, "project.godot"), "utf8");
+  // project.godot is held to the same size cap as every other file (security scan after 0.6.608: it had none).
+  const projectFile = join(root, "project.godot");
+  if ((await stat(projectFile)).size > MAX_FILE_BYTES) throw new Error("project.godot is too large to read.");
+  const projectText = await readFile(projectFile, "utf8");
   for (const p of projectPaths(projectText)) await test("project.godot", p);
   const files: string[] = [];
   const walk = async (dir: string, depth: number): Promise<void> => {

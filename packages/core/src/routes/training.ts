@@ -20,10 +20,10 @@ export async function trainingRoutes(app: FastifyInstance, d: { training: Traini
   // Body: { kind, name, dataset (a dataset name from /api/training/datasets), steps?, dryRun? }. A dry run answers with the plan and changes nothing.
   app.post<{ Body: { kind?: string; name?: string; dataset?: string; steps?: number; dryRun?: boolean } }>("/api/training/run", async (req, reply) => {
     const b = req.body ?? {};
-    if (!b.kind || !(b.kind in KIND_SPECS)) return reply.code(400).send({ error: "Unknown kind of training." });
+    if (typeof b.kind !== "string" || !Object.hasOwn(KIND_SPECS, b.kind)) return reply.code(400).send({ error: "Unknown kind of training." });
     // A dataset is named, never a path: the name is made safe, so nothing outside the datasets folder can be asked for.
     try {
-      return await d.runner.start({ kind: b.kind as RunKindId, name: String(b.name ?? ""), dataset: join(d.datasetDir(), `${slug(String(b.dataset ?? ""))}.jsonl`), ...(typeof b.steps === "number" ? { steps: b.steps } : {}), dryRun: b.dryRun === true });
+      return await d.runner.start({ kind: b.kind as RunKindId, name: String(b.name ?? ""), dataset: join(d.datasetDir(), `${slug(String(b.dataset ?? ""))}.jsonl`), ...(typeof b.steps === "number" && Number.isFinite(b.steps) ? { steps: b.steps } : {}), dryRun: b.dryRun === true });
     } catch (e) {
       return reply.code(400).send({ error: (e as Error).message });
     }

@@ -42,15 +42,15 @@ test("MyAnimeList: the export (seen ones, score out of 10 as stars) and the API 
     const fetcher = (async (url: string, init?: RequestInit) => {
       urls.push(`${url} ${(init?.headers as Record<string, string>)["X-MAL-CLIENT-ID"]}`);
       const page2 = url.includes("offset=1000");
-      return new Response(JSON.stringify({ data: [{ node: { title: page2 ? "Mushishi" : "Monster", media_type: "tv" }, list_status: { status: "completed", score: 9 } }], paging: page2 ? {} : { next: "https://api.myanimelist.net/v2/users/roee/animelist?offset=1000" } }));
+      return new Response(JSON.stringify({ data: [{ node: { title: page2 ? "Mushishi" : "Monster", media_type: "tv" }, list_status: { status: "completed", score: 9 } }], paging: page2 ? {} : { next: "https://api.myanimelist.net/v2/users/dana/animelist?offset=1000" } }));
     }) as typeof fetch;
     const t = new StremioTaste(dir, fetcher);
-    await assert.rejects(() => t.importMalUser("roee"), /client id/);
-    assert.deepEqual(await t.importMalUser("roee", "0123456789abcdef0123456789abcdef"), { added: 2, total: 2 });
+    await assert.rejects(() => t.importMalUser("dana"), /client id/);
+    assert.deepEqual(await t.importMalUser("dana", "0123456789abcdef0123456789abcdef"), { added: 2, total: 2 });
     assert.equal(urls.length, 2);
-    assert.match(urls[0]!, /users\/roee\/animelist.* 0123456789abcdef0123456789abcdef$/);
+    assert.match(urls[0]!, /users\/dana\/animelist.* 0123456789abcdef0123456789abcdef$/);
     // The client id is kept: next time the name is enough.
-    assert.deepEqual(await t.importMalUser("roee"), { added: 0, total: 2 });
+    assert.deepEqual(await t.importMalUser("dana"), { added: 0, total: 2 });
     await assert.rejects(() => t.importMalUser("../x", "0123456789abcdef0123456789abcdef"), /user name/);
   } finally {
     await rm(dir, { recursive: true, force: true });

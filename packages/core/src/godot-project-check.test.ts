@@ -47,3 +47,13 @@ test("the tool asks for a project and says when there is no project.godot", asyn
   }
   assert.match(describeGodotCheck({ scanned: 2, skipped: 0, broken: [], truncated: false }), /No broken res:\/\/ links/);
 });
+
+test("a project.godot over the size cap is refused, not read", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-godot-big-"));
+  try {
+    await writeFile(join(dir, "project.godot"), Buffer.alloc(4 * 1024 * 1024 + 1, 0x20));
+    await assert.rejects(checkGodotProject(dir), /too large/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

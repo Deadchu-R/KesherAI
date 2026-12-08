@@ -5,7 +5,7 @@
  * inbox used to start the next task the moment one ended. After the restart the new process starts with no drain and
  * the runs go on as usual ("Continue what was running" brings back what the restart cut off).
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 
 /** A drain longer than this tells the phone once ("Update waiting for ..."). */
 export const DRAIN_NOTIFY_MS = 90 * 60_000;
@@ -74,7 +74,17 @@ export class UpdateDrain {
    */
   useCode(code: string): boolean {
     const c = this.code;
+    if (!c) return false;
+    if (c.expires <= this.now()) {
+      this.code = undefined;
+      return false;
+    }
+    // A wrong guess leaves the code alone (security scan after 0.6.608: anyone who reached the address could send any
+    // 32 characters and so stop the owner's own button). It is 192 random bits, compared in constant time.
+    const a = Buffer.from(c.value);
+    const b = Buffer.from(String(code));
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
     this.code = undefined;
-    return !!c && this.pending && c.expires > this.now() && c.value.length === code.length && c.value === code;
+    return this.pending;
   }
 }

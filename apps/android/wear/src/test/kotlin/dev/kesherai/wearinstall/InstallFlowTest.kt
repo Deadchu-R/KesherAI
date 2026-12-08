@@ -122,7 +122,7 @@ class LocalAddressTest {
         for (ok in listOf("192.168.1.50", "10.0.0.7", "172.16.4.1", "172.31.255.1", "169.254.3.3", "fe80::1%wlan0", "fd12:3456::9")) {
             assertTrue(ok, dev.kesherai.wearinstall.core.LocalAddress.isLocal(ok))
         }
-        for (bad in listOf("8.8.8.8", "172.32.0.1", "192.169.0.1", "watch.example.com", "300.1.1.1", "2001:db8::1", "", "localhost")) {
+        for (bad in listOf("8.8.8.8", "172.32.0.1", "192.169.0.1", "watch.example.com", "300.1.1.1", "2001:db8::1", "", "localhost", "fd::1", "fe8::1", "fc:1::2")) {
             assertFalse(bad, dev.kesherai.wearinstall.core.LocalAddress.isLocal(bad))
         }
     }

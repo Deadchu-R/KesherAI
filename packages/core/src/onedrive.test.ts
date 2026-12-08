@@ -23,7 +23,7 @@ async function fakeMicrosoft() {
     if (url.pathname === "/login/token") {
       const form = new URLSearchParams(await read(req));
       tokens.push(form);
-      const idToken = `x.${Buffer.from(JSON.stringify({ preferred_username: "roee@outlook.com", name: "Roee" })).toString("base64url")}.y`;
+      const idToken = `x.${Buffer.from(JSON.stringify({ preferred_username: "dana@example.com", name: "Roee" })).toString("base64url")}.y`;
       return json(200, { access_token: "at", expires_in: 3600, refresh_token: `rt${tokens.length}`, id_token: idToken });
     }
     if (req.headers.authorization !== "Bearer at") return json(401, { error: "unauthorized" });
@@ -80,7 +80,7 @@ test("OneDrive: PKCE sign-in, upload with the item's time, list, download, remov
     assert.doesNotMatch(url.searchParams.get("scope")!, /Files\.ReadWrite\.All/);
     await assert.rejects(od.finish("code", "wrong-state"), /expired/);
     const email = await od.finish("code", url.searchParams.get("state")!);
-    assert.equal(email, "roee@outlook.com");
+    assert.equal(email, "dana@example.com");
     assert.equal(config.refreshToken, "rt1");
     assert.ok(ms.tokens[0]!.get("code_verifier"));
     assert.equal(ms.tokens[0]!.get("client_secret"), null);
