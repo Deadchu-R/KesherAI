@@ -38,3 +38,8 @@ test("the menu's page groups have fixed hues apart from each other", () => {
 test("the computer states have hues apart from each other", () => {
   assert.equal(new Set(["online", "asleep", "offline"].map(categoryHue)).size, 3);
 });
+
+test("the design canvas's categories have hues apart from each other", () => {
+  const ids = ["chat", "tools", "editors", "engines", "models", "devices", "autonomy", "settings", "design"];
+  assert.equal(new Set(ids.map(categoryHue)).size, ids.length);
+});

@@ -30,6 +30,16 @@ const HUES: Record<string, number> = {
   folders: 205,
   web: 170,
   mixed: 275,
+  // The Designs canvas's rows (shared design-categories.ts; `chat` above is shared): apart from each other.
+  tools: 80,
+  editors: 345,
+  engines: 125,
+  models: 195,
+  devices: 240,
+  autonomy: 30,
+  settings: 355,
+  design: 315,
+  other: 270,
   // The computers menu's states (ComputersMenu): ready, asleep, not answering.
   online: 140,
   asleep: 45,

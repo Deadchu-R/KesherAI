@@ -15,6 +15,12 @@
  * call (routes/design-proposals.ts), never a chat message, so it works the same on the phone (remote) and as the chat
  * card (`mode="inline"`) and panel (`mode="page"`).
  *
+ * Design canvas v2 (Roee, 8.12): the rows are real categories (chat, tools, editors, engines, models, devices, autonomy...;
+ * shared design-categories.ts), the board holds every designed screen (the proposals and the earlier Claude designs of
+ * the Design page), a category sidebar on the canvas itself jumps to a row (a drawer on a phone and in the chat card),
+ * the filters (everything / recently approved / not yet approved, a date range, a category) hide boards and the rows
+ * re-pack, and a board's Approve / Reject bar shows only for the selected or hovered board, always under it.
+ *
  * Load (2026-12-07, Roee: it barely opened with 176+ approved designs): the frame and skeleton boards show at once;
  * the list is the small canvas index (`?fields=canvas`, a few KB, 304 when unchanged); only artboards in sight are
  * drawn; each frame shows a small WebP (`?size=thumb`, made once on the PC) and loads the full PNG only once the
@@ -23,14 +29,16 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
-  ARTBOARD, artboardSize, canvasPicture, CANVAS_START, CANVAS_UNDO_MS, CANVAS_ZOOM, CANVAS_ZOOM_PRESETS, canvasActions, manualDesignPrompt, canvasRows, clampZoom,
-  fitView, keyView, nextProposalState, panBy, pinchView, PROPOSAL_STATE_WORDS, safeCanvasProposals, safeCanvasView, toScreen,
+  ARTBOARD, artboardSize, barPlacement, barVisible, boardAt, CANVAS_BAR, CANVAS_FILTER_ALL, canvasRowOptions, designBoardsToProposals, designCategoryName, isCanvasFilterOff, safeCanvasFilter, type CanvasFilter, canvasPicture, CANVAS_START, CANVAS_UNDO_MS, CANVAS_ZOOM, CANVAS_ZOOM_PRESETS, canvasActions, manualDesignPrompt, canvasRows, clampZoom, CANVAS_RECENT_DAYS, DESIGN_CATEGORIES,
+  fitView, keyView, nextProposalState, panBy, pinchView, PROPOSAL_STATE_WORDS, safeCanvasProposals, safeCanvasView,
   canvasUndoSecondsLeft, renderPlaceholder, wheelZoomFactor, zoomAt, zoomTo, type CanvasArtboard, type CanvasProposal, type CanvasRow, type CanvasView, type DesignProposalState,
 } from "@kesher/shared";
 // The row layout, culling and jump maths are shared with the public design site (pure, tested in tools/design).
 import { rowAt, rowsLayout, rowView, visibleInRows, worldView, type View as MathView } from "../../../../tools/design/site/canvas-math.js";
 import { api, ApiError, withToken } from "../api";
+import { categoryStyle } from "../category-hue";
 import { getLocale } from "../i18n";
+import { Segmented } from "../ui/Segmented";
 import { toast } from "../library";
 import { startPolling } from "../poll";
 import { closePanel, openSurface } from "../ArtifactPanel";
@@ -45,6 +53,8 @@ const when = (iso: string) => {
 };
 /** A proposal's picture: the small WebP or the full PNG, with its render version so the browser may keep it. */
 const shot = (p: CanvasProposal, vp: "phone" | "desktop", size: "thumb" | "full") => {
+  // An earlier Claude design: its picture's own path (already versioned); it has no small copy.
+  if (p.pics) return p.pics[vp] ? withToken(p.pics[vp]!) : "";
   const q = [size === "thumb" ? "size=thumb" : "", p.v ? `v=${encodeURIComponent(p.v)}` : ""].filter(Boolean).join("&");
   return withToken(`/api/design-proposals/${encodeURIComponent(p.id)}/shot/${vp}${q ? `?${q}` : ""}`);
 };
@@ -53,12 +63,20 @@ const SETTLE_MS = 220;
 
 /** Where the board's view is kept for the session (the canvas opens where it was left). */
 const VIEW_KEY = "kesher.designCanvas.view";
-/** The on-screen width an artboard needs before its own bar is drawn over it; smaller ones use the bottom bar. */
-const BAR_MIN_W = 220;
-/** The fixed bar's height in screen pixels (44 px buttons and a little room). */
-const BAR_H = 52;
+/** Where the filter is kept for the session. */
+const FILTER_KEY = "kesher.designCanvas.filter";
 /** A pointer that moved less than this was a tap (selects an artboard), not a drag. */
 const TAP_PX = 6;
+
+/** The filter kept for this session (no filter when none or broken). */
+function readFilter(): CanvasFilter {
+  try {
+    const raw = sessionStorage.getItem(FILTER_KEY);
+    return raw ? safeCanvasFilter(JSON.parse(raw)) : CANVAS_FILTER_ALL;
+  } catch {
+    return CANVAS_FILTER_ALL;
+  }
+}
 
 /** The view kept for this session, or undefined (the board then opens with its first rows fitted). */
 function readView(): CanvasView | undefined {
@@ -97,12 +115,19 @@ async function decide(id: string, body: { state: DesignProposalState; approved?:
  * ("" when it worked); a failed first read leaves `items` empty, a later one keeps the last list on screen.
  */
 function useCanvasProposals(): { items: CanvasProposal[] | null; error: string; reload: () => void } {
-  const [items, setItems] = useState<CanvasProposal[] | null>(null);
+  const [own, setOwn] = useState<CanvasProposal[] | null>(null);
+  const [boards, setBoards] = useState<CanvasProposal[]>([]);
   const [error, setError] = useState("");
   const reload = useCallback(() => void api<{ items?: unknown }>("/api/design-proposals?fields=canvas").then(
-    (r) => { setItems(safeCanvasProposals(r?.items)); setError(""); },
-    (e) => { setItems((cur) => cur ?? []); setError((e as Error)?.message || "?"); },
+    (r) => { setOwn(safeCanvasProposals(r?.items)); setError(""); },
+    (e) => { setOwn((cur) => cur ?? []); setError((e as Error)?.message || "?"); },
   ), []);
+  // The earlier Claude designs (the Design page's boards): read slowly, they change only when a render ran. A PC without
+  // them (or an old one) just adds nothing.
+  useEffect(() => {
+    return startPolling(() => void api<{ boards?: unknown }>("/api/design").then((r) => setBoards(designBoardsToProposals(r?.boards)), () => undefined), 120_000, { whenHidden: "pause" });
+  }, []);
+  const items = useMemo(() => (own === null ? null : boards.length ? [...own, ...boards] : own), [own, boards]);
   // While pictures are being rendered, every 5 s, so each one appears soon after it is taken.
   const rendering = !!items?.some((p) => p.render === "waiting");
   useEffect(() => {
@@ -188,7 +213,9 @@ function Pair({ p, zoom, onRender }: { p: CanvasProposal; zoom: number; onRender
     const alt = `${p.title} · ${vp === "phone" ? L("טלפון", "Phone") : L("מחשב", "Desktop")}`;
     return (
       <div className={`dcv-frame ${vp}`} style={{ width: ARTBOARD[vp], height: ARTBOARD.picH }}>
-        {p.render === "done"
+        {p.pics
+          ? (p.pics[vp] ? <img src={shot(p, vp, "full")} alt={alt} decoding="async" draggable={false} loading="lazy" /> : <div className="dcv-nopic" dir="auto"><span>{L("אין תמונה לתצוגה הזו", "No picture for this view")}</span></div>)
+          : p.render === "done"
           ? <>
             <img src={shot(p, vp, "thumb")} alt={alt} decoding="async" draggable={false} />
             {canvasPicture(vp, zoom, dpr) === "full" && <img className="dcv-full" src={shot(p, vp, "full")} alt="" aria-hidden decoding="async" draggable={false} />}
@@ -200,13 +227,14 @@ function Pair({ p, zoom, onRender }: { p: CanvasProposal; zoom: number; onRender
   return <div className="dcv-pair" style={{ gap: ARTBOARD.gap }}>{pic("phone")}{pic("desktop")}</div>;
 }
 
-/** An artboard on the canvas: the label (and room for the fixed bar), then the pictures; old before new for a redesign. */
+/** An artboard on the canvas: the label, the pictures, then room for the fixed bar; old before new for a redesign. */
 function Artboard({ a, x, y, selected, zoom, onRender }: { a: CanvasArtboard; x: number; y: number; selected: boolean; zoom: number; onRender: (id: string) => void }) {
   const col = (p: CanvasProposal, side?: "old" | "new", isNewest = false) => (
     <div className="dcv-col">
       <div style={{ height: ARTBOARD.label }}><ArtLabel p={p} newest={isNewest} {...(side ? { side } : {})} /></div>
-      <div style={{ height: ARTBOARD.bar }} aria-hidden />
       <Pair p={p} zoom={zoom} onRender={onRender} />
+      {/* Room under the pictures for the fixed bar (never over them). */}
+      <div style={{ height: ARTBOARD.bar }} aria-hidden />
     </div>
   );
   return (
@@ -227,8 +255,8 @@ function Skeleton() {
 }
 
 /** The fixed-size action bar of one artboard (never zoomed). */
-function ActionBar({ p, pending, busy, onAct, onUndo, onFolder, style }: {
-  p: CanvasProposal; pending?: Pending; busy: boolean; style?: CSSProperties;
+function ActionBar({ p, pending, busy, onAct, onUndo, onFolder, onHover, style }: {
+  p: CanvasProposal; pending?: Pending; busy: boolean; style?: CSSProperties; onHover?: (id: string | null) => void;
   onAct: (p: CanvasProposal, a: "approve" | "reject") => void; onUndo: (id: string) => void; onFolder: (p: CanvasProposal) => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
@@ -240,7 +268,7 @@ function ActionBar({ p, pending, busy, onAct, onUndo, onFolder, style }: {
   }, [pending]);
   if (pending) {
     return (
-      <div className="dcv-bar" style={style} role="group" aria-label={p.title} dir="auto" data-testid={`dcv-bar-${p.id}`}>
+      <div className="dcv-bar" style={style} role="group" aria-label={p.title} dir="auto" data-testid={`dcv-bar-${p.id}`} {...(onHover ? { onPointerEnter: () => onHover(p.id), onPointerLeave: () => onHover(null) } : {})}>
         <span className="dcv-bar-text">{pending.action === "approve" ? L("✓ מאושר", "✓ Approved") : L("✕ נדחה", "✕ Rejected")}</span>
         <button type="button" onClick={() => onUndo(p.id)}>↶ {L("בטל", "Undo")} ({canvasUndoSecondsLeft(pending.deadline, now)})</button>
       </div>
@@ -249,7 +277,7 @@ function ActionBar({ p, pending, busy, onAct, onUndo, onFolder, style }: {
   const acts = canvasActions(p.state);
   if (!acts.length) return null;
   return (
-    <div className="dcv-bar" style={style} role="group" aria-label={p.title} dir="auto" data-testid={`dcv-bar-${p.id}`}>
+    <div className="dcv-bar" style={style} role="group" aria-label={p.title} dir="auto" data-testid={`dcv-bar-${p.id}`} {...(onHover ? { onPointerEnter: () => onHover(p.id), onPointerLeave: () => onHover(null) } : {})}>
       {acts.includes("approve") && <button type="button" className="primary" data-testid={`dcv-approve-${p.id}`} disabled={busy} onClick={() => onAct(p, "approve")}>✓ {L("אשר", "Approve")}</button>}
       {acts.includes("reject") && <button type="button" className="dcv-reject" disabled={busy} onClick={() => onAct(p, "reject")}>✕ {L("דחה", "Reject")}</button>}
       {acts.includes("folder") && <button type="button" disabled={busy} onClick={() => onFolder(p)}>📁 {p.state === "folder" ? L("כתוב שוב לתיקייה", "Write to folder again") : L("פרסם לתיקייה", "Publish to folder")}</button>}
@@ -277,7 +305,21 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
   const { items, error, reload } = useCanvasProposals();
   const [presets, setPresets] = useState(false);
   const he = getLocale() === "he";
-  const rows = useMemo(() => canvasRows(items ?? []), [items]);
+  // The filter (kept for the session): it hides boards and the rows re-pack (an empty row is dropped while a filter is on).
+  const [filter, setFilterState] = useState(readFilter);
+  const refit = useRef(false);
+  const setFilter = useCallback((next: CanvasFilter) => {
+    refit.current = true;
+    setFilterState(next);
+    try { sessionStorage.setItem(FILTER_KEY, JSON.stringify(next)); } catch { /* storage off: the filter is not kept */ }
+  }, []);
+  const filtering = !isCanvasFilterOff(filter);
+  const rows = useMemo(() => {
+    const all = canvasRows(items ?? [], canvasRowOptions(filter, Date.now()));
+    return filtering ? all.filter((r) => r.boards.length) : all;
+  }, [items, filter, filtering]);
+  const [drawer, setDrawer] = useState(false);
+  const [hoverId, setHoverId] = useState<string | null>(null);
   const boards = useMemo(() => rows.flatMap((r) => r.boards), [rows]);
   const lay = useMemo(() => rowsLayout(rows.map((r) => r.boards.map((b) => artboardSize(!!b.old))), { rtl: he }), [rows, he]);
   const content = { w: Math.max(1, lay.w), h: Math.max(1, lay.h) };
@@ -324,13 +366,20 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
     setView(fromS(rowView(lay, 0, vp)));
   }, [vp.w, vp.h, boards.length]);
 
-  /** Glides to a row (the category bar and PageUp/PageDown). */
+  // A new filter lays the rows out again: the view goes back to the first row.
+  useEffect(() => {
+    if (!refit.current || vp.w <= 0 || !loaded) return;
+    refit.current = false;
+    if (rows.length) setView(fromS(rowView(lay, 0, vp)));
+  }, [lay, vp.w, vp.h, loaded, rows.length, setView]);
+
+  /** Glides to a row (the sidebar and PageUp/PageDown). */
   const jump = (i: number) => { if (lay.rows[i]) setView(fromS(rowView(lay, i, vp)), "jump"); };
   const active = rowAt(lay, toS(view), vp);
-  const chips = useRef<HTMLDivElement>(null);
+  const side = useRef<HTMLElement>(null);
   useEffect(() => {
-    // Keeps the marked chip in sight in the scrolling bar.
-    const on = chips.current?.querySelector<HTMLElement>("[aria-current=true]");
+    // Keeps the marked category in sight in the scrolling sidebar.
+    const on = side.current?.querySelector<HTMLElement>("[aria-current=true]");
     on?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [active]);
 
@@ -435,9 +484,18 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
     moved.current = 0;
     setAnim(false);
   };
+  /** The boards' boxes for hit tests; the hovered or selected one reaches down over its bar, so the pointer can get to it. */
+  const hitBoxes = () => shown.map(({ a, box }) => {
+    const bar = a.p.id === hoverId || a.p.id === selected ? (CANVAS_BAR.h + CANVAS_BAR.gap) / viewRef.current.zoom : 0;
+    return { id: a.p.id, box: { ...box, h: box.h + bar } };
+  });
   const onPointerMove = (e: React.PointerEvent) => {
     const prev = pointers.current.get(e.pointerId);
-    if (!prev) return;
+    if (!prev) {
+      // A mouse over the board (not pressed): the board whose bar may show. A bar or button keeps what it had.
+      if (e.pointerType === "mouse" && !isControl(e.target)) setHoverId(boardAt(viewRef.current, local(e), hitBoxes()) ?? null);
+      return;
+    }
     const at = local(e);
     const others = [...pointers.current.entries()].filter(([id]) => id !== e.pointerId);
     if (others.length === 1) {
@@ -455,9 +513,7 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
     if (!at || moved.current > TAP_PX || pointers.current.size) return;
     // A tap selects the artboard under it (its bar then also shows at the bottom when the board is drawn small).
     const v = viewRef.current;
-    const cx = (at.x - v.x) / v.zoom, cy = (at.y - v.y) / v.zoom;
-    const hit = shown.find(({ box }) => cx >= box.x && cx <= box.x + box.w && cy >= box.y && cy <= box.y + box.h);
-    setSelected(hit ? hit.a.p.id : null);
+    setSelected(boardAt(v, at, hitBoxes()) ?? null);
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.target !== stage.current) return;
@@ -476,24 +532,60 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
   const dot = 24 * view.zoom * (view.zoom < 0.5 ? 4 : 1);
   const stageStyle: CSSProperties = { backgroundSize: `${dot}px ${dot}px`, backgroundPosition: `${view.x}px ${view.y}px` };
   const pendingList = Object.entries(pending);
-  const rowName = (r: CanvasRow) => (r.approvals ? L("ממתינים לאישור", "Waiting for approval") : r.name || L("כללי", "General"));
+  const rowName = (r: CanvasRow) => (r.approvals ? L("ממתינים לאישור", "Waiting for approval") : designCategoryName(r.name, he));
+  // The bars that are drawn (selected or hovered boards only, under the board); a selected board whose bar has no room
+  // there gets its bar in the floating strip instead.
+  const bars = shown.flatMap(({ a, box }) => {
+    const id = a.p.id;
+    if (!barVisible({ zoom: view.zoom, selected: id === selected, hovered: id === hoverId, actions: !!pending[id] || canvasActions(a.p.state).length > 0 })) return [];
+    const col = { x: a.old ? box.x + box.w - artboardSize(false).w : box.x, y: box.y, w: artboardSize(false).w, h: box.h };
+    const at = barPlacement(view, col, vp);
+    return at ? [{ a, at }] : [];
+  });
+  const stripBar = sel && !bars.some((b) => b.a.p.id === sel.p.id);
+  const filterSet = (patch: Partial<CanvasFilter>) => setFilter({ ...filter, ...patch });
 
   return (
     <div className={`dcv dcv-${mode}`}>
       <div className="row dcv-head">
-        {loaded && boards.length > 0 && (
-          <div ref={chips} className="dcv-cats" role="toolbar" aria-label={L("קפיצה לשורה", "Jump to a row")} dir={he ? "rtl" : "ltr"}>
-            {rows.map((r, i) => (
-              <button key={r.key} type="button" aria-current={i === active} className={`${i === active ? "on" : ""}${r.approvals ? " dcv-approvals" : ""}`} data-testid={r.approvals ? "dcv-chip-approvals" : undefined} onClick={() => { jump(i); setSelected(null); }}>
-                <span className="dcv-chip-name" dir="auto">{rowName(r)}</span> <span className="muted">({r.boards.length})</span>
-              </button>
-            ))}
+        {loaded && (rows.length > 0 || filtering) && (
+          <button type="button" className="dcv-menu-btn" data-testid="dcv-menu" aria-expanded={drawer} aria-controls="dcv-side" onClick={() => setDrawer((o) => !o)}>
+            ☰ <span className="dcv-menu-name" dir="auto">{active >= 0 && rows[active] ? rowName(rows[active]!) : L("קטגוריות", "Categories")}</span>
+          </button>
+        )}
+        {loaded && (
+          <div className="dcv-filters" role="group" aria-label={L("סינון", "Filters")} data-testid="dcv-filters">
+            <Segmented aria-label={L("אילו עיצובים", "Which designs")} value={filter.status} onChange={(status) => filterSet({ status })}
+              options={[
+                { id: "all" as const, label: L("הכול", "Everything") },
+                { id: "recent" as const, label: L("אושרו לאחרונה", "Recently approved"), title: L(`אושרו או פורסמו ב-${CANVAS_RECENT_DAYS} הימים האחרונים`, `Approved or published in the last ${CANVAS_RECENT_DAYS} days`) },
+                { id: "notYet" as const, label: L("טרם אושרו", "Not yet approved"), title: L("ממתינים, דורשים שינוי או נדחו", "Waiting, needing changes or rejected") },
+              ]} />
+            <label className="dcv-date"><span>{L("מתאריך", "From")}</span><input type="date" value={filter.from} max={filter.to || undefined} data-testid="dcv-from" onChange={(e) => filterSet({ from: e.target.value })} /></label>
+            <label className="dcv-date"><span>{L("עד תאריך", "To")}</span><input type="date" value={filter.to} min={filter.from || undefined} data-testid="dcv-to" onChange={(e) => filterSet({ to: e.target.value })} /></label>
+            <label className="dcv-date"><span>{L("קטגוריה", "Category")}</span>
+              <select value={filter.category} data-testid="dcv-category" onChange={(e) => filterSet({ category: e.target.value })}>
+                <option value="">{L("כל הקטגוריות", "All categories")}</option>
+                {DESIGN_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{he ? c.he : c.en}</option>)}
+              </select>
+            </label>
+            {filtering && <button type="button" data-testid="dcv-filter-reset" onClick={() => setFilter(CANVAS_FILTER_ALL)}>✕ {L("נקה סינון", "Clear filters")}</button>}
           </div>
         )}
         {onOpenPanel && <button type="button" className="dcv-open" data-testid="dcv-open-panel" onClick={onOpenPanel}>⛶ {L("פתח בחלון הצד", "Open in the panel")}</button>}
         {mode === "inline" && <a className="button dcv-open" href="#/design">{L("פתח בעמוד", "Open as page")} ›</a>}
       </div>
       {error && <LoadError error={error} onRetry={reload} />}
+      <div className="dcv-body" dir={he ? "rtl" : "ltr"}>
+      {loaded && rows.length > 0 && (
+        <nav ref={side} id="dcv-side" className={`dcv-side${drawer ? " open" : ""}`} data-testid="dcv-side" aria-label={L("קטגוריות", "Categories")}>
+          {rows.map((r, i) => (
+            <button key={r.key} type="button" aria-current={i === active} className={`dcv-sidebtn cat-coded${i === active ? " on" : ""}${r.approvals ? " dcv-approvals" : ""}`} style={categoryStyle(r.approvals ? "work" : r.name, document.documentElement.dataset.light === "1")} data-testid={r.approvals ? "dcv-chip-approvals" : `dcv-cat-${r.name}`} onClick={() => { jump(i); setSelected(null); setDrawer(false); }}>
+              <span className="dcv-chip-name" dir="auto">{rowName(r)}</span> <span className="muted">({r.boards.length})</span>
+            </button>
+          ))}
+        </nav>
+      )}
       <div
         ref={stage}
         className={`dcv-stage${space ? " grab" : ""}`}
@@ -512,7 +604,12 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
         onBlur={() => setSpace(false)}
       >
         {!items && <Skeleton />}
-        {loaded && !boards.length && !error && <EmptyCanvas />}
+        {loaded && !boards.length && !error && (filtering
+          ? <div className="dcv-empty" data-testid="dcv-nomatch" dir="auto">
+            <strong>{L("אין עיצובים שמתאימים לסינון", "No designs match the filters")}</strong>
+            <button type="button" onClick={() => setFilter(CANVAS_FILTER_ALL)}>✕ {L("נקה סינון", "Clear filters")}</button>
+          </div>
+          : <EmptyCanvas />)}
         {boards.length > 0 && (
           <div className={`dcv-world${anim === "step" ? " dcv-anim" : anim === "jump" ? " dcv-jump" : ""}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`, width: content.w, height: content.h }}>
             {near.rows.map((i) => {
@@ -529,15 +626,9 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
             {shown.map(({ a, box }) => <Artboard key={a.p.id} a={a} x={box.x} y={box.y} selected={a.p.id === selected} zoom={settledZoom} onRender={renderAgain} />)}
           </div>
         )}
-        {/* The bars live outside the zoomed layer: always the same size, placed under each artboard's (newest) label. */}
+        {/* The bars live outside the zoomed layer: always the same size, for the selected or hovered board only, always under it. */}
         <div className="dcv-overlay" dir={he ? "rtl" : "ltr"}>
-          {shown.map(({ a, box }) => {
-            const newX = a.old ? box.x + box.w - (artboardSize(false).w) : box.x;
-            const s = toScreen(view, { x: newX, y: box.y + ARTBOARD.label, w: artboardSize(false).w, h: ARTBOARD.picH });
-            if (s.w < BAR_MIN_W || s.y < -BAR_H || s.y > vp.h - BAR_H || s.x + s.w < 0 || s.x > vp.w) return null;
-            const left = Math.max(4, Math.min(s.x, vp.w - BAR_MIN_W));
-            return <ActionBar key={a.p.id} p={a.p} pending={pending[a.p.id]} busy={busy} onAct={act} onUndo={undo} onFolder={folder} style={{ left, top: s.y, maxWidth: Math.max(BAR_MIN_W, Math.min(s.w, vp.w - left - 4)) }} />;
-          })}
+          {bars.map(({ a, at }) => <ActionBar key={a.p.id} p={a.p} pending={pending[a.p.id]} busy={busy} onAct={act} onUndo={undo} onFolder={folder} onHover={setHoverId} style={{ left: at.left, top: at.top, maxWidth: at.maxWidth }} />)}
         </div>
         <div className="dcv-float" dir={he ? "rtl" : "ltr"}>
           {choose && (
@@ -550,13 +641,13 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
               </div>
             </div>
           )}
-          {sel && (
+          {sel && stripBar && (
             <div className="dcv-selbar">
               <span className="dcv-seltitle" dir="auto">{sel.p.title}</span>
               <ActionBar p={sel.p} pending={pending[sel.p.id]} busy={busy} onAct={act} onUndo={undo} onFolder={folder} />
             </div>
           )}
-          {!sel && pendingList.length > 0 && (
+          {!stripBar && pendingList.length > 0 && (
             <div className="dcv-undo" role="status">
               {pendingList.slice(0, 3).map(([id, p]) => (
                 <div key={id} className="row dcv-undo-row">
@@ -580,6 +671,7 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
             <button type="button" title="1" onClick={() => { const c = center(); setView(zoomTo(view, 1, c.x, c.y), "step"); }}>100%</button>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

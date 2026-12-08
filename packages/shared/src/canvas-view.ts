@@ -229,3 +229,54 @@ export function flowLayout(sizes: readonly CanvasSize[], maxRowW: number, gap: n
   }
   return { boxes, size: { w, h: boxes.length ? y + rowH : 0 } };
 }
+
+/** The fixed-size action bar (never zoomed): its height and least width in screen pixels, the gap under the board, and the lowest zoom that shows it. */
+export const CANVAS_BAR = { h: 52, minW: 220, gap: 6, minZoom: 0.2 } as const;
+
+/**
+ * Whether a board's Approve / Reject bar is drawn at all (Roee, 8.12: at a low zoom several bars stacked over the
+ * pictures): only for the selected or hovered board, only when it has buttons, and only at a zoom where the bar
+ * (which keeps its size) is small against the board.
+ *
+ * @param o.zoom - The canvas zoom.
+ * @param o.selected - The board was tapped or clicked.
+ * @param o.hovered - The pointer is over the board (or over its bar).
+ * @param o.actions - The board has buttons to show.
+ */
+export function barVisible(o: { zoom: number; selected: boolean; hovered: boolean; actions: boolean }): boolean {
+  return o.actions && (o.selected || o.hovered) && o.zoom >= CANVAS_BAR.minZoom;
+}
+
+/**
+ * Where the bar sits: always under the board (never over a picture), left-aligned with it and kept inside the viewport
+ * sideways. Returns undefined when the board is out of sight or the bar would not fit under it inside the viewport (the
+ * selected board's bar then shows in the floating strip at the bottom of the canvas instead).
+ *
+ * @param v - The view.
+ * @param box - The part of the board the bar belongs to, in canvas pixels (its bottom edge is the line the bar hangs from).
+ * @param viewport - The viewport's size.
+ */
+export function barPlacement(v: CanvasView, box: CanvasBox, viewport: CanvasSize): { left: number; top: number; maxWidth: number } | undefined {
+  const s = toScreen(v, box);
+  const top = s.y + s.h + CANVAS_BAR.gap;
+  if (s.x + s.w < 0 || s.x > viewport.w || s.y + s.h < 0 || top + CANVAS_BAR.h > viewport.h) return undefined;
+  const left = Math.max(4, Math.min(s.x, viewport.w - CANVAS_BAR.minW - 4));
+  return { left, top, maxWidth: Math.max(Math.min(CANVAS_BAR.minW, viewport.w - 8), Math.min(s.w, viewport.w - left - 4)) };
+}
+
+/**
+ * The board under a screen point (the hover and tap test), the last drawn one when boards overlap.
+ *
+ * @param v - The view.
+ * @param at - The point in viewport pixels.
+ * @param boxes - The boards with their ids and boxes in canvas pixels.
+ * @returns The id of the board under the point, or undefined.
+ */
+export function boardAt(v: CanvasView, at: { x: number; y: number }, boxes: ReadonlyArray<{ id: string; box: CanvasBox }>): string | undefined {
+  const cx = (at.x - v.x) / v.zoom, cy = (at.y - v.y) / v.zoom;
+  for (let i = boxes.length - 1; i >= 0; i--) {
+    const { id, box } = boxes[i]!;
+    if (cx >= box.x && cx <= box.x + box.w && cy >= box.y && cy <= box.y + box.h) return id;
+  }
+  return undefined;
+}

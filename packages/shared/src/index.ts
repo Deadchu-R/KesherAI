@@ -81,6 +81,8 @@ export * from "./task-inbox.js";
 export * from "./inbox-summary.js";
 export * from "./design-tab.js";
 export * from "./design-canvas.js";
+export * from "./design-categories.js";
+export * from "./canvas-filter.js";
 export * from "./canvas-view.js";
 export * from "./gemini-batch.js";
 export * from "./gemini-batch-claim.js";

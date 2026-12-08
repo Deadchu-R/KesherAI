@@ -78,3 +78,39 @@ test("zoom presets: inside the limits, 50% and 100% reachable exactly", () => {
   assert.ok(CANVAS_ZOOM_PRESETS.includes(0.5) && CANVAS_ZOOM_PRESETS.includes(1));
   near(zoomTo({ x: 5, y: 5, zoom: 0.37 }, 0.5, 100, 100).zoom, 0.5);
 });
+
+// ---- The Approve / Reject bar (Roee, 8.12): only for the selected or hovered board, always under it ----
+import { barPlacement, barVisible, boardAt, CANVAS_BAR } from "./canvas-view.js";
+
+test("bar visibility: only the selected or hovered board, only with buttons, never at a low zoom", () => {
+  const on = { zoom: 0.5, selected: false, hovered: true, actions: true };
+  assert.equal(barVisible(on), true);
+  assert.equal(barVisible({ ...on, hovered: false, selected: true }), true);
+  assert.equal(barVisible({ ...on, hovered: false }), false); // neither: no bar, however many boards are in sight
+  assert.equal(barVisible({ ...on, actions: false }), false);
+  assert.equal(barVisible({ ...on, zoom: CANVAS_BAR.minZoom - 0.01 }), false);
+  assert.equal(barVisible({ ...on, zoom: CANVAS_BAR.minZoom }), true);
+});
+
+test("bar placement: under the board's bottom edge, never over it; none when it does not fit or is out of sight", () => {
+  const v = { x: 100, y: 50, zoom: 0.5 };
+  const box = { x: 200, y: 100, w: 1000, h: 400 }; // screen: x 200..700, y 100..300
+  const at = barPlacement(v, box, { w: 1000, h: 700 })!;
+  assert.equal(at.top, 300 + CANVAS_BAR.gap);
+  assert.ok(at.top >= toScreen(v, box).y + toScreen(v, box).h); // never over the picture
+  assert.equal(at.left, 200);
+  assert.equal(barPlacement(v, box, { w: 1000, h: 300 + CANVAS_BAR.h }), undefined); // no room under it
+  assert.equal(barPlacement({ x: -5000, y: 50, zoom: 0.5 }, box, { w: 1000, h: 700 }), undefined); // out of sight sideways
+  assert.equal(barPlacement({ x: 100, y: -2000, zoom: 0.5 }, box, { w: 1000, h: 700 }), undefined); // above the screen
+  // Kept inside a narrow viewport (390 px phone).
+  const phone = barPlacement({ x: 300, y: 0, zoom: 1 }, { x: 0, y: 0, w: 380, h: 100 }, { w: 390, h: 400 })!;
+  assert.ok(phone.left >= 4 && phone.left + CANVAS_BAR.minW <= 390);
+});
+
+test("hit test: the board under the point, the last drawn on top", () => {
+  const v = { x: 10, y: 10, zoom: 2 };
+  const boxes = [{ id: "a", box: { x: 0, y: 0, w: 100, h: 100 } }, { id: "b", box: { x: 50, y: 0, w: 100, h: 100 } }];
+  assert.equal(boardAt(v, { x: 30, y: 30 }, boxes), "a");
+  assert.equal(boardAt(v, { x: 10 + 80 * 2, y: 30 }, boxes), "b"); // where both overlap
+  assert.equal(boardAt(v, { x: 5, y: 5 }, boxes), undefined);
+});
