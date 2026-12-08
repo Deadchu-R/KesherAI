@@ -50,7 +50,7 @@ import { ServerBusy } from "./ServerBusy";
 import { PcDrop } from "./PcDrop";
 import { UpdatedCard } from "./UpdatedCard";
 import { ResumeCard } from "./ResumeCard";
-import { PhoneUpdateBanner } from "./pages/UpdatesPage";
+import { PhoneUpdateBanner } from "./pages/PhoneUpdates";
 import { useParts } from "./parts";
 import { ArchivedPage } from "./pages/ArchivedPage";
 import { PadHints } from "./PadHints";

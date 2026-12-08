@@ -5524,3 +5524,37 @@ query cut, shown with textContent); tracked files grepped for webmail addresses 
   accepts any host name: not called yet, limit it to paired peers' addresses when it is wired.
 - Not covered here: native Windows capture, comfy-jobs, remote-desktop changes, and the performance half.
 - Stopped at: security half done; performance half next.
+
+## 2026-12-08 - Performance scan after 0.6.608 (0.6.603..0.6.608, Claude helper, code + measurements)
+Performance half of the every-5-releases scan (the security half is separate). Measured in the cloud workspace (Linux,
+Node 22), not on the PC.
+- Fixed: `JobStore.running()` (jobs.ts) read every job record AND every job's whole log, and ran the exit-marker regex
+  over it, on each call; the update's wait list (`GET /api/updates/waiting`, polled every 5 s while the Updates page or
+  card is open) and the install-when-free check (30 s) call it. Now a job whose process is gone is skipped, and a live
+  one is checked in the last 4 KB of its log only. 10 jobs with 5.3 MB logs: 101 ms -> 3.9 ms per call (and no
+  multi-MB regex on the server thread). Test in jobs.test.ts.
+- Fixed: `DesignProposals.list()` (design-proposals.ts) opened and parsed every `proposal.json` on each Designs-canvas
+  poll (every 20 s, 5 s while pictures render). The store keeps each file's text (only it writes them; a folder removed
+  from outside leaves the cache at the next list). 250 designs: 6.4 ms -> 0.8 ms per list, 250 file opens -> 1 readdir.
+  Test in design-proposals-cache.test.ts.
+- Fixed: the first paint carried the whole Updates page (with PartsUpdateBox and the new UpdateWaitList) because App.tsx
+  imported `PhoneUpdateBanner` from the lazy pages/UpdatesPage.tsx. The phone-app update card and banner moved to
+  pages/PhoneUpdates.tsx. First paint 391.4 -> 381.0 KB gzip (budget 400; was 9 KB from the limit), chat page 505.8 ->
+  495.4 KB (budget 540); the app-updates surface now loads those parts itself (4.1 -> 10.2 KB, budget 11.3).
+- Checked, fine: the new pollers pause while hidden (update waits 5 s, light profile 5 s, CPU models 5 s, training 5 s,
+  design canvas 20 s/120 s, Computers menu 5 s with a visibility guard); cluster status is read once per open and its
+  2 s link probe is cached 60 s per peer (cluster-nodes.ts); the light profile's processor/memory rules reuse the game
+  watch's process list (no extra process) and skip the look while off; the training catalog is read once per open
+  (hardware cached); nothing heavy loads at start: manifold-3d (0.8 MB) and TF.js + Basic Pitch (1.9 MB) load on first
+  use only, Basic Pitch unloads after idle (`model.dispose()`), every manifold object is `delete()`d after a boolean;
+  the design canvas culls by rows: 250 designs draw 40 boards at 390 px / zoom 0.15 and 63 at 1280 px / zoom 0.1
+  (the minimum), culling 0.01 ms per frame; thumbnails are WebP with immutable caching, full pictures only after the
+  zoom settles. No new sync fs call on a request path (the new ones are tests, a one-time engine install or a render).
+  Server: ready in 2.1 s, 151 MB RSS after 90 s idle, 0.5 s CPU in 90 s idle (0.56 % of one core), no models loaded.
+- 🟨 On the PC: idle CPU and RSS of the server in the utilityProcess with the light profile on (the 10 s look + the
+  30 s process list); `GET /api/updates/waiting` still makes one loopback HTTP call to `/api/self-work` per poll
+  (cheap; fold into a direct read if `[perf] slow route` ever shows it); GPU/RAM given back after a model unloads
+  (llama-server exit) and after closing the 3D/sound editors (WASM heap, WebGL textures); canvas scroll smoothness with
+  200+ real boards on the phone.
+- Language and weight: all fixes stay in TypeScript (file I/O bound; nothing to move to a native helper).
+- Stopped at: scan done (3 fixes, tests, budgets); the device checks above are left for the PC.

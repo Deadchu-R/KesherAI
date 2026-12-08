@@ -8,7 +8,7 @@
 import { api, appHome, deviceKey, disconnectComputer, isRemote } from "./api";
 import { phoneNotify, setPhoneNotify, type PhoneNotifyState } from "./phoneNotify";
 import { getLocale, setLocale, t, he$ } from "./i18n";
-import { PhoneAppUpdates } from "./pages/UpdatesPage";
+import { PhoneAppUpdates } from "./pages/PhoneUpdates";
 import { BarPopover } from "./ui/BarPopover";
 import { useEffect, useState } from "react";
 
