@@ -169,6 +169,15 @@
       <label class="row"><span data-t="outSize">Size</span> <select id="outSize"><option value="" data-t="sizeKeep">As it is</option><option value="2160">4K (2160p)</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select>
         <span data-t="outQuality">Quality</span> <select id="outQuality"><option value="high" data-t="qHigh">High</option><option value="normal" selected data-t="qNormal">Normal</option><option value="small" data-t="qSmall">Small file</option></select></label>
       <label class="row" id="burnRow" hidden><input type="checkbox" id="burnCaptions" /> <span data-t="burnCaptions">Also burn them into the picture (for phones and social apps)</span></label>
+      <div class="stack" id="capStyleBox" hidden>
+        <div class="row">
+          <label class="row"><span data-t="capSize">Caption size</span> <select id="capSize"><option value="s" data-t="capS">Small</option><option value="" selected data-t="capM">Medium</option><option value="l" data-t="capL">Large</option></select></label>
+          <label class="row"><span data-t="capColor">Colour</span> <select id="capColor"><option value="" selected data-t="capWhite">White</option><option value="yellow" data-t="capYellow">Yellow</option><option value="cyan" data-t="capCyan">Cyan</option><option value="green" data-t="capGreen">Green</option></select></label>
+          <label class="row"><span data-t="capPos">Place</span> <select id="capPos"><option value="" selected data-t="capBottom">Bottom</option><option value="middle" data-t="capMiddle">Middle</option><option value="top" data-t="capTop">Top</option></select></label>
+          <label class="row"><input type="checkbox" id="capBox" /> <span data-t="capBox">Dark box behind</span></label>
+        </div>
+        <div class="capPreview" id="capPreview" aria-hidden="true"><span id="capSample" dir="auto" data-t="capSample">This is how the captions look</span></div>
+      </div>
       <label class="field"><span data-t="toChatMsg">A message with it (optional)</span><textarea id="chatText" rows="3" maxlength="4000" dir="auto"></textarea></label>
       <div class="row"><button value="cancel" data-t="cancel">Cancel</button><span class="grow"></span><button value="ok" class="primary" data-t="send">Send</button></div>
     </form>
@@ -204,6 +213,7 @@
   <script src="glgrade.js"></script>
   <script src="duck.js"></script>
   <script src="voice.js"></script>
+  <script src="capstyle.js"></script>
   <script src="textstyle.js"></script>
   <script src="textanim.js"></script>
   <script src="frames.js"></script>

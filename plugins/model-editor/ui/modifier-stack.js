@@ -3,13 +3,14 @@
 // editor.js draws the plan; the tests (packages/core/src/modifier-stack.test.ts) run the same file.
 //
 // Boolean (manifold-3d) is not a modifier here: it combines two parts at once (boolean-op.js); mirror, array and
-// smooth shading are pure JavaScript and need no download.
+// smooth shading and subdivision (levels of Loop subdivision, rounding the object itself; subdivide.js does the maths
+// in the page) are pure JavaScript and need no download.
 
 /** The kinds the stack knows, with the axis-bearing ones marked. */
-export const MODIFIER_KINDS = ["mirror", "array", "smooth", "scale"];
+export const MODIFIER_KINDS = ["mirror", "array", "smooth", "scale", "subdiv"];
 export const AXES = ["x", "y", "z"];
 /** Limits that keep a stack from freezing a phone: an array's count, the stack's length, all copies together. */
-export const LIMITS = { count: [2, 50], gap: [-100, 100], factor: [0.01, 100], stack: 16, copies: 2000 };
+export const LIMITS = { count: [2, 50], gap: [-100, 100], factor: [0.01, 100], levels: [1, 3], stack: 16, copies: 2000 };
 
 const clamp = (v, [lo, hi], fallback) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback);
 
@@ -19,6 +20,7 @@ export function newModifier(kind) {
   if (kind === "array") return { kind, on: true, axis: "x", count: 3, gap: 0.05 };
   if (kind === "smooth") return { kind, on: true };
   if (kind === "scale") return { kind, on: true, factor: [1, 1, 1] };
+  if (kind === "subdiv") return { kind, on: true, levels: 1 };
   return null;
 }
 
@@ -33,6 +35,7 @@ export function cleanModifier(m) {
     base.count = Math.round(clamp(Number(m.count), LIMITS.count, base.count));
     base.gap = clamp(Number(m.gap), LIMITS.gap, base.gap);
   }
+  if (base.kind === "subdiv") base.levels = Math.round(clamp(Number(m.levels), LIMITS.levels, base.levels));
   if (base.kind === "scale") {
     const f = Array.isArray(m.factor) ? m.factor : [];
     base.factor = AXES.map((_, i) => clamp(Number(f[i]), LIMITS.factor, 1));
@@ -75,14 +78,16 @@ export const updateModifier = (stack, i, patch) => stack.map((m, j) => (j === i 
  * Each modifier works on everything the ones before it made, in order, as Blender's does; off ones are skipped.
  * A copy is { pos:[x,y,z], scale:[x,y,z] } relative to the object (scale -1 on an axis = mirrored there).
  * A scale modifier multiplies the size and the place of everything before it (the copies and the object itself).
- * `scale` is the object's own scale from the stack ([1,1,1] when none). `smooth` is true when an enabled smooth-shading modifier is present. Copies stop at LIMITS.copies.
+ * `scale` is the object's own scale from the stack ([1,1,1] when none). `smooth` is true when an enabled smooth-shading modifier is present.
+ * `subdiv` is the levels of Loop subdivision the object gets (the enabled subdivision modifiers added up, at most LIMITS.levels[1]; 0 when none):
+ * it rounds the object itself, so every copy made by the others is rounded too. Copies stop at LIMITS.copies.
  */
 export function planStack(stack, size) {
   const on = stack.filter((m) => m.on);
   let all = [{ pos: [0, 0, 0], scale: [1, 1, 1] }];
   let self = [1, 1, 1];
   for (const m of on) {
-    if (m.kind === "smooth") continue;
+    if (m.kind === "smooth" || m.kind === "subdiv") continue;
     if (m.kind === "scale") {
       // Everything made so far grows or shrinks about the object's centre; later modifiers work on the result.
       all = all.map((c) => ({ pos: c.pos.map((v, i) => v * m.factor[i] || 0), scale: c.scale.map((v, i) => v * m.factor[i]) }));
@@ -110,12 +115,27 @@ export function planStack(stack, size) {
     }
     all = [...all, ...made].slice(0, LIMITS.copies);
   }
-  return { copies: all.slice(1), scale: self, smooth: on.some((m) => m.kind === "smooth") };
+  return { copies: all.slice(1), scale: self, smooth: on.some((m) => m.kind === "smooth"), subdiv: Math.min(LIMITS.levels[1], on.reduce((n, m) => n + (m.kind === "subdiv" ? m.levels : 0), 0)) };
+}
+
+/**
+ * What the page must do to bring a mesh to `want` levels of subdivision (the stack's `subdiv`). `state` is
+ * { base: true when the mesh's first, unrounded shape is still kept, levels: how many levels the mesh now has }.
+ * Returns null (nothing to do), { from: "base", levels } (round the first shape `levels` times) or
+ * { from: "current", levels } (round what is there that many more times: a file that was saved already rounded,
+ * whose first shape is gone, can only go further, never back).
+ */
+export function subdivStep(state, want) {
+  const w = Math.min(LIMITS.levels[1], Math.max(0, Math.round(Number(want)) || 0));
+  const have = Math.max(0, Math.round(Number(state?.levels)) || 0);
+  if (w === have) return null;
+  if (state?.base) return { from: "base", levels: w };
+  return w > have ? { from: "current", levels: w - have } : null;
 }
 
 /** The chat model's messages for "change the stack from words": it answers with the whole new stack as JSON. */
 export function modifierChatMessages(stack, words) {
-  const system = `You edit a 3D object's modifier stack. Kinds: mirror {axis}, array {axis, count 2-${LIMITS.count[1]}, gap}, scale {factor:[x,y,z], each ${LIMITS.factor[0]}-${LIMITS.factor[1]}}, smooth. `
+  const system = `You edit a 3D object's modifier stack. Kinds: mirror {axis}, array {axis, count 2-${LIMITS.count[1]}, gap}, scale {factor:[x,y,z], each ${LIMITS.factor[0]}-${LIMITS.factor[1]}}, smooth, subdiv {levels ${LIMITS.levels[0]}-${LIMITS.levels[1]}, rounds the surface}. `
     + `Each has "on" (true/false); they apply in order. Axis is "x", "y" or "z". Answer only JSON: {"stack":[...]} with the whole new stack.`;
   return [{ role: "system", content: system }, { role: "user", content: `Current: ${serializeStack(stack)}\nRequest: ${String(words).slice(0, 500)}` }];
 }

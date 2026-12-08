@@ -164,6 +164,26 @@ const SCREENS = [
     await p.evaluate(() => { for (const id of ["dnProg", "dnCancel"]) document.getElementById(id).hidden = false; });
     await p.waitForTimeout(900);
   }, focus: ".tabpage[data-page=adjust]" },
+  // The video editor's burned-caption look (size, colour, place, box and the small preview) in the send dialog. The dialog is
+  // opened as it is with a transcript (the two caption rows shown, burn ticked) and a long sample line to try the wrapping.
+  { id: "video-caption-style", plugin: "video-editor/ui/editor.html", expect: /(Caption size|גודל כתוביות)/, label: "Video editor > Send: caption look", steps: async (p) => {
+    await p.evaluate((long) => {
+      for (const id of ["capRow", "burnRow", "capStyleBox"]) document.getElementById(id).hidden = false;
+      const b = document.getElementById("burnCaptions"); b.checked = true; b.dispatchEvent(new Event("change"));
+      const box = document.getElementById("capBox"); box.checked = true; box.dispatchEvent(new Event("change"));
+      document.getElementById("capSample").textContent = long;
+      document.getElementById("chatDialog").showModal();
+    }, LONG_EN);
+    await p.waitForTimeout(300);
+  }, focus: "#chatDialog" },
+  // The 3D editor's Subdivision modifier row (Levels) in the modifier stack, on a cube added the way a person adds one.
+  { id: "model-subdiv-modifier", plugin: "model-editor/ui/editor.html", expect: /(Subdivision|חלוקה והחלקה)/, label: "3D editor > Modifiers: Subdivision", steps: async (p) => {
+    await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".am-menu button").first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".phonebar [data-do=inspector]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.locator("#addMod").selectOption("subdiv", { timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(500);
+  }, focus: "#mods" },
   { id: "moe-tune", expect: /(כוונון|Tune)/, label: "Models > gear: Tune for this PC (MoE)", hash: "#/models", steps: async (p) => { await click(p, /^(מקומי|Local|On this computer)/i); await p.waitForTimeout(500); await p.locator("button[title*='Load settings'], button[title*='הגדרות טעינה']").first().click({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(800); }, focus: "[data-testid=moe-tune]" },
 ];
 

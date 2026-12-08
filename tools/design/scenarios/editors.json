@@ -967,9 +967,19 @@
  {
   "id": "VideoVoiceCleanup",
   "title": "עורך הווידאו: תיבת \"ניקוי קול\" בהגדרות הקליפ – רעש רקע (כבוי, קל, חזק), חיתוך רעש נמוך, ריכוך צלילי ס' חדים ואיזון עוצמה; נשמע בייצוא, לא בנגן",
-  "titleEn": "Video editor: the Voice clean-up box in the clip settings – noise (off, light, strong), rumble, harsh "s" sounds and level; heard in the export, not the player",
+  "titleEn": "Video editor: the Voice clean-up box in the clip settings – noise (off, light, strong), rumble, harsh \"s\" sounds and level; heard in the export, not the player",
   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
-
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #voiceBox"
+   }
+  ]
+ },
+ {
   "id": "ImageDenoiseLive",
   "title": "עורך התמונות: ניקוי רעש בעובד רקע — תצוגה חיה של חלק בגודל מלא (לפני / אחרי), התקדמות וכפתור ביטול, העורך לא נתקע על תמונה גדולה",
   "titleEn": "Picture editor: denoise in a background worker — live before/after of a full-size piece, progress and Cancel, so a big picture never freezes the editor",
@@ -980,7 +990,19 @@
   },
   "steps": [
    {
-    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #voiceBox"
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-pop [data-cmd=\"filter-denoise-median\"]"
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #dnBox"
+   },
+   {
+    "waitMs": 600
    }
   ]
  },
@@ -1009,20 +1031,55 @@
    },
    {
     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #subdBtn"
-
-    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+   }
+  ]
+ },
+ {
+  "id": "VideoCaptionStyle",
+  "title": "עורך הווידאו: שליחה לצ'אט – מראה הכתוביות הצרובות: גודל, צבע, מיקום ותיבה כהה, עם תצוגה מקדימה קטנה (CapCut, Premiere)",
+  "titleEn": "Video editor: Send to chat – the look of burned captions: size, colour, place and a dark box, with a small preview (like CapCut and Premiere)",
+  "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #toChat"
    },
    {
-    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #toChat"
    },
    {
-    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-pop [data-cmd=\"filter-denoise-median\"]"
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #chatDialog"
+   }
+  ]
+ },
+ {
+  "id": "ModelSubdivModifier",
+  "title": "עורך התלת ממד: מודיפייר \"חלוקה והחלקה\" בערימה – רמות 1 עד 3, חי ולא הורס; ביטול או כיבוי מחזירים את הצורה",
+  "titleEn": "3D editor: a Subdivision modifier in the stack – levels 1 to 3, live and non-destructive; turning it off brings the first shape back",
+  "route": "#/p/model-editor/editor",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
    },
    {
-    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #dnBox"
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
    },
    {
-    "waitMs": 600
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"inspector\"]",
+    "optional": true
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addMod"
    }
   ]
  }
