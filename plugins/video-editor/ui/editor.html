@@ -54,7 +54,9 @@
           <label class="row"><span data-t="textStyle">Look</span> <select id="textStyle"><option value="box" data-t="sBox">Dark box</option><option value="plain" data-t="sPlain">Outline</option><option value="big" data-t="sBig">Big</option></select></label>
           <label class="row"><span data-t="textPos">Place</span> <select id="textPos"><option value="bottom" data-t="pBottom">Bottom</option><option value="center" data-t="pCenter">Middle</option><option value="top" data-t="pTop">Top</option></select></label>
           <label class="row"><span data-t="textFont">Font</span> <select id="textFont"><option value="sans" data-t="fSans">Clean</option><option value="serif" data-t="fSerif">Classic</option><option value="mono" data-t="fMono">Typewriter</option></select></label>
-          <label class="row"><span data-t="textSize">Size</span> <select id="textSize"><option value="" data-t="zAuto">As the look</option><option value="s" data-t="zS">Small</option><option value="m" data-t="zM">Medium</option><option value="l" data-t="zL">Large</option></select></label>
+          <label class="row"><span data-t="textSize">Size</span> <select id="textSize"><option value="" data-t="zAuto">As the look</option><option value="xs" data-t="zXS">Tiny</option><option value="s" data-t="zS">Small</option><option value="m" data-t="zM">Medium</option><option value="l" data-t="zL">Large</option><option value="xl" data-t="zXL">Huge</option></select></label>
+          <label class="row"><span data-t="textColor">Colour</span> <select id="textColor"><option value="#ffffff" data-t="cWhite">White</option><option value="#ffd400" data-t="cYellow">Yellow</option><option value="#ff4d4d" data-t="cRed">Red</option><option value="#4dd2ff" data-t="cCyan">Cyan</option><option value="#7dff6b" data-t="cGreen">Green</option><option value="#000000" data-t="cBlack">Black</option></select></label>
+          <label class="row"><span data-t="textOutline">Outline</span> <select id="textOutline"><option value="" data-t="oAuto">As the look</option><option value="none" data-t="oNone">None</option><option value="thin" data-t="oThin">Thin</option><option value="thick" data-t="oThick">Thick</option></select></label>
           <div class="row wrap"><label class="row"><span data-t="textStart">From (s)</span> <input type="number" id="textStart" min="0" step="0.1" inputmode="decimal" dir="ltr" /></label><label class="row"><span data-t="textEnd">To (s)</span> <input type="number" id="textEnd" min="0" step="0.1" inputmode="decimal" dir="ltr" /></label></div>
           <button id="textDel" data-t="textDel">Delete the text</button>
         </div>
@@ -83,6 +85,10 @@
           <label class="row small"><span data-t="musicVol">Volume</span><input type="range" id="musicVol" min="0" max="150" value="60" style="flex:1" /><span id="musicVolN" class="mono">60%</span></label>
           <label class="row small"><span data-t="fadeIn">Fade in</span><input type="number" id="fadeIn" min="0" max="10" step="0.5" value="1" style="width:56px" /><span data-t="fadeOut">Fade out</span><input type="number" id="fadeOut" min="0" max="10" step="0.5" value="2" style="width:56px" /></label>
           <label class="row small"><input type="checkbox" id="duck" checked /> <span data-t="duck">Lower it while someone speaks</span></label>
+          <div id="duckSet" class="stack">
+            <label class="row small"><span data-t="duckDepth">Lowered by</span><input type="range" id="duckDepth" min="3" max="30" step="1" value="10" /><span id="duckDepthN" dir="ltr">10 dB</span></label>
+            <label class="row small"><span data-t="duckThr">Voice level</span><input type="range" id="duckThr" min="-50" max="-10" step="1" value="-30" /><span id="duckThrN" dir="ltr">-30 dB</span></label>
+          </div>
         </div>
         <hr />
         <div class="row"><b class="grow" data-t="transcriptH">Transcript</b><button id="transcribe" data-t="transcribe">Transcribe</button></div>
@@ -163,6 +169,8 @@
   <script src="keyframes.js"></script>
   <script src="quiet.js"></script>
   <script src="color.js"></script>
+  <script src="duck.js"></script>
+  <script src="textstyle.js"></script>
   <script src="frames.js"></script>
   <script src="editor.js" crossorigin="anonymous"></script>
 </body>

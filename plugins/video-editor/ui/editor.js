@@ -14,7 +14,7 @@
     export: "ייצוא", toChat: "שלח לצ'אט", empty: "פתח וידאו מצ'אט: \"עריכה בעורך הווידאו\" בתצוגה שלו.", clipH: "הקליפ הנבחר",
     split: "✂ פיצול", delete: "⌫ מחיקה", trimStart: "⇤ קיצוץ התחלה", trimEnd: "קיצוץ סוף ⇥", moveLeft: "◀ הזזה", moveRight: "הזזה ▶",
     soonH: "בקרוב", soon: "התמלול (מוחקים מילים כדי לחתוך), כתוביות מהדיבור, ו\"מה לעשות כאן?\" עם מודל הווידאו.",
-    kHomeEnd: "התחלה / סוף", videoTrack: "וידאו", musicTrack: "🎵 מוזיקה", musicH: "🎵 מוזיקה", musicNone: "＋ מהצ'אט…", musicFile: "מהמכשיר…", musicVol: "עוצמה", fadeIn: "הופעה", fadeOut: "היעלמות", duck: "להנמיך כשמדברים", musicRemove: "✕", musicPickL: "מוזיקה מהצ'אט", musicAdding: "מוסיף את המוזיקה לצ'אט…", musicDrag: "גרירה: מאיפה המוזיקה מתחילה", noMusic: "אין קבצי שמע בצ'אט", hint: "Space נגן · J/K/L · S פיצול · Q/W קיצוץ · Delete · המסלול הראשי סוגר רווחים",
+    kHomeEnd: "התחלה / סוף", videoTrack: "וידאו", musicTrack: "🎵 מוזיקה", musicH: "🎵 מוזיקה", musicNone: "＋ מהצ'אט…", musicFile: "מהמכשיר…", musicVol: "עוצמה", fadeIn: "הופעה", fadeOut: "היעלמות", duck: "להנמיך כשמדברים", musicRemove: "✕", duckDepth: "עומק ההנמכה", duckThr: "רגישות לקול", textColor: "צבע", textOutline: "קו מתאר", cWhite: "לבן", cYellow: "צהוב", cRed: "אדום", cCyan: "תכלת", cGreen: "ירוק", cBlack: "שחור", oAuto: "לפי הסגנון", oNone: "בלי", oThin: "דק", oThick: "עבה", zXS: "זעיר", zXL: "ענק", musicPickL: "מוזיקה מהצ'אט", musicAdding: "מוסיף את המוזיקה לצ'אט…", musicDrag: "גרירה: מאיפה המוזיקה מתחילה", noMusic: "אין קבצי שמע בצ'אט", hint: "Space נגן · J/K/L · S פיצול · Q/W קיצוץ · Delete · המסלול הראשי סוגר רווחים",
     splitS: "פיצול", trimS: "התחלה", trimE: "סוף", deleteS: "מחיקה", playS: "נגן",
     toChatH: "שליחה לצ'אט", toChatMsg: "הודעה איתו (לא חובה)", cancel: "ביטול", send: "שלח", keysH: "קיצורים (כמו ב-Premiere וב-CapCut)", close: "סגור",
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
@@ -628,19 +628,18 @@
   // A text's font and size (inspector; optional fields of a text, so older saved edits keep their look). Fonts the
   // computer and the phone both have, with Hebrew; the size is the frame's height divided by this.
   const TEXT_FONTS = { sans: "Heebo, Arial, sans-serif", serif: "'Frank Ruhl Libre', 'David Libre', Georgia, 'Times New Roman', serif", mono: "'Courier New', Courier, monospace" };
-  const TEXT_SIZES = { s: 24, m: 17, l: 10 };
   /** The frame's size: the opened video's own. */
   const frameSize = () => ({ w: media[0] && loadedM === 0 && video.videoWidth ? video.videoWidth : source?.w ?? 1920, h: media[0] && loadedM === 0 && video.videoHeight ? video.videoHeight : source?.h ?? 1080 });
   /** A text drawn on a clear frame, as a PNG data URL. */
   function textPic(t) {
     const { w, h } = frameSize();
-    const key = `${t.text}|${t.style}|${t.pos}|${t.font ?? ""}|${t.size ?? ""}|${w}x${h}`;
+    const key = `${t.text}|${t.style}|${t.pos}|${t.font ?? ""}|${t.size ?? ""}|${t.color ?? ""}|${t.outline ?? ""}|${w}x${h}`;
     if (textPics.get(t.id)?.key === key) return textPics.get(t.id).url;
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
     const g = c.getContext("2d");
     // Size: the chosen one (small / medium / large), else the look's own ("big" is large).
-    const size = Math.round(h / (TEXT_SIZES[t.size] ?? (t.style === "big" ? 8 : 17)));
+    const look = window.KTextStyle.metrics(h, t), size = look.size;
     g.font = `700 ${size}px ${TEXT_FONTS[t.font] ?? TEXT_FONTS.sans}`;
     g.textAlign = "center"; g.textBaseline = "middle";
     g.direction = /[\u0590-\u05FF\u0600-\u06FF]/.test(t.text) ? "rtl" : "ltr";
@@ -661,8 +660,8 @@
     }
     lines.forEach((l, i) => {
       const y = cy - block / 2 + lh * (i + 0.5);
-      if (t.style !== "box") { g.lineWidth = size / 7; g.strokeStyle = "rgba(0,0,0,0.85)"; g.strokeText(l, w / 2, y); }
-      g.fillStyle = "#fff";
+      if (look.strokeWidth) { g.lineWidth = look.strokeWidth; g.lineJoin = "round"; g.strokeStyle = look.stroke; g.strokeText(l, w / 2, y); }
+      g.fillStyle = look.fill;
       g.fillText(l, w / 2, y);
     });
     const url = c.toDataURL("image/png");
@@ -685,7 +684,7 @@
     textOver.style.opacity = String(Math.max(0, Math.min(1, (t - on.start) / d, (on.end - t) / d)));
   }
   const musicAudio = document.createElement("audio");
-  const musicSettings = () => ({ volume: Number($("musicVol").value) / 100, fadeIn: Number($("fadeIn").value) || 0, fadeOut: Number($("fadeOut").value) || 0, duck: $("duck").checked });
+  const musicSettings = () => ({ volume: Number($("musicVol").value) / 100, fadeIn: Number($("fadeIn").value) || 0, fadeOut: Number($("fadeOut").value) || 0, duck: $("duck").checked, ...(() => { const d = window.KDuck.clean({ depth: Number($("duckDepth").value), threshold: Number($("duckThr").value) }); return { duckDepth: d.depth, duckThreshold: d.threshold }; })() });
   function musicLevel(t) {
     if (!music) return 0;
     const m = musicSettings(), rel = t - music.start, end = total() - music.start;
@@ -694,7 +693,7 @@
     if (m.fadeIn && rel < m.fadeIn) v *= rel / m.fadeIn;
     if (m.fadeOut && end - rel < m.fadeOut) v *= Math.max(0, end - rel) / m.fadeOut;
     // Someone speaking now (a transcript line under the playhead): lower, as the export's ducking does.
-    if (m.duck && captions().some((c) => t >= c.start && t <= c.end)) v *= 0.3;
+    if (m.duck && captions().some((c) => t >= c.start && t <= c.end)) v *= window.KDuck.gain(m.duckDepth);
     return Math.min(1, v);
   }
   function syncMusic(t, playing) {
@@ -739,7 +738,7 @@
     } catch (e) { msg(e.message, true); } finally { busy(""); $("musicInput").value = ""; }
   };
   $("musicRemove").onclick = () => { music = null; musicAudio.pause(); musicAudio.removeAttribute("src"); $("musicTools").hidden = true; $("musicRemove").hidden = true; $("musicPick").value = ""; render(); };
-  for (const id of ["musicVol", "fadeIn", "fadeOut", "duck"]) $(id).oninput = () => { $("musicVolN").textContent = `${$("musicVol").value}%`; render(); };
+  for (const id of ["musicVol", "fadeIn", "fadeOut", "duck", "duckDepth", "duckThr"]) $(id).oninput = () => { $("musicVolN").textContent = `${$("musicVol").value}%`; $("duckDepthN").textContent = `${$("duckDepth").value} dB`; $("duckThrN").textContent = `${$("duckThr").value} dB`; $("duckSet").hidden = !$("duck").checked; render(); };
   const editKey = () => `edit:${source?.path ?? ""}`;
   /** The edit is kept while she is in the sound editor, so coming back finds it as it was. */
   const saveEdit = () => kesher.call("storage.set", { key: editKey(), value: { clips, media: media.slice(1).map(({ path, kind, duration, name }) => ({ path, kind, duration, name })), texts, at: Date.now() } }).catch(() => undefined);
@@ -1257,6 +1256,8 @@
     $("textPos").value = t.pos;
     $("textFont").value = t.font ?? "sans";
     $("textSize").value = t.size ?? "";
+    $("textColor").value = t.color ?? "#ffffff";
+    $("textOutline").value = t.outline ?? "";
     // The times follow a drag on the text lane, but not while one of them is being typed into.
     for (const [id, v] of [["textStart", t.start], ["textEnd", t.end]]) if (document.activeElement !== $(id)) $(id).value = v.toFixed(1);
   }
@@ -1264,6 +1265,8 @@
   const setChosenText = (fn) => { const t = texts.find((x) => x.id === chosenText); if (t) { fn(t); void saveEdit(); render(); } };
   $("textFont").onchange = () => setChosenText((t) => { t.font = $("textFont").value; });
   $("textSize").onchange = () => setChosenText((t) => { if ($("textSize").value) t.size = $("textSize").value; else delete t.size; });
+  $("textColor").onchange = () => setChosenText((t) => { const c = window.KTextStyle.clean({ color: $("textColor").value }).color; if (c && c !== "#ffffff") t.color = c; else delete t.color; });
+  $("textOutline").onchange = () => setChosenText((t) => { if ($("textOutline").value) t.outline = $("textOutline").value; else delete t.outline; });
   // Start and end in seconds: kept inside the edit, the end at least 0.2 s after the start.
   $("textStart").onchange = () => setChosenText((t) => { const v = Number($("textStart").value); if (Number.isFinite(v)) t.start = Math.max(0, Math.min(v, t.end - 0.2)); $("textStart").value = t.start.toFixed(1); });
   $("textEnd").onchange = () => setChosenText((t) => { const v = Number($("textEnd").value); if (Number.isFinite(v)) t.end = Math.min(total(), Math.max(v, t.start + 0.2)); $("textEnd").value = t.end.toFixed(1); });
