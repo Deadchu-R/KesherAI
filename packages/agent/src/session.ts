@@ -46,10 +46,18 @@ const CHAT_CONTEXT_LANGUAGE = "Reply in the language of the user's message that 
  * @param message - The user's message that follows the block.
  */
 export function chatContextLanguage(message: string): string {
-  message = withoutNotes(message);
+  // Code, file names and web addresses are not the user's language: a Hebrew request in a code session is full of
+  // them (`src/app.ts`, "תתקן את handleClick"), and counting them hid that the request was Hebrew.
+  message = withoutNotes(message)
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`[^`\n]*`/g, " ")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[\w.-]*[\\/][\w./\\-]*/g, " ")
+    .replace(/\b\w*[a-z][A-Z_]\w*\b/g, " ");
   const hebrew = (message.match(/[\u0590-\u05FF]/g) ?? []).length;
   const latin = (message.match(/[A-Za-z]/g) ?? []).length;
-  const named = hebrew === 0 && latin >= 8 ? "English" : latin === 0 && hebrew >= 4 ? "Hebrew" : "";
+  const named = hebrew === 0 && latin >= 8 ? "English" : hebrew >= 4 && latin <= hebrew ? "Hebrew" : "";
+  if (named === "Hebrew") return `${CHAT_CONTEXT_LANGUAGE} The user's message below is in Hebrew: reply in Hebrew. Code, file names, commands and tool arguments stay as they are (English); only your explanations are in Hebrew.`;
   return named ? `${CHAT_CONTEXT_LANGUAGE} The user's message below is in ${named}: reply in ${named}.` : CHAT_CONTEXT_LANGUAGE;
 }
 

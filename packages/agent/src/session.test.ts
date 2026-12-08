@@ -1403,6 +1403,12 @@ test("a Hebrew chat: every tool result and user turn ends with the language remi
   const { chatContextLanguage, withoutNotes } = await import("./session.js");
   assert.match(chatContextLanguage("תכנן טיול\n\n[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem)."), /in Hebrew/, "the date line does not hide the user's language");
   assert.equal(withoutNotes("שלום\n\n---\nctx\n\n[KesherAI] Now: x."), "שלום\n\n---\nctx");
+  // A Hebrew request in a code session is full of code words: they do not hide the language, and the line keeps code in English.
+  const code = chatContextLanguage("תתקן את handleClick בקובץ src/app/Button.tsx ותריץ `pnpm test` https://example.com/x");
+  assert.match(code, /is in Hebrew: reply in Hebrew\./);
+  assert.match(code, /Code, file names, commands and tool arguments stay as they are/);
+  assert.doesNotMatch(chatContextLanguage("fix the failing test in src/ui/התחל.ts please"), /in Hebrew/, "an English request with one Hebrew name stays English");
+  assert.match(chatContextLanguage("plan a trip to Portugal"), /in English/);
 });
 
 test("the Hebrew rewrite of an answer makes no summary call when shortened outputs fit", async () => {

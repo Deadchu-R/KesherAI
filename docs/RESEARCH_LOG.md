@@ -5431,3 +5431,9 @@ Stopped at: built and unit tested with fakes; waiting for a second computer.
 - Language and weight: TypeScript on the existing server, no new process; the only heavy part is the trainer itself (Python, GPU), started on demand.
 - Left: real trainers for embeddings and music (GPU run on the PC), then move the picture and chat trainers onto the same runner.
 - Stopped at: needs a look on the PC and the phone (390 px) and a first real embeddings trainer.
+
+## 2026-12-08 Slot per agent kind on one shared context pool (build helper, slot-f)
+- Answer to the open question of 2.12 (research log: "needs llama.cpp's unified KV"): `--kv-unified` gives all slots one KV pool, so `-np 3` needs no tripled `-c`; one chat can still use the whole pool. Built as an opt-in speed feature (`engines.kindSlots`), with `id_slot` pinning (providers `llamaCppFields`) switching on by itself at 3 slots.
+- Unverified (no GPU here): the first build with `--kv-unified` (guess b6730), how `--fit-ctx` plans 3 slots, and that the router's call really stops evicting the chat's cache. Check on the PC with `llama-server --help` and one chat plus a router call.
+- Language and weight: no new runtime; the change is arguments only. Same on AMD/Intel/CPU (llama.cpp flag), no per-platform switch needed.
+- Stopped at: measuring on the PC, then default on and a Settings switch with a design board.
