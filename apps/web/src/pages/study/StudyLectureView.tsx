@@ -24,6 +24,7 @@ import { StudyVideoLecture } from "../../StudyVideoLecture";
 import { L, LectureRow, askChat, call, fmtName, go } from "./common";
 import { Segmented } from "../../ui/Segmented";
 import { StudyAids } from "./StudyAids";
+import { StudyAudioOverview } from "./StudyAudioOverview";
 
 /** A lecture's flowchart as boxes and arrows (or its source, when it is not a simple flowchart). */
 function FlowView({ src }: { src: string }) {
@@ -173,6 +174,10 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
   const base = `/api/study/courses/${courseId}/lectures/${lectureId}`;
   useEffect(() => void api<StudyLecture>(base).then(setL, (e: Error) => toast(e.message)), [base]);
   const [playing, setPlaying] = useState(false);
+  // How many cards were made from this lecture (the Aids checklist's "cards" step); counted again when cards are made.
+  const [cardCount, setCardCount] = useState(0);
+  const countCards = () => void api<{ cards: StudyCard[] }>(`/api/study/courses/${courseId}/cards?lecture=${encodeURIComponent(lectureId)}`).then((r) => setCardCount(r.cards.length), () => undefined);
+  useEffect(countCards, [courseId, lectureId]);
   // The two-voice podcast (design Podcast): the line being heard, or null when it is not playing.
   const [talkLine, setTalkLine] = useState<number | null>(null);
   const podcast = async () => {
@@ -226,7 +231,7 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
   };
   const makeCards = (cloze = false) => run(cloze ? "cloze" : "cards", async () => {
     const r = await call(api<{ cards: StudyCard[] }>(`${base}/cards`, { method: "POST", body: { format, count: 12, ...(cloze ? { cloze: true } : {}) } }));
-    if (r) { toast(L(`נוצרו ${r.cards.length} כרטיסיות`, `${r.cards.length} cards made`)); onChange(); }
+    if (r) { toast(L(`נוצרו ${r.cards.length} כרטיסיות`, `${r.cards.length} cards made`)); countCards(); onChange(); }
   });
   return (
     <article className="study-lecture card">
@@ -245,7 +250,7 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
           : view === "teach" ? <StudyTeachBack base={base} lecture={l} />
           : view === "slides" ? <StudySlides base={base} slides={l.slides ?? []} heard={heard} hasRecording={!!l.recording} onSlides={(sl) => setL({ ...l, slides: sl })} onSeek={(sec) => { const a = player.current; if (a) { a.currentTime = sec; void a.play().catch(() => undefined); } }} />
           : view === "sheet" ? <StudySheet lecture={l} {...(l.diagram ? { diagram: <FlowView src={l.diagram} /> } : {})} />
-          : view === "aids" ? <StudyAids lecture={l} courseId={courseId} onStep={(st) => st === "summarize" ? void summarize() : st === "terms" ? setView("terms") : st === "listen" ? void listen() : st === "cards" ? void makeCards() : setView("summary")} />
+          : view === "aids" ? <StudyAids lecture={l} courseId={courseId} cardCount={cardCount} onStep={(st) => st === "summarize" ? void summarize() : st === "terms" ? setView("terms") : st === "listen" ? void listen() : st === "cards" ? void makeCards() : setView("summary")} />
           : view === "portions" ? <StudyPortions base={base} lecture={l} onLecture={setL} onCards={onChange} />
           : view === "read" ? <StudyHighlights key={l.id} base={base} text={l.text} initial={l.highlights ?? []} onCards={onChange} />
           : view === "text" ? <div className="study-text" dir="auto">{l.recording ? <StampedText text={l.text} {...(heard !== undefined ? { now: heard } : {})} onSeek={(sec) => { const a = player.current; if (a) { a.currentTime = sec; void a.play().catch(() => undefined); } }} /> : l.youtube ? <StampedText text={l.text} onSeek={(sec) => window.open(`https://www.youtube.com/watch?v=${l.youtube}&t=${sec}s`, "_blank", "noopener")} /> : <ReadAlong text={l.text} plain />}</div>
@@ -254,7 +259,7 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
               <p className="muted">{L("עוד לא סוכם. הסיכום, המונחים והתרשים נכתבים מהטקסט של ההרצאה בלבד.", "Not summarized yet. The summary, terms and diagram come from the lecture's text only.")}</p>
               <button type="button" className="primary" disabled={!!busy} onClick={() => void summarize()}>{busy === "summary" ? L("מסכם… (הרצאה ארוכה לוקחת כמה דקות)", "Summarizing… (a long lecture takes a few minutes)") : L("סכם את ההרצאה", "Summarize the lecture")}</button>
             </div>
-          ) : view === "summary" ? <>{l.summaryOffline && <OfflineNote />}<ReadAlong text={l.summary} /></>
+          ) : view === "summary" ? <>{l.summaryOffline && <OfflineNote />}{l.summaryOffline && <StudyAudioOverview summary={l.summary} />}<ReadAlong text={l.summary} /></>
           : view === "terms" ? <>{l.summaryOffline && <OfflineNote />}<TermList terms={l.terms ?? []} courseId={courseId} /></>
           : l.diagram ? <FlowView src={l.diagram} /> : <p className="muted">{L("בהרצאה הזאת אין תהליך שמתאים לתרשים.", "This lecture has no process that fits a diagram.")}</p>}
       </div>

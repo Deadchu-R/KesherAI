@@ -5565,6 +5565,7 @@ Node 22), not on the PC.
 - Language and weight: plain TypeScript string work, a few ms per lecture on a phone, no model memory; nothing to measure beyond very long (100k+ characters) lectures, where `pieces` could cap input.
 - Tasks: deck JSON export/import with progress; offline audio overview from the rule summary; fallback in the computer Study page; Hebrew prefixes (ה, ב, ל) not stripped from terms yet.
 - Stopped at: fallback built and tested; device check on the phone open.
+- Update (08.12, study-x): offline audio overview built. How others do it: NaturalReader and Speechify read text with the device voice (Web Speech / Android TextToSpeech) chunked by sentence; NotebookLM's audio overview needs the cloud. Taken: sentence chunks (<=220 chars) so pause and speed changes land within a sentence (some Android voices cut long text), device voice only, a plain message when no Hebrew voice is installed. Language and weight: plain TypeScript, no model memory; the speech engine is the OS's. Left: device check (Android Hebrew voice), word-level highlight if a webview gives boundary events.
 
 ## 2026-12-08 Study: per-lesson visual aids (first slice, no model)
 - What shipped: lecture view "🧩 Aids" built by pure logic from the lecture text and terms (`apps/web/src/study-aids.ts`): concept map (terms linked by shared sentences), timeline (sentences with a year), formula and definition cards, "what to do next" checklist. Hebrew and English, wraps at 390 px, same page in the chat panel and remote.

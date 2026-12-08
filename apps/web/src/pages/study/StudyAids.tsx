@@ -1,6 +1,7 @@
 import { type StudyLecture } from "@kesher/shared";
 import { conceptMap, factCards, nextSteps, timeline, type NextStep } from "../../study-aids";
 import { L } from "./common";
+import { StudyAudioOverview } from "./StudyAudioOverview";
 
 /** What each step of the checklist says, and the lecture view (or action) it leads to. */
 const STEP_TEXT: Record<NextStep, [string, string]> = {
@@ -17,12 +18,12 @@ const STEP_TEXT: Record<NextStep, [string, string]> = {
  * all made from the lecture's own text by plain logic (study-aids.ts), so nothing waits for a model. The same page
  * shows in the chat panel and on the phone; every box wraps its text (`dir="auto"`, min-width 0).
  */
-export function StudyAids({ lecture, courseId, onStep }: { lecture: StudyLecture; courseId: string; onStep: (s: NextStep) => void }) {
+export function StudyAids({ lecture, courseId, cardCount, onStep }: { lecture: StudyLecture; courseId: string; cardCount: number; onStep: (s: NextStep) => void }) {
   const text = lecture.text;
   const map = conceptMap(lecture.terms ?? [], text);
   const dates = timeline(text);
   const facts = factCards(text);
-  const { steps, next } = nextSteps({ summary: lecture.summary, terms: lecture.terms, notes: lecture.notes, audio: lecture.audio });
+  const { steps, next } = nextSteps({ summary: lecture.summary, terms: lecture.terms, notes: lecture.notes, audio: lecture.audio, cardCount });
   return (
     <div className="study-aids">
       <section aria-label={L("מה עושים עכשיו", "What to do next")}>
@@ -38,6 +39,7 @@ export function StudyAids({ lecture, courseId, onStep }: { lecture: StudyLecture
           ))}
         </ul>
       </section>
+      {lecture.summary && <StudyAudioOverview summary={lecture.summary} />}
       {map.length > 0 && (
         <section aria-label={L("מפת מושגים", "Concept map")}>
           <h3>{L("מפת מושגים", "Concept map")}</h3>

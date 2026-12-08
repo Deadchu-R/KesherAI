@@ -5942,3 +5942,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .study-aids-facts { display: flex; flex-direction: column; gap: 6px; }
 .study-aids-fact { margin: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); overflow-wrap: anywhere; }
 .study-aids-fact.formula { font-family: var(--mono, monospace); }
+.study-audio-overview { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.study-audio-overview h3 { margin: 0; }
+.study-audio-overview p { margin: 0; overflow-wrap: anywhere; }
+.study-audio-novoice { padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); }
+.study-audio-now { padding: 6px 10px; border-inline-start: 3px solid var(--accent); overflow-wrap: anywhere; }
