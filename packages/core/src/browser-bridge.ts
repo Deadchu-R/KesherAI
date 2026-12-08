@@ -428,6 +428,11 @@ export class BrowserBridge {
     this.pane = handler;
   }
 
+  /** Whether the desktop app's browser pane is connected (the design render uses its Chromium). */
+  hasPane(): boolean {
+    return !!this.pane;
+  }
+
   /**
    * A command for the pane itself (its tabs, a picture of it, a tap), for the phone's view of it.
    *
