@@ -121,6 +121,8 @@
         <div class="row"><button id="pickFaces" data-t="pickFaces">🎯 Choose by click</button><label class="row small"><span data-t="angle">Angle</span> <input type="range" id="pickAngle" min="5" max="90" value="30" style="width:80px" /></label></div>
         <div class="row" id="pickRow" hidden><span class="muted small" id="pickInfo"></span><button id="separate" class="primary" data-t="separate">Separate</button></div>
         <div class="row"><select id="split"><option value="" data-t="splitH">✂ Split into parts…</option><option value="loose" data-t="sLoose">By loose pieces</option><option value="material" data-t="sMaterial">By material</option><option value="ai" data-t="sAi">By meaning (AI)…</option></select></div>
+        <!-- Boolean (manifold-3d, loaded on first use): the chosen part combined with another part -->
+        <div class="row"><select id="boolWith" aria-label="Other part"><option value="" data-t="boolWith">🧊 Boolean with…</option></select><select id="boolOp" aria-label="Operation"><option value="union" data-t="bUnion">Union</option><option value="subtract" data-t="bSubtract">Subtract</option><option value="intersect" data-t="bIntersect">Intersect</option></select></div>
       </aside>
     </main>
     <!-- The chosen part's material as nodes (ui/material-graph.js): the view above is its live preview -->

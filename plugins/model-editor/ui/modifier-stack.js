@@ -2,7 +2,7 @@
 // that is edited (add, remove, reorder, toggle), saved and restored, and turned into a plan of copies of the object.
 // editor.js draws the plan; the tests (packages/core/src/modifier-stack.test.ts) run the same file.
 //
-// Boolean (manifold-3d) is not here: the dependency waits for approval (docs/NEEDS_ROEE.md); mirror, array and
+// Boolean (manifold-3d) is not a modifier here: it combines two parts at once (boolean-op.js); mirror, array and
 // smooth shading are pure JavaScript and need no download.
 
 /** The kinds the stack knows, with the axis-bearing ones marked. */

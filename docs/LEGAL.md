@@ -45,6 +45,12 @@ Rust crates linked into the native remote-capture addon (`native/remote-capture`
 | napi, napi-derive, napi-build (napi-rs) | MIT | The Node binding (approved 8.12). |
 | windows (+ windows-core and its other `windows-*` parts), 0.62.2 | MIT OR Apache-2.0 (Microsoft) | Windows only: DXGI Desktop Duplication and Media Foundation H.264 (approved 8.12). |
 
+Browser libraries shipped inside a plugin's own folder (no network at runtime):
+
+| Library | Licence | Why |
+|---|---|---|
+| manifold-3d 3.5.5 (exact version pinned in `package.json`; copy in `plugins/model-editor/ui/vendor/manifold`, made by `tools/vendor-manifold.mjs`, its LICENSE kept beside it) | Apache-2.0 | The 3D editor's boolean: union, subtract, intersect (approved 8.12). Loaded only when a boolean is used. |
+
 ## Privacy
 
 KesherAI collects no data. If telemetry or crash reporting is ever added, it must be opt-in and come with a privacy policy before release.
