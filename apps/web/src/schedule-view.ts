@@ -53,6 +53,13 @@ export const USE_WORDS: Record<ScheduleUse, UseWords> = {
     master: ["להתקין עדכון לבד רק בשעות האלה", "Install updates by themselves only in these hours"],
     hint: ["עדכון שמחכה מותקן לבד רק בשעות האלה, ורק כשהמחשב פנוי. ״עצור הכול ועדכן עכשיו״ עובד בכל שעה, ומשחק לא משנה דבר.", "A waiting update installs by itself only in these hours, and only when the computer is free. “Stop everything and update now” works at any hour, and a game changes nothing."],
   },
+  unload: {
+    until: ["פריקה מהירה של מודלים עד", "Fast model unloading until"],
+    startsFrom: ["הפריקה המהירה תתחיל", "Fast unloading starts"],
+    off: ["כבוי: מודלים יורדים אחרי הזמן הרגיל", "Off: models unload after their usual time"],
+    master: ["לפרוק מודלים מהר בשעות האלה", "Unload models fast in these hours"],
+    hint: ["בשעות האלה מודל שלא בשימוש יורד מהזיכרון אחרי דקה, גם מודל שהוגדר להישאר טעון. זה אף פעם לא טוען מודל: מודלים נשארים סגורים עד שמשהו צריך אותם.", "In these hours a model that is not in use unloads after one minute, even one set to stay loaded. This never loads a model: models stay closed until something needs them."],
+  },
   quiet: {
     until: ["שקט עכשיו עד", "Quiet now until"],
     startsFrom: ["השקט יתחיל", "Quiet starts"],
@@ -110,4 +117,5 @@ export const USE_TITLE: Record<ScheduleUse, [string, string]> = {
   autonomous: ["לוז עבודה אוטונומית", "Autonomous work schedule"],
   updates: ["שעות עדכון", "Update hours"],
   quiet: ["שעות שקט", "Quiet hours"],
+  unload: ["שעות פריקת מודלים", "Model unload hours"],
 };

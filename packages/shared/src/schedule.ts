@@ -22,6 +22,8 @@ export interface ScheduleRow {
   from: string;
   /** Local `HH:MM`, not included. Before `from`: the window crosses midnight. Equal to `from`: the whole day. */
   to: string;
+  /** An optional name the owner gave the row ("Night builds", "Lunch"); cleaned and capped by {@link cleanRowLabel}. */
+  label?: string;
 }
 
 /** The whole schedule: a master switch (off = no restriction at all) and the rows. */
@@ -41,6 +43,23 @@ export type SchedulePreset = "nightly" | "weekdays" | "weekend" | "always" | "ne
 
 /** Names of the presets, in the order the UI shows them. */
 export const SCHEDULE_PRESETS: readonly SchedulePreset[] = ["nightly", "weekdays", "weekend", "always", "never"];
+
+/** Longest row label, in characters (code points). */
+export const MAX_ROW_LABEL = 40;
+
+/**
+ * A row's name made safe to store and show: control and invisible formatting characters (including the ones that flip
+ * text direction) are removed, runs of white space become one space, the ends are trimmed and it is cut to
+ * {@link MAX_ROW_LABEL} characters. Not HTML-escaped: it is only ever shown as text.
+ *
+ * @param v - Anything (a stored value, a request field).
+ * @returns The label, or undefined when it is not text or nothing is left.
+ */
+export function cleanRowLabel(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const text = Array.from(v.slice(0, 400).replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, " ").replace(/\s+/g, " ").trim()).slice(0, MAX_ROW_LABEL).join("").trim();
+  return text || undefined;
+}
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -128,7 +147,8 @@ export function normalizeSchedule(input: unknown): WeeklySchedule | undefined {
     const days = cleanDays(x.days);
     if (!days || minutesOfDay(x.from) === undefined || minutesOfDay(x.to) === undefined) continue;
     const id = typeof x.id === "string" && /^[\w-]{1,40}$/.test(x.id) && !rows.some((p) => p.id === x.id) ? x.id : freeId(rows);
-    rows.push({ id, enabled: x.enabled !== false, days, from: x.from as string, to: x.to as string });
+    const label = cleanRowLabel(x.label);
+    rows.push({ id, enabled: x.enabled !== false, days, from: x.from as string, to: x.to as string, ...(label ? { label } : {}) });
   }
   return { enabled, rows };
 }
@@ -161,8 +181,10 @@ export function cleanSchedule(input: unknown, cur?: unknown): WeeklySchedule {
       if (!days) throw new Error("A row's days must be numbers 0 (Sunday) to 6 (Saturday).");
       if (minutesOfDay(x.from) === undefined || minutesOfDay(x.to) === undefined) throw new Error("A row's from and to must be times like 23:00.");
       if (x.enabled !== undefined && typeof x.enabled !== "boolean") throw new Error("A row's enabled must be true or false.");
+      if (x.label !== undefined && x.label !== null && typeof x.label !== "string") throw new Error("A row's label must be text.");
       const id = typeof x.id === "string" && /^[\w-]{1,40}$/.test(x.id) && !rows.some((p) => p.id === x.id) ? x.id : freeId(rows);
-      rows.push({ id, enabled: x.enabled !== false, days, from: x.from as string, to: x.to as string });
+      const label = cleanRowLabel(x.label);
+      rows.push({ id, enabled: x.enabled !== false, days, from: x.from as string, to: x.to as string, ...(label ? { label } : {}) });
     }
     out.rows = rows;
   } else {

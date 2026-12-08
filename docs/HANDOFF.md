@@ -12,6 +12,8 @@ Goal: reach Friday 13:00 with the least lost work. Until then:
 - Agents read as few files as possible and report in <=3 lines.
 - Roee: run /compact or start a new chat from this file (the old chat's long context is re-read on every turn).
 
+- Branch `pic` (9.12, not merged): denoise in a Web Worker with live preview (image editor), phone Study reviews/streak/retention part, schedule row labels + model unload hours; all 🟨 in WORK_LIST, waiting for a device check.
+
 ## Start a new chat with this one line
 > המשך עבודה על KesherAI: קרא docs/HANDOFF.md, docs/LEAD_GUIDE.md ו-docs/WORK_LIST.md, ותמשיך מהמשימה הבאה ברשימה.
 

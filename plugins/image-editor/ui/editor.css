@@ -181,3 +181,11 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .stopv input { width: 90px; min-width: 0; }
 .stopv[hidden] { display: none; }
 @media (max-width: 600px) { .ctx[data-for="gradient"].show { flex-wrap: wrap; } }
+/* On a phone the Adjustments page's controls are touch size (40 px), the denoise Cancel and Apply included. */
+@media (max-width: 760px) {
+  .tabpage[data-page="adjust"] button, .tabpage[data-page="adjust"] select { min-height: 40px; }
+  .tabpage[data-page="adjust"] input[type="range"] { min-height: 40px; }
+  .tabpage[data-page="adjust"] .row.small { min-height: 40px; }
+  .tabpage[data-page="adjust"] .row.small input[type="checkbox"] { min-width: 24px; min-height: 24px; }
+}
+@media (max-width: 760px) { .dnpics canvas { max-width: 110px; } }

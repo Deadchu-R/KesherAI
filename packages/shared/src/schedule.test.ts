@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanSchedule, defaultSchedule, isInSchedule, minutesOfDay, nextScheduleChange, normalizeSchedule, presetRows, type ScheduleRow, type WeeklySchedule } from "./schedule.js";
+import { cleanRowLabel, MAX_ROW_LABEL, cleanSchedule, defaultSchedule, isInSchedule, minutesOfDay, nextScheduleChange, normalizeSchedule, presetRows, type ScheduleRow, type WeeklySchedule } from "./schedule.js";
 
 /** 2026-12-06 is a Sunday. Local-time dates (the code reads the local clock). */
 const at = (day: number, h: number, m = 0) => new Date(2026, 11, 6 + day, h, m, 0);
@@ -136,4 +136,24 @@ test("daylight saving (Asia/Jerusalem): a night window keeps its wall-clock edge
   } finally {
     if (prev === undefined) delete process.env.TZ; else process.env.TZ = prev;
   }
+});
+
+test("row labels: cleaned, capped, optional, and rows without one stay as they were", () => {
+  assert.equal(cleanRowLabel("  Night   builds \n"), "Night builds");
+  assert.equal(cleanRowLabel("a\u0000b\u202Ec\u200Fd"), "a b c d", "control and direction characters go");
+  assert.equal(cleanRowLabel("לילה ‏ שקט"), "לילה שקט");
+  assert.equal(cleanRowLabel("x".repeat(500))?.length, MAX_ROW_LABEL);
+  assert.equal(Array.from(cleanRowLabel("😀".repeat(100)) ?? "").length, MAX_ROW_LABEL, "counted in characters, not code units");
+  for (const bad of [undefined, null, 5, {}, "", "   ", "\u200B"]) assert.equal(cleanRowLabel(bad), undefined);
+  // Saved through the API: sanitized, empty ones dropped, a wrong type refused.
+  const out = cleanSchedule({ rows: [{ id: "a", days: [1], from: "09:00", to: "17:00", label: " Work\u0007  hours " }, { id: "b", days: [2], from: "09:00", to: "17:00", label: "  " }, { id: "c", days: [3], from: "09:00", to: "17:00" }] });
+  assert.deepEqual(out.rows.map((r) => r.label), ["Work hours", undefined, undefined]);
+  assert.ok(!("label" in out.rows[1]!), "no empty key is stored");
+  assert.throws(() => cleanSchedule({ rows: [{ id: "a", days: [1], from: "09:00", to: "17:00", label: 7 }] }), /label must be text/);
+  // Stored, read back, and an old stored row without a label.
+  const back = normalizeSchedule({ enabled: true, rows: [{ id: "a", enabled: true, days: [1], from: "09:00", to: "17:00", label: "Lunch\n" }, { id: "b", days: [1], from: "10:00", to: "11:00" }] });
+  assert.deepEqual(back?.rows.map((r) => r.label), ["Lunch", undefined]);
+  // The label never changes what is inside the schedule.
+  assert.equal(isInSchedule(sched(row({ days: [1], from: "09:00", to: "17:00", label: "x" })), at(1, 10)), true);
+  assert.equal(JSON.stringify(normalizeSchedule({ enabled: true, from: "22:00", to: "06:00" })), JSON.stringify({ enabled: true, rows: [{ id: "r1", enabled: true, days: [0, 1, 2, 3, 4, 5, 6], from: "22:00", to: "06:00" }] }));
 });

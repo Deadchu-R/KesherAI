@@ -22,6 +22,8 @@ export interface StatusSurfaceDeps {
   inbox: () => Partial<InboxSettings>;
   /** The phone and watch quiet hours (config.notifications.quietHours; either stored shape). */
   quietHours?: () => unknown;
+  /** The model unload hours (config.guard.unloadHours; either stored shape). */
+  unloadHours?: () => unknown;
   /** The user's own tailnet name (config.privacy.ownTailnet; empty or undefined: none). */
   ownTailnet?: () => string | undefined;
   /** Where a job runs (Devices.target, CH-15); undefined while My devices is not built. */
@@ -86,6 +88,7 @@ const SCHEDULE_WORDS: Record<ScheduleUse, { name: string; off: string; on: strin
   autonomous: { name: "Autonomous work hours", off: "tasks that run by themselves may start at any hour.", on: "work is allowed", note: "Tasks started by hand are always allowed." },
   updates: { name: "Update hours", off: "a waiting update installs by itself at any free moment.", on: "automatic install is allowed", note: "\"Stop everything and update now\" works at any hour, and a running game never changes this." },
   quiet: { name: "Quiet hours", off: "the phone and watch get every notification you enabled.", on: "the phone and watch are quiet (approvals still reach them)", note: "Notifications stay in the list on this computer." },
+  unload: { name: "Unload hours", off: "idle models unload after their usual idle time.", on: "idle models unload after one minute without use (this never loads a model)", note: "Models stay closed until something needs them; the setting only shortens the idle time." },
 };
 
 /**
@@ -223,13 +226,13 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
     },
     {
       risk: "read",
-      spec: { name: "schedule_status", description: "Shows one of the weekly schedules (rows of days and hours, on/off per row): `which` = autonomous (default: when tasks may run by themselves), updates (when a waiting update may install by itself) or quiet (when the phone and watch are quiet). Says whether it is active now and when it changes. The card edits the rows, the presets and the switch, without a model turn.", inputSchema: { type: "object", properties: { which: { type: "string", enum: ["autonomous", "updates", "quiet"], description: "Which schedule (default autonomous)." } } } },
+      spec: { name: "schedule_status", description: "Shows one of the weekly schedules (rows of days and hours, on/off per row): `which` = autonomous (default: when tasks may run by themselves), updates (when a waiting update may install by itself) quiet (when the phone and watch are quiet) or unload (when idle models are unloaded after a minute). Says whether it is active now and when it changes. The card edits the rows, the presets and the switch, without a model turn.", inputSchema: { type: "object", properties: { which: { type: "string", enum: ["autonomous", "updates", "quiet"], description: "Which schedule (default autonomous)." } } } },
       async run(input) {
         const at = now();
         const raw = (input as { which?: unknown } | undefined)?.which;
         const which: ScheduleUse = isScheduleUse(raw) ? raw : "autonomous";
         const inbox = d.inbox();
-        const stored = which === "autonomous" ? inbox.autonomousHours : which === "updates" ? inbox.updateHours : d.quietHours?.();
+        const stored = which === "autonomous" ? inbox.autonomousHours : which === "updates" ? inbox.updateHours : which === "quiet" ? d.quietHours?.() : d.unloadHours?.();
         return { output: scheduleTextOf(stored, at, which), surface: { kind: "schedule", data: which === "autonomous" ? { at } : { at, which } } };
       },
     },

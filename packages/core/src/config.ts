@@ -25,7 +25,7 @@ const StoredProviderSchema = z.object({
  */
 const weeklyScheduleSchema = (() => {
   const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-  const row = z.object({ id: z.string().regex(/^[\w-]{1,40}$/), enabled: z.boolean().default(true), days: z.array(z.number().int().min(0).max(6)).max(7), from: time, to: time });
+  const row = z.object({ id: z.string().regex(/^[\w-]{1,40}$/), enabled: z.boolean().default(true), days: z.array(z.number().int().min(0).max(6)).max(7), from: time, to: time, label: z.string().optional() });
   return z.object({ enabled: z.boolean().default(false), from: time.optional(), to: time.optional(), rows: z.array(row).max(20).optional() });
 })();
 
@@ -572,6 +572,8 @@ export const KesherConfigSchema = z.object({
       enabled: z.boolean().default(true),
       maxTemp: z.number().int().min(60).max(95).default(83),
       resumeTemp: z.number().int().min(50).max(90).default(75),
+      /** Unload hours (a weekly schedule): inside them idle models unload after a minute. Absent or off = only the idle times below. */
+      unloadHours: weeklyScheduleSchema.optional(),
       /** Load on demand: the chat model's idle minutes before it is unloaded (0 = keep it loaded). */
       unloadAfterMinutes: z.number().int().min(0).max(1440).default(5),
       /** The embedding engine's idle minutes (0 = keep it loaded). */

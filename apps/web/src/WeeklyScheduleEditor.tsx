@@ -1,6 +1,6 @@
 /**
  * The weekly schedule ("לוז") editor: one reusable component for anything that runs by hours and days, like an
- * alarm-clock app or the Sensibo AC app. A master switch, rows (on/off switch, start and end time, day chips, duplicate
+ * alarm-clock app or the Sensibo AC app. A master switch, rows (an optional name, on/off switch, start and end time, day chips, duplicate
  * and delete), quick presets and the "next change" line. First used for the autonomous work hours (Settings › Task
  * inbox and its chat surface), the update hours (Settings › Updates) and the quiet hours (Settings › Notifications);
  * later for model-unload hours.
@@ -10,7 +10,7 @@
  * schedule-view.ts. Every box wraps and shrinks (see weekly-schedule.css), so nothing escapes at 390 px.
  */
 import { useEffect, useRef, useState } from "react";
-import { ALL_DAYS, defaultSchedule, MAX_SCHEDULE_ROWS, minutesOfDay, newScheduleRow, normalizeSchedule, presetRows, SCHEDULE_PRESETS, type SchedulePreset, type ScheduleRow, type ScheduleUse, type WeekDay, type WeeklySchedule } from "@kesher/shared";
+import { ALL_DAYS, defaultSchedule, MAX_ROW_LABEL, MAX_SCHEDULE_ROWS, minutesOfDay, newScheduleRow, normalizeSchedule, presetRows, SCHEDULE_PRESETS, type SchedulePreset, type ScheduleRow, type ScheduleUse, type WeekDay, type WeeklySchedule } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import { dayChip, dayName, scheduleSummary, type Lang } from "./schedule-view";
 import "./weekly-schedule.css";
@@ -60,6 +60,9 @@ function Row({ row, lang, onChange, onDuplicate, onDelete }: { row: ScheduleRow;
   const toggleDay = (d: WeekDay) => onChange({ ...row, days: row.days.includes(d) ? row.days.filter((x) => x !== d) : [...row.days, d].sort((a, b) => a - b) });
   return (
     <li className={`wsched-row${row.enabled ? "" : " wsched-off"}`}>
+      {/* The row's name (optional). Cleaned and capped again on save (cleanRowLabel); empty removes it. */}
+      <input type="text" className="wsched-label" dir="auto" maxLength={MAX_ROW_LABEL} value={row.label ?? ""} placeholder={L("שם לשורה (לא חובה)", "Row name (optional)")} aria-label={L("שם השורה", "Row name")}
+        onChange={(e) => { const { label: _old, ...rest } = row; onChange(e.target.value ? { ...rest, label: e.target.value } : rest); }} />
       <div className="wsched-times">
         <label className="wsched-switch">
           <input type="checkbox" role="switch" checked={row.enabled} onChange={(e) => onChange({ ...row, enabled: e.target.checked })} aria-label={L("שורה פעילה", "Row on")} />
@@ -128,7 +131,7 @@ export function WeeklyScheduleEditor({ value, onChange, masterLabel, use, now }:
       <ul className="wsched-rows">
         {draft.rows.map((r, i) => (
           <Row key={r.id} row={r} lang={lang} onChange={(x) => setRow(i, x)}
-            onDuplicate={() => !full && commit({ ...draft, rows: [...draft.rows.slice(0, i + 1), newScheduleRow(draft.rows, { enabled: r.enabled, days: [...r.days], from: r.from, to: r.to }), ...draft.rows.slice(i + 1)] })}
+            onDuplicate={() => !full && commit({ ...draft, rows: [...draft.rows.slice(0, i + 1), newScheduleRow(draft.rows, { enabled: r.enabled, days: [...r.days], from: r.from, to: r.to, ...(r.label ? { label: r.label } : {}) }), ...draft.rows.slice(i + 1)] })}
             onDelete={() => commit({ ...draft, rows: draft.rows.filter((_, j) => j !== i) })} />
         ))}
       </ul>

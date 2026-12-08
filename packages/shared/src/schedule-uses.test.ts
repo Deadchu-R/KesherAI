@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isScheduleUse, quietMutesNote, quietNow, updatesAllowedNow } from "./schedule-uses.js";
+import { idleMinutesNow, unloadHoursNow, UNLOAD_HOURS_IDLE_MINUTES, isScheduleUse, quietMutesNote, quietNow, updatesAllowedNow } from "./schedule-uses.js";
 
 /** 2026-12-06 is a Sunday; local-time dates. */
 const at = (day: number, h: number) => new Date(2026, 11, 6 + day, h, 0, 0);
@@ -38,4 +38,17 @@ test("isScheduleUse", () => {
   assert.equal(isScheduleUse("quiet"), true);
   assert.equal(isScheduleUse("x"), false);
   assert.equal(isScheduleUse(undefined), false);
+});
+
+test("unload hours: off or absent change nothing; inside they only shorten the idle time (also a model set to stay loaded)", () => {
+  for (const cfg of [undefined, { ...night, enabled: false }]) {
+    assert.equal(unloadHoursNow(cfg, at(0, 2)), false);
+    assert.equal(idleMinutesNow(10, cfg, at(0, 2)), 10);
+    assert.equal(idleMinutesNow(0, cfg, at(0, 2)), 0);
+  }
+  assert.equal(idleMinutesNow(10, night, at(0, 12)), 10, "outside the hours");
+  assert.equal(idleMinutesNow(10, night, at(0, 2)), UNLOAD_HOURS_IDLE_MINUTES);
+  assert.equal(idleMinutesNow(0, night, at(0, 2)), UNLOAD_HOURS_IDLE_MINUTES);
+  assert.equal(idleMinutesNow(0.5, night, at(0, 2)), 0.5, "never longer than before");
+  assert.equal(isScheduleUse("unload"), true);
 });

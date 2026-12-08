@@ -6,6 +6,7 @@ import { localRuns } from "./local-runs.js";
 import { ttlCached } from "./ttl-cache.js";
 import { cpuTempLimits, type CpuTempLimits } from "./cpu-temp-limits.js";
 import { GameBlockedError } from "./game-signal.js";
+import { idleMinutesNow } from "@kesher/shared";
 
 /**
  * Keeps the graphics card safe and the computer pleasant to use while local
@@ -67,6 +68,12 @@ export interface GuardConfig {
    * load again when it ends (play-standby.ts). Undefined counts as on.
    */
   freeForPlay?: boolean;
+  /**
+   * The unload hours (a weekly schedule, schedule.ts): inside them an idle engine is unloaded after
+   * `UNLOAD_HOURS_IDLE_MINUTES`, even one set to stay loaded. Missing or off: only the idle times above apply. It never
+   * loads anything.
+   */
+  unloadHours?: unknown;
   /** New local work waits while the computer's memory (RAM) use is at or above this percent; 0 = no limit. Idle models are unloaded to free it. */
   maxRamPercent: number;
   /** New local work waits while the processor is this busy (percent, averaged over a few readings); 0 = no limit. */
@@ -482,7 +489,7 @@ export class GpuGuard {
     if (this.running > 0 || this.waiting > 0) return [];
     const cfg = this.config();
     return this.items.filter((item) => {
-      const minutes = item.idleMinutes?.() ?? cfg.unloadAfterMinutes;
+      const minutes = idleMinutesNow(item.idleMinutes?.() ?? cfg.unloadAfterMinutes, cfg.unloadHours, now);
       if (!(minutes > 0) || !item.loaded() || item.busy?.()) return false;
       const last = Math.max(this.usedAt.get(item) ?? 0, item.lastUsed?.() ?? 0);
       return now - last > minutes * 60_000;
