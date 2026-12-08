@@ -61,3 +61,33 @@ export function spectrum(samples, a, b, rate, bars = 48, size = 2048) {
   }
   return { db, freqs };
 }
+
+/**
+ * Smooths a live spectrum between frames like a meter: a bar jumps up at once and falls back slowly, so the picture
+ * does not flicker while the sound plays.
+ *
+ * @param prev - The dB bars drawn last (null or another length restarts from the new frame).
+ * @param next - The dB bars of this frame.
+ * @param fall - Most dB a bar may drop in one frame (default 4).
+ * @returns The bars to draw (a new Float32Array).
+ */
+export function smoothBars(prev, next, fall = 4) {
+  const out = new Float32Array(next.length);
+  for (let i = 0; i < next.length; i++) out[i] = prev && prev.length === next.length ? Math.max(next[i], prev[i] - Math.max(0, fall)) : next[i];
+  return out;
+}
+
+/**
+ * The spectrum of the short stretch that is sounding right now (one window ending at the playhead), for the live view.
+ *
+ * @param samples - One channel of what is playing.
+ * @param head - Playhead sample.
+ * @param rate - Samples per second.
+ * @param bars - Number of bars.
+ * @param size - Window size, a power of two (default 2048).
+ * @returns Same as spectrum(), or null when there is nothing there.
+ */
+export function frameSpectrum(samples, head, rate, bars = 48, size = 2048) {
+  const end = Math.min(samples.length, Math.max(0, Math.floor(head)));
+  return spectrum(samples, Math.max(0, end - size), end, rate, bars, size);
+}
