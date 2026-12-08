@@ -5,7 +5,7 @@ import { advise, parseBench, type CalAdvice, type CalRow } from "../calibrate.js
 import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, PICK_TASKS, mergePickModels, parseCuratedUpdate, planPick, rankForTask, recommendPerTask, type PickTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
+import { RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, PICK_TASKS, clusterStatus, mergePickModels, parseCuratedUpdate, planPick, rankForTask, recommendPerTask, type PickTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
 import { detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
@@ -650,6 +650,21 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     const { vramGb, ramGb, models } = await picksBasis();
     const round = (n: number) => Math.round(n * 10) / 10;
     return { vramGb: round(vramGb), ramGb: round(ramGb), tasks: recommendPerTask({ vramGb, ramGb }, 3, models).map((t) => ({ task: t.task, rows: t.rows.map((r) => ({ id: r.model.id, name: r.model.name, quant: r.model.quant, score: r.score, fitsVram: r.fitsVram, contextTokens: r.contextTokens, needGb: r.needGb, tokensPerSecond: r.tokensPerSecond, canApply: !!planPick(r, t.task), downloadGb: r.model.weightsGb })) })) };
+  });
+
+  /**
+   * Settings "My computers" card: this computer's room for a model and, when other computers are known, how each is
+   * linked and what it would do for a job of `modelGb` GB. Other computers appear once LAN discovery exists (WORK_LIST
+   * smart split); until then the card shows this computer only. Read-only, nothing is loaded. Query: `modelGb`
+   * (0..2000, default 0) and `heavy` ("1").
+   */
+  app.get<{ Querystring: { modelGb?: string; heavy?: string } }>("/api/cluster/status", async (req) => {
+    const hw = await detectHardwareCached();
+    const gb = Number(req.query.modelGb);
+    const modelGb = Number.isFinite(gb) ? Math.min(2000, Math.max(0, gb)) : 0;
+    const freeVramGb = Math.max(0, ...hw.gpus.map((g) => g.vramFree / 1024 ** 3));
+    const self = { id: "this", online: true, freeVramGb, freeRamGb: freemem() / 1024 ** 3, link: "self" as const };
+    return clusterStatus([self], { modelGb, heavy: req.query.heavy === "1" });
   });
 
   /**
