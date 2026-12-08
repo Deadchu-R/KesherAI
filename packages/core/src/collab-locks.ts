@@ -98,7 +98,7 @@ export class LockBook {
   /** Whether `owner` may write to `key` now: no lock, or their own. A write under a scene lock also checks the scene. */
   canWrite(key: string, owner: string): { ok: true } | { ok: false; heldBy: string } {
     this.sweep();
-    for (const k of [key, key.split("#")[0]]) {
+    for (const k of [key, key.split("#")[0] ?? key]) {
       const held = this.locks.get(k);
       if (held && held.owner !== owner) return { ok: false, heldBy: held.owner };
     }
