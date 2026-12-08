@@ -5955,6 +5955,10 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .study-aids-pic svg { width: 36px; height: 36px; flex: none; fill: none; stroke: var(--accent, currentColor); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .study-aids-pic img { width: 56px; height: 56px; flex: none; object-fit: cover; border-radius: var(--radius-sm); }
 .study-retention p { overflow-wrap: anywhere; }
+.study-retention-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.study-retention-actions > * { max-width: 100%; }
+.study-deck-pics { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
+.study-deck-pics span { overflow-wrap: anywhere; }
 .study-aids-links { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .study-aids-timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; border-inline-start: 2px solid var(--border); padding-inline-start: 12px; }
 .study-aids-timeline li { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }

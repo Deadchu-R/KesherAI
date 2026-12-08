@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { retentionStats, suggestRetention, RETENTION_MAX, RETENTION_MIN } from "./study-retention.js";
+import { retentionStats, suggestRetention, clampRetention, courseRetention, RETENTION_MAX, RETENTION_MIN } from "./study-retention.js";
 import type { StudyReview } from "./study.js";
 
 /** `n` reviews a day or more apart, of which `good` were remembered. */
@@ -41,4 +41,15 @@ test("never goes past the ceiling", () => {
   const s = suggestRetention(make(300, 100), RETENTION_MAX);
   assert.equal(s.change, "keep");
   assert.equal(s.suggested, RETENTION_MAX);
+});
+
+test("clampRetention keeps the target inside 0.80 to 0.95 and falls back to the default", () => {
+  assert.equal(clampRetention(0.5), 0.8);
+  assert.equal(clampRetention(0.99), 0.95);
+  assert.equal(clampRetention(0.923), 0.92);
+  assert.equal(clampRetention("0.9"), 0.9);
+  assert.equal(clampRetention(Number.NaN), 0.9);
+  assert.equal(courseRetention(undefined), 0.9);
+  assert.equal(courseRetention({ retention: 0.85 }), 0.85);
+  assert.equal(courseRetention({ retention: 2 }), 0.95);
 });

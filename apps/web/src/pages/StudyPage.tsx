@@ -16,7 +16,8 @@ import { StudyFeed } from "../StudyFeed";
 import { StudyNotesTab } from "../StudyTimeNotes";
 import { OcclusionCard } from "../StudyOcclusion";
 import { StudyMatch } from "../StudyMatch";
-import { RETENTION_MIN_REVIEWS, type RetentionSuggestion, SIMILAR_MARK, markdownTableCsv, type ExamPlan, type StudySyllabus, type StudyLevel, syllabusNow, toolsFor, clinicalField, STUDY_FIELDS, STUDY_FORMATS, type StudyCard, type StudyLecture, type StudyQuiz, type StudyTerm } from "@kesher/shared";
+import { TERM_PICS_KEY, parsePictures, picturesForDeck } from "../study-term-pictures";
+import { DEFAULT_RETENTION, RETENTION_MAX, RETENTION_MIN, clampRetention, withDeckPictures, type DeckFile, RETENTION_MIN_REVIEWS, type RetentionSuggestion, SIMILAR_MARK, markdownTableCsv, type ExamPlan, type StudySyllabus, type StudyLevel, syllabusNow, toolsFor, clinicalField, STUDY_FIELDS, STUDY_FORMATS, type StudyCard, type StudyLecture, type StudyQuiz, type StudyTerm } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { QuestionCheck } from "../StudyQuestionCheck";
 import { speak, stopSpeaking } from "../Speak";
@@ -65,10 +66,18 @@ async function shareCourseFile(id: string, name: string) {
 }
 
 /** The deck with its progress (each card's schedule and the reviews) as a JSON file: a backup, or a move to the phone. */
-async function deckFile(id: string, name: string) {
+async function deckFile(id: string, name: string, lectures: LectureRow[], withPictures: boolean) {
   const res = await fetch(withToken(`/api/study/courses/${id}/deck`)).catch(() => undefined);
   if (!res?.ok) return toast(L("לא הצלחתי להכין את הקובץ.", "Could not make the file."));
-  const file = new File([await res.blob()], `${name}.kesherai-deck.json`, { type: "application/json" });
+  // Her term pictures live in this browser only (shrunk), so they are added here, and only when she ticked the box.
+  let blob = await res.blob();
+  if (withPictures) {
+    const deck = JSON.parse(await blob.text()) as DeckFile;
+    let stored: string | null = null;
+    try { stored = localStorage.getItem(TERM_PICS_KEY); } catch { /* storage blocked: no pictures to add */ }
+    blob = new Blob([JSON.stringify(withDeckPictures(deck, picturesForDeck(parsePictures(stored), lectures)))], { type: "application/json" });
+  }
+  const file = new File([blob], `${name}.kesherai-deck.json`, { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(file);
   a.download = file.name;
@@ -94,6 +103,7 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
   const [allTabs, setAllTabs] = useState(false);
   // A letter to the lecturer (design Letters).
   const [letter, setLetter] = useState(false);
+  const [deckPics, setDeckPics] = useState(false);
   const load = useCallback(() => void api<CourseInfo>(`/api/study/courses/${id}`).then(setInfo, (e: Error) => toast(e.message)), [id]);
   useEffect(load, [load]);
   if (!info) return <div className="page study-page"><BackLink to="#/study" /><p className="muted">…</p></div>;
@@ -119,7 +129,8 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
         <button type="button" className="small" onClick={() => void shareCourseFile(id, info.course.name)}>{L("שיתוף הקורס", "Share the course")}</button>
         <button type="button" className="small" aria-expanded={letter} onClick={() => setLetter(!letter)}>✉️ {L("מכתב למרצה", "Letter to the lecturer")}</button>
         {info.cards > 0 && <button type="button" className="small" title={L("קובץ טקסט שנכנס ל-Anki (ייבוא ← הערות בטקסט פשוט) ול-Quizlet", "A text file for Anki (Import → Notes in plain text) and Quizlet")} onClick={() => void ankiFile(id, info.course.name)}>{L("ייצוא ל-Anki / Quizlet", "Export to Anki / Quizlet")}</button>}
-        {info.cards > 0 && <button type="button" className="small" title={L("הכרטיסיות עם ההתקדמות (לוח החזרות וההיסטוריה) בקובץ JSON, לגיבוי או להעברה לטלפון", "The cards with their progress (schedule and history) as a JSON file, for a backup or a move to the phone")} onClick={() => void deckFile(id, info.course.name)}>{L("ייצוא חפיסה עם התקדמות", "Export deck with progress")}</button>}
+        {info.cards > 0 && <button type="button" className="small" title={L("הכרטיסיות עם ההתקדמות (לוח החזרות וההיסטוריה) בקובץ JSON, לגיבוי או להעברה לטלפון", "The cards with their progress (schedule and history) as a JSON file, for a backup or a move to the phone")} onClick={() => void deckFile(id, info.course.name, info.lectures, deckPics)}>{L("ייצוא חפיסה עם התקדמות", "Export deck with progress")}</button>}
+        {info.cards > 0 && <label className="study-field study-deck-pics" title={L("מוסיף לקובץ את התמונות שצירפת למונחים (מוקטנות, נשמרות במכשיר הזה בלבד)", "Adds the pictures you attached to terms (shrunk; they are kept on this device only)")}><input type="checkbox" checked={deckPics} onChange={(e) => setDeckPics(e.target.checked)} /> <span>{L("כולל תמונות של מונחים", "Include term pictures")}</span></label>}
         <label className="button small" title={L("קובץ חפיסה של KesherAI (JSON עם התקדמות)", "A KesherAI deck file (JSON with progress)")}>{L("ייבוא חפיסה", "Import deck")}
           <input type="file" hidden accept=".json,application/json" onChange={async (e) => {
             const f = e.target.files?.[0];
@@ -974,7 +985,7 @@ function TopicMasteryCard({ courseId, rows }: { courseId: string; rows: NonNulla
  * How much she remembered against what the schedule aims for, with a suggested target. Only a suggestion: nothing is
  * changed by itself (the schedule keeps its target until she chooses otherwise).
  */
-function RetentionCard({ r }: { r: RetentionSuggestion }) {
+function RetentionCard({ r, courseId, onChange }: { r: RetentionSuggestion; courseId: string; onChange: () => void }) {
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const text: Record<RetentionSuggestion["change"], [string, string]> = {
     wait: [`עוד מעט נתונים (${r.n} מתוך ${RETENTION_MIN_REVIEWS} חזרות). המשיכו לחזור על כרטיסיות.`, `Not enough data yet (${r.n} of ${RETENTION_MIN_REVIEWS} reviews). Keep reviewing your cards.`],
@@ -982,19 +993,34 @@ function RetentionCard({ r }: { r: RetentionSuggestion }) {
     raise: [`את זוכרת פחות מהיעד, אז כדאי להעלות ל-${pct(r.suggested)}: כרטיסיות יחזרו מוקדם יותר.`, `You remember less than the target, so raising it to ${pct(r.suggested)} would bring cards back sooner.`],
     lower: [`את זוכרת יותר מהיעד, אז אפשר להוריד ל-${pct(r.suggested)}: פחות חזרות לאותה תוצאה.`, `You remember more than the target, so lowering it to ${pct(r.suggested)} gives fewer reviews for the same result.`],
   };
+  /** Sets this course's target (only ever called by her tap or choice, never by itself). */
+  const set = (v: number) => void api(`/api/study/courses/${courseId}`, { method: "PATCH", body: { retention: v } }).then(onChange, (e: Error) => toast(e.message));
+  const actionable = r.change === "raise" || r.change === "lower";
+  const options: number[] = [];
+  for (let v = RETENTION_MIN; v <= RETENTION_MAX + 1e-9; v += 0.01) options.push(clampRetention(v));
   return (
     <div className="card study-retention">
       <h2>{L("יעד הזכירה של החזרה המרווחת", "Spaced-review target")}</h2>
       <p dir="auto">{L(`היעד עכשיו ${pct(r.current)}.`, `The target now is ${pct(r.current)}.`)}{r.n > 0 && L(` זכרת בפועל ${pct(r.observed)} (${r.n} חזרות).`, ` You actually remembered ${pct(r.observed)} (${r.n} reviews).`)}</p>
       <p dir="auto"><b>{L("הצעה", "Suggestion")}:</b> {L(...text[r.change])}</p>
-      {r.change !== "keep" && r.change !== "wait" && <p className="muted small" dir="auto">{L("זו הצעה בלבד; שום דבר לא משתנה מעצמו.", "This is only a suggestion; nothing changes by itself.")}</p>}
+      <div className="row study-retention-actions">
+        {actionable && <button type="button" className="primary small" onClick={() => set(r.suggested)}>{L(`החלת ההצעה (${pct(r.suggested)})`, `Apply suggestion (${pct(r.suggested)})`)}</button>}
+        <label className="study-field">
+          <span>{L("יעד לקורס", "Course target")}</span>
+          <select value={r.current} onChange={(e) => set(Number(e.target.value))}>
+            {options.map((v) => <option key={v} value={v}>{pct(v)}{v === DEFAULT_RETENTION ? L(" (ברירת מחדל)", " (default)") : ""}</option>)}
+          </select>
+        </label>
+      </div>
+      {actionable && <p className="muted small" dir="auto">{L("זו הצעה בלבד; שום דבר לא משתנה עד שתלחצי \"החלת ההצעה\".", "This is only a suggestion; nothing changes until you tap \"Apply suggestion\".")}</p>}
     </div>
   );
 }
 
 function ProgressView({ courseId }: { courseId: string }) {
   const [p, setP] = useState<Progress | null>(null);
-  useEffect(() => void api<Progress>(`/api/study/courses/${courseId}/progress`).then(setP, (e: Error) => toast(e.message)), [courseId]);
+  const load = () => void api<Progress>(`/api/study/courses/${courseId}/progress`).then(setP, (e: Error) => toast(e.message));
+  useEffect(load, [courseId]);
   if (!p) return <p className="muted">…</p>;
   const best = p.formats.filter((f) => f.enough).sort((a, b) => b.recall - a.recall)[0];
   return (
@@ -1017,7 +1043,7 @@ function ProgressView({ courseId }: { courseId: string }) {
         )}
         {best && <p dir="auto"><b>{L("המלצה", "Suggestion")}:</b> {L(`${fmtName(best.format)} עבד לך הכי טוב (${Math.round(best.recall * 100)}%). חזרה מרווחת ובחנים נשארים תמיד — הם עוזרים לכולם.`, `${fmtName(best.format)} worked best for you (${Math.round(best.recall * 100)}%). Spaced review and quizzes stay on: they help everyone.`)}</p>}
       </div>
-      {p.retention && <RetentionCard r={p.retention} />}
+      {p.retention && <RetentionCard r={p.retention} courseId={courseId} onChange={load} />}
       {!!p.mastery?.length && <TopicMasteryCard courseId={courseId} rows={p.mastery} />}
       {p.weak.length > 0 && !p.mastery?.length && (
         <div className="card">

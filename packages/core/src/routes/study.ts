@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, statfs, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { replaceFile, uniqueTmp } from "../replace-file.js";
-import { type StudyPrefs, studyFeed, courseWeb, whereTerm, cardsToTsv, examPlan, formatStats, suggestRetention, GOAL_KINDS, recentMistakes, topicMastery, weakLectures, type StudyFormat, mockHistory } from "@kesher/shared";
+import { type StudyPrefs, studyFeed, courseWeb, whereTerm, cardsToTsv, examPlan, formatStats, suggestRetention, courseRetention, GOAL_KINDS, recentMistakes, topicMastery, weakLectures, type StudyFormat, mockHistory } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
 import { youtubeSearch, cleanYoutube, ensureYtDlp, webLectureVideo, youtubeId, youtubeLecture } from "../youtube-lecture.js";
@@ -444,7 +444,8 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices): Prom
       mocks: mockHistory(d.quizzes).map(({ t, grade }) => ({ t, grade })),
     };
   });
-  app.patch<C & { Body: { name?: string; field?: string; examDate?: string; model?: string; semesterEnd?: string; groups?: unknown } }>("/api/study/courses/:id", async (req) => {
+  app.patch<C & { Body: { name?: string; field?: string; examDate?: string; model?: string; semesterEnd?: string; groups?: unknown; retention?: number } }>("/api/study/courses/:id", async (req) => {
+    if (typeof req.body?.retention === "number") return st.setRetention(req.params.id, req.body.retention);
     if (Array.isArray(req.body?.groups)) return st.setGroups(req.params.id, req.body.groups);
     if (typeof req.body?.examDate === "string") return st.setExam(req.params.id, req.body.examDate);
     if (typeof req.body?.model === "string") return st.setModel(req.params.id, req.body.model);
@@ -590,7 +591,7 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices): Prom
         .filter((m) => m.title),
       reviews: d.reviews.length,
       // A suggestion only (never applied by itself): the target retention her own history points to.
-      retention: suggestRetention(d.reviews),
+      retention: suggestRetention(d.reviews, courseRetention(d.course)),
       // Lectures with an answered quiz question (the path's ❓ step, design CoursePath).
       quizzed: [...new Set(d.quizzes.filter((z) => z.answers || z.marks).flatMap((z) => z.questions.map((q) => q.lectureId).filter((x): x is string => !!x)))],
     };

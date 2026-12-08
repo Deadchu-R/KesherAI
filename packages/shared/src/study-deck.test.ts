@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { exportDeck, mergeDeck, parseDeck } from "./study-deck.js";
+import { cleanDeckPictures, exportDeck, mergeDeck, parseDeck, withDeckPictures } from "./study-deck.js";
 import type { StudyCard, StudyReview } from "./study.js";
 
 const card = (id: string, front: string): StudyCard => ({ id, front, back: `b-${front}`, format: "text", createdAt: 1, due: "2026-01-02T00:00:00.000Z", fsrs: { stability: 4.5, state: 2, reps: 3 } });
@@ -38,4 +38,22 @@ test("deck: merge adds new cards with new ids and progress, skips ones already t
   const again = mergeDeck(m.cards, m.reviews, deck, () => `z${++n}`);
   assert.equal(again.added, 0);
   assert.equal(again.reviews.length, 1);
+});
+
+const pic = "data:image/jpeg;base64,/9j/4AAQ";
+
+test("deck: term pictures are optional, checked, and survive the file", () => {
+  const base = exportDeck("Bio", [card("a", "x")], []);
+  assert.equal(withDeckPictures(base, []).termPictures, undefined);
+  const withPics = withDeckPictures(base, [
+    { lecture: "L1", term: " Heart ", url: pic },
+    { lecture: "L1", term: "x", url: "https://evil.example/a.png" },
+    { lecture: "L1", term: "big", url: `data:image/png;base64,${"A".repeat(80_000)}` },
+    { lecture: "L1", term: "svg", url: "data:image/svg+xml;base64,AAAA" },
+  ]);
+  assert.deepEqual(withPics.termPictures, [{ lecture: "L1", term: "heart", url: pic }]);
+  const back = parseDeck(JSON.parse(JSON.stringify(withPics)));
+  assert.equal(back?.termPictures?.length, 1);
+  assert.equal(parseDeck(base)?.termPictures, undefined);
+  assert.equal(cleanDeckPictures(Array.from({ length: 100 }, (_, i) => ({ lecture: "", term: `t${i}`, url: pic }))).length, 60);
 });

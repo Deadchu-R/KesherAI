@@ -5624,3 +5624,10 @@ Node 22), not on the PC.
 - Tasks: check the glyphs and the picture picker at 390 px (gallery) and 1280 px, the retention card on Progress; next: the phone's own progress page, an apply switch once the schedule has a target setting, and syncing pictures through the deck file.
 - Stopped at: both items done in code; next in the Study list is a real student's feedback and the retention card on the phone.
 
+
+## 2026-12-08 - Study: per-course desired retention and term pictures in the deck file (build note, study-d)
+- Decision: the target is one number per course (0.80 to 0.95, default 0.90, FSRS `request_retention`), changed only by her tap ("Apply suggestion") or her own pick in a list; the suggestion from `suggestRetention` never writes it. Same as Anki's per-preset desired retention, which is also a manual setting.
+- Sync: the newer `retentionAt` wins, so choosing the default on one device also resets the other.
+- Term pictures live in the browser (localStorage, shrunk to 220 px, at most 60), so the deck file gets them on the client when the checkbox is ticked; the server route is unchanged.
+- Language and weight: no new runtime; one scheduler object per target value (cached). Nothing to measure.
+- Stopped at: placing imported term pictures into matching lectures (match by lecture title and term) and a phone-side picture picker.

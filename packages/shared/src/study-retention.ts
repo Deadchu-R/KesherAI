@@ -15,6 +15,25 @@ export const RETENTION_MIN_REVIEWS = 60;
 /** Biggest step of one suggestion. */
 const MAX_STEP = 0.05;
 
+/**
+ * A desired retention made safe: not a number becomes the default, anything else is kept inside 0.80 to 0.95 and
+ * rounded to whole percents.
+ * @param v the value (from a setting, a request or a synced course)
+ */
+export function clampRetention(v: unknown): number {
+  const n = typeof v === "number" ? v : Number.NaN;
+  if (!Number.isFinite(n)) return DEFAULT_RETENTION;
+  return Math.round(Math.min(RETENTION_MAX, Math.max(RETENTION_MIN, n)) * 100) / 100;
+}
+
+/**
+ * The target a course's schedule uses: its own setting, or the default (0.90) when it has none.
+ * @param course the course (only its `retention` is read)
+ */
+export function courseRetention(course: { retention?: number } | undefined): number {
+  return course?.retention === undefined ? DEFAULT_RETENTION : clampRetention(course.retention);
+}
+
 /** What the history says. */
 export interface RetentionStats {
   /** Reviews counted: seen again a day or more after the last time. */

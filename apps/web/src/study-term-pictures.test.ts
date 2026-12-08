@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_PICS, fitSize, parsePictures, pictureKey, validPicture, withPicture } from "./study-term-pictures";
+import { MAX_PICS, fitSize, parsePictures, pictureKey, picturesForDeck, validPicture, withPicture } from "./study-term-pictures";
 
 const png = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -37,4 +37,9 @@ test("fitSize shrinks the long side and never enlarges", () => {
   assert.deepEqual(fitSize(440, 220), { w: 220, h: 110 });
   assert.deepEqual(fitSize(100, 50), { w: 100, h: 50 });
   assert.deepEqual(fitSize(0, 5), { w: 1, h: 1 });
+});
+
+test("picturesForDeck names each picture by its lecture's title and drops lectures that are gone", () => {
+  const map = { [pictureKey("l1", "Heart")]: png, [pictureKey("gone", "Lung")]: png };
+  assert.deepEqual(picturesForDeck(map, [{ id: "l1", title: "Cardio" }]), [{ lecture: "Cardio", term: "heart", url: png }]);
 });
