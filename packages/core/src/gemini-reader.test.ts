@@ -209,6 +209,22 @@ test("gemini reader: work list insert keeps other sections, settings are checked
   assert.deepEqual(topLinks("a https://x.org/1. b https://x.org/1 c https://y.org/2)"), ["https://x.org/1", "https://y.org/2"]);
 });
 
+test("gemini reader: recentResearch finds the same topic queued lately (the connector's idempotency), and only research within the window", async () => {
+  const s = await setup({});
+  try {
+    const a = await s.reader.makePrompt({ topic: "How do others sync notes offline?" });
+    await s.reader.makePrompt({ topic: "plan only", kind: "plan" });
+    const hit = await s.reader.recentResearch("  how do others  SYNC notes offline? ", 30 * 60_000);
+    assert.equal(hit?.id, a.id);
+    assert.equal(await s.reader.recentResearch("another topic", 30 * 60_000), undefined);
+    assert.equal(await s.reader.recentResearch("plan only", 30 * 60_000), undefined, "a plan is not a research topic");
+    assert.equal(await s.reader.recentResearch("How do others sync notes offline?", -1), undefined, "outside the window");
+    assert.equal(await s.reader.recentResearch("   ", 30 * 60_000), undefined);
+  } finally {
+    await rmRetry(s.root);
+  }
+});
+
 test("gemini reader: the prompt generator counts up, titles follow the format and the id is kept", async () => {
   const s = await setup({});
   try {

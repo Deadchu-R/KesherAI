@@ -222,7 +222,16 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // One line a minute in main.log: how many programs were started, by kind (spawn-stats.ts).
   const stopSpawnStats = options.worker ? undefined : installSpawnStats();
   // `[perf] loop-lag` lines in main.log when the event loop is held up (06.12: the remote barely answered under load).
-  const stopLoopLag = options.worker ? undefined : startLoopLagMonitor();
+  // A stall of a second or more also goes into the faults list (/api/faults), once in a while: the connector's "busy" replies trace to it.
+  const stopLoopLag = options.worker
+    ? undefined
+    : startLoopLagMonitor(console.info, 5000, (maxMs, p99Ms) => {
+        try {
+          faults.add({ kind: "other", where: "event-loop-lag", message: `The server's loop was held up for ${Math.round(maxMs)} ms (p99 ${Math.round(p99Ms)} ms). Connector answers and pages wait while that lasts; main.log has the "[perf]" lines around it.` });
+        } catch {
+          // the fault log is not made yet (very early in the start): the main.log line is enough
+        }
+      });
   const worker = options.worker;
   // The bulky data drive (data-drive.ts): temp for every agent, task and worker goes to `<drive>\\KesherAI-data\\tmp`, and what an earlier
   // "move to the data drive" copied is removed from the old place.
@@ -980,6 +989,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   // Read once at start, so the first "Copy many for Gemini" press already has the boards (it never waits for them).
   if (!options.worker) readBoards.now();
+  /** The connector's research adds run one after the other (so a retry of a timed-out call sees the first one's prompt). */
+  const researchAdd = {
+    tail: Promise.resolve() as Promise<unknown>,
+    run<T>(job: () => Promise<T>): Promise<T> {
+      const next = this.tail.then(job, job);
+      this.tail = next.catch(() => undefined);
+      return next;
+    },
+  };
   const geminiReader = new GeminiReader({
     file: join(paths.root, "gemini-reader.json"),
     dataDir: paths.root,
@@ -1343,10 +1361,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
     codeLimits: () => ({ allowedPaths: config.taskInbox.allowedPaths ?? [], forbiddenPaths: config.taskInbox.forbiddenPaths ?? [] }),
     geminiBatch: { list: async () => services.geminiBatches!.list(), build: async (sel) => services.geminiBatches!.build(sel), claim: async (a) => services.geminiBatches!.claim(a), finish: async (a) => services.geminiBatches!.finish(a), get: async (a) => services.geminiBatches!.get(a) },
-    addResearch: async (r) => {
-      const p = await geminiReader.makePrompt({ topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep });
-      return { id: p.id, title: p.title, deep: p.deep };
-    },
+    // One at a time, and the same topic within 30 minutes gives the number it already has (a call that timed out may have queued it).
+    addResearch: (r) =>
+      researchAdd.run(async () => {
+        const again = await geminiReader.recentResearch(r.topic, 30 * 60_000);
+        if (again) return { ...again, existing: true };
+        const p = await geminiReader.makePrompt({ topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep });
+        return { id: p.id, title: p.title, deep: p.deep };
+      }),
     // Research kinds, "move between Research and Deep Research" (the same code as the card's button) and cancel of a waiting prompt.
     researchModes: () => geminiReader.researchModes(),
     moveResearch: async (ref, deep) => {

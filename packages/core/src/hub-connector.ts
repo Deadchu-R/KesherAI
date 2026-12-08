@@ -13,6 +13,7 @@
 import { homedir, userInfo } from "node:os";
 import {
   CONNECTOR_FILTER_STATES,
+  CONNECTOR_LANE_OPS,
   CONNECTOR_LIMITS,
   fitConnectorAnswer,
   mapConnectorText,
@@ -63,7 +64,7 @@ export interface ConnectorDeps {
   /** The task inbox settings' paths: what `kesher_add_code` checks its paths against (connector-code.ts). */
   codeLimits?: () => CodeLimits;
   /** Puts a topic into the research queue (normal or deep), as the Research tab's "New research" does; answers the prompt's number and title. */
-  addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean }>;
+  addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean; existing?: boolean }>;
   /** Every research prompt's number, inbox link and mode: tells a research task from a Deep Research in `kesher_tasks`. */
   researchModes?: () => Promise<Array<{ id: number; ref?: string; deep: boolean }>>;
   /** Moves a waiting research between Research and Deep Research (the card's button: gemini-reader.ts `setDeep`); `ref` is a prompt number or an inbox task id. */
@@ -120,16 +121,21 @@ const AGENT_OF: Record<string, string> = { antigravity: "antigravity", local: "l
 export class ConnectorDesk {
   private calls: number[] = [];
   private readonly scrub: (s: string) => string;
+  /** The fast lane's memory: each read's last good answer, and the reads running now (shared by equal calls). */
+  private readonly lastGood = new Map<string, { at: number; value: Omit<ConnectorAnswer, "queryId" | "at"> }>();
+  private readonly running = new Map<string, Promise<Omit<ConnectorAnswer, "queryId" | "at">>>();
 
   /**
    * @param deps - What it reads and does.
    * @param now - The clock (a fake in tests).
    * @param leak - The home folder and user name to hide (default: this computer's).
+   * @param lane - The fast lane's waits in ms (CONNECTOR_LIMITS.lane*; short ones in tests).
    */
   constructor(
     private readonly deps: ConnectorDeps,
     private readonly now: () => number = Date.now,
     leak: { home?: string; username?: string } = safeLeakContext(),
+    private readonly lane: { softMs: number; hardMs: number; staleMs: number } = { softMs: CONNECTOR_LIMITS.laneSoftMs, hardMs: CONNECTOR_LIMITS.laneHardMs, staleMs: CONNECTOR_LIMITS.laneStaleMs },
   ) {
     this.scrub = (s) => redactLeaks(s, leak).text;
   }
@@ -154,7 +160,7 @@ export class ConnectorDesk {
     if (this.calls.length >= CONNECTOR_LIMITS.perMinute) return done({ ok: false, text: "Too many requests in a minute; try again shortly." });
     this.calls.push(at);
     try {
-      return done(await this.run(q, at));
+      return done(await this.inLane(q, at));
     } catch (e) {
       return done({ ok: false, text: ((e as Error).message || "It did not work.").slice(0, 300) });
     }
@@ -170,6 +176,53 @@ export class ConnectorDesk {
   refuse(q: ConnectorQuery, why: string): ConnectorAnswer {
     this.deps.log?.(`Claude connector: ${q.op}${q.action ? `:${q.action}` : ""}${q.decision ? `:${q.decision}` : ""}${q.taskId ? ` ${q.taskId}` : ""} -> refused (stale)`);
     return { queryId: q.queryId, ok: false, text: why, at: this.now() };
+  }
+
+  /**
+   * The fast lane: the op, but never a silent wait. A read (CONNECTOR_LANE_OPS) is shared by equal calls running at once
+   * and, when it is still running after `softMs`, answered from its last good answer (younger than `staleMs`; the read
+   * goes on and refreshes it). Any op still running after `hardMs` is answered "busy: ..." (the work is not cancelled).
+   * This keeps the answer small and on time when the PC's server is loaded; it cannot help while the event loop itself
+   * is blocked (that shows in `/api/loop-lag` and the faults list).
+   */
+  private async inLane(q: ConnectorQuery, at: number): Promise<Omit<ConnectorAnswer, "queryId" | "at">> {
+    const read = CONNECTOR_LANE_OPS.includes(q.op);
+    const key = read ? JSON.stringify([q.op, q.taskId ?? "", q.filter ?? "", q.executor ?? "", q.taskKind ?? ""]) : "";
+    let work = read ? this.running.get(key) : undefined;
+    if (!work) {
+      work = this.run(q, at);
+      if (read) {
+        this.running.set(key, work);
+        const mine = work;
+        void mine.then((v) => {
+          if (v.ok) this.lastGood.set(key, { at: Date.now(), value: v });
+        }, () => undefined).finally(() => {
+          if (this.running.get(key) === mine) this.running.delete(key);
+        });
+      }
+    }
+    const stale = read ? this.lastGood.get(key) : undefined;
+    const usable = stale && Date.now() - stale.at < this.lane.staleMs ? stale : undefined;
+    const soft = usable ? this.lane.softMs : this.lane.hardMs;
+    const slow = Symbol("slow");
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<typeof slow>((r) => {
+      timer = setTimeout(() => r(slow), Math.min(soft, this.lane.hardMs));
+      timer.unref?.();
+    });
+    try {
+      const got = await Promise.race([work, late]);
+      if (got !== slow) return got;
+      if (usable) {
+        this.deps.log?.(`Claude connector: ${q.op} -> answered from ${Math.round((Date.now() - usable.at) / 1000)} s ago (a fresh read was slow)`);
+        return usable.value;
+      }
+      // The work goes on (and a failure of it is not an unhandled rejection).
+      work.catch(() => undefined);
+      return { ok: false, text: `busy: ${q.op} is still running on this PC (${Math.round(this.lane.hardMs / 1000)} s so far; it is not cancelled). Try again in a moment${read ? "" : ", and check before repeating it: it may still finish"}.` };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   /** The op itself. */
@@ -220,6 +273,8 @@ export class ConnectorDesk {
       case "research": {
         if (!this.deps.addResearch) return { ok: false, text: "This PC has no research queue." };
         const r = await this.deps.addResearch({ topic: q.title ?? "", ...(q.goal ? { ref: q.goal } : {}), deep: q.deep === true });
+        // The same topic queued a moment ago (a call that timed out may have gone through): the same number, no copy.
+        if (r.existing) return { ok: true, text: `Already queued as research #${r.id} in ${r.deep ? "Deep Research" : "Research"}: ${r.title}. The same topic was queued less than 30 minutes ago, so no duplicate was made.` };
         return { ok: true, text: `Queued as research #${r.id} in ${r.deep ? "Deep Research" : "Research"}: ${r.title}. It waits for Gemini (the user sends it from Tasks › Research, or a standing chat picks it up).` };
       }
       case "research-move": {
