@@ -426,7 +426,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     // A running Antigravity task's live progress: the phone app only (one notification per task, updated in place).
     // An ask ended (answered anywhere, run, expired): its phone notification is cleared and its buttons stop.
     asksClosed: (ids) => ids.forEach((id) => p.notifier.askAnswered(id)),
-    progress: (n) => void p.notifier.phone({ title: n.title, body: n.body, ref: n.ref, path: `#/task-inbox/${n.taskId}`, tags: ["inbox_tray"], progress: n.progress, category: "bigTasks" }).catch(() => undefined),
+    progress: (n) => void p.notifier.phone({ title: n.title, body: n.body, ref: n.ref, path: `#/task-inbox/${n.taskId}`, tags: ["inbox_tray"], progress: n.progress, stopTask: n.taskId, category: "bigTasks" }).catch(() => undefined),
     busy,
     ...(p.selfWorkDown ? { selfWorkDown: p.selfWorkDown } : {}),
     ...(p.chatCodeChanged ? { chatCodeChanged: p.chatCodeChanged } : {}),
@@ -440,6 +440,12 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     })(), home: homedir() },
   });
   inbox.start();
+  // The progress note's "Stop task" (phone and watch): the same stop as the hub's button, only for a task that is running
+  // now, so a late or repeated tap changes nothing (told "Already answered").
+  p.notifier.stopTask = async (id) => {
+    const t = (await inbox.list()).find((x) => x.id === id);
+    return !!t && (t.status === "running" || t.status === "needs-approval") && inbox.stop(id);
+  };
   // The notification's Run / Not now: the same answerRun as the hub's button (a message ask first, as the hub does).
   p.notifier.runAnswer = inboxRunAnswer(inbox, (why) => void p.notifier.send({ title: "✕ ההרצה לא התחילה / Run did not start", body: why, path: "#/task-inbox", tags: ["warning"] }).catch(() => undefined));
   return inbox;

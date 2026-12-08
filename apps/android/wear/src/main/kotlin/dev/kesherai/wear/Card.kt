@@ -4,9 +4,13 @@ import java.net.URLEncoder
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One button of a card (the computer builds it: packages/core/src/watch-card.ts). */
+/**
+ * One button of a card (the computer builds it: packages/core/src/watch-card.ts). `kind` is `deny`, `approve` or `stop`
+ * ("Stop task" on a running task's note).
+ */
 data class Button(val kind: String, val label: String, val path: String, val hold: Boolean) {
-    val isApprove: Boolean get() = kind == "approve"
+    /** Whether it says yes to something (Approve, Run, Stop task): held for 1.5 s, and never on a locked watch. */
+    val isApprove: Boolean get() = kind != "deny"
 }
 
 /**
@@ -82,7 +86,7 @@ data class Card(
                 val all = (0 until (bs?.length() ?: 0)).mapNotNull { i ->
                     val b = bs!!.optJSONObject(i) ?: return@mapNotNull null
                     val path = b.optString("path")
-                    if (path.isEmpty()) null else Button(if (b.optString("kind") == "deny") "deny" else "approve", b.optString("label").take(20), path, b.optBoolean("hold", true))
+                    if (path.isEmpty()) null else Button(b.optString("kind").let { if (it == "deny" || it == "stop") it else "approve" }, b.optString("label").take(20), path, b.optBoolean("hold", true))
                 }
                 val high = o.optString("risk") == "high"
                 val buttons = if (high) all.filter { !it.isApprove } else all

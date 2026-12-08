@@ -1,4 +1,5 @@
 import { createCipheriv, createECDH, hkdfSync, randomBytes } from "node:crypto";
+import type { WatchStatusMessage } from "@kesher/shared";
 import { watchCardOf, type WatchCard } from "./watch-card.js";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
@@ -23,8 +24,8 @@ import type { Note } from "./notify.js";
 
 /** What the phone app receives. */
 export interface PhoneMessage {
-  /** "show" a notification, or "clear" the one with this id. */
-  t: "show" | "clear";
+  /** "show" a notification, "clear" the one with this id, or "status" (silent: the watch's status line, `status`). */
+  t: "show" | "clear" | "status";
   /** One notification per id (a chat, or a download). */
   id: string;
   /** The Android channel: waiting (pops up), done, downloads, research (its own icon, colour and group). */
@@ -51,6 +52,8 @@ export interface PhoneMessage {
   pg?: { v: number; max: number };
   /** The same ask as a card for the Wear OS app (watch-card.ts); the phone app passes it on over the Data Layer. */
   wear?: WatchCard;
+  /** For `t: "status"`: the counts and next schedule change the phone passes to the watch (shared/watch-status.ts). */
+  status?: WatchStatusMessage;
   /** On the live connection: the phone confirms it with POST /api/phone-push/ack (a sleeping phone's connection can look open). */
   seq?: number;
 }
@@ -269,7 +272,7 @@ export class PhonePush {
           const r = await this.doFetch(d.push.endpoint, {
             method: "POST",
             redirect: "manual",
-            headers: { "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: m.t === "clear" ? "3600" : "86400", urgency: m.ch === "waiting" ? "high" : "normal" },
+            headers: { "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: m.t === "show" ? "86400" : "3600", urgency: m.ch === "waiting" ? "high" : "normal" },
             body: new Uint8Array(webPushEncrypt(plain, d.push.p256dh, d.push.auth)),
             signal: AbortSignal.timeout(15_000),
           });

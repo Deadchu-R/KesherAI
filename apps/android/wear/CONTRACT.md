@@ -11,11 +11,12 @@ is polled. The same paths live in `WearPaths.kt`, `WearBridge.java` and `WATCH_P
 | `/kesher/answer/seen` | watch -> phone | `{id}` | The card was shown (the phone then keeps its own bridged note off the watch for 24 h). |
 | `/kesher/answer` | watch -> phone | `{id, path}` | An answer: `path` must be one of that open card's button paths; the phone posts it once to the computer. |
 | `/kesher/answered` | phone -> watch | `{id, status}` | How it went: 2xx sent, 410 already answered (or not an open card), anything else failed. |
+| `/kesher/status` | phone -> watch | a status (below) | The status line for the Tile: counts and the next schedule change, words already written. Silent. |
 
 ## The card (`v: 1`, built by the computer: `watchCardOf` in packages/core/src/watch-card.ts)
 
 `{v, id, title (<=60), q? (<=120), risk: "high"|"normal", phoneOnly?: true, open?: "#/…", expiresAt? (ms), buttons}`;
-each button `{kind: "deny"|"approve", label (<=20), path, hold}`.
+each button `{kind: "deny"|"approve"|"stop", label (<=20), path, hold}`. A `stop` is "Stop task" on a running task's note (its card may come on any channel): held like an approve, dropped from a high-risk card, its path is `api/quick-stop/<code>` (one-time, 15 min, voided when the task ends).
 
 Rules both sides keep:
 - Deny first and the default focus; an `approve` (anything that says yes) needs a 1.5 s press-and-hold on the watch.
@@ -28,6 +29,12 @@ Rules both sides keep:
   `expiresAt`; a card without one gets 15 minutes on the watch (the computer's one-time codes last that long).
 - A card never carries the step's text, a command's output or a file.
 - Unknown `v`, an empty `id`, or no buttons (and not `phoneOnly`): the watch ignores the card.
+
+## The status (`v: 1`, built by the computer: `watchStatusMessage` in packages/shared/src/watch-status.ts)
+
+`{v, tasks, approvals, quiet, next?: {use: "autonomous"|"quiet", active, at, hhmm, days, wd}, short (<=12), line: {he, en} (<=120), until (ms)}`.
+The words are written by the computer in both languages; the watch picks one, shows it on the Tile only while
+`now < until`, and keeps nothing else. Counts and a clock time only: no titles, no text.
 
 ## The shared test fixture
 

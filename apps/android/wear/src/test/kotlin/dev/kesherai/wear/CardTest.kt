@@ -74,4 +74,22 @@ class CardTest {
         assertEquals("p", o.getString("path"))
         assertEquals(2, o.length())
     }
+
+    @Test fun stopTaskIsHeldLikeAnApprove_andKeepsItsKind() {
+        val stop = """{"v":1,"id":"agy-t1","title":"Task t1","risk":"normal","expiresAt":5000,"buttons":[{"kind":"stop","label":"Stop task","path":"api/quick-stop/x","hold":true}]}"""
+        val c = Card.parse(stop)!!
+        assertEquals(listOf("stop"), c.buttons.map { it.kind })
+        assertTrue("a stop says yes: held, and never on a locked watch", c.buttons[0].isApprove)
+        assertFalse(c.usable(c.buttons[0], 1000, approveBlocked = true))
+        assertTrue(c.usable(c.buttons[0], 1000, approveBlocked = false))
+        assertEquals(c, Card.parse(c.toJson()))
+        // On a high-risk card it is dropped like any other yes: the card offers the phone.
+        val high = Card.parse(stop.replace("\"normal\"", "\"high\""))!!
+        assertTrue(high.buttons.isEmpty() && high.phoneOnly)
+    }
+
+    @Test fun anUnknownKindCountsAsAYes() {
+        val c = Card.parse(normal.replace("\"kind\":\"approve\"", "\"kind\":\"launch\""))!!
+        assertEquals(listOf("deny", "approve"), c.buttons.map { it.kind })
+    }
 }

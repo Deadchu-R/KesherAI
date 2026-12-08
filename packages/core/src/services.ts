@@ -220,6 +220,8 @@ export interface KesherServices {
   taskInbox?: import("./inbox-runner.js").TaskInbox;
   /** The autonomy loop's code half (autonomy.ts). */
   autonomy?: import("./autonomy.js").AutonomyLoop;
+  /** The watch's status line (tasks, approvals, next schedule change), pushed to the phone app (watch-status-push.ts). */
+  watchStatus?: import("./watch-status-push.js").WatchStatusPush;
   /** Set while an update waits for a free moment: no new agent run starts (update-drain.ts). */
   updateDrain?: import("./update-drain.js").UpdateDrain;
   /** The low-space guard: new agent tasks wait while the system drive is almost full (drive-guard.ts). */

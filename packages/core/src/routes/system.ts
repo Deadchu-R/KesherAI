@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { deviceInfo } from "../handheld.js";
-import { BUILT_IN_CATEGORIES, branding, cleanShortcuts, features } from "@kesher/shared";
+import { BUILT_IN_CATEGORIES, branding, cleanShortcuts, features, watchStatusMessage } from "@kesher/shared";
 import { detectHardware } from "@kesher/downloads";
 import { basename, join, resolve, sep } from "node:path";
 import { writeFile } from "node:fs/promises";
@@ -64,7 +64,7 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
   await app.register(async (scope) => {
     // The phone posts these with no body but a form content type (quick-body.ts): accepted, the body ignored.
     ignoreQuickBody(scope);
-    for (const route of ["quick-approve", "quick-run", "quick-cancel", "quick-answer"] as const) {
+    for (const route of ["quick-approve", "quick-run", "quick-cancel", "quick-answer", "quick-stop"] as const) {
       scope.post<{ Params: { code: string }; Querystring: { d?: string } }>(`/api/${route}/:code`, async (req, reply) => {
         const d = req.query.d;
         if (route === "quick-approve" && d !== "allow" && d !== "deny") return reply.code(400).send({ error: "d must be allow or deny" });
@@ -75,6 +75,12 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
       });
     }
   });
+
+  /**
+   * The watch's status line: tasks running, approvals waiting and the next change of the autonomous or quiet hours
+   * (shared/watch-status.ts). The same counts the phone passes to the watch's Tile and complication.
+   */
+  app.get("/api/watch/status", async () => (await s.watchStatus?.message()) ?? watchStatusMessage({ v: 1, tasks: 0, approvals: 0, quiet: false }, Date.now()));
 
   /**
    * How loaded the computer is, for watching it from the phone: processor %, memory, each graphics card (load,

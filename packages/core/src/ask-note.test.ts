@@ -155,3 +155,17 @@ test("ask notification: Run / Not now need the inbox's answer path, and go throu
   assert.ok(h.app.some((x) => x.t === "clear" && x.id === "ask-a1"));
   h.n.close();
 });
+
+test("ask codes: a live code is found while it has time left, never a used or a short one", () => {
+  let now = 0;
+  const codes = new AskCodes(() => now);
+  const [c] = codes.issue("stop:t1", [{ route: "quick-stop", taskId: "t1" }]);
+  assert.deepEqual(codes.live("stop:t1", 5 * 60_000), { code: c!, ms: 15 * 60_000 });
+  assert.equal(askButtonPath({ route: "quick-stop", taskId: "t1" }, c!), `api/quick-stop/${c}`);
+  assert.equal(askLabel("stop", "en"), "Stop task");
+  now = 11 * 60_000;
+  assert.equal(codes.live("stop:t1", 5 * 60_000), undefined, "under five minutes left: a new one is issued");
+  assert.equal(codes.live("other", 0), undefined);
+  assert.deepEqual(codes.take(c!, "quick-stop"), { action: { route: "quick-stop", taskId: "t1" } });
+  assert.equal(codes.live("stop:t1", 0), undefined, "used");
+});

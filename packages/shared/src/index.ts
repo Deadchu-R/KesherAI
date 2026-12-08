@@ -86,6 +86,7 @@ export * from "./work-list.js";
 export * from "./autonomous-hours.js";
 export * from "./schedule.js";
 export * from "./schedule-uses.js";
+export * from "./watch-status.js";
 export * from "./task-inbox.js";
 export * from "./inbox-summary.js";
 export * from "./design-tab.js";

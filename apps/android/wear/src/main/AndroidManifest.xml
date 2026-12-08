@@ -28,6 +28,10 @@
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/kesher/answered" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/kesher/status" />
+            </intent-filter>
         </service>
         <!-- The "Approvals waiting" Tile (PendingTileService): the count, the newest ask, a tap opens the app. -->
         <service android:name=".PendingTileService" android:exported="true" android:label="@string/tile_label"

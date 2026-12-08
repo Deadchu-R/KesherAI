@@ -27,6 +27,8 @@ final class WearBridge {
     static final String CLEAR = "/kesher/approval/clear";
     static final String ANSWER = "/kesher/answer";
     static final String ANSWERED = "/kesher/answered";
+    /** The status line for the watch's Tile and complication (phone -> watch, one JSON object; CONTRACT.md). */
+    static final String STATUS = "/kesher/status";
 
     /** The answer paths each open card (by ask id) allows. */
     private static final Map<String, Set<String>> open = new ConcurrentHashMap<>();
@@ -69,6 +71,18 @@ final class WearBridge {
         if (paths.isEmpty()) return;
         open.put(id, paths);
         send(c, CARD, card.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Passes the computer's status line (counts, the next schedule change and the words already written) to the watch.
+     * The watch checks the shape itself; nothing here is shown or kept on the phone.
+     *
+     * @param c - The app context.
+     * @param status - The computer's status object (shared/watch-status.ts, `watchStatusMessage`).
+     */
+    static void status(Context c, JSONObject status) {
+        if (status == null || status.optInt("v") != 1) return;
+        send(c, STATUS, status.toString().getBytes(StandardCharsets.UTF_8));
     }
 
     /** Removes an ask's card from the watch (answered or ended elsewhere). */

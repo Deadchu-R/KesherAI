@@ -24,13 +24,16 @@ class PendingTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> =
         CallbackToFutureAdapter.getFuture { done ->
             CardStore.attach(this)
+            StatusStore.attach(this)
             val cards = CardStore.cards.value
             val now = System.currentTimeMillis()
+            // The status line from the phone, only while it is fresh (it is dropped after its own time limit).
+            val status = StatusStore.status.value?.takeIf { it.fresh(now) }
             done.set(
                 TileBuilders.Tile.Builder()
                     .setResourcesVersion(RESOURCES)
-                    .setFreshnessIntervalMillis(Pending.freshForMs(cards, now))
-                    .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(layout(cards, now)))
+                    .setFreshnessIntervalMillis(minOf(Pending.freshForMs(cards, now), status?.freshForMs(now) ?: Long.MAX_VALUE))
+                    .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(layout(cards, status, now)))
                     .build(),
             )
             "kesher-tile"
@@ -42,8 +45,11 @@ class PendingTileService : TileService() {
             "kesher-tile-resources"
         }
 
-    /** The Tile's one screen: count, label, newest title, the phone line; the whole Tile opens the app. */
-    private fun layout(cards: List<Card>, now: Long): LayoutElementBuilders.LayoutElement {
+    /**
+     * The Tile's one screen: count, label, newest title, the phone line and the phone's status line (tasks running,
+     * next schedule change); the whole Tile opens the app.
+     */
+    private fun layout(cards: List<Card>, status: Status?, now: Long): LayoutElementBuilders.LayoutElement {
         val n = Pending.count(cards, now)
         val newest = Pending.newest(cards, now)
         val column = LayoutElementBuilders.Column.Builder()
@@ -55,6 +61,10 @@ class PendingTileService : TileService() {
             column.addContent(text(newest.title, 12f, GREY))
         }
         if (cards.any { !it.expired(now) && it.high }) column.addContent(text(getString(R.string.tile_phone), 12f, RED))
+        if (status != null) {
+            column.addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(4f)).build())
+            column.addContent(text(status.line(Status.isHebrew(java.util.Locale.getDefault().language)), 11f, GREY))
+        }
         val open = ModifiersBuilders.Clickable.Builder()
             .setId("open")
             .setOnClick(
