@@ -2,7 +2,7 @@ import { spawn as nodeSpawn } from "node:child_process";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createServer, connect, type Server, type Socket } from "node:net";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, win32 } from "node:path";
 import { validRpcAddress } from "@kesher/shared";
 import { freePort } from "./llamacpp.js";
 
@@ -78,13 +78,16 @@ export function engineParity(local: string | undefined, peer: string | undefined
 
 /**
  * The `rpc-server` program that ships beside `llama-server` in the same engine folder (so it is the same build).
+ * A Windows-style path (`C:\x\llama-server.exe`, `\\pc\share\...`) is read with Windows rules on any computer, so the
+ * folder is never lost; any other path follows this computer's own rules.
  *
  * @param llamaServerPath - Path of the installed `llama-server`.
  * @returns Its sibling `rpc-server` path.
  */
 export function rpcServerPath(llamaServerPath: string): string {
-  const exe = basename(llamaServerPath).toLowerCase().endsWith(".exe") ? ".exe" : "";
-  return join(dirname(llamaServerPath), `rpc-server${exe}`);
+  const p = /^[A-Za-z]:[\\/]|^\\\\/.test(llamaServerPath) ? win32 : { basename, dirname, join };
+  const exe = p.basename(llamaServerPath).toLowerCase().endsWith(".exe") ? ".exe" : "";
+  return p.join(p.dirname(llamaServerPath), `rpc-server${exe}`);
 }
 
 /** The program's arguments: loopback only, one port. No cache directory, nothing else. */

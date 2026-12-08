@@ -409,3 +409,47 @@ test("settings: thresholds merge field by field, numbers are held to their range
   assert.equal(mergeLightSettings(QUICK, { thresholds: [1] }).thresholds, undefined);
   assert.equal(mergeLightSettings(QUICK, {}).thresholds, undefined, "old saved settings stay without the field");
 });
+
+test("program keys: folders and .exe go, on both kinds of path, and case does not matter", () => {
+  assert.equal(programKey("C:\\Games\\Foo\\Foo.EXE"), "foo");
+  assert.equal(programKey("/usr/bin/Blender"), "blender");
+  assert.equal(programKey("  Some Game.exe  "), "some game");
+  assert.equal(programKey(""), "");
+});
+
+test("graphics limits are strict: exactly at the limit is not heavy, one over is; alone uses its own limit", () => {
+  const t = THRESHOLD_DEFAULTS;
+  const gpu = (vramMb: number, gpuPct: number) => heavyHits({ games: [], gpu: [{ name: "x3d", vramMb, gpuPct }] }, {});
+  assert.deepEqual(gpu(t.vramMb, t.gpuPct + 1), [], "memory exactly at the limit");
+  assert.deepEqual(gpu(t.vramMb + 1, t.gpuPct), [], "use exactly at the limit");
+  assert.deepEqual(gpu(t.vramMb + 1, t.gpuPct + 1), ["x3d"]);
+  assert.deepEqual(gpu(0, t.gpuPctAlone - 1), [], "memory not reported, just under");
+  assert.deepEqual(gpu(0, t.gpuPctAlone), ["x3d"], "memory not reported, exactly at the alone limit");
+});
+
+test("CPU and RAM limits include their boundary; a short burst or a small program does not count", () => {
+  const t = resolveThresholds({ cpuOn: true, ramOn: true, cpuPct: 50, cpuSeconds: 60, ramGb: 8 });
+  const one = (u: { cpuPct: number; cpuForS: number; ramMb: number }) => heavyReasons({ games: [], usage: [{ name: "job", ...u }] }, {}, t).map((r) => r.kind);
+  assert.deepEqual(one({ cpuPct: 50, cpuForS: 60, ramMb: 0 }), ["cpu"]);
+  assert.deepEqual(one({ cpuPct: 49, cpuForS: 600, ramMb: 0 }), []);
+  assert.deepEqual(one({ cpuPct: 99, cpuForS: 59, ramMb: 0 }), []);
+  assert.deepEqual(one({ cpuPct: 0, cpuForS: 0, ramMb: 8 * 1024 }), ["ram"]);
+  assert.deepEqual(one({ cpuPct: 0, cpuForS: 0, ramMb: 8 * 1024 - 1 }), []);
+});
+
+test("one program is named once even when several rules catch it; ignore beats light", () => {
+  const s: HeavySnapshot = { games: ["Foo.exe"], programs: ["foo"], fullscreen: "foo", gpu: [{ name: "FOO", vramMb: 4000, gpuPct: 90 }] };
+  const r = heavyReasons(s, { foo: "light" });
+  assert.equal(r.length, 1);
+  assert.equal(r[0]!.kind, "game", "the first rule that catches it is the one shown");
+  assert.equal(r[0]!.app, "Foo");
+  assert.deepEqual(heavyReasons(s, { foo: "ignore" }), []);
+});
+
+test("GPU counters: broken lines and unknown processes do not break the reading", () => {
+  const out = parseGpuCounters(["junk", "pid_5_x\tnot-a-number", "pid_6_x\t2097152"], ["pid_6_engtype_Compute\t80", "pid_6_engtype_3D\t10", "pid_6_engtype_3D\t5", "\t"], new Map());
+  const six = out.find((p) => p.name === "pid 6")!;
+  assert.deepEqual(six, { name: "pid 6", vramMb: 2, gpuPct: 15 }, "only 3D engines count, and they add up");
+  assert.equal(out.find((p) => p.name === "pid 5")!.vramMb, 0, "a number that cannot be read counts as 0");
+  assert.equal(out.length, 2, "lines without a process id are dropped");
+});

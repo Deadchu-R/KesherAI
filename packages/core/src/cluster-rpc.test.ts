@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { createServer, connect, type Server } from "node:net";
 import { assertSafeBind, engineParity, gateAllows, isLanIp, isLoopbackIp, newSessionToken, openRpcForward, RpcHost, rpcServerArgs, rpcServerPath, type RpcChild, type RpcHostDeps } from "./cluster-rpc.js";
 
@@ -77,8 +78,11 @@ test("both computers must run the same engine build", () => {
 });
 
 test("rpc-server is the sibling of llama-server, on loopback, with a fresh token each time", () => {
-  assert.equal(rpcServerPath("/e/llama/llama-server").replace(/\\/g, "/"), "/e/llama/rpc-server");
-  assert.match(rpcServerPath("C:\\x\\llama-server.exe").replace(/\\/g, "/"), /rpc-server\.exe$/);
+  assert.equal(rpcServerPath("/e/llama/llama-server"), join("/e/llama", "rpc-server"));
+  // A Windows path keeps its folder on any computer (it is read with Windows rules, not the host's).
+  assert.equal(rpcServerPath("C:\\x\\llama-server.exe"), "C:\\x\\rpc-server.exe");
+  assert.equal(rpcServerPath("c:/x/Llama-Server.EXE"), "c:\\x\\rpc-server.exe");
+  assert.equal(rpcServerPath("\\\\pc\\share\\e\\llama-server.exe"), "\\\\pc\\share\\e\\rpc-server.exe");
   assert.deepEqual(rpcServerArgs(50052), ["-H", "127.0.0.1", "-p", "50052"]);
   assert.match(newSessionToken(), /^[0-9a-f]{64}$/);
   assert.notEqual(newSessionToken(), newSessionToken());
@@ -134,4 +138,66 @@ test("a new start replaces the old session and the old token stops working", asy
 test("the forward refuses a malformed helper address", async () => {
   await assert.rejects(openRpcForward("a b:1", "t"), /bad helper address/);
   await assert.rejects(openRpcForward("host:99999", "t"), /bad helper address/);
+});
+
+test("address checks: out-of-range, mapped and odd forms are judged by their real address", () => {
+  for (const ip of ["999.1.1.1", "10.0.0", "10.0.0.1.1", "::ffff:8.8.8.8", " 10.0.0.1", "fe80", "fc"]) assert.ok(!isLanIp(ip) && !isLoopbackIp(ip), ip);
+  assert.ok(isLanIp("::ffff:192.168.0.5"), "an IPv4 address in IPv6 dress is still home network");
+  assert.ok(isLoopbackIp("127.9.9.9") && !isLoopbackIp("128.0.0.1"));
+  assert.ok(isLanIp("172.16.0.0") && isLanIp("172.31.255.255") && !isLanIp("172.15.255.255"));
+  assert.ok(isLanIp("100.64.0.0") && isLanIp("100.127.255.255") && !isLanIp("100.63.255.255"));
+  assert.ok(gateAllows("192.168.1.5", []) === false, "an empty allow-list lets no home address in");
+  assert.ok(gateAllows("192.168.1.5"), "no allow-list: any home address may try the handshake");
+  assert.ok(!gateAllows(""));
+});
+
+/** A fake program whose `exit` can be fired by the test, so the host's reaction can be checked. */
+function exitingDeps() {
+  const children: Array<{ killed: number; fire: (e: "exit" | "error") => void }> = [];
+  const { deps } = fakeDeps();
+  const wrapped: RpcHostDeps = {
+    ...deps,
+    spawn: (command, args) => {
+      const real = deps.spawn(command, args);
+      const cbs: Record<string, Array<() => void>> = {};
+      const rec = { killed: 0, fire: (e: "exit" | "error") => (cbs[e] ?? []).forEach((f) => f()) };
+      children.push(rec);
+      return { kill: () => (rec.killed++, real.kill()), once: (e, cb) => void (cbs[e] ??= []).push(cb) };
+    },
+  };
+  return { wrapped, children };
+}
+
+test("the program exiting or failing ends the session; a replaced program's late exit does not", async () => {
+  const { wrapped, children } = exitingDeps();
+  const host = new RpcHost(wrapped);
+  await host.start({ llamaServerPath: "/e/llama-server", build: "b1" });
+  assert.equal(host.status().running, true);
+  children[0]!.fire("error");
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(host.status(), { running: false });
+  // A second session, then the FIRST program's exit arrives late: the new session must stay up.
+  await host.start({ llamaServerPath: "/e/llama-server", build: "b1" });
+  await host.start({ llamaServerPath: "/e/llama-server", build: "b1" });
+  children[1]!.fire("exit");
+  await new Promise((r) => setImmediate(r));
+  assert.equal(host.status().running, true, "an old program's exit left the new session alone");
+  assert.equal(children[2]!.killed, 0);
+  await host.stop();
+  assert.equal(children[2]!.killed, 1);
+});
+
+test("stop is safe twice and status never shows the token; a failed gate bind kills the program", async () => {
+  const { deps, state } = fakeDeps();
+  const host = new RpcHost(deps);
+  const s = await host.start({ llamaServerPath: "/e/llama-server", build: "b7" });
+  assert.deepEqual(Object.keys(host.status()).sort(), ["build", "host", "port", "running"]);
+  assert.ok(!JSON.stringify(host.status()).includes(s.token));
+  await host.stop();
+  await host.stop();
+  assert.equal(state.killed, 1, "the program was stopped once");
+  // A bind address that is a home address this computer does not own: the gate cannot listen, nothing stays running.
+  const bad = fakeDeps();
+  await assert.rejects(new RpcHost(bad.deps).start({ llamaServerPath: "/e/llama-server", build: "b7", bindHost: "10.255.255.254" }));
+  assert.equal(bad.state.killed, 1, "the program was killed again after the failed bind");
 });

@@ -78,3 +78,37 @@ test("update waits: a local run (picture, video, music, 3D) holds and may be for
   // Older servers send no localRuns: nothing changes.
   assert.equal(updateWaitsOf(none, 10).holding, 0);
 });
+
+test("update waits: more downloads than the list shows are counted, and an id is escaped in the Stop path", () => {
+  const downloads = Array.from({ length: 11 }, (_, i) => ({ id: `d${i}`, label: `file ${i}` }));
+  const w = updateWaitsOf({ ...none, downloads }, 0);
+  assert.equal(w.items.filter((i) => i.kind === "download" && i.name).length, 8);
+  assert.equal(w.items.find((i) => i.kind === "download" && i.count)?.count, 3);
+  assert.equal(w.holding, 9);
+  assert.equal(updateWaitStopPath({ kind: "download", id: "a/b c", holds: true, forceable: true }), "/api/downloads/a%2Fb%20c/pause");
+  assert.equal(updateWaitStopPath({ kind: "download", holds: true, forceable: true }), undefined, "no id, no Stop");
+});
+
+test("update waits: an install already running holds and cannot be forced, even with other things forceable", () => {
+  const w = updateWaitsOf({ ...none, updating: true, chats: [{ name: "a", status: "running" }] }, 0);
+  assert.equal(w.canForce, false);
+  assert.equal(w.holding, 2);
+  assert.equal(w.items[w.items.length - 1]!.kind === "update" || w.items.some((i) => i.kind === "update"), true);
+  assert.equal(updateWaitStopPath(w.items.find((i) => i.kind === "update")!), undefined);
+});
+
+test("update waits: the line names at most `max` holders, in Hebrew too, and stays empty when nothing holds", () => {
+  const w = updateWaitsOf({ ...none, downloads: [{ label: "a" }, { label: "b" }, { label: "c" }, { label: "d" }], builds: [{ key: "pack:1" }] }, 0);
+  assert.match(updateWaitsLine(w, false, 2), / \+2$/);
+  assert.equal(updateWaitsLine(w, false, 2).split(" · ").length, 2);
+  assert.ok(updateWaitsLine(w, true).length > 0);
+  assert.equal(updateWaitsLine(updateWaitsOf({ ...none, builds: [{ key: "pack:1" }] }, 0), false), "", "a build alone never holds");
+});
+
+test("update waits: a self-work goal that is blank gets no name, and a waiting chat sorts after the working one", () => {
+  const w = updateWaitsOf({ ...none, selfWork: { goal: "   " }, chats: [{ name: "idle", status: "waiting" }, { name: "busy", status: "running" }] }, 0);
+  assert.equal(w.items.find((i) => i.kind === "self-work")?.name, undefined);
+  const order = w.items.map((i) => i.kind);
+  assert.ok(order.indexOf("chat") < order.indexOf("waiting-chat"));
+  assert.equal(w.items.find((i) => i.kind === "waiting-chat")?.holds, false);
+});
