@@ -20,7 +20,7 @@
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
     transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `הסר ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
-    opacityH: "שקיפות", pScale: "גודל", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
+    opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", pScale: "גודל", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
     nothing: "אין קליפ מתחת לראש הניגון", summary: (n, len) => `${n} קליפים · ${len}`, loading: "טוען את הווידאו…",
     cutLine: "לחתוך את זה מהווידאו", kPlay: "נגן / עצור", kJkl: "אחורה 5 שנ׳ / עצור / קדימה (פעמיים = מהר)", kFrame: "פריים", kSec: "שנייה", kSplit: "פיצול בראש הניגון", kTrim: "קיצוץ ההתחלה / הסוף עד ראש הניגון", kDel: "מחיקת הקליפ (הרווח נסגר)", kUndo: "ביטול / ביצוע שוב", kZoom: "זום בציר הזמן", kMove: "הזזת הקליפ שמאלה / ימינה",
@@ -312,6 +312,9 @@
       }
     }
     lastT = t;
+    // The colour of the clip under the playhead (it changes as the playhead crosses a cut).
+    const look = window.KColor.css(clips[locate(now).i]?.color);
+    if (video.style.filter !== look) video.style.filter = look;
     drawHead();
     requestAnimationFrame(tick);
   }
@@ -413,6 +416,7 @@
     $("speed").value = String(spd(c));
     $("clipVol").value = String(Math.round((c?.vol ?? 1) * 100));
     $("clipVolV").textContent = `${$("clipVol").value}%`;
+    syncColor(c);
     $("clipVol").disabled = !c || media[mOf(c)]?.kind === "image";
     $("speed").disabled = !c || media[mOf(c)]?.kind === "image";
     // Its own way in (CapCut lets each cut have its own transition): the first clip has none.
@@ -1043,6 +1047,40 @@
       await addClip(file.name, path, bytes);
     } catch (e) { msg(e.message || String(e), true); } finally { busy(""); }
   }
+  // The chosen clip's colour (colour.js): sliders for brightness, contrast and saturation. One undo step per drag, as the volume.
+  const COLOR_SLIDERS = { b: ["colB", 100, (v) => `${v > 0 ? "+" : ""}${v}`], c: ["colC", 100, (v) => `${v}%`], s: ["colS", 100, (v) => `${v}%`] };
+  /** Shows the chosen clip's colour in the sliders. */
+  function syncColor(c) {
+    const col = window.KColor.clean(c?.color) ?? {};
+    for (const [n, [id, k, label]] of Object.entries(COLOR_SLIDERS)) {
+      $(id).value = String(Math.round((col[n] ?? window.KColor.RANGE[n].def) * k));
+      $(id + "V").textContent = label($(id).value);
+      $(id).disabled = !c || media[mOf(c)]?.kind === "image";
+    }
+    $("colorReset").disabled = !col.b && !col.c && !col.s;
+    // The player shows the colour of the clip under the playhead.
+    video.style.filter = window.KColor.css(clips[locate(now).i]?.color);
+  }
+  for (const [n, [id, k, label]] of Object.entries(COLOR_SLIDERS)) {
+    $(id).oninput = () => { $(id + "V").textContent = label($(id).value); };
+    $(id).onchange = () => {
+      const c = clips[chosen];
+      if (!c) return;
+      remember();
+      c.color = window.KColor.set(c.color, n, Number($(id).value) / k);
+      if (!c.color) delete c.color;
+      after();
+      void saveEdit();
+    };
+  }
+  $("colorReset").onclick = () => {
+    const c = clips[chosen];
+    if (!c?.color) return;
+    remember();
+    delete c.color;
+    after();
+    void saveEdit();
+  };
   // The chosen clip's volume (0–200 %), heard in the player and applied in the export.
   $("clipVol").oninput = () => { $("clipVolV").textContent = `${$("clipVol").value}%`; };
   $("clipVol").onchange = () => {
@@ -1342,7 +1380,7 @@
           return bytes ? { ...md, url: URL.createObjectURL(new Blob([bytes])) } : null;
         }));
         media = [media[0], ...back.map((b) => b ?? { kind: "gone" })];
-        clips = kept.clips.filter((c) => media[mOf(c)] && media[mOf(c)].kind !== "gone").map((c) => ({ ...c, ...Object.fromEntries(Object.entries(window.KKeyframes.PROPS).filter(([n]) => c[n]).map(([n, r]) => [n, window.KKeyframes.clean(c[n], r.min, r.max)])) }));
+        clips = kept.clips.filter((c) => media[mOf(c)] && media[mOf(c)].kind !== "gone").map((c) => ({ ...c, color: window.KColor.clean(c.color), ...Object.fromEntries(Object.entries(window.KKeyframes.PROPS).filter(([n]) => c[n]).map(([n, r]) => [n, window.KKeyframes.clean(c[n], r.min, r.max)])) }));
         texts = Array.isArray(kept.texts) ? kept.texts.filter((t) => typeof t?.text === "string") : [];
         nextText = Math.max(0, ...texts.map((t) => t.id)) + 1;
         if (!clips.length) clips = [{ id: 1, from: 0, to: video.duration }];
@@ -1381,7 +1419,7 @@
   function cutPlan() {
     const used = [];
     const segments = clips.map((c) => {
-      const sp = { ...(spd(c) !== 1 ? { speed: spd(c) } : {}), ...((c.vol ?? 1) !== 1 ? { volume: c.vol } : {}), ...Object.fromEntries(Object.entries(KF.PROPS).filter(([n, r]) => c[n]?.some((k) => k.v !== r.def)).map(([n]) => [n, c[n]])), ...(c.into ? { into: c.into } : {}) };
+      const sp = { ...(spd(c) !== 1 ? { speed: spd(c) } : {}), ...((c.vol ?? 1) !== 1 ? { volume: c.vol } : {}), ...Object.fromEntries(Object.entries(KF.PROPS).filter(([n, r]) => c[n]?.some((k) => k.v !== r.def)).map(([n]) => [n, c[n]])), ...(c.into ? { into: c.into } : {}), ...(window.KColor.clean(c.color) ? { color: window.KColor.clean(c.color) } : {}) };
       if (!mOf(c)) return { from: c.from, to: c.to, ...sp };
       let k = used.indexOf(mOf(c));
       if (k < 0) k = used.push(mOf(c)) - 1;

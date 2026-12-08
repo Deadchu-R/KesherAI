@@ -3,6 +3,7 @@ import { MEDIA_TRANSITIONS } from "@kesher/shared";
 import { dirname } from "node:path";
 import { ffInput } from "./ffmpeg-input.js";
 import { cleanKeys, keyExpr, type Keyframe } from "./keyframes.js";
+import { cleanColour, colourFilter, type Colour } from "./video-color.js";
 
 /** A kept stretch of the source video, in seconds. */
 export interface Segment {
@@ -16,6 +17,8 @@ export interface Segment {
   volume?: number;
   /** Its opacity over time (0 = black, 1 = as it is): keys at seconds into the stretch as played; see keyframes.ts. */
   opacity?: Keyframe[];
+  /** Its colour (brightness, contrast, saturation); see video-color.ts. */
+  color?: Colour;
   /** Its size over time (0.25 to 4, 1 = as it is) and place: `x` / `y` are fractions of the frame from the middle (-1 to 1). */
   scale?: Keyframe[];
   x?: Keyframe[];
@@ -76,7 +79,8 @@ export function checkSegments(given: unknown, extras = 0): Segment[] {
     // Keys that leave the picture as it is (all at 1) are dropped, so an untouched clip costs nothing in the export.
     const opacity = cleanKeys((g as Segment)?.opacity);
     const scale = cleanKeys((g as Segment)?.scale, 0.25, 4), x = cleanKeys((g as Segment)?.x, -1, 1), y = cleanKeys((g as Segment)?.y, -1, 1);
-    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(scale.some((k) => k.v !== 1) ? { scale } : {}), ...(x.some((k) => k.v !== 0) ? { x } : {}), ...(y.some((k) => k.v !== 0) ? { y } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}) };
+    const color = cleanColour((g as Segment)?.color);
+    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(color ? { color } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(scale.some((k) => k.v !== 1) ? { scale } : {}), ...(x.some((k) => k.v !== 0) ? { x } : {}), ...(y.some((k) => k.v !== 0) ? { y } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}) };
   });
 }
 
@@ -238,7 +242,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
     const dp = dip((s.to - s.from) / k, i);
     const vin = c ? `${first + s.src! - 1}:v` : "0:v";
     const move = frame && hasTransform(s) ? transformFilter(s, frame, i) : "";
-    const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${fit}${move}${opacityFilter(s.opacity)}${dp.v}[v${i}]`;
+    const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${fit}${move}${opacityFilter(s.opacity)}${colourFilter(s.color)}${dp.v}[v${i}]`;
     if (!extra) return audio || sound ? `${v};[${a}]atrim=start=${s.from}:end=${s.to},asetpts=PTS-STARTPTS${tempo(k, s.volume)}${dp.a}[a${i}]` : v;
     const hasSound = c ? c.audio : audio || !!sound;
     const ain = c ? `${first + s.src! - 1}:a` : a;

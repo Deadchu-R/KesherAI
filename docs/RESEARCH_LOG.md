@@ -5437,3 +5437,9 @@ Stopped at: built and unit tested with fakes; waiting for a second computer.
 - Unverified (no GPU here): the first build with `--kv-unified` (guess b6730), how `--fit-ctx` plans 3 slots, and that the router's call really stops evicting the chat's cache. Check on the PC with `llama-server --help` and one chat plus a router call.
 - Language and weight: no new runtime; the change is arguments only. Same on AMD/Intel/CPU (llama.cpp flag), no per-platform switch needed.
 - Stopped at: measuring on the PC, then default on and a Settings switch with a design board.
+
+## 2026-12-08 Video editor: colour correction first (build helper, video-h)
+- Competitors: DaVinci Resolve's primary controls (wheels, contrast, saturation, scopes), CapCut's Adjust panel (brightness, contrast, saturation, temperature, per clip, live preview), Premiere's Lumetri basic tab. All are per clip, shown live, with a reset.
+- Taken: three sliders per clip (brightness, contrast, saturation) with a reset; player shows a CSS filter, export uses FFmpeg `eq` (numbers only). Brightness is a multiplier in CSS and an offset in `eq`, so the preview is close, not identical.
+- Left: temperature/tint, colour keyframes (the keys module already exists), LUTs, scopes; ducking depth and threshold; title styles. Language: JS in the page, TypeScript in core, FFmpeg filter; nothing new to run.
+- Stopped at: check the sliders on the PC and at 390 px, then ducking depth.

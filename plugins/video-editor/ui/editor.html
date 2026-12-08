@@ -36,6 +36,13 @@
         <label class="row"><span data-t="speedL">Speed</span> <select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="4">4×</option></select></label>
         <label class="row" id="intoRow" hidden><span data-t="intoL">Comes in with</span> <select id="into"><option value="" data-t="intoAll">As between all clips</option><option value="cut" data-t="tCut">A cut</option><option value="dissolve" data-t="tDissolve">Dissolve</option><option value="fade" data-t="tFade">Cross-fade</option><option value="fadeblack" data-t="tDip">Fade to black</option><option value="fadewhite" data-t="tWhite">Through white</option><option value="slideleft" data-t="tSlide">Slide</option><option value="wipeleft" data-t="tWipe">Wipe</option><option value="circleopen" data-t="tCircle">Circle</option><option value="zoomin" data-t="tZoom">Zoom in</option><option value="pixelize" data-t="tPixel">Pixels</option></select></label>
         <label class="row"><span data-t="clipVol">Volume</span> <input type="range" id="clipVol" min="0" max="200" step="5" value="100" /> <span id="clipVolV" class="muted">100%</span></label>
+        <!-- Colour correction (Resolve's primary controls, CapCut's Adjust): one setting per clip, shown in the player and applied in the export -->
+        <div id="colorBox" class="stack">
+          <div class="row"><b data-t="colorH">Colour</b><button id="colorReset" data-t="colorReset" class="grow">Reset</button></div>
+          <label class="row"><span data-t="colB">Brightness</span> <input type="range" id="colB" min="-50" max="50" step="1" value="0" style="flex:1;min-width:0" /> <span id="colBV" class="mono" dir="ltr">0</span></label>
+          <label class="row"><span data-t="colC">Contrast</span> <input type="range" id="colC" min="50" max="150" step="1" value="100" style="flex:1;min-width:0" /> <span id="colCV" class="mono" dir="ltr">100%</span></label>
+          <label class="row"><span data-t="colS">Saturation</span> <input type="range" id="colS" min="0" max="200" step="1" value="100" style="flex:1;min-width:0" /> <span id="colSV" class="mono" dir="ltr">100%</span></label>
+        </div>
         <!-- Opacity over time (After Effects' and Premiere's keyframes): ◆ puts a key at the playhead, the curve shows them -->
         <div id="opacityBox" class="stack">
           <div class="row"><select id="keyProp" class="grow" aria-label="What to animate" data-ta="propL"><option value="opacity" data-t="opacityH">Opacity</option><option value="scale" data-t="pScale">Size</option><option value="x" data-t="pX">Horizontal place</option><option value="y" data-t="pY">Vertical place</option></select><button id="keyAdd" data-t="keyAdd" title="A key at the playhead">◆ Key</button><button id="keyDel" data-t="keyDel" title="Remove the chosen key">✕ Key</button></div>
@@ -155,6 +162,7 @@
   <script src="kesher.js"></script>
   <script src="keyframes.js"></script>
   <script src="quiet.js"></script>
+  <script src="color.js"></script>
   <script src="frames.js"></script>
   <script src="editor.js" crossorigin="anonymous"></script>
 </body>
