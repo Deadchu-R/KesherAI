@@ -71,3 +71,18 @@ test("the FFmpeg expression is numbers and functions only, and agrees with the c
   const evalAt = (T: number) => new Function("T", "lt", "if_", `return ${e.replace(/\bif\(/g, "if_(")};`)(T, (a: number, b: number) => (a < b ? 1 : 0), (c: number, a: number, b: number) => (c ? a : b)) as number;
   for (const t of [0, 0.5, 1, 1.99, 2, 3, 3.9, 4, 4.5, 5, 7]) near(evalAt(t), keyValueAt(keys, t));
 });
+
+test("keyExpr reads the time variable it is given, and the page's keys keep a wider range", () => {
+  const keys = [{ t: 0, v: 1 }, { t: 2, v: 3 }];
+  assert.match(keyExpr(keys, 1, "t"), /\(t-0\)\/2/);
+  assert.doesNotMatch(keyExpr(keys, 1, "t"), /T/);
+  assert.match(keyExpr(keys), /\(T-0\)\/2/);
+  // scale keys go to 4 and x keys below 0 when the page says so (the default range is 0..1).
+  const grown = K.addKey!([{ t: 0, v: 1 }], 1, 3.5, undefined, 0.25, 4) as Key[];
+  assert.equal(grown[1]!.v, 3.5);
+  const moved = K.moveKey!(grown, 1, 1, -0.5, -1, 1) as Key[];
+  assert.equal(moved[1]!.v, -0.5);
+  const props = (K as unknown as { PROPS: Record<string, { min: number; max: number; def: number }> }).PROPS;
+  assert.deepEqual(Object.keys(props), ["opacity", "scale", "x", "y"]);
+  assert.equal(cleanKeys([{ t: 0, v: 9 }], 0.25, 4)[0]!.v, 4);
+});

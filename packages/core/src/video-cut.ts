@@ -16,6 +16,10 @@ export interface Segment {
   volume?: number;
   /** Its opacity over time (0 = black, 1 = as it is): keys at seconds into the stretch as played; see keyframes.ts. */
   opacity?: Keyframe[];
+  /** Its size over time (0.25 to 4, 1 = as it is) and place: `x` / `y` are fractions of the frame from the middle (-1 to 1). */
+  scale?: Keyframe[];
+  x?: Keyframe[];
+  y?: Keyframe[];
   /** How it comes in after the stretch before it, instead of the edit's transition: "cut" or one of TRANSITIONS. */
   into?: { kind: string; seconds: number };
 }
@@ -71,7 +75,8 @@ export function checkSegments(given: unknown, extras = 0): Segment[] {
     const into = ik === "cut" || TRANSITIONS.includes(ik) ? { kind: ik, seconds: Math.min(1.5, Math.max(0.1, Number((g as Segment)?.into?.seconds) || 0.5)) } : undefined;
     // Keys that leave the picture as it is (all at 1) are dropped, so an untouched clip costs nothing in the export.
     const opacity = cleanKeys((g as Segment)?.opacity);
-    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}) };
+    const scale = cleanKeys((g as Segment)?.scale, 0.25, 4), x = cleanKeys((g as Segment)?.x, -1, 1), y = cleanKeys((g as Segment)?.y, -1, 1);
+    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(scale.some((k) => k.v !== 1) ? { scale } : {}), ...(x.some((k) => k.v !== 0) ? { x } : {}), ...(y.some((k) => k.v !== 0) ? { y } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}) };
   });
 }
 
@@ -83,6 +88,27 @@ export function opacityFilter(keys?: readonly Keyframe[]): string {
   if (!keys?.length) return "";
   const e = keyExpr(keys);
   return `,format=yuv420p,geq=lum='16+(lum(X,Y)-16)*(${e})':cb='128+(cb(X,Y)-128)*(${e})':cr='128+(cr(X,Y)-128)*(${e})'`;
+}
+
+/** Whether a stretch moves or resizes its picture over time (then the export needs the frame's size). */
+export function hasTransform(s: Pick<Segment, "scale" | "x" | "y">): boolean {
+  return !!(s.scale?.length || s.x?.length || s.y?.length);
+}
+
+/**
+ * The filters that lay a stretch's picture (already fitted into `frame`) over black at its size and place by time:
+ * `scale` with `eval=frame`, then `overlay` on a black source, both read the time `t` of the stretch as played. The
+ * expressions are numbers and FFmpeg functions only. It starts a new chain after a label, so it is a graph part:
+ * it goes between "...fit" and the opacity filter, and `[vin]` is what the previous filters wrote into.
+ *
+ * @param s - The stretch.
+ * @param frame - The frame the picture was fitted into.
+ * @param i - The stretch's number (for the labels).
+ * @returns The text to put after the fitted picture; it ends in an overlay output, ready for more filters.
+ */
+export function transformFilter(s: Pick<Segment, "scale" | "x" | "y">, frame: Frame, i: number): string {
+  const sc = keyExpr(s.scale ?? [], 1, "t"), xe = keyExpr(s.x ?? [], 0, "t"), ye = keyExpr(s.y ?? [], 0, "t");
+  return `,scale=w='max(2,trunc(${frame.w}*(${sc})/2)*2)':h='max(2,trunc(${frame.h}*(${sc})/2)*2)':eval=frame[z${i}];color=c=black:s=${frame.w}x${frame.h}:r=${frame.fps},format=yuv420p[g${i}];[g${i}][z${i}]overlay=x='(main_w-overlay_w)/2+(${xe})*main_w':y='(main_h-overlay_h)/2+(${ye})*main_h':eval=frame:shortest=1,format=yuv420p`;
 }
 
 /** The shapes the export can cut the picture to. */
@@ -191,7 +217,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
   const ways = segments.map((g, i) => (i === 0 ? undefined : g.into ? (g.into.kind === "cut" ? undefined : { kind: g.into.kind, d: g.into.seconds }) : all));
   const tr = segments.length > 1 && more && ways.some(Boolean) ? { frame: more.frame } : undefined;
   const first = 1 + (sound ? 1 : 0) + (music ? 1 : 0);
-  const frame = extra?.frame ?? tr?.frame;
+  const frame = extra?.frame ?? tr?.frame ?? (segments.some(hasTransform) ? more?.frame : undefined);
   const fit = frame ? `,scale=${frame.w}:${frame.h}:force_original_aspect_ratio=decrease,pad=${frame.w}:${frame.h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${frame.fps},format=yuv420p${tr ? ",settb=AVTB" : ""}` : "";
   const af = ",aformat=sample_rates=48000:channel_layouts=stereo";
   // A dip to black between clips (CapCut's simplest transition): each stretch fades in and out, its sound too; never
@@ -211,7 +237,8 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
     const vs = k === 1 ? "" : `,setpts=PTS/${k.toFixed(4)}`;
     const dp = dip((s.to - s.from) / k, i);
     const vin = c ? `${first + s.src! - 1}:v` : "0:v";
-    const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${fit}${opacityFilter(s.opacity)}${dp.v}[v${i}]`;
+    const move = frame && hasTransform(s) ? transformFilter(s, frame, i) : "";
+    const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${fit}${move}${opacityFilter(s.opacity)}${dp.v}[v${i}]`;
     if (!extra) return audio || sound ? `${v};[${a}]atrim=start=${s.from}:end=${s.to},asetpts=PTS-STARTPTS${tempo(k, s.volume)}${dp.a}[a${i}]` : v;
     const hasSound = c ? c.audio : audio || !!sound;
     const ain = c ? `${first + s.src! - 1}:a` : a;
@@ -294,7 +321,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
 export async function cutVideo(ffmpeg: string, input: string, output: string, segments: readonly Segment[], sound?: string, burn?: string, shape?: string, music?: MusicTrack, extras: ReadonlyArray<{ file: string; kind: "video" | "image" }> = [], fade = 0, texts: readonly TextOverlay[] = [], look: ExportLook = {}, transition?: Transition): Promise<void> {
   // With added clips: the opened video's frame, and which added videos have sound (FFmpeg reads their headers).
   let more: { clips: ExtraClip[]; frame: Frame } | undefined;
-  if (extras.length || transition || segments.some((g) => g.into && g.into.kind !== "cut")) {
+  if (extras.length || transition || segments.some((g) => (g.into && g.into.kind !== "cut") || hasTransform(g))) {
     const main = await probeMedia(ffmpeg, input);
     const clips = await Promise.all(extras.map(async (c) => ({ ...c, audio: c.kind === "video" && (await probeMedia(ffmpeg, c.file)).audio })));
     more = { clips, frame: { w: main.w || 1920, h: main.h || 1080, fps: main.fps || 30 } };
