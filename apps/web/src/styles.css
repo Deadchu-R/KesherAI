@@ -2892,6 +2892,27 @@ html.handheld .palette-list button { min-height: 44px; }
 .canvas-board { flex: 1; min-height: 0; position: relative; }
 .canvas-board .excalidraw { --ui-font: inherit; }
 .canvas-list { list-style: none; padding: 0; margin: 0; }
+.canvas-list-head { gap: 8px 12px; }
+.canvas-group { display: flex; flex-direction: column; gap: 6px; }
+.canvas-group-title { margin: 0; padding-inline-start: 4px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+.canvas-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.canvas-card { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; min-height: 72px; overflow: hidden; }
+.canvas-card-link { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-decoration: none; color: inherit; flex: 1; }
+.canvas-card-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.canvas-card-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.canvas-card-del { align-self: flex-end; margin-top: -28px; opacity: 0; transition: opacity 0.15s ease; }
+.canvas-card:hover .canvas-card-del, .canvas-card:focus-within .canvas-card-del { opacity: 1; }
+.canvas-ribbon { position: absolute; top: 0; inset-inline-end: 0; padding: 2px 10px; font-size: 11px; font-weight: 700; line-height: 1.4; color: #fff; background: var(--accent, #2f81f7); border-bottom-left-radius: 8px; pointer-events: none; }
+@media (max-width: 480px) {
+  .canvas-grid { grid-template-columns: 1fr; gap: 10px; }
+  .canvas-card { padding: 10px 12px; min-height: 64px; }
+  .canvas-card-del { opacity: 1; margin-top: 0; align-self: flex-start; min-height: 36px; min-width: 36px; }
+  .canvas-list-head { flex-wrap: wrap; }
+  .canvas-list-head h1 { flex-basis: 100%; }
+}
+@media (pointer: coarse) {
+  .canvas-card-del { opacity: 1; min-height: 36px; min-width: 36px; }
+}
 .canvas-head > * { flex-shrink: 0; white-space: nowrap; }
 .canvas-head > .canvas-title { flex: 1 1 auto; }
 /* A chip with words (the plain .chip is a 32px icon square). */
