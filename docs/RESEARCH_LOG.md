@@ -5686,3 +5686,10 @@ Node 22), not on the PC.
 - Language and weight: plain TypeScript/JS, a few string passes; nothing to measure.
 - Stopped at: code and tests done; device checks left (phone gallery/camera picker at 390 px, import across devices, offline label).
 
+
+## 2026-12-08 - Video editor: title animation in / out (build note, dev-h)
+- Checked first: Game engines and Devices/hub/phone have nothing buildable left (every open line waits for the PC, a design board, or the MoE work), so the first Editors item was taken.
+- Decision: the CapCut / Premiere text "In / Out" set reduced to what FFmpeg does without a second render: fade (default, as before), none, rise and drop (slide 5% of the frame height with the fade), speed fast 0.12 s / normal 0.25 s / slow 0.5 s, never over a third of the text's time. Stored only when not the default, so older projects are unchanged.
+- One set of maths for the player (`ui/textanim.js`, opacity + translateY %) and the export (`video-textanim.ts`: alpha fades + overlay `y` expression); a test keeps the two the same. Every number in the graph is written by us.
+- Language and weight: plain JS in the page, plain TS in core; one overlay expression per frame, nothing to measure.
+- Stopped at: code and tests done; check the two new rows at 390 px and the slide in the player and an export on the PC. Next in line: per-letter / typewriter animation, or text keyframes.

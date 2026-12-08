@@ -16,6 +16,7 @@ import { pickLanguage, toWav } from "../speech-tools.js";
 import { folderOutline, zipOutline } from "../attach-outline.js";
 import { searchFolder } from "../folder-search.js";
 import { cleanDuckKeys } from "../video-duck.js";
+import { cleanTextAnim } from "../video-textanim.js";
 
 /** Folders that are build caches or dependencies, not things the user made. */
 const SKIP = new Set(["node_modules", ".git", "__pycache__", ".venv", "venv", "build", ".next", ".cache"]);
@@ -106,14 +107,14 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
       }
       segments = checkSegments(req.body?.segments, extras.length);
       // Text over the picture: PNGs of this chat drawn by the editor, at most 30, each with its time in the edit.
-      const givenTexts = Array.isArray(req.body?.texts) ? (req.body.texts as Array<{ path?: unknown; start?: unknown; end?: unknown }>) : [];
+      const givenTexts = Array.isArray(req.body?.texts) ? (req.body.texts as Array<{ path?: unknown; start?: unknown; end?: unknown; anim?: unknown; animSpeed?: unknown }>) : [];
       if (givenTexts.length > 30) return reply.code(400).send({ error: "At most 30 texts." });
       for (const t of givenTexts) {
         const file = await resolveInWorkspace(root, String(t?.path ?? ""));
         const start = Number(t?.start), end = Number(t?.end);
         if (!/\.png$/i.test(file) || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end - start < 0.1 || end > 21_600) return reply.code(400).send({ error: "A text needs a PNG of this chat and a start before its end." });
         if (!(await stat(file).catch(() => undefined))?.isFile()) return reply.code(404).send({ error: "A text's picture was not found." });
-        texts.push({ file, start, end });
+        texts.push({ file, start, end, anim: cleanTextAnim(t) });
       }
       // A new sound for the video (from the sound editor): a sound file of the same chat.
       if (req.body?.sound) {
