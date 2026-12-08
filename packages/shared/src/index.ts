@@ -93,7 +93,7 @@ export * from "./quota-failover.js";
 export * from "./dispatch-score.js";
 export * from "./dispatch-order.js";
 export * from "./task-category.js";
-export { basicDigest, parseDigestNotes } from "./phone-model.js";
+export { basicDigest, parseDigestNotes, translatePrompt } from "./phone-model.js";
 export * from "./task-chat-starters.js";
 export * from "./agent-overlay.js";
 export * from "./sentence-stream.js";
