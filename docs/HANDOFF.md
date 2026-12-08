@@ -107,6 +107,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
   base_version = BASE_VERSION; 4) write the new version to BASE_VERSION (that tells KesherAI it was published: the
   newest marks and publish.json start over at the next render). New boards: add a scenario, not a one-off script.
 
+- 9.12 (branch next-i): Deep Research step 2 runs in a regular Gemini chat (DEEP_STEP2_RULE in the prompt, Copy-many and board hint); done research cards say "Submitted" with the task count; board DeepResearchSubmitted not rendered yet.
 ## UI check (08.12)
 - `node scripts/ui-overflow-check.mjs [outDir]` (after the web build) opens this week's screens headless in Chrome (he/en x 390/1280), saves pictures and fails on overflow, clipping or a touch target under 40 px; run it after any screen change. `pnpm ui:check:all` runs it with ui-check.mjs and overflow-check.mjs (before every release; `release:check` reminds). Results: RESEARCH_LOG "2026-12-08 UI check". A real device check is still open for each item.
 
