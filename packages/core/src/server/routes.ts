@@ -29,6 +29,7 @@ import { installableRoutes } from "../routes/installables.js";
 import { diagnosticsRoutes } from "../routes/diagnostics.js";
 import { pipelineRoutes } from "../routes/pipelines.js";
 import { notificationRoutes } from "../routes/notifications.js";
+import { scheduleRoutes } from "../routes/schedules.js";
 import { inboxRoutes } from "../routes/inbox.js";
 import { externalAgentRoutes } from "../routes/external-agents.js";
 import { promptRoutes } from "../routes/prompts.js";
@@ -260,6 +261,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await installableRoutes(app, services);
   await diagnosticsRoutes(app, services);
   await notificationRoutes(app, services);
+  await scheduleRoutes(app, services);
   await inboxRoutes(app, services);
   await externalAgentRoutes(app, services);
   await mcpServerRoutes(app, services);

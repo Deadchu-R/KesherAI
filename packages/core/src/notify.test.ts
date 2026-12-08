@@ -381,3 +381,19 @@ test("What reaches the phone: a quiet category never reaches ntfy or the app, a 
   assert.equal(app.filter((m) => m.title === "p").length, 0);
   n.close();
 });
+
+test("quiet hours keep the phone quiet except approvals; missing setting changes nothing", async () => {
+  const allDay = { enabled: true, rows: [{ id: "r1", enabled: true, days: [0, 1, 2, 3, 4, 5, 6], from: "00:00", to: "00:00" }] };
+  const run = async (quietHours: unknown) => {
+    const posts: string[] = [];
+    const n = new Notifier(() => ({ ...settings, ...(quietHours ? { quietHours } : {}) }), { fetch: (async (_u: string, init: RequestInit) => (posts.push(String((init.headers as Record<string, string>).Title)), new Response("{}"))) as unknown as typeof fetch });
+    await n.send({ title: "Done", body: "x", phone: true, category: "chats" });
+    await n.send({ title: "Approve", body: "x", question: "ok?" });
+    await n.send({ title: "Disk", body: "x", phone: true });
+    await n.send({ title: "Test", body: "x", category: "chats", test: true });
+    return posts;
+  };
+  assert.deepEqual(await run(undefined), ["Done", "Approve", "Disk", "Test"]);
+  assert.deepEqual(await run({ ...allDay, enabled: false }), ["Done", "Approve", "Disk", "Test"]);
+  assert.deepEqual(await run(allDay), ["Approve", "Disk", "Test"]);
+});

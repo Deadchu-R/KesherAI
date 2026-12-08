@@ -5,6 +5,8 @@ import { reconnect } from "../Reconnect";
 import { getLocale, t } from "../i18n";
 import { startPolling } from "../poll";
 import { PartsUpdateBox } from "../PartsUpdateBox";
+import { ScheduleSetting } from "../settings/ScheduleSetting";
+import { USE_TITLE } from "../schedule-view";
 import { UpdateWaitChoice, UpdateWaitList } from "../UpdateWaitList";
 import type { UpdateWaits } from "@kesher/shared";
 // The phone app's own updates are in PhoneUpdates.tsx: import them from there (never from this lazy page).
@@ -19,6 +21,10 @@ export function UpdatesPage() {
     <div className="page">
       <h1>{t("updatesNav")}</h1>
       <Updates />
+      <section className="card stack">
+        <h2>{USE_TITLE.updates[getLocale() === "he" ? 0 : 1]}</h2>
+        <ScheduleSetting use="updates" />
+      </section>
       <PartsUpdateBox />
       <Components />
       <WhatsNew />
@@ -163,7 +169,9 @@ function Updates() {
             {!!ready.engineBusy && <span className="busy">{he ? "עורך מנוע מקמפל" : "An engine editor is compiling"}</span>}
           </div>
           {!!ready.waits?.items.length && <UpdateWaitList waits={ready.waits} onStarted={loadReady} />}
-          {ready.wait?.gaveUpUntil && ready.wait.lastError ? (
+          {ready.wait?.outsideHours ? (
+            <p className="small" role="status" dir="auto" style={{ overflowWrap: "anywhere" }}>🕘 {he ? "מחוץ לשעות העדכון: העדכון לא יותקן לבד עכשיו. \"עדכן עכשיו\" מתקין מיד." : "Outside the update hours: nothing installs by itself now. \"Update now\" installs at once."}</p>
+          ) : ready.wait?.gaveUpUntil && ready.wait.lastError ? (
             <p className="small" style={{ color: "var(--warn)", overflowWrap: "anywhere" }} role="status" dir="auto">
               {he ? `ההתקנה האוטומטית נכשלה, ניסיון נוסף ב-${clock(ready.wait.gaveUpUntil)}. הסיבה: ` : `The automatic install failed; it tries again at ${clock(ready.wait.gaveUpUntil)}. The reason: `}
               <bdi>{ready.wait.lastError}</bdi>
@@ -298,7 +306,7 @@ interface ReadyState {
   agentTask?: string;
   engineBusy?: number;
   whenFree: boolean;
-  wait?: { waitingSince?: number; gaveUpUntil?: number; blockedBy: string[]; lastError?: string };
+  wait?: { waitingSince?: number; gaveUpUntil?: number; blockedBy: string[]; lastError?: string; outsideHours?: boolean };
   /** What the update waits for, by name and why (core update-waits.ts). */
   waits?: UpdateWaits;
   guard?: { bad: string[]; lastRollback?: { from: string; to: string; at: number; reason: string; reinstalled: boolean }; lastNotInstalled?: { from: string; to: string; startedAt: number; at: number }; checking: "idle" | "running" | "passed" | "failed" } | null;

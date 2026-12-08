@@ -780,6 +780,8 @@ export interface InboxSettings {
    * `normalizeSchedule` / `isInSchedule`.
    */
   autonomousHours?: import("./autonomous-hours.js").AutonomousHours;
+  /** When a waiting update may install by itself (the weekly schedule; absent = always). */
+  updateHours?: import("./autonomous-hours.js").AutonomousHours;
   /** Off: no fetching, no runs (the kill switch). */
   enabled: boolean;
   paused: boolean;
