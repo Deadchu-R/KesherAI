@@ -219,3 +219,7 @@ body.guest #matBtn, body.guest .phonebar [data-do="graph"], body.guest .matdock 
 .keystrip button { padding: 0 8px; min-height: 32px; }
 .keystrip button.on, #animBtn.on { outline: 2px solid var(--accent, #4a9eff); }
 body.guest .animdock, body.guest #animBtn { display: none !important; }
+
+/* The Parent menu: the label stays, the menu takes the rest and clips a long name instead of widening the panel. */
+.parent { flex: 1; min-width: 0; }
+.parent select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }

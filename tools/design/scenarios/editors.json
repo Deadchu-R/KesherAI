@@ -935,6 +935,34 @@
     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #animDock:visible"
    }
   ]
+ },
+ {
+  "id": "ModelRigParent",
+  "title": "עורך התלת ממד: שורת \"הורה\" לחלק – הילדים עוקבים אחרי ההורה והמפתחות נעים בהיררכיה; סיבוב חלק (סלרפ); עצירה מחזירה למנוחה",
+  "titleEn": "3D editor: a Parent row per part – children follow the parent, keys move through the hierarchy; smooth (slerp) rotation; stop returns parts to rest",
+  "route": "#/p/model-editor/editor",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"inspector\"]",
+    "optional": true
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #partParent"
+   }
+  ]
  }
 ]
 }

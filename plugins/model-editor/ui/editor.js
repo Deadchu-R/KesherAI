@@ -18,6 +18,7 @@ import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.j
 import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
+import { canParent, depthOf, parentOptions } from "./rig.js";
 import { advance, animationChatMessages, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
 
@@ -46,7 +47,7 @@ const HE = {
   pickFaces: "🎯 בחירה בלחיצה", angle: "זווית", separate: "הפרד", pickHint: "לחץ על המודל: הבחירה מתפשטת עד פינה חדה. Shift מוסיף.", picked: (n) => `נבחרו ${n} משולשים`, separated: "הבחירה הפכה לחלק משלה",
   texPromptPh: "✨ טקסטורה ממילים: עץ אלון ישן, קטיפה אדומה…", texAi: "✨", texMaking: "מודל התמונות מצייר טקסטורה… (במחשב)", texDone: "הטקסטורה החדשה על החלק", needWords: "כתוב איזו טקסטורה",
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
-  animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
+  parentL: "הורה", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו עכשיו ביחס להורה החדש.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
   modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", lockedBy: "נעול על ידי {name}: אי אפשר לבחור אותו.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
@@ -549,6 +550,7 @@ function godotChanges() {
   return out;
 }
 $("toGodot").onclick = async () => {
+  restoreRest();
   const changes = godotChanges();
   if (!changes.length) return msg(T("noMoves", "Nothing moved yet"));
   busy(T("savingScene", "Saving into the scene…"));
@@ -988,6 +990,7 @@ function loadUnrealStandIn(u) {
   msg(u.cached ? T("standInUnrealKept", "The level as last read (Unreal is closed): move things, then \"Save to the level\"") : T("standInUnreal", "A stand-in of the Unreal level: move things, then \"Save to the level\""));
 }
 async function saveUnreal() {
+  restoreRest();
   const moves = [];
   model?.traverse((o) => {
     const u = o.userData.unreal;
@@ -1005,6 +1008,7 @@ async function saveUnreal() {
   } catch (e) { msg(e.message, true); } finally { busy(""); }
 }
 async function saveUnity() {
+  restoreRest();
   const moves = [];
   model?.traverse((o) => {
     const u = o.userData.unity;
@@ -1129,7 +1133,7 @@ function choose(obj) {
   gizmo.detach();
   renderParts();
   $("partName").textContent = chosen ? label(chosen) : T("noPart", "Choose a part");
-  if (!chosen) { document.querySelectorAll("[data-ch]").forEach((inp) => (inp.value = "")); $("size").textContent = ""; renderMods(); showTime(); if (matGraph.isOpen()) matGraph.setTarget(null); return; }
+  if (!chosen) { document.querySelectorAll("[data-ch]").forEach((inp) => (inp.value = "")); $("size").textContent = ""; renderMods(); showTime(); showParent(); if (matGraph.isOpen()) matGraph.setTarget(null); return; }
   // The chosen object is outlined by a box (Blender's orange outline, simply) and gets the gizmo.
   glow = new THREE.BoxHelper(chosen, 0xffa040);
   scene.add(glow);
@@ -1144,6 +1148,7 @@ function choose(obj) {
   renderMods();
   showTexture();
   showTime();
+  showParent();
   if (matGraph.isOpen()) matGraph.setTarget(mesh);
   $("hidePart").textContent = chosen.visible ? T("hide", "Hide") : T("show", "Show");
 }
@@ -1166,6 +1171,7 @@ document.querySelectorAll("[data-ch]").forEach((inp) => {
     const v = Number(inp.value);
     if (!Number.isFinite(v)) return showChannels();
     remember();
+    adoptPose(chosen);
     const [k, a] = inp.dataset.ch.split(".");
     chosen[k][a] = k === "rotation" ? THREE.MathUtils.degToRad(v) : v;
     showChannels();
@@ -1175,7 +1181,7 @@ document.querySelectorAll("[data-ch]").forEach((inp) => {
 // ---------- the gizmo: move / rotate / scale, with axis lock and snapping ----------
 const gizmo = new TransformControls(camera, renderer.domElement);
 scene.add(gizmo.getHelper());
-gizmo.addEventListener("dragging-changed", (e) => { controls.enabled = !e.value; if (e.value) remember(); else showChannels(); });
+gizmo.addEventListener("dragging-changed", (e) => { controls.enabled = !e.value; if (e.value) { remember(); if (chosen) adoptPose(chosen); } else showChannels(); });
 gizmo.addEventListener("objectChange", () => showChannels());
 function setMode(mode) {
   gizmo.setMode(mode);
@@ -1376,16 +1382,29 @@ const keysOf = (o) => restoreKeys(o?.userData.anim);
 const duration = () => clipDuration(Number($("animDur").value), animated().map(keysOf));
 /** A part's own transform as a pose (rotation in degrees). */
 const poseOf = (o) => ({ p: o.position.toArray(), r: [o.rotation.x, o.rotation.y, o.rotation.z].map((v) => v * 180 / Math.PI), s: o.scale.toArray() });
-/** Put every animated part where its keys say at time `t` (no undo step: scrubbing only shows the clip). */
+/** Where each part stood before the clip posed it (object -> { p, q, s }): the rest pose. Scrubbing and playing only preview. */
+const rest = new Map();
+/** Put every animated part where its keys say at time `t` (a preview: the rest pose is kept and comes back, no undo step). */
 function poseAt(t) {
   for (const o of animated()) {
     const k = sampleKeys(keysOf(o), t);
     if (!k) continue;
-    o.position.fromArray(k.p); o.rotation.set(...k.r.map((v) => v * Math.PI / 180)); o.scale.fromArray(k.s);
+    if (!rest.has(o)) rest.set(o, { p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() });
+    o.position.fromArray(k.p); o.quaternion.fromArray(k.q); o.scale.fromArray(k.s);
   }
   if (glow) glow.update();
   showChannels();
 }
+/** Bring every posed part back to its rest pose, so a preview never counts as a change (called when play stops, the scrub ends, the dock closes, and before anything saves or exports). */
+function restoreRest() {
+  if (!rest.size) return;
+  for (const [o, r] of rest) { o.position.copy(r.p); o.quaternion.copy(r.q); o.scale.copy(r.s); }
+  rest.clear();
+  if (glow) glow.update();
+  showChannels();
+}
+/** The part's own pose on purpose (a drag or a typed number): what it shows now becomes its rest pose. */
+const adoptPose = (o) => rest.delete(o);
 /** Redraw the timeline: the playhead, the chosen part's keys (tap one to go there) and which buttons work. */
 function showTime() {
   const keys = keysOf(chosen), d = duration();
@@ -1410,8 +1429,9 @@ function showTime() {
 function seek(t) { playT = Math.min(duration(), Math.max(0, t)); poseAt(playT); showTime(); }
 /** Change the chosen part's keys with one undo step. */
 function setKeys(next) { remember(); chosen.userData.anim = next; showTime(); renderParts(); }
-$("animBtn").onclick = () => { const d = $("animDock"); d.hidden = !d.hidden; $("animBtn").classList.toggle("on", !d.hidden); if (!d.hidden) showTime(); };
+$("animBtn").onclick = () => { const d = $("animDock"); d.hidden = !d.hidden; if (d.hidden) { playing = false; restoreRest(); showTime(); } $("animBtn").classList.toggle("on", !d.hidden); if (!d.hidden) showTime(); };
 $("animT").oninput = () => { playing = false; seek(Number($("animT").value)); };
+$("animT").onchange = () => { restoreRest(); showTime(); }; // letting go of the slider ends the preview
 $("animDur").onchange = () => { $("animDur").value = String(duration()); showTime(); };
 $("animKey").onclick = () => { if (chosen) setKeys(setKey(keysOf(chosen), playT, poseOf(chosen))); };
 $("animDel").onclick = () => { if (chosen) setKeys(removeKey(keysOf(chosen), playT)); };
@@ -1421,6 +1441,7 @@ $("animNext").onclick = () => seek(neighbourKey(animated().map(keysOf), playT, 1
 $("animPlay").onclick = () => {
   playing = !playing;
   if (playing && playT >= duration()) playT = 0;
+  if (!playing) restoreRest();
   showTime();
   if (!playing) return;
   let last = performance.now();
@@ -1428,7 +1449,7 @@ $("animPlay").onclick = () => {
     if (!playing) return;
     const r = advance(playT, (now - last) / 1000, duration(), $("animLoop").checked);
     last = now; playT = r.t; poseAt(playT);
-    if (r.done) playing = false;
+    if (r.done) { playing = false; restoreRest(); }
     showTime();
     if (playing) requestAnimationFrame(tick);
   };
@@ -1455,11 +1476,11 @@ function bakeClip() {
   const times = Array.from({ length: n }, (_, i) => Math.min(d, i / fps));
   const tracks = [];
   for (const o of parts) {
-    const keys = keysOf(o), pos = [], rot = [], scl = [], e = new THREE.Euler(), q = new THREE.Quaternion();
+    const keys = keysOf(o), pos = [], rot = [], scl = [];
     for (const t of times) {
       const k = sampleKeys(keys, t);
       pos.push(...k.p); scl.push(...k.s);
-      q.setFromEuler(e.set(...k.r.map((v) => v * Math.PI / 180))); rot.push(q.x, q.y, q.z, q.w);
+      rot.push(...k.q); // the slerped rotation itself, so the file turns exactly as the editor shows
     }
     tracks.push(new THREE.VectorKeyframeTrack(`${o.uuid}.position`, times, pos), new THREE.QuaternionKeyframeTrack(`${o.uuid}.quaternion`, times, rot), new THREE.VectorKeyframeTrack(`${o.uuid}.scale`, times, scl));
   }
@@ -2060,6 +2081,38 @@ function remove() {
   rebuild();
   stats();
 }
+// ---------- rig: a part's parent (children follow the parent's move, turn and scale; keys are in the parent's space) ----------
+/** The scene's parent links as rig.js wants them: part id -> parent id (top-level parts have none). */
+function rigLinks() {
+  const links = new Map();
+  model?.traverse((o) => { if (o !== model && !o.userData.generated && o.parent && o.parent !== model && !o.parent.userData.generated) links.set(o.uuid, o.parent.uuid); });
+  return links;
+}
+/** The "Parent" menu: top level, or any part the chosen one may go under (not itself, not what hangs below it). */
+function showParent() {
+  const sel = $("partParent");
+  const opt = (text, value) => Object.assign(document.createElement("option"), { textContent: text, value });
+  sel.replaceChildren(opt(T("parentNone", "— none (top level) —"), ""));
+  sel.disabled = !chosen || chosen === model || !!chosen.userData.locked || !!chosen.userData.readOnly || guestRole;
+  if (sel.disabled) return;
+  const links = rigLinks(), all = [];
+  model.traverse((o) => { if (o !== model && !o.userData.generated) all.push(o); });
+  const ok = new Set(parentOptions(links, all.map((o) => o.uuid), chosen.uuid));
+  for (const o of all) if (ok.has(o.uuid)) sel.add(opt(`${"· ".repeat(depthOf(links, o.uuid))}${label(o)}`, o.uuid));
+  sel.value = chosen.parent && chosen.parent !== model ? chosen.parent.uuid : "";
+}
+/** Put `o` under `to` (null = top level) keeping where it stands in the world; one undo step. Its keys stay as numbers in the new parent's space. */
+function setPartParent(o, to) {
+  if (!o || o === model || !canParent(rigLinks(), o.uuid, to?.uuid ?? null)) return showParent();
+  restoreRest(); // a preview pose must not be frozen into the new place
+  remember();
+  (to ?? model).attach(o);
+  if (to) folded.delete(to.uuid);
+  rebuild();
+  choose(o);
+  if (o.userData.anim?.length) msg(T("parentKeys", "Its keys are now relative to the new parent."));
+}
+$("partParent").onchange = () => { const id = $("partParent").value; let to = null; if (id) model.traverse((o) => { if (o.uuid === id) to = o; }); setPartParent(chosen, to); };
 $("dup").onclick = duplicate;
 $("del").onclick = remove;
 
@@ -2070,11 +2123,13 @@ function snap() {
   model?.traverse((o) => {
     if (o === model || o.userData.generated) return;
     const m = o.isMesh ? matOf(o) : null;
-    out.push({ o, parent: o.parent, i: o.parent.children.indexOf(o), p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), v: o.visible, c: m?.color?.getHex(), r: m?.roughness, mt: m?.metalness, maps: m ? [m.map, m.roughnessMap, m.normalMap] : undefined, mods: o.userData.mods ? JSON.parse(JSON.stringify(o.userData.mods)) : undefined, anim: o.userData.anim ? JSON.parse(JSON.stringify(o.userData.anim)) : undefined });
+    const at = rest.get(o); // a part being previewed by the clip is saved as it stands at rest
+    out.push({ o, parent: o.parent, i: o.parent.children.indexOf(o), p: (at?.p ?? o.position).clone(), q: (at?.q ?? o.quaternion).clone(), s: (at?.s ?? o.scale).clone(), v: o.visible, c: m?.color?.getHex(), r: m?.roughness, mt: m?.metalness, maps: m ? [m.map, m.roughnessMap, m.normalMap] : undefined, mods: o.userData.mods ? JSON.parse(JSON.stringify(o.userData.mods)) : undefined, anim: o.userData.anim ? JSON.parse(JSON.stringify(o.userData.anim)) : undefined });
   });
   return out;
 }
 function apply(state) {
+  rest.clear(); // the state's transforms are the rest poses
   const keep = new Set(state.map((x) => x.o));
   // What is not in the state (a duplicate made after it) goes; what was deleted comes back to its place.
   const extra = [];
@@ -2330,6 +2385,7 @@ $("fromBlender").onclick = async () => {
 };
 
 async function glb() {
+  restoreRest(); // the file holds the rest pose and the clip, never a frame of it
   glow?.removeFromParent();
   scene.overrideMaterial = null;
   try {
