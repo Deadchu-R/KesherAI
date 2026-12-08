@@ -1,0 +1,27 @@
+{
+ "group": "עורכים · Editors",
+ "now": "2026-12-08T20:00:00Z",
+ "boards": [
+  {
+   "id": "SoundPianoRoll",
+   "title": "עורך הסאונד: \"🎹 פסנתר\" – רשת של פעימות ומקשים, הקשה מוסיפה או מסירה תו, נגינה, יישור והוספה כרצועת סינת׳; גם לעריכת תווי הזמזום (✎ עריכה)",
+   "titleEn": "Sound editor: \"🎹 Piano roll\": tap the beat and pitch grid to add or remove a note, play, align, add as a synth track; also edits the hum result (✎ Edit)",
+   "route": "#/p/sound-editor/editor?c=c1",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #rollBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #rollBtn"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #prCanvas"
+    }
+   ]
+  }
+ ]
+}

@@ -24,7 +24,7 @@
     instMix: "ערבב מעל הסאונד", withChords: "אקורדים מתחת", cPiano: "פסנתר", cGuitar: "גיטרה", cStrings: "כלי קשת", cChoir: "מקהלה", instReplace: "החלף בכלי", instS: "כלי", instHint: "זמזם או שרוק צלילים נפרדים (\"טה טה\" עוזר); ביטבוקס הופך לתופים. הכלים: FluidR3 (CC BY 3.0, Frank Wen).",
     found: (n) => `נמצאו ${n} תווים`, hitsFound: (n) => `נמצאו ${n} מכות`, none: "לא נמצאו תווים ברורים. נסה לזמזם חזק וברור יותר.", rendering: "מנגן את הכלי…", countIn: "ספירה…", recording: "מקליט… (R או עצור)", micNo: "אין גישה למיקרופון",
     keyName: (k) => `לסולם: ${k}`,
-    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳",
+    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת כדי להוסיף תו, הקש על תו כדי להסיר אותו",
     humLoading: "מוצא תווים… (בפעם הראשונה נטען המודל)", humPct: (p) => `מוצא תווים… ${p}%`, humTooLong: "הקטע ארוך מדקה. בחר קטע קצר יותר.", humSilent: "אין צליל בקטע הזה.",
     humBlocked: "משחק רץ עכשיו, אז המודל לא נטען. נסה שוב אחרי המשחק.", humLoad: "לא הצלחנו לטעון את מודל התווים. טען את העמוד מחדש ונסה שוב.", humOutput: "מודל התווים החזיר תשובה לא תקינה.", humCheck: "לא ניתן לבדוק אם משחק רץ, אז המודל לא נטען.",
     toVoice: "🗣 בקול אחר…", voiceH: "בקול אחר", voiceText: "מה להגיד (מהשורה שנבחרה, או לכתוב)", voicePick: "הקול", voiceNone: "אין עדיין קולות: צור קול משלך בקול ← \"קול משלך\", או הפעל את הקול הטבעי בהגדרות ← דיבור.",
@@ -711,6 +711,67 @@
     } finally { humBusy = false; busy(""); }
   };
   $("notesDrop").onclick = () => { humFound = null; $("notesRow").hidden = true; };
+  // ---------- piano roll: tap a grid to write notes, the built-in synth plays them (design SoundPianoRoll) ----------
+  let roll = null; // { notes, mod } while the panel is open; mod is pianoroll.js, synth.js is `syn`
+  let rollSrc = null; // the preview that is playing
+  const rollBeatsNow = () => roll.mod.rollBeats(roll.syn.lengthBeats(roll.notes));
+  /** Redraws the grid (sharp on a phone's dense screen) and the note count. */
+  function rollDraw() {
+    const { mod } = roll, beats = rollBeatsNow(), { w, h } = mod.rollSize(beats), dpr = window.devicePixelRatio || 1, cv = $("prCanvas");
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = `${w}px`; cv.style.height = `${h}px`;
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const css = window.getComputedStyle(document.documentElement), v = (n, d) => css.getPropertyValue(n).trim() || d;
+    mod.drawRoll(g, beats, roll.notes, { ink: v("--muted", "#9b9fa8"), accent: v("--accent", "#8fa2ff"), line: v("--line", "#3a3c42"), dark: "rgba(0,0,0,0.28)" });
+    $("prInfo").textContent = roll.notes.length ? (he ? HE.prCount(roll.notes.length) : `${roll.notes.length} notes`) : T("prEmpty", "Tap the grid to add a note, tap a note to remove it");
+  }
+  function rollStop() { try { rollSrc?.stop(); } catch { /* already stopped */ } rollSrc = null; $("prPlay").textContent = T("prPlay", "▶ Play"); }
+  /** Opens the panel, with these notes (a hum result being edited) or an empty grid. */
+  async function rollOpen(notes = [], bpm) {
+    const [mod, syn] = await Promise.all([import("./pianoroll.js"), import("./synth.js")]);
+    roll = { notes: syn.cleanNotes(notes), mod, syn };
+    if (bpm) $("prBpm").value = String(Math.round(bpm));
+    $("rollBox").hidden = false;
+    rollDraw();
+    $("rollBox").scrollIntoView({ block: "nearest" });
+  }
+  const rollOptions = () => ({ bpm: +$("prBpm").value || 100, rate, wave: $("prWave").value });
+  $("rollBtn").onclick = () => { if ($("rollBox").hidden) void rollOpen(); else $("prClose").click(); };
+  $("prClose").onclick = () => { rollStop(); $("rollBox").hidden = true; roll = null; };
+  $("notesEdit").onclick = () => { if (!humFound) return; const { grid, bpm } = humFound; humFound = null; $("notesRow").hidden = true; void rollOpen(grid, bpm); };
+  $("prCanvas").addEventListener("pointerdown", (e) => {
+    if (!roll) return;
+    const r = $("prCanvas").getBoundingClientRect(), len = +$("prLen").value || 0.5;
+    const c = roll.mod.cellAt(e.clientX - r.left, e.clientY - r.top, rollBeatsNow(), Math.min(len, 1));
+    if (!c) return;
+    roll.notes = roll.syn.toggleNote(roll.notes, c.beat, c.note, len);
+    rollDraw();
+  });
+  $("prQuant").onclick = () => { if (roll) { roll.notes = roll.syn.quantize(roll.notes, Math.min(+$("prLen").value || 0.5, 1)); rollDraw(); } };
+  $("prClear").onclick = () => { if (roll) { rollStop(); roll.notes = []; rollDraw(); } };
+  $("prPlay").onclick = async () => {
+    if (rollSrc) return rollStop();
+    if (!roll?.notes.length) return msg(T("prEmpty", "Tap the grid to add a note, tap a note to remove it"), true);
+    ctx ??= new AudioContext();
+    const out = roll.syn.renderSynth(roll.notes, { ...rollOptions(), rate: ctx.sampleRate });
+    const buf = ctx.createBuffer(1, out.samples[0].length, ctx.sampleRate);
+    buf.copyToChannel(out.samples[0], 0);
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.connect(ctx.destination);
+    src.onended = () => { if (rollSrc === src) rollStop(); };
+    rollSrc = src;
+    $("prPlay").textContent = T("prStop", "■ Stop");
+    await ctx.resume();
+    src.start();
+  };
+  /** Puts the roll's notes on a synth track at the start of the selection (or the start), like the hum result. */
+  $("prAdd").onclick = () => {
+    if (!roll?.notes.length) return msg(T("prEmpty", "Tap the grid to add a note, tap a note to remove it"), true);
+    const out = roll.syn.renderSynth(roll.notes, rollOptions());
+    layers.push({ id: nextLayer++, name: T("synthName", "Synth"), samples: out.samples, src: out.samples, fx: [], at: sel?.[0] ?? 0, muted: false });
+    after();
+    msg(he ? HE.addedSound(T("synthName", "Synth")) : "Added: Synth");
+  };
   /** Puts the found notes on a track of their own (the built-in synth, synth.js) where the stretch starts; it can be moved, muted and given effects like any track. */
   $("notesAdd").onclick = async () => {
     if (!humFound) return;
