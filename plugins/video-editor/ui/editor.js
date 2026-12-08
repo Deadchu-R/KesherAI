@@ -2,7 +2,7 @@
 // stretches of one source video, split / trim / delete / move with the keys editors know, played back as the edit,
 // and exported by FFmpeg on the computer (video.cut). A plugin page with no build step: it talks to KesherAI only
 // through window.kesher (kesher.js).
-/* global fetch, File, window, performance, document, kesher, Blob, URL, requestAnimationFrame, addEventListener, setTimeout, clearTimeout, ResizeObserver, FileReader, setInterval, clearInterval, removeEventListener */
+/* global fetch, File, window, performance, document, kesher, Blob, URL, requestAnimationFrame, addEventListener, setTimeout, clearTimeout, ResizeObserver, CanvasRenderingContext2D, FileReader, setInterval, clearInterval, removeEventListener */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -18,9 +18,9 @@
     splitS: "פיצול", trimS: "התחלה", trimE: "סוף", deleteS: "מחיקה", playS: "נגן",
     toChatH: "שליחה לצ'אט", toChatMsg: "הודעה איתו (לא חובה)", cancel: "ביטול", send: "שלח", keysH: "קיצורים (כמו ב-Premiere וב-CapCut)", close: "סגור",
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
-    transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `הסר ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
+    transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `סמן ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
-    opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
+    opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
     nothing: "אין קליפ מתחת לראש הניגון", summary: (n, len) => `${n} קליפים · ${len}`, loading: "טוען את הווידאו…",
     cutLine: "לחתוך את זה מהווידאו", kPlay: "נגן / עצור", kJkl: "אחורה 5 שנ׳ / עצור / קדימה (פעמיים = מהר)", kFrame: "פריים", kSec: "שנייה", kSplit: "פיצול בראש הניגון", kTrim: "קיצוץ ההתחלה / הסוף עד ראש הניגון", kDel: "מחיקת הקליפ (הרווח נסגר)", kUndo: "ביטול / ביצוע שוב", kZoom: "זום בציר הזמן", kMove: "הזזת הקליפ שמאלה / ימינה",
@@ -515,15 +515,18 @@
     const b = $("silences");
     b.hidden = !parts.length;
     b.disabled = !quiet.length;
-    b.textContent = quiet.length ? (he ? HE.silences(quiet.length) : `Remove ${quiet.length} long silences`) : T("noSilences", "No long silences");
+    b.textContent = quiet.length ? (he ? HE.silences(quiet.length) : `Mark ${quiet.length} long silences`) : T("noSilences", "No long silences");
   }
+  // The transcript's pauses are MARKED like the sound-level ones (quiet.js); the user deletes them from the list or the timeline.
   $("silences").onclick = () => {
     const quiet = silences();
     if (!quiet.length) return;
-    remember();
-    // From the end, so the earlier stretches keep their places.
-    for (const [a, b] of quiet.reverse()) cutSource(a, b);
-    after();
+    const before = quietMarks.length;
+    quietMarks = Q.merge(quietMarks, quiet, nextMark);
+    const added = quietMarks.length - before;
+    nextMark += quiet.length;
+    render();
+    msg(he ? HE.quietMarked(added) : `Marked ${added} quiet stretches`);
   };
   // ---------- the quiet parts: marked first, deleted by the user (select / deselect each, delete one or the selected) ----------
   const Q = window.KQuiet;
@@ -1073,18 +1076,64 @@
     // The player shows the colour of the clip under the playhead.
     syncGrade(c);
   }
-  /** The player's colour filter for the clip under the playhead, by its fixed colour and colour curves (colour.js `at`). */
+  // ---------- the wheels and the LUT in the player (glgrade.js): a WebGL shader over the video; the SVG filter is the fallback ----------
+  const glCanvas = $("glgrade");
+  let glr; // undefined: not tried yet, null: no WebGL on this device, else the shader
+  const lutParsed = new Map(); // a LUT's .cube text -> its packed strip (parsed once)
+  let preCanvas = null; // for the colour sliders, applied before the wheels like the export does
+  /** The parsed strip of the LUT a clip uses, or `null` (none chosen, or a file the shader cannot read). */
+  function lutOf(c) {
+    const cube = c?.lut !== undefined ? luts[c.lut]?.cube : undefined;
+    if (!cube) return null;
+    if (!lutParsed.has(cube)) { try { lutParsed.set(cube, window.KGL.parseCube(cube)); } catch { lutParsed.set(cube, null); } }
+    return lutParsed.get(cube);
+  }
+  /**
+   * Draws the picture through the wheels and the LUT on the shader's canvas. Returns false when it cannot (no WebGL, the
+   * browser refuses the frame): the caller then uses the SVG filter.
+   */
+  function drawGl(c, grade, lut, colorCss) {
+    if (glr === undefined) { try { glr = window.KGL.create(glCanvas); } catch { glr = null; } }
+    if (!glr || !glr.setLut(lut)) return false;
+    let src = !exact.hidden ? exact : video;
+    glCanvas.style.filter = "";
+    if (colorCss) {
+      // The slider colour first, then the wheels, as the export orders them. Where a canvas cannot filter, it goes on after.
+      if ("filter" in CanvasRenderingContext2D.prototype && src.videoWidth !== 0) {
+        preCanvas ??= document.createElement("canvas");
+        const w = src.videoWidth || src.width, h = src.videoHeight || src.height;
+        if (preCanvas.width !== w || preCanvas.height !== h) { preCanvas.width = w; preCanvas.height = h; }
+        const g = preCanvas.getContext("2d");
+        g.filter = colorCss;
+        g.drawImage(src, 0, 0, w, h);
+        src = preCanvas;
+      } else glCanvas.style.filter = colorCss;
+    }
+    if (!glr.draw(src, window.KGL.params(grade))) return false;
+    return true;
+  }
+  /** The player's colour for the clip under the playhead: the sliders (colour.js `at`), the wheels and the LUT (shader, else the SVG filter). */
   function drawColor() {
     const { i, start } = locate(now);
     const c = clips[i] ?? {};
     const grade = window.KGrade.clean(c.grade);
+    const colorCss = window.KColor.css(window.KColor.at(c, now - start)).trim();
+    const lut = lutOf(c);
+    if ((grade || lut) && drawGl(c, grade, lut, colorCss)) {
+      glCanvas.hidden = false;
+      video.style.visibility = exact.style.visibility = "hidden";
+      if (video.style.filter) video.style.filter = "";
+      return;
+    }
+    glCanvas.hidden = true;
+    video.style.visibility = exact.style.visibility = "";
     // The wheels ride on an SVG filter (grade.js `table`): its three curves are only rewritten when the wheels change.
     const key = JSON.stringify(grade ?? null);
     if (key !== gradeKey) {
       gradeKey = key;
       for (const [id, ch] of [["kgR", 0], ["kgG", 1], ["kgB", 2]]) $(id).setAttribute("tableValues", window.KGrade.table(grade ?? {}, ch));
     }
-    const look = `${window.KColor.css(window.KColor.at(c, now - start))}${grade ? " url(#kgrade)" : ""}`.trim();
+    const look = `${colorCss}${grade ? " url(#kgrade)" : ""}`.trim();
     if (video.style.filter !== look) video.style.filter = look;
   }
   let gradeKey = "null";
@@ -1271,10 +1320,10 @@
   function drawOpacity() {
     const { i, start } = locate(now);
     const o = KF.valueAt(clips[i]?.opacity, now - start, 1);
-    video.style.opacity = exact.style.opacity = still.style.opacity = o >= 1 ? "" : String(o);
+    video.style.opacity = exact.style.opacity = glCanvas.style.opacity = still.style.opacity = o >= 1 ? "" : String(o);
     // Size and place: the picture moves inside the player (a fraction of its own size, as the export moves it by the frame's).
     const sc = KF.valueAt(clips[i]?.scale, now - start, 1), px = KF.valueAt(clips[i]?.x, now - start, 0), py = KF.valueAt(clips[i]?.y, now - start, 0);
-    video.style.transform = exact.style.transform = still.style.transform = sc === 1 && !px && !py ? "" : `translate(${(px * 100).toFixed(2)}%, ${(py * 100).toFixed(2)}%) scale(${sc})`;
+    video.style.transform = exact.style.transform = glCanvas.style.transform = still.style.transform = sc === 1 && !px && !py ? "" : `translate(${(px * 100).toFixed(2)}%, ${(py * 100).toFixed(2)}%) scale(${sc})`;
     drawColor();
     const { c, keys, at } = opacityNow();
     $("opacity").disabled = !c;

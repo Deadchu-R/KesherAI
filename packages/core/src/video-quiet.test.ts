@@ -8,6 +8,7 @@ type Clip = { id: number; from: number; to: number; speed?: number; m?: number }
 const Q = (globalThis as unknown as {
   KQuiet: {
     make(r: [number, number][], id: number): Mark[];
+    merge(m: Mark[], r: [number, number][], id: number): Mark[];
     visible(m: Mark[], kept: (a: number, b: number) => boolean): Mark[];
     toggle(m: Mark[], id: number): Mark[];
     setAll(m: Mark[], on: boolean): Mark[];
@@ -88,4 +89,12 @@ test("a mark across two clips is drawn in two pieces, and a faster clip draws sh
   const marks = Q.make([[3, 8]], 1);
   const p = Q.layout(marks, clips, added);
   assert.deepEqual(p.map((x) => [x.start, x.end]), [[3, 4], [4, 5]]);
+});
+
+test("merge adds new stretches, skips overlaps, keeps the user's ticks and sorts", () => {
+  const marks = Q.toggle(Q.make([[10, 12]], 1), 1); // the user unticked it
+  const out = Q.merge(marks, [[5, 7], [11, 13], [20, 22], [30, 30]], 5);
+  assert.deepEqual(out.map((m) => [m.id, m.a, m.b, m.on]), [[5, 5, 7, true], [1, 10, 12, false], [6, 20, 22, true]]);
+  assert.deepEqual(Q.merge(out, [[5, 7]], 9), out); // marking twice changes nothing
+  assert.equal(marks[0]!.on, false); // the old list is not changed
 });
