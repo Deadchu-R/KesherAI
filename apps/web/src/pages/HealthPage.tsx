@@ -19,6 +19,7 @@ import { DataDriveSection } from "../DataDriveSection";
 import { DiskManager } from "../DiskManager";
 import { EngineDiagnosticsCard } from "../EngineDiagnosticsCard";
 import type { HealthSnapshot } from "../health-glance";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PHONE_VERSION_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/android-version.json";
@@ -129,10 +130,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
       {reporting && <ReportDialog onClose={() => setReporting(false)} />}
       {fixing && <FixDialog onClose={() => setFixing(false)} onDone={() => load(true)} />}
       {phone && (
-        <div className="seg-pills" role="tablist" aria-label={L("איזה מכשיר", "Which device")}>
-          <button type="button" role="tab" aria-selected={device === "pc"} className={device === "pc" ? "on" : ""} onClick={() => setDevice("pc")}>{L("המחשב", "The computer")}</button>
-          <button type="button" role="tab" aria-selected={device === "phone"} className={device === "phone" ? "on" : ""} onClick={() => setDevice("phone")}>{L("הטלפון", "This phone")}</button>
-        </div>
+        <Segmented aria-label={L("איזה מכשיר", "Which device")} value={device} onChange={setDevice} options={[{ id: "pc", label: L("המחשב", "The computer") }, { id: "phone", label: L("הטלפון", "This phone") }]} />
       )}
       <div className="row">
         <h1 className="grow">{device === "phone" ? L("בריאות הטלפון", "Phone health") : L("בריאות המחשב", "PC Health")}</h1>

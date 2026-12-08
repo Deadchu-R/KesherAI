@@ -1,0 +1,16 @@
+{
+  "group": "בסיס משותף · Shared base",
+  "now": "2026-12-08T10:00:00Z",
+  "boards": [
+    {
+      "id": "SharedSegmentedHealth",
+      "title": "בסיס משותף: בורר אחד (Segmented) לכל האפליקציה, כאן במסך בריאות: המחשב או הטלפון, מקלדת וגלישה, בלי טקסט שבורח מהמסגרת",
+      "titleEn": "Shared base: one segmented control for the whole app, here on Health: the computer or the phone, keyboard and swipe, no text leaving its box",
+      "route": "#/health",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 520, "phone": 640 },
+      "locale": "he",
+      "steps": [{ "wait": ".seg-pills" }]
+    }
+  ]
+}
