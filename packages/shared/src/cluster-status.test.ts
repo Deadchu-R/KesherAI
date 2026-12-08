@@ -32,3 +32,14 @@ test("status: nothing online gives the reason and offline rows", () => {
   assert.deepEqual(s.placement, { kind: "none", why: "no-computer-online" });
   assert.equal(s.rows[0]!.state, "offline");
 });
+
+test("status: a game-busy computer is flagged and idle; a pin is applied and its refusal reported", () => {
+  const nodes = [node({ id: "pc", link: "self", freeVramGb: 24, busy: true }), node({ id: "abcdef1234", freeVramGb: 12, rttMs: 1 })];
+  const auto = clusterStatus(nodes, { modelGb: 8, heavy: true });
+  assert.deepEqual(auto.placement, { kind: "single", node: "abcdef1234", why: "only-fit" });
+  assert.equal(auto.rows.find((r) => r.id === "pc")!.busy, true);
+  assert.equal(auto.choice, "auto");
+  const pinned = clusterStatus(nodes, { modelGb: 8, heavy: true }, "here");
+  assert.equal(pinned.refused, "game-running");
+  assert.equal(pinned.choice, "here");
+});

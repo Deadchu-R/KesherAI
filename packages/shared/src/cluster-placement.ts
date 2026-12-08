@@ -2,8 +2,8 @@
  * Where one AI job runs when several of the user's computers are connected (WORK_LIST "Smart split of one task
  * across connected computers by hardware"; research gemini-2026-12-01 smart-split, plan step 3). Pure functions, so
  * the server, the phone and the tests agree. Whole-task routing comes first (no network cost); a model is split over
- * the network (llama.cpp RPC) only when it fits on no single computer AND the link is wired. A laptop never gets
- * heavy work. Nothing here talks to a computer: it only decides.
+ * the network (llama.cpp RPC) only when it fits on no single computer AND the link is wired. A laptop (or a
+ * computer running a game) never gets heavy work. Nothing here talks to a computer: it only decides.
  */
 
 /** What the planner knows about one computer. Memory is in GB. */
@@ -20,6 +20,8 @@ export interface ClusterNode {
   freeRamGb: number;
   /** A laptop or a phone-class machine: light work only. */
   light?: boolean;
+  /** A game is running on it now: it gets no heavy work (Roee, 7.12: a game must not drop frames). */
+  busy?: boolean;
   /** How the computer is linked to the one asking. `self` is the computer that asked. */
   link: "self" | "wired" | "wifi";
   /** Round-trip time to it in ms (unknown = not measured; treated as slow). */
@@ -38,19 +40,19 @@ export interface ClusterJob {
 export type Placement =
   | { kind: "single"; node: string; why: "fits" | "only-fit" }
   | { kind: "split"; nodes: string[]; why: "pooled-wired" }
-  | { kind: "none"; why: "no-computer-online" | "light-only" | "too-big" | "split-needs-wired-link" };
+  | { kind: "none"; why: "no-computer-online" | "light-only" | "game-running" | "too-big" | "split-needs-wired-link" };
 
 /** A wired link must be at least this fast to carry a layer split (the research's "<= 5 ms on a cable"). */
 export const SPLIT_MAX_RTT_MS = 5;
 
 /** Memory a computer can offer a model: video memory when it has a GPU, else system memory. */
-function capacityGb(n: ClusterNode): number {
+export function capacityGb(n: ClusterNode): number {
   return Math.max(0, n.freeVramGb > 0 ? n.freeVramGb : n.freeRamGb);
 }
 
-/** True when the computer may take this job (online, and not a light computer for heavy work). */
-function eligible(n: ClusterNode, job: ClusterJob): boolean {
-  return n.online && !(job.heavy && n.light);
+/** True when the computer may take this job (online, and neither a light nor a game-busy computer for heavy work). */
+export function eligible(n: ClusterNode, job: ClusterJob): boolean {
+  return n.online && !(job.heavy && (n.light || n.busy));
 }
 
 /** True when the link can carry a layer split: the same computer, or a measured fast cable. */
@@ -71,7 +73,7 @@ export function planPlacement(nodes: ClusterNode[], job: ClusterJob): Placement 
   const online = nodes.filter((n) => n.online);
   if (!online.length) return { kind: "none", why: "no-computer-online" };
   const ok = online.filter((n) => eligible(n, job));
-  if (!ok.length) return { kind: "none", why: "light-only" };
+  if (!ok.length) return { kind: "none", why: online.some((n) => n.busy) ? "game-running" : "light-only" };
   const fits = ok.filter((n) => capacityGb(n) >= job.modelGb);
   const self = fits.find((n) => n.link === "self");
   if (self) return { kind: "single", node: self.id, why: "fits" };

@@ -620,7 +620,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         const { detectHardwareCached } = await import("@kesher/downloads");
         const hw = await detectHardwareCached();
         return Math.max(0, ...hw.gpus.map((g) => g.vramTotal / 1024 ** 2));
-      }),
+      }, undefined, () => services.gameSignal?.active() ?? false),
     version: async () => (await updater.version()).version,
     save: persist,
   });

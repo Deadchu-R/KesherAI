@@ -20,3 +20,26 @@ test("cluster routes: status lists this computer; the split helper refuses while
     await s.app.close();
   }
 });
+
+test("cluster routes: a chat's computer choice is saved, validated and used by the status card", async () => {
+  const s = await createKesherServer({ dataDir: await mkdtemp(join(tmpdir(), "kesher-clu-")), autodetect: false, pluginRoots: [] });
+  try {
+    await s.app.inject({ method: "PUT", url: "/api/settings", payload: { activeModels: { chat: "fake/m" } } });
+    const made = await s.app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "chat" } });
+    const id = made.json().id as string;
+    const bad = await s.app.inject({ method: "PATCH", url: `/api/conversations/${id}`, payload: { runOn: "auto" } });
+    assert.equal(bad.statusCode, 400);
+    const set = await s.app.inject({ method: "PATCH", url: `/api/conversations/${id}`, payload: { runOn: "device-abcdef12" } });
+    assert.equal(set.json().runOn, "device-abcdef12");
+    // The pinned computer is not among the known ones: the pin is refused with a reason, nothing runs.
+    const st = (await s.app.inject({ method: "GET", url: `/api/cluster/status?conversation=${id}&modelGb=2&heavy=1` })).json();
+    assert.equal(st.choice, "device-abcdef12");
+    assert.equal(st.refused, "unknown-computer");
+    const here = (await s.app.inject({ method: "GET", url: "/api/cluster/status?runOn=here&modelGb=0" })).json();
+    assert.equal(here.choice, "here");
+    const cleared = await s.app.inject({ method: "PATCH", url: `/api/conversations/${id}`, payload: { runOn: null } });
+    assert.equal(cleared.json().runOn, undefined);
+  } finally {
+    await s.app.close();
+  }
+});

@@ -110,6 +110,11 @@ export interface Conversation {
    * switch; unset follows the setting.
    */
   debate?: "on" | "off";
+  /**
+   * Which computer carries this chat's heavy work (cluster-choice.ts): unset = auto (the planner picks by hardware,
+   * never a laptop or a computer running a game), "here" = this computer, or a `device-…` provider id of one of My devices.
+   */
+  runOn?: string;
   /** How much a local reasoning model thinks before it answers (thinking.ts); unset: the model's own default. */
   thinking?: ThinkingLevel;
   /** Archived: out of the sidebar's lists and the palette, kept with everything in it (the Archived view restores it). */

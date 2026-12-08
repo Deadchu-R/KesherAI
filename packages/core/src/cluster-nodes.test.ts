@@ -44,3 +44,8 @@ test("a peer whose pings all fail is reported offline", async () => {
   const nodes = await buildClusterNodes(self, [view()], () => async () => Promise.reject(new Error("x")), new LinkProbes());
   assert.equal(nodes[1]!.online, false);
 });
+
+test("a computer running a game becomes a busy node (no heavy work)", () => {
+  assert.equal(nodeFromView(view({ profile: { ramMb: 16384, game: true } })).busy, true);
+  assert.equal(nodeFromView(view({ profile: { ramMb: 16384 } })).busy, undefined);
+});

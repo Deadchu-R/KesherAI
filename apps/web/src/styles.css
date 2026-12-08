@@ -5090,6 +5090,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .msg-versions .say-btn { min-width: 32px; min-height: 32px; }
 /* The model menu's thinking picker (thinking.ts): local reasoning models only; wraps on a 390 px phone. */
 .model-think { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 2px 4px; }
+.model-runon .model-where, .model-runon .model-where-note { flex: 1 1 100%; min-width: 0; margin: 0; }
+.model-runon .model-where button { overflow-wrap: anywhere; }
 .model-think .segmented button { padding: 4px 10px; font-size: 12.5px; min-height: 30px; }
 .model-chip-think { flex: none; color: var(--muted); font-size: 12px; }
 /* The composer's context ring (chat/ContextRing.tsx). */

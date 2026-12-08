@@ -26,6 +26,7 @@ function summary(s: ClusterStatus): string {
   if (p.kind === "split") return L("המודל מתפצל בין המחשבים בכבל מהיר.", "The model is split across the computers on a fast cable.");
   if (p.why === "split-needs-wired-link") return L("יש מקום בסך הכול, אבל פיצול דורש חיבור בכבל. ב-Wi-Fi זה איטי מדי.", "There is room in total, but a split needs a cable. Wi-Fi is too slow.");
   if (p.why === "too-big") return L("המודל גדול מדי לכל המחשבים יחד.", "The model is too big for all computers together.");
+  if (p.why === "game-running") return L("על מחשב רץ משחק, ולכן הוא לא מקבל עבודה כבדה.", "A game is running there, so it gets no heavy work.");
   if (p.why === "light-only") return L("יש רק מחשב קל, והוא לא מקבל עבודה כבדה.", "Only a light computer is online; it gets no heavy work.");
   return L("אין מחשב מחובר.", "No computer is online.");
 }
@@ -51,6 +52,7 @@ export function ClusterStatusCard() {
             <span className="pill small">{STATE[r.state]()}</span>
             <span className="small muted" dir="ltr">{`${r.capacityGb} GB${r.rttMs !== undefined ? ` · ${r.rttMs} ms` : ""}`}</span>
             {r.light && <span className="pill small">{L("קל", "Light")}</span>}
+            {r.busy && <span className="pill small">{L("משחק פעיל", "Game running")}</span>}
             {r.role === "part" && <span className="pill small">{L("חלק מהפיצול", "Part of the split")}</span>}
           </li>
         ))}

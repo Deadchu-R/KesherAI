@@ -60,3 +60,10 @@ test("this computer's profile joins memory, graphics memory and power", async ()
   assert.equal(q.vramMb, undefined);
   assert.equal(q.power, undefined);
 });
+
+test("the profile carries a running game, and only a true flag survives cleaning", async () => {
+  assert.equal((await localProfile(async () => 0, async () => undefined, () => true)).game, true);
+  assert.equal((await localProfile(async () => 0, async () => undefined)).game, undefined);
+  assert.equal(cleanProfile({ ramMb: 1024, game: true })?.game, true);
+  assert.equal(cleanProfile({ ramMb: 1024, game: "yes" })?.game, undefined);
+});

@@ -5789,3 +5789,6 @@ Node 22), not on the PC.
 
 ## 2026-12-08 study-g: rubric in the mock exam (build note, no new research)
 The mock exam's open part reused the shared rubric (study-grading.ts) on the computer review and the phone mock; no competitor research needed. Stopped at: no unticked buildable Study item left in WORK_LIST (only a real student's feedback and device checks remain).
+
+## 2026-12-08 mod-m: smart split, per-chat computer choice (build note, no new research)
+Built from gemini-2026-12-01 smart-split plan step 3 and the earlier planner: the planner now also reads "a game is running" (a computer running one gets no heavy work, like a laptop on battery), and a chat can be on auto, on this computer or pinned to one of My devices; a pin is refused with a reason instead of overriding the guard. Language and weight: pure TypeScript decisions (no extra cost); the profile flag rides on the existing once-a-minute profile, this computer uses the live game signal. Stopped at: the pick is stored and shown but the heavy runners still use `pickJobTarget`; wiring them to `runOn` is the next task.

@@ -5,7 +5,7 @@ import { advise, parseBench, type CalAdvice, type CalRow } from "../calibrate.js
 import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, PICK_TASKS, clusterStatus, mergePickModels, parseCuratedUpdate, planPick, rankForTask, recommendPerTask, type PickTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
+import { cleanRunChoice, RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, PICK_TASKS, clusterStatus, mergePickModels, parseCuratedUpdate, planPick, rankForTask, recommendPerTask, type PickTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
 import { budgetOf, detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
@@ -704,17 +704,22 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
    * that peer's token.
    */
   const linkProbes = new LinkProbes();
-  app.get<{ Querystring: { modelGb?: string; heavy?: string } }>("/api/cluster/status", async (req) => {
+  app.get<{ Querystring: { modelGb?: string; heavy?: string; conversation?: string; runOn?: string } }>("/api/cluster/status", async (req) => {
     const hw = await detectHardwareCached();
     const gb = Number(req.query.modelGb);
     const modelGb = Number.isFinite(gb) ? Math.min(2000, Math.max(0, gb)) : 0;
     const freeVramGb = Math.max(0, ...hw.gpus.map((g) => g.vramFree / 1024 ** 3));
-    const self = { id: "this", online: true, freeVramGb, freeRamGb: freemem() / 1024 ** 3, link: "self" as const };
-    const nodes = await buildClusterNodes(self, s.devices.status().devices, (id) => {
+    const views = s.devices.status().devices;
+    // This computer: a laptop (battery) is light, and a running game keeps heavy work away from it (the live signal).
+    const prof = views.find((v) => v.me)?.profile;
+    const self = { id: "this", online: true, freeVramGb, freeRamGb: freemem() / 1024 ** 3, link: "self" as const, ...(prof?.battery ? { light: true } : {}), ...(s.gameSignal?.active() ? { busy: true } : {}) };
+    const nodes = await buildClusterNodes(self, views, (id) => {
       const peer = s.devices.peer(id);
       return peer ? httpPing(peer.url, peer.token) : undefined;
     }, linkProbes);
-    return clusterStatus(nodes, { modelGb, heavy: req.query.heavy === "1" });
+    // The chat's own choice (`conversation`), or one to try without saving it (`runOn`); none = auto.
+    const saved = req.query.conversation ? s.library.summary(req.query.conversation)?.runOn : undefined;
+    return clusterStatus(nodes, { modelGb, heavy: req.query.heavy === "1" }, cleanRunChoice(req.query.runOn ?? saved));
   });
 
   // The helper side of a split model: llama.cpp's rpc-server on loopback behind an authenticated gate (cluster-rpc.ts).

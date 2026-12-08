@@ -27,6 +27,8 @@ export interface DeviceProfile {
   battery?: boolean;
   /** On the wall or on battery now; undefined when it could not be read. */
   power?: PowerSource;
+  /** A game is running on it (read when the profile is made, so up to a minute old for other computers). */
+  game?: boolean;
 }
 
 /** What a job needs, as the router sees it. */
@@ -134,6 +136,7 @@ export function cleanProfile(x: unknown): DeviceProfile | undefined {
     ...(vramMb !== undefined ? { vramMb } : {}),
     ...(typeof o.battery === "boolean" ? { battery: o.battery } : {}),
     ...(o.power === "ac" || o.power === "battery" ? { power: o.power } : {}),
+    ...(o.game === true ? { game: true } : {}),
   };
 }
 
@@ -222,12 +225,14 @@ export async function readPower(platform: NodeJS.Platform = process.platform, no
  *
  * @param vramMb - Reads the largest graphics card's memory in MB (undefined: none found).
  * @param power - Reads the power state (default {@link readPower}).
+ * @param game - Whether a game runs now (default: no).
  */
-export async function localProfile(vramMb: () => Promise<number | undefined>, power: () => Promise<PowerReading | undefined> = () => readPower()): Promise<DeviceProfile> {
+export async function localProfile(vramMb: () => Promise<number | undefined>, power: () => Promise<PowerReading | undefined> = () => readPower(), game: () => boolean = () => false): Promise<DeviceProfile> {
   const [v, p] = await Promise.all([vramMb().catch(() => undefined), power().catch(() => undefined)]);
   return {
     ramMb: Math.round(totalmem() / 1024 ** 2),
     ...(v && v > 0 ? { vramMb: Math.round(v) } : {}),
     ...(p ? { battery: p.battery, ...(p.power ? { power: p.power } : {}) } : {}),
+    ...(game() ? { game: true } : {}),
   };
 }

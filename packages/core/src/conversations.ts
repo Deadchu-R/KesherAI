@@ -19,7 +19,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { AgentSession, CODE_TOOLS, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
-import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark } from "@kesher/shared";
+import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
 import { UNREAL_TOOL_NAMES } from "./unreal-tools.js";
 import { fanoutTool } from "./fanout-tool.js";
@@ -1920,11 +1920,11 @@ export class ConversationManager {
    * @param patch - Fields to change.
    * @returns The updated conversation.
    */
-  async update(id: string, patch: Partial<Pick<Conversation, "title" | "modelId" | "mode" | "projectId" | "team" | "group" | "prWatch" | "web" | "bar" | "toolsOff">> & { personaId?: string | null; thinking?: ThinkingLevel | null; debate?: "on" | "off" | null; archived?: boolean; auto?: boolean; gate?: boolean; test?: boolean; pinned?: boolean }): Promise<Conversation | undefined> {
+  async update(id: string, patch: Partial<Pick<Conversation, "title" | "modelId" | "mode" | "projectId" | "team" | "group" | "prWatch" | "web" | "bar" | "toolsOff">> & { personaId?: string | null; thinking?: ThinkingLevel | null; debate?: "on" | "off" | null; runOn?: RunChoice | null; archived?: boolean; auto?: boolean; gate?: boolean; test?: boolean; pinned?: boolean }): Promise<Conversation | undefined> {
     const opened = await this.open(id);
     if (!opened) return undefined;
     const { session, conversation } = opened;
-    const { personaId, thinking, debate, archived, auto, gate, test, pinned, ...rest } = patch;
+    const { personaId, thinking, debate, runOn, archived, auto, gate, test, pinned, ...rest } = patch;
     let next: Conversation = { ...conversation, ...rest };
     // "Auto" on or off; off (the user picked a model) also forgets the choice kept for the task.
     if (auto !== undefined) {
@@ -1953,6 +1953,11 @@ export class ConversationManager {
     if (debate !== undefined) {
       const { debate: _d, ...without } = next;
       next = debate ? { ...without, debate } : without;
+    }
+    // The computer for this chat's heavy work: "here" or a device id; null goes back to auto.
+    if (runOn !== undefined) {
+      const { runOn: _r, ...without } = next;
+      next = runOn ? { ...without, runOn } : without;
     }
     if (test !== undefined) {
       const { test: _t, ...without } = next;

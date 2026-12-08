@@ -52,10 +52,12 @@ export function shortModelName(id: string): string {
  *   only for local reasoning models (thinking.ts).
  * @param props.auto - "Auto" (model-router.ts): whether it is on and its setter; the menu offers it first, and the
  *   chip shows "Auto · the last pick". Choosing a model turns it off (the page sends both).
+ * @param props.runOn - Which computer carries this chat's heavy work: unset = auto (by hardware: never a laptop on
+ *   battery or a computer running a game), "here", or a `device-…` id (cluster-choice.ts); shown when other computers exist.
  * @param props.gate - Gate mode (core gate/chat-gate.ts): whether this chat is in it and its setter. The menu offers
  *   "Fast (CPU) · routes" at the very top, the recommended entry; it is on top of Auto (the page keeps `auto` on too).
  */
-export function ModelMenu({ models, value, onChange, thinking, auto, gate, debate }: { models: ModelInfo[]; value: string; onChange: (id: string) => void; thinking?: { value?: ThinkingLevel; onChange: (level: ThinkingLevel | null) => void }; auto?: { on: boolean; onChange: (on: boolean) => void }; gate?: { on: boolean; onChange: (on: boolean) => void }; debate?: { value?: "on" | "off"; onChange: (v: "on" | "off" | null) => void } }) {
+export function ModelMenu({ models, value, onChange, thinking, auto, gate, debate, runOn }: { models: ModelInfo[]; value: string; onChange: (id: string) => void; thinking?: { value?: ThinkingLevel; onChange: (level: ThinkingLevel | null) => void }; auto?: { on: boolean; onChange: (on: boolean) => void }; gate?: { on: boolean; onChange: (on: boolean) => void }; debate?: { value?: "on" | "off"; onChange: (v: "on" | "off" | null) => void }; runOn?: { value?: string; onChange: (v: string | null) => void } }) {
   const [open, setOpen] = useState(false);
   const [finding, setFinding] = useState(false);
   const [findLine, setFindLine] = useState("");
@@ -158,6 +160,20 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
             </div>
           )}
           {where && <p className="muted small model-where-note">{t("runsOnNote", { name: deviceName(where) })}</p>}
+          {runOn && devices.length > 0 && (
+            // Heavy work for this chat: auto by hardware, this computer, or one of My devices (saved on the chat).
+            <div className="model-think model-runon">
+              <span className="small muted">{L("עבודה כבדה", "Heavy work")}</span>
+              <div className="model-where" role="group" aria-label={L("איפה העבודה הכבדה של הצ'אט הזה רצה", "Where this chat's heavy work runs")}>
+                <button type="button" className={!runOn.value ? "on" : ""} aria-pressed={!runOn.value} title={L("לפי החומרה: לא על מחשב נייד בסוללה ולא על מחשב עם משחק", "By hardware: never a laptop on battery or a computer running a game")} onClick={() => runOn.onChange(null)}>{L("אוטומטי", "Auto")}</button>
+                <button type="button" className={runOn.value === "here" ? "on" : ""} aria-pressed={runOn.value === "here"} onClick={() => runOn.onChange("here")}>💻 {t("thisComputer")}</button>
+                {devices.map((d) => (
+                  <button key={d} type="button" className={runOn.value === d ? "on" : ""} aria-pressed={runOn.value === d} onClick={() => runOn.onChange(d)}><bdi>🖥 {deviceName(d)}</bdi></button>
+                ))}
+              </div>
+              <p className="muted small model-where-note" dir="auto">{L("אוטומטי בוחר לפי החומרה. מחשב נייד בסוללה או מחשב עם משחק פעיל לא מקבלים עבודה כבדה.", "Auto picks by hardware. A laptop on battery or a computer running a game gets no heavy work.")}</p>
+            </div>
+          )}
           {debate && (
             // The team check (a planner and a critic around the answer) for this chat only; "Settings" follows the global switch.
             <div className="model-think">

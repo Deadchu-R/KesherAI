@@ -39,7 +39,7 @@ export function httpPing(url: string, token: string, fetchFn: FetchLike = fetch 
  * The planner node for one discovered computer, before its link is measured (treated as slow Wi-Fi until probed).
  *
  * @param v - The device view from `Devices.status()`.
- * @returns A node; a computer that is asleep or not answering is offline, and a battery computer is `light`.
+ * @returns A node; a computer that is asleep or not answering is offline, and a battery computer is `light`, one running a game is `busy`.
  */
 export function nodeFromView(v: DeviceView): ClusterNode {
   const p = v.profile;
@@ -51,6 +51,7 @@ export function nodeFromView(v: DeviceView): ClusterNode {
     freeVramGb: p?.vramMb ? gb(p.vramMb) : 0,
     freeRamGb: p ? gb(p.ramMb) : 0,
     ...(p?.battery ? { light: true } : {}),
+    ...(p?.game ? { busy: true } : {}),
     link: "wifi",
   };
 }
