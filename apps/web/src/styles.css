@@ -1631,6 +1631,10 @@ button.big { padding: 12px 22px; font-size: 16px; border-radius: calc(12px * var
 /* Colour-coded categories (category-hue.ts): a stripe at the start, a tint when current; the text keeps the theme colour. */
 .tabs button.cat-coded { border-bottom: 3px solid var(--cat); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
 .tabs button.cat-coded.on { background: color-mix(in srgb, var(--cat) 18%, var(--panel-2)); }
+.kb-group.cat-coded h2 { border-inline-start: 3px solid var(--cat); padding-inline-start: 8px; min-width: 0; overflow-wrap: anywhere; font-size: 1rem; }
+.kb-group.cat-coded .kb-base { border-inline-start: 3px solid var(--cat); min-width: 0; }
+.kb-group.cat-coded .kb-base .row { flex-wrap: wrap; }
+.kb-group.cat-coded .kb-base strong { min-width: 0; overflow-wrap: anywhere; }
 .settings-cats a.cat-coded, .settings-found a.cat-coded { border-inline-start: 3px solid var(--cat); min-width: 0; overflow-wrap: anywhere; }
 .settings-cats a.cat-coded[aria-current="page"] { background: color-mix(in srgb, var(--cat) 18%, var(--panel-2)); }
 .settings-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
