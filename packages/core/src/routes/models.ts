@@ -4,7 +4,7 @@ import { mkdir, readdir, rmdir, stat, unlink } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { PROVIDER_PRESETS, type ProviderConfig, withDeadline } from "@kesher/providers";
+import { PROVIDER_PRESETS, type ProviderConfig, withDeadline, LOCAL_ENGINE_TYPE, engineId, parseEngineUrl, probeEngine } from "@kesher/providers";
 import { detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { scanComputer, scanFolder } from "../model-scan.js";
@@ -387,6 +387,35 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
   app.get("/api/providers/types", async () =>
     s.registry.listFactories().map(({ type, displayName, categories }) => ({ type, displayName, categories })),
   );
+
+  /**
+   * Checks an external local engine without saving it: address rules (this computer or the home network only), then
+   * one request for its model list. Answers `{ ok, why?, models, ms, url? }`; nothing is started or loaded.
+   */
+  app.post<{ Body: { baseUrl?: string; apiKey?: string } }>("/api/providers/local-engine/test", async (req) => {
+    const checked = parseEngineUrl(req.body?.baseUrl ?? "");
+    if (!checked.ok) return { ok: false, why: checked.why, models: [], ms: 0 };
+    return { ...(await probeEngine(checked.url, req.body?.apiKey || undefined)), url: checked.url };
+  });
+
+  /**
+   * Adds an external local engine as a provider ("local" badge, no auto-start). The address is checked first; the
+   * engine does not have to be up yet (it shows "offline" until it is).
+   */
+  app.post<{ Body: { baseUrl?: string; apiKey?: string; name?: string } }>("/api/providers/local-engine", async (req, reply) => {
+    const checked = parseEngineUrl(req.body?.baseUrl ?? "");
+    if (!checked.ok) return reply.code(400).send({ error: checked.why });
+    const name = (req.body?.name ?? "").trim().slice(0, 60);
+    const config: ProviderConfig = { id: engineId(checked.url), type: LOCAL_ENGINE_TYPE, name: name || "Local engine", baseUrl: checked.url, location: "local", ...(req.body?.apiKey ? { apiKey: req.body.apiKey } : {}) };
+    try {
+      s.registry.add(config);
+    } catch (err) {
+      return reply.code(400).send({ error: (err as Error).message });
+    }
+    s.config.providers = [...s.config.providers.filter((p) => p.id !== config.id), config];
+    await s.saveConfig();
+    return mask(config);
+  });
 
   /** Adds or replaces a provider and saves it to the config file. */
   app.post<{ Body: ProviderConfig }>("/api/providers", async (req, reply) => {
