@@ -966,8 +966,8 @@
  },
  {
   "id": "VideoVoiceCleanup",
-  "title": "עורך הווידאו: תיבת \"ניקוי קול\" בהגדרות הקליפ – רעש רקע (כבוי, קל, חזק), חיתוך רעש נמוך ואיזון עוצמה; נשמע בייצוא, לא בנגן",
-  "titleEn": "Video editor: the Voice clean-up box in the clip settings – noise (off, light, strong), low rumble and level; heard in the export, not the player",
+  "title": "עורך הווידאו: תיבת \"ניקוי קול\" בהגדרות הקליפ – רעש רקע (כבוי, קל, חזק), חיתוך רעש נמוך, ריכוך צלילי ס' חדים ואיזון עוצמה; נשמע בייצוא, לא בנגן",
+  "titleEn": "Video editor: the Voice clean-up box in the clip settings – noise (off, light, strong), rumble, harsh "s" sounds and level; heard in the export, not the player",
   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
 
   "id": "ImageDenoiseLive",

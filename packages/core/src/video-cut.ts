@@ -24,7 +24,7 @@ export interface Segment {
   opacity?: Keyframe[];
   /** Its colour (brightness, contrast, saturation); see video-color.ts. */
   color?: Colour;
-  /** Its voice clean-up (rumble cut, noise reduction, even level); see video-voice.ts. */
+  /** Its voice clean-up (rumble cut, noise reduction, de-ess, even level); see video-voice.ts. */
   voice?: Voice;
   /** Its colour over time (see video-color.ts): brightness, contrast and saturation curves, at seconds into the stretch as played. */
   cb?: Keyframe[];

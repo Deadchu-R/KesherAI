@@ -5848,3 +5848,15 @@ Short check before building two editor items (no web search; from what the tools
 - **Language and weight**: both are plain JavaScript in the page (a few ms for 10 000 triangles x 1 level; the 200 000 limit keeps a phone responsive); the voice filters run in the FFmpeg that the export already uses. Measure first: subdividing a 50 000-triangle part x 2 on a mid phone.
 - **Tasks**: subdivision as a live modifier-stack entry; bevel with edge selection; voice de-reverb / de-ess; a chat tool `model_subdivide` (the editor opened from chat already has the button).
 - **Stopped at**: both built (code, tests); needs a look in the editors on a phone and in remote.
+
+## 2026-12-09 Competitor check from knowledge (build note): chat subdivide and de-ess
+Short check before two small editor items (no web search; from what the tools are known to do).
+
+| Feature | Others | Taken for KesherAI | Left out |
+|---|---|---|---|
+| Subdivide from a chat / script | Blender's Python and Meshy / Spline have no chat; 3ds Max and Maya take MEL / MAXScript calls on a file | A `model_subdivide` chat tool on a .glb in the chat folder (levels 1-3, one mesh or all), a new file beside the original, smooth normals made again, uv kept, the editor's own module so the page and the chat agree | Skinned or morphing meshes (left unchanged, said so), vertex colours and tangents (dropped, said so), bevel (needs edge selection) |
+| De-ess | Premiere Essential Sound (DeEsser), Resolve Fairlight (De-esser), CapCut (none) | One checkbox, FFmpeg `deesser=i=0.4` after the noise step, same box as the other clean-ups | A frequency / strength control, a live preview |
+
+- **Language and weight**: the tool is plain JavaScript on typed arrays in the server (a 200 000-triangle limit, 64 MB file limit); de-ess is one FFmpeg filter in the export that already runs. Measure first: `model_subdivide` on a 50 000-triangle GLB x 2.
+- **Tasks**: bevel with edge selection; subdivision as a live modifier-stack entry; de-reverb.
+- **Stopped at**: both built (code, tests); needs a look at the de-ess row at 390 px and in remote.
