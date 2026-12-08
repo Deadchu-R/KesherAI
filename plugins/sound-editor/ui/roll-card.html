@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="editor.css" />
+  <style>html, body { height: auto; overflow: hidden; } body { padding: 8px 12px; } canvas { display: block; width: 100%; height: 40px; margin-top: 4px; border-radius: 4px; background: var(--well); } b, p { display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }</style>
+</head>
+<body>
+  <!-- The roll's card in a chat message (about 90 px tall): its name, how many notes, and the notes as a small map.
+       Read only; the app adds the Open button around it. -->
+  <b id="title"></b>
+  <p class="muted small" id="count"></p>
+  <canvas id="mini" aria-hidden="true"></canvas>
+  <script src="kesher.js"></script>
+  <script type="module">
+    import { ROLL } from "./pianoroll.js";
+    import { cleanNotes, lengthBeats } from "./synth.js";
+    const he = /^he\b/i.test(navigator.language || "");
+    kesher.call("surface.item").then(async (i) => {
+      document.getElementById("title").textContent = i.title || i.id;
+      const v = await kesher.call("storage.get", { key: "roll:" + i.id }), notes = cleanNotes(v?.notes);
+      document.getElementById("count").textContent = notes.length ? (he ? `${notes.length} תווים` : `${notes.length} notes`) : he ? "גריד ריק" : "Empty grid";
+      const cv = document.getElementById("mini"), w = Math.max(60, cv.clientWidth), h = 40, dpr = window.devicePixelRatio || 1, g = cv.getContext("2d");
+      cv.width = w * dpr; cv.height = h * dpr;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#8fa2ff";
+      const total = Math.max(8, lengthBeats(notes)), rows = ROLL.high - ROLL.low + 1;
+      for (const n of notes) g.fillRect((n.at / total) * w, ((ROLL.high - Math.min(ROLL.high, Math.max(ROLL.low, n.note))) / rows) * (h - 2), Math.max(2, (n.len / total) * w - 1), 2);
+    }, () => { document.getElementById("count").textContent = he ? "אי אפשר לפתוח" : "Cannot open"; });
+  </script>
+</body>
+</html>

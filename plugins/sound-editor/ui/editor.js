@@ -24,7 +24,7 @@
     instMix: "ערבב מעל הסאונד", withChords: "אקורדים מתחת", cPiano: "פסנתר", cGuitar: "גיטרה", cStrings: "כלי קשת", cChoir: "מקהלה", instReplace: "החלף בכלי", instS: "כלי", instHint: "זמזם או שרוק צלילים נפרדים (\"טה טה\" עוזר); ביטבוקס הופך לתופים. הכלים: FluidR3 (CC BY 3.0, Frank Wen).",
     found: (n) => `נמצאו ${n} תווים`, hitsFound: (n) => `נמצאו ${n} מכות`, none: "לא נמצאו תווים ברורים. נסה לזמזם חזק וברור יותר.", rendering: "מנגן את הכלי…", countIn: "ספירה…", recording: "מקליט… (R או עצור)", micNo: "אין גישה למיקרופון",
     keyName: (k) => `לסולם: ${k}`,
-    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת כדי להוסיף תו, הקש על תו כדי להסיר אותו",
+    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", busFit: "התאם", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
     humLoading: "מוצא תווים… (בפעם הראשונה נטען המודל)", humPct: (p) => `מוצא תווים… ${p}%`, humTooLong: "הקטע ארוך מדקה. בחר קטע קצר יותר.", humSilent: "אין צליל בקטע הזה.",
     humBlocked: "משחק רץ עכשיו, אז המודל לא נטען. נסה שוב אחרי המשחק.", humLoad: "לא הצלחנו לטעון את מודל התווים. טען את העמוד מחדש ונסה שוב.", humOutput: "מודל התווים החזיר תשובה לא תקינה.", humCheck: "לא ניתן לבדוק אם משחק רץ, אז המודל לא נטען.",
     toVoice: "🗣 בקול אחר…", voiceH: "בקול אחר", voiceText: "מה להגיד (מהשורה שנבחרה, או לכתוב)", voicePick: "הקול", voiceNone: "אין עדיין קולות: צור קול משלך בקול ← \"קול משלך\", או הפעל את הקול הטבעי בהגדרות ← דיבור.",
@@ -55,8 +55,10 @@
   // muted freely, and is mixed in only when played, exported or merged. [{ id, name, samples, at, muted, solo, gain, pan }]
   let layers = [];
   let nextLayer = 1;
+  let busTimer = 0, busFit = 1; // the bus meter's wait and the master that would fit the loudest point
+  let master = 1; // the master bus volume (mixer.js): one level for the whole mix, before the clip
   /** The sound with its tracks mixed in (what is played and exported); the maths is in mixer.js. */
-  const mixed = () => window.KMixer.mixTracks(chans, layers);
+  const mixed = () => window.KMixer.mixTracks(chans, layers, master);
   function remember() {
     undoStack.push(chans.map((c) => c.slice()));
     if (undoStack.length > 20) undoStack.shift();
@@ -284,7 +286,7 @@
     if (worklet === "ready") {
       const node = new AudioWorkletNode(ctx, window.KMixer.WORKLET_NAME, {
         numberOfInputs: 0, outputChannelCount: [chans.length],
-        processorOptions: { base: chans, tracks: layers, from: a, to: b },
+        processorOptions: { base: chans, tracks: layers, from: a, to: b, master },
       });
       node.connect(ctx.destination);
       src = { stop() { node.port.postMessage({ stop: true }); } };
@@ -716,14 +718,14 @@
   let rollSrc = null; // the preview that is playing
   const rollBeatsNow = () => roll.mod.rollBeats(roll.syn.lengthBeats(roll.notes));
   /** Redraws the grid (sharp on a phone's dense screen) and the note count. */
-  function rollDraw() {
+  function rollDraw(active = -1) {
     const { mod } = roll, beats = rollBeatsNow(), { w, h } = mod.rollSize(beats), dpr = window.devicePixelRatio || 1, cv = $("prCanvas");
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = `${w}px`; cv.style.height = `${h}px`;
     const g = cv.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const css = window.getComputedStyle(document.documentElement), v = (n, d) => css.getPropertyValue(n).trim() || d;
-    mod.drawRoll(g, beats, roll.notes, { ink: v("--muted", "#9b9fa8"), accent: v("--accent", "#8fa2ff"), line: v("--line", "#3a3c42"), dark: "rgba(0,0,0,0.28)" });
-    $("prInfo").textContent = roll.notes.length ? (he ? HE.prCount(roll.notes.length) : `${roll.notes.length} notes`) : T("prEmpty", "Tap the grid to add a note, tap a note to remove it");
+    mod.drawRoll(g, beats, roll.notes, { ink: v("--muted", "#9b9fa8"), accent: v("--accent", "#8fa2ff"), line: v("--line", "#3a3c42"), dark: "rgba(0,0,0,0.28)" }, active);
+    $("prInfo").textContent = roll.notes.length ? (he ? HE.prCount(roll.notes.length) : `${roll.notes.length} notes`) : T("prEmpty", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize");
   }
   function rollStop() { try { rollSrc?.stop(); } catch { /* already stopped */ } rollSrc = null; $("prPlay").textContent = T("prPlay", "▶ Play"); }
   /** Opens the panel, with these notes (a hum result being edited) or an empty grid. */
@@ -733,25 +735,32 @@
     if (bpm) $("prBpm").value = String(Math.round(bpm));
     $("rollBox").hidden = false;
     rollDraw();
+    await rollAttach();
     $("rollBox").scrollIntoView({ block: "nearest" });
   }
   const rollOptions = () => ({ bpm: +$("prBpm").value || 100, rate, wave: $("prWave").value });
   $("rollBtn").onclick = () => { if ($("rollBox").hidden) void rollOpen(); else $("prClose").click(); };
   $("prClose").onclick = () => { rollStop(); $("rollBox").hidden = true; roll = null; };
   $("notesEdit").onclick = () => { if (!humFound) return; const { grid, bpm } = humFound; humFound = null; $("notesRow").hidden = true; void rollOpen(grid, bpm); };
-  $("prCanvas").addEventListener("pointerdown", (e) => {
-    if (!roll) return;
-    const r = $("prCanvas").getBoundingClientRect(), len = +$("prLen").value || 0.5;
-    const c = roll.mod.cellAt(e.clientX - r.left, e.clientY - r.top, rollBeatsNow(), Math.min(len, 1));
-    if (!c) return;
-    roll.notes = roll.syn.toggleNote(roll.notes, c.beat, c.note, len);
-    rollDraw();
-  });
+  let rollPointer = false; // the roll's pointer handling is attached once, the first time the panel opens
+  /** Tap adds or removes a note, a drag moves it, a drag on its right end resizes it (roll-view.js). */
+  async function rollAttach() {
+    if (rollPointer) return;
+    rollPointer = true;
+    const { attachRollPointer } = await import("./roll-view.js");
+    attachRollPointer($("prCanvas"), {
+      notes: () => roll?.notes ?? [],
+      set: (notes) => { if (roll) roll.notes = notes; },
+      beats: () => (roll ? rollBeatsNow() : 8),
+      len: () => +$("prLen").value || 0.5,
+      draw: (active) => { if (roll) rollDraw(active); },
+    });
+  }
   $("prQuant").onclick = () => { if (roll) { roll.notes = roll.syn.quantize(roll.notes, Math.min(+$("prLen").value || 0.5, 1)); rollDraw(); } };
   $("prClear").onclick = () => { if (roll) { rollStop(); roll.notes = []; rollDraw(); } };
   $("prPlay").onclick = async () => {
     if (rollSrc) return rollStop();
-    if (!roll?.notes.length) return msg(T("prEmpty", "Tap the grid to add a note, tap a note to remove it"), true);
+    if (!roll?.notes.length) return msg(T("prEmpty", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize"), true);
     ctx ??= new AudioContext();
     const out = roll.syn.renderSynth(roll.notes, { ...rollOptions(), rate: ctx.sampleRate });
     const buf = ctx.createBuffer(1, out.samples[0].length, ctx.sampleRate);
@@ -764,9 +773,18 @@
     await ctx.resume();
     src.start();
   };
+  /** Keeps the notes as a roll item and starts a chat that opens it as the Piano roll surface (roll.html: side panel, full screen on a phone). */
+  $("prChat").onclick = async () => {
+    if (!roll?.notes.length) return msg(T("prEmpty", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize"), true);
+    const id = `r${Date.now().toString(36)}`;
+    try {
+      await kesher.call("storage.set", { key: `roll:${id}`, value: { notes: roll.notes, bpm: +$("prBpm").value || 100, wave: $("prWave").value } });
+      await kesher.call("newChat", { prompt: `Open my piano roll in the chat with open_in_chat at #/s/sound-editor/roll/${id}, then ask me what to do with it.` });
+    } catch (e) { msg(String(e?.message ?? e), true); }
+  };
   /** Puts the roll's notes on a synth track at the start of the selection (or the start), like the hum result. */
   $("prAdd").onclick = () => {
-    if (!roll?.notes.length) return msg(T("prEmpty", "Tap the grid to add a note, tap a note to remove it"), true);
+    if (!roll?.notes.length) return msg(T("prEmpty", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize"), true);
     const out = roll.syn.renderSynth(roll.notes, rollOptions());
     layers.push({ id: nextLayer++, name: T("synthName", "Synth"), samples: out.samples, src: out.samples, fx: [], at: sel?.[0] ?? 0, muted: false });
     after();
@@ -1038,6 +1056,7 @@
     const box = $("layers");
     if (!box) return;
     box.hidden = !layers.length;
+    busUpdate();
     box.replaceChildren(...layers.map((l, k) => {
       const row = document.createElement("div");
       row.className = `layer${l.muted ? " muted" : ""}${l.solo ? " solo" : ""}`;
@@ -1090,6 +1109,28 @@
       return row;
     }));
   }
+  // ---------- master bus: the mix's volume and its loudest point (mixer.js meterMix), shown under the tracks ----------
+  /** Shows the bus when there are tracks, and reads the meter a moment after the last change (a long sound takes a moment). */
+  function busUpdate() {
+    const bus = $("bus");
+    if (!bus) return;
+    bus.hidden = !layers.length;
+    $("busVol").value = String(Math.round(master * 100));
+    $("busVal").textContent = `${Math.round(master * 100)}%`;
+    clearTimeout(busTimer);
+    if (!layers.length) return;
+    $("busMeter").textContent = "…";
+    busTimer = setTimeout(() => {
+      const m = window.KMixer.meterMix(chans, layers, master), clip = m.over > 0;
+      busFit = m.fit;
+      const db = (x) => (x <= -119 ? "−∞" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)}`);
+      $("busMeter").textContent = he ? HE.busMeter(db(m.peakDb), db(m.rmsDb), clip) : `Peak ${db(m.peakDb)} dB · average ${db(m.rmsDb)} dB${clip ? " · clips" : ""}`;
+      $("busMeter").classList.toggle("clip", clip);
+      $("busFit").hidden = !clip;
+    }, 350);
+  }
+  $("busVol").oninput = () => { master = +$("busVol").value / 100; liveMix = null; busUpdate(); };
+  $("busFit").onclick = () => { master = Math.max(0, Math.min(1.5, busFit)); liveMix = null; busUpdate(); };
   // Open… / Ctrl+O replace the sound with the file; a drop on an empty editor opens it, on a sound adds it at the playhead.
   let openFile = null; // open-file.js, once loaded
   void import("./open-file.js").then((of) => { openFile = of; of.setHebrew(he); of.wireOpen({
@@ -1203,7 +1244,7 @@
   function liveSpectrum() {
     const dlg = $("spectrumDialog");
     if (!spectrumMod || !dlg.open || !src) return;
-    liveMix ??= window.KMixer.mixTracks(chans, layers)[0];
+    liveMix ??= window.KMixer.mixTracks(chans, layers, master)[0];
     const r = spectrumMod.frameSpectrum(liveMix, head, rate, 48);
     if (!r) return;
     liveBars = spectrumMod.smoothBars(liveBars, r.db);

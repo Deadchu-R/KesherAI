@@ -19,6 +19,22 @@
         "file": "ui/editor.html",
         "layout": "app"
       }
+    ],
+    "surfaces": [
+      {
+        "id": "roll",
+        "title": {
+          "he": "פסנתר (פיאנו רול)",
+          "en": "Piano roll"
+        },
+        "kinds": [
+          "roll"
+        ],
+        "fileTypes": [],
+        "card": "ui/roll-card.html",
+        "panel": "ui/roll.html",
+        "phone": "edit"
+      }
     ]
   }
 }

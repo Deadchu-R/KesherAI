@@ -35,6 +35,13 @@
         <div class="overview" id="overview"><div class="window" id="window"></div></div>
         <div class="canvas-wrap" id="wrap"><canvas id="canvas"></canvas><div class="empty" id="empty" data-t="empty">Open a sound from a chat: "Edit in the sound editor" on its preview.</div></div>
         <div class="layers" id="layers" hidden></div>
+        <div class="bus" id="bus" hidden>
+          <b data-t="busName">Mix</b>
+          <input type="range" id="busVol" min="0" max="150" value="100" aria-label="Master volume" />
+          <span class="mono" id="busVal">100%</span>
+          <span class="grow muted small" id="busMeter" role="status"></span>
+          <button id="busFit" data-t="busFit" hidden>Fit</button>
+        </div>
         <!-- The selection's tools (the task bar of the other editors) -->
         <div class="tools" id="tools">
           <button id="cut" data-t="cut">✂ Delete</button>
@@ -80,6 +87,7 @@
             <button id="prQuant" data-t="prQuant">Align</button>
             <button id="prClear" data-t="prClear">Clear</button>
             <span class="grow muted small" id="prInfo"></span>
+            <button id="prChat" data-t="prChat">💬 Open in chat</button>
             <button id="prAdd" class="primary" data-t="notesAdd">＋ Add as a synth track</button>
             <button id="prClose" data-t="prClose" aria-label="Close">✕</button>
           </div>

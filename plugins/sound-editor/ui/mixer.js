@@ -5,6 +5,8 @@
 // sound, at `gain` (1 = as recorded), and `pan` (-1 left … 1 right, 0 = untouched) moves it between two channels like
 // a balance knob (the far side is turned down; the near side never gets louder, so a pan cannot clip on its own).
 // "Solo" (Audition, Audacity): while any track is soloed, only the soloed tracks are heard with the base sound.
+// The master bus (Audition's Mixer master, Reaper's master fader): `master` is one volume for the whole mix, applied after
+// the tracks are added and before the clip, so turning it down removes a clip that came from many tracks adding up.
 (function () {
   "use strict";
 
@@ -29,10 +31,11 @@
   }
 
   /**
-   * The mix of samples [from, to) as new channels (the base's channel count), clipped at full scale. This is the
-   * block an AudioWorklet renders at a time; mixTracks is the whole length.
+   * The mix of samples [from, to) as new channels (the base's channel count), times `master` (1 = as is), clipped at full
+   * scale unless `clip` is false (the meter wants the sum as it really is). This is the block an AudioWorklet renders
+   * at a time; mixTracks is the whole length.
    */
-  function mixRange(base, tracks, from, to) {
+  function mixRange(base, tracks, from, to, master = 1, clip = true) {
     const live = audible(tracks);
     const len = Math.max(0, to - from);
     return base.map((c, ch) => {
@@ -45,22 +48,54 @@
         const a = Math.max(from, at), b = Math.min(to, at + x.length);
         for (let i = a; i < b; i++) out[i - from] += x[i - at] * k;
       }
-      for (let j = 0; j < len; j++) out[j] = Math.max(-1, Math.min(1, out[j]));
+      const m = Number.isFinite(master) ? Math.max(0, master) : 1;
+      for (let j = 0; j < len; j++) out[j] = clip ? Math.max(-1, Math.min(1, out[j] * m)) : out[j] * m;
       return out;
     });
   }
 
-  /** The whole mix; with no heard track it is the base itself (not a copy), as the editor expects. */
-  function mixTracks(base, tracks) {
-    if (!audible(tracks).length) return base;
-    return mixRange(base, tracks, 0, mixLength(base, tracks));
+  /** The whole mix; with no heard track and the master at 1 it is the base itself (not a copy), as the editor expects. */
+  function mixTracks(base, tracks, master = 1) {
+    if (!audible(tracks).length && master === 1) return base;
+    return mixRange(base, tracks, 0, mixLength(base, tracks), master);
+  }
+
+  /** A level as decibels (20 log10), never below -120 so a silent mix is a number, not minus infinity. */
+  const toDb = (x) => (x > 1e-6 ? 20 * Math.log10(x) : -120);
+
+  /**
+   * What the master bus carries: the loudest sample before the clip (`peak`; above 1 means it clips), the average
+   * loudness (`rms`), how many samples clip (`over`), the same in decibels, and `fit`, the master volume that brings
+   * the peak down to `ceilingDb` (-1 dBFS by default; 1 when it already fits). It reads the mix block by block, so a
+   * long sound needs no second copy in memory.
+   *
+   * @param base - The sound's channels.  @param tracks - The tracks (gain, pan, mute, solo as for mixRange).
+   * @param master - The master volume now (default 1).  @param ceilingDb - Where the loudest sample should end (default -1).
+   */
+  function meterMix(base, tracks, master = 1, ceilingDb = -1) {
+    const n = mixLength(base, tracks), BLOCK = 65536;
+    let peak = 0, sum = 0, count = 0, over = 0;
+    for (let from = 0; from < n; from += BLOCK) {
+      for (const c of mixRange(base, tracks, from, Math.min(n, from + BLOCK), master, false)) {
+        for (let i = 0; i < c.length; i++) {
+          const a = Math.abs(c[i]);
+          if (a > peak) peak = a;
+          if (a > 1) over++;
+          sum += a * a;
+        }
+        count += c.length;
+      }
+    }
+    const rms = count ? Math.sqrt(sum / count) : 0, ceiling = Math.pow(10, ceilingDb / 20);
+    const m = Number.isFinite(master) && master > 0 ? master : 1;
+    return { peak, rms, over, peakDb: toDb(peak), rmsDb: toDb(rms), fit: peak > ceiling ? Math.min(1, (m * ceiling) / peak) : m };
   }
 
   /**
    * A block-by-block reader of the mix of samples [from, to): `render(n)` gives the next n samples (fewer at the end,
    * null once finished) from exactly the same maths as mixRange. The AudioWorklet runs this, a test can too.
    */
-  function player(base, tracks, from, to) {
+  function player(base, tracks, from, to, master = 1) {
     const live = audible(tracks);
     let pos = Math.max(0, from);
     return {
@@ -68,7 +103,7 @@
       render(n) {
         if (pos >= to) return null;
         const end = Math.min(to, pos + n);
-        const out = mixRange(base, live, pos, end);
+        const out = mixRange(base, live, pos, end, master);
         pos = end;
         return out;
       },
@@ -89,8 +124,8 @@
 registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletProcessor {
   constructor(o) {
     super();
-    const { base, tracks, from, to } = o.processorOptions;
-    this.p = player(base, tracks, from, to);
+    const { base, tracks, from, to, master } = o.processorOptions;
+    this.p = player(base, tracks, from, to, master);
     this.on = true;
     this.port.onmessage = (e) => { if (e.data?.stop) this.on = false; };
   }
@@ -103,5 +138,5 @@ registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletPro
 });`;
   }
 
-  globalThis.KMixer = { audible, trackGain, mixLength, mixRange, mixTracks, player, workletSource, WORKLET_NAME };
+  globalThis.KMixer = { audible, trackGain, mixLength, mixRange, mixTracks, meterMix, toDb, player, workletSource, WORKLET_NAME };
 })();

@@ -2,7 +2,7 @@
 // puts or removes a note. This file is the layout and the drawing only (no page access besides the canvas it is given),
 // so the maths is tested on its own (packages/core/src/sound-pianoroll.test.ts); the notes themselves are edited with
 // synth.js (toggleNote, quantize, ...).
-import { GRID, noteName } from "./synth.js";
+import { GRID, noteName, snap } from "./synth.js";
 
 /** The roll's fixed sizes in CSS pixels: a finger-sized row, the key gutter on the left, and the pitches shown (C3 to C6). */
 export const ROLL = { rowPx: 18, beatPx: 40, gutterPx: 34, low: 48, high: 84 };
@@ -52,12 +52,50 @@ export function noteRect(n) {
 /** Whether a MIDI note is a black key (its row is drawn darker). */
 export const isBlack = (note) => [1, 3, 6, 8, 10].includes(note % 12);
 
+/** Touch sizes in CSS pixels: the grab zone at a note's right end (it never takes more than half the note) and how far a finger may wander before a tap becomes a drag. */
+export const TOUCH = { handlePx: 18, slopPx: 6 };
+
+/**
+ * The note under a point and which part of it: "end" (the right edge, drag to change its length) or "body" (drag to move
+ * it). The right edge reaches a few pixels past the note so a thin note can still be grabbed; the later note wins when
+ * two overlap (it is drawn on top).
+ * @param {{at: number, len: number, note: number}[]} notes  @param {number} x from the canvas's left edge  @param {number} y from its top
+ * @returns {{index: number, zone: "body" | "end"} | null}
+ */
+export function hitNote(notes, x, y) {
+  for (let i = notes.length - 1; i >= 0; i--) {
+    const r = noteRect(notes[i]);
+    if (!r || y < r.y || y >= r.y + ROLL.rowPx || x < r.x || x > r.x + r.w + 4) continue;
+    return { index: i, zone: x >= r.x + r.w - Math.min(TOUCH.handlePx, r.w / 2) ? "end" : "body" };
+  }
+  return null;
+}
+
+/**
+ * A note after a drag of (`dx`, `dy`) pixels from where it was grabbed: "body" moves it (to the snapped beat and the
+ * pitch row under it), "end" changes its length (never under one step). Always inside the grid and the rows shown.
+ * @param {{at: number, len: number, note: number, vel?: number}} n the note as it was when the drag began
+ * @param {"body" | "end"} zone  @param {number} dx  @param {number} dy pixels  @param {number} [step] the snap in beats (default 0.25)
+ * @returns {{at: number, len: number, note: number, vel?: number}} a new note; `n` is untouched
+ */
+export function dragNote(n, zone, dx, dy, step = GRID.step) {
+  const dBeats = dx / ROLL.beatPx;
+  if (zone === "end") {
+    const len = Math.min(GRID.maxBeats - n.at, Math.max(step, snap(n.len + dBeats, step)));
+    return { ...n, len };
+  }
+  const at = Math.min(GRID.maxBeats - n.len, snap(n.at + dBeats, step));
+  const note = Math.min(ROLL.high, Math.max(ROLL.low, n.note - Math.round(dy / ROLL.rowPx)));
+  return { ...n, at, note };
+}
+
 /**
  * Draws the grid, the key gutter (a label on each C) and the notes.
  * @param {CanvasRenderingContext2D} g  @param {number} beats  @param {{at: number, len: number, note: number, vel?: number}[]} notes
  * @param {{ink: string, accent: string, line: string, dark: string}} colors CSS colours read from the page
+ * @param {number} [active] index of the note being dragged (drawn with an outline), -1 or none for no note
  */
-export function drawRoll(g, beats, notes, colors) {
+export function drawRoll(g, beats, notes, colors, active = -1) {
   const { w, h } = rollSize(beats);
   g.clearRect(0, 0, w, h);
   g.font = "10px system-ui, sans-serif";
@@ -73,6 +111,13 @@ export function drawRoll(g, beats, notes, colors) {
   for (let b = 0; b <= beats; b++) { const x = ROLL.gutterPx + b * ROLL.beatPx + 0.5; g.moveTo(x, 0); g.lineTo(x, h); }
   for (let n = ROLL.high + 1; n >= ROLL.low; n--) { const y = (ROLL.high + 1 - n) * ROLL.rowPx + 0.5; g.moveTo(ROLL.gutterPx, y); g.lineTo(w, y); }
   g.stroke();
-  g.fillStyle = colors.accent;
-  for (const n of notes) { const r = noteRect(n); if (r) g.fillRect(r.x, r.y, r.w, r.h); }
+  notes.forEach((n, i) => {
+    const r = noteRect(n);
+    if (!r) return;
+    g.fillStyle = colors.accent;
+    g.fillRect(r.x, r.y, r.w, r.h);
+    // A grip at the right end of a note wide enough to have one: this is where a drag changes the length.
+    if (r.w >= 2 * TOUCH.handlePx) { g.fillStyle = colors.dark; g.fillRect(r.x + r.w - 3, r.y + 3, 2, r.h - 6); }
+    if (i === active) { g.strokeStyle = colors.ink; g.lineWidth = 2; g.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2); }
+  });
 }
