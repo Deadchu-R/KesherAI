@@ -1,0 +1,30 @@
+{
+  "group": "מודלים · Models",
+  "now": "2026-12-08T10:00:00Z",
+  "boards": [
+    {
+      "id": "ClusterStatus",
+      "title": "הגדרות: \"המחשבים שלי\" — המחשב הזה ומחשב שני בכבל, כמה מקום יש לכל אחד ואיפה המודל הגדול ירוץ",
+      "titleEn": "Settings: \"My computers\": this computer and a second one on a cable, room on each and where a big model runs",
+      "route": "#/settings/computer",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 900, "desktop": 700 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/cluster/status",
+          "json": {
+            "multi": true,
+            "placement": { "kind": "split", "nodes": ["this", "studio"], "why": "pooled-wired" },
+            "rows": [
+              { "id": "this", "state": "self", "role": "part", "capacityGb": 22.4, "light": false },
+              { "id": "studio", "state": "wired", "role": "part", "capacityGb": 11.8, "light": false, "rttMs": 1 },
+              { "id": "laptop", "state": "wifi", "role": "idle", "capacityGb": 9.5, "light": true, "rttMs": 18 }
+            ]
+          }
+        }
+      ],
+      "steps": [{ "local": { "key": "kesher-token", "value": "design" } }, { "wait": ".cluster-status" }]
+    }
+  ]
+}
