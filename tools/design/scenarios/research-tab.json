@@ -453,14 +453,58 @@
    ]
   },
   {
-   "id": "ResearchReport",
-   "title": "ספריית מחקרים: דוח מלא עם מקורות כקישורים",
-   "route": "#/research/gemini-2026-11-29-image-cost",
-   "steps": [
-    {
-     "wait": ".research-body"
+       "id": "ResearchReport",
+       "title": "ספריית מחקרים: דוח מלא עם מקורות כקישורים",
+       "route": "#/research/gemini-2026-11-29-image-cost",
+       "steps": [
+        {
+         "wait": ".research-body"
+        }
+       ]
+      },
+      {
+       "id": "TasksDeepResearchTab",
+       "title": "משימות › מחקרים מעמיקים: לשונית עצמאית עם מונה, מצב ריק בעברית וכפתור הוספה שמכוון לעומק",
+       "route": "#/task-inbox?deep",
+       "height": {
+        "desktop": 1400,
+        "phone": 2200
+       },
+       "steps": [
+        {
+         "wait": ".deep-research-tab"
+        },
+        {
+         "waitMs": 800
+        }
+       ]
+      },
+      {
+       "id": "TasksDeepResearchEmpty",
+       "title": "משימות › מחקרים מעמיקים: מצב ריק עם שורת הסבר וכפתור מחקר חדש",
+       "route": "#/task-inbox?deep",
+       "height": {
+        "desktop": 900,
+        "phone": 1400
+       },
+       "steps": [
+        {
+         "wait": ".deep-research-tab"
+        },
+        {
+         "waitMs": 600
+        }
+       ],
+       "mocks": [
+        {
+         "url": "**/api/gemini-reader/prompts",
+         "method": "GET",
+         "json": {
+          "prompts": [],
+          "next": 48
+         }
+        }
+       ]
+      }
+     ]
     }
-   ]
-  }
- ]
-}
