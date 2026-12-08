@@ -5571,3 +5571,5 @@ Node 22), not on the PC.
 - Language and weight: TypeScript only, runs in the page in milliseconds, no model, nothing resident.
 - Next slices: card counts in the checklist (pass `LectureRow.cards`), a drawn graph for the map on wide screens, pictures per term, and a real student's feedback on which aid is used.
 - Stopped at: code and tests done; device checks (phone and PC) and rendering the board are left to the lead.
+
+- 2026-12-08 (study-v) Offline Study, step 2: prefix stripping is conservative on purpose (a wrong strip makes a wrong term, a missed one only a longer term): ה always, other letters need the bare stem seen in the same notes. Deck JSON with progress is separate from the course share file (which resets cards). Stopped at: code and tests done; phone check open. Next: offline audio overview from the rule summary.

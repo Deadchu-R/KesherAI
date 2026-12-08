@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clozeQuestions, extractiveSummary, offlineTerms, noteSentences } from "./study-offline.js";
+import { clozeQuestions, extractiveSummary, offlineTerms, noteSentences, stripHebrewPrefix } from "./study-offline.js";
 
 const EN = "Photosynthesis happens in the chloroplast of a plant cell. The chloroplast holds chlorophyll, which absorbs light. Mitochondria make energy for the cell from glucose. Glucose is made during photosynthesis from water and carbon dioxide. Respiration in the mitochondria releases energy from glucose.";
 const HE = "הפוטוסינתזה מתרחשת בכלורופלסט של תא הצמח. הכלורופלסט מכיל כלורופיל שסופג אור. המיטוכונדריה מפיקה אנרגיה מגלוקוז בתוך התא. גלוקוז נוצר בפוטוסינתזה ממים ופחמן דו חמצני.";
@@ -40,4 +40,25 @@ test("cloze quiz: right answer is the blanked word, repeatable, graded by index"
   }
   assert.deepEqual(clozeQuestions(lec, 4, 7), qs);
   assert.deepEqual(clozeQuestions([{ id: "x", text: "too little" }]), []);
+});
+
+test("hebrew prefixes: the article always, other letters only with evidence, never below 3 letters", () => {
+  const none = new Set<string>();
+  assert.equal(stripHebrewPrefix("הכלורופלסט", none), "כלורופלסט");
+  assert.equal(stripHebrewPrefix("בית", none), "בית");
+  assert.equal(stripHebrewPrefix("הים", none), "הים");
+  assert.equal(stripHebrewPrefix("שולחן", none), "שולחן");
+  assert.equal(stripHebrewPrefix("בכלורופלסט", none), "בכלורופלסט");
+  assert.equal(stripHebrewPrefix("בכלורופלסט", new Set(["הכלורופלסט", "בכלורופלסט"])), "כלורופלסט");
+  assert.equal(stripHebrewPrefix("והמיטוכונדריה", new Set(["המיטוכונדריה"])), "מיטוכונדריה");
+  assert.equal(stripHebrewPrefix("chloroplast", none), "chloroplast");
+});
+
+test("hebrew terms carry no prefix, and the quiz keeps the prefix outside the blank", () => {
+  const terms = offlineTerms(HE + " הכלורופלסט חשוב. בכלורופלסט יש כלורופיל.", 12).map((t) => t.term);
+  assert.ok(terms.includes("כלורופלסט"));
+  assert.ok(!terms.some((t) => /^[הבלמשוכ]כלורופלסט/.test(t)));
+  const qs = clozeQuestions([{ id: "a", text: HE + " הכלורופלסט חשוב מאוד לצמח הירוק. בכלורופלסט יש כלורופיל." }], 5, 3);
+  assert.ok(qs.length > 0);
+  for (const q of qs) assert.equal(q.options[q.answer] && q.q.includes("_____"), true);
 });

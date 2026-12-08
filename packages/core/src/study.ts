@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { createEmptyCard, fsrs, Rating, type Card, type Grade } from "ts-fsrs";
 import { downloadPicture } from "./look-pictures.js";
-import { QUESTION_CHECK_PROMPT, parseQuestionCheck, fixQuizQuestion, type QuestionCheck, backlogPlan, backlogOrder, type BacklogPlan, cleanStudyPrefs, type StudyPrefs, parseBibtex, parseRis, cleanProject, type StudyProject, ENGLISH_PROMPT, cleanEnglish, type EnglishPractice, speechStats, REHEARSE_PROMPT, LETTER_KINDS, letterPrompt, parseLetter, type LetterKind, TIMETABLE_PHOTO_PROMPT, cleanReadClasses, type ReadClass, noteCards, leechCards, LEECH_PROMPT, type LeechFix, PODCAST_PROMPT, parsePodcast, PALACE_PROMPT, cleanPalace, type StudyPalace, QUIZ_TALK_PROMPT, cleanSources, cleanDoi, parseOpenAlex, PAPERS_PROMPT, type StudySource, cleanGroupLinks, AUDIO_PROMPT, VIDEO_PROMPT, parseVideoSlides, CHAPTERS_PROMPT, parseChapters, lastStamp, TEACH_BACK_PROMPT, parseTeachBack, type TeachBackResult, cardsToReview, detectField, examPlan, findPassages, openSharedCourse, shareCourse, MISSED_PROMPT, tutorMessages, gradeMessages, gradeLine, cleanScript, explainMessages, TRANSLATE_PROMPT, type TutorMessage, type StudyPassage, type SharedCourse, jsonIn, mergeCourseData, STUDY_FIELDS, STUDY_FORMATS, topicMastery, weakLectures, type StudyCard, type StudyCourse, type StudyCourseData, type StudyFocus, type StudyPastExam, pastExamStyle, parseSyllabus, SYLLABUS_PROMPT, checkCalcQuestion, studyNext, type StudyNext, cardsFromTsv, dayKey, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, RECORDING_DEFAULTS, recordingExpired, semesterEnd, type StudyRecordingSettings, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, type StudyPicture, type StudyMediaKind, STUDY_TOOLS, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, type StudyLevel, type StudyMock, cleanGrades, type Grades, cleanHighlights, type StudyHighlight, alignSlides, stampedChunks, type StudySlide, cleanBoxes, cleanTimetable, classRemindNow, attendanceAskNow, type Timetable, searchStudy, type StudyHit, courseSummaryInput, parseCourseSummary, type StudyCourseSummary, type StudySyllabus, studyStreak, studyDays, focusWeek, goalToday, goalRemindNow, GOAL_DEFAULTS, GOAL_KINDS, type StudyGoal, type StudyActivity, type GoalKind, type StudyEnergy, weekRecap, studyBadges, type StudyBadge, WRITING_PROMPT, parseWritingFeedback, type WritingFeedback, type WritingStage, type StudyDrug, type StudyFormat, type StudyLecture, type StudyQuestion, type StudyQuiz, type StudyReview, type StudyTerm } from "@kesher/shared";
+import { exportDeck, parseDeck, mergeDeck, extractiveSummary, offlineTerms, clozeQuestions, QUESTION_CHECK_PROMPT, parseQuestionCheck, fixQuizQuestion, type QuestionCheck, backlogPlan, backlogOrder, type BacklogPlan, cleanStudyPrefs, type StudyPrefs, parseBibtex, parseRis, cleanProject, type StudyProject, ENGLISH_PROMPT, cleanEnglish, type EnglishPractice, speechStats, REHEARSE_PROMPT, LETTER_KINDS, letterPrompt, parseLetter, type LetterKind, TIMETABLE_PHOTO_PROMPT, cleanReadClasses, type ReadClass, noteCards, leechCards, LEECH_PROMPT, type LeechFix, PODCAST_PROMPT, parsePodcast, PALACE_PROMPT, cleanPalace, type StudyPalace, QUIZ_TALK_PROMPT, cleanSources, cleanDoi, parseOpenAlex, PAPERS_PROMPT, type StudySource, cleanGroupLinks, AUDIO_PROMPT, VIDEO_PROMPT, parseVideoSlides, CHAPTERS_PROMPT, parseChapters, lastStamp, TEACH_BACK_PROMPT, parseTeachBack, type TeachBackResult, cardsToReview, detectField, examPlan, findPassages, openSharedCourse, shareCourse, MISSED_PROMPT, tutorMessages, gradeMessages, gradeLine, cleanScript, explainMessages, TRANSLATE_PROMPT, type TutorMessage, type StudyPassage, type SharedCourse, jsonIn, mergeCourseData, STUDY_FIELDS, STUDY_FORMATS, topicMastery, weakLectures, type StudyCard, type StudyCourse, type StudyCourseData, type StudyFocus, type StudyPastExam, pastExamStyle, parseSyllabus, SYLLABUS_PROMPT, checkCalcQuestion, studyNext, type StudyNext, cardsFromTsv, dayKey, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, RECORDING_DEFAULTS, recordingExpired, semesterEnd, type StudyRecordingSettings, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, type StudyPicture, type StudyMediaKind, STUDY_TOOLS, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, type StudyLevel, type StudyMock, cleanGrades, type Grades, cleanHighlights, type StudyHighlight, alignSlides, stampedChunks, type StudySlide, cleanBoxes, cleanTimetable, classRemindNow, attendanceAskNow, type Timetable, searchStudy, type StudyHit, courseSummaryInput, parseCourseSummary, type StudyCourseSummary, type StudySyllabus, studyStreak, studyDays, focusWeek, goalToday, goalRemindNow, GOAL_DEFAULTS, GOAL_KINDS, type StudyGoal, type StudyActivity, type GoalKind, type StudyEnergy, weekRecap, studyBadges, type StudyBadge, WRITING_PROMPT, parseWritingFeedback, type WritingFeedback, type WritingStage, type StudyDrug, type StudyFormat, type StudyLecture, type StudyQuestion, type StudyQuiz, type StudyReview, type StudyTerm } from "@kesher/shared";
 import { documentText, type ModelTurn } from "@kesher/agent";
 
 /** Everything kept for one course. */
@@ -43,6 +43,7 @@ export function cleanCourseData(raw: unknown): CourseData | undefined {
     ...(typeof l.web === "string" && /^https?:\/\//.test(l.web) ? { web: l.web.slice(0, 2000) } : {}),
     ...(l.videoFile && typeof l.videoFile === "object" ? { videoFile: { mime: str(l.videoFile.mime, 40) || "video/mp4", bytes: Number(l.videoFile.bytes) || 0, ...(l.videoFile.from ? { from: str(l.videoFile.from, 200) } : {}) } } : {}),
     ...(Array.isArray(l.chapters) ? { chapters: parseChapters({ chapters: l.chapters }, Number(l.chapters.at(-1)?.end) || 0) } : {}),
+    ...(l.summaryOffline === true && l.summary ? { summaryOffline: true } : {}),
     ...(l.notes ? { notes: str(l.notes, 50_000), notesT: Number(l.notesT) || Date.now() } : {}),
     ...(Array.isArray(l.highlights) && l.highlights.length ? { highlights: cleanHighlights(l.highlights) } : {}),
     ...(Array.isArray(l.slides) && l.slides.length ? { slides: l.slides.slice(0, 300).map((x, i) => ({ n: Number(x?.n) || i + 1, text: str(x?.text, 2000), ...(Number.isFinite(Number(x?.sec)) && x?.sec !== undefined ? { sec: Math.max(0, Number(x.sec)) } : {}) })) } : {}),
@@ -1334,6 +1335,17 @@ export class Study {
   async summarize(id: string, lectureId: string, signal?: AbortSignal): Promise<StudyLecture> {
     const d = await this.get(id);
     const l = this.lecture(d, lectureId);
+    // No chat model: a summary and key terms by plain rules from her own text, labelled as such (study-offline.ts).
+    if (!this.model(d.course.model)) {
+      const summary = extractiveSummary(l.text);
+      if (!summary) throw Object.assign(new Error("Not enough text to summarize. Add more to the lecture, or choose a chat model."), { statusCode: 400 });
+      l.summary = summary;
+      l.terms = offlineTerms(l.text);
+      l.summaryOffline = true;
+      delete l.diagram;
+      await this.save(d);
+      return l;
+    }
     const parts = pieces(l.text);
     let material = l.text;
     if (parts.length > 1) {
@@ -1344,6 +1356,7 @@ export class Study {
     const raw = await this.ask(SUMMARY_PROMPT, `Lecture: ${l.title}\n\n${material.slice(0, 60_000)}`, signal, d.course);
     const j = jsonIn(raw) as { summary?: string; terms?: StudyTerm[]; diagram?: string; picture?: string } | undefined;
     l.summary = (j?.summary ?? raw).slice(0, 100_000);
+    delete l.summaryOffline;
     l.terms = Array.isArray(j?.terms) ? j!.terms.filter((t) => t && t.term && t.explain).slice(0, 80).map((t) => ({ term: String(t.term).slice(0, 120), ...(t.en ? { en: String(t.en).slice(0, 120) } : {}), explain: String(t.explain).slice(0, 400) })) : [];
     const diagram = String(j?.diagram ?? "").replace(/^```(?:mermaid)?\s*|```$/g, "").trim();
     if (diagram) l.diagram = diagram.slice(0, 8000);
@@ -1676,6 +1689,27 @@ export class Study {
     return { data, mime: name.endsWith(".png") ? "image/png" : name.endsWith(".webp") ? "image/webp" : "image/jpeg" };
   }
 
+  /** The course's cards with their schedules and reviews, as a deck file (a backup, or a move between devices). */
+  async exportDeckFile(id: string): Promise<ReturnType<typeof exportDeck>> {
+    const d = await this.get(id);
+    return exportDeck(d.course.name, d.cards, d.reviews);
+  }
+
+  /** Adds the cards of a deck file, with their progress, to the course; cards already there are skipped. */
+  async importDeckFile(id: string, raw: unknown): Promise<{ added: number; skipped: number }> {
+    const deck = parseDeck(raw);
+    if (!deck) throw Object.assign(new Error("This is not a KesherAI deck file."), { statusCode: 400 });
+    const d = await this.get(id);
+    const m = mergeDeck(d.cards, d.reviews, deck, () => randomUUID());
+    if (m.cards.length > 20_000) throw Object.assign(new Error("A course holds 20000 cards at most."), { statusCode: 400 });
+    if (m.added) {
+      d.cards = m.cards;
+      d.reviews = m.reviews;
+      await this.save(d);
+    }
+    return { added: m.added, skipped: m.skipped };
+  }
+
   /**
    * Cards from an Anki or Quizlet export (tab, semicolon or comma separated), added as new cards; the same card
    * (front and back) already in the course is skipped.
@@ -1743,6 +1777,16 @@ export class Study {
     }
     if (!chosen.length) throw Object.assign(new Error("Add a lecture first."), { statusCode: 400 });
     const count = Math.max(p.mock ? 1 : 3, Math.min(p.style === "licensing" || p.mock ? 60 : 30, Number(p.count) || 10));
+    // No chat model: fill-in-the-blank questions by plain rules from her notes, graded by code like any quiz.
+    if (!this.model(d.course.model) && !p.kind && !p.style) {
+      const questions = clozeQuestions(chosen.map((l) => ({ id: l.id, title: l.title, text: l.text, ...(l.summary ? { summary: l.summary } : {}) })), count, Date.now());
+      if (!questions.length) throw Object.assign(new Error("Not enough material for a quiz without a model. Add more text to the lectures, or choose a chat model."), { statusCode: 400 });
+      const quiz: StudyQuiz = { id: randomUUID(), t: Date.now(), questions, offline: true, ...(p.level ? { level: p.level } : {}), ...(p.mock ? { mock: p.mock } : {}) };
+      d.quizzes.push(quiz);
+      if (d.quizzes.length > 200) d.quizzes.splice(0, d.quizzes.length - 200);
+      await this.save(d);
+      return quiz;
+    }
     const materialOf = (total: number) => {
       const budget = Math.floor(total / chosen.length);
       return chosen.map((l, i) => `### Lecture ${i + 1}: ${l.title}\n${(l.text.length > budget && l.summary ? l.summary : l.text).slice(0, budget)}`).join("\n\n");

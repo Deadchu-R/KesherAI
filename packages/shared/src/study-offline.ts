@@ -21,16 +21,57 @@ export function noteSentences(text: string): string[] {
     .filter((s) => s.length >= 25 && s.length <= 400 && /\p{L}{3}/u.test(s));
 }
 
-/** The topic words of a text (lower case, no stop words, 3+ letters), in order of appearance. */
-function words(text: string): string[] {
-  return (text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) ?? []).filter((w) => w.length >= 3 && !STOP.has(w) && !/^\d+$/.test(w));
+/** Hebrew one-letter prefixes (the, in, to, from, that, and, like). */
+const HE_PREFIX = "הבלמשוכ";
+const HE_WORD = /^[\u05d0-\u05ea]+$/u;
+
+/** The topic words of a text before any prefix is taken off (lower case, 3+ letters). */
+function rawWords(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) ?? [];
+}
+
+/**
+ * Takes a Hebrew one-letter prefix off a word, conservatively: never when the rest would be shorter than 3 letters;
+ * "ה" (the) always, because it is almost never a root letter at the start; the others (ב ל מ ש ו כ) only when the notes
+ * also use the rest of the word elsewhere (bare or with another prefix), since they are often part of the root.
+ * A second prefix (as in "והמיטוכונדריה") is taken off the same way.
+ * @param word one lower-case word
+ * @param seen every word of the notes, to look for the stem
+ */
+export function stripHebrewPrefix(word: string, seen: ReadonlySet<string>): string {
+  let w = word;
+  for (let i = 0; i < 2; i++) {
+    if (!HE_WORD.test(w) || w.length - 1 < 3 || !HE_PREFIX.includes(w[0]!)) break;
+    const rest = w.slice(1);
+    const known = w[0] === "ה" || seen.has(rest) || [...HE_PREFIX].some((p) => p !== w[0] && seen.has(p + rest));
+    if (!known) break;
+    w = rest;
+  }
+  return w;
+}
+
+/** Makes a function that turns a text's words into their stems (Hebrew prefixes off), knowing the whole notes. */
+function stemmer(whole: string): (w: string) => string {
+  const seen = new Set(rawWords(whole));
+  return (w) => stripHebrewPrefix(w, seen);
+}
+
+/** The topic words of a text (lower case, no stop words, 3+ letters, Hebrew prefixes off), in order of appearance. */
+function words(text: string, stem: (w: string) => string): string[] {
+  return rawWords(text).map((w) => (STOP.has(w) ? w : stem(w))).filter((w) => w.length >= 3 && !STOP.has(w) && !/^\d+$/.test(w));
 }
 
 /** How often each topic word appears. */
-function frequency(text: string): Map<string, number> {
+function frequency(text: string, stem: (w: string) => string): Map<string, number> {
   const f = new Map<string, number>();
-  for (const w of words(text)) f.set(w, (f.get(w) ?? 0) + 1);
+  for (const w of words(text, stem)) f.set(w, (f.get(w) ?? 0) + 1);
   return f;
+}
+
+/** A regular expression for a term as a whole word; a Hebrew term may carry up to two prefix letters (kept in group 2). */
+function termRe(term: string): RegExp {
+  const pre = HE_WORD.test(term) ? `([${HE_PREFIX}]{0,2})` : "()";
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${pre}${escapeRe(term)}(?=$|[^\\p{L}\\p{N}])`, "iu");
 }
 
 /**
@@ -42,9 +83,10 @@ function frequency(text: string): Map<string, number> {
 export function extractiveSummary(text: string, max = 8): string {
   const sentences = noteSentences(text);
   if (!sentences.length) return "";
-  const freq = frequency(text);
+  const stem = stemmer(text);
+  const freq = frequency(text, stem);
   const scored = sentences.map((s, i) => {
-    const ws = words(s);
+    const ws = words(s, stem);
     const sum = ws.reduce((n, w) => n + (freq.get(w) ?? 0), 0);
     return { s, i, score: (sum / Math.sqrt(ws.length || 1)) * (i === 0 ? 1.3 : 1) };
   });
@@ -64,9 +106,10 @@ export function extractiveSummary(text: string, max = 8): string {
 export function offlineTerms(text: string, max = 12): StudyTerm[] {
   const sentences = noteSentences(text);
   const out: StudyTerm[] = [];
-  const ranked = [...frequency(text)].filter(([w, n]) => n >= 2 && w.length >= 4).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length);
+  const ranked = [...frequency(text, stemmer(text))].filter(([w, n]) => n >= 2 && w.length >= 4).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length);
   for (const [w] of ranked) {
-    const s = sentences.find((x) => new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(w)}($|[^\\p{L}\\p{N}])`, "iu").test(x));
+    const re = termRe(w);
+    const s = sentences.find((x) => re.test(x));
     if (s) out.push({ term: w, explain: s.slice(0, 400) });
     if (out.length >= max) break;
   }
@@ -111,7 +154,7 @@ export function clozeQuestions(lectures: OfflineLecture[], count = 5, seed = 1):
   };
   const cands: Array<{ id: string; sentence: string; term: string }> = [];
   for (const p of per) for (const s of p.sentences) {
-    const term = p.terms.find((t) => new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(t)}($|[^\\p{L}\\p{N}])`, "iu").test(s));
+    const term = p.terms.find((t) => termRe(t).test(s));
     if (term) cands.push({ id: p.l.id, sentence: s, term });
   }
   const out: StudyQuestion[] = [];
@@ -122,7 +165,7 @@ export function clozeQuestions(lectures: OfflineLecture[], count = 5, seed = 1):
     const wrong = shuffle(pool.filter((t) => t !== c.term)).slice(0, 3);
     if (wrong.length < 3) continue;
     const options = shuffle([c.term, ...wrong]);
-    const q = c.sentence.replace(new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(c.term)}(?=$|[^\\p{L}\\p{N}])`, "iu"), (_m, pre: string) => `${pre}_____`);
+    const q = c.sentence.replace(termRe(c.term), (_m, pre: string, prefix: string) => `${pre}${prefix}_____`);
     usedTerms.add(c.term);
     out.push({ q, options, answer: options.indexOf(c.term), explain: c.sentence, lectureId: c.id });
   }
