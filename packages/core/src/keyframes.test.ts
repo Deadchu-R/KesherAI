@@ -83,6 +83,6 @@ test("keyExpr reads the time variable it is given, and the page's keys keep a wi
   const moved = K.moveKey!(grown, 1, 1, -0.5, -1, 1) as Key[];
   assert.equal(moved[1]!.v, -0.5);
   const props = (K as unknown as { PROPS: Record<string, { min: number; max: number; def: number }> }).PROPS;
-  assert.deepEqual(Object.keys(props), ["opacity", "scale", "x", "y"]);
+  assert.deepEqual(Object.keys(props), ["opacity", "scale", "x", "y", "cb", "cc", "cs"]);
   assert.equal(cleanKeys([{ t: 0, v: 9 }], 0.25, 4)[0]!.v, 4);
 });

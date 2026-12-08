@@ -42,10 +42,11 @@
           <label class="row"><span data-t="colB">Brightness</span> <input type="range" id="colB" min="-50" max="50" step="1" value="0" style="flex:1;min-width:0" /> <span id="colBV" class="mono" dir="ltr">0</span></label>
           <label class="row"><span data-t="colC">Contrast</span> <input type="range" id="colC" min="50" max="150" step="1" value="100" style="flex:1;min-width:0" /> <span id="colCV" class="mono" dir="ltr">100%</span></label>
           <label class="row"><span data-t="colS">Saturation</span> <input type="range" id="colS" min="0" max="200" step="1" value="100" style="flex:1;min-width:0" /> <span id="colSV" class="mono" dir="ltr">100%</span></label>
+          <div class="row"><button id="colKey" data-t="colKey" class="grow" title="Keys for all three at the playhead; then each slider sets a key">◆ Colour keys</button><button id="colUnkey" data-t="colUnkey" class="grow" hidden>Stop animating</button></div>
         </div>
         <!-- Opacity over time (After Effects' and Premiere's keyframes): ◆ puts a key at the playhead, the curve shows them -->
         <div id="opacityBox" class="stack">
-          <div class="row"><select id="keyProp" class="grow" aria-label="What to animate" data-ta="propL"><option value="opacity" data-t="opacityH">Opacity</option><option value="scale" data-t="pScale">Size</option><option value="x" data-t="pX">Horizontal place</option><option value="y" data-t="pY">Vertical place</option></select><button id="keyAdd" data-t="keyAdd" title="A key at the playhead">◆ Key</button><button id="keyDel" data-t="keyDel" title="Remove the chosen key">✕ Key</button></div>
+          <div class="row"><select id="keyProp" class="grow" aria-label="What to animate" data-ta="propL"><option value="opacity" data-t="opacityH">Opacity</option><option value="scale" data-t="pScale">Size</option><option value="x" data-t="pX">Horizontal place</option><option value="y" data-t="pY">Vertical place</option><option value="cb" data-t="colB">Brightness</option><option value="cc" data-t="colC">Contrast</option><option value="cs" data-t="colS">Saturation</option></select><button id="keyAdd" data-t="keyAdd" title="A key at the playhead">◆ Key</button><button id="keyDel" data-t="keyDel" title="Remove the chosen key">✕ Key</button></div>
           <label class="row"><input type="range" id="opacity" min="0" max="100" step="1" value="100" aria-label="Opacity" data-ta="opacityL" style="flex:1;min-width:0" /> <span id="opacityV" class="mono" dir="ltr">100%</span></label>
           <div class="curve" id="curve" dir="ltr" aria-label="Opacity keys" data-ta="curveL"><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline id="curveLine" fill="none" points="" /></svg><b class="ph" id="curvePh"></b></div>
           <label class="row" id="easeRow" hidden><span data-t="keyEase">From this key</span> <select id="keyEase"><option value="linear" data-t="eLinear">Straight</option><option value="ease" data-t="eEase">Smooth</option><option value="hold" data-t="eHold">Hold</option></select></label>
@@ -88,6 +89,7 @@
           <div id="duckSet" class="stack">
             <label class="row small"><span data-t="duckDepth">Lowered by</span><input type="range" id="duckDepth" min="3" max="30" step="1" value="10" /><span id="duckDepthN" dir="ltr">10 dB</span></label>
             <label class="row small"><span data-t="duckThr">Voice level</span><input type="range" id="duckThr" min="-50" max="-10" step="1" value="-30" /><span id="duckThrN" dir="ltr">-30 dB</span></label>
+            <div class="row small"><button id="duckKey" data-t="duckKey" class="grow" title="A depth key at the playhead; with keys, the slider sets a key there">◆ Depth key</button><button id="duckClear" data-t="duckClear" class="grow" hidden>Clear keys</button><span id="duckKeysN" dir="ltr"></span></div>
           </div>
         </div>
         <hr />

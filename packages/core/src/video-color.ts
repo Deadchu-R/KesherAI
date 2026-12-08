@@ -1,3 +1,5 @@
+import { keyExpr, type Keyframe } from "./keyframes.js";
+
 /**
  * Colour correction for the video export. The page (plugins/video-editor/ui/color.js) edits and previews it; a test
  * keeps the two cleaners the same.
@@ -32,13 +34,35 @@ export function cleanColour(given: unknown): Colour | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+/** A stretch's colour over time: keys for brightness (`b`), contrast (`c`) and saturation (`s`); see keyframes.ts. */
+export interface ColourKeys {
+  b?: Keyframe[];
+  c?: Keyframe[];
+  s?: Keyframe[];
+}
+
+/** Whether a stretch has any colour curve. */
+export function hasColourKeys(keys?: ColourKeys): boolean {
+  return !!(keys?.b?.length || keys?.c?.length || keys?.s?.length);
+}
+
 /**
- * The FFmpeg filter for a stretch's colour (`eq`), to put after the stretch's other picture filters.
+ * The FFmpeg filter for a stretch's colour (`eq`), to put after the stretch's other picture filters. A setting with
+ * keys follows its curve by the stretch's time `t` (`eval=frame`, linear / ease / hold between keys, as the player
+ * shows it); the others stay at the fixed value.
  *
  * @param colour - A cleaned setting.
- * @returns `,eq=...` (numbers only), or an empty string for an untouched stretch.
+ * @param keys - Cleaned curves for brightness, contrast and saturation (a missing one is not animated).
+ * @returns `,eq=...` (numbers and FFmpeg functions only), or an empty string for an untouched stretch.
  */
-export function colourFilter(colour?: Colour): string {
+export function colourFilter(colour?: Colour, keys?: ColourKeys): string {
+  if (hasColourKeys(keys)) {
+    const part = (n: "b" | "c" | "s", name: string, def: number): string => {
+      const k = keys?.[n];
+      return `${name}=${k?.length ? `'${keyExpr(k, def, "t")}'` : (colour?.[n] ?? def).toFixed(2)}`;
+    };
+    return `,eq=${part("b", "brightness", 0)}:${part("c", "contrast", 1)}:${part("s", "saturation", 1)}:eval=frame`;
+  }
   if (!colour) return "";
   return `,eq=brightness=${(colour.b ?? 0).toFixed(2)}:contrast=${(colour.c ?? 1).toFixed(2)}:saturation=${(colour.s ?? 1).toFixed(2)}`;
 }

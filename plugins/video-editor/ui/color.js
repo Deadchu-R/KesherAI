@@ -40,5 +40,45 @@
     return clean({ ...(color ?? {}), [name]: value });
   }
 
-  globalThis.KColor = { RANGE, clean, css, set };
+  /** The clip's keyed curve for each setting lives in these clip fields (keyframes.js PROPS): brightness, contrast, saturation. */
+  const KEYS = { b: "cb", c: "cc", s: "cs" };
+
+  /**
+   * The colour at `t` seconds into the clip (as played): a setting with keys follows its curve (linear unless a key says
+   * ease / hold; keyframes.js), the others keep the clip's fixed value. Cleaned, so the result goes straight to `css`.
+   */
+  function at(clip, t) {
+    const fixed = clean(clip?.color) ?? {};
+    const out = {};
+    for (const n of Object.keys(RANGE)) {
+      const keys = clip?.[KEYS[n]];
+      out[n] = Array.isArray(keys) && keys.length ? globalThis.KKeyframes.valueAt(keys, t, RANGE[n].def) : fixed[n];
+    }
+    return clean(out);
+  }
+
+  /** Whether the clip has any colour curve. */
+  const animated = (clip) => Object.values(KEYS).some((k) => Array.isArray(clip?.[k]) && clip[k].length > 0);
+
+  /** The clip with a key at `t` for each setting, at the colour as it is there (so a first key changes nothing on screen). */
+  function keyAll(clip, t) {
+    const now = { b: RANGE.b.def, c: RANGE.c.def, s: RANGE.s.def, ...(at(clip, t) ?? {}) };
+    const next = { ...clip };
+    for (const n of Object.keys(RANGE)) {
+      const f = KEYS[n], r = RANGE[n], keys = clip?.[f] ?? [];
+      next[f] = keys.length ? globalThis.KKeyframes.addKey(keys, t, now[n], undefined, r.min, r.max) : [{ t: 0, v: now[n] }, ...(t > 0.04 ? [{ t, v: now[n] }] : [])];
+    }
+    return next;
+  }
+
+  /** The clip with its colour curves removed and the colour at `t` kept as the fixed colour. */
+  function unkey(clip, t) {
+    const here = at(clip, t);
+    const next = { ...clip };
+    for (const f of Object.values(KEYS)) delete next[f];
+    if (here) next.color = here; else delete next.color;
+    return next;
+  }
+
+  globalThis.KColor = { RANGE, KEYS, clean, css, set, at, animated, keyAll, unkey };
 })();

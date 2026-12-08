@@ -11,7 +11,7 @@
   const HE = {
     editIn: "ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", make3d: "צור מודל תלת ממד מזה", make3dHint: "חפץ אחד, במחשב שלך", making3d: "יוצר את מודל התלת ממד… (כמה דקות, במחשב שלך)", model3dDownloading: "מודל התלת ממד בהורדה (עיגול ההורדות); נסה שוב כשיסתיים.",
     new: "חדש…", open: "פתח תמונה…", openRecent: "פתח אחרונים…", placeChat: "הוסף מהקבצים של הצ׳אט…", placeBank: "הוסף מבנק היצירות…", fromProject: "פתח מפרויקט משחק…", hPlace: "הוספת תמונה", openProject: "פתח פרויקט…", saveProject: "שמור פרויקט", export: "ייצא PNG", fit: "התאם",
-    brushH: "מברשת", hardness: "קשיחות", flow: "אטימות", selectionH: "בחירה", selAll: "הכל", selNone: "בטל", selInvert: "הפוך", selGrow: "הרחב", selShrink: "צמצם", wandNew: "חדשה", wandAdd: "הוסף", wandSub: "הסר", wandContig: "רק האזור הצמוד", wandHint: "הקש על צבע · Shift מוסיף · Alt מסיר", wandNone: "לא נבחר כלום; נסה סבילות גבוהה יותר", hWand: "שרביט קסמים", hSelGrow: "הרחבת הבחירה", featherPx: "מריחה", selFeather: "מרח קצוות", selSmooth: "החלק", hSelFeather: "מריחת קצוות הבחירה", hSelSmooth: "החלקת קצוות הבחירה", selNeed: "אין בחירה; בחר משהו קודם", gradLinear: "ישר", gradRadial: "מעגלי", gradReverse: "הפוך", gradHint: "גרור על התמונה: המסכה מראה בהתחלה ומסתירה בסוף", maskGradient: "מעבר", hGradient: "מעבר צבע במסכה", gradAdded: "נוספה מסכה והמעבר צויר עליה. אפשר לצייר עליה עוד.", hSelShrink: "צמצום הבחירה", clear: "נקה",
+    brushH: "מברשת", hardness: "קשיחות", flow: "אטימות", selectionH: "בחירה", selAll: "הכל", selNone: "בטל", selInvert: "הפוך", selGrow: "הרחב", selShrink: "צמצם", wandNew: "חדשה", wandAdd: "הוסף", wandSub: "הסר", wandContig: "רק האזור הצמוד", wandHint: "הקש על צבע · Shift מוסיף · Alt מסיר", wandNone: "לא נבחר כלום; נסה סבילות גבוהה יותר", hWand: "שרביט קסמים", hSelGrow: "הרחבת הבחירה", featherPx: "מריחה", selFeather: "מרח קצוות", selSmooth: "החלק", hSelFeather: "מריחת קצוות הבחירה", hSelSmooth: "החלקת קצוות הבחירה", selNeed: "אין בחירה; בחר משהו קודם", gradLinear: "ישר", gradRadial: "מעגלי", gradReverse: "הפוך", gradStopV: "מוצג", gradStopDel: "✕ עצירה", gradHint: "גרור על התמונה: המסכה מראה בהתחלה ומסתירה בסוף", maskGradient: "מעבר", hGradient: "מעבר צבע במסכה", gradAdded: "נוספה מסכה והמעבר צויר עליה. אפשר לצייר עליה עוד.", hSelShrink: "צמצום הבחירה", clear: "נקה",
     aiH: "AI (מודל התמונות שלך)", promptPh: "תאר מה לצייר…", aiLayer: "שכבה חדשה ממילים", aiInpaint: "צייר מחדש את הבחירה", strength: "כמה לשנות", aiUpscale: "הגדל פי 4", aiNoBg: "✂ הסרת רקע", aiExpand: "⤢ הרחבה ב-AI", expandAll: "‎+25% מכל הצדדים", expandSame: "התמונה כבר בצורה הזאת", hExpand: "הרחבה", expandLayer: "הקצוות שהורחבו", tapSel: "🎯 בחירה בהקשה", tapWorking: "מחפש את האובייקט… (Segment Anything במחשב)", tapNone: "לא נמצא שם כלום; הקש באמצע האובייקט", tapDone: "נבחר. Shift והקשה מוסיפים; שורת המשימות עובדת עליו.", maskH: "מסכה", maskApply: "החל", maskInvert: "הפוך", maskDelete: "מחק", hMask: "הוספת מסכה", hMaskApply: "החלת מסכה", hMaskInvert: "היפוך מסכה", hMaskDelete: "מחיקת מסכה", maskThumb: "המסכה: לבן מראה, שקוף מסתיר. הקש כדי לצייר עליה", maskHint: "מציירים עכשיו על המסכה: המכחול מראה, המחק מסתיר. הקש על התמונה הקטנה כדי לחזור לצייר על השכבה.", noBgWorking: "מסיר את הרקע… (BiRefNet במחשב)", noBgSetup: "מתקין את מסיר הרקע… (פעם אחת)", noBgLayer: "בלי רקע", hNoBg: "הסרת רקע",
     filtersH: "פילטרים (לשכבה הפעילה)", apply: "החל", layersH: "שכבות", layerOpacity: "אטימות שכבה",
     newH: "תמונה חדשה", width: "רוחב", height: "גובה", whiteBg: "רקע לבן", cancel: "ביטול", create: "צור",
@@ -19,7 +19,7 @@
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", curveHint: "הקש להוספת נקודה וגרור אותה; גרור החוצה כדי להסיר.", curveReset: "קו ישר", curveChan: "ערוץ", curveAria: "עקומה: הקש להוספת נקודה, גרור להזזה, גרור החוצה או הקש פעמיים להסרה", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
-    affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", hCurve: "נקודת עקומה", curveFull: "עקומה שומרת עד 16 נקודות.", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
+    affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjClip: "הגבל לשכבה שמתחת", hAdjClip: "הגבלת התאמה לשכבה שמתחת", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", hCurve: "נקודת עקומה", curveFull: "עקומה שומרת עד 16 נקודות.", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
     hCrop: "חיתוך", h_cw: "סיבוב 90° עם השעון", h_ccw: "סיבוב 90° נגד השעון", h_h: "היפוך התמונה לרוחב", h_v: "היפוך התמונה לגובה", h_lh: "היפוך השכבה לרוחב", h_lv: "היפוך השכבה לגובה", crop: "חיתוך", ratio: "יחס", cropHint: "גרור מסגרת. Enter מחיל, Esc מבטל.", apply2: "החל", free: "חופשי",
     uvGuide: "קווי UV (מדריך, לא נשמר)", paintLayer: "ציור", "back_model-editor": "חזרה למודל", fromModel: "הטקסטורה של המודל. כשתסיים: \"חזרה למודל\".",
     taskPh: "מה לעשות כאן? (ריק = מילוי שמתאים לסביבה)", pSelect: "בחירה", keysH: "קיצורים (כמו בפוטושופ)", close: "סגור",
@@ -1016,8 +1016,19 @@
     drawCurve();
     draw();
   });
+  $("adjClip").onchange = () => {
+    const l = active();
+    if (!l?.adj) return;
+    remember(T("hAdjClip", "Clip adjustment to the layer below"));
+    if ($("adjClip").checked) l.adj.clip = true; else delete l.adj.clip;
+    renderLayers();
+    draw();
+  };
   function syncAdjControls() {
     const l = active();
+    // "Clip to the layer below" is for an adjustment layer that has a layer under it.
+    $("adjClip").disabled = !l?.adj || doc.active < 1;
+    $("adjClip").checked = !!l?.adj?.clip;
     if (!l?.adj || l.adj.amount === undefined) return;
     $("filter").value = l.adj.kind;
     $("amount").value = l.adj.amount;
@@ -1280,6 +1291,7 @@
   /** One layer as an item for the graphics-card stack (gl-blend.js), or null when only the canvas path can do it. */
   function glItem(l) {
     if (!l.adj) return { canvas: l.canvas, x: l.x, y: l.y, opacity: l.opacity, blend: l.blend, mask: l.mask };
+    if (l.adj.clip) return null; // clipped to the layer below: the canvas path in compose() does it
     const k = l.adj.kind;
     let adj = null;
     if (k === "levels" || A.TONE_KINDS.includes(k)) {
@@ -1305,12 +1317,31 @@
     const items = GLS && plain.length ? plain.map(glItem) : null;
     const gpu = items && !items.includes(null) ? GLS.compose(doc.w, doc.h, items) : null;
     if (gpu) { x.drawImage(gpu, 0, 0); return c; }
-    for (const l of doc.layers) {
+    for (let i = 0; i < doc.layers.length; i++) {
+      const l = doc.layers[i];
       // A guide (a model's UV layout) is shown while painting and never goes into the picture.
       if (!l.visible || (l.guide && !guides)) continue;
       x.globalAlpha = l.opacity;
       x.globalCompositeOperation = l.adj ? "source-over" : l.blend;
-      x.drawImage(l.adj ? adjusted(l, c) : shown(l), l.adj ? 0 : l.x, l.adj ? 0 : l.y);
+      let effect = null;
+      if (l.adj) {
+        effect = adjusted(l, c);
+        // Clipped: the change shows only where the base layer (under the clipped ones) has picture; a hidden base hides it.
+        if (l.adj.clip) {
+          const base = doc.layers[A.clipBase(doc.layers, i)];
+          if (!base || !base.visible || (base.guide && !guides)) continue;
+          if (!base.adj) { // (an adjustment base has no pixels of its own: the whole picture is its reach)
+            const m = document.createElement("canvas");
+            m.width = effect.width;
+            m.height = effect.height;
+            m.getContext("2d").drawImage(shown(base), base.x, base.y);
+            const g = effect.getContext("2d");
+            g.globalCompositeOperation = "destination-in";
+            g.drawImage(m, 0, 0);
+          }
+        }
+      }
+      x.drawImage(effect ?? shown(l), l.adj ? 0 : l.x, l.adj ? 0 : l.y);
     }
     return c;
   }
@@ -1467,7 +1498,7 @@
         Object.assign(l, { visible: s.visible, opacity: s.opacity, blend: s.blend, x: s.x, y: s.y });
         if (s.text && typeof s.text.value === "string") l.text = { ...s.text };
         // A project file is not trusted: only known kinds and plain numbers come in.
-        if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1, ...(A.adjRange(s.adj) ? { range: s.adj.range } : {}), ...(s.adj.kind === "curves" && A.cleanCurve(s.adj.points) ? { points: A.cleanCurve(s.adj.points) } : {}), ...(s.adj.kind === "curves" && A.cleanChannels(s.adj.channels) ? { channels: A.cleanChannels(s.adj.channels) } : {}) };
+        if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1, ...(A.adjRange(s.adj) ? { range: s.adj.range } : {}), ...(s.adj.clip === true ? { clip: true } : {}), ...(s.adj.kind === "curves" && A.cleanCurve(s.adj.points) ? { points: A.cleanCurve(s.adj.points) } : {}), ...(s.adj.kind === "curves" && A.cleanChannels(s.adj.channels) ? { channels: A.cleanChannels(s.adj.channels) } : {}) };
         doc.layers.push(l);
       }
       doc.active = Math.min(p.active, doc.layers.length - 1);
@@ -1699,7 +1730,7 @@
 
   // ---------- pixel selections (select.js): the Magic Wand and Colour Range, grow and shrink ----------
   let S = null; // select.js, loaded at start
-  import("./select.js").then((m) => { S = m; });
+  import("./select.js").then((m) => { S = m; gradStops = m.cleanStops(null); drawStops(); });
   /** The current selection as a doc-sized 0/1 mask (null when nothing is selected). */
   function selectionBits() {
     if (!selection) return null;
@@ -1754,13 +1785,64 @@
       cover = new Uint8ClampedArray(mw * mh);
       for (let i = 0; i < cover.length; i++) cover[i] = sd[i * 4];
     }
-    S.applyGradient(alpha, mw, mh, { x0: a.x, y0: a.y, x1: b.x, y1: b.y, type: $("gradType").value, reverse: $("gradReverse").checked, ox: l.x, oy: l.y }, cover);
+    S.applyGradient(alpha, mw, mh, { x0: a.x, y0: a.y, x1: b.x, y1: b.y, type: $("gradType").value, reverse: $("gradReverse").checked, stops: gradStops, ox: l.x, oy: l.y }, cover);
     for (let i = 0; i < alpha.length; i++) { img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255; img.data[i * 4 + 3] = alpha[i]; }
     g.putImageData(img, 0, 0);
     renderLayers();
     draw();
     if (fresh) msg(T("gradAdded", "A mask was added and the gradient drawn on it. You can paint on it more."));
   }
+  // The gradient's stops (select.js `cleanStops`): a bar with one handle per stop. Tap the bar to add a stop, drag a handle
+  // along (position) and down (hidden) or use the slider; works with touch, pen and mouse. The next drag on the picture uses them.
+  let gradStops = [{ p: 0, v: 1 }, { p: 1, v: 0 }], stopSel = 0;
+  /** Draws the bar's fade and one handle for each stop. */
+  function drawStops() {
+    const bar = $("gradStops");
+    if (!bar || !S) return;
+    stopSel = Math.min(stopSel, gradStops.length - 1);
+    bar.replaceChildren();
+    const fade = document.createElement("div");
+    fade.className = "fade";
+    fade.style.background = S.stopsCss(gradStops);
+    bar.append(fade);
+    gradStops.forEach((st, n) => {
+      const h = document.createElement("i");
+      h.style.left = `${st.p * 100}%`;
+      h.style.top = `${(1 - st.v) * 100}%`;
+      h.className = n === stopSel ? "on" : "";
+      h.dataset.n = String(n);
+      h.setAttribute("role", "button");
+      bar.append(h);
+    });
+    const v = Math.round(gradStops[stopSel].v * 100);
+    $("gradStopV").value = String(v);
+    $("gradStopVN").textContent = `${v}%`;
+    $("gradStopDel").disabled = gradStops.length <= 2;
+  }
+  $("gradStops").onpointerdown = (e) => {
+    if (!S) return;
+    const bar = $("gradStops"), box = bar.getBoundingClientRect();
+    const at = (ev) => ({ p: Math.min(1, Math.max(0, (ev.clientX - box.left) / box.width)), v: 1 - Math.min(1, Math.max(0, (ev.clientY - box.top) / box.height)) });
+    let n = e.target.dataset?.n !== undefined ? Number(e.target.dataset.n) : -1;
+    e.preventDefault();
+    if (n < 0) { const a = at(e); gradStops = S.addStop(gradStops, a.p, S.stopValue(gradStops, a.p)); n = gradStops.findIndex((x) => Math.abs(x.p - a.p) < 0.011); }
+    stopSel = Math.max(0, n);
+    drawStops();
+    bar.setPointerCapture?.(e.pointerId);
+    const move = (ev) => {
+      const a = at(ev);
+      gradStops = S.moveStop(gradStops, stopSel, a.p, a.v);
+      stopSel = gradStops.findIndex((x) => Math.abs(x.p - Math.round(a.p * 1000) / 1000) < 0.011 && Math.abs(x.v - Math.round(a.v * 1000) / 1000) < 0.011);
+      if (stopSel < 0) stopSel = 0;
+      drawStops();
+    };
+    const up = () => { bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", up); bar.removeEventListener("pointercancel", up); };
+    bar.addEventListener("pointermove", move);
+    bar.addEventListener("pointerup", up);
+    bar.addEventListener("pointercancel", up);
+  };
+  $("gradStopV").oninput = () => { if (!S) return; const st = gradStops[stopSel]; gradStops = S.moveStop(gradStops, stopSel, st.p, Number($("gradStopV").value) / 100); stopSel = gradStops.findIndex((x) => x.p === st.p); drawStops(); };
+  $("gradStopDel").onclick = () => { if (!S) return; gradStops = S.removeStop(gradStops, stopSel); stopSel = 0; drawStops(); };
   $("maskGradient").onclick = () => { setTool("gradient"); app.classList.remove("sheet", "sheet-layers", "sheet-ai", "sheet-top"); };
   // Feather (soft edge, kept as a 0..255 map the selection's mask and AI repaint use) and Smooth (rounder edge).
   $("featherPx").oninput = () => { $("featherOut").textContent = $("featherPx").value; };

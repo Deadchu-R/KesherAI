@@ -5573,3 +5573,9 @@ Node 22), not on the PC.
 - Stopped at: code and tests done; device checks (phone and PC) and rendering the board are left to the lead.
 
 - 2026-12-08 (study-v) Offline Study, step 2: prefix stripping is conservative on purpose (a wrong strip makes a wrong term, a missed one only a longer term): ה always, other letters need the bare stem seen in the same notes. Deck JSON with progress is separate from the course share file (which resets cards). Stopped at: code and tests done; phone check open. Next: offline audio overview from the rule summary.
+
+## 2026-12-08 Editors leftovers build notes (ed-w; no new research, from the existing editor entries)
+- Models followed: After Effects / Premiere keyframes (linear between keys, ease and hold per key) for colour and ducking; Premiere's Essential Sound ducking amount over time; Photoshop's gradient editor (stops on a bar) and "Create Clipping Mask" / Affinity's "Clip to layer below"; Blender's auto-key record button and Maya's auto key (a change at a frame becomes a key there).
+- Language and weight: all pure logic is plain JS with no dependencies, shared by the page and the tests; the export side is FFmpeg expressions (`eq eval=frame`) and `asendcmd` (the compressor ratio, read every 0.5 s, at most 400 commands), no extra process. To measure: export speed of colour keys on a long 1080p clip.
+- Tasks: check colour keys, depth keys, gradient stops, clip and auto-key at 390/1280 and in remote; text animation; colour wheels / LUTs.
+- Stopped at: auto-key is done; next in the 3D list is the curve editor and bones.

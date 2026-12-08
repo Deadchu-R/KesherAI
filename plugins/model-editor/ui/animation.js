@@ -133,6 +133,39 @@ export function sampleKeys(keys, t) {
   return { p: mix(a.p, b.p), r: quatToEuler(q), s: mix(a.s, b.s), q };
 }
 
+/**
+ * Whether two poses ({ p, r, s }) are the same within `tol`: position and scale by value, rotation by the quaternion
+ * (so 0 and 360 degrees are the same turn).
+ */
+export function samePose(a, b, tol = 1e-4) {
+  if (!a || !b) return false;
+  const close = (x, y) => x.every((v, i) => Math.abs(v - y[i]) <= tol);
+  const qa = eulerToQuat(a.r), qb = eulerToQuat(b.r);
+  const dot = Math.abs(qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3]);
+  return close(a.p, b.p) && close(a.s, b.s) && 1 - dot <= tol;
+}
+
+/**
+ * Auto-key (Blender's record button, Maya's auto key): the keys after a part's transform was changed while the timeline
+ * sat on time `t`. The new pose becomes a key at `t` (an old key there keeps its easing). Nothing is added when the
+ * pose did not really change: it equals `before` (the pose when the gesture began) or, with no `before`, what the clip
+ * already gives at `t`. A part that had no keys yet and is changed away from time 0 also gets a key at 0 holding
+ * `before`, so the clip starts from where the part stood instead of being a single held pose.
+ * @param {object[]} keys the part's keys (cleaned)
+ * @param {number} t the playhead, seconds
+ * @param {{p:number[],r:number[],s:number[]}} pose the part's transform now (rotation in degrees)
+ * @param {{p:number[],r:number[],s:number[]}} [before] the pose before the change
+ * @returns the same list when nothing changed, else a new one
+ */
+export function autoKey(keys, t, pose, before) {
+  const time = keyTime(t);
+  const current = before ?? (keys.length ? sampleKeys(keys, time) : null);
+  if (current && samePose(current, pose)) return keys;
+  let next = keys;
+  if (!keys.length && before && time > 0) next = setKey(next, 0, before, "ease");
+  return setKey(next, time, pose, keys.length ? undefined : "ease");
+}
+
 /** The clip's length: the longer of the length chosen and the last key of any part (`lists` = every part's keys). */
 export function clipDuration(chosen, lists) {
   const last = Math.max(0, ...lists.map((ks) => ks?.[ks.length - 1]?.t ?? 0));

@@ -57,12 +57,16 @@
   /**
    * What each animated property of a clip may be: opacity 0..1 (1 = as it is), scale 0.25..4 (1 = as it is), and the
    * picture's place x / y as a fraction of the frame from the middle (-1..1, 0 = centred). Keys are `clip[name]`.
+   * `cb`, `cc` and `cs` are the colour's brightness, contrast and saturation over time (same ranges as color.js).
    */
   const PROPS = {
     opacity: { min: 0, max: 1, def: 1 },
     scale: { min: 0.25, max: 4, def: 1 },
     x: { min: -1, max: 1, def: 0 },
     y: { min: -1, max: 1, def: 0 },
+    cb: { min: -0.5, max: 0.5, def: 0 },
+    cc: { min: 0.5, max: 1.5, def: 1 },
+    cs: { min: 0, max: 2, def: 1 },
   };
 
   /** The curve with a key at `t` (a key already there is replaced, but its ease is kept unless one is given). */

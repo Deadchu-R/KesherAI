@@ -349,3 +349,17 @@ export function makeAdj(kind, amount, range, points, channels) {
   const r = adjRange({ kind, range });
   return r ? { ...adj, range: r } : adj;
 }
+
+/**
+ * The layer that an adjustment layer is clipped to (Photoshop's "Create Clipping Mask", Affinity's "Clip to layer
+ * below"): the nearest layer under it that is not itself a clipped adjustment layer, so several clipped adjustments in
+ * a row all act on the same base. An adjustment is clipped when its `adj.clip` is true.
+ * @param {{adj?: {clip?: boolean}}[]} layers the stack, bottom first
+ * @param {number} i the adjustment layer's place
+ * @returns {number} the base layer's place, or -1 when the layer is not a clipped adjustment or has nothing under it
+ */
+export function clipBase(layers, i) {
+  if (!layers[i]?.adj?.clip) return -1;
+  for (let j = i - 1; j >= 0; j--) if (!layers[j].adj?.clip) return j;
+  return -1;
+}

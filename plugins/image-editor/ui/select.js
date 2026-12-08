@@ -131,26 +131,103 @@ export function gradientPosition(x, y, g) {
   return Math.max(0, Math.min(1, t));
 }
 
+/** The plain two-stop gradient: fully shown at the start, hidden at the end. */
+export const DEFAULT_STOPS = [{ p: 0, v: 1 }, { p: 1, v: 0 }];
+const MAX_STOPS = 16;
+/** Two stops closer than this (0..1 of the drag) are one stop, so a tap on a handle does not make a twin. */
+const STOP_SAME = 0.01;
+
+/**
+ * Safe gradient stops from anything saved or sent (Photoshop's gradient editor, for a mask): `p` is the place along the
+ * drag (0 to 1), `v` how much shows there (0 hidden to 1 shown). Finite numbers only, clamped, sorted, stops at the
+ * same place merged (the later one wins), at most 16. Fewer than two stops gives the default.
+ * @param {unknown} given
+ * @returns {{p:number,v:number}[]}
+ */
+export function cleanStops(given) {
+  if (!Array.isArray(given)) return DEFAULT_STOPS.map((s) => ({ ...s }));
+  const out = [];
+  for (const g of given.slice(0, MAX_STOPS * 4)) {
+    const p = g?.p, v = g?.v;
+    if (typeof p !== "number" || typeof v !== "number" || !Number.isFinite(p) || !Number.isFinite(v)) continue;
+    out.push({ p: Math.round(Math.min(1, Math.max(0, p)) * 1000) / 1000, v: Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000 });
+  }
+  out.sort((a, b) => a.p - b.p);
+  const merged = [];
+  for (const s of out) {
+    if (merged.length && s.p - merged[merged.length - 1].p < STOP_SAME) merged[merged.length - 1] = s;
+    else merged.push(s);
+  }
+  return merged.length >= 2 ? merged.slice(0, MAX_STOPS) : DEFAULT_STOPS.map((s) => ({ ...s }));
+}
+
+/**
+ * How much shows at place `t` (0..1) along a gradient: a straight line between the two stops around it; before the
+ * first stop and after the last one it stays at that stop's value.
+ * @param {{p:number,v:number}[]} stops cleaned stops (`cleanStops`)
+ * @param {number} t
+ */
+export function stopValue(stops, t) {
+  if (t <= stops[0].p) return stops[0].v;
+  const last = stops[stops.length - 1];
+  if (t >= last.p) return last.v;
+  let i = 0;
+  while (stops[i + 1].p <= t) i++;
+  const a = stops[i], b = stops[i + 1];
+  return a.v + ((b.v - a.v) * (t - a.p)) / (b.p - a.p);
+}
+
+/** The stops with one at `p` showing `v` (a stop already there is replaced); the editor's "tap the bar" step. */
+export function addStop(stops, p, v) {
+  return cleanStops([...stops.filter((s) => Math.abs(s.p - p) >= STOP_SAME), { p, v }]);
+}
+
+/** Stop number `i` moved to place `p` and amount `v`; the list stays sorted and never drops under two stops. */
+export function moveStop(stops, i, p, v) {
+  if (!stops[i]) return stops;
+  return cleanStops([...stops.filter((_, j) => j !== i), { p, v }]);
+}
+
+/** The stops without number `i` (the last two cannot be removed). */
+export function removeStop(stops, i) {
+  return stops.length > 2 ? stops.filter((_, j) => j !== i) : stops;
+}
+
+/** The stops flipped end to end (Reverse). */
+export function reverseStops(stops) {
+  return stops.map((s) => ({ p: Math.round((1 - s.p) * 1000) / 1000, v: s.v })).reverse();
+}
+
+/**
+ * The CSS `linear-gradient` that previews the stops in the editor's bar: transparent where hidden, white where shown.
+ * @param {{p:number,v:number}[]} stops
+ */
+export function stopsCss(stops) {
+  return `linear-gradient(to right, ${stops.map((s) => `rgba(255,255,255,${s.v}) ${(s.p * 100).toFixed(1)}%`).join(", ")})`;
+}
+
 /**
  * Paints a gradient onto a mask's alpha plane (what shows, 0 to 255): fully shown at the start of the drag, fully hidden
  * at its end (`reverse` swaps them). One call is one undo step in the editor.
  * @param {Uint8ClampedArray} alpha the mask's alpha, `w * h` long; changed in place
  * @param {number} w mask width
  * @param {number} h mask height
- * @param {{x0:number,y0:number,x1:number,y1:number,type?:"linear"|"radial",reverse?:boolean,ox?:number,oy?:number}} g the drag in picture pixels; `ox`, `oy` is where the mask's top-left sits in the picture
+ * @param {{x0:number,y0:number,x1:number,y1:number,type?:"linear"|"radial",reverse?:boolean,stops?:{p:number,v:number}[],ox?:number,oy?:number}} g the drag in picture pixels; `stops` (cleaned) shape the fade, none = shown at the start and hidden at the end; `ox`, `oy` is where the mask's top-left sits in the picture
  * @param {Uint8ClampedArray|null} [cover] how much each pixel may change (0 to 255, e.g. a feathered selection); null = all
  * @returns false when the drag has no length (nothing changed)
  */
 export function applyGradient(alpha, w, h, g, cover = null) {
   if (g.x0 === g.x1 && g.y0 === g.y1) return false;
   const ox = g.ox || 0, oy = g.oy || 0;
+  const stops = g.stops ? cleanStops(g.stops) : null;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const c = cover ? cover[i] : 255;
       if (!c) continue;
       const t = gradientPosition(x + ox, y + oy, g);
-      const v = 255 * (g.reverse ? t : 1 - t);
+      // With stops: the place along the drag (flipped by Reverse) reads the stops' line; without: straight shown -> hidden.
+      const v = 255 * (stops ? stopValue(stops, g.reverse ? 1 - t : t) : g.reverse ? t : 1 - t);
       alpha[i] = Math.round(alpha[i] + (v - alpha[i]) * (c / 255));
     }
   }

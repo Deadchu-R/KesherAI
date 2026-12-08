@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { applyGradient, combineMasks, featherMask, gradientPosition, growMask, maskCount, maskToRgba, selectMode, smoothMask, wandMask } from "../../../plugins/image-editor/ui/select.js";
+import { addStop, applyGradient, cleanStops, moveStop, removeStop, reverseStops, stopsCss, stopValue, combineMasks, featherMask, gradientPosition, growMask, maskCount, maskToRgba, selectMode, smoothMask, wandMask } from "../../../plugins/image-editor/ui/select.js";
 
 /** A w*h picture from a string rows ("." = black, "#" = white, "g" = near-black grey). */
 function pic(rows: string[]) {
@@ -126,4 +126,39 @@ test("smooth rounds a jagged edge and drops a lone speck", () => {
   assert.equal(m[2 * w + 4], 0, "the hole is there");
   assert.equal(smoothMask(m, w, h, 1)[2 * w + 4], 1, "smoothing fills the speck-sized hole");
   assert.deepEqual([...smoothMask(m, w, h, 0)], [...m]);
+});
+
+test("gradient stops: cleaned, sorted, merged; fewer than two give the plain fade", () => {
+  assert.deepEqual(cleanStops(undefined), [{ p: 0, v: 1 }, { p: 1, v: 0 }]);
+  assert.deepEqual(cleanStops([{ p: 0.5, v: 0.5 }]), [{ p: 0, v: 1 }, { p: 1, v: 0 }]);
+  assert.deepEqual(cleanStops([{ p: 2, v: -3 }, { p: "x", v: 1 }, { p: 0.3, v: 1 }, { p: 0.305, v: 0.2 }]), [{ p: 0.305, v: 0.2 }, { p: 1, v: 0 }]);
+  assert.equal(cleanStops(Array.from({ length: 80 }, (_, i) => ({ p: i / 80, v: 1 }))).length, 16);
+});
+
+test("gradient stops: linear between stops, the ends hold, and add / move / remove / reverse keep them valid", () => {
+  const st = [{ p: 0.2, v: 1 }, { p: 0.6, v: 0 }, { p: 1, v: 1 }];
+  assert.equal(stopValue(st, 0), 1);
+  assert.ok(Math.abs(stopValue(st, 0.4) - 0.5) < 1e-9);
+  assert.ok(Math.abs(stopValue(st, 0.8) - 0.5) < 1e-9);
+  assert.equal(stopValue(st, 1), 1);
+  assert.deepEqual(addStop(st, 0.4, 0.3).map((x) => x.p), [0.2, 0.4, 0.6, 1]);
+  assert.equal(addStop(st, 0.601, 0.9).length, 3);
+  assert.deepEqual(moveStop(st, 1, 0.1, 0.5).map((x) => x.p), [0.1, 0.2, 1]);
+  assert.equal(removeStop(st, 1).length, 2);
+  assert.equal(removeStop(removeStop(st, 1), 0).length, 2);
+  assert.deepEqual(reverseStops([{ p: 0, v: 1 }, { p: 0.25, v: 0.5 }, { p: 1, v: 0 }]), [{ p: 0, v: 0 }, { p: 0.75, v: 0.5 }, { p: 1, v: 1 }]);
+  assert.ok(stopsCss(st).startsWith("linear-gradient(to right, rgba(255,255,255,1) 20.0%"));
+});
+
+test("applyGradient with stops: a dip in the middle, Reverse flips it, and no stops keeps the plain fade", () => {
+  const dip = [{ p: 0, v: 1 }, { p: 0.5, v: 0 }, { p: 1, v: 1 }];
+  const a = new Uint8ClampedArray(11).fill(7);
+  applyGradient(a, 11, 1, { x0: 0, y0: 0, x1: 10, y1: 0, stops: dip });
+  assert.deepEqual([a[0], a[5], a[10]], [255, 0, 255]);
+  const r = new Uint8ClampedArray(11);
+  applyGradient(r, 11, 1, { x0: 0, y0: 0, x1: 10, y1: 0, stops: [{ p: 0, v: 1 }, { p: 0.2, v: 0 }, { p: 1, v: 0 }], reverse: true });
+  assert.deepEqual([r[0], r[8], r[10]], [0, 0, 255]);
+  const plain = new Uint8ClampedArray(11);
+  applyGradient(plain, 11, 1, { x0: 0, y0: 0, x1: 10, y1: 0, stops: [{ p: 0, v: 1 }, { p: 1, v: 0 }] });
+  assert.deepEqual([plain[0], plain[5], plain[10]], [255, 128, 0]);
 });

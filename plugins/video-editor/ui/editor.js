@@ -20,7 +20,7 @@
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
     transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `הסר ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
-    opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", pScale: "גודל", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
+    opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
     nothing: "אין קליפ מתחת לראש הניגון", summary: (n, len) => `${n} קליפים · ${len}`, loading: "טוען את הווידאו…",
     cutLine: "לחתוך את זה מהווידאו", kPlay: "נגן / עצור", kJkl: "אחורה 5 שנ׳ / עצור / קדימה (פעמיים = מהר)", kFrame: "פריים", kSec: "שנייה", kSplit: "פיצול בראש הניגון", kTrim: "קיצוץ ההתחלה / הסוף עד ראש הניגון", kDel: "מחיקת הקליפ (הרווח נסגר)", kUndo: "ביטול / ביצוע שוב", kZoom: "זום בציר הזמן", kMove: "הזזת הקליפ שמאלה / ימינה",
@@ -684,7 +684,9 @@
     textOver.style.opacity = String(Math.max(0, Math.min(1, (t - on.start) / d, (on.end - t) / d)));
   }
   const musicAudio = document.createElement("audio");
-  const musicSettings = () => ({ volume: Number($("musicVol").value) / 100, fadeIn: Number($("fadeIn").value) || 0, fadeOut: Number($("fadeOut").value) || 0, duck: $("duck").checked, ...(() => { const d = window.KDuck.clean({ depth: Number($("duckDepth").value), threshold: Number($("duckThr").value) }); return { duckDepth: d.depth, duckThreshold: d.threshold }; })() });
+  /** The depth over the timeline ({ t, v } in seconds and dB; duck.js); none = the fixed "Lowered by" depth everywhere. */
+  let duckKeys = [];
+  const musicSettings = () => ({ volume: Number($("musicVol").value) / 100, fadeIn: Number($("fadeIn").value) || 0, fadeOut: Number($("fadeOut").value) || 0, duck: $("duck").checked, duckKeys, ...(() => { const d = window.KDuck.clean({ depth: Number($("duckDepth").value), threshold: Number($("duckThr").value) }); return { duckDepth: d.depth, duckThreshold: d.threshold }; })() });
   function musicLevel(t) {
     if (!music) return 0;
     const m = musicSettings(), rel = t - music.start, end = total() - music.start;
@@ -693,7 +695,7 @@
     if (m.fadeIn && rel < m.fadeIn) v *= rel / m.fadeIn;
     if (m.fadeOut && end - rel < m.fadeOut) v *= Math.max(0, end - rel) / m.fadeOut;
     // Someone speaking now (a transcript line under the playhead): lower, as the export's ducking does.
-    if (m.duck && captions().some((c) => t >= c.start && t <= c.end)) v *= window.KDuck.gain(m.duckDepth);
+    if (m.duck && captions().some((c) => t >= c.start && t <= c.end)) v *= window.KDuck.gainAt(m.duckKeys, t, m.duckDepth);
     return Math.min(1, v);
   }
   function syncMusic(t, playing) {
@@ -737,8 +739,17 @@
       await setMusic(r.path);
     } catch (e) { msg(e.message, true); } finally { busy(""); $("musicInput").value = ""; }
   };
-  $("musicRemove").onclick = () => { music = null; musicAudio.pause(); musicAudio.removeAttribute("src"); $("musicTools").hidden = true; $("musicRemove").hidden = true; $("musicPick").value = ""; render(); };
+  $("musicRemove").onclick = () => { music = null; duckKeys = []; syncDuckKeys(); musicAudio.pause(); musicAudio.removeAttribute("src"); $("musicTools").hidden = true; $("musicRemove").hidden = true; $("musicPick").value = ""; render(); };
   for (const id of ["musicVol", "fadeIn", "fadeOut", "duck", "duckDepth", "duckThr"]) $(id).oninput = () => { $("musicVolN").textContent = `${$("musicVol").value}%`; $("duckDepthN").textContent = `${$("duckDepth").value} dB`; $("duckThrN").textContent = `${$("duckThr").value} dB`; $("duckSet").hidden = !$("duck").checked; render(); };
+  /** The ducking keys' row: how many there are, and the button that clears them. */
+  function syncDuckKeys() {
+    $("duckKeysN").textContent = duckKeys.length ? `◆ ${duckKeys.length}` : "";
+    $("duckClear").hidden = !duckKeys.length;
+  }
+  // Keys: the slider sets a key at the playhead once there are keys (like the opacity slider); the button adds the first.
+  $("duckKey").onclick = () => { duckKeys = window.KDuck.setKey(duckKeys.length ? duckKeys : [{ t: 0, v: Number($("duckDepth").value) }], now, Number($("duckDepth").value)); syncDuckKeys(); render(); };
+  $("duckClear").onclick = () => { duckKeys = []; syncDuckKeys(); render(); };
+  $("duckDepth").addEventListener("change", () => { if (duckKeys.length) { duckKeys = window.KDuck.setKey(duckKeys, now, Number($("duckDepth").value)); syncDuckKeys(); render(); } });
   const editKey = () => `edit:${source?.path ?? ""}`;
   /** The edit is kept while she is in the sound editor, so coming back finds it as it was. */
   const saveEdit = () => kesher.call("storage.set", { key: editKey(), value: { clips, media: media.slice(1).map(({ path, kind, duration, name }) => ({ path, kind, duration, name })), texts, at: Date.now() } }).catch(() => undefined);
@@ -1050,15 +1061,23 @@
   const COLOR_SLIDERS = { b: ["colB", 100, (v) => `${v > 0 ? "+" : ""}${v}`], c: ["colC", 100, (v) => `${v}%`], s: ["colS", 100, (v) => `${v}%`] };
   /** Shows the chosen clip's colour in the sliders. */
   function syncColor(c) {
-    const col = window.KColor.clean(c?.color) ?? {};
+    // Sliders show the colour at the playhead (a keyed setting moves along its curve).
+    const col = (c && window.KColor.at(c, Math.max(0, Math.min(len(c), now - startOf(chosen))))) ?? {};
     for (const [n, [id, k, label]] of Object.entries(COLOR_SLIDERS)) {
       $(id).value = String(Math.round((col[n] ?? window.KColor.RANGE[n].def) * k));
       $(id + "V").textContent = label($(id).value);
       $(id).disabled = !c || media[mOf(c)]?.kind === "image";
     }
-    $("colorReset").disabled = !col.b && !col.c && !col.s;
+    $("colorReset").disabled = !c?.color && !window.KColor.animated(c);
+    $("colUnkey").hidden = !window.KColor.animated(c);
+    $("colKey").disabled = !c || media[mOf(c)]?.kind === "image";
     // The player shows the colour of the clip under the playhead.
-    video.style.filter = window.KColor.css(clips[locate(now).i]?.color);
+    drawColor();
+  }
+  /** The player's colour filter for the clip under the playhead, by its fixed colour and colour curves (colour.js `at`). */
+  function drawColor() {
+    const { i, start } = locate(now);
+    video.style.filter = window.KColor.css(window.KColor.at(clips[i] ?? {}, now - start));
   }
   for (const [n, [id, k, label]] of Object.entries(COLOR_SLIDERS)) {
     $(id).oninput = () => { $(id + "V").textContent = label($(id).value); };
@@ -1066,17 +1085,36 @@
       const c = clips[chosen];
       if (!c) return;
       remember();
-      c.color = window.KColor.set(c.color, n, Number($(id).value) / k);
+      const v = Number($(id).value) / k, f = window.KColor.KEYS[n], r = window.KColor.RANGE[n];
+      if (c[f]?.length) c[f] = window.KKeyframes.addKey(c[f], Math.max(0, Math.min(len(c), now - startOf(chosen))), v, undefined, r.min, r.max); // keyed: a key at the playhead
+      else c.color = window.KColor.set(c.color, n, v);
       if (!c.color) delete c.color;
       after();
       void saveEdit();
     };
   }
+  $("colKey").onclick = () => {
+    const c = clips[chosen];
+    if (!c) return;
+    remember();
+    Object.assign(c, window.KColor.keyAll(c, Math.max(0, Math.min(len(c), now - startOf(chosen)))));
+    after();
+    void saveEdit();
+  };
+  $("colUnkey").onclick = () => {
+    const c = clips[chosen];
+    if (!c) return;
+    remember();
+    clips[chosen] = window.KColor.unkey(c, Math.max(0, Math.min(len(c), now - startOf(chosen))));
+    after();
+    void saveEdit();
+  };
   $("colorReset").onclick = () => {
     const c = clips[chosen];
-    if (!c?.color) return;
+    if (!c?.color && !window.KColor.animated(c)) return;
     remember();
     delete c.color;
+    for (const f of Object.values(window.KColor.KEYS)) delete c[f];
     after();
     void saveEdit();
   };
@@ -1127,6 +1165,7 @@
     // Size and place: the picture moves inside the player (a fraction of its own size, as the export moves it by the frame's).
     const sc = KF.valueAt(clips[i]?.scale, now - start, 1), px = KF.valueAt(clips[i]?.x, now - start, 0), py = KF.valueAt(clips[i]?.y, now - start, 0);
     video.style.transform = exact.style.transform = still.style.transform = sc === 1 && !px && !py ? "" : `translate(${(px * 100).toFixed(2)}%, ${(py * 100).toFixed(2)}%) scale(${sc})`;
+    drawColor();
     const { c, keys, at } = opacityNow();
     $("opacity").disabled = !c;
     if (!sliding) $("opacity").value = String(Math.round(KF.valueAt(keys, at, PR().def) * 100));

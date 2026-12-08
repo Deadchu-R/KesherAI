@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { adjFilter, adjRange, adjToneLut, adjToneLuts, applyLut, cleanChannels, cleanCurve, colorPixels, curveIsIdentity, curvePointsLut, levelsLut, makeAdj, rangePixels, rangeWeight, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
+import { adjFilter, clipBase, adjRange, adjToneLut, adjToneLuts, applyLut, cleanChannels, cleanCurve, colorPixels, curveIsIdentity, curvePointsLut, levelsLut, makeAdj, rangePixels, rangeWeight, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
 
 test("adjFilter maps kinds and clamps the amount", () => {
   assert.equal(adjFilter({ kind: "brightness", amount: 120 }), "brightness(120%)");
@@ -173,4 +173,16 @@ test("makeAdj keeps per-channel curves only on a curves layer", () => {
   assert.deepEqual(makeAdj("curves", 100, "", null, { r: null, g: up, b: [[0, 0], [255, 255]] })?.channels, { g: up });
   assert.equal(makeAdj("curves", 100, "", null, { r: null })?.channels, undefined);
   assert.equal(makeAdj("contrast", 100, "", null, { g: up })?.channels, undefined);
+});
+
+test("clipBase: a clipped adjustment acts on the nearest layer below that is not clipped itself", () => {
+  const L = (clip?: boolean, adj = true) => (adj ? { adj: { kind: "sepia", ...(clip ? { clip } : {}) } } : {});
+  const stack = [L(false, false), L(false, false), L(true), L(true), L(false), L(true)];
+  assert.equal(clipBase(stack, 2), 1);
+  assert.equal(clipBase(stack, 3), 1, "two clipped adjustments in a row share one base");
+  assert.equal(clipBase(stack, 5), 4, "a plain adjustment layer can be a base");
+  assert.equal(clipBase(stack, 4), -1, "an adjustment that is not clipped has no base");
+  assert.equal(clipBase(stack, 1), -1, "a pixel layer has no base");
+  assert.equal(clipBase([L(true)], 0), -1, "nothing under it");
+  assert.equal(clipBase([], 3), -1);
 });

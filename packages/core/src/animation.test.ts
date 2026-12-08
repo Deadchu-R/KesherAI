@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
-import { LIMITS, advance, animationChatMessages, clipDuration, easeAt, eulerToQuat, quatToEuler, slerp, moveKey, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey } from "../../../plugins/model-editor/ui/animation.js";
+import { LIMITS, advance, autoKey, samePose, animationChatMessages, clipDuration, easeAt, eulerToQuat, quatToEuler, slerp, moveKey, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey } from "../../../plugins/model-editor/ui/animation.js";
 
 const near = (a: number, b: number, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
 const nearAll = (a: number[], b: number[], tol = 1e-9) => a.forEach((v, i) => near(v, b[i], tol));
@@ -127,4 +127,34 @@ test("the sampled rotation agrees with the Euler it was made from at every key",
   nearAll(sampleKeys(k, 0)!.r, [0, 10, 0], 1e-6);
   // y 120 is the same turn as (180, 60, 180) in XYZ order, so only the rotation itself is compared
   nearAll(sampleKeys(k, 2)!.q, eulerToQuat([0, 120, 0]));
+});
+
+test("autoKey: a change at a time becomes a key there; no change adds nothing", () => {
+  const keys: Key[] = setKey(setKey([], 0, pose(0), "linear"), 2, pose(10), "linear");
+  assert.equal(autoKey(keys, 1, pose(5)), keys, "the pose the clip already gives is not a change");
+  assert.equal(autoKey(keys, 1, pose(7), pose(7)), keys, "same as before the gesture");
+  const next: Key[] = autoKey(keys, 1, pose(20));
+  assert.deepEqual(next.map((k) => k.t), [0, 1, 2]);
+  assert.deepEqual(next[1].p, [20, 0, 0]);
+  assert.equal(next[1].e, "ease", "a new key takes the default easing");
+  const again: Key[] = autoKey(next, 1, pose(30));
+  assert.equal(again.length, 3);
+  assert.equal(again[1].p[0], 30);
+  const kept: Key[] = autoKey(setKey(keys, 1, pose(5), "hold"), 1, pose(6));
+  assert.equal(kept[1].e, "hold", "an old key keeps its easing");
+});
+
+test("autoKey: the first change of a part with no keys also keys where it stood, at 0", () => {
+  const k: Key[] = autoKey([], 1.5, pose(4), pose(0));
+  assert.deepEqual(k.map((x) => x.t), [0, 1.5]);
+  assert.deepEqual([k[0].p[0], k[1].p[0]], [0, 4]);
+  assert.equal(autoKey([], 1.5, pose(0), pose(0)).length, 0);
+  assert.deepEqual(autoKey([], 0, pose(4), pose(0)).map((x: Key) => x.t), [0], "on frame 0 one key is enough");
+});
+
+test("samePose: rotation compares as a turn, so 0 and 360 degrees match", () => {
+  assert.equal(samePose(pose(1, 0), pose(1, 360)), true);
+  assert.equal(samePose(pose(1, 0), pose(1, 10)), false);
+  assert.equal(samePose(pose(1), pose(1.001)), false);
+  assert.equal(samePose(null, pose(1)), false);
 });
