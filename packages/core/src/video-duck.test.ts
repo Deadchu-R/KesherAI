@@ -4,6 +4,8 @@ import { cleanDuck, duckGain, duckParams } from "./video-duck.js";
 import { musicGraph } from "./video-cut.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KDuck and KTextStyle
 import "../../../plugins/video-editor/ui/duck.js";
+// @ts-expect-error plain browser script (depth keys read its curves)
+import "../../../plugins/video-editor/ui/keyframes.js";
 // @ts-expect-error plain browser script
 import "../../../plugins/video-editor/ui/textstyle.js";
 
@@ -43,4 +45,37 @@ test("title styles: safe values only, the old looks unchanged, black gets a whit
   assert.equal(K.metrics(1080, { style: "big" }).size, 135);
   assert.ok(Math.abs(K.metrics(1080, { style: "box", size: "l", outline: "thick" }).strokeWidth - 108 / 3.5) < 1e-9);
   assert.equal(K.metrics(1080, { style: "plain", color: "#000000" }).stroke, "rgba(255,255,255,0.9)");
+});
+
+import { cleanDuckKeys, duckRatioCommands, duckStartRatio } from "./video-duck.js";
+const KD = (globalThis as unknown as { KDuck: { depthAt(k: unknown, t: number, base?: number): number; gainAt(k: unknown, t: number, base?: number): number; setKey(k: unknown, t: number, d: number): Array<{ t: number; v: number }>; cleanKeys(k: unknown): unknown[] } }).KDuck;
+
+test("duck keys: depth follows the curve linearly, ends hold, no keys means the fixed depth", () => {
+  const keys = [{ t: 2, v: 6 }, { t: 6, v: 26 }];
+  assert.equal(KD.depthAt(keys, 0), 6);
+  assert.equal(KD.depthAt(keys, 4), 16);
+  assert.equal(KD.depthAt(keys, 99), 26);
+  assert.equal(KD.depthAt([], 4, 12), 12);
+  assert.ok(Math.abs(KD.gainAt(keys, 4) - duckGain(16)) < 1e-9);
+  assert.deepEqual(KD.cleanKeys([{ t: 1, v: 99 }, { t: "x", v: 1 }]), [{ t: 1, v: 30 }]);
+  assert.deepEqual(KD.setKey([{ t: 0, v: 5 }], 3, 20), [{ t: 0, v: 5 }, { t: 3, v: 20 }]);
+  assert.deepEqual(KD.setKey([{ t: 0, v: 5 }], 0.01, 20), [{ t: 0.01, v: 20 }]);
+});
+
+test("duck keys: the page's and the export's cleaners agree", () => {
+  const raw = [{ t: 3, v: 1 }, { t: 1, v: 50 }, { t: 1.01, v: 12 }, { t: -1, v: 5 }];
+  assert.deepEqual(cleanDuckKeys(raw), KD.cleanKeys(raw));
+});
+
+test("duck keys: the export moves the ratio along the curve and the graph carries it", () => {
+  const keys = cleanDuckKeys([{ t: 0, v: 3 }, { t: 4, v: 30 }]);
+  const cmds = duckRatioCommands(keys, 6);
+  assert.ok(cmds.startsWith(`0.0 sidechaincompress ratio ${duckStartRatio(keys)}; `), cmds);
+  assert.ok(cmds.endsWith("ratio 20"), cmds);
+  assert.equal(duckRatioCommands([], 6), "");
+  assert.equal(duckRatioCommands(cleanDuckKeys([{ t: 0, v: 10 }]), 6), "");
+  const m = { file: "m.mp3", start: 0, volume: 1, fadeIn: 0, fadeOut: 0, duck: true, duckKeys: keys };
+  const g = musicGraph(m, 1, 6, "[va]").graph;
+  assert.ok(g.includes("asendcmd=c='0.0 sidechaincompress ratio"), g);
+  assert.ok(!musicGraph({ ...m, duckKeys: [] }, 1, 6, "[va]").graph.includes("asendcmd"));
 });

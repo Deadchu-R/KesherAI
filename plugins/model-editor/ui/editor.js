@@ -19,7 +19,7 @@ import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
 import { canParent, depthOf, parentOptions } from "./rig.js";
-import { advance, animationChatMessages, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
+import { advance, animationChatMessages, autoKey, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
 
 const $ = (id) => document.getElementById(id);
@@ -47,7 +47,7 @@ const HE = {
   pickFaces: "🎯 בחירה בלחיצה", angle: "זווית", separate: "הפרד", pickHint: "לחץ על המודל: הבחירה מתפשטת עד פינה חדה. Shift מוסיף.", picked: (n) => `נבחרו ${n} משולשים`, separated: "הבחירה הפכה לחלק משלה",
   texPromptPh: "✨ טקסטורה ממילים: עץ אלון ישן, קטיפה אדומה…", texAi: "✨", texMaking: "מודל התמונות מצייר טקסטורה… (במחשב)", texDone: "הטקסטורה החדשה על החלק", needWords: "כתוב איזו טקסטורה",
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
-  parentL: "הורה", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו עכשיו ביחס להורה החדש.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
+  parentL: "הורה", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו עכשיו ביחס להורה החדש.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
   modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", lockedBy: "נעול על ידי {name}: אי אפשר לבחור אותו.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
@@ -1171,9 +1171,11 @@ document.querySelectorAll("[data-ch]").forEach((inp) => {
     const v = Number(inp.value);
     if (!Number.isFinite(v)) return showChannels();
     remember();
-    adoptPose(chosen);
+    const typed = autoKeying() ? autoKeyStart(chosen) : null;
+    if (!typed) adoptPose(chosen);
     const [k, a] = inp.dataset.ch.split(".");
     chosen[k][a] = k === "rotation" ? THREE.MathUtils.degToRad(v) : v;
+    if (typed) autoKeyDone(chosen, typed.before);
     showChannels();
   };
 });
@@ -1181,7 +1183,21 @@ document.querySelectorAll("[data-ch]").forEach((inp) => {
 // ---------- the gizmo: move / rotate / scale, with axis lock and snapping ----------
 const gizmo = new TransformControls(camera, renderer.domElement);
 scene.add(gizmo.getHelper());
-gizmo.addEventListener("dragging-changed", (e) => { controls.enabled = !e.value; if (e.value) { remember(); if (chosen) adoptPose(chosen); } else showChannels(); });
+gizmo.addEventListener("dragging-changed", (e) => {
+  controls.enabled = !e.value;
+  if (e.value) {
+    remember();
+    // Auto-key: the part keeps its rest pose and the drag becomes a key; otherwise the dragged pose is the new rest pose.
+    dragKey = chosen && autoKeying() ? autoKeyStart(chosen) : null;
+    if (chosen && !dragKey) adoptPose(chosen);
+  } else {
+    if (dragKey && chosen === dragKey.part) autoKeyDone(chosen, dragKey.before);
+    dragKey = null;
+    showChannels();
+  }
+});
+/** The auto-key gesture in progress (the part and its pose when the drag began), or null. */
+let dragKey = null;
 gizmo.addEventListener("objectChange", () => showChannels());
 function setMode(mode) {
   gizmo.setMode(mode);
@@ -1405,6 +1421,28 @@ function restoreRest() {
 }
 /** The part's own pose on purpose (a drag or a typed number): what it shows now becomes its rest pose. */
 const adoptPose = (o) => rest.delete(o);
+/** Whether a transform change should become a key now: auto-key is on, the timeline is open and stopped, a part that can be keyed is chosen. */
+const autoKeying = () => $("animAuto").checked && !$("animDock").hidden && !playing && !!chosen && !chosen.userData.locked && !chosen.userData.readOnly;
+/**
+ * The start of an auto-key change of part `o`: a part that has keys is previewed at the playhead first (so its rest pose
+ * is remembered and the change starts from what the clip shows). Returns the part and the pose it shows now.
+ */
+function autoKeyStart(o) {
+  if (keysOf(o).length) poseAt(playT);
+  return { part: o, before: poseOf(o) };
+}
+/**
+ * The end of an auto-key change (one undo step, taken when the change began): the new pose becomes a key at the
+ * playhead (animation.js `autoKey`). A part with no keys before keeps the pose it had as its rest pose, so only the clip moves it.
+ */
+function autoKeyDone(o, before) {
+  const keys = keysOf(o), next = autoKey(keys, playT, poseOf(o), before);
+  if (next === keys) return;
+  if (!keys.length && !rest.has(o)) rest.set(o, { p: new THREE.Vector3().fromArray(before.p), q: new THREE.Quaternion().fromArray(eulerToQuat(before.r)), s: new THREE.Vector3().fromArray(before.s) });
+  o.userData.anim = next;
+  showTime();
+  renderParts();
+}
 /** Redraw the timeline: the playhead, the chosen part's keys (tap one to go there) and which buttons work. */
 function showTime() {
   const keys = keysOf(chosen), d = duration();

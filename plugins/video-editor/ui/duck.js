@@ -20,5 +20,29 @@
     return 10 ** (-clean({ depth }).depth / 20);
   }
 
-  globalThis.KDuck = { RANGE, clean, gain };
+  /**
+   * The depth keys from anything saved or sent: { t, v } with `t` seconds on the timeline and `v` the depth in dB (kept
+   * in range). The curve code is keyframes.js's, so the saved shape and the export's check are the same.
+   */
+  function cleanKeys(given) {
+    return globalThis.KKeyframes.clean(given, RANGE.depth.min, RANGE.depth.max);
+  }
+
+  /** The depth (dB) at timeline second `t`: the keys' curve (linear unless a key says ease / hold), else `base`. */
+  function depthAt(keys, t, base = RANGE.depth.def) {
+    const k = cleanKeys(keys);
+    return k.length ? clean({ depth: globalThis.KKeyframes.valueAt(k, t, base) }).depth : clean({ depth: base }).depth;
+  }
+
+  /** The multiplier for the music at second `t` while the voice is on, by the keys (or the fixed depth `base`). */
+  function gainAt(keys, t, base = RANGE.depth.def) {
+    return gain(depthAt(keys, t, base));
+  }
+
+  /** The keys with one at `t` set to `depth` (a key already there is replaced). */
+  function setKey(keys, t, depth) {
+    return globalThis.KKeyframes.addKey(cleanKeys(keys), Math.max(0, t), clean({ depth }).depth, undefined, RANGE.depth.min, RANGE.depth.max);
+  }
+
+  globalThis.KDuck = { RANGE, clean, gain, cleanKeys, depthAt, gainAt, setKey };
 })();

@@ -1,3 +1,5 @@
+import { cleanKeys, keyValueAt, type Keyframe } from "./keyframes.js";
+
 /**
  * Audio ducking for the video export: how far the music is lowered under the voice (depth) and how loud the voice has to
  * be before it is lowered (threshold). The page (plugins/video-editor/ui/duck.js) edits and previews it; a test keeps the
@@ -42,5 +44,47 @@ export function duckGain(depth: number): number {
  */
 export function duckParams(given: unknown): { threshold: number; ratio: number } {
   const d = cleanDuck(given);
-  return { threshold: Math.max(0.00098, Math.min(1, 10 ** (d.threshold / 20))), ratio: Math.min(20, Math.max(2, Math.round(1 + d.depth * 0.7))) };
+  return { threshold: Math.max(0.00098, Math.min(1, 10 ** (d.threshold / 20))), ratio: ratioFor(d.depth) };
+}
+
+/** The compressor ratio for a depth in dB (2 to 20; 10 dB gives 8). */
+function ratioFor(depth: number): number {
+  return Math.min(20, Math.max(2, Math.round(1 + depth * 0.7)));
+}
+
+/**
+ * Safe depth keys from anything sent: `t` seconds on the timeline, `v` the depth in dB (3 to 30), sorted, at most 64.
+ *
+ * @param given - Untrusted input.
+ */
+export function cleanDuckKeys(given: unknown): Keyframe[] {
+  return cleanKeys(given, DUCK_RANGE.depth.min, DUCK_RANGE.depth.max);
+}
+
+/**
+ * The commands that move the side-chain compressor's ratio along the depth curve (FFmpeg's `asendcmd` script text:
+ * "seconds sidechaincompress ratio N; ..."). The curve is read every half second, so a linear slope becomes small
+ * steps, and a command is written only where the ratio changes. Numbers only, never text from the page.
+ *
+ * @param keys - Cleaned depth keys.
+ * @param total - The timeline's length in seconds (reading stops there).
+ * @param fixed - The depth used before the first key (the curve itself holds its first value, so this is only a fallback).
+ * @returns The script, or an empty string when the keys never change the ratio.
+ */
+export function duckRatioCommands(keys: readonly Keyframe[], total: number, fixed = DUCK_RANGE.depth.def): string {
+  if (!keys.length) return "";
+  const end = Math.min(Math.max(0, Number.isFinite(total) ? total : 0), 86_400);
+  const out: string[] = [];
+  let last = ratioFor(keyValueAt(keys, 0, fixed));
+  const first = last;
+  for (let t = 0.5; t <= end && out.length < 400; t += 0.5) {
+    const r = ratioFor(keyValueAt(keys, t, fixed));
+    if (r !== last) { out.push(`${t.toFixed(1)} sidechaincompress ratio ${r}`); last = r; }
+  }
+  return out.length ? `0.0 sidechaincompress ratio ${first}; ${out.join("; ")}` : "";
+}
+
+/** The ratio the compressor starts with when depth keys are set: the curve's value at the start. */
+export function duckStartRatio(keys: readonly Keyframe[], fixed = DUCK_RANGE.depth.def): number {
+  return ratioFor(keyValueAt(keys, 0, fixed));
 }
