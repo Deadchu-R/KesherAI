@@ -70,4 +70,6 @@ const scan = scanDue(commitSubjects());
 console.log(scan.due
   ? `! [scan] ${scan.releases} releases since the last security scan: run the security and performance scan now`
   : `✓ ${scan.releases} release(s) since the last security scan${scan.found ? "" : " (none found in the last 300 commits)"}; the next is due at 5`);
+// The interface check is a reminder too (it needs the web build and a browser, so it is not run from here).
+console.log("i [ui] before a release, after the web build: pnpm ui:check:all (ui-check, overflow-check, ui-overflow-check; he/en, 390 and 1280 px)");
 process.exitCode = findings.length ? 1 : 0;

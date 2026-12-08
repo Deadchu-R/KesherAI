@@ -5822,3 +5822,17 @@ Finished the last step of mod-m: `Devices.target(job, runOn)` now returns `pickW
 
 Fixes are shared: one inherited `overflow-wrap: anywhere` on `.page`, side panels and dialogs (styles.css), the model menu rows no longer shrink under their text, and phone rules that lift chips, switch rows and menu buttons to 40 px.
 - **Stopped at**: done; next is the same check on the screens of the next week and a real phone.
+
+## 2026-12-09 UI check of the older screens after the global `overflow-wrap: anywhere` (build note, no new research)
+Ran `scripts/ui-check.mjs` (22 screens + chat, 1280/390/360 px, axe, speed), `scripts/overflow-check.mjs` (mocked long data) and `scripts/ui-overflow-check.mjs` (new screens, he/en x 390/1280) on the built web app with the system Chrome (the two older scripts now also honour `CHROME_PATH` / `/usr/bin/google-chrome`). They only look for overflow, so a throw-away probe was added: it lists short words (up to 24 characters) drawn on two lines, with the rule on and off, on 29 screens (he/en x 390/1280) and on a fixture of real table/code/number markup.
+
+| Check | Before the fix | After |
+|---|---|---|
+| ui-check (all screens, 3 widths) | ok | ok |
+| overflow-check (mocked long data) | ok | ok |
+| ui-overflow-check (new screens) | ok | ok |
+| Mid-word probe, 29 empty screens | same as with the rule off (only breaks at a hyphen or dash, e.g. "ב-Gmail", "12–16") | same |
+| Fixture, tables at 390 px | headers and cells broken mid-word: "Speed", "Context", "Version", "Status", "32,768", "v0.6.611", "1,234.56", "12:30", "128K" | whole words (only the dash and hyphen breaks of the baseline) |
+
+Cause: `anywhere` also lowers a box's minimum width, so table columns shrank to a few letters. Fix (styles.css, next to the global rule): th, td, code, kbd, samp, pre and time use `overflow-wrap: break-word` (a word is broken only when it is longer than its cell); `pre` scrolls inside itself. `pnpm ui:check:all` runs the three scripts; `release:check` prints a reminder to run it.
+- **Stopped at**: done; the real-data tables (Logs, Models picks) are covered only by mocked data, a look on a phone is still open.

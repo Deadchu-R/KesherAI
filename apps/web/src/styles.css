@@ -72,6 +72,11 @@ body { margin: 0; min-height: 100vh; background: var(--bg); }
 /* No text escapes its box (Roee, 2.12): long names and unbroken strings wrap inside pages, side panels and dialogs.
    overflow-wrap is inherited, so this one rule covers every card below; :where keeps it easy to override. */
 :where(.page, .artifact-panel, .dialog) { overflow-wrap: anywhere; }
+/* "anywhere" also shrinks a box's minimum width, which broke table headers, numbers, versions and code mid-word on a phone
+   (found by running scripts/ui-check.mjs, overflow-check.mjs and ui-overflow-check.mjs, 9.12). Those keep whole words and only
+   break a word that is longer than its cell. */
+:is(.page, .artifact-panel, .dialog) :is(th, td, code, kbd, samp, pre, time) { overflow-wrap: break-word; }
+:is(.page, .artifact-panel, .dialog) pre { max-width: 100%; overflow-x: auto; }
 .page { padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; max-width: 1100px; width: 100%; }
 h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.015em; }
 h2 { margin: 0; font-size: 17px; font-weight: 600; }

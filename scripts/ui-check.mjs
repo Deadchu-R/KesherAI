@@ -9,6 +9,7 @@
 // Playwright is found as a dependency, or set PLAYWRIGHT_MODULE to its index.js.
 
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -27,6 +28,8 @@ const load = async () => {
   return createRequire(join(root, "package.json"))("playwright");
 };
 
+// Browser: CHROME_PATH, else /usr/bin/google-chrome when it exists, else Playwright's own Chromium.
+const executablePath = process.env.CHROME_PATH ?? (existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
 const pw = await load();
 // Accessibility (board t44, docs/DESIGN_RESEARCH.md §3 step 4): axe-core on every screen at computer width; "serious" and
 // "critical" findings fail the check, the others are listed. Rules can be skipped with a reason in A11Y_SKIP.
@@ -52,7 +55,7 @@ try {
   const events = Array.from({ length: 200 }, (_, i) => (i % 2 ? { seq: i + 1, at, type: "assistant", turn: (i + 1) / 2, text: para } : { seq: i + 1, at, type: "user", text: `Question number ${i / 2 + 1}?` }));
   const fakeChat = (r) => (r.request().method() === "GET" ? r.fulfill({ json: { ...fake, session, events } }) : r.continue());
   const pages = [...PAGES, `#/c/${fake.id}`];
-  const browser = await pw.chromium.launch();
+  const browser = await pw.chromium.launch({ ...(executablePath ? { executablePath } : {}), args: ["--no-sandbox"] });
   for (const [w, h, name] of [[1280, 800, "computer"], [390, 844, "phone"], [360, 780, "small-phone"]]) {
     // axe runs as a script added to the page, which the app's own CSP would refuse (only at computer width).
     const page = await browser.newPage({ viewport: { width: w, height: h }, ...(name === "computer" ? { bypassCSP: true } : {}) });
