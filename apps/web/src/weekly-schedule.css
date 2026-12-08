@@ -1,0 +1,28 @@
+/* The weekly schedule editor (WeeklyScheduleEditor.tsx). Everything is min-width:0 and wraps, so it fits 390 px and 1280 px. */
+.wsched { width: min(100%, 560px); min-width: 0; box-sizing: border-box; gap: 8px; }
+.wsched, .wsched * { min-width: 0; overflow-wrap: anywhere; box-sizing: border-box; }
+.wsched-master { gap: 8px; min-height: 44px; }
+.wsched-summary { font-weight: 600; }
+.wsched-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.wsched-preset { min-height: 44px; padding: 0 10px; }
+.wsched-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wsched-row { border: 1px solid var(--border, #8884); border-radius: 10px; padding: 8px; display: grid; gap: 6px; }
+.wsched-off { opacity: 0.6; }
+.wsched-times { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wsched-time { display: flex; align-items: center; gap: 4px; }
+.wsched-time input { min-height: 44px; width: 7.5rem; max-width: 100%; }
+.wsched-actions { display: flex; gap: 4px; margin-inline-start: auto; }
+.wsched-actions button { min-width: 44px; min-height: 44px; padding: 0; }
+.wsched-switch { position: relative; width: 48px; height: 44px; display: inline-flex; align-items: center; flex: none; }
+.wsched-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.wsched-switch span { width: 40px; height: 22px; border-radius: 11px; background: #8886; position: relative; transition: background 0.15s; pointer-events: none; }
+.wsched-switch span::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: inset-inline-start 0.15s; }
+.wsched-switch input:checked + span { background: var(--accent, #3b82f6); }
+.wsched-switch input:checked + span::after { inset-inline-start: 20px; }
+.wsched-switch input:focus-visible + span { outline: 2px solid var(--accent, #3b82f6); outline-offset: 2px; }
+.wsched-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wsched-day { min-height: 44px; padding: 0; border-radius: 22px; font-size: 0.9rem; }
+.wsched-day.on { background: var(--accent, #3b82f6); color: var(--accent-ink, #fff); }
+.wsched-hint { margin: 0; min-height: 0; }
+.wsched-hint:empty { display: none; }
+.wsched-add { min-height: 44px; }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { normalizeSchedule } from "@kesher/shared";
 import { KesherConfigSchema } from "./config.js";
 
 test("debate: off by default, the critic is 'auto' (a loaded model of another family, else the chat's own)", () => {
@@ -11,4 +12,13 @@ test("debate: off by default, the critic is 'auto' (a loaded model of another fa
 test("the starter model downloads by itself only after the user sets a size (engines.autoModelGb)", () => {
   assert.equal(KesherConfigSchema.parse({}).engines.autoModelGb, undefined);
   assert.equal(KesherConfigSchema.parse({ engines: { autoModelGb: 8 } }).engines.autoModelGb, 8);
+});
+
+test("taskInbox.autonomousHours reads the old one-window shape and the weekly shape", () => {
+  const old = KesherConfigSchema.parse({ taskInbox: { autonomousHours: { enabled: true, from: "22:00", to: "07:00" } } });
+  assert.deepEqual(normalizeSchedule(old.taskInbox.autonomousHours)?.rows.map((r) => [r.days.length, r.from, r.to]), [[7, "22:00", "07:00"]]);
+  const weekly = KesherConfigSchema.parse({ taskInbox: { autonomousHours: { enabled: true, rows: [{ id: "a", days: [1], from: "01:00", to: "02:00" }] } } });
+  assert.deepEqual(weekly.taskInbox.autonomousHours?.rows, [{ id: "a", enabled: true, days: [1], from: "01:00", to: "02:00" }]);
+  assert.throws(() => KesherConfigSchema.parse({ taskInbox: { autonomousHours: { enabled: true, rows: [{ id: "a", days: [9], from: "01:00", to: "02:00" }] } } }));
+  assert.equal(KesherConfigSchema.parse({}).taskInbox.autonomousHours, undefined);
 });

@@ -9,7 +9,7 @@
  */
 import type { AgentTool } from "@kesher/agent";
 import { JOB_KINDS, type DeviceProfile, type JobKind, type JobNeed, type JobTarget } from "./device-profile.js";
-import { dispatchConfigOf, FAILOVER_DEFAULTS, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings } from "@kesher/shared";
+import { dispatchConfigOf, FAILOVER_DEFAULTS, nextScheduleChange, normalizeSchedule, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings } from "@kesher/shared";
 
 /** Where the tools read from (each may be missing while that part of the server is off). */
 export interface StatusSurfaceDeps {
@@ -80,6 +80,26 @@ export function staleMoveText(s: Partial<InboxSettings>): string {
 }
 
 /**
+ * The autonomous work hours (the weekly schedule) as text for the model: on or off, each row, and the next change.
+ *
+ * @param s - The task inbox settings (the schedule may still be in the old one-window shape).
+ * @param nowMs - The clock (ms).
+ */
+export function scheduleText(s: Partial<InboxSettings>, nowMs: number): string {
+  const c = normalizeSchedule(s.autonomousHours);
+  if (!c?.enabled) return "Autonomous work hours are off: tasks that run by themselves may start at any hour.";
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const rows = c.rows.map((r) => `${r.enabled ? "" : "(off) "}${r.days.map((d) => days[d]).join(",") || "no days"} ${r.from}-${r.to}${r.from === r.to ? " (all day)" : ""}`);
+  const now = new Date(nowMs);
+  const n = nextScheduleChange(c, now);
+  const hhmm = n ? `${String(n.at.getHours()).padStart(2, "0")}:${String(n.at.getMinutes()).padStart(2, "0")}` : "";
+  const when = !n ? (c.rows.some((r) => r.enabled) ? "Active always." : "Never active.")
+    : n.active ? `Not active now; starts ${n.daysAhead === 0 ? "today" : n.daysAhead === 1 ? "tomorrow" : days[n.at.getDay()]} at ${hhmm}.`
+    : `Active now until ${n.daysAhead === 0 ? "" : n.daysAhead === 1 ? "tomorrow " : `${days[n.at.getDay()]} `}${hhmm}.`;
+  return `Autonomous work hours are on, by the PC's clock. Rows: ${rows.join("; ") || "none"}. ${when} Tasks started by hand are always allowed.`;
+}
+
+/**
  * The task dispatcher's settings as text (WORK_LIST category 5): on/off, how much it tries agents with few runs, the
  * small model on the processor, and whether it waits while a game runs.
  *
@@ -100,7 +120,7 @@ export function dispatcherText(s: Partial<InboxSettings>): string {
  * The tools.
  *
  * @param d - Where the state comes from.
- * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `dispatcher_status`, `logs_status`, `own_network_status`, `processor_status` and `device_target_status` (all read only).
+ * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `dispatcher_status`, `logs_status`, `own_network_status`, `processor_status`, `device_target_status` and `schedule_status` (all read only).
  */
 export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
   const now = () => (d.now ?? Date.now)();
@@ -176,6 +196,14 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
         const kind: JobKind = JOB_KINDS.includes(raw as JobKind) ? (raw as JobKind) : "image";
         const t = await d.deviceTarget?.({ kind }).catch(() => undefined);
         return { output: t ? deviceTargetText(kind, t) : "My devices is not running here.", surface: { kind: "device-target", data: { at, job: kind } } };
+      },
+    },
+    {
+      risk: "read",
+      spec: { name: "schedule_status", description: "Shows the autonomous work hours: the weekly schedule (rows of days and hours, on/off per row), whether work is allowed now and when it changes. The card edits the rows, the presets and the switch, without a model turn.", inputSchema: { type: "object", properties: {} } },
+      async run() {
+        const at = now();
+        return { output: scheduleText(d.inbox(), at), surface: { kind: "schedule", data: { at } } };
       },
     },
   ];

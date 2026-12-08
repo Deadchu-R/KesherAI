@@ -774,7 +774,11 @@ export interface InboxRunAsk {
 
 /** Settings > Task inbox (config `taskInbox`). */
 export interface InboxSettings {
-  /** Autonomous work hours (autonomous-hours.ts): off by default; when on, nothing autonomous starts outside the window. */
+  /**
+   * Autonomous work hours (autonomous-hours.ts): off by default; when on, nothing autonomous starts outside the weekly
+   * schedule. An older config may still hold the one-window shape `{ enabled, from, to }`; every reader goes through
+   * `normalizeSchedule` / `isInSchedule`.
+   */
   autonomousHours?: import("./autonomous-hours.js").AutonomousHours;
   /** Off: no fetching, no runs (the kill switch). */
   enabled: boolean;
