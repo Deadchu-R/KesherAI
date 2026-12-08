@@ -143,6 +143,65 @@ test("WebGL2 vibrance and warmth match the canvas colour maths within one level"
   }
 });
 
+test("WebGL2 colour matrices match the canvas CSS filters within two levels, and blur or a range stays on the canvas", async (t) => {
+  const env = await openPage();
+  if (!env) return t.skip("no Playwright Chromium here");
+  try {
+    const r = await env.page.evaluate(async () => {
+      const A = await import("http://kesher.test/adjust.js");
+      const { createGlLut } = await import("http://kesher.test/gl-adjust.js");
+      const w = 29, h = 17;
+      const src = document.createElement("canvas");
+      src.width = w;
+      src.height = h;
+      const g = src.getContext("2d", { willReadFrequently: true })!;
+      const img = g.createImageData(w, h);
+      for (let i = 0; i < w * h; i++) {
+        img.data[i * 4] = (i * 11) % 256;
+        img.data[i * 4 + 1] = (i * 17 + 30) % 256;
+        img.data[i * 4 + 2] = (i * 5 + 200) % 256;
+        img.data[i * 4 + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      const gl = createGlLut();
+      const out = document.createElement("canvas");
+      out.width = w;
+      out.height = h;
+      const o = out.getContext("2d", { willReadFrequently: true })!;
+      const ref = document.createElement("canvas");
+      ref.width = w;
+      ref.height = h;
+      const rc = ref.getContext("2d", { willReadFrequently: true })!;
+      const diffs: Record<string, number> = {};
+      const cases: [string, number][] = [["brightness", 140], ["brightness", 60], ["contrast", 150], ["contrast", 40], ["saturate", 180], ["saturate", 0], ["hue-rotate", 50], ["hue-rotate", 130], ["grayscale", 70], ["grayscale", 200], ["sepia", 80], ["invert", 100], ["invert", 30]];
+      for (const [kind, amount] of cases) {
+        const adj = { kind, amount };
+        const gpu = gl.applyMatrix(src, A.adjMatrix(adj));
+        if (!gpu) return { gl: false };
+        o.clearRect(0, 0, w, h);
+        o.drawImage(gpu, 0, 0);
+        const got = o.getImageData(0, 0, w, h).data;
+        rc.clearRect(0, 0, w, h);
+        rc.filter = A.adjFilter(adj) || "none";
+        rc.drawImage(src, 0, 0);
+        rc.filter = "none";
+        const want = rc.getImageData(0, 0, w, h).data;
+        let m = 0;
+        for (let i = 0; i < got.length; i++) m = Math.max(m, Math.abs(got[i] - want[i]));
+        diffs[`${kind}${amount}`] = m;
+      }
+      return { gl: true, diffs, blur: A.adjMatrix({ kind: "blur", amount: 100 }), range: A.adjMatrix({ kind: "saturate", amount: 120, range: "reds" }), noMatrix: gl.applyMatrix(src, null) };
+    });
+    if (!r.gl) return t.skip("no WebGL2 in this Chromium");
+    for (const [k, d] of Object.entries(r.diffs ?? {})) assert.ok(d <= 2, `${k}: off by ${d}`);
+    assert.equal(r.blur, null);
+    assert.equal(r.range, null);
+    assert.equal(r.noMatrix, null);
+  } finally {
+    await env.browser.close();
+  }
+});
+
 test("without WebGL2 the runner answers null, so the editor keeps the canvas path", async (t) => {
   const env = await openPage();
   if (!env) return t.skip("no Playwright Chromium here");

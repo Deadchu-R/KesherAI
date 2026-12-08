@@ -35,6 +35,43 @@ export function adjFilter(adj) {
 }
 
 /**
+ * The CSS-kind adjustments (not blur) as one colour matrix, the way the CSS filter spec defines them, so the graphics card can
+ * do what `adjFilter` asks of the canvas: new red / green / blue = rows . (r, g, b) + offset * 255, then clamped.
+ * Null for blur (it needs neighbours), a colour-range adjustment, or any other kind: those stay on the canvas path.
+ * @param {{kind: string, amount: number}} adj
+ * @returns {{rows: number[], offset: number[]} | null}  rows = 9 numbers, row by row; offset = 3 numbers (0-1 scale)
+ */
+export function adjMatrix(adj) {
+  if (!adj || adj.kind === "blur" || !CSS_KINDS.includes(adj.kind) || adjRange(adj)) return null;
+  const a = clamp(Number(adj.amount) || 0, 0, 200) / 100;
+  const p = Math.min(1, a); // grayscale, sepia and invert stop at 100 %
+  switch (adj.kind) {
+    case "brightness": return { rows: [a, 0, 0, 0, a, 0, 0, 0, a], offset: [0, 0, 0] };
+    case "contrast": { const o = 0.5 - 0.5 * a; return { rows: [a, 0, 0, 0, a, 0, 0, 0, a], offset: [o, o, o] }; }
+    case "invert": { const k = 1 - 2 * p; return { rows: [k, 0, 0, 0, k, 0, 0, 0, k], offset: [p, p, p] }; }
+    case "saturate": return { rows: [
+      0.213 + 0.787 * a, 0.715 - 0.715 * a, 0.072 - 0.072 * a,
+      0.213 - 0.213 * a, 0.715 + 0.285 * a, 0.072 - 0.072 * a,
+      0.213 - 0.213 * a, 0.715 - 0.715 * a, 0.072 + 0.928 * a], offset: [0, 0, 0] };
+    case "grayscale": { const k = 1 - p; return { rows: [
+      0.2126 + 0.7874 * k, 0.7152 - 0.7152 * k, 0.0722 - 0.0722 * k,
+      0.2126 - 0.2126 * k, 0.7152 + 0.2848 * k, 0.0722 - 0.0722 * k,
+      0.2126 - 0.2126 * k, 0.7152 - 0.7152 * k, 0.0722 + 0.9278 * k], offset: [0, 0, 0] }; }
+    case "sepia": { const k = 1 - p; return { rows: [
+      0.393 + 0.607 * k, 0.769 - 0.769 * k, 0.189 - 0.189 * k,
+      0.349 - 0.349 * k, 0.686 + 0.314 * k, 0.168 - 0.168 * k,
+      0.272 - 0.272 * k, 0.534 - 0.534 * k, 0.131 + 0.869 * k], offset: [0, 0, 0] }; }
+    default: { // hue-rotate, the same angle adjFilter gives the canvas
+      const t = (Math.round(a * 100 * 1.8) * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+      return { rows: [
+        0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928,
+        0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283,
+        0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072], offset: [0, 0, 0] };
+    }
+  }
+}
+
+/**
  * A 256-entry lookup table for Levels: input black point, white point and a midtone gamma.
  * @param {number} black 0-254  @param {number} white 1-255  @param {number} gamma 0.1-5 (1 = no change; above 1 brightens)
  * @returns {Uint8ClampedArray}

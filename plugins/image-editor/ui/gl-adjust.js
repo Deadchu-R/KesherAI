@@ -1,5 +1,5 @@
 // WebGL2 path for the live adjustment layers that are lookup tables (Curves with its red / green / blue curves, Levels,
-// Shadows, Highlights) and the two colour kinds (Vibrance, Warmth): the picture goes to the graphics card once and one small shader maps every pixel, instead of a
+// Shadows, Highlights), the colour kinds (Vibrance, Warmth) and the CSS kinds that are a colour matrix (brightness, contrast, saturate, hue, B&W, sepia, invert): the picture goes to the graphics card once and one small shader maps every pixel, instead of a
 // JavaScript loop over getImageData. Everything else, and any page without WebGL2 (an old phone, a lost context, a
 // picture larger than the card allows), keeps the canvas path: `apply` then answers null and the caller does it itself.
 // The result is the same bytes as the canvas path for opaque pixels (checked in packages/core/src/image-gl.test.ts).
@@ -18,7 +18,9 @@ const FRAG = `#version 300 es
 precision highp float;
 uniform sampler2D src;
 uniform sampler2D lut;
-uniform int mode;   // 0 = lookup tables, 1 = warmth, 2 = vibrance (the same maths as adjust.js colorPixels)
+uniform int mode;   // 0 = lookup tables, 1 = warmth, 2 = vibrance (adjust.js colorPixels), 3 = colour matrix (adjust.js adjMatrix)
+uniform vec3 rows[3];
+uniform vec3 off;
 uniform float s;    // (amount - 100) / 100, for modes 1 and 2
 in vec2 uv;
 out vec4 color;
@@ -30,7 +32,9 @@ void main() {
     return;
   }
   vec3 v = vec3(i);
-  if (mode == 1) {
+  if (mode == 3) {
+    v = vec3(dot(rows[0], v), dot(rows[1], v), dot(rows[2], v)) + off * 255.0;
+  } else if (mode == 1) {
     v.r += s * 40.0;
     v.b -= s * 40.0;
   } else {
@@ -47,11 +51,11 @@ void main() {
  * A reusable WebGL2 lookup-table runner. Nothing is created until the first `apply`; when WebGL2 is missing or fails
  * it turns itself off for good and every `apply` answers null.
  * @param {() => HTMLCanvasElement | OffscreenCanvas} [makeCanvas]  where to draw (a test can pass its own)
- * @returns {{ apply: (source: CanvasImageSource & {width: number, height: number}, lut: Uint8ClampedArray | Uint8ClampedArray[]) => HTMLCanvasElement | OffscreenCanvas | null, applyColor: (source: CanvasImageSource & {width: number, height: number}, kind: string, amount: number) => HTMLCanvasElement | OffscreenCanvas | null, ready: () => boolean }}
+ * @returns {{ apply: (source: CanvasImageSource & {width: number, height: number}, lut: Uint8ClampedArray | Uint8ClampedArray[]) => HTMLCanvasElement | OffscreenCanvas | null, applyColor: (source: CanvasImageSource & {width: number, height: number}, kind: string, amount: number) => HTMLCanvasElement | OffscreenCanvas | null, applyMatrix: (source: CanvasImageSource & {width: number, height: number}, matrix: {rows: number[], offset: number[]} | null) => HTMLCanvasElement | OffscreenCanvas | null, ready: () => boolean }}
  */
 export function createGlLut(makeCanvas = () => document.createElement("canvas")) {
   let off = false;
-  /** @type {null | {gl: WebGL2RenderingContext, canvas: HTMLCanvasElement | OffscreenCanvas, src: WebGLTexture, lut: WebGLTexture, mode: WebGLUniformLocation | null, amount: WebGLUniformLocation | null, max: number}} */
+  /** @type {null | {gl: WebGL2RenderingContext, canvas: HTMLCanvasElement | OffscreenCanvas, src: WebGLTexture, lut: WebGLTexture, mode: WebGLUniformLocation | null, amount: WebGLUniformLocation | null, rows: WebGLUniformLocation | null, off: WebGLUniformLocation | null, max: number}} */
   let st = null;
   const lutBytes = new Uint8Array(256 * 4);
 
@@ -94,15 +98,15 @@ export function createGlLut(makeCanvas = () => document.createElement("canvas"))
     gl.uniform1i(gl.getUniformLocation(prog, "lut"), 1);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    return { gl, canvas, src, lut, mode: gl.getUniformLocation(prog, "mode"), amount: gl.getUniformLocation(prog, "s"), max: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
+    return { gl, canvas, src, lut, mode: gl.getUniformLocation(prog, "mode"), amount: gl.getUniformLocation(prog, "s"), rows: gl.getUniformLocation(prog, "rows"), off: gl.getUniformLocation(prog, "off"), max: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
   }
 
   /**
    * Draw `source` through the shader in `mode` (0 tables, 1 warmth, 2 vibrance); null = use the canvas path.
    * @param {CanvasImageSource & {width: number, height: number}} source
-   * @param {number} mode  @param {number} s  the colour strength  @param {Uint8ClampedArray[] | null} luts  [r, g, b] tables for mode 0
+   * @param {number} mode  @param {number} s  the colour strength  @param {Uint8ClampedArray[] | null} luts  [r, g, b] tables for mode 0  @param {{rows: number[], offset: number[]} | null} [matrix]  for mode 3
    */
-  function run(source, mode, s, luts) {
+  function run(source, mode, s, luts, matrix) {
     if (off || !source.width || !source.height) return null;
     try {
       st ||= setup();
@@ -123,6 +127,10 @@ export function createGlLut(makeCanvas = () => document.createElement("canvas"))
       gl.viewport(0, 0, source.width, source.height);
       gl.uniform1i(st.mode, mode);
       gl.uniform1f(st.amount, s);
+      if (matrix) {
+        gl.uniform3fv(st.rows, matrix.rows);
+        gl.uniform3fv(st.off, matrix.offset);
+      }
       if (luts) {
         gl.activeTexture(gl.TEXTURE1);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, lutBytes);
@@ -161,5 +169,17 @@ export function createGlLut(makeCanvas = () => document.createElement("canvas"))
     return run(source, kind === "warmth" ? 1 : 2, s, null);
   }
 
-  return { apply, applyColor, ready: () => !off && !!st };
+  /**
+   * A CSS-kind adjustment (brightness, contrast, saturate, hue-rotate, grayscale, sepia, invert) as a colour matrix on the
+   * graphics card (adjust.js `adjMatrix`, same result as the canvas filter within a level or two).
+   * @param {CanvasImageSource & {width: number, height: number}} source
+   * @param {{rows: number[], offset: number[]} | null} matrix  from `adjMatrix`; null (blur, a colour range) = use the canvas path
+   * @returns {HTMLCanvasElement | OffscreenCanvas | null}  a shared canvas, or null = use the canvas path
+   */
+  function applyMatrix(source, matrix) {
+    if (!matrix || matrix.rows?.length !== 9 || matrix.offset?.length !== 3) return null;
+    return run(source, 3, 0, null, matrix);
+  }
+
+  return { apply, applyColor, applyMatrix, ready: () => !off && !!st };
 }

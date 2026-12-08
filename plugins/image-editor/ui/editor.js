@@ -1244,9 +1244,13 @@
       A.rangePixels(d.data, l.adj.kind, l.adj.range, l.adj.amount);
       g.putImageData(d, 0, 0);
     } else {
-      g.filter = A.adjFilter(l.adj) || "none";
-      g.drawImage(base, 0, 0);
-      g.filter = "none";
+      const gpu = GL?.applyMatrix(base, A.adjMatrix(l.adj));
+      if (gpu) g.drawImage(gpu, 0, 0);
+      else {
+        g.filter = A.adjFilter(l.adj) || "none";
+        g.drawImage(base, 0, 0);
+        g.filter = "none";
+      }
     }
     if (l.mask) {
       g.globalCompositeOperation = "destination-in";
