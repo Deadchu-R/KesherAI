@@ -10,15 +10,23 @@ export interface ProfileView {
   vramMb?: number;
   battery?: boolean;
   power?: "ac" | "battery";
+  /** A game is running on it: it gets no heavy work. */
+  game?: boolean;
 }
 
 /** `GET /api/devices/target`: where a job runs, why, and this computer's profile and name. */
 export interface TargetView {
   target: "here" | "peer" | "none";
-  reason: "light" | "fits" | "battery" | "low-vram";
+  reason: "light" | "fits" | "battery" | "low-vram" | "game" | "pinned";
   heavy: boolean;
   id?: string;
   name?: string;
+  /** This chat's computer choice ("here" or a `device-…` id) when it has one; unset = auto. */
+  runOn?: string;
+  /** Set when the choice was refused (offline, laptop, game, too small): the pick above is then the automatic one. */
+  refused?: string;
+  /** The server's plain sentence for a refused choice, in the page's language. */
+  note?: string;
   here: ProfileView;
   me: string;
 }
@@ -50,7 +58,17 @@ export function gbText(mb?: number): string {
 export function profileLine(p: ProfileView, L: Tr): string {
   const parts = [`RAM ${gbText(p.ramMb)}`, `${L("זיכרון גרפי", "GPU memory")} ${gbText(p.vramMb)}`];
   if (p.battery) parts.push(p.power === "battery" ? L("לפטופ על סוללה", "Laptop on battery") : p.power === "ac" ? L("לפטופ בחשמל", "Laptop plugged in") : L("לפטופ", "Laptop"));
+  if (p.game) parts.push(L("משחק פעיל", "Game running"));
   return parts.join(" · ");
+}
+
+/**
+ * The `runOn` value a chat stores for one of My devices (the model menu's provider id: the first 8 characters of its id).
+ *
+ * @param deviceId - The device's id from `/api/devices`.
+ */
+export function runChoiceOf(deviceId: string): string {
+  return `device-${deviceId.slice(0, 8)}`;
 }
 
 /**
@@ -81,7 +99,10 @@ export function targetShort(t: TargetView, L: Tr): string {
  * @param L - The Hebrew/English picker.
  */
 export function targetSentence(t: TargetView, L: Tr): string {
-  const why = t.reason === "battery" ? L("המחשב הזה על סוללה", "this computer is on battery") : L("אין כאן מספיק זיכרון גרפי", "this computer has too little GPU memory");
+  const why = t.reason === "battery" ? L("המחשב הזה על סוללה", "this computer is on battery")
+    : t.reason === "game" ? L("משחק רץ במחשב הזה", "a game is running on this computer")
+      : L("אין כאן מספיק זיכרון גרפי", "this computer has too little GPU memory");
+  if (t.target === "peer" && t.reason === "pinned") return L(`עבודה כבדה עוברת ל-${t.name ?? "מחשב אחר"} כפי שנבחר לצ'אט הזה.`, `Heavy work goes to ${t.name ?? "another computer"} as chosen for this chat.`);
   if (t.target === "here") return t.heavy ? L(`עבודה כבדה רצה כאן (${t.me}).`, `Heavy work runs here (${t.me}).`) : L("עבודה קלה: רצה כאן.", "Light work: runs here.");
   if (t.target === "peer") return L(`עבודה כבדה עוברת ל-${t.name ?? "מחשב אחר"} כי ${why}.`, `Heavy work goes to ${t.name ?? "another computer"} because ${why}.`);
   return L(`עבודה כבדה לא תרוץ עכשיו כי ${why}, ואין מחשב חזק מחובר. אפשר מודל קטן או לחכות.`, `Heavy work will not run now because ${why}, and no strong computer is online. Use a small model or wait.`);

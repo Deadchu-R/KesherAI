@@ -1,0 +1,178 @@
+{
+ "group": "מודלים · Models",
+ "now": "2026-12-08T10:00:00Z",
+ "boards": [
+  {
+   "id": "HeavyWorkMenu",
+   "title": "בתפריט המודל של הצ'אט: שורה \"עבודה כבדה\" — אוטומטי לפי החומרה, המחשב הזה או אחד מהמחשבים שלי; מחשב עם משחק פעיל או נייד בסוללה לא מקבל עבודה כבדה",
+   "titleEn": "Chat model menu, new \"Heavy work\" row: auto by hardware, this computer or one of mine; a game or a laptop on battery gets none",
+   "route": "#/c/g2",
+   "viewports": [
+    "phone",
+    "desktop"
+   ],
+   "height": {
+    "phone": 1500,
+    "desktop": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.6-27B-Q4_K_M",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.6-27B-Q4_K_M",
+        "name": "Qwen3.6-27B-Q4_K_M",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "device-abcdef12/Qwen3.6-27B-Q4_K_M",
+        "providerId": "device-abcdef12",
+        "providerModelId": "Qwen3.6-27B-Q4_K_M",
+        "name": "Qwen3.6-27B-Q4_K_M",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "device-1234abcd/Gemma-4-12B-Q4_K_M",
+        "providerId": "device-1234abcd",
+        "providerModelId": "Gemma-4-12B-Q4_K_M",
+        "name": "Gemma-4-12B-Q4_K_M",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "google/gemini-flash-latest",
+        "providerId": "google",
+        "providerModelId": "gemini-flash-latest",
+        "name": "Gemini Flash (latest)",
+        "category": "chat",
+        "location": "cloud"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": [
+      {
+       "id": "llamacpp",
+       "name": "llama.cpp"
+      },
+      {
+       "id": "google",
+       "name": "Google"
+      },
+      {
+       "id": "device-abcdef12",
+       "name": "Studio-PC (your computer)"
+      },
+      {
+       "id": "device-1234abcd",
+       "name": "Laptop (your computer)"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".model-chip"
+    },
+    {
+     "click": ".model-chip",
+     "force": true
+    },
+    {
+     "wait": ".model-runon"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "MyComputersGameRunning",
+   "title": "הגדרות › \"המחשבים שלי\": על המחשב הזה רץ משחק (תווית \"משחק פעיל\"); הבחירה שנקבעה בצ'אט נדחתה והכרטיס אומר למה, במילים פשוטות",
+   "titleEn": "My computers: a game runs here (\"Game running\" pill); the chat's pinned computer is refused and the card says why, in plain words",
+   "route": "#/settings/computer",
+   "viewports": [
+    "phone",
+    "desktop"
+   ],
+   "height": {
+    "phone": 1000,
+    "desktop": 700
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status*",
+     "json": {
+      "multi": true,
+      "placement": {
+       "kind": "none",
+       "why": "game-running"
+      },
+      "choice": "here",
+      "refused": "game-running",
+      "rows": [
+       {
+        "id": "this",
+        "name": "Desk-PC",
+        "state": "self",
+        "role": "idle",
+        "capacityGb": 22.4,
+        "light": false,
+        "busy": true
+       },
+       {
+        "id": "studio",
+        "name": "Studio-PC",
+        "state": "wired",
+        "role": "runs",
+        "capacityGb": 22.8,
+        "light": false,
+        "busy": false,
+        "rttMs": 1
+       },
+       {
+        "id": "laptop",
+        "name": "Laptop",
+        "state": "wifi",
+        "role": "idle",
+        "capacityGb": 9.5,
+        "light": true,
+        "busy": false,
+        "rttMs": 18
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cluster-status"
+    }
+   ]
+  }
+ ]
+}

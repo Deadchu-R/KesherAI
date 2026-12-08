@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JobProgress } from "@kesher/shared";
-import { FORWARDED_HEADER, HeavyJobs, MAX_SEND_BYTES, forwardInput, guardHeavyTools, heavyRefusal, parseSentFile, readSendFile, runImagesOnPeer, type HeavyRouteDeps } from "./heavy-route.js";
+import { FORWARDED_HEADER, HeavyJobs, choiceNote, MAX_SEND_BYTES, forwardInput, guardHeavyTools, heavyRefusal, parseSentFile, readSendFile, runImagesOnPeer, type HeavyRouteDeps } from "./heavy-route.js";
 
 const ctx = (): ToolContext => ({ signal: new AbortController().signal, recordChange: () => undefined });
 const tool = (name: string, ran: string[]): AgentTool => ({
@@ -254,4 +254,52 @@ test("an Images request on the other computer reports its step progress while it
   assert.match(key, /^[\w-]{8,64}$/);
   // Only plain values pass (the bad preview is dropped).
   assert.deepEqual(seen[0], { phase: "sampling", step: 5, steps: 20 });
+});
+
+test("the chat's computer choice is passed to the router, and a refused one is said in the result and the live line", async () => {
+  const asked: Array<string | undefined> = [];
+  const ran: string[] = [];
+  const seen: string[] = [];
+  const refused: JobTarget = { target: "here", reason: "fits", heavy: true, refused: "game-running", asked: "Desk-PC" };
+  for (const name of ["generate_image", "generate_video", "animate_picture", "make_music", "make_sound", "make_3d", "make_pbr_texture"]) {
+    const tools = [tool(name, ran)];
+    guardHeavyTools(tools, deps(refused, { target: async (_j, runOn) => (asked.push(runOn), refused) }));
+    const r = await tools[0]!.run({}, { ...ctx(), runOn: "device-abcdef12", progress: (t) => seen.push(t) });
+    assert.match(r.output, /^This chat's choice \(Desk-PC\) was not used: a game is running on it now\. it runs on this computer by hardware\. Tell the user this\.\nmade here$/, name);
+  }
+  assert.equal(asked.length, 7);
+  assert.ok(asked.every((x) => x === "device-abcdef12"));
+  assert.equal(seen.length, 7, "also shown live while it works");
+  // A value that is not a choice is auto (nothing is passed on).
+  const tools = [tool("generate_image", ran)];
+  guardHeavyTools(tools, deps(refused, { target: async (_j, runOn) => (asked.push(runOn), { target: "here", reason: "fits", heavy: true }) }));
+  assert.equal((await tools[0]!.run({}, { ...ctx(), runOn: "auto" })).output, "made here");
+  assert.equal(asked.at(-1), undefined);
+});
+
+test("a refused choice with nothing able to run it still refuses in words, with the refusal first", async () => {
+  const ran: string[] = [];
+  const tools = [tool("generate_image", ran)];
+  guardHeavyTools(tools, deps({ target: "none", reason: "game", heavy: true, refused: "offline", asked: "Desk-PC" }));
+  const r = await tools[0]!.run({}, { ...ctx(), runOn: "device-abcdef12" });
+  assert.deepEqual(ran, []);
+  assert.match(r.output, /^This chat's choice \(Desk-PC\) was not used: it is offline now\. no other computer can take it now\. Tell the user this\.\nNot run: .*a game is running.*Close the game/);
+});
+
+test("a pinned computer that takes the job is sent to without a note; the game reason reads in both languages", async () => {
+  const tools = [tool("generate_image", [])];
+  let sent = false;
+  guardHeavyTools(tools, deps({ target: "peer", reason: "pinned", heavy: true, id: "pc", name: "Desk-PC" }, {
+    fetch: (async (url: string) => {
+      sent = true;
+      if (String(url).endsWith("/api/devices/heavy-run")) return Response.json({ id: "j1" });
+      return Response.json({ state: "done", result: { output: "Made on Desk-PC", assetIds: [] }, tick: 0 });
+    }) as unknown as typeof fetch,
+  }));
+  const r = await tools[0]!.run({}, { ...ctx(), runOn: "device-abcdef12" });
+  assert.ok(sent);
+  assert.ok(!/was not used/.test(r.output));
+  assert.equal(choiceNote({ target: "here" }, "en"), "");
+  assert.match(heavyRefusal({ target: "none", reason: "game" }, "image", "he"), /משחק/);
+  assert.match(heavyRefusal({ target: "none", reason: "game" }, "image", "en"), /Close the game/);
 });

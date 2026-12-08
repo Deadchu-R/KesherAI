@@ -31,6 +31,19 @@ function summary(s: ClusterStatus): string {
   return L("אין מחשב מחובר.", "No computer is online.");
 }
 
+/** Why the chat's own computer choice was refused, in plain words (cluster-choice.ts `ChoiceRefusal`). */
+function refusedText(s: ClusterStatus): string {
+  const who = s.choice === "here" ? L("המחשב הזה", "this computer") : L("המחשב שנבחר", "the chosen computer");
+  const why: Record<NonNullable<ClusterStatus["refused"]>, string> = {
+    "unknown-computer": L("הוא לא ברשימה או עוד לא דיווח על החומרה שלו", "it is not in the list or has not reported its hardware yet"),
+    offline: L("הוא לא מחובר", "it is offline"),
+    light: L("הוא מחשב נייד על סוללה", "it is a laptop on battery"),
+    "game-running": L("משחק רץ בו עכשיו", "a game is running on it"),
+    "too-small": L("אין בו מספיק מקום", "it does not have enough room"),
+  };
+  return L(`בחירת הצ'אט (${who}) לא התקבלה: ${why[s.refused!]}.`, `This chat's choice (${who}) was not used: ${why[s.refused!]}.`);
+}
+
 /** The "My computers" card. */
 export function ClusterStatusCard() {
   const [s, setS] = useState<ClusterStatus | null>(null);
@@ -57,6 +70,7 @@ export function ClusterStatusCard() {
           </li>
         ))}
       </ul>
+      {s.refused && <p className="small warn" dir="auto" role="status" style={{ overflowWrap: "anywhere" }}>{refusedText(s)}</p>}
       {s.multi ? <p className="small" dir="auto">{summary(s)}</p> : <p className="small muted" dir="auto">{L("יש כאן רק המחשב הזה. חיבור מחשב שני יאפשר להריץ מודלים גדולים יותר ביחד.", "Only this computer is here. Connecting a second computer will let bigger models run together.")}</p>}
     </section>
   );

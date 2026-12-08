@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gbText, kindText, profileLine, showBadge, targetSentence, targetShort, type TargetView } from "./device-target-view.js";
+import { gbText, kindText, profileLine, runChoiceOf, showBadge, targetSentence, targetShort, type TargetView } from "./device-target-view.js";
 
 const he = (h: string) => h;
 const en = (_h: string, e: string) => e;
@@ -32,4 +32,15 @@ test("the badge shows only when heavy work leaves this computer", () => {
   assert.equal(showBadge(peer), true);
   assert.equal(showBadge({ ...peer, target: "none" }), true);
   assert.equal(showBadge({ ...peer, target: "here", reason: "fits" }), false);
+});
+
+test("the game pill and the chat's choice: words in both languages", () => {
+  assert.match(profileLine({ ramMb: 32768, vramMb: 24576, game: true }, en), /Game running$/);
+  assert.match(profileLine({ ramMb: 32768, game: true }, he), /משחק פעיל$/);
+  assert.equal(runChoiceOf("abcdef1234567890"), "device-abcdef12", "the same id the model menu stores");
+  const gaming: TargetView = { target: "none", reason: "game", heavy: true, here: { ramMb: 1, game: true }, me: "PC" };
+  assert.match(targetSentence(gaming, en), /a game is running on this computer/);
+  assert.match(targetSentence(gaming, he), /משחק רץ במחשב הזה/);
+  const pinned: TargetView = { target: "peer", reason: "pinned", heavy: true, name: "Desk-PC", runOn: "device-abcdef12", here: laptop, me: "Laptop" };
+  assert.equal(targetSentence(pinned, en), "Heavy work goes to Desk-PC as chosen for this chat.");
 });

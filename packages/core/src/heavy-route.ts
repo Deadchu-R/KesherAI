@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { AgentTool, ToolContext, ToolOutput } from "@kesher/agent";
-import type { JobProgress } from "@kesher/shared";
+import { cleanRunChoice, type ChoiceRefusal, type JobProgress, type RunChoice } from "@kesher/shared";
 import { IMAGE_JOB_HEADER } from "./image-progress.js";
 import { HEAVY_DEFAULT_VRAM_MB, type JobKind, type JobNeed, type JobTarget } from "./device-profile.js";
 
@@ -63,8 +63,8 @@ export interface PeerAddress {
 
 /** What the guard needs from "My devices". */
 export interface HeavyRouteDeps {
-  /** Where a job runs now (`Devices.target`). */
-  target(job: JobNeed): Promise<JobTarget>;
+  /** Where a job runs now (`Devices.target`), with the chat's own choice (`Conversation.runOn`) when it has one. */
+  target(job: JobNeed, runOn?: RunChoice): Promise<JobTarget>;
   /** Another computer's address and key, by id (`Devices.peer`). */
   peer(id: string): PeerAddress | undefined;
   /** Saves a file the other computer made as an asset here; returns its new id. */
@@ -95,13 +95,41 @@ const KIND_WORDS: Record<JobKind, { he: string; en: string }> = {
 /**
  * Why heavy work does not run on this computer, in plain words.
  *
- * @param t - The router's answer (its `reason` is `battery` or `low-vram`).
+ * @param t - The router's answer (its `reason` is `battery`, `game`, `pinned` or `low-vram`).
  * @param lang - `he` or `en`.
  */
 export function whyNotHere(t: Pick<JobTarget, "reason">, lang: "he" | "en"): string {
   const gb = Math.round(HEAVY_DEFAULT_VRAM_MB / 1024);
   if (t.reason === "battery") return lang === "he" ? "המחשב הזה על סוללה, ועבודה כבדה לא רצה על מחשב נייד על סוללה" : "this computer is on battery, and heavy work never runs on a laptop on battery";
+  if (t.reason === "game") return lang === "he" ? "משחק רץ עכשיו במחשב הזה, ועבודה כבדה לא רצה בזמן משחק" : "a game is running on this computer, and heavy work never runs during a game";
+  if (t.reason === "pinned") return lang === "he" ? "הצ'אט הזה מוגדר להריץ עבודה כבדה במחשב אחר" : "this chat is set to run heavy work on another computer";
   return lang === "he" ? `למחשב הזה אין מספיק זיכרון גרפי (צריך לפחות ${gb} GB)` : `this computer does not have enough graphics memory (it needs at least ${gb} GB)`;
+}
+
+/** Why a chat's chosen computer was refused, in plain words. */
+const REFUSED_WORDS: Record<ChoiceRefusal, { he: string; en: string }> = {
+  "unknown-computer": { he: "הוא עוד לא דיווח על החומרה שלו או שהוא לא ברשימה", en: "it has not reported its hardware yet, or it is not in My devices" },
+  offline: { he: "הוא לא מחובר עכשיו", en: "it is offline now" },
+  light: { he: "הוא מחשב נייד על סוללה", en: "it is a laptop on battery" },
+  "game-running": { he: "משחק רץ בו עכשיו", en: "a game is running on it now" },
+  "too-small": { he: "אין בו מספיק זיכרון לעבודה הזו", en: "it does not have enough memory for this job" },
+};
+
+/**
+ * The visible line when a chat's chosen computer could not take a heavy job (never a silent fallback): which computer,
+ * why, and what happened instead. Empty when there was no refusal.
+ *
+ * @param t - The router's answer.
+ * @param lang - `he` or `en`.
+ */
+export function choiceNote(t: Pick<JobTarget, "target" | "refused" | "asked" | "name">, lang: "he" | "en"): string {
+  if (!t.refused) return "";
+  const who = t.asked ?? (lang === "he" ? "המחשב הזה" : "this computer");
+  const why = REFUSED_WORDS[t.refused][lang];
+  const then = t.target === "here" ? (lang === "he" ? "העבודה רצה במחשב הזה לפי החומרה" : "it runs on this computer by hardware")
+    : t.target === "peer" ? (lang === "he" ? `העבודה עברה ל-${t.name ?? "מחשב אחר"} לפי החומרה` : `it went to ${t.name ?? "another computer"} by hardware`)
+      : lang === "he" ? "אין עכשיו מחשב אחר שיכול לקחת אותה" : "no other computer can take it now";
+  return lang === "he" ? `הבחירה של הצ'אט (${who}) לא התקבלה: ${why}. ${then}.` : `This chat's choice (${who}) was not used: ${why}. ${then}.`;
 }
 
 /**
@@ -119,7 +147,9 @@ export function heavyRefusal(t: Pick<JobTarget, "target" | "reason" | "name">, k
       ? `לא הופעל: ${what} — ${why}. ${t.name} יכול להריץ את זה, אבל את הקובץ שהעבודה מתחילה ממנו אי אפשר לשלוח (גדול מ-${MAX_SEND_BYTES / 1048576} MB): פתחו את KesherAI ב-${t.name} ובקשו שם.`
       : `Not run: ${what}: ${why}. ${t.name} can run it, but the file this job starts from cannot be sent (over ${MAX_SEND_BYTES / 1048576} MB): open KesherAI on ${t.name} and ask there.`;
   }
-  const fix = t.reason === "battery"
+  const fix = t.reason === "game"
+    ? lang === "he" ? "סיימו את המשחק או הדליקו את המחשב החזק שלכם (בהמכשירים שלי), ונסו שוב." : "Close the game, or turn on your strong computer (in My devices), and try again."
+    : t.reason === "battery"
     ? lang === "he" ? "חברו את המטען, או הדליקו את המחשב החזק שלכם (בהמכשירים שלי), ונסו שוב." : "Plug in the charger, or turn on your strong computer (in My devices), and try again."
     : lang === "he" ? "הדליקו מחשב חזק יותר (בהמכשירים שלי) או בחרו מודל בענן, ונסו שוב." : "Turn on a stronger computer (in My devices) or pick a cloud model, and try again.";
   return lang === "he"
@@ -423,29 +453,33 @@ export function guardHeavyTools(tools: AgentTool[], d: HeavyRouteDeps | undefine
     const run = tool.run.bind(tool);
     tool.run = async (input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutput> => {
       if (!runsHere(name)) return run(input, ctx);
-      const t = await d.target({ kind: spec.kind }).catch((): JobTarget => ({ target: "here", reason: "fits", heavy: true }));
-      if (mayRunHere(t)) return run(input, ctx);
+      // The chat's own computer choice (Conversation.runOn); a refused one is said in the result, never dropped silently.
+      const t = await d.target({ kind: spec.kind }, cleanRunChoice(ctx.runOn)).catch((): JobTarget => ({ target: "here", reason: "fits", heavy: true }));
+      const note = choiceNote(t, "en");
+      if (note) ctx.progress?.(note);
+      const say = (r: ToolOutput): ToolOutput => (note ? { ...r, output: `${note} Tell the user this.\n${r.output}` } : r);
+      if (mayRunHere(t)) return say(await run(input, ctx));
       const peer = t.target === "peer" && t.id ? d.peer(t.id) : undefined;
       const tell = " Tell the user this; do not try another way to make it on this computer.";
-      if (!peer || !spec.forward) return { output: heavyRefusal({ ...t, target: "none" }, spec.kind, "en") + tell };
+      if (!peer || !spec.forward) return say({ output: heavyRefusal({ ...t, target: "none" }, spec.kind, "en") + tell });
       let file: SentFile | undefined;
       if (spec.file) {
         const read = await readSendFile(ctx.workspace, input[spec.file]);
-        if (read === "too-large") return { output: heavyRefusal({ ...t, name: peer.name }, spec.kind, "en") + tell };
+        if (read === "too-large") return say({ output: heavyRefusal({ ...t, name: peer.name }, spec.kind, "en") + tell });
         if (!read) return { output: `No picture at ${attachedPath(input[spec.file])}. Ask the user to attach it.` };
         file = read;
       }
       ctx.progress?.(`Sending to ${peer.name}…`);
       try {
-        return await runOnPeer(d, peer, name, input, ctx.signal, {
+        return say(await runOnPeer(d, peer, name, input, ctx.signal, {
           ...(file ? { file } : {}),
           ...(ctx.workspace ? { workspace: ctx.workspace } : {}),
           onProgress: (text) => ctx.progress?.(text),
           onJob: (p) => ctx.jobProgress?.(p),
-        });
+        }));
       } catch (err) {
         if (ctx.signal.aborted) throw err;
-        return { output: `Not run: sending it to ${peer.name} failed (${(err as Error).message}), and it does not run on this computer because ${whyNotHere(t, "en")}. Tell the user, and that they can try again or open KesherAI on ${peer.name}.` };
+        return say({ output: `Not run: sending it to ${peer.name} failed (${(err as Error).message}), and it does not run on this computer because ${whyNotHere(t, "en")}. Tell the user, and that they can try again or open KesherAI on ${peer.name}.` });
       }
     };
   }

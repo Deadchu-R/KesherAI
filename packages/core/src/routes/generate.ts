@@ -1,9 +1,9 @@
 import { modelTurnFor } from "../conversations.js";
 import type { FastifyInstance } from "fastify";
 import { randomInt } from "node:crypto";
-import { ChatRequestSchema, ImageRequestSchema, features } from "@kesher/shared";
+import { ChatRequestSchema, ImageRequestSchema, cleanRunChoice, features } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
-import { FORWARDED_HEADER, heavyRefusal, mayRunHere, runImagesOnPeer } from "../heavy-route.js";
+import { FORWARDED_HEADER, choiceNote, heavyRefusal, mayRunHere, runImagesOnPeer } from "../heavy-route.js";
 import { IMAGE_JOB_HEADER, ImageProgress, imageJobKey } from "../image-progress.js";
 import { startSSE } from "../sse.js";
 
@@ -87,6 +87,7 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
       const forwarded = req.headers[FORWARDED_HEADER] === "1";
       const known = (id: string) => { try { s.registry.resolve(id); return true; } catch { return false; } };
       const modelId = forwarded && !known(asked) && s.config.activeModels.image ? s.config.activeModels.image : asked;
+      let note = "";
       const png = (b64?: string) => (b64 ? new Uint8Array(Buffer.from(b64.replace(/^data:[^,]+,/, ""), "base64")) : undefined);
       try {
         const { provider, providerModelId } = s.registry.resolve(modelId);
@@ -95,7 +96,13 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
         // computer short of graphics memory; the request (its starting picture and mask too) goes to the computer that
         // can carry it, or is refused.
         if (provider.location === "local") {
-          const t = await s.devices.target({ kind: "image" });
+          // A picture asked for from a chat (`?conversation=`) follows that chat's computer choice; a refused choice is
+          // said in the answer (`note`), never dropped silently. A forwarded request is never sent on, so no choice.
+          const chat = (req.query as { conversation?: unknown } | undefined)?.conversation;
+          const runOn = !forwarded && typeof chat === "string" ? cleanRunChoice(s.library.summary(chat)?.runOn) : undefined;
+          const t = await s.devices.target({ kind: "image" }, runOn);
+          const he = String(req.headers["accept-language"] ?? "").startsWith("he");
+          note = choiceNote(t, he ? "he" : "en");
           const peer = !forwarded && t.target === "peer" && t.id ? s.devices.peer(t.id) : undefined;
           if (peer) {
             const ac = new AbortController();
@@ -104,11 +111,10 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
             report?.({ device: peer.name, phase: "queued" });
             const ids = await runImagesOnPeer({ saveAsset: save }, peer, { ...parsed.data }, ac.signal, report && ((p) => report({ ...p, device: peer.name })));
             const assets = (await Promise.all(ids.map(async (id) => (await s.assets.get(id))?.asset))).filter((a) => !!a);
-            return { assets, device: peer.name };
+            return { assets, device: peer.name, ...(note ? { note } : {}) };
           }
           if (!mayRunHere(t)) {
-            const he = String(req.headers["accept-language"] ?? "").startsWith("he");
-            return reply.code(409).send({ error: heavyRefusal({ ...t, target: "none" }, "image", he ? "he" : "en"), code: "device-guard" });
+            return reply.code(409).send({ error: [note, heavyRefusal({ ...t, target: "none" }, "image", he ? "he" : "en")].filter(Boolean).join(" "), code: "device-guard" });
           }
         }
         // Image models read English: a Hebrew (or other non-Latin) prompt is translated by the active chat model.
@@ -128,7 +134,7 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
         const assets = await Promise.all(
           files.map((f) => s.assets.save(f.data, f.mimeType, { sourceModelId: modelId, ...(f.meta ? { meta: f.meta } : {}) })),
         );
-        return { assets };
+        return note ? { assets, note } : { assets };
       } catch (err) {
         return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
       } finally {
