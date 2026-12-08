@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { categoryColor, categoryHue } from "./category-hue";
+import { categoryColor, categoryHue, categoryStyle } from "./category-hue";
 
 test("known categories keep their fixed, different hues", () => {
   const ids = ["games", "art", "code", "study", "writing", "research", "everyday", "system", "more"];
@@ -18,4 +18,8 @@ test("an unknown category gets a stable hue inside the wheel", () => {
 test("the colour is darker on a light theme and lighter on a dark one", () => {
   assert.equal(categoryColor("art", false), "hsl(330 70% 68%)");
   assert.equal(categoryColor("art", true), "hsl(330 55% 42%)");
+});
+
+test("the style carries the colour in one custom property", () => {
+  assert.deepEqual(categoryStyle("code", true), { "--cat": categoryColor("code", true) });
 });

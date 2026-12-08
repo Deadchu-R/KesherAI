@@ -1628,6 +1628,9 @@ button.big { padding: 12px 22px; font-size: 16px; border-radius: calc(12px * var
 .settings-cats a { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: calc(10px * var(--r-scale, 1)); color: var(--muted); text-decoration: none; font-size: 14px; }
 .settings-cats a:hover { background: var(--panel-2); color: var(--text); }
 .settings-cats a[aria-current="page"] { background: var(--accent-soft); color: var(--text); }
+/* Colour-coded categories (category-hue.ts): a stripe at the start, a tint when current; the text keeps the theme colour. */
+.settings-cats a.cat-coded, .settings-found a.cat-coded { border-inline-start: 3px solid var(--cat); min-width: 0; overflow-wrap: anywhere; }
+.settings-cats a.cat-coded[aria-current="page"] { background: color-mix(in srgb, var(--cat) 18%, var(--panel-2)); }
 .settings-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 @media (max-width: 760px) {
   .settings-layout { grid-template-columns: 1fr; gap: 12px; }

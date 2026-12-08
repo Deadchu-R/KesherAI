@@ -42,3 +42,15 @@ export function categoryHue(id: string): number {
 export function categoryColor(id: string, light: boolean): string {
   return `hsl(${categoryHue(id)} ${light ? 55 : 70}% ${light ? 42 : 68}%)`;
 }
+
+/**
+ * The inline style that hands a category's colour to the CSS (`var(--cat)`), so a page only sets one variable and the
+ * stylesheet decides where the stripe and the tint go.
+ *
+ * @param id - The category id.
+ * @param light - True on a light theme.
+ * @returns A style object with the `--cat` custom property.
+ */
+export function categoryStyle(id: string, light: boolean): Record<"--cat", string> {
+  return { "--cat": categoryColor(id, light) };
+}

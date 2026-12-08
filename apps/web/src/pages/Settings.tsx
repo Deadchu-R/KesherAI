@@ -4,6 +4,7 @@ import { AboutYou } from "../AboutYou";
  * they hold. `SETTINGS_CATS` is the map of what lives where; every section is its own component next to it (GuardSection,
  * NotificationsSection…). Research behind the order: docs/RESEARCH_LOG.md.
  */
+import { categoryStyle } from "../category-hue";
 import { HelpersSection } from "../settings/HelpersSection";
 import { ClaudeWorkSection } from "../settings/ClaudeWorkSection";
 import { ActiveModels } from "../settings/ActiveModels";
@@ -98,6 +99,9 @@ const SETTINGS_CATS: Array<{ id: string; icon: string; en: string; he: string; w
 /** Old links keep working after the reorganisation. */
 const MOVED: Record<string, string> = { accessibility: "appearance" };
 
+/** True on a light theme (the colour of a category depends on it). */
+const isLight = () => document.documentElement.dataset.light === "1";
+
 /**
  * Settings: categories on the side (chips on a phone), `#/settings/<category>`, and a search over all of them.
  *
@@ -131,7 +135,7 @@ export function SettingsPage({ section }: { section?: string }) {
           <div className="settings-found" role="list">
             {found.length === 0 && <p className="muted small">{he ? "לא נמצאה הגדרה כזו. נסו מילה אחרת." : "No setting matches. Try another word."}</p>}
             {found.map((c) => (
-              <a key={c.id} role="listitem" href={`#/settings/${c.id}`} onClick={() => setQ("")}>
+              <a key={c.id} role="listitem" className="cat-coded" style={categoryStyle(c.id, isLight())} href={`#/settings/${c.id}`} onClick={() => setQ("")}>
                 <span aria-hidden="true"><Glyph of={c.icon} /></span> {he ? c.he : c.en}
               </a>
             ))}
@@ -141,7 +145,7 @@ export function SettingsPage({ section }: { section?: string }) {
       <div className="settings-layout">
         <nav className="settings-cats" aria-label={t("settings")}>
           {SETTINGS_CATS.map((c) => (
-            <a key={c.id} href={`#/settings/${c.id}`} aria-current={c.id === current.id ? "page" : undefined}>
+            <a key={c.id} className="cat-coded" style={categoryStyle(c.id, isLight())} href={`#/settings/${c.id}`} aria-current={c.id === current.id ? "page" : undefined}>
               <span aria-hidden="true"><Glyph of={c.icon} /></span> {he ? c.he : c.en}
             </a>
           ))}
