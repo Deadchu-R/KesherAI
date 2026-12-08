@@ -18,12 +18,12 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; }
 .field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
 
 /* Layout (design SoundEditorWorkspace): bar, waveform + transcript. */
-.app { display: grid; grid-template-rows: 42px 1fr; height: 100%; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 42px 1fr; height: 100%; }
 .top { display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--panel); border-bottom: 1px solid #111; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .middle { display: flex; min-height: 0; }
 .wave { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; }
-.transport { display: flex; align-items: center; gap: 8px; }
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .overview { position: relative; height: 10px; border-radius: 4px; background: var(--panel-2); cursor: pointer; }
 .overview .window { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: #4a4f80; }
 .canvas-wrap { position: relative; flex: 1; min-height: 160px; background: var(--well); border-radius: 8px; overflow: hidden; touch-action: none; cursor: text; }
@@ -101,3 +101,10 @@ select { background: var(--well); border: 1px solid var(--line); border-radius: 
 .notesRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: center; max-width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
 .notesRow[hidden] { display: none; }
 .notesRow #notesInfo { min-width: 0; overflow-wrap: anywhere; text-align: center; }
+.rollBox { display: flex; flex-direction: column; gap: 6px; max-width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+.rollBox[hidden] { display: none; }
+.rollScroll { max-width: 100%; max-height: 42vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--well); touch-action: pan-x pan-y; }
+.rollScroll canvas { display: block; }
+.rollBox #prInfo { min-width: 0; overflow-wrap: anywhere; }
+.rollBox input[type=number] { width: 64px; }
+@media (max-width: 600px) { .rollBox button, .rollBox select { min-height: 40px; } }

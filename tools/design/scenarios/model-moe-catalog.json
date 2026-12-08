@@ -1,0 +1,218 @@
+{
+  "group": "מודלים · Models",
+  "now": "2026-12-08T20:00:00Z",
+  "boards": [
+    {
+      "id": "ModelsMoeCatalog",
+      "title": "מודלים: \"מודלי MoE גדולים\" — תג \"דורש העברת מומחים ל-RAM\" לכל מודל שלא נכנס בכרטיס 24 GB, עם גודל, רישיון והערה; לידיעה בלבד, לא מוריד",
+      "titleEn": "Models: \"Big MoE models\": a \"Needs offload\" badge on each model bigger than a 24 GB card, with size, licence and note; information only",
+      "route": "#/models",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 1500,
+        "desktop": 1100
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/models/picks",
+          "json": {
+            "vramGb": 24,
+            "ramGb": 94,
+            "tasks": [
+              {
+                "task": "chat",
+                "rows": [
+                  {
+                    "id": "qwen38-27b",
+                    "name": "Qwen3.8 27B",
+                    "quant": "Q4_K_M",
+                    "score": 86.0,
+                    "fitsVram": true,
+                    "contextTokens": 65536,
+                    "needGb": 21.2,
+                    "tokensPerSecond": 48
+                  },
+                  {
+                    "id": "gemma4-31b",
+                    "name": "Gemma 4 31B",
+                    "quant": "Q4_K_M",
+                    "score": 81.5,
+                    "fitsVram": true,
+                    "contextTokens": 32768,
+                    "needGb": 21.8,
+                    "tokensPerSecond": 42
+                  },
+                  {
+                    "id": "qwen36-27b",
+                    "name": "Qwen3.6 27B",
+                    "quant": "Q4_K_M",
+                    "score": 82.0,
+                    "fitsVram": true,
+                    "contextTokens": 65536,
+                    "needGb": 20.6,
+                    "tokensPerSecond": 50
+                  }
+                ]
+              },
+              {
+                "task": "code",
+                "rows": [
+                  {
+                    "id": "qwen3-coder-30b-a3b",
+                    "name": "Qwen3 Coder 30B-A3B",
+                    "quant": "IQ4_XS",
+                    "score": 91.0,
+                    "fitsVram": true,
+                    "contextTokens": 65536,
+                    "needGb": 19.6,
+                    "tokensPerSecond": 115
+                  },
+                  {
+                    "id": "qwen38-27b",
+                    "name": "Qwen3.8 27B",
+                    "quant": "Q4_K_M",
+                    "score": 87.5,
+                    "fitsVram": true,
+                    "contextTokens": 65536,
+                    "needGb": 21.2,
+                    "tokensPerSecond": 48
+                  }
+                ]
+              },
+              {
+                "task": "vision",
+                "rows": [
+                  {
+                    "id": "gemma4-31b",
+                    "name": "Gemma 4 31B",
+                    "quant": "Q4_K_M",
+                    "score": 85.6,
+                    "fitsVram": true,
+                    "contextTokens": 32768,
+                    "needGb": 22.8,
+                    "tokensPerSecond": 42
+                  },
+                  {
+                    "id": "qwen38-27b",
+                    "name": "Qwen3.8 27B",
+                    "quant": "Q4_K_M",
+                    "score": 79.0,
+                    "fitsVram": true,
+                    "contextTokens": 65536,
+                    "needGb": 22.1,
+                    "tokensPerSecond": 48
+                  }
+                ]
+              },
+              {
+                "task": "hebrew",
+                "rows": [
+                  {
+                    "id": "dicta-lm3-24b",
+                    "name": "Dicta-LM 3.0 24B",
+                    "quant": "Q4_K_M",
+                    "score": 90.3,
+                    "fitsVram": true,
+                    "contextTokens": 65536,
+                    "needGb": 18.6,
+                    "tokensPerSecond": 52
+                  },
+                  {
+                    "id": "hebatron-30b-a3b",
+                    "name": "HEBATRON 30B-A3B",
+                    "quant": "Q4_K_M",
+                    "score": 89.8,
+                    "fitsVram": true,
+                    "contextTokens": 65536,
+                    "needGb": 20.6,
+                    "tokensPerSecond": 110
+                  }
+                ]
+              },
+              {
+                "task": "router",
+                "rows": [
+                  {
+                    "id": "qwen35-9b",
+                    "name": "Qwen3.5 9B",
+                    "quant": "Q5_K_M",
+                    "score": 92.0,
+                    "fitsVram": true,
+                    "contextTokens": 65536,
+                    "needGb": 8.3,
+                    "tokensPerSecond": 105
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/chat/debate",
+          "json": {
+            "on": false,
+            "model": "main",
+            "tokenBudget": 1500,
+            "maxRevisions": 1
+          }
+        },
+        {
+          "url": "**/api/models/moe-catalog",
+          "json": [
+            {
+              "id": "qwen4-35b-a3b",
+              "name": "Qwen4 35B-A3B",
+              "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+              "quant": "UD-Q4_K_M",
+              "parts": 1,
+              "sizeGb": 35.2,
+              "totalB": 35,
+              "activeB": 3.8,
+              "license": "Apache-2.0",
+              "licenseOpen": true,
+              "note": {
+                "en": "Alibaba's Qwen4 mixture-of-experts model, 1M-token context. The 4-bit file is bigger than a 24 GB card, so the experts stay in RAM.",
+                "he": "מודל המומחים של Qwen4 מבית עליבבא, הקשר של מיליון טוקנים. קובץ ה-4 ביט גדול מכרטיס של 24 GB, ולכן המומחים נשארים ב-RAM."
+              },
+              "needsOffload": true,
+              "tooBig": false
+            },
+            {
+              "id": "qwen38-flash-next",
+              "name": "Qwen3.8 Flash-Next",
+              "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
+              "quant": "UD-IQ3_XXS",
+              "parts": 4,
+              "sizeGb": 83.6,
+              "totalB": 125,
+              "activeB": 6,
+              "license": "qwen-community-1.0",
+              "licenseOpen": false,
+              "note": {
+                "en": "A 125B mixture-of-experts model (a preview of Qwen4). Needs about 90 GB of RAM plus the card; the licence is Qwen's community licence, not Apache.",
+                "he": "מודל מומחים של 125B (תצוגה מקדימה של Qwen4). צריך כ-90 GB RAM בנוסף לכרטיס; הרישיון הוא הרישיון הקהילתי של Qwen ולא Apache."
+              },
+              "needsOffload": true,
+              "tooBig": false
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "wait": ".moe-catalog"
+        }
+      ]
+    }
+  ]
+}

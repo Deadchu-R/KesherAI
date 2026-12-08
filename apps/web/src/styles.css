@@ -5974,3 +5974,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .study-audio-overview p { margin: 0; overflow-wrap: anywhere; }
 .study-audio-novoice { padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); }
 .study-audio-now { padding: 6px 10px; border-inline-start: 3px solid var(--accent); overflow-wrap: anywhere; }
+/* MoE catalog card (MoeCatalog.tsx, board ModelsMoeCatalog): rows wrap inside the card, long names and repo paths break at 390 px. */
+.moe-catalog-row { min-width: 0; max-width: 100%; padding-block: 6px; border-top: 1px solid var(--border); }
+.moe-catalog-row:first-child { border-top: 0; }
+.moe-catalog-row .mono, .moe-catalog-row a, .moe-catalog-row strong, .moe-catalog-row .pill { overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
