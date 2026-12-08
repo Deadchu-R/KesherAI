@@ -17,7 +17,8 @@ interface WearInstallPlugin {
   discover(o: { on: boolean }): Promise<WearState>;
   pair(o: { code: string; address?: string }): Promise<WearState>;
   install(o: { address?: string }): Promise<WearState>;
-  addListener(e: "state", f: (s: WearState) => void): Promise<{ remove: () => void }>;
+  /** Capacitor answers with a promise or, on the legacy plugin proxy, with the handle itself. */
+  addListener(e: "state", f: (s: WearState) => void): Promise<{ remove: () => void }> | { remove: () => void };
 }
 
 const plugin = (): WearInstallPlugin | undefined =>
@@ -45,7 +46,8 @@ export function WearInstallSection() {
   useEffect(() => {
     if (!p) return;
     let remove: (() => void) | undefined;
-    void p.addListener("state", (next) => setS((old) => (old && old.revision > next.revision ? old : next))).then((h) => { remove = h.remove; });
+    void Promise.resolve(p.addListener("state", (next) => setS((old) => (old && old.revision > next.revision ? old : next))))
+      .then((h) => { remove = h?.remove?.bind(h); }, () => undefined);
     run(() => p.check());
     // Look for the watch's wireless debugging on the Wi-Fi while this screen is open.
     void p.discover({ on: true }).catch(() => undefined);
