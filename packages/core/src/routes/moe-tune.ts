@@ -187,7 +187,9 @@ export async function moeTuneRoutes(app: FastifyInstance, s: KesherServices, dep
   };
 
   /** Checks the common parts of both POSTs; returns an error reply or the validated path. */
-  const check = async (path: string): Promise<{ code: number; body: unknown } | undefined> => {
+  const check = async (path: unknown): Promise<{ code: number; body: unknown } | undefined> => {
+    // A JSON body can hold any type: only text is a path (a number or object would otherwise end in a 500).
+    if (typeof path !== "string") return { code: 400, body: { error: "modelPath must be text (the path of a GGUF file)" } };
     if (!allowed(path)) return { code: 400, body: { error: "Only models in KesherAI's models folder or a folder you added can be tuned" } };
     if (!(await looksLikeGguf(path))) return { code: 400, body: { error: "Tuning runs on GGUF files" } };
     return undefined;
@@ -203,6 +205,7 @@ export async function moeTuneRoutes(app: FastifyInstance, s: KesherServices, dep
 
   app.get<{ Querystring: { path?: string } }>("/api/models/spec-support", async (req, reply) => {
     const path = req.query.path ?? "";
+    if (typeof path !== "string") return reply.code(400).send({ error: "path must be text" });
     if (path && !allowed(path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added" });
     const text = await (deps.help ?? (() => s.engine.serverHelp()))().catch(() => "");
     const mtpHead = path ? ((await (deps.mtp ?? mtpLayers)(path).catch(() => 0)) > 0) : false;

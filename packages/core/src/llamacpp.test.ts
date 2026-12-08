@@ -261,3 +261,31 @@ test("slotFromArgs: a shared pool is not divided over its slots", () => {
   assert.equal(LlamaEngine.slotFromArgs(["-c", "49152", "-np", "3", "--kv-unified"]), 49152);
   assert.equal(LlamaEngine.slotFromArgs(["-c", "49152", "-np", "3"]), 16384);
 });
+
+test("serverHelp does not cache an empty answer from a failed run, caches a good one, and shares a run in flight", { skip: process.platform === "win32" }, async () => {
+  const { mkdtemp, writeFile, rm, chmod, readFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const dir = await mkdtemp(join(tmpdir(), "kesher-help-"));
+  try {
+    const flag = join(dir, "ok");
+    const count = join(dir, "runs");
+    const bin = join(dir, "llama-server");
+    // Prints nothing until the "ok" file exists; every run adds a line to "runs".
+    await writeFile(bin, `#!/bin/sh\necho x >> "${count}"\n[ -f "${flag}" ] && echo "--spec-type"\nexit 0\n`);
+    await chmod(bin, 0o755);
+    const e = new LlamaEngine({ dir, binaryPath: bin, port: 1, args: [] });
+    assert.equal(await e.serverHelp(), "");
+    await writeFile(flag, "1");
+    assert.match(await e.serverHelp(), /--spec-type/); // retried, not stuck on the empty answer
+    const runs = (await readFile(count, "utf8")).trim().split("\n").length;
+    assert.match(await e.serverHelp(), /--spec-type/); // now cached
+    assert.equal((await readFile(count, "utf8")).trim().split("\n").length, runs);
+    // Concurrent first calls share one run.
+    const e2 = new LlamaEngine({ dir, binaryPath: bin, port: 2, args: [] });
+    const before = (await readFile(count, "utf8")).trim().split("\n").length;
+    await Promise.all([e2.serverHelp(), e2.serverHelp(), e2.serverHelp()]);
+    assert.equal((await readFile(count, "utf8")).trim().split("\n").length, before + 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

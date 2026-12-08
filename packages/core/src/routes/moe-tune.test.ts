@@ -213,3 +213,20 @@ test("two benchmark clicks at once start one sweep, the second is refused", asyn
     await r.cleanup();
   }
 });
+
+test("a modelPath that is not text gives a plain 400, not a 500", async () => {
+  const r = await rig();
+  try {
+    for (const url of ["/api/models/moe-tune", "/api/models/moe-bench"]) {
+      for (const modelPath of [42, { a: 1 }, ["x.gguf"], true]) {
+        const res = await r.app.inject({ method: "POST", url, payload: { modelPath } });
+        assert.equal(res.statusCode, 400, `${url} ${JSON.stringify(modelPath)}`);
+        assert.match((res.json() as { error: string }).error, /must be text/i);
+      }
+    }
+    const q = await r.app.inject({ method: "GET", url: "/api/models/spec-support?path=a&path=b" });
+    assert.equal(q.statusCode, 400);
+  } finally {
+    await r.cleanup();
+  }
+});

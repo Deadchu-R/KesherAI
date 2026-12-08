@@ -839,13 +839,15 @@ export class LlamaEngine {
   /**
    * The text of `llama-server --help` (cached per binary), for the presets that must only use flags this build has
    * (speculative decoding, kv-draft-presets.ts). It starts the program with `--help` only: no model is loaded.
-   * Empty when the engine is not installed or the program fails.
+   * Empty when the engine is not installed or the program fails. Only a non-empty answer is cached, so a failed
+   * run is tried again on the next call; calls that arrive while a run is going share it.
    */
   async serverHelp(): Promise<string> {
     const binary = this.opts.binaryPath;
     if (!binary || !existsSync(binary)) return "";
     if (this.helpCache?.binary === binary) return this.helpCache.text;
-    const text = await new Promise<string>((resolve) => {
+    if (this.helpRun?.binary === binary) return this.helpRun.promise;
+    const promise = new Promise<string>((resolve) => {
       const p = spawn(binary, ["--help"], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       let out = "";
       const add = (d: Buffer) => (out = (out + d.toString()).slice(0, 400_000));
@@ -854,11 +856,16 @@ export class LlamaEngine {
       const timer = setTimeout(() => p.kill(), 15_000);
       p.once("error", () => (clearTimeout(timer), resolve("")));
       p.once("close", () => (clearTimeout(timer), resolve(out)));
+    }).then((text) => {
+      if (text) this.helpCache = { binary, text };
+      if (this.helpRun?.promise === promise) this.helpRun = undefined;
+      return text;
     });
-    this.helpCache = { binary, text };
-    return text;
+    this.helpRun = { binary, promise };
+    return promise;
   }
   private helpCache: { binary: string; text: string } | undefined;
+  private helpRun: { binary: string; promise: Promise<string> } | undefined;
 
   /**
    * Runs llama-bench (next to llama-server) with the given arguments and returns its standard output. Used by
