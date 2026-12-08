@@ -27,6 +27,7 @@ import { gameFindTool } from "./game-index.js";
 import { WORKSPACE_NOTE, gameWorkspaceTool } from "./game-workspace-tool.js";
 import { MATERIAL_GRAPH_NOTE, loadMaterialDoc, materialGraphTool } from "./material-graph-tool.js";
 import { MODEL_BONES_NOTE, loadSkin, modelBonesTool } from "./model-bones-tool.js";
+import { MODEL_SUBDIVIDE_NOTE, modelSubdivideTool } from "./model-subdivide-tool.js";
 import { findGameProjects } from "./game-projects.js";
 import { homedir } from "node:os";
 import type { GameCheckpoints, GameEngine } from "./game-checkpoints.js";
@@ -121,6 +122,12 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
   if (skinMod) {
     tools.push(modelBonesTool({ load: () => loadSkin(skinMod), dir: join(deps.outputsDir, id ?? "chat", "bone-rigs") }));
     notes.push(MODEL_BONES_NOTE);
+    // Smooth subdivision of a GLB's meshes (the editor's Subdivide row), same guard; it reads and writes GLB with the skin module's reader.
+    const subMod = deps.plugins.fileOf("model-editor", "ui/subdivide.js");
+    if (subMod) {
+      tools.push(modelSubdivideTool({ load: async () => ({ sub: (await import((await import("node:url")).pathToFileURL(subMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+      notes.push(MODEL_SUBDIVIDE_NOTE);
+    }
   }
   // Minecraft and Roblox projects (two small tools, one line).
   tools.push(...modTools(join(deps.outputsDir, "..", "engines")));
