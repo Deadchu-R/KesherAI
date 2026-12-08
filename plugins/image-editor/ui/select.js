@@ -11,6 +11,24 @@ export function colorDistance(d, i, r, g, b, a) {
 export const toleranceLimit = (tolerance) => Math.max(0, Math.min(255, Number(tolerance) || 0)) * 1.5;
 
 /**
+ * One layer's pixels placed on a picture-sized RGBA buffer at (`x`, `y`), transparent everywhere the layer is not: what the
+ * magic wand reads when it samples "this layer only" (Photoshop's Sample: Current Layer). Parts outside the picture are cut.
+ * @param src the layer's RGBA bytes, @param sw,sh its size, @param x,y where its corner sits in the picture, @param w,h the picture's size
+ * @returns a new Uint8ClampedArray of w*h*4 bytes.
+ */
+export function placeLayer(src, sw, sh, x, y, w, h) {
+  const out = new Uint8ClampedArray(Math.max(0, w) * Math.max(0, h) * 4);
+  x = Math.round(x); y = Math.round(y);
+  const x0 = Math.max(0, x), x1 = Math.min(w, x + sw);
+  if (x1 <= x0) return out;
+  for (let row = Math.max(0, y); row < Math.min(h, y + sh); row++) {
+    const from = ((row - y) * sw + (x0 - x)) * 4;
+    out.set(src.subarray(from, from + (x1 - x0) * 4), (row * w + x0) * 4);
+  }
+  return out;
+}
+
+/**
  * Magic wand: the pixels whose colour is near the one at (x, y).
  * @param d RGBA bytes (w*h*4), @param w width, @param h height, @param x,y the clicked pixel (outside = nothing)
  * @param opts `tolerance` 0-255 (slider), `contiguous` true = only the connected area (flood), false = every

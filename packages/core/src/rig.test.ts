@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
-import { ancestorsOf, canParent, childrenOf, cleanLinks, depthOf, descendantsOf, parentOptions, parentsFirst, reexpressKeys, removeNode, setParent, worldPose } from "../../../plugins/model-editor/ui/rig.js";
+import { ancestorsOf, canParent, childrenOf, cleanLinks, depthOf, descendantsOf, dropParent, dropZone, parentOptions, parentsFirst, reexpressKeys, removeNode, setParent, worldPose } from "../../../plugins/model-editor/ui/rig.js";
 // @ts-expect-error: same
 import { eulerToQuat, sampleKeys, setKey } from "../../../plugins/model-editor/ui/animation.js";
 
@@ -94,4 +94,26 @@ test("moving a part to the top level and back gives its keys back", () => {
   const there = reexpressKeys(reexpressKeys(keys, par, root), root, par)[0]!;
   keys[0]!.p.forEach((v, j) => assert.ok(Math.abs(v - there.p[j]!) < 1e-3));
   keys[0]!.r.forEach((v, j) => assert.ok(Math.abs(v - there.r[j]!) < 1e-2));
+});
+
+test("dropParent: into a row = that row, beside a row = its parent, never a loop or a no-op", () => {
+  const l = chain(); // hand < arm < body
+  assert.equal(dropParent(l, "hand", "body", "into"), "body");
+  assert.equal(dropParent(l, "hand", "body", "beside"), null, "beside a top-level row = top level");
+  assert.equal(dropParent(l, "body", "hand", "into"), undefined, "a part into its own descendant");
+  assert.equal(dropParent(l, "body", "arm", "beside"), undefined, "beside a descendant is under the part itself");
+  assert.equal(dropParent(l, "arm", "arm", "into"), undefined, "onto itself");
+  assert.equal(dropParent(l, "hand", "arm", "into"), undefined, "already there");
+  assert.equal(dropParent(l, "hand", null, "into"), null, "the empty list = top level");
+  assert.equal(dropParent(l, "body", null, "into"), undefined, "top level already");
+  assert.equal(dropParent(l, "", "arm", "into"), undefined);
+  assert.equal(dropParent(l, "hand", "body", "beside"), null);
+  assert.equal(dropParent(l, "arm", "hand", "beside"), undefined, "beside its own child");
+});
+
+test("dropZone splits a row: edges beside, middle into", () => {
+  assert.equal(dropZone(0.1), "beside");
+  assert.equal(dropZone(0.5), "into");
+  assert.equal(dropZone(0.9), "beside");
+  assert.equal(dropZone(0.25), "beside");
 });

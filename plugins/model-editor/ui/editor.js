@@ -18,7 +18,7 @@ import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.j
 import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
-import { canParent, depthOf, parentOptions, reexpressKeys } from "./rig.js";
+import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
 
@@ -47,7 +47,7 @@ const HE = {
   pickFaces: "🎯 בחירה בלחיצה", angle: "זווית", separate: "הפרד", pickHint: "לחץ על המודל: הבחירה מתפשטת עד פינה חדה. Shift מוסיף.", picked: (n) => `נבחרו ${n} משולשים`, separated: "הבחירה הפכה לחלק משלה",
   texPromptPh: "✨ טקסטורה ממילים: עץ אלון ישן, קטיפה אדומה…", texAi: "✨", texMaking: "מודל התמונות מצייר טקסטורה… (במחשב)", texDone: "הטקסטורה החדשה על החלק", needWords: "כתוב איזו טקסטורה",
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
-  parentL: "הורה", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו הועברו להורה החדש, התנועה נראית אותו דבר.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eInOut: "האצה והאטה", eStep: "צעד", chRx: "סיבוב X", chRy: "סיבוב Y", chRz: "סיבוב Z", chSx: "גודל X", chSy: "גודל Y", chSz: "גודל Z", animChL: "ערוץ להצגה", animCurveL: "עקומת האנימציה", eLinearL: "ישר", eEaseL: "האצה והאטה", eInL: "האצה", eOutL: "האטה", eHoldL: "צעד", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
+  parentL: "הורה", dragParent: "גרור על חלק כדי לשים את זה תחתיו", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו הועברו להורה החדש, התנועה נראית אותו דבר.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eInOut: "האצה והאטה", eStep: "צעד", chRx: "סיבוב X", chRy: "סיבוב Y", chRz: "סיבוב Z", chSx: "גודל X", chSy: "גודל Y", chSz: "גודל Z", animChL: "ערוץ להצגה", animCurveL: "עקומת האנימציה", eLinearL: "ישר", eEaseL: "האצה והאטה", eInL: "האצה", eOutL: "האטה", eHoldL: "צעד", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
   modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", lockedBy: "נעול על ידי {name}: אי אפשר לבחור אותו.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
@@ -1112,7 +1112,10 @@ function renderParts() {
     ro.textContent = "🔒";
     ro.title = obj.userData.readOnly === "tilemap" ? T("readOnlyTile", "Tilemaps: edit in Unity") : T("readOnly", "UI and prefab children: edit in Unity");
     ro.setAttribute("aria-label", ro.title);
-    li.append(tw, ic, n, eye, ...(obj.userData.readOnly ? [ro] : obj.userData.icon !== undefined ? [lock] : []));
+    li.dataset.id = obj.uuid;
+    // The drag handle (a finger works too): drop on a row's middle to put the part under it, on an edge to put it beside it.
+    const grab = obj !== model && !obj.userData.locked && !obj.userData.readOnly && !guestRole ? dragHandle(obj) : null;
+    li.append(...(grab ? [grab] : []), tw, ic, n, eye, ...(obj.userData.readOnly ? [ro] : obj.userData.icon !== undefined ? [lock] : []));
     li.onclick = () => choose(obj);
     // A double-click frames it (Blender's and Unity's outliner).
     li.ondblclick = () => { choose(obj); frame(obj); };
@@ -1124,6 +1127,44 @@ function renderParts() {
     att.replaceChildren(...obj.userData.attached.map(([i, a, d]) => { const r = document.createElement("div"); r.dir = "ltr"; r.textContent = `${i} ${a}${d ? ` · ${d}` : ""}`; return r; }));
     return [li, att];
   }).flat());
+}
+/** The "⠿" handle of a list row: pointer events (not HTML5 drag, which touch screens lack) mark the row under the finger and drop through setPartParent. */
+function dragHandle(obj) {
+  const h = document.createElement("span");
+  h.className = "dg";
+  h.textContent = "⠿";
+  h.title = T("dragParent", "Drag onto a part to put this one under it");
+  h.setAttribute("aria-label", h.title);
+  const mark = (row, zone) => {
+    for (const x of $("partList").querySelectorAll(".drop-into,.drop-beside")) x.classList.remove("drop-into", "drop-beside");
+    if (row && zone) row.classList.add(`drop-${zone}`);
+  };
+  /** The row under (x, y) and the drop it would make: [parent id | null, row, zone], or null when it is not allowed. */
+  const aim = (x, y) => {
+    const el = document.elementFromPoint(x, y), row = el?.closest?.("#partList li[data-id]");
+    const list = $("partList").getBoundingClientRect();
+    if (!row) return y > list.top && y < list.bottom ? [dropParent(rigLinks(), obj.uuid, null, "into"), null, null] : null;
+    const r = row.getBoundingClientRect(), zone = dropZone((y - r.top) / Math.max(1, r.height));
+    return [dropParent(rigLinks(), obj.uuid, row.dataset.id, zone), row, zone];
+  };
+  h.onpointerdown = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    h.setPointerCapture(e.pointerId);
+    h.onpointermove = (ev) => { const a = aim(ev.clientX, ev.clientY); mark(a && a[0] !== undefined ? a[1] : null, a?.[2]); };
+    h.onpointerup = (ev) => {
+      h.onpointermove = h.onpointerup = h.onpointercancel = null;
+      mark(null, null);
+      const a = aim(ev.clientX, ev.clientY);
+      if (!a || a[0] === undefined) return;
+      let to = null;
+      if (a[0]) model.traverse((o) => { if (o.uuid === a[0]) to = o; });
+      setPartParent(obj, to);
+    };
+    h.onpointercancel = () => { h.onpointermove = h.onpointerup = h.onpointercancel = null; mark(null, null); };
+  };
+  h.onclick = (e) => e.stopPropagation();
+  return h;
 }
 let glow = null;
 function choose(obj) {

@@ -92,6 +92,32 @@
   }
 
   /**
+   * One level per track, as the track reaches the master (its gain, balance and the master volume, effects already in
+   * its samples): `peak`, `peakDb` and `active` (false when it is muted or another track is soloed, so it adds nothing).
+   * The array has one entry per track in the same order. `fill` is where the bar stands, 0 (-60 dB or less) to 1 (0 dB
+   * or more), and `hot` marks a track whose own peak passes full scale. One pass over each track; no copy of the sound.
+   *
+   * @param base - The sound's channels (only its channel count is used).  @param tracks - The tracks.  @param master - The master volume (default 1).
+   */
+  function meterTracks(base, tracks, master = 1) {
+    const live = new Set(audible(tracks)), chs = base.length || 1;
+    const m = Number.isFinite(master) ? Math.max(0, master) : 1;
+    return tracks.map((t) => {
+      if (!live.has(t)) return { peak: 0, peakDb: -120, active: false, fill: 0, hot: false };
+      let peak = 0;
+      for (let ch = 0; ch < chs; ch++) {
+        const x = t.samples[Math.min(ch, t.samples.length - 1)];
+        if (!x) continue;
+        let top = 0;
+        for (let i = 0; i < x.length; i++) { const a = x[i] < 0 ? -x[i] : x[i]; if (a > top) top = a; }
+        peak = Math.max(peak, top * trackGain(t, ch, chs) * m);
+      }
+      const peakDb = toDb(peak);
+      return { peak, peakDb, active: true, fill: Math.max(0, Math.min(1, (peakDb + 60) / 60)), hot: peak > 1 };
+    });
+  }
+
+  /**
    * A block-by-block reader of the mix of samples [from, to): `render(n)` gives the next n samples (fewer at the end,
    * null once finished) from exactly the same maths as mixRange. The AudioWorklet runs this, a test can too.
    */
@@ -138,5 +164,5 @@ registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletPro
 });`;
   }
 
-  globalThis.KMixer = { audible, trackGain, mixLength, mixRange, mixTracks, meterMix, toDb, player, workletSource, WORKLET_NAME };
+  globalThis.KMixer = { audible, trackGain, mixLength, mixRange, mixTracks, meterMix, meterTracks, toDb, player, workletSource, WORKLET_NAME };
 })();

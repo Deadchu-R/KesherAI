@@ -149,3 +149,32 @@ test("the worklet carries the master too", () => {
   node.process([], [out] as never);
   close(out[0], [0.4, 0.4]);
 });
+
+test("per-track meters: the level each track gives the master, silent when muted or not soloed", () => {
+  const base = [f(0, 0), f(0, 0)];
+  const tracks: Track[] = [
+    { samples: [f(0.5, -0.25), f(0.5, -0.25)], at: 0, gain: 2 },
+    { samples: [f(0.1), f(0.1)], at: 0, muted: true },
+    { samples: [f(0.4), f(0.4)], at: 0, pan: 1 },
+  ];
+  const r = M.meterTracks(base, tracks, 0.5) as { peak: number; peakDb: number; active: boolean; fill: number; hot: boolean }[];
+  assert.equal(r.length, 3, "one entry per track, in order");
+  assert.ok(Math.abs(r[0].peak - 0.5) < 1e-6, "0.5 x gain 2 x master 0.5");
+  assert.equal(r[0].hot, false);
+  assert.equal(r[1].active, false);
+  assert.equal(r[1].fill, 0);
+  assert.ok(Math.abs(r[2].peak - 0.2) < 1e-6, "pan right turns only the left side down; the loudest side counts");
+  const hot = M.meterTracks(base, tracks) as { hot: boolean; fill: number }[];
+  assert.equal(hot[0].hot, false, "0.5 x gain 2 is exactly full scale, not over");
+});
+
+test("per-track meters: solo silences the others, fill runs -60 dB to 0 dB, silence is -120", () => {
+  const tracks: Track[] = [{ samples: [f(0.001)], at: 0 }, { samples: [f(1)], at: 0, solo: true }, { samples: [f(0, 0)], at: 0, solo: true }];
+  const r = M.meterTracks([f(0)], tracks) as { active: boolean; fill: number; peakDb: number }[];
+  assert.equal(r[0].active, false);
+  assert.ok(Math.abs(r[1].fill - 1) < 1e-9);
+  assert.equal(r[2].peakDb, -120);
+  assert.equal(r[2].fill, 0);
+  const quiet = (M.meterTracks([f(0)], [{ samples: [f(0.1)], at: 0 }]) as { fill: number }[])[0];
+  assert.ok(Math.abs(quiet.fill - 40 / 60) < 1e-6, "-20 dB sits two thirds up");
+});

@@ -24,7 +24,7 @@
     instMix: "ערבב מעל הסאונד", withChords: "אקורדים מתחת", cPiano: "פסנתר", cGuitar: "גיטרה", cStrings: "כלי קשת", cChoir: "מקהלה", instReplace: "החלף בכלי", instS: "כלי", instHint: "זמזם או שרוק צלילים נפרדים (\"טה טה\" עוזר); ביטבוקס הופך לתופים. הכלים: FluidR3 (CC BY 3.0, Frank Wen).",
     found: (n) => `נמצאו ${n} תווים`, hitsFound: (n) => `נמצאו ${n} מכות`, none: "לא נמצאו תווים ברורים. נסה לזמזם חזק וברור יותר.", rendering: "מנגן את הכלי…", countIn: "ספירה…", recording: "מקליט… (R או עצור)", micNo: "אין גישה למיקרופון",
     keyName: (k) => `לסולם: ${k}`,
-    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", busFit: "התאם", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
+    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", trackLevel: "עוצמת הרצועה", busFit: "התאם", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
     humLoading: "מוצא תווים… (בפעם הראשונה נטען המודל)", humPct: (p) => `מוצא תווים… ${p}%`, humTooLong: "הקטע ארוך מדקה. בחר קטע קצר יותר.", humSilent: "אין צליל בקטע הזה.",
     humBlocked: "משחק רץ עכשיו, אז המודל לא נטען. נסה שוב אחרי המשחק.", humLoad: "לא הצלחנו לטעון את מודל התווים. טען את העמוד מחדש ונסה שוב.", humOutput: "מודל התווים החזיר תשובה לא תקינה.", humCheck: "לא ניתן לבדוק אם משחק רץ, אז המודל לא נטען.",
     toVoice: "🗣 בקול אחר…", voiceH: "בקול אחר", voiceText: "מה להגיד (מהשורה שנבחרה, או לכתוב)", voicePick: "הקול", voiceNone: "אין עדיין קולות: צור קול משלך בקול ← \"קול משלך\", או הפעל את הקול הטבעי בהגדרות ← דיבור.",
@@ -1081,7 +1081,7 @@
       vol.className = "layer-vol";
       vol.title = `${TT("trackVol", "Volume")} ${vol.value}%`;
       vol.setAttribute("aria-label", TT("trackVol", "Volume"));
-      vol.oninput = () => { l.gain = Number(vol.value) / 100; vol.title = `${TT("trackVol", "Volume")} ${vol.value}%`; };
+      vol.oninput = () => { l.gain = Number(vol.value) / 100; vol.title = `${TT("trackVol", "Volume")} ${vol.value}%`; busUpdate(); };
       vol.onpointerdown = (e) => e.stopPropagation();
       // Its place between left and right (-100 … 100), as a balance knob; double-tap puts it back in the middle.
       const pan = document.createElement("input");
@@ -1090,7 +1090,7 @@
       const panTitle = () => `${TT("trackPan", "Pan")} ${pan.value}`;
       pan.title = panTitle();
       pan.setAttribute("aria-label", TT("trackPan", "Pan"));
-      pan.oninput = () => { l.pan = Number(pan.value) / 100; pan.title = panTitle(); };
+      pan.oninput = () => { l.pan = Number(pan.value) / 100; pan.title = panTitle(); busUpdate(); };
       pan.ondblclick = () => { pan.value = "0"; pan.oninput(); };
       pan.onpointerdown = (e) => e.stopPropagation();
       // Effects on this track only (effects.js, on a copy of its sound; ✓ = on): the menu shows the same names as the Effects list.
@@ -1105,7 +1105,12 @@
         b("⤓", TT("mergeT", "Merge into the sound"), () => { putAt(window.KMixer.mixRange(chans.map(() => new Float32Array(l.samples[0].length)), [{ ...l, at: 0, muted: false, solo: false }], 0, l.samples[0].length), Math.min(l.at, length()), true); layers = layers.filter((x) => x !== l); after(); }),
         b("✕", TT("removeT", "Remove the track"), () => { layers = layers.filter((x) => x !== l); after(); }),
       );
-      row.append(bar, tools);
+      // The track's own level as a thin strip along the lane's foot (filled by busUpdate; red when it passes full scale).
+      const lvl = document.createElement("div");
+      lvl.className = "layer-meter";
+      lvl.setAttribute("role", "meter");
+      lvl.setAttribute("aria-label", TT("trackLevel", "Track level"));
+      row.append(bar, tools, lvl);
       return row;
     }));
   }
@@ -1123,11 +1128,26 @@
     busTimer = setTimeout(() => {
       const m = window.KMixer.meterMix(chans, layers, master), clip = m.over > 0;
       busFit = m.fit;
+      showTrackMeters();
       const db = (x) => (x <= -119 ? "−∞" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)}`);
       $("busMeter").textContent = he ? HE.busMeter(db(m.peakDb), db(m.rmsDb), clip) : `Peak ${db(m.peakDb)} dB · average ${db(m.rmsDb)} dB${clip ? " · clips" : ""}`;
       $("busMeter").classList.toggle("clip", clip);
       $("busFit").hidden = !clip;
     }, 350);
+  }
+  /** Paints each lane's level strip from mixer.js meterTracks (read with the bus meter, a moment after the last change). */
+  function showTrackMeters() {
+    const lanes = $("layers")?.children;
+    if (!lanes) return;
+    window.KMixer.meterTracks(chans, layers, master).forEach((r, k) => {
+      const el = lanes[k]?.querySelector(".layer-meter");
+      if (!el) return;
+      el.style.width = `${Math.round(r.fill * 100)}%`;
+      el.classList.toggle("hot", r.hot);
+      el.dataset.db = r.active ? `${r.peakDb <= -119 ? "−∞" : r.peakDb.toFixed(1)} dB` : "";
+      el.title = r.active ? `${TT("trackLevel", "Track level")}: ${el.dataset.db}` : "";
+      el.setAttribute("aria-valuenow", String(Math.round(r.peakDb)));
+    });
   }
   $("busVol").oninput = () => { master = +$("busVol").value / 100; liveMix = null; busUpdate(); };
   $("busFit").onclick = () => { master = Math.max(0, Math.min(1.5, busFit)); liveMix = null; busUpdate(); };

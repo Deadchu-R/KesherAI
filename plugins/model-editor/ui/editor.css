@@ -70,6 +70,10 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .mods label { flex-wrap: wrap; }
 .mods label { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; }
 .mods input[type="number"] { width: 60px; background: var(--well); border: 1px solid var(--line); border-radius: 4px; color: inherit; padding: 2px 4px; }
+.parts li .dg { width: 16px; text-align: center; color: var(--muted); cursor: grab; touch-action: none; user-select: none; }
+.parts li.drop-into { outline: 2px solid var(--accent, #b9a6ff); outline-offset: -2px; }
+.parts li.drop-beside { box-shadow: inset 0 2px 0 var(--accent, #b9a6ff); }
+@media (max-width: 600px) { .parts li .dg { width: 28px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; } }
 .parts li .tw { width: 14px; text-align: center; color: var(--muted); }
 .parts li .ic { width: 16px; text-align: center; flex: none; }
 .parts li .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

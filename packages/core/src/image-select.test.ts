@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { addStop, applyColourGradient, applyGradient, setStopColour, stopColour, cleanStops, moveStop, removeStop, reverseStops, stopsCss, stopValue, combineMasks, featherMask, gradientPosition, growMask, maskCount, maskToRgba, selectMode, smoothMask, wandMask } from "../../../plugins/image-editor/ui/select.js";
+import { addStop, applyColourGradient, applyGradient, setStopColour, stopColour, cleanStops, moveStop, removeStop, reverseStops, stopsCss, stopValue, combineMasks, featherMask, gradientPosition, growMask, maskCount, maskToRgba, selectMode, smoothMask, placeLayer, wandMask } from "../../../plugins/image-editor/ui/select.js";
 
 /** A w*h picture from a string rows ("." = black, "#" = white, "g" = near-black grey). */
 function pic(rows: string[]) {
@@ -192,4 +192,25 @@ test("applyColourGradient lays the colours over the pixels by the stops' amount,
   applyColourGradient(white, 2, 1, { x0: 0, y0: 0, x1: 1, y1: 0, stops }, Uint8ClampedArray.of(0, 255));
   assert.deepEqual([...white.slice(0, 4)], [255, 255, 255, 255]); // outside the cover: untouched
   assert.equal(applyColourGradient(white, 2, 1, { x0: 1, y0: 1, x1: 1, y1: 1, stops }), false);
+});
+
+test("placeLayer puts a layer's pixels in their place on a picture-sized buffer, cut at the edges, transparent elsewhere", () => {
+  const src = Uint8ClampedArray.from([1, 1, 1, 255, 2, 2, 2, 255, 3, 3, 3, 255, 4, 4, 4, 255]); // 2x2
+  const out = placeLayer(src, 2, 2, 1, 1, 4, 3);
+  assert.equal(out.length, 4 * 3 * 4);
+  assert.deepEqual([...out.slice((1 * 4 + 1) * 4, (1 * 4 + 1) * 4 + 8)], [1, 1, 1, 255, 2, 2, 2, 255]);
+  assert.deepEqual([...out.slice((2 * 4 + 1) * 4, (2 * 4 + 1) * 4 + 8)], [3, 3, 3, 255, 4, 4, 4, 255]);
+  assert.equal(out[3], 0, "outside the layer: transparent");
+  const cut = placeLayer(src, 2, 2, -1, -1, 3, 3); // only the bottom-right pixel is inside
+  assert.deepEqual([...cut.slice(0, 4)], [4, 4, 4, 255]);
+  assert.equal(cut.reduce((a, v) => a + (v ? 1 : 0), 0), 4);
+  assert.equal(placeLayer(src, 2, 2, 9, 9, 3, 3).every((v) => v === 0), true, "fully outside: empty");
+});
+
+test("the wand on a placed layer ignores what other layers show", () => {
+  const src = new Uint8ClampedArray(2 * 4).fill(0);
+  for (let i = 0; i < 2; i++) src.set([200, 0, 0, 255], i * 4); // a 2x1 red layer
+  const data = placeLayer(src, 2, 1, 1, 0, 4, 1);
+  const hit = wandMask(data, 4, 1, 1, 0, { tolerance: 10, contiguous: true });
+  assert.deepEqual([...hit], [0, 1, 1, 0]);
 });

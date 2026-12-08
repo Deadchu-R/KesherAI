@@ -57,6 +57,23 @@ export function canParent(links, child, parent) {
 /** The ids from `ids` that `child` may choose as its parent: the "Parent" menu's list. */
 export const parentOptions = (links, ids, child) => ids.filter((id) => id !== child && canParent(links, child, id));
 
+/**
+ * Where a part dropped on a list row goes (the outliner's drag, Blender's and Unity's): the middle of the row puts it
+ * under that row ("into"), the top or bottom edge puts it beside that row, under the row's own parent ("beside").
+ * Returns the new parent's id, null for top level, or undefined when the drop is not allowed (onto itself, onto its own
+ * descendant, or nothing changes), so the caller never has to check twice.
+ *
+ * @param links - The parent links.  @param child - The dragged part's id.  @param over - The row's id (null = the empty list below the rows).
+ * @param zone - "into" or "beside".
+ */
+export function dropParent(links, child, over, zone) {
+  if (!child || over === child) return undefined;
+  const to = over === null || over === undefined ? null : zone === "into" ? over : parentOf(links, over);
+  return canParent(links, child, to) && parentOf(links, child) !== to ? to : undefined;
+}
+/** Which part of a row the pointer is over: the middle half is "into", the top and bottom quarters "beside". `ratio` is 0 (top) to 1 (bottom). */
+export const dropZone = (ratio) => (ratio > 0.25 && ratio < 0.75 ? "into" : "beside");
+
 /** New links with `child` under `parent` (null = top level); the same links when that is not allowed or changes nothing. */
 export function setParent(links, child, parent) {
   const to = parent ?? null;
