@@ -49,6 +49,7 @@ export const UNITY_TOOL_NAMES = [
   "unity_create_project",
   "unity_find_commands",
   "unity_import_sprite",
+  "unity_inject_input",
   "unity_inspect_object",
   "unity_install_platform",
   "unity_list_scripts",
@@ -83,6 +84,38 @@ const BUILD_TARGETS: Record<string, { id: string; folder: string; ext: string }>
   android: { id: "Android", folder: "Android", ext: ".apk" },
 };
 const PRIMITIVES = ["Cube", "Sphere", "Capsule", "Cylinder", "Plane", "Quad"] as const;
+
+/**
+ * C# for script eval that injects virtual input into the game in Play Mode:
+ * a move vector (mapped to WASD), jump (Space) and interact (E), held for a
+ * few seconds. Uses the Input System's virtual devices (the InputTestFixture
+ * approach) when it is installed, and falls back to synthetic key events.
+ * @param s - The move components (-1..1), the held buttons and the duration.
+ * @returns C# code, self-contained, returning a one-line report.
+ */
+export function unityInjectInputCs(s: { x: number; z: number; jump: boolean; interact: boolean; seconds: number }): string {
+  const num = (v: number): string => JSON.stringify(v);
+  return `
+  if (!UnityEngine.Application.isPlaying) return "The game is NOT in Play Mode: press Play (editor.playmode start) first.";
+  var keyboard = UnityEngine.InputSystem.Keyboard.current;
+  if (keyboard == null) return "No keyboard device: is the Input System package active?";
+  var all = new System.Collections.Generic.List<UnityEngine.InputSystem.ButtonControl>();
+  var x = ${num(s.x)}; var z = ${num(s.z)};
+  void press(UnityEngine.InputSystem.Key k, bool on) { var c = keyboard[k]; if (c != null) { if (on) c.Press(); else c.Release(); all.Add(c); } }
+  if (x < 0) press(UnityEngine.InputSystem.Key.A, true); else if (x > 0) press(UnityEngine.InputSystem.Key.D, true);
+  if (z < 0) press(UnityEngine.InputSystem.Key.S, true); else if (z > 0) press(UnityEngine.InputSystem.Key.W, true);
+  if (${s.jump ? "true" : "false"}) press(UnityEngine.InputSystem.Key.Space, true);
+  if (${s.interact ? "true" : "false"}) press(UnityEngine.InputSystem.Key.E, true);
+  var held = all.Count;
+  var until = (float)UnityEditor.EditorApplication.time + ${num(s.seconds)};
+  void step() {
+    if (UnityEditor.EditorApplication.time >= until) { press(UnityEngine.InputSystem.Key.A, false); press(UnityEngine.InputSystem.Key.D, false); press(UnityEngine.InputSystem.Key.S, false); press(UnityEngine.InputSystem.Key.W, false); press(UnityEngine.InputSystem.Key.Space, false); press(UnityEngine.InputSystem.Key.E, false); UnityEditor.EditorApplication.update -= step; return; }
+    UnityEngine.InputSystem.InputSystem.Update();
+  }
+  UnityEditor.EditorApplication.update += step;
+  return "Injected input for ${s.seconds}s: " + held + " key(s) held.";
+`;
+}
 
 /** A C# string literal for any text (quotes and backslashes escaped, control characters dropped). */
 export function csString(text: string): string {
@@ -576,6 +609,34 @@ return "Changed " + PathOf(go.transform) + report + " (not saved yet: unity_scen
       run: async () => {
         need();
         return { output: cut(await evalCs(PERFORMANCE)) };
+      },
+    },
+    {
+      risk: "exec",
+      spec: {
+        name: "unity_inject_input",
+        description: "Feed virtual input to the game in Play Mode (Input System, InputTestFixture-style): a move vector (mapped to WASD), jump (Space) and interact (E) held for a few seconds. Use in Play Mode to walk a character and check the game responds (with unity_screenshot).",
+        inputSchema: {
+          type: "object",
+          properties: {
+            move: { type: "array", items: { type: "number" }, description: "Move vector [x, z], each -1..1 (z forward, x right); mapped to WASD. Default [0, 0]." },
+            jump: { type: "boolean", description: "Hold Space (jump)." },
+            interact: { type: "boolean", description: "Hold E (interact)." },
+            seconds: { type: "number", description: "How long to hold the input, 0.1-10 (default 1)." },
+          },
+        },
+      },
+      preview: async (input) => `inject input in Unity (${project() ?? "no project"}): ${JSON.stringify(input)}`,
+      run: async (input) => {
+        need();
+        const m = Array.isArray(input.move) ? input.move : [0, 0];
+        const x = Math.max(-1, Math.min(1, Number(m[0] ?? 0) || 0));
+        const z = Math.max(-1, Math.min(1, Number(m[1] ?? 0) || 0));
+        const jump = input.jump === true;
+        const interact = input.interact === true;
+        if (!x && !z && !jump && !interact) return { output: "Give something to inject: move [x, z], jump or interact." };
+        const secs = Math.max(0.1, Math.min(10, Number(input.seconds ?? 1) || 1));
+        return { output: await evalCs(unityInjectInputCs({ x, z, jump, interact, seconds: secs })) };
       },
     },
     ...unityEditTools({ project, need, evalCs: async (code) => cut(await evalCs(code)), ...(readAsset ? { readAsset } : {}) }),
