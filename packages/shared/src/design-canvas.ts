@@ -8,6 +8,7 @@
  */
 import { designBucket, type DesignProposalState } from "./design-tab.js";
 import type { CanvasSize } from "./canvas-view.js";
+import { designCategoryOf, designCategoryOrder } from "./design-categories.js";
 
 /** The proposal fields the canvas reads (design-proposals.ts `DesignProposal`; the canvas asks for `?fields=canvas`, its small index). */
 export interface CanvasProposal {
@@ -27,6 +28,11 @@ export interface CanvasProposal {
   ahead?: number;
   /** While it is first in the queue: the render queue waits for a game to close (game-signal.ts `waitForNoGame`). */
   game?: boolean;
+  /**
+   * Only for an earlier Claude design (a design-doc board, {@link designBoardsToProposals}): where its pictures are, by
+   * viewport (an API path that already carries its version). Without it the pictures are the proposal's own.
+   */
+  pics?: { phone?: string; desktop?: string };
 }
 
 /**
@@ -106,21 +112,44 @@ export interface CanvasCategory {
 const drawn = (p: CanvasProposal) => p.state !== "superseded" && designBucket(p.state) !== "ended";
 
 /**
+ * The category a design is drawn under on the canvas: a real category id (design-categories.ts), read from its screen
+ * (or, for an earlier Claude design, its group) and then its title.
+ *
+ * @param p - The design.
+ * @returns The category id.
+ */
+export function canvasCategoryOf(p: Pick<CanvasProposal, "screen" | "title">): string {
+  return designCategoryOf(p.screen, p.title);
+}
+
+/** What decides which designs the board draws and under which category (all optional: the defaults are the first-part-of-the-screen categories). */
+export interface CanvasRowOptions {
+  /** The category of a design (default: {@link proposalCategory} of its screen). */
+  categoryOf?: (p: CanvasProposal) => string;
+  /** Keeps only the designs it accepts (the filters); older versions beside a kept design are still found. */
+  keep?: (p: CanvasProposal) => boolean;
+  /** Draws rejected designs too (the "not yet approved" filter shows them). */
+  withRejected?: boolean;
+}
+
+/**
  * The category tabs: the ones with designs waiting for a decision first, then by name.
  *
  * @param list - The proposals.
  */
-export function canvasCategories(list: readonly CanvasProposal[]): CanvasCategory[] {
+export function canvasCategories(list: readonly CanvasProposal[], o: CanvasRowOptions = {}): CanvasCategory[] {
   const by = new Map<string, CanvasCategory>();
+  const catOf = o.categoryOf ?? ((p: CanvasProposal) => proposalCategory(p.screen));
   for (const p of list) {
-    if (!drawn(p)) continue;
-    const name = proposalCategory(p.screen);
+    if (!(drawn(p) || (!!o.withRejected && p.state === "rejected")) || (o.keep && !o.keep(p))) continue;
+    const name = catOf(p);
     const c = by.get(name) ?? { name, count: 0, waiting: 0 };
     c.count++;
     if (designBucket(p.state) === "waiting") c.waiting++;
     by.set(name, c);
   }
-  return [...by.values()].sort((a, b) => Number(b.waiting > 0) - Number(a.waiting > 0) || a.name.localeCompare(b.name));
+  const rank = o.categoryOf ? designCategoryOrder : () => 0;
+  return [...by.values()].sort((a, b) => Number(b.waiting > 0) - Number(a.waiting > 0) || rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
 }
 
 /** One artboard: the proposal, the older version to show beside it (a redesign) and the "newest" marker. */
@@ -139,9 +168,11 @@ const ORDER: Record<string, number> = { waiting: 0, publish: 1, published: 2 };
  *
  * @param list - All the proposals (older versions are looked up in all of them).
  * @param category - The tab's category name.
+ * @param o - Which category function and filter to use ({@link CanvasRowOptions}).
  */
-export function canvasArtboards<P extends CanvasProposal>(list: readonly P[], category: string): Array<CanvasArtboard<P>> {
-  const mine = list.filter((p) => drawn(p) && proposalCategory(p.screen) === category);
+export function canvasArtboards<P extends CanvasProposal>(list: readonly P[], category: string, o: CanvasRowOptions = {}): Array<CanvasArtboard<P>> {
+  const catOf = o.categoryOf ?? ((p: CanvasProposal) => proposalCategory(p.screen));
+  const mine = list.filter((p) => (drawn(p) || (!!o.withRejected && p.state === "rejected")) && catOf(p) === category && (!o.keep || o.keep(p)));
   mine.sort((a, b) => (ORDER[designBucket(a.state)] ?? 3) - (ORDER[designBucket(b.state)] ?? 3) || b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id));
   const newestAt = mine.reduce((m, p) => (p.receivedAt > m ? p.receivedAt : m), "");
   let marked = false;
@@ -247,17 +278,64 @@ export const CANVAS_APPROVALS_ROW = "\u0000approvals";
  * where {@link canvasArtboards} put it (the category's newest arrival, wherever it is shown).
  *
  * @param list - All the proposals.
+ * @param o - The category function and the filter ({@link CanvasRowOptions}).
  * @returns The rows, top to bottom; categories left with no boards are left out.
  */
-export function canvasRows<P extends CanvasProposal>(list: readonly P[]): Array<CanvasRow<P>> {
+export function canvasRows<P extends CanvasProposal>(list: readonly P[], o: CanvasRowOptions = {}): Array<CanvasRow<P>> {
   const waiting: Array<CanvasArtboard<P>> = [];
   const rows: Array<CanvasRow<P>> = [];
-  for (const c of canvasCategories(list)) {
-    const all = canvasArtboards(list, c.name);
+  // Rows that hold no waiting design keep the fixed category order (the app's sidebar reads them top to bottom).
+  const cats = canvasCategories(list, o);
+  if (o.categoryOf) cats.sort((a, b) => designCategoryOrder(a.name) - designCategoryOrder(b.name) || a.name.localeCompare(b.name));
+  for (const c of cats) {
+    const all = canvasArtboards(list, c.name, o);
     const rest = all.filter((a) => designBucket(a.p.state) !== "waiting");
     waiting.push(...all.filter((a) => designBucket(a.p.state) === "waiting"));
     if (rest.length) rows.push({ key: c.name, approvals: false, name: c.name, boards: rest });
   }
   waiting.sort((a, b) => b.p.receivedAt.localeCompare(a.p.receivedAt) || a.p.id.localeCompare(b.p.id));
   return [{ key: CANVAS_APPROVALS_ROW, approvals: true, name: "", boards: waiting }, ...rows];
+}
+
+/** An earlier Claude design as the Design page lists it (`/api/design`; design-render.ts `DesignBoardInfo`). */
+export interface DesignBoardLike {
+  name: string;
+  title: string;
+  group: string;
+  viewport: string;
+  hash: string;
+  changedAt: string;
+}
+
+/**
+ * The earlier Claude designs (the design-doc boards rendered from tools/design/scenarios) as canvas designs, so the
+ * canvas shows every designed screen and not only the proposals (Roee, 8.12). A scenario's desktop and phone boards
+ * (`Name.dc.html` and `NamePhone.dc.html`) become one design with both pictures; its screen is its group (the category
+ * is read from it) and its state is `published` (it is in the design doc already: no buttons).
+ *
+ * @param raw - The answer's `boards` (any JSON; broken entries are skipped).
+ * @returns The designs, newest first. Ids start with `board:` so they never meet a proposal's id.
+ */
+export function designBoardsToProposals(raw: unknown): CanvasProposal[] {
+  if (!Array.isArray(raw)) return [];
+  const s = (v: unknown): string => (typeof v === "string" ? v : "");
+  const by = new Map<string, CanvasProposal>();
+  for (const item of raw) {
+    if (typeof item !== "object" || item === null) continue;
+    const b = item as Record<string, unknown>;
+    const name = s(b.name);
+    if (!/^[A-Za-z][A-Za-z0-9-]{0,70}\.dc\.html$/.test(name)) continue;
+    const vp: "phone" | "desktop" = s(b.viewport) === "phone" ? "phone" : "desktop";
+    const base = name.replace(/\.dc\.html$/, "");
+    const key = vp === "phone" && base.endsWith("Phone") ? base.slice(0, -5) : base;
+    const url = `/api/design/shot/${encodeURIComponent(name)}?v=${encodeURIComponent(s(b.hash).slice(0, 12))}`;
+    const changedAt = s(b.changedAt);
+    const cur = by.get(key) ?? { id: `board:${key}`, title: s(b.title) || key, screen: s(b.group), state: "published" as const, receivedAt: changedAt, render: "done", pics: {} };
+    cur.pics![vp] = url;
+    if (vp === "desktop" && s(b.title)) cur.title = s(b.title);
+    if (changedAt > cur.receivedAt) cur.receivedAt = changedAt;
+    cur.v = [cur.v, s(b.hash).slice(0, 8)].filter(Boolean).join("").slice(0, 64);
+    by.set(key, cur);
+  }
+  return [...by.values()].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id));
 }

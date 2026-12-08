@@ -101,3 +101,32 @@
   .dcv-page .dcv-stage { height: calc(100dvh - 190px); min-height: 360px; }
   .dcv-tools button { padding: 0 6px; }
 }
+
+/* Design canvas v2 (Roee, 8.12): the category sidebar beside the board, the filters, the narrow-screen drawer. */
+.dcv { container-type: inline-size; }
+.dcv-body { position: relative; display: flex; gap: 8px; align-items: stretch; min-width: 0; }
+.dcv-body > .dcv-stage { flex: 1 1 0; min-width: 0; }
+.dcv-side {
+  flex: 0 0 200px; min-width: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  max-height: max(420px, calc(100dvh - 260px));
+}
+.dcv-inline .dcv-side { max-height: 380px; }
+.dcv-side button { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: start; min-width: 0; border-inline-start: 4px solid var(--cat, var(--border)); }
+.dcv-side .dcv-chip-name { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dcv-side button .muted { flex: none; }
+.dcv-side button.on { background: var(--accent-soft, var(--panel)); border-color: var(--accent); border-inline-start-color: var(--cat, var(--accent)); color: var(--text); font-weight: 600; }
+.dcv-menu-btn { display: none; min-height: 44px; max-width: 100%; align-items: center; gap: 6px; }
+.dcv-menu-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dcv-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; flex: 1 1 100%; min-width: 0; }
+.dcv-filters > * { min-width: 0; }
+.dcv-date { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-2); min-width: 0; }
+.dcv-date input, .dcv-date select { min-height: 44px; max-width: 100%; box-sizing: border-box; }
+.dcv-filters > button { min-height: 44px; }
+/* A narrow canvas (a phone, the chat card): the sidebar becomes a drawer over the board, opened by the menu button. */
+@container (max-width: 760px) {
+  .dcv-menu-btn { display: inline-flex; }
+  .dcv-side { display: none; position: absolute; z-index: 5; inset-block: 0; inset-inline-start: 0; width: min(260px, 80%); max-height: none; padding: 8px; background: var(--panel-2, var(--bg)); border: 1px solid var(--border-strong, var(--border)); border-radius: 12px; box-shadow: 0 4px 20px rgb(0 0 0 / 0.3); }
+  .dcv-side.open { display: flex; }
+}
+/* The full picture hides the small one under it: a narrow full picture (a panel) must not show the small picture of another shape around it (Batch199). */
+.dcv-frame img.dcv-full { background: var(--panel, var(--bg)); }

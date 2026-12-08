@@ -114,3 +114,118 @@ test("rows of the one board: approvals on top (from every category, newest first
   // Nothing waits: the approvals row is still there (empty), so the board says so.
   assert.deepEqual(canvasRows([P("pub", "Usage", "published", "1")]).map((r) => [r.approvals, r.boards.length]), [[true, 0], [false, 1]]);
 });
+
+// ---- Design canvas v2 (Roee, 8.12): real categories, every designed screen, filters ----
+import { designCategoryName, designCategoryOf, DESIGN_CATEGORIES, DESIGN_OTHER } from "./design-categories.js";
+import { canvasRowOptions, CANVAS_FILTER_ALL, isCanvasFilterOff, matchesCanvasFilter, safeCanvasFilter, type CanvasFilter } from "./canvas-filter.js";
+import { designBoardsToProposals } from "./design-canvas.js";
+
+test("categories: a screen, a route or a group name maps to a real category, never to a file name", () => {
+  const cases: Array<[string, string, string]> = [
+    ["a11y.css", "", "settings"],
+    ["agent-overlay.css", "", "autonomy"],
+    ["Settings › Appearance", "", "settings"],
+    ["#/c/c301", "", "chat"],
+    ["צ'אט · Chat", "", "chat"],
+    ["Game engines · Chat", "", "engines"],
+    ["עורכים · Editors", "", "editors"],
+    ["מודלים · Models", "", "models"],
+    ["הורדות · Downloads", "", "models"],
+    ["המחשב · Computer", "", "devices"],
+    ["דפדפן ומחשב · Browser & computer", "", "tools"],
+    ["סוכנים · Agents", "", "autonomy"],
+    ["", "Unreal blueprint panel", "engines"], // the title is read only when the screen says nothing
+    ["xyz", "nothing here", DESIGN_OTHER],
+  ];
+  for (const [primary, title, want] of cases) assert.equal(designCategoryOf(primary, title), want, `${primary} | ${title}`);
+  assert.equal(designCategoryOf("Settings", "Chat title"), "settings"); // the screen wins over the title
+  assert.ok(DESIGN_CATEGORIES.every((c) => c.he && c.en));
+  assert.equal(designCategoryName("chat", true), "צ'אט");
+  assert.equal(designCategoryName("models", false), "Models");
+  assert.equal(designCategoryName("unknown-id", false), "unknown-id");
+});
+
+test("rows: real categories in a fixed order, the approvals row first, every design in one row", () => {
+  const list = [
+    P("a", "a11y.css", "published", "2026-12-01"),
+    P("b", "#/c/c1", "accepted", "2026-12-05"),
+    P("c", "Settings › x", "new", "2026-12-06"),
+    P("d", "agent-overlay.css", "published", "2026-12-02"),
+  ];
+  const rows = canvasRows(list, canvasRowOptions(CANVAS_FILTER_ALL, Date.parse("2026-12-08")));
+  assert.deepEqual(rows.map((r) => [r.key, r.boards.map((x) => x.p.id)]), [
+    [CANVAS_APPROVALS_ROW, ["c"]],
+    ["settings", ["a"]],
+    ["autonomy", ["d"]],
+    ["chat", ["b"]],
+  ]);
+});
+
+const NOW = Date.parse("2026-12-08T12:00:00Z");
+const F = (patch: Partial<CanvasFilter>): CanvasFilter => ({ ...CANVAS_FILTER_ALL, ...patch });
+const rowIds = (list: CanvasProposal[], f: CanvasFilter) => canvasRows(list, canvasRowOptions(f, NOW)).flatMap((r) => r.boards.map((b) => b.p.id)).sort();
+const SET = [
+  P("old-pub", "Chat", "published", "2026-11-01T10:00:00Z"),
+  P("new-acc", "Chat", "accepted", "2026-12-06T10:00:00Z"),
+  P("new-pub", "Tools", "published", "2026-12-07T10:00:00Z"),
+  P("wait", "Tools", "new", "2026-12-07T11:00:00Z"),
+  P("rej", "Models", "rejected", "2026-12-04T10:00:00Z"),
+  P("closed", "Models", "closed", "2026-12-04T10:00:00Z"),
+];
+
+test("filters: everything hides nothing (a rejected or closed one stays out as before)", () => {
+  assert.ok(isCanvasFilterOff(CANVAS_FILTER_ALL));
+  assert.deepEqual(rowIds(SET, CANVAS_FILTER_ALL), ["new-acc", "new-pub", "old-pub", "wait"]);
+});
+
+test("filters: recently approved = approved or published in the last days, not waiting ones", () => {
+  assert.deepEqual(rowIds(SET, F({ status: "recent" })), ["new-acc", "new-pub"]);
+});
+
+test("filters: not yet approved = waiting and rejected (rejected ones are drawn only here)", () => {
+  assert.deepEqual(rowIds(SET, F({ status: "notYet" })), ["rej", "wait"]);
+});
+
+test("filters: a date range is by calendar day, inclusive at both ends; open ends are allowed", () => {
+  assert.deepEqual(rowIds(SET, F({ from: "2026-12-06", to: "2026-12-07" })), ["new-acc", "new-pub", "wait"]);
+  assert.deepEqual(rowIds(SET, F({ to: "2026-11-30" })), ["old-pub"]);
+  assert.deepEqual(rowIds(SET, F({ from: "2026-12-07" })), ["new-pub", "wait"]);
+  assert.deepEqual(rowIds([P("nodate", "Chat", "published", "")], F({ from: "2026-01-01" })), []);
+});
+
+test("filters: one category, combined with the others; rows with nothing left are empty", () => {
+  assert.deepEqual(rowIds(SET, F({ category: "chat" })), ["new-acc", "old-pub"]);
+  assert.deepEqual(rowIds(SET, F({ category: "chat", status: "recent" })), ["new-acc"]);
+  const rows = canvasRows(SET, canvasRowOptions(F({ category: "chat" }), NOW));
+  assert.deepEqual(rows.filter((r) => r.boards.length).map((r) => r.key), ["chat"]); // the empty approvals row is dropped by the app
+  assert.equal(matchesCanvasFilter(SET[0]!, F({ category: "models" }), NOW), false);
+});
+
+test("filters: an older version stays beside its kept design even when the filter would hide it", () => {
+  const list = [P("v1", "Chat", "superseded", "2026-11-01T10:00:00Z", { supersededBy: "v2" }), P("v2", "Chat", "published", "2026-12-07T10:00:00Z")];
+  const rows = canvasRows(list, canvasRowOptions(F({ status: "recent" }), NOW));
+  assert.equal(rows.find((r) => r.key === "chat")!.boards[0]!.old?.id, "v1");
+});
+
+test("filters: a stored filter is made safe", () => {
+  assert.deepEqual(safeCanvasFilter(null), CANVAS_FILTER_ALL);
+  assert.deepEqual(safeCanvasFilter({ status: "bad", from: "yesterday", to: "2026-02-30x", category: 5 }), CANVAS_FILTER_ALL);
+  assert.deepEqual(safeCanvasFilter({ status: "recent", from: "2026-12-01", to: "2026-12-08", category: "chat" }), { status: "recent", from: "2026-12-01", to: "2026-12-08", category: "chat" });
+});
+
+test("earlier Claude designs: the desktop and phone boards of a scenario become one design with both pictures", () => {
+  const out = designBoardsToProposals([
+    { name: "AgentBarOpen.dc.html", title: "Agents bar", group: "סוכנים · Agents", viewport: "desktop", hash: "a".repeat(64), changedAt: "2026-12-07T10:00:00Z" },
+    { name: "AgentBarOpenPhone.dc.html", title: "Agents bar phone", group: "סוכנים · Agents", viewport: "phone", hash: "b".repeat(64), changedAt: "2026-12-07T11:00:00Z" },
+    { name: "../evil", title: "x", group: "", viewport: "desktop", hash: "", changedAt: "" },
+    null,
+  ]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0]!.id, "board:AgentBarOpen");
+  assert.equal(out[0]!.title, "Agents bar");
+  assert.equal(out[0]!.state, "published");
+  assert.equal(out[0]!.receivedAt, "2026-12-07T11:00:00Z");
+  assert.deepEqual(out[0]!.pics, { desktop: `/api/design/shot/AgentBarOpen.dc.html?v=${"a".repeat(12)}`, phone: `/api/design/shot/AgentBarOpenPhone.dc.html?v=${"b".repeat(12)}` });
+  assert.equal(canvasRows(out, { categoryOf: (p) => designCategoryOf(p.screen, p.title) })[1]!.key, "autonomy");
+  assert.deepEqual(designBoardsToProposals("nope"), []);
+});
