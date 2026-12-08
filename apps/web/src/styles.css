@@ -5849,6 +5849,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .next-edit-new { color: var(--ok, #7bd88f); }
 .next-edit-actions { display: flex; gap: 8px; }
 .next-edit-actions button { flex: 1 1 0; min-width: 0; min-height: 44px; font-size: 15px; }
+.next-edit-actions button[aria-pressed="true"] { border-color: var(--accent, #4c9aff); color: var(--accent, #4c9aff); }
+.next-edit-why { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted, #9a9ba3); overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   .next-edit-sheet { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 60; border-radius: 16px 16px 0 0; border-block-end: 0; padding-block-end: max(12px, env(safe-area-inset-bottom)); box-shadow: 0 -8px 24px rgba(0, 0, 0, .35); animation: next-edit-up .18s ease-out; }
   .next-edit-grip { display: block; }

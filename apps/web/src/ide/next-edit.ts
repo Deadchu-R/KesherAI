@@ -10,6 +10,8 @@ export interface NextEdit {
   startLine: number;
   endLine: number;
   text: string;
+  /** The model's short "why this edit", shown under the Why button (never shown as code). */
+  reason?: string;
 }
 
 /**
