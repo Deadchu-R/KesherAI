@@ -18,7 +18,7 @@ import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.j
 import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
-import { cleanBones, skinSummary, skinWeights } from "./skin.js";
+import { addSkinToGlb, bonePoses, cleanBones, poseSkin, skinSummary, skinWeights } from "./skin.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
@@ -48,7 +48,7 @@ const HE = {
   pickFaces: "🎯 בחירה בלחיצה", angle: "זווית", separate: "הפרד", pickHint: "לחץ על המודל: הבחירה מתפשטת עד פינה חדה. Shift מוסיף.", picked: (n) => `נבחרו ${n} משולשים`, separated: "הבחירה הפכה לחלק משלה",
   texPromptPh: "✨ טקסטורה ממילים: עץ אלון ישן, קטיפה אדומה…", texAi: "✨", texMaking: "מודל התמונות מצייר טקסטורה… (במחשב)", texDone: "הטקסטורה החדשה על החלק", needWords: "כתוב איזו טקסטורה",
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
-  parentL: "הורה", boneAdd: "🦴 הוסף עצם", boneSkin: "שיוך משקלים לחלק", boneClear: "נקה עצמות", boneNone: "בחר חלק והוסף עצם קודם", boneAdded: (n) => `יש ${n} עצמות`, boneNoMesh: "בחר חלק עם צורה (מש)", boneBig: "הצורה גדולה מדי לשיוך כאן", boneDone: (v, u, b, f) => `שויכו ${v} קודקודים · ${u} מתוך ${b} עצמות בשימוש${f ? ` · ${f} הוצמדו לעצם הקרובה` : ""}`, dragParent: "גרור על חלק כדי לשים את זה תחתיו", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו הועברו להורה החדש, התנועה נראית אותו דבר.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eInOut: "האצה והאטה", eStep: "צעד", chRx: "סיבוב X", chRy: "סיבוב Y", chRz: "סיבוב Z", chSx: "גודל X", chSy: "גודל Y", chSz: "גודל Z", animChL: "ערוץ להצגה", animCurveL: "עקומת האנימציה", eLinearL: "ישר", eEaseL: "האצה והאטה", eInL: "האצה", eOutL: "האטה", eHoldL: "צעד", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
+  parentL: "הורה", boneAdd: "🦴 הוסף עצם", boneSkin: "שיוך משקלים לחלק", boneClear: "נקה עצמות", boneNone: "בחר חלק והוסף עצם קודם", boneMax: "זה המספר המרבי של עצמות במבנה אחד", boneAdded: (n) => `יש ${n} עצמות`, boneNameL: "שם העצם", boneRadiusL: "רדיוס", boneDelL: "מחק עצם", boneDupName: "יש כבר עצם בשם הזה", boneListL: "העצמות", boneKeyOf: "מפתחות העצם", boneTurnL: "סיבוב (מעלות)", boneMoveL: "הזזה", boneTurnX: "סיבוב X", boneTurnY: "סיבוב Y", boneTurnZ: "סיבוב Z", boneMoveX: "הזזה X", boneMoveY: "הזזה Y", boneMoveZ: "הזזה Z", boneTall: "הצורה גדולה לתצוגה חיה; האנימציה תישמר בקובץ", boneCleared: "העצמות נמחקו", boneNoMesh: "בחר חלק עם צורה (מש)", boneBig: "הצורה גדולה מדי לשיוך כאן", boneDone: (v, u, b, f) => `שויכו ${v} קודקודים · ${u} מתוך ${b} עצמות בשימוש${f ? ` · ${f} הוצמדו לעצם הקרובה` : ""}`, dragParent: "גרור על חלק כדי לשים את זה תחתיו", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו הועברו להורה החדש, התנועה נראית אותו דבר.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eInOut: "האצה והאטה", eStep: "צעד", chRx: "סיבוב X", chRy: "סיבוב Y", chRz: "סיבוב Z", chSx: "גודל X", chSy: "גודל Y", chSz: "גודל Z", animChL: "ערוץ להצגה", animCurveL: "עקומת האנימציה", eLinearL: "ישר", eEaseL: "האצה והאטה", eInL: "האצה", eOutL: "האטה", eHoldL: "צעד", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
   modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", lockedBy: "נעול על ידי {name}: אי אפשר לבחור אותו.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
@@ -233,6 +233,7 @@ async function load(bytes, fileName = "") {
 function setModel(root) {
   if (model) { choose(null); model.removeFromParent(); }
   model = root; isolated = null; $("isolate").classList.remove("on");
+  setBones(adoptBones(root), -1); // the bones this editor saved in the file come back as bones (not as extra parts)
   projectAsset = null;
   scene.add(model);
   // Each mesh gets its own material, so changing one part does not change others that shared it.
@@ -1436,8 +1437,12 @@ let playing = false;
 /** Every part with keys. */
 const animated = () => { const out = []; model?.traverse((o) => { if (o !== model && !o.userData.generated && o.userData.anim?.length) out.push(o); }); return out; };
 const keysOf = (o) => restoreKeys(o?.userData.anim);
+/** The keys the timeline edits now: the chosen bone's (bone mode) or the chosen part's. */
+const curKeys = () => (boneAt >= 0 ? restoreKeys(bones[boneAt].anim) : keysOf(chosen));
+/** Whether the timeline has something to key: a chosen bone, or a chosen part that is not locked. */
+const keyable = () => boneAt >= 0 || (!!chosen && !chosen.userData.locked && !chosen.userData.readOnly);
 /** The clip's length: the number in the box, or longer when a key is later. */
-const duration = () => clipDuration(Number($("animDur").value), animated().map(keysOf));
+const duration = () => clipDuration(Number($("animDur").value), [...animated().map(keysOf), ...bones.map((b) => b.anim ?? [])]);
 /** A part's own transform as a pose (rotation in degrees). */
 const poseOf = (o) => ({ p: o.position.toArray(), r: [o.rotation.x, o.rotation.y, o.rotation.z].map((v) => v * 180 / Math.PI), s: o.scale.toArray() });
 /** Where each part stood before the clip posed it (object -> { p, q, s }): the rest pose. Scrubbing and playing only preview. */
@@ -1450,11 +1455,13 @@ function poseAt(t) {
     if (!rest.has(o)) rest.set(o, { p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() });
     o.position.fromArray(k.p); o.quaternion.fromArray(k.q); o.scale.fromArray(k.s);
   }
+  poseBonesAt(t);
   if (glow) glow.update();
   showChannels();
 }
 /** Bring every posed part back to its rest pose, so a preview never counts as a change (called when play stops, the scrub ends, the dock closes, and before anything saves or exports). */
 function restoreRest() {
+  restoreBonePreview();
   if (!rest.size) return;
   for (const [o, r] of rest) { o.position.copy(r.p); o.quaternion.copy(r.q); o.scale.copy(r.s); }
   rest.clear();
@@ -1487,12 +1494,13 @@ function autoKeyDone(o, before) {
 }
 /** Redraw the timeline: the playhead, the chosen part's keys (tap one to go there) and which buttons work. */
 function showTime() {
-  const keys = keysOf(chosen), d = duration();
+  const keys = curKeys(), d = duration();
   playT = Math.min(playT, d);
   $("animT").max = String(d); $("animT").value = String(playT);
   $("animTime").textContent = `${timeLabel(playT)} / ${timeLabel(d)}`;
   const here = keys.find((k) => Math.abs(k.t - playT) < 1e-3);
-  $("animKey").disabled = !chosen || !!chosen.userData.locked || !!chosen.userData.readOnly;
+  $("animKey").disabled = !keyable();
+  showBonePose();
   $("animKey").textContent = here ? T("animKeyAgain", "◆ Update key") : T("animKey", "◆ Set key");
   $("animDel").disabled = !here;
   drawEasings(here);
@@ -1514,7 +1522,7 @@ function drawEasings(here) {
     if (!b.firstChild) b.innerHTML = `<svg viewBox="0 0 28 18" aria-hidden="true" focusable="false"><path d="${easePath(b.dataset.e, 28, 18)}"/></svg><span></span>`;
     b.lastChild.textContent = T(k, en);
     b.setAttribute("aria-label", T(k, en));
-    b.disabled = !here || !!chosen?.userData.locked || !!chosen?.userData.readOnly;
+    b.disabled = !here || (boneAt < 0 && (!!chosen?.userData.locked || !!chosen?.userData.readOnly));
     b.setAttribute("aria-pressed", String(!!here && here.e === b.dataset.e));
   }
 }
@@ -1536,17 +1544,23 @@ function drawCurve(keys, d, here) {
 $("animCh").onchange = () => showTime();
 /** Move the playhead and show the clip there. */
 function seek(t) { playT = Math.min(duration(), Math.max(0, t)); poseAt(playT); showTime(); }
-/** Change the chosen part's keys with one undo step. */
-function setKeys(next) { remember(); chosen.userData.anim = next; showTime(); renderParts(); }
+/** Change the chosen part's keys (or the chosen bone's, in bone mode) with one undo step. */
+function setKeys(next) {
+  remember();
+  if (boneAt >= 0) { bones = bones.map((b, i) => { if (i !== boneAt) return b; const { anim: _old, ...rest } = b; return next.length ? { ...rest, anim: next } : rest; }); poseBonesAt(playT); boneUpdate(); }
+  else { chosen.userData.anim = next; renderParts(); }
+  showTime();
+}
 $("animBtn").onclick = () => { const d = $("animDock"); d.hidden = !d.hidden; if (d.hidden) { playing = false; restoreRest(); showTime(); } $("animBtn").classList.toggle("on", !d.hidden); if (!d.hidden) showTime(); };
 $("animT").oninput = () => { playing = false; seek(Number($("animT").value)); };
 $("animT").onchange = () => { restoreRest(); showTime(); }; // letting go of the slider ends the preview
 $("animDur").onchange = () => { $("animDur").value = String(duration()); showTime(); };
-$("animKey").onclick = () => { if (chosen) setKeys(setKey(keysOf(chosen), playT, poseOf(chosen))); };
-$("animDel").onclick = () => { if (chosen) setKeys(removeKey(keysOf(chosen), playT)); };
-$("animEase").onclick = (e) => { const b = e.target.closest("button[data-e]"); if (chosen && b && !b.disabled) setKeys(setEase(keysOf(chosen), playT, b.dataset.e)); };
-$("animPrev").onclick = () => seek(neighbourKey(animated().map(keysOf), playT, -1));
-$("animNext").onclick = () => seek(neighbourKey(animated().map(keysOf), playT, 1));
+$("animKey").onclick = () => { if (keyable()) setKeys(setKey(curKeys(), playT, boneAt >= 0 ? bonePoseInputs() : poseOf(chosen))); };
+$("animDel").onclick = () => { if (keyable()) setKeys(removeKey(curKeys(), playT)); };
+$("animEase").onclick = (e) => { const b = e.target.closest("button[data-e]"); if (keyable() && b && !b.disabled) setKeys(setEase(curKeys(), playT, b.dataset.e)); };
+const keyLists = () => [...animated().map(keysOf), ...bones.map((b) => b.anim ?? [])];
+$("animPrev").onclick = () => seek(neighbourKey(keyLists(), playT, -1));
+$("animNext").onclick = () => seek(neighbourKey(keyLists(), playT, 1));
 $("animPlay").onclick = () => {
   playing = !playing;
   if (playing && playT >= duration()) playT = 0;
@@ -1567,10 +1581,10 @@ $("animPlay").onclick = () => {
 /** The chat model makes the chosen part's keys from words; the reply is cleaned like any saved list. */
 $("animAi").onclick = async () => {
   const words = $("animPrompt").value.trim();
-  if (!chosen || !words) return;
+  if (!keyable() || !words) return;
   busy(T("animBusy", "The model is animating…"));
   try {
-    const next = parseAnimationReply(await kesher.call("chat", { messages: animationChatMessages(keysOf(chosen), words, duration()), temperature: 0 }));
+    const next = parseAnimationReply(await kesher.call("chat", { messages: animationChatMessages(curKeys(), words, duration()), temperature: 0 }));
     if (!next?.length) return msg(T("animNone", "The model gave no keys. Try other words."), true);
     setKeys(next);
     $("animPrompt").value = "";
@@ -2228,26 +2242,176 @@ function setPartParent(o, to) {
 }
 $("partParent").onchange = () => { const id = $("partParent").value; let to = null; if (id) model.traverse((o) => { if (o.uuid === id) to = o; }); setPartParent(chosen, to); };
 // ---------- bones and skinning basics (skin.js): a list of bones in the model's frame, and weights written on a mesh ----------
-let bones = [];
-const boneUpdate = () => { $("boneClear").hidden = !bones.length; };
-/** Adds a bone along the chosen part's height (bottom to top centre of its box), thick as a quarter of its width. */
+// The bones are saved in the GLB (the model node's extras, plus a real skin: joints, inverse bind matrices, skeleton) and come
+// back when it is opened; each action below (add, skin, rename, resize, delete, clear) is one undo step.
+let bones = [], boneAt = -1;
+const cloneBones = () => JSON.parse(JSON.stringify(bones));
+/** The bones from a saved list (cleaned) and which one is chosen; redraws the list. */
+function setBones(list, at = boneAt) {
+  bones = cleanBones(list);
+  boneAt = at >= 0 && at < bones.length ? at : -1;
+  boneUpdate();
+}
+/** The list of bones as buttons (tap one to edit it), the chosen bone's name and radius boxes, and the count. */
+function boneUpdate() {
+  $("boneClear").hidden = !bones.length;
+  $("boneList").hidden = !bones.length;
+  $("boneList").replaceChildren(...bones.map((b, i) => {
+    const el = document.createElement("button");
+    el.textContent = b.id; el.className = i === boneAt ? "on" : ""; el.title = b.id;
+    el.style.cssText = "max-width:100%;overflow-wrap:anywhere";
+    el.setAttribute("aria-pressed", String(i === boneAt));
+    el.onclick = () => { boneAt = i === boneAt ? -1 : i; boneUpdate(); showTime(); };
+    return el;
+  }));
+  $("boneEdit").hidden = boneAt < 0;
+  if (boneAt >= 0) { $("boneName").value = bones[boneAt].id; $("boneRadius").value = String(+bones[boneAt].radius.toFixed(4)); }
+  $("boneInfo").textContent = bones.length ? (he ? HE.boneAdded(bones.length) : `${bones.length} bones`) : "";
+}
+/** Sets the whole bone list as one undo step. */
+function changeBones(next, at = boneAt) { remember(); setBones(next, at); }
+/** The bones saved in a loaded file: returns them, turns the skinned meshes this editor wrote back into plain meshes (their skin attributes stay) and removes the joint nodes. */
+function adoptBones(root) {
+  let list = [];
+  const joints = [], skinned = [];
+  root.traverse((o) => {
+    if (o.userData.kesherBones) { list = o.userData.kesherBones; delete o.userData.kesherBones; }
+    if (o.userData.kesherBone) joints.push(o);
+    if (o.isSkinnedMesh && o.userData.kesherSkin) skinned.push(o);
+  });
+  for (const s of skinned) {
+    const m = new THREE.Mesh(s.geometry, s.material), parent = s.parent;
+    m.name = s.name; m.userData = { ...s.userData }; delete m.userData.kesherSkin;
+    m.position.copy(s.position); m.quaternion.copy(s.quaternion); m.scale.copy(s.scale);
+    for (const c of s.children.filter((c) => !c.userData.kesherBone && !c.isBone)) m.add(c);
+    parent.children.splice(parent.children.indexOf(s), 1, m); // in the same place in its parent
+    m.parent = parent; s.parent = null;
+  }
+  joints.forEach((j) => j.removeFromParent());
+  return list;
+}
+/** Before the export: puts the bones in the model node's extras and marks each skinned mesh with its matrix in the model's frame (for addSkinToGlb). Returns the marked meshes. */
+function markSkin() {
+  const marked = [];
+  if (!bones.length) return marked;
+  model.userData.kesherBones = cloneBones();
+  model.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(model.matrixWorld).invert();
+  model.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || !o.geometry.getAttribute("skinIndex") || !o.geometry.getAttribute("skinWeight")) return;
+    o.userData.kesherSkin = { m: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld).toArray() };
+    marked.push(o);
+  });
+  return marked;
+}
+/** After the export: takes the marks off again, so they never show up as part of the scene. */
+function unmarkSkin(marked) { marked.forEach((o) => delete o.userData.kesherSkin); delete model.userData.kesherBones; }
+/** Adds a bone along the chosen part's height (bottom to top centre of its box), thick as a quarter of its width (one undo step). */
 $("boneAdd").onclick = () => {
   if (!chosen || chosen === model) return msg(T("boneNone", "Choose a part, then add a bone"));
   model.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(chosen), inv = new THREE.Matrix4().copy(model.matrixWorld).invert();
   box.applyMatrix4(inv);
   const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
-  bones = cleanBones([...bones, { id: `bone ${bones.length + 1}`, head: [c.x, box.min.y, c.z], tail: [c.x, box.max.y, c.z], radius: Math.max(1e-3, Math.min(s.x, s.z) / 4), falloff: 1 }]);
-  boneUpdate();
-  $("boneInfo").textContent = he ? HE.boneAdded(bones.length) : `${bones.length} bones`;
+  let n = bones.length + 1;
+  while (bones.some((b) => b.id === `bone ${n}`)) n++;
+  const next = cleanBones([...bones, { id: `bone ${n}`, head: [c.x, box.min.y, c.z], tail: [c.x, box.max.y, c.z], radius: Math.max(1e-3, Math.min(s.x, s.z) / 4), falloff: 1 }]);
+  if (next.length === bones.length) return msg(T("boneMax", "That is the most bones in one rig"), true);
+  changeBones(next, next.length - 1);
 };
-$("boneClear").onclick = () => { bones = []; boneUpdate(); $("boneInfo").textContent = ""; };
-/** Writes skinIndex / skinWeight (glTF's JOINTS_0 / WEIGHTS_0 layout) on the chosen mesh from the bones' envelopes. */
+/** Every plain mesh that carries a skin (the ones this editor skinned), with its geometry. */
+function skinnedMeshes() { const out = []; model?.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && o.geometry.getAttribute("skinIndex") && o.geometry.getAttribute("skinWeight")) out.push(o); }); return out; }
+/**
+ * Takes bone `i` out of every skin: its pull is dropped, the bones after it move down one place and each vertex's weights
+ * are added up to 1 again (a vertex left with no bone goes to bone 0). New attributes, so the old ones stay for undo.
+ */
+function dropBoneFromSkins(i) {
+  for (const o of skinnedMeshes()) {
+    const g = o.geometry, ji = g.getAttribute("skinIndex"), wi = g.getAttribute("skinWeight"), j = new Uint16Array(ji.array), w = new Float32Array(wi.array);
+    for (let v = 0; v < ji.count; v++) {
+      let sum = 0;
+      for (let k = 0; k < 4; k++) {
+        const at = v * 4 + k;
+        if (j[at] === i && w[at] > 0) w[at] = 0;
+        else if (j[at] > i) j[at]--;
+        sum += w[at];
+      }
+      if (sum > 0) for (let k = 0; k < 4; k++) w[v * 4 + k] /= sum; else { j[v * 4] = 0; w[v * 4] = 1; }
+    }
+    g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(j, 4));
+    g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(w, 4));
+  }
+}
+/** Clearing the bones takes the skins off the meshes too (a skin with no bones is not a skin). */
+function clearSkins() { for (const o of skinnedMeshes()) { o.geometry.deleteAttribute("skinIndex"); o.geometry.deleteAttribute("skinWeight"); } }
+$("boneClear").onclick = () => { remember(); clearSkins(); setBones([], -1); msg(T("boneCleared", "Bones cleared")); };
+$("boneDel").onclick = () => {
+  if (boneAt < 0) return;
+  remember(); // the skin and the bones are one undo step
+  dropBoneFromSkins(boneAt);
+  setBones(bones.filter((_, i) => i !== boneAt), -1);
+};
+// ---- bone animation: a bone's keys are on the same timeline as the parts' (animation.js); turning is about its head ----
+/** Meshes shown posed by the bones: mesh -> { rest (its own positions), model (the same in the model's frame), from (model -> mesh matrix) }. */
+const bonePreview = new Map();
+const PREVIEW_MAX = 30000; // vertices; a bigger skinned mesh is not shown posed live (the file still holds the animation)
+/** Shows every skinned mesh posed by the bones' keys at time `t` (a preview only: restoreBonePreview brings the shape back). */
+function poseBonesAt(t) {
+  const poses = bonePoses(bones, t);
+  if (!poses.some(Boolean)) return restoreBonePreview();
+  model.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(model.matrixWorld).invert(), v = new THREE.Vector3();
+  for (const o of skinnedMeshes()) {
+    const g = o.geometry, pos = g.getAttribute("position");
+    if (pos.count > PREVIEW_MAX) { if (!bonePreview.has(o)) msg(T("boneTall", "The shape is big for a live view; the animation is still saved in the file")); continue; }
+    let c = bonePreview.get(o);
+    if (!c) {
+      const to = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), rest = new Float32Array(pos.array), model = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { v.fromArray(rest, i * 3).applyMatrix4(to); v.toArray(model, i * 3); }
+      c = { rest, model, from: to.clone().invert() };
+      bonePreview.set(o, c);
+    }
+    const posed = poseSkin(c.model, g.getAttribute("skinIndex").array, g.getAttribute("skinWeight").array, bones, poses);
+    for (let i = 0; i < pos.count; i++) { v.fromArray(posed, i * 3).applyMatrix4(c.from); pos.setXYZ(i, v.x, v.y, v.z); }
+    pos.needsUpdate = true; g.computeBoundingSphere();
+  }
+}
+/** Puts every previewed mesh back to its own shape (called before any edit, save or export, so a preview is never kept). */
+function restoreBonePreview() {
+  for (const [o, c] of bonePreview) { const pos = o.geometry.getAttribute("position"); pos.array.set(c.rest); pos.needsUpdate = true; o.geometry.computeBoundingSphere(); }
+  bonePreview.clear();
+}
+const POSE_INPUTS = ["bpRx", "bpRy", "bpRz", "bpPx", "bpPy", "bpPz"];
+/** The pose typed in the bone's boxes: turn in degrees, then move (scale is not used by bones). */
+const bonePoseInputs = () => { const n = POSE_INPUTS.map((id) => Number($(id).value) || 0); return { r: n.slice(0, 3), p: n.slice(3), s: [1, 1, 1] }; };
+/** The bone's row on the timeline: its name, and the pose it has at the playhead (typing a number sets a key there). */
+function showBonePose() {
+  $("animBone").hidden = boneAt < 0;
+  if (boneAt < 0) return;
+  $("animBoneName").textContent = `${T("boneKeyOf", "Bone keys")}: ${bones[boneAt].id}`;
+  const k = sampleKeys(restoreKeys(bones[boneAt].anim), playT);
+  POSE_INPUTS.forEach((id, i) => { if (document.activeElement !== $(id)) $(id).value = String(+(k ? [...k.r, ...k.p][i] : 0).toFixed(3)); });
+}
+POSE_INPUTS.forEach((id) => { $(id).onchange = () => { if (boneAt >= 0) setKeys(setKey(curKeys(), playT, bonePoseInputs())); }; });
+/** Rename the chosen bone (names stay unique: they name the joints in the file). */
+$("boneName").onchange = () => {
+  const id = $("boneName").value.trim().slice(0, 60);
+  if (boneAt < 0 || !id || id === bones[boneAt].id) return boneUpdate();
+  if (bones.some((b) => b.id === id)) { msg(T("boneDupName", "A bone with this name exists"), true); return boneUpdate(); }
+  changeBones(bones.map((b, i) => (i === boneAt ? { ...b, id } : b)));
+};
+$("boneRadius").onchange = () => {
+  const r = Number($("boneRadius").value);
+  if (boneAt < 0 || !(r > 0) || r === bones[boneAt].radius) return boneUpdate();
+  changeBones(bones.map((b, i) => (i === boneAt ? { ...b, radius: r } : b)));
+};
+/** Writes skinIndex / skinWeight (glTF's JOINTS_0 / WEIGHTS_0 layout) on the chosen mesh from the bones' envelopes (one undo step). */
 $("boneSkin").onclick = () => {
   if (!bones.length) return msg(T("boneNone", "Choose a part, then add a bone"));
   const g = chosen?.isMesh ? chosen.geometry : null, pos = g?.getAttribute("position");
   if (!pos) return msg(T("boneNoMesh", "Choose a part with a shape (a mesh)"));
   if (pos.count > 200000) return msg(T("boneBig", "This shape is too big to skin here"));
+  remember(); // also brings back a shape that was shown posed
   model.updateMatrixWorld(true);
   const to = new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(chosen.matrixWorld), v = new THREE.Vector3(), flat = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(to); flat.set([v.x, v.y, v.z], i * 3); }
@@ -2267,11 +2431,14 @@ function snap() {
     if (o === model || o.userData.generated) return;
     const m = o.isMesh ? matOf(o) : null;
     const at = rest.get(o); // a part being previewed by the clip is saved as it stands at rest
-    out.push({ o, parent: o.parent, i: o.parent.children.indexOf(o), p: (at?.p ?? o.position).clone(), q: (at?.q ?? o.quaternion).clone(), s: (at?.s ?? o.scale).clone(), v: o.visible, c: m?.color?.getHex(), r: m?.roughness, mt: m?.metalness, maps: m ? [m.map, m.roughnessMap, m.normalMap] : undefined, mods: o.userData.mods ? JSON.parse(JSON.stringify(o.userData.mods)) : undefined, anim: o.userData.anim ? JSON.parse(JSON.stringify(o.userData.anim)) : undefined });
+    const g = o.isMesh ? o.geometry : null; // the skin's two attributes are replaced, never changed in place, so the references are the undo
+    out.push({ sk: g ? [g.getAttribute("skinIndex"), g.getAttribute("skinWeight")] : undefined, o, parent: o.parent, i: o.parent.children.indexOf(o), p: (at?.p ?? o.position).clone(), q: (at?.q ?? o.quaternion).clone(), s: (at?.s ?? o.scale).clone(), v: o.visible, c: m?.color?.getHex(), r: m?.roughness, mt: m?.metalness, maps: m ? [m.map, m.roughnessMap, m.normalMap] : undefined, mods: o.userData.mods ? JSON.parse(JSON.stringify(o.userData.mods)) : undefined, anim: o.userData.anim ? JSON.parse(JSON.stringify(o.userData.anim)) : undefined });
   });
+  out.bones = JSON.parse(JSON.stringify(bones)); // the bones are part of every undo step and version
   return out;
 }
 function apply(state) {
+  restoreBonePreview(); // a shape shown posed goes back to its own first
   rest.clear(); // the state's transforms are the rest poses
   const keep = new Set(state.map((x) => x.o));
   // What is not in the state (a duplicate made after it) goes; what was deleted comes back to its place.
@@ -2287,15 +2454,17 @@ function apply(state) {
     if (m && x.mt !== undefined) m.metalness = x.mt;
     // Textures too: each change (and each paint stroke) works on a new copy, so the one kept here is as it was.
     if (m && x.maps) { [m.map, m.roughnessMap, m.normalMap] = x.maps; m.needsUpdate = true; }
+    if (x.sk) { const g = x.o.geometry; [["skinIndex", x.sk[0]], ["skinWeight", x.sk[1]]].forEach(([n, a]) => (a ? g.setAttribute(n, a) : g.deleteAttribute(n))); }
     if (x.mods || x.o.userData.mods) { x.o.userData.mods = restoreStack(x.mods); applyMods(x.o); }
     if (x.anim || x.o.userData.anim) x.o.userData.anim = restoreKeys(x.anim);
   }
   rebuild();
+  if (state.bones) setBones(state.bones);
   showTime();
   choose(chosen && keep.has(chosen) ? chosen : null);
   stats();
 }
-function remember() { undoStack.push(snap()); if (undoStack.length > 100) undoStack.shift(); $("undo").disabled = false; }
+function remember() { restoreBonePreview(); undoStack.push(snap()); if (undoStack.length > 100) undoStack.shift(); $("undo").disabled = false; }
 function undo() { if (undoStack.length) apply(undoStack.pop()); $("undo").disabled = !undoStack.length; }
 let editing = false;
 /** A change to the chosen object's material: every mesh in it (a group's parts together). */
@@ -2537,8 +2706,11 @@ async function glb() {
     model.traverse((o) => { if (o.userData.reference && o.visible) { refs.push(o); o.visible = false; } });
     try {
       const clip = bakeClip();
-      const out = await new GLTFExporter().parseAsync(model, { binary: true, onlyVisible: true, animations: clip ? [clip] : [] });
-      return new Blob([out], { type: "model/gltf-binary" });
+      const marked = markSkin(); // the bones go in the file's extras, and the skinned parts are marked for the skin builder
+      try {
+        const out = await new GLTFExporter().parseAsync(model, { binary: true, onlyVisible: true, animations: clip ? [clip] : [] });
+        return new Blob([addSkinToGlb(out, bones, { duration: duration() })], { type: "model/gltf-binary" });
+      } finally { unmarkSkin(marked); }
     } finally { refs.forEach((o) => (o.visible = true)); }
   } finally { if (glow) scene.add(glow); if (document.querySelector('[data-shade="solid"].on')) scene.overrideMaterial = solidMat; }
 }

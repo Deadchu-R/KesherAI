@@ -119,6 +119,12 @@
         <div class="row"><label class="row small grow parent"><span data-t="parentL">Parent</span> <select id="partParent" class="grow" data-ta="parentL" aria-label="Parent"></select></label></div>
         <!-- Bones and skinning basics (skin.js): bones with an envelope, and vertex weights from them for the chosen mesh -->
         <div class="row"><button id="boneAdd" data-t="boneAdd">🦴 Add bone</button><button id="boneSkin" data-t="boneSkin">Skin this part</button><button id="boneClear" data-t="boneClear" hidden>Clear bones</button></div>
+        <div class="row" id="boneList" role="group" data-ta="boneListL" aria-label="Bones" hidden></div>
+        <div class="row" id="boneEdit" hidden>
+          <input id="boneName" dir="auto" maxlength="60" data-ta="boneNameL" aria-label="Bone name" style="flex:1;min-width:0" />
+          <input id="boneRadius" type="number" min="0.0001" step="0.01" data-ta="boneRadiusL" aria-label="Radius" style="width:72px" />
+          <button id="boneDel" data-ta="boneDelL" aria-label="Delete bone">✕</button>
+        </div>
         <div class="row"><span class="muted small grow" id="boneInfo" role="status" style="min-width:0;overflow-wrap:anywhere"></span></div>
         <!-- Split a part into parts (Blender's Separate: by loose parts, by material), to texture each on its own -->
         <!-- Choose faces by a click (Blender's Select Linked, delimited by the angle), then Separate them into a part -->
@@ -157,6 +163,12 @@
         <span class="muted small" id="animCurveInfo"></span>
       </div>
       <svg class="curve" id="animCurve" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" data-ta="animCurveL" aria-label="Animation curve"></svg>
+      <!-- A chosen bone's pose at the playhead (bone mode): turn about its head in degrees, then move; a typed number sets a key -->
+      <div class="row" id="animBone" hidden>
+        <b class="small" id="animBoneName" style="flex:1 1 100%;min-width:0;overflow-wrap:anywhere"></b>
+        <input id="bpRx" type="number" step="1" data-ta="boneTurnX" aria-label="Turn X" style="width:64px" /><input id="bpRy" type="number" step="1" data-ta="boneTurnY" aria-label="Turn Y" style="width:64px" /><input id="bpRz" type="number" step="1" data-ta="boneTurnZ" aria-label="Turn Z" style="width:64px" />
+        <input id="bpPx" type="number" step="0.01" data-ta="boneMoveX" aria-label="Move X" style="width:64px" /><input id="bpPy" type="number" step="0.01" data-ta="boneMoveY" aria-label="Move Y" style="width:64px" /><input id="bpPz" type="number" step="0.01" data-ta="boneMoveZ" aria-label="Move Z" style="width:64px" />
+      </div>
       <div class="row"><input id="animPrompt" dir="auto" data-tp="animPromptPh" placeholder="✨ Say it: spin 360° in two seconds…" style="flex:1;min-width:0" /><button id="animAi" data-t="texAi" aria-label="Animate from words">✨</button></div>
     </section>
     <footer class="versions">
