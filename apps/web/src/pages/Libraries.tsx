@@ -3,6 +3,9 @@ import { api } from "../api";
 import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Segmented } from "../ui/Segmented";
+import { categoryStyle } from "../category-hue";
+import { groupLibraries, type LibFilter } from "../library-groups";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -26,6 +29,7 @@ const mb = (bytes: number) => `${(bytes / 1048576).toFixed(bytes > 10 * 1048576 
  */
 export function LibrariesPage() {
   const [data, setData] = useState<ListResult | null>(null);
+  const [filter, setFilter] = useState<LibFilter>("all");
   const [repo, setRepo] = useState("");
   const [ref, setRef] = useState("refs/heads/main");
   const [path, setPath] = useState("docs");
@@ -51,7 +55,8 @@ export function LibrariesPage() {
     await api(`/api/libraries/${encodeURIComponent(id)}`, { method: "DELETE" }).catch((e: Error) => toast(e.message));
     await load();
   };
-  const groups = [...new Set((data?.catalog ?? []).map((c) => c.category))];
+  const groups = groupLibraries(data?.catalog ?? [], filter);
+  const light = document.documentElement.dataset.light === "1";
   return (
     <div className="page stack">
       <header className="stack">
@@ -59,11 +64,18 @@ export function LibrariesPage() {
         <p className="muted">{L("תיעוד וקוד ייחוס שיורדים פעם אחת למחשב. אחרי זה המודלים מחפשים בהם בלי אינטרנט (כל ספרייה הופכת לבסיס ידע).", "Documentation and reference code downloaded once to this computer. After that the models search them with no internet (each library becomes a knowledge base).")}</p>
       </header>
       {!data && <p className="muted">…</p>}
-      {groups.map((g) => (
-        <section key={g} className="stack">
+      {!!data && data.catalog.length > 1 && (
+        <Segmented aria-label={L("סינון ספריות", "Filter libraries")} value={filter} onChange={setFilter} options={[
+          { id: "all", label: L("הכול", "All") },
+          { id: "installed", label: L("מותקנות", "Installed") },
+          { id: "available", label: L("זמינות", "Available") },
+        ]} />
+      )}
+      {groups.map(({ category: g, entries }) => (
+        <section key={g} className="stack lib-group cat-coded" style={categoryStyle(g, light)}>
           <h2>{L(...(CATEGORY[g] ?? [g, g]))}</h2>
           <div className="lib-grid">
-            {data!.catalog.filter((c) => c.category === g).map((c) => (
+            {entries.map((c) => (
               <div key={c.id} className="card lib-card stack">
                 <div className="row">
                   <strong className="grow" dir="ltr">{c.name}</strong>

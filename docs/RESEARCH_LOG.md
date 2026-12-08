@@ -5579,3 +5579,9 @@ Node 22), not on the PC.
 - Language and weight: all pure logic is plain JS with no dependencies, shared by the page and the tests; the export side is FFmpeg expressions (`eq eval=frame`) and `asendcmd` (the compressor ratio, read every 0.5 s, at most 400 commands), no extra process. To measure: export speed of colour keys on a long 1080p clip.
 - Tasks: check colour keys, depth keys, gradient stops, clip and auto-key at 390/1280 and in remote; text animation; colour wheels / LUTs.
 - Stopped at: auto-key is done; next in the 3D list is the curve editor and bones.
+
+## 2026-12-08 Colour refresh: Libraries and Plugin store (ui-y; no new research, follows REDESIGN_PLAN)
+- Models followed: the app's own colour-coded pages (All tools, Knowledge): one hue per group via `categoryStyle`, a stripe at the start, theme text colour; VS Code's extensions view for the Installed / Updates / Available filter with counts.
+- Language and weight: pure TypeScript with no dependencies (`library-groups.ts`, `plugin-store-filter.ts`, tests next to them) plus CSS only; no extra request or process. To measure: nothing (render cost is a few dozen cards).
+- Tasks: check Libraries and Plugin store at 390/1280, light and dark, in chat (LIST_PAGES) and remote.
+- Stopped at: both code done; next in the refresh is Personas and Prompts (editable lists).

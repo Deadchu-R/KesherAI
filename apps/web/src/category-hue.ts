@@ -30,6 +30,14 @@ const HUES: Record<string, number> = {
   folders: 205,
   web: 170,
   mixed: 275,
+  // The library store's categories (library-groups.ts; `web` above is shared).
+  engine: 125,
+  language: 85,
+  ai: 255,
+  // The plugin store's states (plugin-store-filter.ts; `installed` is the same green as `online`).
+  installed: 140,
+  update: 45,
+  available: 205,
   // The Designs canvas's rows (shared design-categories.ts; `chat` above is shared): apart from each other.
   tools: 80,
   editors: 345,

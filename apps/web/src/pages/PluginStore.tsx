@@ -4,6 +4,9 @@ import { refreshPluginUi } from "../plugins";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { startPolling } from "../poll";
+import { Segmented } from "../ui/Segmented";
+import { categoryStyle } from "../category-hue";
+import { countByState, filterByState, pluginState, type PluginFilter } from "../plugin-store-filter";
 
 /** One plugin in the store index (plugins/index.json), with what is installed here. */
 interface StoreItem {
@@ -64,6 +67,7 @@ export function PluginStore() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
+  const [state, setState] = useState<PluginFilter>("all");
   const remote = isRemote();
 
   const load = () =>
@@ -95,7 +99,9 @@ export function PluginStore() {
   };
 
   const name = (p: StoreItem) => L(p.name.he, p.name.en);
-  const shown = (items ?? []).filter((p) => !q.trim() || `${p.id} ${p.name.he} ${p.name.en} ${p.description.he} ${p.description.en}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const light = document.documentElement.dataset.light === "1";
+  const counts = countByState(items ?? []);
+  const shown = filterByState(items ?? [], state).filter((p) => !q.trim() || `${p.id} ${p.name.he} ${p.name.en} ${p.description.he} ${p.description.en}`.toLowerCase().includes(q.trim().toLowerCase()));
   const approve = (item: StoreItem, request?: string) =>
     run(`i:${item.id}`, () => api(request ? `/api/plugins/store/requests/${request}/approve` : "/api/plugins/store/install", { method: "POST", body: { id: item.id, accept: item.permissions } }),
       L("הותקן, כבוי. הפעל אותו מהרשימה למעלה.", "Installed, turned off. Turn it on from the list above."));
@@ -122,10 +128,18 @@ export function PluginStore() {
       })}
 
       {(items?.length ?? 0) > 4 && <input className="grow" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש תוספים…", "Search plugins…")} aria-label={L("חיפוש תוספים", "Search plugins")} />}
+      {(items?.length ?? 0) > 1 && (
+        <Segmented aria-label={L("מצב התוסף", "Plugin state")} value={state} onChange={setState} options={[
+          { id: "all", label: L("הכול", "All") },
+          { id: "installed", label: `${L("מותקנים", "Installed")} ${counts.installed}` },
+          { id: "update", label: `${L("עדכונים", "Updates")} ${counts.update}` },
+          { id: "available", label: `${L("זמינים", "Available")} ${counts.available}` },
+        ]} />
+      )}
       {items && items.length === 0 && !error && <p className="muted">{L("עדיין אין תוספים ברשימה. כדי לפרסם אחד: פתח בקשת משיכה ל-plugins/index.json (ראה המדריך).", "No plugins listed yet. To publish one: open a pull request to plugins/index.json (see the guide).")}</p>}
       <ul className="plugin-list">
         {shown.map((p) => (
-          <li key={p.id}>
+          <li key={p.id} className="cat-coded" style={categoryStyle(pluginState(p), light)}>
             <div className="pl-main">
               <strong>{name(p)}</strong> <span className="muted small" dir="ltr">v{p.version} · {p.author} · {(p.size / 1048576).toFixed(1)} MB</span>
               <p className="muted small" dir="auto">{L(p.description.he, p.description.en)}</p>
