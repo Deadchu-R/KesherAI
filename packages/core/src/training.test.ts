@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Training, fillDefaults, slug } from "./training.js";
+import { Training, fillDefaults, slug, voiceKind } from "./training.js";
 
 const info = {
   CheckpointLoaderSimple: { input: { required: { ckpt_name: [["sd_xl_base_1.0.safetensors", "v1-5-pruned.safetensors"]] } } },
@@ -72,4 +72,19 @@ test("a chat dataset is made from chats and documents, in the chat JSONL format"
   const first = JSON.parse((await readFile(ds.file, "utf8")).split("\n")[0]!) as { messages: Array<{ role: string; content: string }> };
   assert.deepEqual(first.messages, [{ role: "user", content: "question 0" }, { role: "assistant", content: "answer 0" }]);
   assert.equal((await t.datasets())[0]!.examples, ds.examples);
+});
+
+test("the voice card says what is left: set up, add a clip, or how many voices are kept", async () => {
+  assert.equal(voiceKind().ready, false);
+  assert.match(voiceKind({ installed: false, voices: 2 }).notes[0]!, /^Set up the voice engine once/);
+  assert.deepEqual(voiceKind({ installed: true, voices: 0 }), { id: "voice", ready: true, notes: ["The voice engine is ready. Add a few seconds of speech below."] });
+  assert.equal(voiceKind({ installed: true, voices: 1 }).notes[0], "1 voice kept. Add another below.");
+  assert.equal(voiceKind({ installed: true, voices: 3 }).notes[0], "3 voices kept. Add another below.");
+  const root = await mkdtemp(join(tmpdir(), "kesher-voice-"));
+  const base = { comfy: () => ({ installed: false, running: false, url: "" }), vramGb: async () => 0, objectInfo: async () => ({}), runFlow: async () => undefined, loraDir: () => root };
+  const ok = await new Training({ ...base, voice: async () => ({ installed: true, voices: 2 }) }).kinds();
+  assert.equal(ok.find((k) => k.id === "voice")!.notes[0], "2 voices kept. Add another below.");
+  // A voice engine that cannot be read must not break the whole page.
+  const bad = await new Training({ ...base, voice: async () => { throw new Error("boom"); } }).kinds();
+  assert.equal(bad.find((k) => k.id === "voice")!.ready, false);
 });

@@ -61,6 +61,19 @@ export interface TrainingDeps {
   documents?: () => Promise<Array<{ title: string; content: string }>>;
   /** Where datasets are saved. */
   datasetDir?: () => string;
+  /** The voice engine (Chatterbox): set up or not, and how many voices are kept. Without it the voice card says "not set up". */
+  voice?: () => Promise<{ installed: boolean; voices: number }>;
+}
+
+/**
+ * The "a voice of your own" card. The voice is not trained: Chatterbox copies it from a short clip, so the card says
+ * what is left to do (set up the engine once, then add a clip) and how many voices are kept.
+ * @param v - The voice engine's state, or undefined when it cannot be read.
+ */
+export function voiceKind(v?: { installed: boolean; voices: number }): TrainingKind {
+  if (!v?.installed) return { id: "voice", ready: false, notes: ["Set up the voice engine once (below), then add a few seconds of speech."] };
+  if (v.voices < 1) return { id: "voice", ready: true, notes: ["The voice engine is ready. Add a few seconds of speech below."] };
+  return { id: "voice", ready: true, notes: [`${v.voices} ${v.voices === 1 ? "voice" : "voices"} kept. Add another below.`] };
 }
 
 /** A dataset made for training a chat model. */
@@ -137,7 +150,7 @@ export class Training {
     return [
       picture,
       { id: "chat-lora", ready: vram >= 8, notes: vram >= 8 ? ["Make a dataset from your chats and documents, then train it (experimental, below)."] : ["Make a dataset from your chats and documents (below). Training it needs an NVIDIA card with 8 GB or more."] },
-      { id: "voice", ready: false, notes: ["Later: a voice of your own from a few minutes of speech."] },
+      voiceKind(await this.deps.voice?.().catch(() => undefined)),
     ];
   }
 

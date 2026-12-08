@@ -1496,7 +1496,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     return payload;
   });
   // Training models from KesherAI: a picture LoRA through ComfyUI's training nodes (training.ts).
+  const voiceCloner = new VoiceCloner(join(paths.engines, "chatterbox"), async () => uvPath());
   const training = new Training({
+    voice: async () => {
+      const v = await voiceCloner.status();
+      return { installed: v.installed, voices: v.voices.length };
+    },
     comfy: () => comfy.status(),
     vramGb: async () => Math.max(0, ...(await nvidiaGpus()).map((g) => g.vramTotal / 1024 ** 3)),
     objectInfo: async () => (await fetch(`${comfy.status().url}/object_info`, { signal: AbortSignal.timeout(15_000) })).json() as Promise<Record<string, { input?: { required?: Record<string, unknown[]> } }>>,
@@ -1537,7 +1542,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     if (!dir) throw new Error("uv was not found after installing it.");
     return join(dir, process.platform === "win32" ? "uv.exe" : "uv");
   };
-  await voiceCloneRoutes(app, new VoiceCloner(join(paths.engines, "chatterbox"), uvPath), services.assets);
+  await voiceCloneRoutes(app, voiceCloner, services.assets);
   // Splitting a 3D model into parts by meaning: P3-SAM in its own Python (part-seg.ts), set up when she asks for it.
   await partSegRoutes(app, new PartSegmenter(join(paths.engines, "p3sam"), uvPath, freeGpu));
   // Removing a picture's background (the image editor): rembg + BiRefNet in its own Python (bg-remove.ts).

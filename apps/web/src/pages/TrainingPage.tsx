@@ -27,9 +27,17 @@ const NOTES_HE: Array<[RegExp, string]> = [
   [/^ComfyUI did not answer/, "ComfyUI לא ענה."],
   [/^Make a dataset from your chats and documents, then train/, "מכינים מאגר מהצ'אטים והמסמכים שלך, ואז מאמנים אותו (ניסיוני, למטה)."],
   [/^Make a dataset from your chats and documents \(below\)\. Training/, "אפשר להכין מאגר מהצ'אטים והמסמכים (למטה). כדי לאמן אותו צריך כרטיס NVIDIA עם \u20668 GB\u2069 ומעלה."],
-  [/^Later: a voice/, "בהמשך: קול משלך מכמה דקות של דיבור."],
+  [/^Set up the voice engine once/, "מתקינים את מנוע הקול פעם אחת (למטה), ואז מוסיפים כמה שניות של דיבור."],
+  [/^The voice engine is ready/, "מנוע הקול מוכן. מוסיפים למטה כמה שניות של דיבור."],
 ];
-const note = (n: string) => (getLocale() === "he" ? NOTES_HE.find(([re]) => re.test(n))?.[1] ?? n : n);
+/** "3 voices kept. Add another below." in Hebrew (the number sits inside an isolate, so it stays put in a right-to-left line). */
+const VOICES_KEPT = /^(\d+) voices? kept\./;
+const note = (n: string) => {
+  if (getLocale() !== "he") return n;
+  const kept = VOICES_KEPT.exec(n);
+  if (kept) return `${kept[1] === "1" ? "נשמר קול אחד" : `נשמרו \u2066${kept[1]}\u2069 קולות`}. אפשר להוסיף עוד למטה.`;
+  return NOTES_HE.find(([re]) => re.test(n))?.[1] ?? n;
+};
 
 /** Reads a picture as base64, made smaller (at most 1024 px) like training expects. */
 async function prepare(file: File): Promise<{ data: string; mimeType: string }> {
@@ -114,7 +122,7 @@ export function TrainingPage() {
         {kinds.map((k) => (
           <section key={k.id} className={`card train-kind${k.ready ? " ready" : ""}`}>
             <h2><span aria-hidden="true">{KIND_TITLE[k.id][0]}</span> {L(KIND_TITLE[k.id][1], KIND_TITLE[k.id][2])}</h2>
-            <p className={k.ready ? "good small" : "muted small"}>{k.ready ? L("✓ המחשב הזה יכול לאמן את זה", "✓ This computer can train this") : L("עוד לא", "Not yet")}</p>
+            <p className={k.ready ? "good small" : "muted small"}>{k.ready ? (k.id === "voice" ? L("✓ מוכן", "✓ Ready") : L("✓ המחשב הזה יכול לאמן את זה", "✓ This computer can train this")) : L("עוד לא", "Not yet")}</p>
             {k.notes.map((n) => <p key={n} className="small">{note(n)}</p>)}
             {k.estimate && k.ready && <p className="muted small">{getLocale() === "he" ? (k.estimate.includes("15–30") ? "בערך 15–30 דקות (SDXL, ‏600 צעדים)." : "בערך 30–60 דקות (SD 1.5 מהיר יותר מ-SDXL).") : k.estimate}</p>}
           </section>

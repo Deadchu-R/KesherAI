@@ -847,7 +847,7 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ✅ Console mode with big buttons for the ROG Xbox Ally X, and a gaming AI helper in it (PadHints.tsx gamepad) (e480a7d)
 - ✅ "Open mind": record a brain dump, sort it into prompts, research each idea (in code: ideas.ts)
 - ✅ Hugging Face search filtered by what runs well on this computer, each result marked (huggingface.ts search) (dd2dae7 ddbf223)
-- 🔨 Train models from the UI: pick the kind, show what is supported, plug the result into a category (TRAINING.md) missing: kinds beyond picture LoRA and chat model
+- 🔨 Train models from the UI: pick the kind, show what is supported, plug the result into a category (TRAINING.md) 🟨 (08.12) the voice card is real: it no longer says "Later" but reads the voice engine (`voiceKind` in core training.ts, dep `voice`): set up once, add a clip, "N voices kept" (he/en, TrainingPage.tsx, same page in the chat and remote; boards TrainingVoice* in tools/design/scenarios/training-voice.json, not rendered), waiting for a look on the PC and phone; kinds beyond picture LoRA, chat model and voice (music, embeddings) still missing
 - ✅ Import settings, agents, chats and personas from other apps; chats from ChatGPT, Claude and Gemini (in code: chat-import.ts, persona-import.ts, claude-code-import.ts)
 - ✅ Setup guides for each part, kept as files in the repo (docs/UNITY.md, UNREAL.md ...) (3446d4a 4e6ab69)
 - ✅ Queue messages while a chat is busy: editable chips, Send now, Stop clears the queue first (Jan 0.8) (in code: chat-queue.ts, chat/QueueChips.tsx)

@@ -1,0 +1,201 @@
+{
+  "group": "אימון קול · Voice card",
+  "now": "2026-12-08T10:00:00Z",
+  "boards": [
+    {
+      "id": "TrainingVoiceNotSetUp",
+      "title": "כרטיס \"קול משלך\" באימון: המנוע עוד לא הותקן, הכרטיס אומר מה חסר במקום \"בהמשך\"",
+      "titleEn": "The \"A voice of your own\" card on Train models: engine not set up yet, the card says what is missing instead of \"Later\"",
+      "route": "#/training",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/training",
+          "json": {
+            "kinds": [
+              {
+                "id": "image-lora",
+                "ready": false,
+                "notes": [
+                  "Needs ComfyUI: install it once on the Nodes page."
+                ]
+              },
+              {
+                "id": "chat-lora",
+                "ready": true,
+                "notes": [
+                  "Make a dataset from your chats and documents, then train it (experimental, below)."
+                ]
+              },
+              {
+                "id": "voice",
+                "ready": false,
+                "notes": [
+                  "Set up the voice engine once (below), then add a few seconds of speech."
+                ]
+              }
+            ],
+            "jobs": []
+          }
+        },
+        {
+          "url": "**/api/voice-clone",
+          "json": {
+            "installed": false,
+            "log": [],
+            "voices": [],
+            "langs": [
+              "he",
+              "en"
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".train-kinds"
+        }
+      ]
+    },
+    {
+      "id": "TrainingVoiceKept",
+      "title": "הכרטיס אחרי שיש קולות: \"✓ מוכן\" ו\"נשמרו 2 קולות\" (טלפון: הטקסט נשבר בתוך הכרטיס)",
+      "titleEn": "The card once voices exist: \"✓ Ready\" and \"2 voices kept\" (phone: the text wraps inside the card)",
+      "route": "#/training",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/training",
+          "json": {
+            "kinds": [
+              {
+                "id": "image-lora",
+                "ready": false,
+                "notes": [
+                  "Needs ComfyUI: install it once on the Nodes page."
+                ]
+              },
+              {
+                "id": "chat-lora",
+                "ready": true,
+                "notes": [
+                  "Make a dataset from your chats and documents, then train it (experimental, below)."
+                ]
+              },
+              {
+                "id": "voice",
+                "ready": true,
+                "notes": [
+                  "2 voices kept. Add another below."
+                ]
+              }
+            ],
+            "jobs": []
+          }
+        },
+        {
+          "url": "**/api/voice-clone",
+          "json": {
+            "installed": true,
+            "log": [],
+            "voices": [
+              "אני",
+              "Roee demo"
+            ],
+            "langs": [
+              "he",
+              "en"
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".train-kinds"
+        }
+      ]
+    },
+    {
+      "id": "TrainingVoiceKeptEn",
+      "title": "אותו כרטיס באנגלית",
+      "titleEn": "The same card in English",
+      "route": "#/training",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "locale": "en",
+      "mocks": [
+        {
+          "url": "**/api/training",
+          "json": {
+            "kinds": [
+              {
+                "id": "image-lora",
+                "ready": false,
+                "notes": [
+                  "Needs ComfyUI: install it once on the Nodes page."
+                ]
+              },
+              {
+                "id": "chat-lora",
+                "ready": true,
+                "notes": [
+                  "Make a dataset from your chats and documents, then train it (experimental, below)."
+                ]
+              },
+              {
+                "id": "voice",
+                "ready": true,
+                "notes": [
+                  "2 voices kept. Add another below."
+                ]
+              }
+            ],
+            "jobs": []
+          }
+        },
+        {
+          "url": "**/api/voice-clone",
+          "json": {
+            "installed": true,
+            "log": [],
+            "voices": [
+              "אני",
+              "Roee demo"
+            ],
+            "langs": [
+              "he",
+              "en"
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".train-kinds"
+        }
+      ]
+    }
+  ]
+}
