@@ -377,3 +377,66 @@ test("WebGL2 stack with adjustment layers (tables, colour matrix, mask, opacity)
     await env.browser.close();
   }
 });
+
+test("WebGL2 stack with Vibrance and Warmth adjustment layers (opacity, mask) matches colorPixels within two levels; an unknown colour kind answers null", async (t) => {
+  const env = await openPage();
+  if (!env) return t.skip("no Playwright Chromium here");
+  try {
+    const r = await env.page.evaluate(async () => {
+      (globalThis as unknown as { __name?: (f: unknown) => unknown }).__name ??= (f: unknown) => f;
+      const A = await import("http://kesher.test/adjust.js");
+      const { createGlStack } = await import("http://kesher.test/gl-blend.js");
+      const w = 33, h = 21;
+      const canvas = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+      const base = canvas();
+      const bg = base.getContext("2d", { willReadFrequently: true })!;
+      const img = bg.createImageData(w, h);
+      for (let i = 0; i < w * h; i++) {
+        img.data[i * 4] = (i * 7) % 256;
+        img.data[i * 4 + 1] = (i * 13 + 40) % 256;
+        img.data[i * 4 + 2] = (i * 29 + 90) % 256;
+        img.data[i * 4 + 3] = 255;
+      }
+      bg.putImageData(img, 0, 0);
+      const mask = canvas();
+      const mg = mask.getContext("2d", { willReadFrequently: true })!;
+      const md = mg.createImageData(w, h);
+      for (let i = 0; i < w * h; i++) md.data[i * 4 + 3] = i % 3 === 0 ? 0 : i % 3 === 1 ? 255 : 120;
+      mg.putImageData(md, 0, 0);
+      const gl = createGlStack();
+      const worst: Record<string, number> = {};
+      for (const [kind, amount, m] of [["vibrance", 170, null], ["warmth", 40, null], ["warmth", 160, mask]] as const) {
+        const gpu = gl.compose(w, h, [{ canvas: base, x: 0, y: 0, opacity: 1, blend: "source-over" }, { adj: { color: { kind, amount } }, opacity: 0.7, mask: m }]);
+        if (!gpu) return { gl: false };
+        const out = canvas();
+        const o = out.getContext("2d", { willReadFrequently: true })!;
+        o.drawImage(gpu, 0, 0);
+        const got = o.getImageData(0, 0, w, h).data;
+        // The canvas path (editor.js adjusted()): colorPixels on a copy, cut by the mask, drawn with the opacity.
+        const fx = canvas();
+        const f = fx.getContext("2d", { willReadFrequently: true })!;
+        f.drawImage(base, 0, 0);
+        const d = f.getImageData(0, 0, w, h);
+        A.colorPixels(d.data, kind, amount);
+        f.putImageData(d, 0, 0);
+        if (m) { f.globalCompositeOperation = "destination-in"; f.drawImage(m, 0, 0); }
+        const ref = canvas();
+        const rc = ref.getContext("2d", { willReadFrequently: true })!;
+        rc.drawImage(base, 0, 0);
+        rc.globalAlpha = 0.7;
+        rc.drawImage(fx, 0, 0);
+        const want = rc.getImageData(0, 0, w, h).data;
+        let diff = 0;
+        for (let i = 0; i < got.length; i++) diff = Math.max(diff, Math.abs(got[i] - want[i]));
+        worst[`${kind} ${amount}${m ? " masked" : ""}`] = diff;
+      }
+      const refused = gl.compose(w, h, [{ adj: { color: { kind: "sparkle", amount: 150 } }, opacity: 1 }]);
+      return { gl: true, worst, refused };
+    });
+    if (!r.gl) return t.skip("no WebGL2 in this Chromium");
+    for (const [name, diff] of Object.entries(r.worst ?? {})) assert.ok((diff as number) <= 2, `${name}: within two levels (${diff})`);
+    assert.equal(r.refused, null, "an unknown colour kind: the canvas path");
+  } finally {
+    await env.browser.close();
+  }
+});
