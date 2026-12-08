@@ -13,7 +13,7 @@ import { parseBatchClaim } from "./gemini-batch-claim.js";
 import { BATCH_REMOTE, parseBatchGet } from "./gemini-batch-remote.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo } from "./task-assign.js";
-export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get"];
+export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action"];
 /**
  * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
  * `kesher_batch_get` / the batch link, gemini-batch-remote.ts), not the Claude connector: they only mark copied items
@@ -75,6 +75,10 @@ export const CONNECTOR_LIMITS = {
     goalChars: 6000,
     /** Approval cards one `approvals` answer lists (the oldest first). */
     approvals: 10,
+    /** Model jobs one `jobs` answer lists (the newest first). */
+    jobs: 12,
+    /** A model job's prompt, in characters. */
+    jobTitleChars: 100,
     /** An approval's preview and reason, in characters (the card on the PC keeps the whole text). */
     previewChars: 700,
     reasonChars: 240,
@@ -95,6 +99,9 @@ export const CONNECTOR_LIMITS = {
     /** Queries a PC takes in a minute (and the hub sends per connection). */
     perMinute: 30,
 };
+export const CONNECTOR_JOB_ACTIONS = ["cancel", "retry"];
+export const CONNECTOR_JOB_KINDS = ["image", "audio", "video", "model3d", "other"];
+export const CONNECTOR_JOB_STATES = ["waiting", "running", "done", "failed", "cancelled"];
 const ID = /^[\w-]{1,64}$/;
 /** A string, on one line (newlines, tabs and other control characters become spaces), cut to `max`. */
 const str = (v, max) => (typeof v === "string" ? v : "").replace(/[\p{Cc}]+/gu, " ").slice(0, max);
@@ -194,7 +201,13 @@ export function parseConnectorQuery(x) {
             return to ? { ...base, taskId: q.taskId, action, to, ...(q.confirm === true ? { confirm: true } : {}) } : null;
         }
         case "approvals":
+        case "jobs":
             return base;
+        case "job-action": {
+            if (typeof q.jobId !== "string" || !ID.test(q.jobId) || !CONNECTOR_JOB_ACTIONS.includes(q.jobAction))
+                return null;
+            return { ...base, jobId: q.jobId, jobAction: q.jobAction };
+        }
         case "approve": {
             if (typeof q.conversationId !== "string" || !ID.test(q.conversationId) || typeof q.requestId !== "string" || !ID.test(q.requestId))
                 return null;
@@ -227,6 +240,20 @@ function cleanRow(x) {
     const executor = /^[a-z][a-z-]{0,23}$/.test(String(r.executor)) ? String(r.executor) : "claude";
     const kind = CONNECTOR_KINDS.find((k) => k === r.kind);
     return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
+}
+/** A model job from untrusted input (ids and words checked, texts one line and short, a file name without folders). */
+function cleanJob(x) {
+    if (!x || typeof x !== "object")
+        return [];
+    const j = x;
+    if (typeof j.jobId !== "string" || !ID.test(j.jobId))
+        return [];
+    const kind = CONNECTOR_JOB_KINDS.find((k) => k === j.kind) ?? "other";
+    const state = CONNECTOR_JOB_STATES.find((k) => k === j.state);
+    if (!state)
+        return [];
+    const file = str(j.firstFile, 120).split(/[\\/]/).pop()?.trim() ?? "";
+    return [{ jobId: j.jobId, kind, state, title: str(j.title, CONNECTOR_LIMITS.jobTitleChars).trim(), ...optNum("outputs", j.outputs), ...(file ? { firstFile: file } : {}), ...optStr("error", j.error, 160), ...(j.canRetry === true ? { canRetry: true } : {}) }];
 }
 /**
  * Checks an answer (on the hub after opening it): fields capped, unknown ones dropped.
@@ -267,6 +294,8 @@ export function parseConnectorAnswer(x) {
     }
     if (typeof a.canAnswer === "boolean")
         out.canAnswer = a.canAnswer;
+    if (Array.isArray(a.jobs))
+        out.jobs = a.jobs.slice(0, CONNECTOR_LIMITS.jobs).flatMap(cleanJob);
     // A part of a batch copy keeps its lines; its size is checked in bytes on the PC, characters here are a backstop.
     if (typeof a.doc === "string") {
         out.doc = a.doc.replace(/[\p{Cc}]/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, BATCH_REMOTE.partBytes);
@@ -298,7 +327,7 @@ export function parseConnectorAnswer(x) {
  * @returns The same answer, small enough to seal.
  */
 export function fitConnectorAnswer(a) {
-    const out = { ...a, ...(a.tasks ? { tasks: [...a.tasks] } : {}), ...(a.task ? { task: { ...a.task, stepLog: [...a.task.stepLog] } } : {}), ...(a.quotas ? { quotas: [...a.quotas] } : {}), ...(a.approvals ? { approvals: [...a.approvals] } : {}) };
+    const out = { ...a, ...(a.tasks ? { tasks: [...a.tasks] } : {}), ...(a.task ? { task: { ...a.task, stepLog: [...a.task.stepLog] } } : {}), ...(a.quotas ? { quotas: [...a.quotas] } : {}), ...(a.approvals ? { approvals: [...a.approvals] } : {}), ...(a.jobs ? { jobs: [...a.jobs] } : {}), ...(a.jobs ? { jobs: [...a.jobs] } : {}) };
     let cut = 0;
     const size = () => JSON.stringify(out).length;
     // Room for the "left out" note added below.
@@ -309,6 +338,8 @@ export function fitConnectorAnswer(a) {
         }
         else if (out.task?.stepLog.length)
             out.task.stepLog.shift();
+        else if (out.jobs?.length)
+            out.jobs.pop();
         else if (out.approvals?.length)
             out.approvals.pop();
         else if (out.quotas?.length)
@@ -349,6 +380,7 @@ export function mapConnectorText(a, fn) {
             : {}),
         ...(a.quotas ? { quotas: a.quotas.map((q) => ({ ...q, name: fn(q.name), ...(q.model ? { model: fn(q.model) } : {}), ...(q.health ? { health: { ...q.health, model: fn(q.health.model) } } : {}), ...(q.movedTo ? { movedTo: q.movedTo.map((m) => ({ ...m, name: fn(m.name) })) } : {}) })) } : {}),
         ...(a.approvals ? { approvals: a.approvals.map((x) => ({ ...x, title: fn(x.title), tool: fn(x.tool), preview: fn(x.preview), reason: fn(x.reason), ...(x.who ? { who: fn(x.who) } : {}) })) } : {}),
+        ...(a.jobs ? { jobs: a.jobs.map((j) => ({ ...j, title: fn(j.title), ...(j.firstFile ? { firstFile: fn(j.firstFile) } : {}), ...(j.error ? { error: fn(j.error) } : {}) })) } : {}),
         ...(a.agents
             ? { agents: a.agents.map((g) => ({ ...g, ...(g.label ? { label: fn(g.label) } : {}), ...(g.task ? { task: { ...g.task, title: fn(g.task.title), ...(g.task.now ? { now: step(g.task.now) } : {}) } } : {}) })) }
             : {}),
