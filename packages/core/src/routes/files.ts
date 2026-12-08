@@ -13,6 +13,7 @@ import { cleanRunChoice } from "@kesher/shared";
 import { choiceNote, heavyRefusal, mayRunHere, readSendFile, runOnPeer, whyNotHere, type HeavyRouteDeps } from "../heavy-route.js";
 import { cubeText, parseCube } from "../video-lut.js";
 import { checkSegments, cutVideo, MAX_LUTS, EXPORT_HEIGHTS, TRANSITIONS, extractSound, findScenes, findSilences, SHAPES, srtOf, type MusicTrack, type TextOverlay } from "../video-cut.js";
+import { cleanCaptionStyle } from "../video-capstyle.js";
 import { pickLanguage, toWav } from "../speech-tools.js";
 import { folderOutline, zipOutline } from "../attach-outline.js";
 import { searchFolder } from "../folder-search.js";
@@ -87,7 +88,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
    * The video editor's export: keeps the stretches of a video of the chat's folder, in their order, as a new .mp4 in
    * `shared/` (body `{ path, segments: [{ from, to }] }`, seconds). Returns the new file's path.
    */
-  app.post<{ Params: { id: string }; Body: { path?: string; segments?: unknown; name?: string; captions?: unknown; sound?: string; burn?: boolean; luts?: unknown; shape?: string; music?: { path?: string; start?: number; volume?: number; fadeIn?: number; fadeOut?: number; duck?: boolean; duckDepth?: number; duckThreshold?: number; duckKeys?: unknown }; clips?: unknown; fade?: number; texts?: unknown; size?: number; quality?: string; transition?: { kind?: unknown; seconds?: unknown } } }>("/api/conversations/:id/files/cut", async (req, reply) => {
+  app.post<{ Params: { id: string }; Body: { path?: string; segments?: unknown; name?: string; captions?: unknown; sound?: string; burn?: boolean; luts?: unknown; shape?: string; music?: { path?: string; start?: number; volume?: number; fadeIn?: number; fadeOut?: number; duck?: boolean; duckDepth?: number; duckThreshold?: number; duckKeys?: unknown }; clips?: unknown; fade?: number; texts?: unknown; size?: number; quality?: string; captionStyle?: unknown; transition?: { kind?: unknown; seconds?: unknown } } }>("/api/conversations/:id/files/cut", async (req, reply) => {
     const root = await folderOf(req.params.id);
     if (!root) return reply.code(404).send({ error: "Conversation not found" });
     let full: string;
@@ -164,6 +165,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
         height: EXPORT_HEIGHTS.includes(Number(req.body?.size)) ? Number(req.body?.size) : undefined,
         quality: (["high", "normal", "small"] as const).find((q) => q === req.body?.quality),
         luts: lutFiles,
+        captionStyle: cleanCaptionStyle(req.body?.captionStyle),
       }, TRANSITIONS.includes(String(req.body?.transition?.kind)) ? { kind: String(req.body!.transition!.kind), seconds: Math.min(1.5, Math.max(0.1, Number(req.body?.transition?.seconds) || 0.5)) } : undefined);
     } catch (err) {
       return reply.code(500).send({ error: `The video could not be cut: ${(err as Error).message}` });

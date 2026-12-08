@@ -5860,3 +5860,18 @@ Short check before two small editor items (no web search; from what the tools ar
 - **Language and weight**: the tool is plain JavaScript on typed arrays in the server (a 200 000-triangle limit, 64 MB file limit); de-ess is one FFmpeg filter in the export that already runs. Measure first: `model_subdivide` on a 50 000-triangle GLB x 2.
 - **Tasks**: bevel with edge selection; subdivision as a live modifier-stack entry; de-reverb.
 - **Stopped at**: both built (code, tests); needs a look at the de-ess row at 390 px and in remote.
+
+## 2026-12-09 Competitor check from knowledge (build note, branch ed-j): live Subdivision modifier and burned-caption look
+
+| Product | What it does | Take | Leave |
+|---|---|---|---|
+| Blender | Subdivision Surface modifier: viewport and render levels, stays in the stack, applied only on "Apply" | A live modifier with Levels (1 to 3), the first shape kept so it can be turned off or lowered | Separate viewport / render levels, creases, adaptive subdivision |
+| 3ds Max | TurboSmooth: iterations, in the stack | Same idea; a tested cap on triangles so a phone never freezes | NURMS weights |
+| Maya | Smooth preview (key 1, 2, 3) without changing the mesh | The live, non-destructive part | Per-edge creasing |
+| CapCut | Caption styles: size, colour, position, background, stroke, animations | Size (3), colour (4), place (3) and a dark box, with a preview; FFmpeg libass draws it in the export | Animated word-by-word captions, fonts, presets store |
+| Premiere Pro | Caption "Appearance": font, size, fill, stroke, background, position | Same four controls in one small group | Font choice, per-line style |
+| Captions / Submagic | Burned styles for social video (large, yellow, centred) | Yellow, large, middle are one tap | Word highlight (needs word times) |
+
+- **Language and weight**: the modifier runs the page's own `subdivide.js` (plain JS, typed arrays; 200 000-triangle cap, already tested) only when the stack changes, from the kept first shape; the caption look is a fixed `force_style` text in the FFmpeg `subtitles` filter that already runs, so no new process and no model. Measure first: the modifier on a 50 000-triangle part x 2 on a phone.
+- **Tasks**: bevel with edge selection; per-modifier viewport level; word-by-word caption highlight (needs word times from whisper); caption fonts.
+- **Stopped at**: both built (code, tests, overflow check at 390 and 1280 px); needs a look in the editors on a phone and in remote.

@@ -5,6 +5,7 @@ import { ffInput } from "./ffmpeg-input.js";
 import { cleanDuckKeys, duckParams, duckRatioCommands, duckStartRatio } from "./video-duck.js";
 import { cleanKeys, keyExpr, type Keyframe } from "./keyframes.js";
 import { cleanColour, colourFilter, type Colour } from "./video-color.js";
+import { captionForceStyle, type CaptionStyle } from "./video-capstyle.js";
 import { cleanVoice, voiceFilter, type Voice } from "./video-voice.js";
 import { cleanGrade, gradeFilter, lutFilter, type Grade } from "./video-lut.js";
 import { cleanTextAnim, isTyped, pieceGraph, textAnimFilter, type Piece, type TextAnim } from "./video-textanim.js";
@@ -171,6 +172,8 @@ export interface ExportLook {
   quality?: "high" | "normal" | "small";
   /** The plain names of the LUT files (.cube) beside the output, in the order the page sent them; a stretch's `lut` picks one. */
   luts?: readonly string[];
+  /** The look of the burned captions (size, colour, place, box); see video-capstyle.ts. None = the first look. */
+  captionStyle?: CaptionStyle;
 }
 /** The transitions between clips one may choose (FFmpeg's xfade; CapCut's most used ones). */
 export const TRANSITIONS = MEDIA_TRANSITIONS;
@@ -301,7 +304,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
   const h = EXPORT_HEIGHTS.includes(look.height ?? 0) ? look.height! : 0;
   const sized = h ? `;${shape ? "[vc]" : "[v]"}scale=-2:'min(ih,${h})'[vh]` : "";
   const pic = h ? "[vh]" : shape ? "[vc]" : "[v]";
-  const subs = burn ? `;${pic}subtitles=filename=${burn}:force_style='FontName=Arial,FontSize=20,Outline=2,Shadow=0,MarginV=28'[vs]` : "";
+  const subs = burn ? `;${pic}subtitles=filename=${burn}:force_style='${captionForceStyle(look.captionStyle)}'[vs]` : "";
   // Text over the picture: each its own still input, laid over the whole frame while it shows (before the new shape,
   // so it is cut with the picture).
   const firstText = 1 + (sound ? 1 : 0) + (music ? 1 : 0) + (extra?.clips.length ?? 0);

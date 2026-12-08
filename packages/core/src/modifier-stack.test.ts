@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
-import { LIMITS, addModifier, moveModifier, planStack, removeModifier, restoreStack, serializeStack, toggleModifier, updateModifier } from "../../../plugins/model-editor/ui/modifier-stack.js";
+import { LIMITS, addModifier, moveModifier, planStack, removeModifier, restoreStack, serializeStack, subdivStep, toggleModifier, updateModifier } from "../../../plugins/model-editor/ui/modifier-stack.js";
 
 type M = { kind: string; on: boolean; axis?: string; count?: number; gap?: number };
 const size = { x: 2, y: 1, z: 1 };
@@ -78,4 +78,30 @@ test("scale multiplies copies and the object, in stack order, with factors kept 
   assert.deepEqual(arr.copies[0].pos, [4, 0, 0]); // an array after a scale steps by the scaled size
   assert.deepEqual(planStack([{ kind: "scale", on: false, factor: [3, 3, 3] }], size).scale, [1, 1, 1]);
   assert.deepEqual(restoreStack([{ kind: "scale", factor: "x" }]), [{ kind: "scale", on: true, factor: [1, 1, 1] }]);
+});
+
+test("subdivision modifier: levels are cleaned, added up, capped, and never make copies", () => {
+  const m = addModifier([], "subdiv");
+  assert.deepEqual(m, [{ kind: "subdiv", on: true, levels: 1 }]);
+  assert.equal(restoreStack([{ kind: "subdiv", levels: 9 }])[0].levels, LIMITS.levels[1]);
+  assert.equal(restoreStack([{ kind: "subdiv", levels: "x" }])[0].levels, 1);
+  assert.equal(restoreStack([{ kind: "subdiv", levels: 0 }])[0].levels, LIMITS.levels[0]);
+  assert.equal(updateModifier(m, 0, { levels: 2 })[0].levels, 2);
+  const two = [{ kind: "subdiv", on: true, levels: 2 }, { kind: "subdiv", on: true, levels: 2 }, { kind: "subdiv", on: false, levels: 1 }];
+  const plan = planStack(two, size);
+  assert.equal(plan.subdiv, 3);
+  assert.equal(plan.copies.length, 0);
+  assert.equal(planStack([{ kind: "mirror", on: true, axis: "x" }], size).subdiv, 0);
+  // with a mirror the copies are still made, and the rounding is the object's own
+  assert.equal(planStack([{ kind: "subdiv", on: true, levels: 1 }, { kind: "mirror", on: true, axis: "x" }], size).copies.length, 1);
+});
+
+test("subdivStep: from the first shape when it is kept, only forwards when the file came rounded", () => {
+  assert.equal(subdivStep({ base: true, levels: 0 }, 0), null);
+  assert.deepEqual(subdivStep({ base: true, levels: 2 }, 1), { from: "base", levels: 1 });
+  assert.deepEqual(subdivStep({ base: true, levels: 2 }, 0), { from: "base", levels: 0 });
+  assert.equal(subdivStep({ base: false, levels: 2 }, 2), null);
+  assert.deepEqual(subdivStep({ base: false, levels: 1 }, 3), { from: "current", levels: 2 });
+  assert.equal(subdivStep({ base: false, levels: 2 }, 1), null);
+  assert.deepEqual(subdivStep({ base: true, levels: 0 }, 99), { from: "base", levels: LIMITS.levels[1] });
 });

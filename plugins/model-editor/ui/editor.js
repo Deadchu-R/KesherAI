@@ -22,7 +22,7 @@ import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin,
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { SubdivideError, maxLevels, subdivide } from "./subdivide.js";
-import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
+import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, subdivStep, toggleModifier, updateModifier } from "./modifier-stack.js";
 
 const $ = (id) => document.getElementById(id);
 const kesher = window.kesher;
@@ -52,7 +52,7 @@ const HE = {
   texPromptPh: "✨ טקסטורה ממילים: עץ אלון ישן, קטיפה אדומה…", texAi: "✨", texMaking: "מודל התמונות מצייר טקסטורה… (במחשב)", texDone: "הטקסטורה החדשה על החלק", needWords: "כתוב איזו טקסטורה",
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
   parentL: "הורה", boneAdd: "🦴 הוסף עצם", boneSkin: "שיוך משקלים לחלק", boneClear: "נקה עצמות", boneNone: "בחר חלק והוסף עצם קודם", boneMax: "זה המספר המרבי של עצמות במבנה אחד", boneAdded: (n) => `יש ${n} עצמות`, boneNameL: "שם העצם", boneRadiusL: "רדיוס", boneDelL: "מחק עצם", boneDupName: "יש כבר עצם בשם הזה", boneListL: "העצמות", boneKeyOf: "מפתחות העצם", boneTurnL: "סיבוב (מעלות)", boneMoveL: "הזזה", boneTurnX: "סיבוב X", boneTurnY: "סיבוב Y", boneTurnZ: "סיבוב Z", boneMoveX: "הזזה X", boneMoveY: "הזזה Y", boneMoveZ: "הזזה Z", boneTall: "הצורה גדולה לתצוגה חיה; האנימציה תישמר בקובץ", boneCleared: "העצמות נמחקו", boneNoMesh: "בחר חלק עם צורה (מש)", boneBig: "הצורה גדולה מדי לשיוך כאן", boneDone: (v, u, b, f) => `שויכו ${v} קודקודים · ${u} מתוך ${b} עצמות בשימוש${f ? ` · ${f} הוצמדו לעצם הקרובה` : ""}`, dragParent: "גרור על חלק כדי לשים את זה תחתיו", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו הועברו להורה החדש, התנועה נראית אותו דבר.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eInOut: "האצה והאטה", eStep: "צעד", chRx: "סיבוב X", chRy: "סיבוב Y", chRz: "סיבוב Z", chSx: "גודל X", chSy: "גודל Y", chSz: "גודל Z", animChL: "ערוץ להצגה", animCurveL: "עקומת האנימציה", eLinearL: "ישר", eEaseL: "האצה והאטה", eInL: "האצה", eOutL: "האטה", eHoldL: "צעד", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
-  modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
+  modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", mSubdiv: "חלוקה והחלקה", levels: "רמות", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", lockedBy: "נעול על ידי {name}: אי אפשר לבחור אותו.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
 };
@@ -1335,11 +1335,13 @@ document.querySelectorAll("[data-shade]").forEach((b) => (b.onclick = () => shad
 
 // ---------- modifiers: generated from the object, never changing it (3ds Max's stack, Blender's modifiers) ----------
 /** What each modifier adds or changes, in the stack's order; the results live in a child group named "⚙ modifiers". */
-const MOD_NAMES = { mirror: ["mMirror", "Mirror"], array: ["mArray", "Array"], smooth: ["mSmooth", "Smooth shading"], scale: ["mScale", "Scale"] };
+const MOD_NAMES = { mirror: ["mMirror", "Mirror"], array: ["mArray", "Array"], smooth: ["mSmooth", "Smooth shading"], scale: ["mScale", "Scale"], subdiv: ["mSubdiv", "Subdivision"] };
 function applyMods(obj) {
   obj.getObjectByName("⚙ modifiers")?.removeFromParent();
   const stack = obj.userData.mods ?? [];
   const plan = planStack(stack, sizeOf(obj));
+  // Subdivision rounds the object's own meshes first, so the copies made below are rounded too.
+  obj.traverse((o) => { if (o.isMesh && !o.userData.generated && o.name !== "⚙ modifiers") roundMesh(o, plan.subdiv); });
   // Shading first: it changes the object's own normals (and is undone by turning it off).
   obj.traverse((o) => { if (o.isMesh && o.name !== "⚙ modifiers") [].concat(o.material).forEach((m) => { m.flatShading = !plan.smooth && !!o.userData.wasFlat; m.needsUpdate = true; }); });
   // The scale modifier's own share: the object's parts grow about its centre (their first look is kept to come back to).
@@ -1365,10 +1367,47 @@ function applyMods(obj) {
   }
   obj.add(out);
 }
+/** Per mesh: its first shape (`base`, kept until the modifier is off) and how many levels it has now. A WeakMap, never userData (a clone would copy the geometry). */
+const subdState = new WeakMap();
+/**
+ * Brings a mesh to `want` levels of Loop subdivision (the Subdivision modifier; subdivide.js, the same maths as the
+ * Subdivide row), always from its first shape, so changing the levels never rounds a rounded shape again. A mesh with
+ * bones is left alone. The level is kept in `userData.subdLevels`, so a file saved rounded is not rounded twice.
+ */
+function roundMesh(mesh, want) {
+  const g = mesh.geometry;
+  if (!g || g.getAttribute("skinIndex")) return;
+  const st = subdState.get(mesh) ?? { base: mesh.userData.subdLevels ? null : g, levels: Number(mesh.userData.subdLevels) || 0, geo: null };
+  const step = subdivStep({ base: !!st.base, levels: st.levels }, want);
+  if (!step) return;
+  const src = step.from === "base" ? st.base : g;
+  let next = src;
+  if (step.levels > 0) {
+    const pos = src.getAttribute("position"), uv = src.getAttribute("uv");
+    const count = src.index ? src.index.count : pos.count;
+    const lv = Math.min(step.levels, maxLevels(count / 3));
+    if (lv < 1) return msg(T("subdBig", "Too many triangles; choose a lower level"), true);
+    try {
+      const r = subdivide({ positions: pos.array.slice(0, pos.count * 3), index: src.index ? src.index.array : null, uv: uv && !uv.isInterleavedBufferAttribute ? uv.array.slice(0, uv.count * 2) : undefined }, lv);
+      next = new THREE.BufferGeometry();
+      next.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
+      if (r.uv) next.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
+      next.setIndex(new THREE.BufferAttribute(r.index, 1));
+      next.computeVertexNormals();
+      step.levels = lv;
+    } catch { return msg(T("subdBad", "This part cannot be smoothed"), true); }
+  }
+  if (st.geo && st.geo !== st.base) st.geo.dispose();
+  mesh.geometry = next;
+  st.geo = next;
+  st.levels = step.from === "base" ? step.levels : st.levels + step.levels;
+  if (st.levels > 0) mesh.userData.subdLevels = st.levels; else delete mesh.userData.subdLevels;
+  subdState.set(mesh, st);
+}
 /** The object's own size (its meshes' bounds, before any scale), as {x, y, z}. */
 function sizeOf(obj) {
   const box = new THREE.Box3();
-  obj.traverse((o) => { if (o.isMesh && !o.userData.generated && o.name !== "⚙ modifiers") { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox); } });
+  obj.traverse((o) => { if (o.isMesh && !o.userData.generated && o.name !== "⚙ modifiers") { const g = subdState.get(o)?.base ?? o.geometry; g.computeBoundingBox(); box.union(g.boundingBox); } });
   return box.isEmpty() ? { x: 0, y: 0, z: 0 } : box.getSize(new THREE.Vector3());
 }
 /** Change the chosen part's stack through a pure function from modifier-stack.js, then redraw everything that shows it. */
@@ -1402,6 +1441,10 @@ function renderMods() {
         n.onchange = () => setStack(updateModifier(mods, i, { factor: m.factor.map((x, j) => (j === k ? Number(n.value) : x)) }));
         li.append(l);
       });
+    } else if (m.kind === "subdiv") {
+      // Levels 1 to 3 (each makes four triangles from one); too big a mesh is refused with a message.
+      const n = document.createElement("input"); n.type = "number"; n.min = String(LIMITS.levels[0]); n.max = String(LIMITS.levels[1]); n.value = String(m.levels);
+      field("levels", T("levels", "Levels"), n);
     } else if (m.kind !== "smooth") {
       const ax = document.createElement("select");
       AXES.forEach((a) => { const o = document.createElement("option"); o.value = a; o.textContent = a.toUpperCase(); ax.append(o); });
