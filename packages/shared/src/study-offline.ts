@@ -3,7 +3,7 @@
  * student's own notes by plain rules. Pure functions, the same on the phone page and the computer; the model path stays
  * the better one, this is what runs when no model is loaded (or while a game is running and models stay closed).
  */
-import type { StudyQuestion, StudyTerm } from "./study.js";
+import type { StudyCourseData, StudyCourseSummary, StudyQuestion, StudyTerm } from "./study.js";
 
 /** Words that carry no topic (Hebrew and English); kept short on purpose. */
 const STOP = new Set(
@@ -170,4 +170,33 @@ export function clozeQuestions(lectures: OfflineLecture[], count = 5, seed = 1):
     out.push({ q, options, answer: options.indexOf(c.term), explain: c.sentence, lectureId: c.id });
   }
   return out;
+}
+
+/** Most characters of one lecture's part in the offline course summary, and of the whole summary. */
+const OFFLINE_PART_MAX = 2500;
+const OFFLINE_TOTAL_MAX = 120_000;
+
+/**
+ * The course summary with no model: one `## <lecture title>` topic per lecture that is not in it yet, holding that
+ * lecture's own summary lines (or, with none, the extractive summary of its text), added after what is already
+ * written. The model version stays the better one (it merges lectures by topic); this keeps a student with no model
+ * from having nothing. Pure; the caller stores the result.
+ * @param d the course's lectures and its summary so far
+ * @param t the time to stamp (default now)
+ * @returns the new summary, or null when no lecture has anything new to add
+ */
+export function offlineCourseSummary(d: Pick<StudyCourseData, "lectures" | "courseSummary">, t = Date.now()): StudyCourseSummary | null {
+  const have = new Set(d.courseSummary?.lectureIds ?? []);
+  const parts: string[] = [];
+  const ids: string[] = [];
+  for (const l of d.lectures) {
+    if (have.has(l.id)) continue;
+    const body = (l.summary?.trim() || extractiveSummary(l.text ?? "")).slice(0, OFFLINE_PART_MAX).trim();
+    if (!body) continue;
+    parts.push(`## ${l.title.trim() || "?"}\n${body}\n[${l.title.trim() || "?"}]`);
+    ids.push(l.id);
+  }
+  if (!parts.length) return null;
+  const text = [d.courseSummary?.text?.trim(), ...parts].filter(Boolean).join("\n\n").slice(0, OFFLINE_TOTAL_MAX);
+  return { text, lectureIds: [...new Set([...(d.courseSummary?.lectureIds ?? []), ...ids])], t, offline: true };
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_PICS, fitSize, parsePictures, pictureKey, picturesForDeck, validPicture, withPicture } from "./study-term-pictures";
+import { MAX_PICS, applyPlacement, placeDeckPictures, fitSize, parsePictures, pictureKey, picturesForDeck, validPicture, withPicture } from "./study-pictures.js";
 
 const png = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -42,4 +42,31 @@ test("fitSize shrinks the long side and never enlarges", () => {
 test("picturesForDeck names each picture by its lecture's title and drops lectures that are gone", () => {
   const map = { [pictureKey("l1", "Heart")]: png, [pictureKey("gone", "Lung")]: png };
   assert.deepEqual(picturesForDeck(map, [{ id: "l1", title: "Cardio" }]), [{ lecture: "Cardio", term: "heart", url: png }]);
+});
+
+test("imported pictures go to the lecture with the same title and term", () => {
+  const lectures = [
+    { id: "l1", title: "Heart  Anatomy ", terms: [{ term: "Aorta" }, { term: "Valve" }] },
+    { id: "l2", title: "Lungs", terms: [{ term: "Aorta" }] },
+  ];
+  const pics = [
+    { lecture: "heart anatomy", term: " AORTA ", url: png },
+    { lecture: "Lungs", term: "alveoli", url: png },
+    { lecture: "Kidneys", term: "aorta", url: png },
+    { lecture: "Heart Anatomy", term: "valve", url: png },
+  ];
+  const r = placeDeckPictures(pics, lectures, { [pictureKey("l1", "valve")]: png });
+  assert.deepEqual(r.place, [{ lectureId: "l1", term: "aorta", url: png }]);
+  assert.equal(r.conflicts, 1);
+  assert.equal(r.unmatched, 2);
+  const m = applyPlacement({}, r);
+  assert.equal(m[pictureKey("l1", "aorta")], png);
+});
+
+test("a title two lectures share is skipped, and a repeat counts once", () => {
+  const lectures = [{ id: "a", title: "Intro", terms: [{ term: "x" }] }, { id: "b", title: "intro", terms: [{ term: "x" }] }, { id: "c", title: "Solo", terms: [{ term: "x" }] }];
+  const r = placeDeckPictures([{ lecture: "Intro", term: "x", url: png }, { lecture: "Solo", term: "x", url: png }, { lecture: "Solo", term: "X", url: png }], lectures, {});
+  assert.equal(r.unmatched, 1);
+  assert.equal(r.place.length, 1);
+  assert.equal(placeDeckPictures([], lectures, {}).place.length, 0);
 });

@@ -5677,3 +5677,12 @@ Node 22), not on the PC.
 - Stopped at: placing imported term pictures into matching lectures (match by lecture title and term) and a phone-side picture picker.
 
 - Build (8.12, branch moe-f): steps 1 and 2 done (`gguf-moe.ts`, `moe-offload.ts` in packages/shared). Design choices: tensor sizes come from the gaps between tensor offsets (no ggml type table to keep in sync; the last tensor needs the file size); the reader takes a buffer so the caller reads only the header bytes; `--n-cpu-moe` is the primary flag and `-ot` an option (same split, first N layers); reserve 2 GB VRAM and 6 GB RAM; q8_0 KV when ctx >= 32k or f16 KV > 15% of the card; -b/-ub 2048 only when experts are offloaded (to be confirmed by the sweep). Nothing was run. Stopped at: step 3 (benchmark route) next.
+
+## 2026-12-08 - Study: imported term pictures, phone picture picker, offline course summary (build note, study-e)
+- Matching: a picture goes to the lecture with the same title (trimmed, lower-case, spaces collapsed) and to the lecture's term of the same name. A title two lectures share is ambiguous, so it is skipped; a picture she already has is never replaced (a conflict is skipped); skipped counts are shown in the import toast. Pure `placeDeckPictures`/`applyPlacement`.
+- The picture helpers moved from the web app to `packages/shared/src/study-pictures.ts` so the phone page uses the same key, format and limits (220 px, 60 KB, 60 pictures); the web file re-exports them.
+- Phone: each term in a lecture has Add / Change / Remove picture (gallery or camera, shrunk on the phone, kept in localStorage only); the deck export has the same opt-in checkbox. Remote: pictures stay on the device used, as before.
+- Offline course summary: with no chat model, one `## lecture` topic per new lecture from its own summary (or the rule-made one), appended after what exists, labelled "offline"; a model summary later merges by topic. Same on the computer (`courseSummary`) and the phone.
+- Language and weight: plain TypeScript/JS, a few string passes; nothing to measure.
+- Stopped at: code and tests done; device checks left (phone gallery/camera picker at 390 px, import across devices, offline label).
+

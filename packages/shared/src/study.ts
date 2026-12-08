@@ -5,6 +5,7 @@ export * from "./study-fields.js";
 export * from "./study-goals.js";
 export * from "./study-offline.js";
 export * from "./study-deck.js";
+export * from "./study-pictures.js";
 import { STUDY_FIELDS } from "./study-fields.js";
 import { dayKey, type StudyFocus } from "./study-goals.js";
 import type { StudyDrug } from "./study-clinical.js";
@@ -563,6 +564,8 @@ export interface StudyCourseSummary {
   text: string;
   lectureIds: string[];
   t: number;
+  /** Made by plain rules with no model (one topic per lecture); a model's summary replaces this mark. */
+  offline?: true;
 }
 
 /** Writing or growing the course's summary from its lectures' summaries. */

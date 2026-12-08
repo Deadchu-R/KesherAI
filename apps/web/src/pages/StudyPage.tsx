@@ -16,8 +16,8 @@ import { StudyFeed } from "../StudyFeed";
 import { StudyNotesTab } from "../StudyTimeNotes";
 import { OcclusionCard } from "../StudyOcclusion";
 import { StudyMatch } from "../StudyMatch";
-import { TERM_PICS_KEY, parsePictures, picturesForDeck } from "../study-term-pictures";
-import { DEFAULT_RETENTION, RETENTION_MAX, RETENTION_MIN, clampRetention, withDeckPictures, type DeckFile, RETENTION_MIN_REVIEWS, type RetentionSuggestion, SIMILAR_MARK, markdownTableCsv, type ExamPlan, type StudySyllabus, type StudyLevel, syllabusNow, toolsFor, clinicalField, STUDY_FIELDS, STUDY_FORMATS, type StudyCard, type StudyLecture, type StudyQuiz, type StudyTerm } from "@kesher/shared";
+import { TERM_PICS_KEY, applyPlacement, parsePictures, picturesForDeck, placeDeckPictures } from "../study-term-pictures";
+import { DEFAULT_RETENTION, RETENTION_MAX, RETENTION_MIN, clampRetention, withDeckPictures, parseDeck, type DeckFile, RETENTION_MIN_REVIEWS, type RetentionSuggestion, SIMILAR_MARK, markdownTableCsv, type ExamPlan, type StudySyllabus, type StudyLevel, syllabusNow, toolsFor, clinicalField, STUDY_FIELDS, STUDY_FORMATS, type StudyCard, type StudyLecture, type StudyQuiz, type StudyTerm } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { QuestionCheck } from "../StudyQuestionCheck";
 import { speak, stopSpeaking } from "../Speak";
@@ -63,6 +63,24 @@ async function shareCourseFile(id: string, name: string) {
   a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+/**
+ * Puts the term pictures of an imported deck file into the matching lectures (by lecture title and term), kept in this
+ * browser only. Never replaces a picture she already has.
+ * @returns a short note to add to the toast ("" when the file had no pictures)
+ */
+function placeFilePictures(body: unknown, lectures: LectureRow[]): string {
+  const pictures = parseDeck(body)?.termPictures ?? [];
+  if (!pictures.length) return "";
+  let stored: string | null = null;
+  try { stored = localStorage.getItem(TERM_PICS_KEY); } catch { /* storage blocked: nothing is placed */ }
+  const placement = placeDeckPictures(pictures, lectures, parsePictures(stored));
+  if (placement.place.length) {
+    try { localStorage.setItem(TERM_PICS_KEY, JSON.stringify(applyPlacement(parsePictures(stored), placement))); } catch { /* storage full */ }
+  }
+  const skipped = placement.conflicts + placement.unmatched;
+  return L(`, ${placement.place.length} תמונות הוצבו${skipped ? ` (${skipped} דולגו)` : ""}`, `, ${placement.place.length} pictures placed${skipped ? ` (${skipped} skipped)` : ""}`);
 }
 
 /** The deck with its progress (each card's schedule and the reviews) as a JSON file: a backup, or a move to the phone. */
@@ -139,7 +157,11 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
             let body: unknown;
             try { body = JSON.parse(await f.text()); } catch { return toast(L("זה לא קובץ חפיסה של KesherAI.", "This is not a KesherAI deck file.")); }
             const r = await call(api<{ added: number; skipped: number }>(`/api/study/courses/${id}/deck`, { method: "POST", body }));
-            if (r) { toast(L(`נוספו ${r.added} כרטיסיות עם ההתקדמות${r.skipped ? ` (${r.skipped} כבר היו)` : ""}`, `${r.added} cards added with their progress${r.skipped ? ` (${r.skipped} already there)` : ""}`)); load(); }
+            if (r) {
+              const pics = placeFilePictures(body, info.lectures);
+              toast(L(`נוספו ${r.added} כרטיסיות עם ההתקדמות${r.skipped ? ` (${r.skipped} כבר היו)` : ""}${pics}`, `${r.added} cards added with their progress${r.skipped ? ` (${r.skipped} already there)` : ""}${pics}`));
+              load();
+            }
           }} />
         </label>
         <label className="button small" title={L("קובץ ייצוא של Anki או Quizlet (טקסט מופרד בטאבים)", "An Anki or Quizlet export (tab-separated text)")}>{L("ייבוא כרטיסיות", "Import cards")}
@@ -400,6 +422,7 @@ function CourseSummary({ id, info, onChange }: { id: string; info: CourseInfo; o
         </div>
       )}
       {s && (shown ? <div dir="auto" className="study-summary-text"><RichText text={shown} /></div> : <p className="muted">{L("אין נושא שמזכיר את זה.", "No topic mentions that.")}</p>)}
+      {s?.offline && <p className="muted small">{"📴 "}{L("סיכום לא מקוון (בלי מודל): נושא לכל הרצאה. בחרי מודל צ'אט כדי לאחד לפי נושאים.", "Offline summary (no model): one topic per lecture. Choose a chat model to merge by topic.")}</p>}
       {s && <p className="muted small">{L(`נבנה מ-${s.lectureIds.length} הרצאות. כל שורה מציינת מאיזו הרצאה היא באה.`, `Built from ${s.lectureIds.length} lectures. Each line says which lecture it came from.`)}</p>}
     </section>
   );

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clozeQuestions, extractiveSummary, offlineTerms, noteSentences, stripHebrewPrefix } from "./study-offline.js";
+import { clozeQuestions, extractiveSummary, offlineCourseSummary, offlineTerms, noteSentences, stripHebrewPrefix } from "./study-offline.js";
 
 const EN = "Photosynthesis happens in the chloroplast of a plant cell. The chloroplast holds chlorophyll, which absorbs light. Mitochondria make energy for the cell from glucose. Glucose is made during photosynthesis from water and carbon dioxide. Respiration in the mitochondria releases energy from glucose.";
 const HE = "הפוטוסינתזה מתרחשת בכלורופלסט של תא הצמח. הכלורופלסט מכיל כלורופיל שסופג אור. המיטוכונדריה מפיקה אנרגיה מגלוקוז בתוך התא. גלוקוז נוצר בפוטוסינתזה ממים ופחמן דו חמצני.";
@@ -61,4 +61,21 @@ test("hebrew terms carry no prefix, and the quiz keeps the prefix outside the bl
   const qs = clozeQuestions([{ id: "a", text: HE + " הכלורופלסט חשוב מאוד לצמח הירוק. בכלורופלסט יש כלורופיל." }], 5, 3);
   assert.ok(qs.length > 0);
   for (const q of qs) assert.equal(q.options[q.answer] && q.q.includes("_____"), true);
+});
+
+test("offline course summary adds one topic per new lecture and keeps what is there", () => {
+  const lectures = [
+    { id: "a", title: "Heart", summary: "- The heart pumps blood", text: "" },
+    { id: "b", title: "Lungs", summary: "", text: "The lungs exchange gas in the alveoli. Oxygen enters the blood there. Carbon dioxide leaves." },
+    { id: "c", title: "Empty", summary: "", text: "" },
+  ] as never;
+  const first = offlineCourseSummary({ lectures, courseSummary: undefined }, 5)!;
+  assert.deepEqual(first.lectureIds, ["a", "b"]);
+  assert.ok(first.offline && first.t === 5);
+  assert.match(first.text, /## Heart\n- The heart pumps blood\n\[Heart\]/);
+  assert.match(first.text, /## Lungs/);
+  assert.equal(offlineCourseSummary({ lectures, courseSummary: first }), null);
+  const more = offlineCourseSummary({ lectures: [...lectures, { id: "d", title: "Liver", summary: "- Makes bile", text: "" }] as never, courseSummary: first }, 9)!;
+  assert.ok(more.text.startsWith(first.text));
+  assert.deepEqual(more.lectureIds, ["a", "b", "d"]);
 });
