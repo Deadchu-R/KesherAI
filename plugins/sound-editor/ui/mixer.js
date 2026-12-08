@@ -7,6 +7,9 @@
 // "Solo" (Audition, Audacity): while any track is soloed, only the soloed tracks are heard with the base sound.
 // The master bus (Audition's Mixer master, Reaper's master fader): `master` is one volume for the whole mix, applied after
 // the tracks are added and before the clip, so turning it down removes a clip that came from many tracks adding up.
+// The master limiter (Audition's Hard Limiter, Reaper's ReaLimit) sits after the master volume: where the sum would pass
+// the ceiling it turns the whole mix down just enough and lets go slowly, so loud tracks no longer clip. The player and
+// the export call the same functions on the same samples, so what you hear is what you export.
 (function () {
   "use strict";
 
@@ -35,10 +38,11 @@
    * scale unless `clip` is false (the meter wants the sum as it really is). This is the block an AudioWorklet renders
    * at a time; mixTracks is the whole length.
    */
-  function mixRange(base, tracks, from, to, master = 1, clip = true) {
+  function mixRange(base, tracks, from, to, master = 1, clip = true, limiter = null) {
     const live = audible(tracks);
     const len = Math.max(0, to - from);
-    return base.map((c, ch) => {
+    const m = Number.isFinite(master) ? Math.max(0, master) : 1;
+    const outs = base.map((c, ch) => {
       const out = new Float32Array(len);
       for (let j = 0; j < len; j++) out[j] = c[from + j] ?? 0;
       for (const t of live) {
@@ -48,16 +52,55 @@
         const a = Math.max(from, at), b = Math.min(to, at + x.length);
         for (let i = a; i < b; i++) out[i - from] += x[i - at] * k;
       }
-      const m = Number.isFinite(master) ? Math.max(0, master) : 1;
-      for (let j = 0; j < len; j++) out[j] = clip ? Math.max(-1, Math.min(1, out[j] * m)) : out[j] * m;
+      for (let j = 0; j < len; j++) out[j] *= m;
       return out;
     });
+    if (limiter) limiter.process(outs);
+    if (clip) for (const out of outs) for (let j = 0; j < len; j++) out[j] = Math.max(-1, Math.min(1, out[j]));
+    return outs;
   }
 
-  /** The whole mix; with no heard track and the master at 1 it is the base itself (not a copy), as the editor expects. */
-  function mixTracks(base, tracks, master = 1) {
-    if (!audible(tracks).length && master === 1) return base;
-    return mixRange(base, tracks, 0, mixLength(base, tracks), master);
+  /**
+   * A master limiter. `process(channels)` turns the given channels (same length, changed in place) down so no sample
+   * passes the ceiling: one gain for all channels (the stereo image stays), reached at once when a peak needs it (so the
+   * output never passes the ceiling) and let go over about `releaseMs` after. The gain carries from one call to the
+   * next, so feeding blocks in order gives exactly the result of feeding the whole sound at once. `reductionDb()`
+   * is the deepest turn-down since it was last read (0 = it did nothing) and starts the next stretch. No lookahead: a
+   * hard peak is caught in the same sample, which is safe for the ear but can sound rough on extreme overs; the Fit
+   * button and the master volume are the gentler first step.
+   *
+   * @param rate - Sample rate in Hz.  @param ceilingDb - The highest level allowed (default -1 dBFS, never above 0).
+   * @param releaseMs - How long the gain takes to recover (default 80 ms).
+   */
+  function makeLimiter(rate, ceilingDb = -1, releaseMs = 80) {
+    const db = Number.isFinite(ceilingDb) ? Math.min(0, Math.max(-24, ceilingDb)) : -1;
+    const ceil = Math.pow(10, db / 20);
+    const ms = Number.isFinite(releaseMs) ? Math.max(1, releaseMs) : 80;
+    const coef = Math.exp(-1 / (Math.max(1, rate) * ms / 1000));
+    let g = 1, low = 1;
+    return {
+      process(chs) {
+        const n = chs[0]?.length ?? 0;
+        for (let i = 0; i < n; i++) {
+          let peak = 0;
+          for (let c = 0; c < chs.length; c++) { const a = chs[c][i] < 0 ? -chs[c][i] : chs[c][i]; if (a > peak) peak = a; }
+          const need = peak > ceil ? ceil / peak : 1;
+          g = Math.min(need, 1 - (1 - g) * coef);
+          if (g < low) low = g;
+          if (g < 1) for (let c = 0; c < chs.length; c++) chs[c][i] *= g;
+        }
+      },
+      reductionDb() { const r = low < 1e-6 ? -120 : 20 * Math.log10(low); low = g; return Math.min(0, r); },
+    };
+  }
+
+  /** A limiter from the settings `limit` ({ rate, ceilingDb?, releaseMs? }), or null when there is none. */
+  function limiterFor(limit) { return limit && limit.rate > 0 ? makeLimiter(limit.rate, limit.ceilingDb, limit.releaseMs) : null; }
+
+  /** The whole mix (`limit` = { rate, ceilingDb?, releaseMs? } turns the master limiter on); with no heard track, the master at 1 and no limiter it is the base itself (not a copy), as the editor expects. */
+  function mixTracks(base, tracks, master = 1, limit = null) {
+    if (!audible(tracks).length && master === 1 && !limit) return base;
+    return mixRange(base, tracks, 0, mixLength(base, tracks), master, true, limiterFor(limit));
   }
 
   /** A level as decibels (20 log10), never below -120 so a silent mix is a number, not minus infinity. */
@@ -71,12 +114,13 @@
    *
    * @param base - The sound's channels.  @param tracks - The tracks (gain, pan, mute, solo as for mixRange).
    * @param master - The master volume now (default 1).  @param ceilingDb - Where the loudest sample should end (default -1).
+   * @param limit - The master limiter's settings (see mixTracks), or null; then `peak` is after the limiter and `grDb` the deepest turn-down.
    */
-  function meterMix(base, tracks, master = 1, ceilingDb = -1) {
-    const n = mixLength(base, tracks), BLOCK = 65536;
+  function meterMix(base, tracks, master = 1, ceilingDb = -1, limit = null) {
+    const n = mixLength(base, tracks), BLOCK = 65536, lim = limiterFor(limit);
     let peak = 0, sum = 0, count = 0, over = 0;
     for (let from = 0; from < n; from += BLOCK) {
-      for (const c of mixRange(base, tracks, from, Math.min(n, from + BLOCK), master, false)) {
+      for (const c of mixRange(base, tracks, from, Math.min(n, from + BLOCK), master, false, lim)) {
         for (let i = 0; i < c.length; i++) {
           const a = Math.abs(c[i]);
           if (a > peak) peak = a;
@@ -88,7 +132,7 @@
     }
     const rms = count ? Math.sqrt(sum / count) : 0, ceiling = Math.pow(10, ceilingDb / 20);
     const m = Number.isFinite(master) && master > 0 ? master : 1;
-    return { peak, rms, over, peakDb: toDb(peak), rmsDb: toDb(rms), fit: peak > ceiling ? Math.min(1, (m * ceiling) / peak) : m };
+    return { peak, rms, over, grDb: lim ? lim.reductionDb() : 0, peakDb: toDb(peak), rmsDb: toDb(rms), fit: peak > ceiling ? Math.min(1, (m * ceiling) / peak) : m };
   }
 
   /**
@@ -118,18 +162,41 @@
   }
 
   /**
-   * A block-by-block reader of the mix of samples [from, to): `render(n)` gives the next n samples (fewer at the end,
-   * null once finished) from exactly the same maths as mixRange. The AudioWorklet runs this, a test can too.
+   * The level of one block, for a live meter: `peak` (largest sample over all channels), `sumSq` and `n` (add these up
+   * over several blocks, then rms = sqrt(sumSq / n)). The AudioWorklet and the page's fallback both use it.
    */
-  function player(base, tracks, from, to, master = 1) {
-    const live = audible(tracks);
+  function blockLevel(chs) {
+    let peak = 0, sumSq = 0, n = 0;
+    for (const c of chs) for (let i = 0; i < c.length; i++) { const a = c[i] < 0 ? -c[i] : c[i]; if (a > peak) peak = a; sumSq += a * a; n++; }
+    return { peak, sumSq, n };
+  }
+
+  /**
+   * A meter bar's movement: it rises to a new level at once and falls at `dbPerSec` (20 by default), like a real peak
+   * meter, so a short peak stays readable for a moment. All values in dB; `dtSec` is the time since the last reading.
+   */
+  function meterFall(prevDb, newDb, dtSec, dbPerSec = 20) {
+    return newDb >= prevDb ? newDb : Math.max(newDb, prevDb - dbPerSec * Math.max(0, dtSec));
+  }
+
+  /** Where a meter bar stands: 0 at -60 dB or less, 1 at 0 dB or more. */
+  const meterFill = (db) => Math.max(0, Math.min(1, (db + 60) / 60));
+
+  /**
+   * A block-by-block reader of the mix of samples [from, to): `render(n)` gives the next n samples (fewer at the end,
+   * null once finished) from exactly the same maths as mixRange (and the same limiter as the export when `limit` is
+   * given). The AudioWorklet runs this, a test can too. `reductionDb()` is the limiter's deepest turn-down since the last read.
+   */
+  function player(base, tracks, from, to, master = 1, limit = null) {
+    const live = audible(tracks), lim = limiterFor(limit);
     let pos = Math.max(0, from);
     return {
       get pos() { return pos; },
+      reductionDb() { return lim ? lim.reductionDb() : 0; },
       render(n) {
         if (pos >= to) return null;
         const end = Math.min(to, pos + n);
-        const out = mixRange(base, live, pos, end, master);
+        const out = mixRange(base, live, pos, end, master, true, lim);
         pos = end;
         return out;
       },
@@ -141,28 +208,35 @@
 
   /**
    * The source of an AudioWorklet module that mixes live: the very functions above (copied by their source, so the
-   * worklet cannot drift from them) plus a processor fed through processorOptions { base, tracks, from, to }. It posts
-   * { ended: true } when the mix is over and stops on { stop: true }. Load it from a Blob URL (nothing to fetch, so it
+   * worklet cannot drift from them) plus a processor fed through processorOptions { base, tracks, from, to, master, limit }. Every
+   * ~1024 samples it posts { level: { peak, rms, grDb } } for the live meter, and { ended: true } when the mix is over and stops on { stop: true }. Load it from a Blob URL (nothing to fetch, so it
    * also works inside the plugin page); if that is refused, the page plays through a buffer instead.
    */
   function workletSource() {
-    return [audible, trackGain, mixRange, player].map(String).join("\n") + `
+    return [audible, trackGain, makeLimiter, limiterFor, mixRange, blockLevel, player].map(String).join("\n") + `
 registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletProcessor {
   constructor(o) {
     super();
-    const { base, tracks, from, to, master } = o.processorOptions;
-    this.p = player(base, tracks, from, to, master);
+    const { base, tracks, from, to, master, limit } = o.processorOptions;
+    this.p = player(base, tracks, from, to, master, limit);
     this.on = true;
+    this.pk = 0; this.sq = 0; this.cnt = 0;
     this.port.onmessage = (e) => { if (e.data?.stop) this.on = false; };
   }
   process(_in, outputs) {
     const out = outputs[0], blk = this.on ? this.p.render(out[0].length) : null;
     if (!blk) { this.port.postMessage({ ended: true }); return false; }
     out.forEach((c, ch) => c.set(blk[Math.min(ch, blk.length - 1)]));
+    const l = blockLevel(blk);
+    this.pk = Math.max(this.pk, l.peak); this.sq += l.sumSq; this.cnt += l.n;
+    if (this.cnt >= 1024 * blk.length) {
+      this.port.postMessage({ level: { peak: this.pk, rms: Math.sqrt(this.sq / this.cnt), grDb: this.p.reductionDb() } });
+      this.pk = 0; this.sq = 0; this.cnt = 0;
+    }
     return true;
   }
 });`;
   }
 
-  globalThis.KMixer = { audible, trackGain, mixLength, mixRange, mixTracks, meterMix, meterTracks, toDb, player, workletSource, WORKLET_NAME };
+  globalThis.KMixer = { audible, trackGain, mixLength, mixRange, mixTracks, meterMix, meterTracks, toDb, makeLimiter, limiterFor, blockLevel, meterFall, meterFill, player, workletSource, WORKLET_NAME };
 })();

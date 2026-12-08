@@ -178,3 +178,70 @@ test("per-track meters: solo silences the others, fill runs -60 dB to 0 dB, sile
   const quiet = (M.meterTracks([f(0)], [{ samples: [f(0.1)], at: 0 }]) as { fill: number }[])[0];
   assert.ok(Math.abs(quiet.fill - 40 / 60) < 1e-6, "-20 dB sits two thirds up");
 });
+
+// ---- master limiter and live meter ----
+type Chs = Float32Array[];
+const K = (globalThis as unknown as { KMixer: Record<string, (...a: any[]) => any> }).KMixer; // eslint-disable-line @typescript-eslint/no-explicit-any
+const peakOf = (chs: Chs) => Math.max(...chs.map((c) => Math.max(...Array.from(c, Math.abs))));
+const loud = (n: number): Chs => [Float32Array.from({ length: n }, (_, i) => 0.9 * Math.sin(i / 7)), Float32Array.from({ length: n }, (_, i) => 0.9 * Math.sin(i / 5))];
+
+test("the limiter never lets a sample pass the ceiling, and leaves quiet sound untouched", () => {
+  const ceil = Math.pow(10, -1 / 20);
+  const out = mix([f(0.1, 0.1)], []) as Chs; // quiet: no change
+  const quiet = K.mixTracks(out, [], 1, { rate: 1000 }) as Chs;
+  close(quiet[0], [0.1, 0.1]);
+  const hot = K.mixTracks(loud(2000), [{ samples: loud(2000), at: 0 }], 1, { rate: 44100, ceilingDb: -1 }) as Chs;
+  assert.ok(peakOf(hot) <= ceil + 1e-6, `peak ${peakOf(hot)}`);
+  assert.ok(peakOf(hot) > ceil * 0.95, "it turns down only as much as needed");
+});
+
+test("the limiter lets go slowly after a peak and keeps the stereo balance", () => {
+  const l = K.makeLimiter(1000, -6, 100);
+  const chs: Chs = [new Float32Array(300).fill(0.1), new Float32Array(300).fill(0.05)];
+  chs[0][10] = 1; // one hot sample
+  l.process(chs);
+  assert.ok(chs[0][10] <= 0.5012 + 1e-6, "the hot sample is held at -6 dB");
+  assert.ok(chs[0][11] < 0.1 && chs[0][299] > chs[0][11], "gain comes back over time");
+  assert.ok(Math.abs(chs[1][11] / chs[0][11] - 0.5) < 1e-5, "both channels get the same gain");
+  assert.ok(l.reductionDb() < -5.9 && l.reductionDb() <= 0);
+  assert.ok(l.reductionDb() > -1, "after the read the next stretch starts from the current gain");
+});
+
+test("blocks through the player equal the whole mix through the export (same limiter maths)", () => {
+  const base = loud(5000), tracks: Track[] = [{ samples: loud(4000), at: 700, gain: 1.2 }];
+  const limit = { rate: 44100, ceilingDb: -3, releaseMs: 50 };
+  const whole = K.mixTracks(base, tracks, 1, limit) as Chs;
+  const p = K.player(base, tracks, 0, 5000, 1, limit);
+  const got: Chs = [[], []] as unknown as Chs;
+  for (let b = p.render(333); b; b = p.render(333)) b.forEach((c: Float32Array, i: number) => (got[i] as unknown as number[]).push(...c));
+  assert.deepEqual(Array.from(whole[0]), Array.from(got[0]));
+  assert.deepEqual(Array.from(whole[1]), Array.from(got[1]));
+});
+
+test("meterMix reads the limited peak and how far it was turned down", () => {
+  const tracks: Track[] = [{ samples: loud(3000), at: 0 }];
+  const raw = K.meterMix(loud(3000), tracks, 1, -1);
+  const lim = K.meterMix(loud(3000), tracks, 1, -1, { rate: 44100, ceilingDb: -1 });
+  assert.ok(raw.peak > 1 && raw.over > 0 && raw.grDb === 0);
+  assert.ok(lim.peak <= Math.pow(10, -1 / 20) + 1e-6 && lim.over === 0 && lim.grDb < -3);
+});
+
+test("live meter: block level, bar fall and fill", () => {
+  const l = K.blockLevel([f(0.5, -0.25), f(0, 0.1)]);
+  assert.equal(l.peak, 0.5);
+  assert.equal(l.n, 4);
+  assert.ok(Math.abs(l.sumSq - (0.25 + 0.0625 + 0.01)) < 1e-6);
+  assert.equal(K.meterFall(-30, -10, 0.1), -10, "rises at once");
+  assert.equal(K.meterFall(-10, -50, 0.5), -20, "falls 20 dB a second");
+  assert.equal(K.meterFall(-10, -12, 1), -12, "never below the new level");
+  assert.equal(K.meterFill(-60), 0);
+  assert.equal(K.meterFill(-30), 0.5);
+  assert.equal(K.meterFill(6), 1);
+});
+
+test("the worklet source carries the limiter and the meter, and no limit means no change", () => {
+  const src = K.workletSource() as string;
+  assert.ok(src.includes("function makeLimiter") && src.includes("function blockLevel") && src.includes("level:"));
+  assert.equal(K.limiterFor(null), null);
+  assert.equal(K.limiterFor({ rate: 0 }), null);
+});

@@ -41,6 +41,9 @@
           <span class="mono" id="busVal">100%</span>
           <span class="grow muted small" id="busMeter" role="status"></span>
           <button id="busFit" data-t="busFit" hidden>Fit</button>
+          <label class="bus-lim"><input type="checkbox" id="busLim" /> <span data-t="busLim" id="busLimT">Limiter −1 dB</span></label>
+          <span class="live-meter" id="busLive" role="meter" aria-label="Live level" aria-valuemin="-60" aria-valuemax="0" aria-valuenow="-60"><i id="busLiveBar"></i></span>
+          <span class="mono small muted" id="busGr" hidden></span>
         </div>
         <!-- The selection's tools (the task bar of the other editors) -->
         <div class="tools" id="tools">

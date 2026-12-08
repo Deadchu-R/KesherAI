@@ -119,4 +119,9 @@ select { background: var(--well); border: 1px solid var(--line); border-radius: 
 .bus input[type=range] { width: 120px; max-width: 40vw; }
 .bus #busMeter { min-width: 0; overflow-wrap: anywhere; }
 .bus #busMeter.clip { color: #ff8a80; }
-@media (max-width: 600px) { .bus button { min-height: 40px; } .bus input[type=range] { min-height: 32px; } }
+.bus .bus-lim { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; min-width: 0; }
+.bus .live-meter { flex: 1 1 80px; min-width: 60px; max-width: 100%; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.bus .live-meter i { display: block; height: 100%; width: 0; background: #6fd3a0; }
+.bus .live-meter.hot i { background: #ff8a80; }
+.bus #busGr { overflow-wrap: anywhere; }
+@media (max-width: 600px) { .bus .bus-lim { min-height: 40px; } .bus button { min-height: 40px; } .bus input[type=range] { min-height: 32px; } }

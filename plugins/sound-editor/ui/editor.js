@@ -24,7 +24,7 @@
     instMix: "ערבב מעל הסאונד", withChords: "אקורדים מתחת", cPiano: "פסנתר", cGuitar: "גיטרה", cStrings: "כלי קשת", cChoir: "מקהלה", instReplace: "החלף בכלי", instS: "כלי", instHint: "זמזם או שרוק צלילים נפרדים (\"טה טה\" עוזר); ביטבוקס הופך לתופים. הכלים: FluidR3 (CC BY 3.0, Frank Wen).",
     found: (n) => `נמצאו ${n} תווים`, hitsFound: (n) => `נמצאו ${n} מכות`, none: "לא נמצאו תווים ברורים. נסה לזמזם חזק וברור יותר.", rendering: "מנגן את הכלי…", countIn: "ספירה…", recording: "מקליט… (R או עצור)", micNo: "אין גישה למיקרופון",
     keyName: (k) => `לסולם: ${k}`,
-    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", trackLevel: "עוצמת הרצועה", busFit: "התאם", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
+    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", trackLevel: "עוצמת הרצועה", busFit: "התאם", busLim: "מגביל −1 dB", busGr: (d) => `המגביל מנמיך עד ${d} dB`, liveLevel: "עוצמה חיה", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
     humLoading: "מוצא תווים… (בפעם הראשונה נטען המודל)", humPct: (p) => `מוצא תווים… ${p}%`, humTooLong: "הקטע ארוך מדקה. בחר קטע קצר יותר.", humSilent: "אין צליל בקטע הזה.",
     humBlocked: "משחק רץ עכשיו, אז המודל לא נטען. נסה שוב אחרי המשחק.", humLoad: "לא הצלחנו לטעון את מודל התווים. טען את העמוד מחדש ונסה שוב.", humOutput: "מודל התווים החזיר תשובה לא תקינה.", humCheck: "לא ניתן לבדוק אם משחק רץ, אז המודל לא נטען.",
     toVoice: "🗣 בקול אחר…", voiceH: "בקול אחר", voiceText: "מה להגיד (מהשורה שנבחרה, או לכתוב)", voicePick: "הקול", voiceNone: "אין עדיין קולות: צור קול משלך בקול ← \"קול משלך\", או הפעל את הקול הטבעי בהגדרות ← דיבור.",
@@ -57,8 +57,11 @@
   let nextLayer = 1;
   let busTimer = 0, busFit = 1; // the bus meter's wait and the master that would fit the loudest point
   let master = 1; // the master bus volume (mixer.js): one level for the whole mix, before the clip
+  let limitOn = false; // the master limiter (mixer.js makeLimiter): off until the Limiter box is ticked
+  /** The limiter's settings for mixer.js (same for the player, the meter and the export), or null when it is off. */
+  const limitSet = () => (limitOn ? { rate, ceilingDb: -1, releaseMs: 80 } : null);
   /** The sound with its tracks mixed in (what is played and exported); the maths is in mixer.js. */
-  const mixed = () => window.KMixer.mixTracks(chans, layers, master);
+  const mixed = () => window.KMixer.mixTracks(chans, layers, master, limitSet());
   function remember() {
     undoStack.push(chans.map((c) => c.slice()));
     if (undoStack.length > 20) undoStack.shift();
@@ -286,11 +289,14 @@
     if (worklet === "ready") {
       const node = new AudioWorkletNode(ctx, window.KMixer.WORKLET_NAME, {
         numberOfInputs: 0, outputChannelCount: [chans.length],
-        processorOptions: { base: chans, tracks: layers, from: a, to: b, master },
+        processorOptions: { base: chans, tracks: layers, from: a, to: b, master, limit: limitSet() },
       });
       node.connect(ctx.destination);
       src = { stop() { node.port.postMessage({ stop: true }); } };
-      node.port.onmessage = () => { node.disconnect(); src = null; $("play").textContent = "▶"; draw(); };
+      node.port.onmessage = (e) => {
+        if (e.data?.level) return liveLevel(e.data.level.peak, e.data.level.grDb);
+        node.disconnect(); src = null; $("play").textContent = "▶"; draw(); liveLevel(0, 0, true);
+      };
     } else {
       const all = mixed();
       const buf = ctx.createBuffer(all.length, all[0].length, rate);
@@ -298,8 +304,12 @@
       src = ctx.createBufferSource();
       src.buffer = buf;
       src.connect(ctx.destination);
+      // No worklet: read the level from an analyser a few times a second (the limiter is already in the buffer).
+      const an = ctx.createAnalyser(), tap = new Float32Array(an.fftSize);
+      src.connect(an);
+      const poll = setInterval(() => { an.getFloatTimeDomainData(tap); liveLevel(window.KMixer.blockLevel([tap]).peak, 0); }, 60);
       src.start(0, secs(a), secs(b - a));
-      src.onended = () => { src = null; $("play").textContent = "▶"; draw(); };
+      src.onended = () => { clearInterval(poll); src = null; $("play").textContent = "▶"; draw(); liveLevel(0, 0, true); };
     }
     startedFrom = a; endAt = b; startedAt = ctx.currentTime;
     $("play").textContent = "⏸";
@@ -1126,7 +1136,7 @@
     if (!layers.length) return;
     $("busMeter").textContent = "…";
     busTimer = setTimeout(() => {
-      const m = window.KMixer.meterMix(chans, layers, master), clip = m.over > 0;
+      const m = window.KMixer.meterMix(chans, layers, master, -1, limitSet()), clip = m.over > 0;
       busFit = m.fit;
       showTrackMeters();
       const db = (x) => (x <= -119 ? "−∞" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)}`);
@@ -1149,6 +1159,21 @@
       el.setAttribute("aria-valuenow", String(Math.round(r.peakDb)));
     });
   }
+  // The live meter under play: the bar rises with the peak and falls at 20 dB a second (mixer.js meterFall).
+  let liveDb = -120, liveAt = 0;
+  /** Shows the level just played (`peak`, linear) and how far the limiter turned the mix down (`grDb`, 0 or below); `reset` empties the bar. */
+  function liveLevel(peak, grDb, reset) {
+    const K = window.KMixer, now = Date.now(), el = $("busLive");
+    liveDb = reset ? -120 : K.meterFall(liveDb, K.toDb(peak), (now - liveAt) / 1000);
+    liveAt = now;
+    $("busLiveBar").style.width = `${Math.round(K.meterFill(liveDb) * 100)}%`;
+    el.classList.toggle("hot", peak > 1);
+    el.setAttribute("aria-valuenow", String(Math.round(Math.max(-60, liveDb))));
+    const gr = $("busGr");
+    gr.hidden = reset || !limitOn || grDb > -0.1;
+    if (!gr.hidden) gr.textContent = he ? HE.busGr(Math.abs(grDb).toFixed(1)) : `Limiter −${Math.abs(grDb).toFixed(1)} dB`;
+  }
+  $("busLim").onchange = () => { limitOn = $("busLim").checked; liveMix = null; busUpdate(); };
   $("busVol").oninput = () => { master = +$("busVol").value / 100; liveMix = null; busUpdate(); };
   $("busFit").onclick = () => { master = Math.max(0, Math.min(1.5, busFit)); liveMix = null; busUpdate(); };
   // Open… / Ctrl+O replace the sound with the file; a drop on an empty editor opens it, on a sound adds it at the playhead.
@@ -1315,7 +1340,7 @@
   kesher.call("info").then((i) => {
     he = i.locale === "he";
     openFile?.setHebrew(he);
-    if (he) { document.documentElement.dir = "rtl"; document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent))); $("fxBox").title = T("fxHint", "Equaliser, compressor and room on the selection"); $("toNotes").title = T("toNotesHint", "Hum or whistle to notes on a synth track (an AI model on this device, loaded when you first press it)"); $("spectrumBtn").title = T("spectrumHint", "How loud each pitch is in the selection (or the whole sound)"); $("speedBox").title = T("speedHint", "Faster or slower; without \"keep pitch\" also higher or lower"); }
+    if (he) { document.documentElement.dir = "rtl"; $("busLive").setAttribute("aria-label", HE.liveLevel); document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent))); $("fxBox").title = T("fxHint", "Equaliser, compressor and room on the selection"); $("toNotes").title = T("toNotesHint", "Hum or whistle to notes on a synth track (an AI model on this device, loaded when you first press it)"); $("spectrumBtn").title = T("spectrumHint", "How loud each pitch is in the selection (or the whole sound)"); $("speedBox").title = T("speedHint", "Faster or slower; without \"keep pitch\" also higher or lower"); }
     draw();
   }).catch(() => undefined);
   open();

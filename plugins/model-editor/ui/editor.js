@@ -18,6 +18,7 @@ import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.j
 import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
+import { cleanBones, skinSummary, skinWeights } from "./skin.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
@@ -47,7 +48,7 @@ const HE = {
   pickFaces: "🎯 בחירה בלחיצה", angle: "זווית", separate: "הפרד", pickHint: "לחץ על המודל: הבחירה מתפשטת עד פינה חדה. Shift מוסיף.", picked: (n) => `נבחרו ${n} משולשים`, separated: "הבחירה הפכה לחלק משלה",
   texPromptPh: "✨ טקסטורה ממילים: עץ אלון ישן, קטיפה אדומה…", texAi: "✨", texMaking: "מודל התמונות מצייר טקסטורה… (במחשב)", texDone: "הטקסטורה החדשה על החלק", needWords: "כתוב איזו טקסטורה",
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
-  parentL: "הורה", dragParent: "גרור על חלק כדי לשים את זה תחתיו", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו הועברו להורה החדש, התנועה נראית אותו דבר.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eInOut: "האצה והאטה", eStep: "צעד", chRx: "סיבוב X", chRy: "סיבוב Y", chRz: "סיבוב Z", chSx: "גודל X", chSy: "גודל Y", chSz: "גודל Z", animChL: "ערוץ להצגה", animCurveL: "עקומת האנימציה", eLinearL: "ישר", eEaseL: "האצה והאטה", eInL: "האצה", eOutL: "האטה", eHoldL: "צעד", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
+  parentL: "הורה", boneAdd: "🦴 הוסף עצם", boneSkin: "שיוך משקלים לחלק", boneClear: "נקה עצמות", boneNone: "בחר חלק והוסף עצם קודם", boneAdded: (n) => `יש ${n} עצמות`, boneNoMesh: "בחר חלק עם צורה (מש)", boneBig: "הצורה גדולה מדי לשיוך כאן", boneDone: (v, u, b, f) => `שויכו ${v} קודקודים · ${u} מתוך ${b} עצמות בשימוש${f ? ` · ${f} הוצמדו לעצם הקרובה` : ""}`, dragParent: "גרור על חלק כדי לשים את זה תחתיו", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו הועברו להורה החדש, התנועה נראית אותו דבר.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eInOut: "האצה והאטה", eStep: "צעד", chRx: "סיבוב X", chRy: "סיבוב Y", chRz: "סיבוב Z", chSx: "גודל X", chSy: "גודל Y", chSz: "גודל Z", animChL: "ערוץ להצגה", animCurveL: "עקומת האנימציה", eLinearL: "ישר", eEaseL: "האצה והאטה", eInL: "האצה", eOutL: "האטה", eHoldL: "צעד", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
   modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", lockedBy: "נעול על ידי {name}: אי אפשר לבחור אותו.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
@@ -2226,6 +2227,35 @@ function setPartParent(o, to) {
   if (o.userData.anim?.length) msg(T("parentKeys", "Its keys were moved to the new parent, the motion looks the same."));
 }
 $("partParent").onchange = () => { const id = $("partParent").value; let to = null; if (id) model.traverse((o) => { if (o.uuid === id) to = o; }); setPartParent(chosen, to); };
+// ---------- bones and skinning basics (skin.js): a list of bones in the model's frame, and weights written on a mesh ----------
+let bones = [];
+const boneUpdate = () => { $("boneClear").hidden = !bones.length; };
+/** Adds a bone along the chosen part's height (bottom to top centre of its box), thick as a quarter of its width. */
+$("boneAdd").onclick = () => {
+  if (!chosen || chosen === model) return msg(T("boneNone", "Choose a part, then add a bone"));
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(chosen), inv = new THREE.Matrix4().copy(model.matrixWorld).invert();
+  box.applyMatrix4(inv);
+  const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+  bones = cleanBones([...bones, { id: `bone ${bones.length + 1}`, head: [c.x, box.min.y, c.z], tail: [c.x, box.max.y, c.z], radius: Math.max(1e-3, Math.min(s.x, s.z) / 4), falloff: 1 }]);
+  boneUpdate();
+  $("boneInfo").textContent = he ? HE.boneAdded(bones.length) : `${bones.length} bones`;
+};
+$("boneClear").onclick = () => { bones = []; boneUpdate(); $("boneInfo").textContent = ""; };
+/** Writes skinIndex / skinWeight (glTF's JOINTS_0 / WEIGHTS_0 layout) on the chosen mesh from the bones' envelopes. */
+$("boneSkin").onclick = () => {
+  if (!bones.length) return msg(T("boneNone", "Choose a part, then add a bone"));
+  const g = chosen?.isMesh ? chosen.geometry : null, pos = g?.getAttribute("position");
+  if (!pos) return msg(T("boneNoMesh", "Choose a part with a shape (a mesh)"));
+  if (pos.count > 200000) return msg(T("boneBig", "This shape is too big to skin here"));
+  model.updateMatrixWorld(true);
+  const to = new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(chosen.matrixWorld), v = new THREE.Vector3(), flat = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(to); flat.set([v.x, v.y, v.z], i * 3); }
+  const skin = skinWeights(bones, flat), r = skinSummary(skin, bones.length);
+  g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skin.joints, 4));
+  g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skin.weights, 4));
+  $("boneInfo").textContent = he ? HE.boneDone(r.vertices, r.bonesUsed, r.bones, r.fallback) : `Skinned ${r.vertices} vertices · ${r.bonesUsed} of ${r.bones} bones used${r.fallback ? ` · ${r.fallback} went to the nearest bone` : ""}`;
+};
 $("dup").onclick = duplicate;
 $("del").onclick = remove;
 
