@@ -732,6 +732,90 @@
     "optional": true
    }
   ]
+ },
+ {
+  "id": "ImageMagicWand",
+  "title": "עורך התמונות: כלי שרביט הקסמים 🪄 עם שורת האפשרויות (סבילות, רק האזור הצמוד, חדשה/הוסף/הסר) וכפתורי הרחב וצמצם",
+  "titleEn": "Picture editor: the magic wand tool 🪄 with its options row (tolerance, connected only, New / Add / Remove) and the Grow and Shrink buttons",
+  "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> [data-tool=\"wand\"]"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> [data-tool=\"wand\"]"
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #wandMode"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #selAll"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #selGrow"
+   }
+  ]
+ },
+ {
+  "id": "ImageSelectionFeather",
+  "title": "עורך התמונות: מריחת קצוות והחלקה לבחירה (מחוון רדיוס, כפתור מרח קצוות וכפתור החלק), לצד הרחב וצמצם",
+  "titleEn": "Picture editor: Feather and Smooth for a selection (radius slider, Feather and Smooth buttons) beside Grow and Shrink",
+  "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> [data-tool=\"rect\"]"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> [data-tool=\"rect\"]"
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #selAll"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #selAll"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #selFeather"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #selSmooth"
+   }
+  ]
+ },
+ {
+  "id": "ImageMaskGradient",
+  "title": "עורך התמונות: מעבר צבע על מסכת שכבה (ישר או מעגלי, הפוך): גוררים על התמונה, המסכה מראה בהתחלה ומסתירה בסוף, צעד ביטול אחד",
+  "titleEn": "Picture editor: a gradient on a layer mask (linear or radial, reverse): drag on the picture, the mask shows at the start and hides at the end, one undo step",
+  "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #maskLayer"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #maskLayer"
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #maskGradient"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #maskGradient"
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #gradType"
+   }
+  ]
  }
 ]
 }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { combineMasks, growMask, maskCount, maskToRgba, selectMode, wandMask } from "../../../plugins/image-editor/ui/select.js";
+import { applyGradient, combineMasks, featherMask, gradientPosition, growMask, maskCount, maskToRgba, selectMode, smoothMask, wandMask } from "../../../plugins/image-editor/ui/select.js";
 
 /** A w*h picture from a string rows ("." = black, "#" = white, "g" = near-black grey). */
 function pic(rows: string[]) {
@@ -69,4 +69,61 @@ test("grow and shrink by pixels", () => {
 
 test("maskToRgba is white opaque / black opaque", () => {
   assert.deepEqual([...maskToRgba(new Uint8Array([1, 0]))], [255, 255, 255, 255, 0, 0, 0, 255]);
+});
+
+test("gradient position: linear is the projection, radial the distance, both clamped", () => {
+  const lin = { x0: 0, y0: 0, x1: 10, y1: 0, type: "linear" as const };
+  assert.equal(gradientPosition(5, 99, lin), 0.5);
+  assert.equal(gradientPosition(-4, 0, lin), 0);
+  assert.equal(gradientPosition(40, 0, lin), 1);
+  const rad = { x0: 5, y0: 5, x1: 10, y1: 5, type: "radial" as const };
+  assert.equal(gradientPosition(5, 5, rad), 0);
+  assert.equal(gradientPosition(5, 8, rad), 0.6);
+  assert.equal(gradientPosition(5, 50, rad), 1);
+  assert.equal(gradientPosition(1, 1, { x0: 1, y0: 1, x1: 1, y1: 1 }), 0);
+});
+
+test("applyGradient: shown at the start, hidden at the end, reversible, one-point drag does nothing", () => {
+  const a = new Uint8ClampedArray(11).fill(255);
+  assert.equal(applyGradient(a, 11, 1, { x0: 0, y0: 0, x1: 10, y1: 0 }), true);
+  assert.deepEqual([a[0], a[5], a[10]], [255, 128, 0]);
+  const r = new Uint8ClampedArray(11).fill(255);
+  applyGradient(r, 11, 1, { x0: 0, y0: 0, x1: 10, y1: 0, reverse: true });
+  assert.deepEqual([r[0], r[10]], [0, 255]);
+  const same = new Uint8ClampedArray(3).fill(7);
+  assert.equal(applyGradient(same, 3, 1, { x0: 1, y0: 1, x1: 1, y1: 1 }), false);
+  assert.deepEqual([...same], [7, 7, 7]);
+});
+
+test("applyGradient: the selection limits it (and a soft one half-way), the mask offset shifts it", () => {
+  const a = new Uint8ClampedArray(4).fill(255);
+  applyGradient(a, 4, 1, { x0: 0, y0: 0, x1: 1, y1: 0 }, Uint8ClampedArray.of(0, 0, 255, 128));
+  assert.deepEqual([...a], [255, 255, 0, 127]);
+  const b = new Uint8ClampedArray(3).fill(255);
+  applyGradient(b, 3, 1, { x0: 10, y0: 0, x1: 12, y1: 0, ox: 10 });
+  assert.deepEqual([...b], [255, 128, 0]);
+});
+
+test("feather softens the edge, keeps the middle, and radius 0 changes nothing", () => {
+  const m = new Uint8Array(21).fill(0);
+  m.fill(1, 5, 16);
+  const f = featherMask(m, 21, 1, 4);
+  assert.ok(f[10] > 240, "the middle stays nearly fully selected");
+  assert.ok(f[0] < 20, "far from the edge it is nearly clear");
+  assert.ok(f[4] > 0 && f[4] < 255 && f[5] > f[4] && f[6] > f[5], "rises through the edge");
+  assert.deepEqual([...featherMask(m, 21, 1, 0)], [...m].map((v) => v * 255));
+  assert.equal(m[5], 1, "input untouched");
+});
+
+test("feather keeps a selection that touches the picture edge selected there", () => {
+  const f = featherMask(new Uint8Array(10).fill(1), 10, 1, 6);
+  assert.deepEqual([...new Set(f)], [255]);
+});
+
+test("smooth rounds a jagged edge and drops a lone speck", () => {
+  const { d, w, h } = pic(["#########", "#########", "####.####", "#########", "#########"]);
+  const m = wandMask(d, w, h, 0, 0, { tolerance: 0 });
+  assert.equal(m[2 * w + 4], 0, "the hole is there");
+  assert.equal(smoothMask(m, w, h, 1)[2 * w + 4], 1, "smoothing fills the speck-sized hole");
+  assert.deepEqual([...smoothMask(m, w, h, 0)], [...m]);
 });
