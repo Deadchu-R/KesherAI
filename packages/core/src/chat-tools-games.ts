@@ -3,6 +3,7 @@
  * and its Blueprints in words through the KesherAI Bridge), the Visual Scripting graphs, and running a game's Android
  * build on the user's phone. Few tokens until a project is in use: then the full set and its guide come.
  */
+import { collabPacketTools } from "./collab-packet.js";
 import { godotProjectCheckTools } from "./godot-project-check.js";
 import { folderOf } from "./project-path.js";
 import { basename, dirname, join } from "node:path";
@@ -89,6 +90,8 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     tools.push(...godotProjectCheckTools(() => { const f = deps.godot?.status().editor?.projectFile; return f ? dirname(f) : undefined; }));
     notes.push(deps.godot.status().connected ? GODOT_NOTE : `${GODOT_IDLE_NOTE} Once connected: ${GODOT_NOTE}`);
   }
+  // A collaborator's change packet, checked read-only (collab-packet.ts; docs/COLLAB_PLAN.md S1).
+  tools.push(...collabPacketTools());
   // UEFN (Fortnite) and Verse: when UEFN has made its projects folder here.
   if (existsSync(join(homedir(), "Documents", "Fortnite Projects"))) {
     tools.push(...uefnTools());

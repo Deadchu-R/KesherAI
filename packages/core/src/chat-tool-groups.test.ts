@@ -61,3 +61,19 @@ test("asksToCreate: a pure create request needs no search; a lookup or a link ma
   for (const t of ["תיצור לי תמונה של חתול", "תיצור לי שיר על הקיץ", "תכתוב לי מסמך על חוסמי בטא", "write me a python script that sorts files", "create a logo for my game", "make a song about Hollow Knight"]) assert.equal(asksToCreate(t), true, t);
   for (const t of ["חפש באינטרנט מה זה Hollow Knight ותכתוב מסמך", "write a report on the latest AI news", "create a summary of https://example.com/a", "מה השעה", "what is a prefab"]) assert.equal(asksToCreate(t), false, t);
 });
+
+test("every engine tool registered in the source belongs to its engine's group, and file-writing ones stay off Telegram", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const dir = new URL(".", import.meta.url);
+  const found = new Map<string, string>();
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith(".ts") || f.endsWith(".test.ts")) continue;
+    for (const m of readFileSync(new URL(f, dir), "utf8").matchAll(/\bname: "((?:unity|unreal|uefn|godot)_[a-z0-9_]+)"/g)) found.set(m[1]!, f);
+  }
+  for (const n of ["unity_asset_write", "unity_vfx_read", "unreal_niagara_check", "godot_project_check"]) assert.ok(found.has(n), `${n} is registered`);
+  for (const [name, file] of found) {
+    const want = name.startsWith("unity_") ? "unity" : name.startsWith("godot_") ? "godot" : "unreal";
+    assert.equal(groupOfTool(name), want, `${name} (${file})`);
+  }
+  assert.equal(forTelegram({ tools: [tool("unity_asset_write"), tool("unity_vfx_read")], notes: [] }).tools.map((t) => t.spec.name).join(), "unity_vfx_read");
+});

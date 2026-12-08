@@ -27,7 +27,7 @@ export function computerGroup(tools: AgentTool[]): ToolGroup {
 }
 
 /** Tools a chat written from Telegram never gets: the screen, the browser, and what runs code in a game engine. */
-export const NOT_FROM_TELEGRAM = /^(computer_|browser_|unity_script_eval$|unity_write_script$|unreal_(write_source|python|compile|package|create_project|open_editor|port_plugin)$|android_run_on_phone$|change_setting$)/;
+export const NOT_FROM_TELEGRAM = /^(computer_|browser_|unity_script_eval$|unity_write_script$|unity_asset_write$|unreal_(write_source|python|compile|package|create_project|open_editor|port_plugin)$|android_run_on_phone$|change_setting$)/;
 
 /**
  * A chat written from Telegram (someone with the bot's chat, away from the computer): it never controls the screen
@@ -85,6 +85,7 @@ export const CHAT_TOOL_GROUPS: readonly ChatToolGroup[] = [
   { id: "level", he: "עיצוב שלבים", en: "Level design", about: "arrange, move and check objects in a Unity scene or Unreal level: place copies along a line, on a grid, in a circle or scattered; find overlaps and floating objects", tools: /^level_(describe|arrange|move|check)$/, words: ["סדר לי", "תסדר", "לסדר", "תפזר", "לפזר", "תמקם", "למקם", "עיצוב שלב", "עיצוב רמה", "עיצוב הרמה", "חפיפות", "חופפים", "לאורך הדרך", "לאורך ה", "במעגל", "בשורה", "ברשת של", "גריד", "arrange", "scatter", "level design", "level layout", "in a grid", "in a circle", "in a line", "in a row", "along the", "overlapping", "floating objects", "free space", "outside the bounds"] },
   { id: "unity", he: "Unity", en: "Unity", about: "work in a Unity project (scenes, objects, scripts, builds)", tools: /^unity_/, words: ["יוניטי", "סצנ", "unity", "scene", "gameobject", "prefab"] },
   { id: "unreal", he: "Unreal", en: "Unreal", about: "work in an Unreal Engine or UEFN project (Blueprints, C++, levels, actors, materials)", tools: /^(unreal_|uefn_|verse_file$)/, words: ["אנריל", "בלופרינט", "אקטור", "מטריאל", "unreal", "blueprint", "uefn", "fortnite", "verse", "actor", "material instance", "umap"] },
+  { id: "collab", he: "שיתוף פעולה", en: "Collaborators", about: "check a change packet from a collaborator whose KesherAI has no game engine", tools: /^collab_/, words: ["שותף", "משתף פעולה", "חבילת שינויים", "collaborator", "change packet"] },
   { id: "godot", he: "Godot", en: "Godot", about: "work in a Godot project", tools: /^godot_/, words: ["גודו", "godot"] },
   { id: "phone", he: "הרצה בטלפון", en: "Run on the phone", about: "run a game on the phone", tools: /^android_run_on_phone$/, words: ["בטלפון", "לטלפון", "אנדרואיד", "android", "on my phone", "on the phone"] },
   { id: "google", he: "Gmail, יומן ו־Drive", en: "Gmail, Calendar and Drive", about: "read or write email, calendar events and Drive files", tools: /^(gmail_|calendar_|drive_)/, words: ["מייל", "אימייל", "דואר", "יומן", "פגיש", "דרייב", "email", "mail", "gmail", "calendar", "meeting", "drive"] },
