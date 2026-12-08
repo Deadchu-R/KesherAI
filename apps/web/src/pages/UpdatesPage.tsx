@@ -107,7 +107,7 @@ function Updates() {
   useEffect(() => {
     void api<{ running: Array<{ id: string; key: string; startedAt: string }> }>("/api/jobs").then((r) => setJobs(r.running), () => undefined);
   }, []);
-  // "Update now" found work running: the live list with "Wait" / "Update now anyway" (UpdateWaitList.tsx).
+  // "Update now" found work running: the live list with "Wait" / "Stop everything and update now" (UpdateWaitList.tsx).
   const [asking, setAsking] = useState<UpdateWaits | null | false>(false);
   const apply = async (force = false) => {
     setError("");
@@ -158,10 +158,9 @@ function Updates() {
             <span className={ready.downloads ? "busy" : "free"}>{ready.downloads ? (he ? `${ready.downloads} הורדות` : `${ready.downloads} downloads`) : he ? "אין הורדה" : "No download"}</span>
             {!!ready.study && <span className="busy">{he ? "לימודים: המודל כותב סיכום או בוחן" : "Study: the model is writing a summary or quiz"}</span>}
             {ready.agentTask && <span className="busy" dir="auto">{he ? `משימת סוכן: ${ready.agentTask}` : `Agent task: ${ready.agentTask}`}</span>}
-            <span className={ready.gameMode ? "busy" : "free"}>{ready.gameMode ? (he ? "מצב משחק פעיל" : "Game mode on") : he ? "מצב משחק כבוי" : "Game mode off"}</span>
             {!!ready.engineBusy && <span className="busy">{he ? "עורך מנוע מקמפל" : "An engine editor is compiling"}</span>}
           </div>
-          {!!ready.waits?.items.length && <UpdateWaitList waits={ready.waits} />}
+          {!!ready.waits?.items.length && <UpdateWaitList waits={ready.waits} onStarted={loadReady} />}
           {ready.wait?.gaveUpUntil && ready.wait.lastError ? (
             <p className="small" style={{ color: "var(--warn)", overflowWrap: "anywhere" }} role="status" dir="auto">
               {he ? `ההתקנה האוטומטית נכשלה, ניסיון נוסף ב-${clock(ready.wait.gaveUpUntil)}. הסיבה: ` : `The automatic install failed; it tries again at ${clock(ready.wait.gaveUpUntil)}. The reason: `}
@@ -295,7 +294,6 @@ interface ReadyState {
   updating: boolean;
   study?: number;
   agentTask?: string;
-  gameMode?: boolean;
   engineBusy?: number;
   whenFree: boolean;
   wait?: { waitingSince?: number; gaveUpUntil?: number; blockedBy: string[]; lastError?: string };

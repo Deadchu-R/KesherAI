@@ -9,13 +9,20 @@
  */
 
 /** What kind of work an item is. */
-export type UpdateWaitKind = "chat" | "waiting-chat" | "self-work" | "download" | "update" | "study" | "agent" | "game" | "engine" | "build" | "local-run";
+export type UpdateWaitKind = "chat" | "waiting-chat" | "self-work" | "download" | "update" | "study" | "agent" | "engine" | "build" | "local-run";
+
+/*
+ * A running game is never on this list and never holds an update (Roee 2026-12-08: "games must not affect updates").
+ * Game mode still keeps local models from loading (game-signal.ts); that rule is separate from updates.
+ */
 
 /** One thing in progress that the update waits for (or that keeps going through it). */
 export interface UpdateWaitItem {
   kind: UpdateWaitKind;
   /** Its name as the user knows it (a chat title, a download, a task); absent when it has none. */
   name?: string;
+  /** What its own Stop button acts on (a chat, a download or an agent task id); absent when it has no Stop of its own. */
+  id?: string;
   /** How many, for kinds counted without names (study calls, compiling editors). */
   count?: number;
   /** Since when it runs (ms), when known. */
@@ -40,20 +47,24 @@ export interface UpdateWaits {
 
 /** The facts the server reads; {@link updateWaitsOf} turns them into the list. */
 export interface UpdateWaitFacts {
-  /** Chats that block (working, or waiting for the user for a short while), with their titles. */
-  chats: Array<{ name: string; status: "running" | "waiting"; since?: number }>;
-  /** Self-work's running run (its goal), when it runs. */
-  selfWork?: { goal?: string } | undefined;
+  /**
+   * Open chats that work or wait for the user, with their titles. Only working chats hold the update: a chat that waits
+   * for an answer runs nothing, and "Continue what was running" brings it back after the restart.
+   */
+  chats: Array<{ id?: string; name: string; status: "running" | "waiting"; since?: number }>;
+  /**
+   * Self-work's running run (its goal), when it runs. `ownProcess`: it runs in the window-less worker, which keeps
+   * running through the update and moves to the new version after its current item, so it does not hold the update.
+   */
+  selfWork?: { goal?: string; ownProcess?: boolean } | undefined;
   /** Downloads that are moving (downloading or queued). */
-  downloads: Array<{ label: string }>;
+  downloads: Array<{ id?: string; label: string }>;
   /** An update is already being installed. */
   updating: boolean;
   /** Study model calls running. */
   study: number;
   /** The inbox agent task that runs. */
-  agentTask?: { title: string } | undefined;
-  /** Game mode holds local work (a game runs). */
-  gameMode: boolean;
+  agentTask?: { id?: string; title: string } | undefined;
   /** Engine editors compiling now. */
   engineBusy: number;
   /** Background build jobs (they keep running through the update). */
@@ -82,20 +93,27 @@ function short(s: string): string {
  */
 export function updateWaitsOf(f: UpdateWaitFacts, now: number): UpdateWaits {
   const items: UpdateWaitItem[] = [];
-  for (const c of f.chats.slice(0, PER_KIND)) items.push({ kind: c.status === "running" ? "chat" : "waiting-chat", name: short(c.name), ...(c.since !== undefined ? { since: c.since } : {}), holds: true, forceable: true });
-  if (f.chats.length > PER_KIND) items.push({ kind: "chat", count: f.chats.length - PER_KIND, holds: true, forceable: true });
-  if (f.selfWork) items.push({ kind: "self-work", ...(f.selfWork.goal?.trim() ? { name: short(f.selfWork.goal) } : {}), holds: true, forceable: true });
-  for (const d of f.downloads.slice(0, PER_KIND)) items.push({ kind: "download", name: short(d.label), holds: true, forceable: true });
+  // Working chats first (they hold), then the ones that only wait for the user (they do not).
+  const chats = [...f.chats].sort((a, b) => (a.status === b.status ? 0 : a.status === "running" ? -1 : 1));
+  for (const c of chats.slice(0, PER_KIND)) {
+    const working = c.status === "running";
+    items.push({ kind: working ? "chat" : "waiting-chat", name: short(c.name), ...(c.id ? { id: c.id } : {}), ...(c.since !== undefined ? { since: c.since } : {}), holds: working, forceable: true });
+  }
+  const moreWorking = chats.slice(PER_KIND).filter((c) => c.status === "running").length;
+  if (moreWorking > 0) items.push({ kind: "chat", count: moreWorking, holds: true, forceable: true });
+  if (f.selfWork) items.push({ kind: "self-work", ...(f.selfWork.goal?.trim() ? { name: short(f.selfWork.goal) } : {}), holds: !f.selfWork.ownProcess, forceable: true });
+  for (const d of f.downloads.slice(0, PER_KIND)) items.push({ kind: "download", name: short(d.label), ...(d.id ? { id: d.id } : {}), holds: true, forceable: true });
   if (f.downloads.length > PER_KIND) items.push({ kind: "download", count: f.downloads.length - PER_KIND, holds: true, forceable: true });
-  if (f.agentTask) items.push({ kind: "agent", name: short(f.agentTask.title), holds: true, forceable: true });
+  if (f.agentTask) items.push({ kind: "agent", name: short(f.agentTask.title), ...(f.agentTask.id ? { id: f.agentTask.id } : {}), holds: true, forceable: true });
   if (f.study > 0) items.push({ kind: "study", count: f.study, holds: true, forceable: true });
   if (f.engineBusy > 0) items.push({ kind: "engine", count: f.engineBusy, holds: true, forceable: true });
-  if (f.gameMode) items.push({ kind: "game", holds: true, forceable: true });
   // A local run (picture, video, music, 3D): one item per run; cut off, it can be made again after the restart.
   for (const r of (f.localRuns ?? []).slice(0, PER_KIND)) items.push({ kind: "local-run", name: r.kind, ...(r.since !== undefined ? { since: r.since } : {}), holds: true, forceable: true });
   // An install already running: a second one must never start over it.
   if (f.updating) items.push({ kind: "update", holds: true, forceable: false });
   for (const b of f.builds.slice(0, PER_KIND)) items.push({ kind: "build", name: short(b.key.split(":")[0] ?? b.key), ...(b.since !== undefined ? { since: b.since } : {}), holds: false, forceable: true });
+  // Holding items first: the screens and the notification name what the update really waits for.
+  items.sort((a, b) => Number(b.holds) - Number(a.holds));
   const holding = items.filter((i) => i.holds).length;
   return { items, holding, canForce: items.every((i) => !i.holds || i.forceable), at: now };
 }
@@ -117,9 +135,13 @@ export function updateWaitText(i: UpdateWaitItem, he: boolean): { what: string; 
         : { what: `Chat working${n}${more("נוספים", "more")}`, why: "The update restarts KesherAI and stops it midway; afterwards \"Continue what was running\" brings it back." };
     case "waiting-chat":
       return he
-        ? { what: `צ'אט מחכה לך${n}`, why: "הוא מחכה לתשובה או לאישור שלך; אחרי 6 שעות הוא כבר לא מעכב את העדכון." }
-        : { what: `Chat waiting for you${n}`, why: "It waits for your answer or approval; after 6 hours it no longer holds the update." };
+        ? { what: `צ'אט מחכה לך${n}`, why: "לא מעכב: שום דבר לא רץ בו, הוא רק מחכה לתשובה או לאישור שלך; אחרי העדכון \"המשך מה שרץ\" מחזיר אותו." }
+        : { what: `Chat waiting for you${n}`, why: "Does not hold it: nothing runs there, it only waits for your answer or approval; after the update \"Continue what was running\" brings it back." };
     case "self-work":
+      if (!i.holds)
+        return he
+          ? { what: `עבודה עצמית רצה${n}`, why: "לא מעכבת: היא רצה בתהליך משלה, ממשיכה בזמן העדכון ועוברת לגרסה החדשה אחרי הפריט הנוכחי." }
+          : { what: `Self-work running${n}`, why: "Does not hold it: it runs in its own process, keeps going through the update and moves to the new version after its current item." };
       return he
         ? { what: `עבודה עצמית רצה${n}`, why: "המשימה הנוכחית תיעצר באמצע; היא ממשיכה אחרי ההפעלה מחדש." }
         : { what: `Self-work running${n}`, why: "Its current task would stop midway; it goes on after the restart." };
@@ -139,10 +161,6 @@ export function updateWaitText(i: UpdateWaitItem, he: boolean): { what: string; 
       return he
         ? { what: `עורך מנוע מקמפל${more("עורכים", "editors")}`, why: "הקישור לעורך נקטע באמצע הקימפול; עדיף לחכות שיסתיים." }
         : { what: `Engine editor compiling${more("עורכים", "editors")}`, why: "The link to the editor would drop mid-compile; better to wait for it to end." };
-    case "game":
-      return he
-        ? { what: "משחק פעיל (מצב משחק)", why: "ההתקנה מאטה את המחשב באמצע משחק; העדכון מחכה שהמשחק ייסגר." }
-        : { what: "A game is running (game mode)", why: "Installing slows the computer mid-game; the update waits for the game to close." };
     case "local-run": {
       const what: Record<string, [string, string]> = { image: ["תמונה", "a picture"], video: ["סרטון", "a video"], music: ["מוזיקה", "music"], "3d": ["מודל תלת-ממד", "a 3D model"] };
       const [heWhat, enWhat] = what[i.name ?? ""] ?? ["תמונה, סרטון או מוזיקה", "a picture, video or music"];
@@ -158,6 +176,33 @@ export function updateWaitText(i: UpdateWaitItem, he: boolean): { what: string; 
       return he
         ? { what: `בנייה ברקע${n}`, why: "לא מעכבת: היא ממשיכה לרוץ בזמן העדכון, ואחריו הצ'אט מתחבר אליה שוב." }
         : { what: `Background build${n}`, why: "Does not hold it: it keeps running through the update, and the chat picks it up afterwards." };
+  }
+}
+
+/** The one button that stops what holds the update and installs it now, in both languages (every screen and the phone). */
+export const STOP_AND_UPDATE_LABEL = { he: "עצור הכל ועדכן עכשיו", en: "Stop everything and update now" } as const;
+
+/**
+ * Where an item's own Stop button posts, or undefined when it has none (study calls, compiles, local runs, builds and
+ * an install in progress finish by themselves; "Stop everything and update now" still cuts them off).
+ *
+ * @param i - The item.
+ * @returns The API path (POST), or undefined.
+ */
+export function updateWaitStopPath(i: UpdateWaitItem): string | undefined {
+  const id = i.id ? encodeURIComponent(i.id) : undefined;
+  switch (i.kind) {
+    case "chat":
+    case "waiting-chat":
+      return id ? `/api/conversations/${id}/stop` : undefined;
+    case "download":
+      return id ? `/api/downloads/${id}/pause` : undefined;
+    case "agent":
+      return id ? `/api/task-inbox/tasks/${id}/stop` : undefined;
+    case "self-work":
+      return i.holds ? "/api/self-work/stop" : undefined;
+    default:
+      return undefined;
   }
 }
 

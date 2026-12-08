@@ -1,18 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blockingChats, InstallWhenFree, WAITING_GRACE_MS, type FreeState } from "./install-when-free.js";
+import { blockingChats, InstallWhenFree, type FreeState } from "./install-when-free.js";
 import { DRAIN_NOTIFY_MS, UpdateDrain } from "./update-drain.js";
 import { startsAgent, type Routine } from "./routines.js";
 
 const free: FreeState = { chats: 0, selfWork: false, downloads: 0, updating: false };
 
-test("a chat waiting for the user over 6 hours does not block; running always does", () => {
+test("only working chats block; chats that only wait for the user never do, however recent", () => {
   const now = 100 * 3_600_000;
-  const ids = blockingChats(
-    { a: { status: "waiting", since: now - WAITING_GRACE_MS - 1 }, b: { status: "waiting", since: now - 1000 }, c: { status: "running", since: now - 20 * 3_600_000 } },
-    now,
-  );
-  assert.deepEqual(ids.sort(), ["b", "c"]);
+  const ids = blockingChats({ a: { status: "waiting", since: now - 1 }, b: { status: "waiting", since: now - 1000 }, c: { status: "running", since: now - 20 * 3_600_000 }, d: { status: "waiting", since: 0 } });
+  assert.deepEqual(ids, ["c"]);
 });
 
 test("the drain starts and ends, tells the phone once after 90 minutes, and its code works once", () => {

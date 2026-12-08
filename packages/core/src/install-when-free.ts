@@ -4,12 +4,11 @@
  * then installs by itself. Like an OS's "update outside active hours", but the
  * signal is KesherAI's own work instead of a clock. On by default; the choice is
  * kept in config (taskInbox.installWhenFree), so it is on again after the restart.
+ *
+ * A running game never holds an update (Roee 2026-12-08); game mode only keeps local models from loading.
  */
 
 import type { UpdateDrain } from "./update-drain.js";
-
-/** A chat that only waits for the user (a question, an approval) this long no longer holds the install back. */
-export const WAITING_GRACE_MS = 6 * 3_600_000;
 
 /** One chat's activity: what it does, and since when. */
 export interface ChatActivity {
@@ -19,15 +18,16 @@ export interface ChatActivity {
 }
 
 /**
- * The chats that hold the install back: every working chat, and a chat waiting for the user for less than
- * {@link WAITING_GRACE_MS} (a longer one is resumed after the restart anyway, so it must not block forever).
+ * The chats that hold the install back: only the ones working now. A chat that waits for the user (a question, an
+ * approval) runs nothing; the restart records it and "Continue what was running" brings it back, so it never holds
+ * the update (found 2026-12-08: idle chats with an old unanswered card held the update for up to 6 hours and showed
+ * as "running").
  * @param chats - Chat id to its activity.
- * @param now - The time now (ms).
  * @returns The ids of the chats that block.
  */
-export function blockingChats(chats: Record<string, ChatActivity>, now: number): string[] {
+export function blockingChats(chats: Record<string, ChatActivity>): string[] {
   return Object.entries(chats)
-    .filter(([, a]) => a.status === "running" || now - a.since < WAITING_GRACE_MS)
+    .filter(([, a]) => a.status === "running")
     .map(([id]) => id);
 }
 
@@ -45,8 +45,6 @@ export interface FreeState {
   study?: number;
   /** An inbox agent task (Antigravity / local) is running. */
   agentTask?: string;
-  /** Game mode holds local work (a game runs; heavy-app.ts). */
-  gameMode?: boolean;
   /** Engine editors compiling now (Unity's KesherLink says "compiling"/"reloading", an Unreal compile job runs). */
   engineBusy?: number;
   /** Local runs making a picture, video, music or 3D model (local-runs.ts). */
@@ -60,7 +58,7 @@ export const RETRY_AFTER_FAIL_MS = 3_600_000;
 
 /**
  * What holds the install back, as short keys for the Updates card (chat, self-work, download, update, study, agent,
- * game, engine, local-run).
+ * engine, local-run). Never a game.
  *
  * @param s - What is busy now.
  */
@@ -72,7 +70,6 @@ export function busyReasons(s: FreeState): string[] {
     ...(s.updating ? ["update"] : []),
     ...(s.study ? ["study"] : []),
     ...(s.agentTask ? ["agent"] : []),
-    ...(s.gameMode ? ["game"] : []),
     ...(s.engineBusy ? ["engine"] : []),
     ...(s.localRuns ? ["local-run"] : []),
   ];
