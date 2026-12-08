@@ -10,7 +10,7 @@ import { FailureWatch, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAu
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
-import { validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
+import { inAutonomousWindow, minutesOfDay, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
@@ -640,6 +640,36 @@ export class TaskInbox {
   private orderCache = new Map<string, OrderEntry>();
   /** Tasks the user queued to go next (OpenCode Go, GhostCLI "Queue"): their own tap beats the dispatcher's order. */
   private userNext = new Set<string>();
+  /** Tasks the user started by hand (Run, Add to queue): the autonomous work hours never hold or stop them. */
+  private byHand = new Set<string>();
+
+  /** The state's `window` part: absent while the setting is off; outside the hours it says when work resumes. */
+  private windowState(): Pick<InboxState, "window"> {
+    const c = this.s.autonomousHours;
+    if (!c?.enabled || minutesOfDay(c.from) === undefined) return {};
+    const open = !this.windowClosed();
+    return { window: open ? { open } : { open, resumeAt: c.from } };
+  }
+
+  /** Whether the autonomous work hours are on and closed now (the PC's local clock; see autonomous-hours.ts). */
+  private windowClosed(): boolean {
+    return !inAutonomousWindow(new Date(this.now()), this.s.autonomousHours);
+  }
+
+  /**
+   * The window closed: each running task the user did not start by hand is stopped (at this safe point, the loop's
+   * 5-minute look) and goes back to the queue with {@link WINDOW_NOTE}, not as a failure. Its work so far is kept as a
+   * partial branch, and the next run continues from it. Board work of self-work is the worker's own and is left alone.
+   */
+  private async closeWindow(): Promise<void> {
+    if (!this.windowClosed()) return;
+    for (const t of this.saved.tasks.filter((x) => x.status === "running" && !this.byHand.has(x.id) && x.runBy !== "local")) {
+      if (!(await this.stop(t.id).catch(() => false))) continue;
+      this.userStops.delete(t.id);
+      Object.assign(t, { status: "waiting" as InboxStatus, note: WINDOW_NOTE, resultWritten: false });
+      delete t.endedAt;
+    }
+  }
   /** When a reorder was last logged per task (one log row per task per half hour at most). */
   private orderLogged = new Map<string, number>();
 
@@ -1716,6 +1746,7 @@ export class TaskInbox {
       ...(this.d.claude ? { claude: await this.claudeState() } : {}),
       ...(await this.freeStates()),
       loop: this.loopNow(),
+      ...this.windowState(),
     };
   }
 
@@ -2574,6 +2605,7 @@ export class TaskInbox {
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
       const t = this.pickNext(due);
       if (!t) return;
+      if (await this.drainNote(t)) return;
       if ((this.saved.geminiUntil ?? 0) > now) {
         // The free key's limit is on: the failover may give the task to an executor with quota.
         await this.quotaFailover().catch(() => undefined);
@@ -2953,8 +2985,11 @@ export class TaskInbox {
    */
   private async drainNote(t: InboxTaskView): Promise<boolean> {
     const full = this.d.lowSpace?.() === true;
-    if (!full && !this.d.draining?.()) return false;
-    const note = full ? LOW_SPACE_NOTE : DRAIN_NOTE;
+    const draining = this.d.draining?.() === true;
+    // Autonomous work hours: a task the user started by hand is always allowed (see windowClosed).
+    const shut = !full && !draining && !this.byHand.has(t.id) && this.windowClosed();
+    if (!full && !draining && !shut) return false;
+    const note = full ? LOW_SPACE_NOTE : draining ? DRAIN_NOTE : WINDOW_NOTE;
     if (t.note !== note) {
       t.note = note;
       await this.save();
@@ -4063,6 +4098,7 @@ export class TaskInbox {
     const t = this.find(id);
     // Google's terms for a personal plan: every message to Antigravity comes from the user's own press.
     if ("here" in how ? !how.here : !how.approvedBy) throw fail("On the phone, Run answers the PC's ask: tap Run on its card.", 403);
+    if (!("approvedBy" in how && how.approvedBy === "queue")) this.byHand.add(id);
     if (t.runBy === "claude") return this.startClaude(t);
     // A second press on a task that is already starting or running (a hub card and the phone's ask both tapped): nothing more to start.
     if (t.status === "running" && this.active?.id === id) {
@@ -4617,6 +4653,7 @@ export class TaskInbox {
       // The dispatcher's order (D4) gives way to this tap.
       if (this.userNext.size > 50) this.userNext.clear();
       this.userNext.add(t.id);
+      this.byHand.add(t.id);
       if (t.status === "deferred-quota") delete t.retryAt;
       t.note = t.runBy === "ghostcli" ? "Next for GhostCLI." : t.runBy === "gemini-code" ? "Next for Gemini code." : "Next for OpenCode Go.";
       await this.save();
@@ -4679,6 +4716,8 @@ export class TaskInbox {
 
   /** Whether a game or another heavy job holds this PC now (the self-work watchdog waits then). */
   async busyNow(): Promise<boolean> {
+    // Outside the autonomous work hours nothing autonomous (self-work restarts, measurements) starts either.
+    if (this.windowClosed()) return true;
     return !(await this.d.busy().catch(() => ({ free: true }) as InboxBusy)).free;
   }
 
@@ -4728,7 +4767,7 @@ export class TaskInbox {
     if (this.dc.on) await this.refreshOrder().catch(() => undefined);
     const out: { started?: string; asked?: string } = {};
     // An update waits for a free moment: nothing new starts from the lines (the user's own tap still does).
-    if (!tapped && this.d.draining?.()) {
+    if (!tapped && (this.d.draining?.() || this.windowClosed())) {
       for (const ex of only ? [only] : QUEUE_EXECUTORS) {
         const head = this.saved.tasks.find((x) => x.id === (this.ordered(ex)[0] ?? this.lines.first(ex)));
         if (head) await this.drainNote(head);
@@ -5175,6 +5214,7 @@ export class TaskInbox {
     return this.exclusive(async () => {
       try {
         await this.load();
+        await this.closeWindow().catch(() => undefined);
         await this.loopWork();
         await this.quotaFailover().catch(() => undefined);
         await this.save();

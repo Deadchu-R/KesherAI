@@ -14,7 +14,7 @@ import { validBranchName } from "../task-inbox.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { cleanAutonomousHours, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -377,6 +377,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         const a = b.askBeforeNext as Record<string, unknown>;
         for (const k of ["antigravity", "local"] as const) if (typeof a[k] === "boolean") cur.askBeforeNext = { ...cur.askBeforeNext, [k]: a[k] as boolean };
       }
+      // Autonomous work hours (Settings > Task inbox): only enabled, from and to pass; the times are HH:MM.
+      if (b.autonomousHours !== undefined) cur.autonomousHours = cleanAutonomousHours(b.autonomousHours, cur.autonomousHours);
       int("fetchMinutes", 1, 120);
       int("dailyCap", 0, 500);
       int("maxMinutes", 1, 480);

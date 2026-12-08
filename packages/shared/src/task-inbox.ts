@@ -774,6 +774,8 @@ export interface InboxRunAsk {
 
 /** Settings > Task inbox (config `taskInbox`). */
 export interface InboxSettings {
+  /** Autonomous work hours (autonomous-hours.ts): off by default; when on, nothing autonomous starts outside the window. */
+  autonomousHours?: import("./autonomous-hours.js").AutonomousHours;
   /** Off: no fetching, no runs (the kill switch). */
   enabled: boolean;
   paused: boolean;
@@ -1191,6 +1193,8 @@ export interface InboxState {
    * again (its quota, every model's quota, or today's cap: `until` in ms), or off.
    */
   loop?: { state: "running" | "paused" | "off"; until?: number; why?: "quota" | "models" | "cap" };
+  /** Autonomous work hours now: `open` false means nothing autonomous starts until `resumeAt` (local `HH:MM`). Absent: the setting is off. */
+  window?: { open: boolean; resumeAt?: string };
 }
 
 /** The task fields the summary list leaves out that {@link InboxTaskView} otherwise always has (core inbox-light.ts `SUMMARY_DROP`). */

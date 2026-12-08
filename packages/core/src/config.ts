@@ -400,6 +400,8 @@ export const KesherConfigSchema = z.object({
       forbiddenPaths: z.array(z.string().max(120)).max(60).optional(),
       commands: z.array(z.string().max(120)).max(40).optional(),
       askBeforeNext: z.object({ antigravity: z.boolean().default(true), local: z.boolean().default(false) }).prefault({}),
+      // Autonomous work hours (shared autonomous-hours.ts): absent = off, so every other install is unchanged.
+      autonomousHours: z.object({ enabled: z.boolean().default(false), from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("23:00"), to: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("08:00") }).optional(),
       // Wait after an Antigravity run that failed quickly, before a remote start (agy-start.ts; absent: 90 s, 0: off).
       agyRestartGapSec: z.number().int().min(0).max(3600).optional(),
       // Research → tasks loop (research-tasks.ts): on unless turned off.

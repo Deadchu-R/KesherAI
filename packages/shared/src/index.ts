@@ -73,6 +73,7 @@ export * from "./device-status.js";
 export * from "./cluster-placement.js";
 export * from "./drive-sync.js";
 export * from "./work-list.js";
+export * from "./autonomous-hours.js";
 export * from "./task-inbox.js";
 export * from "./inbox-summary.js";
 export * from "./design-tab.js";

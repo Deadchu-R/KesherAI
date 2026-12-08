@@ -5,7 +5,7 @@ import { homedir, setPriority, userInfo } from "node:os";
 import { join } from "node:path";
 import { AGENT_GIT_IDENTITY, searchWeb, webFetchTool, type ModelTurn, type ToolContext } from "@kesher/agent";
 import type { ProviderRegistry } from "@kesher/providers";
-import { FREE_PROVIDERS, leadAlertSettings, RELAY_PROVIDERS, OPENCODE_PROVIDER, inboxModelAllowed, redactLeaks, trainingRiskOf, type InboxBusy } from "@kesher/shared";
+import { inAutonomousWindow, FREE_PROVIDERS, leadAlertSettings, RELAY_PROVIDERS, OPENCODE_PROVIDER, inboxModelAllowed, redactLeaks, trainingRiskOf, type InboxBusy } from "@kesher/shared";
 import { DispatchLog, DispatchRuns } from "../dispatch-runs.js";
 import { privacyContext } from "../privacy-guard.js";
 import { UsageLog } from "../usage-log.js";
@@ -479,6 +479,7 @@ export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: Ta
       }
     })(),
   });
-  loop.start(5 * 60_000, () => !!p.config.taskInbox.enabled && !p.config.taskInbox.paused);
+  // Autonomous work hours: no new PR, merge or self-release step starts outside the window.
+  loop.start(5 * 60_000, () => !!p.config.taskInbox.enabled && !p.config.taskInbox.paused && inAutonomousWindow(new Date(), p.config.taskInbox.autonomousHours));
   return loop;
 }
