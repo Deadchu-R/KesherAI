@@ -182,11 +182,18 @@ export function buildHeaders(threads: boolean): Record<string, string> {
  *
  * @param id - The build id.
  * @param lang - "he" or "en".
+ * @param threads - The build needs SharedArrayBuffer: the page then checks itself (GE-20) that it really is
+ *   cross-origin isolated — itself and the frame the game runs in — and says so plainly, in the page's language,
+ *   instead of letting the game die on a missing SharedArrayBuffer.
  */
-export function playerPage(id: string, lang: "he" | "en"): string {
+export function playerPage(id: string, lang: "he" | "en", threads = false): string {
   const he = lang === "he";
   const back = he ? "חזרה" : "Back";
   const reload = he ? "טען מחדש" : "Reload";
+  const isoTitle = he ? "לא במצב מבודד" : "Not isolated";
+  const isoText = he
+    ? "הדף הזה לא מבודד (cross-origin isolated), ומשחק עם חוטים צריך בידוד ו-HTTPS. פתח את הכתובת שנתנה KesherAI — דרך Tailscale או המנהרה — ורענן."
+    : "This page is not cross-origin isolated, and a threaded game needs isolation over HTTPS. Open the address KesherAI gave you — through Tailscale or the tunnel — and reload.";
   return `<!doctype html>
 <html lang="${lang}" dir="${he ? "rtl" : "ltr"}">
 <head>
@@ -199,6 +206,9 @@ export function playerPage(id: string, lang: "he" | "en"): string {
   .bar { position: fixed; top: max(8px, env(safe-area-inset-top)); inset-inline-start: 8px; display: flex; gap: 6px; z-index: 2; opacity: .55; }
   .bar:hover, .bar:focus-within { opacity: 1; }
   button { min-width: 44px; min-height: 44px; border: 0; border-radius: 22px; padding: 0 14px; background: #000a; color: #fff; font: 15px system-ui, sans-serif; }
+  #iso.on { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; box-sizing: border-box; background: #101418; color: #e8eef4; text-align: center; font: 15px/1.5 system-ui, sans-serif; }
+  #iso h2 { margin: 0; font-size: 18px; }
+  #iso p { margin: 0; max-width: 34rem; color: #b7c3d0; }
 </style>
 </head>
 <body>
@@ -207,10 +217,25 @@ export function playerPage(id: string, lang: "he" | "en"): string {
   <button type="button" id="back" aria-label="${back}">&#8592; ${back}</button>
   <button type="button" id="reload" aria-label="${reload}">&#8635;</button>
 </div>
+<div id="iso" hidden role="status">
+  <h2>${isoTitle}</h2>
+  <p>${isoText}</p>
+  <button type="button" id="iso-reload">${reload}</button>
+</div>
 <script>
   // The game origin has no home page: back goes to the app's page that opened this one, else the tab closes.
   document.getElementById("back").onclick = () => { if (history.length > 1) history.back(); else window.close(); };
   document.getElementById("reload").onclick = () => { document.getElementById("game").contentWindow.location.reload(); };
+  // Self-check (GE-20): a threaded build runs only cross-origin isolated; say so plainly instead of a SharedArrayBuffer crash.
+  const iso = window.__kesherIsolation = { threads: ${threads}, isolated: !!window.crossOriginIsolated, frameIsolated: null };
+  const isoShow = () => { const el = document.getElementById("iso"); el.hidden = false; el.classList.add("on"); };
+  const isoCheck = () => { if (iso.threads && (!iso.isolated || iso.frameIsolated === false)) isoShow(); };
+  isoCheck();
+  document.getElementById("game").addEventListener("load", () => {
+    iso.frameIsolated = !!document.getElementById("game").contentWindow?.crossOriginIsolated;
+    isoCheck();
+  });
+  document.getElementById("iso-reload").onclick = () => location.reload();
 </script>
 </body>
 </html>
