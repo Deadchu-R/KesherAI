@@ -5617,3 +5617,10 @@ Node 22), not on the PC.
 - Language and weight: tests only, plus a one-line choice of path module; nothing to move to another runtime.
 - Tasks: none new; next in line for this list is the external local engine as a provider (Models and agents), then the fixed engine slot per agent kind (needs a measurement on the PC).
 - Stopped at: tests green, lint and typecheck clean.
+
+## 2026-12-08 Pictures per term and retention tuning (study-c; no new research, follows the Aids and FSRS entries)
+- Models followed: Anki's FSRS "desired retention" optimizer (suggests a value from the review log, never changes it unasked), Quizlet's picture-per-term cards (here without image search or downloads: a drawn glyph per kind, or her own photo).
+- Language and weight: pure TypeScript, one pass over reviews / terms; a picture is shrunk on the device to at most 220 px and stored in localStorage (60 pictures, 80 KB each); nothing to move to another runtime.
+- Tasks: check the glyphs and the picture picker at 390 px (gallery) and 1280 px, the retention card on Progress; next: the phone's own progress page, an apply switch once the schedule has a target setting, and syncing pictures through the deck file.
+- Stopped at: both items done in code; next in the Study list is a real student's feedback and the retention card on the phone.
+

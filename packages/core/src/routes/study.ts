@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, statfs, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { replaceFile, uniqueTmp } from "../replace-file.js";
-import { type StudyPrefs, studyFeed, courseWeb, whereTerm, cardsToTsv, examPlan, formatStats, GOAL_KINDS, recentMistakes, topicMastery, weakLectures, type StudyFormat, mockHistory } from "@kesher/shared";
+import { type StudyPrefs, studyFeed, courseWeb, whereTerm, cardsToTsv, examPlan, formatStats, suggestRetention, GOAL_KINDS, recentMistakes, topicMastery, weakLectures, type StudyFormat, mockHistory } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
 import { youtubeSearch, cleanYoutube, ensureYtDlp, webLectureVideo, youtubeId, youtubeLecture } from "../youtube-lecture.js";
@@ -589,6 +589,8 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices): Prom
         .map((m) => ({ ...m, title: d.lectures.find((l) => l.id === m.lectureId)?.title ?? "" }))
         .filter((m) => m.title),
       reviews: d.reviews.length,
+      // A suggestion only (never applied by itself): the target retention her own history points to.
+      retention: suggestRetention(d.reviews),
       // Lectures with an answered quiz question (the path's ❓ step, design CoursePath).
       quizzed: [...new Set(d.quizzes.filter((z) => z.answers || z.marks).flatMap((z) => z.questions.map((q) => q.lectureId).filter((x): x is string => !!x)))],
     };

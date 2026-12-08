@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { type StudyLecture } from "@kesher/shared";
-import { conceptMap, factCards, graphLayout, nextSteps, termMiniCards, timeline, type NextStep } from "../../study-aids";
+import { conceptMap, factCards, graphLayout, nextSteps, TERM_GLYPHS, termMiniCards, timeline, type NextStep, type TermKind } from "../../study-aids";
+import { TERM_PICS_KEY, fitSize, parsePictures, pictureKey, withPicture, type TermPictures } from "../../study-term-pictures";
 import { L } from "./common";
 import { StudyAudioOverview } from "./StudyAudioOverview";
 
@@ -18,6 +20,32 @@ const STEP_TEXT: Record<NextStep, [string, string]> = {
   quiz: ["לבדוק את עצמי בבוחן", "Test myself with a quiz"],
 };
 
+/** Name of each kind of term, for the picture's label. */
+const KIND_NAME: Record<TermKind, [string, string]> = {
+  formula: ["נוסחה", "Formula"],
+  date: ["תאריך", "Date"],
+  process: ["תהליך", "Process"],
+  definition: ["הגדרה", "Definition"],
+};
+
+/** Reads the pictures kept on this device (empty when storage is blocked). */
+function loadPics(): TermPictures {
+  try { return parsePictures(localStorage.getItem(TERM_PICS_KEY)); } catch { return {}; }
+}
+
+/** Shrinks a picked image file to a small data URL (no upload; it never leaves the device). */
+async function shrink(file: File): Promise<string | undefined> {
+  if (!file.type.startsWith("image/")) return undefined;
+  const bmp = await createImageBitmap(file);
+  const { w, h } = fitSize(bmp.width, bmp.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d")?.drawImage(bmp, 0, 0, w, h);
+  bmp.close();
+  return canvas.toDataURL("image/jpeg", 0.7);
+}
+
 /**
  * The "Aids" view of a lecture: a concept map (a list, plus a drawn graph on wide screens), per-term cards, a timeline, formula and definition cards and a practical checklist,
  * all made from the lecture's own text by plain logic (study-aids.ts), so nothing waits for a model. The same page
@@ -28,6 +56,13 @@ export function StudyAids({ lecture, courseId, cardCount, onStep }: { lecture: S
   const map = conceptMap(lecture.terms ?? [], text);
   const graph = graphLayout(map, GRAPH_SIZE);
   const minis = termMiniCards(lecture.terms ?? [], text);
+  const [pics, setPics] = useState<TermPictures>(loadPics);
+  /** Sets or removes (url undefined) her own picture of a term, kept in this browser only. */
+  const setPic = (term: string, url: string | undefined) => {
+    const next = withPicture(pics, pictureKey(lecture.id, term), url);
+    setPics(next);
+    try { localStorage.setItem(TERM_PICS_KEY, JSON.stringify(next)); } catch { /* storage full or blocked: the picture stays for this visit */ }
+  };
   const dates = timeline(text);
   const facts = factCards(text);
   const { steps, next } = nextSteps({ summary: lecture.summary, terms: lecture.terms, notes: lecture.notes, audio: lecture.audio, cardCount });
@@ -78,6 +113,7 @@ export function StudyAids({ lecture, courseId, cardCount, onStep }: { lecture: S
           <div className="study-aids-minis">
             {minis.map((m) => (
               <div key={m.term} className="study-aids-mini">
+                <TermPicture kind={m.kind} url={pics[pictureKey(lecture.id, m.term)]} term={m.term} onPick={(u) => setPic(m.term, u)} />
                 <b dir="auto">{m.term}{m.en && m.en !== m.term ? <span className="muted" dir="ltr"> · {m.en}</span> : null}</b>
                 {m.explain && <p dir="auto">{m.explain}</p>}
                 {m.example && <p className="muted small" dir="auto">“{m.example}”</p>}
@@ -103,6 +139,30 @@ export function StudyAids({ lecture, courseId, cardCount, onStep }: { lecture: S
         </section>
       )}
       {!map.length && !dates.length && !facts.length && <p className="muted">{L("אין בטקסט מספיק חומר למפה, לציר זמן או לנוסחאות. סכמו את ההרצאה כדי לקבל מונחים.", "The text has too little for a map, a timeline or formulas. Summarize the lecture to get terms.")}</p>}
+    </div>
+  );
+}
+
+/**
+ * The picture of one term card: her own picture when she attached one (with a remove button), otherwise a simple
+ * drawn glyph for the kind of term. "Add picture" opens the phone's or computer's file picker; nothing is uploaded.
+ */
+function TermPicture({ kind, url, term, onPick }: { kind: TermKind; url?: string; term: string; onPick: (url: string | undefined) => void }) {
+  const kindName = L(...KIND_NAME[kind]);
+  return (
+    <div className="study-aids-pic">
+      {url
+        ? <img src={url} alt={L(`התמונה שלי: ${term}`, `My picture: ${term}`)} />
+        : <svg viewBox="0 0 24 24" role="img" aria-label={kindName}><title>{kindName}</title><path d={TERM_GLYPHS[kind]} /></svg>}
+      <label className="button ghost small">
+        {url ? L("להחליף תמונה", "Change picture") : L("הוספת תמונה", "Add picture")}
+        <input type="file" accept="image/*" hidden onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void shrink(f).then((u) => u && onPick(u), () => undefined);
+        }} />
+      </label>
+      {url && <button type="button" className="ghost small" onClick={() => onPick(undefined)}>{L("הסרה", "Remove")}</button>}
     </div>
   );
 }

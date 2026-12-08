@@ -1,5 +1,5 @@
 /** What the Study page's parts share: the language helper, the row shapes, and small helpers. */
-import { type BacklogPlan, type ExamPlan, type StudySyllabus, type StudyCourseSummary, type StudyDrug, type StudyCourse, type StudyFormat, type StudyLecture } from "@kesher/shared";
+import { type BacklogPlan, type RetentionSuggestion, type ExamPlan, type StudySyllabus, type StudyCourseSummary, type StudyDrug, type StudyCourse, type StudyFormat, type StudyLecture } from "@kesher/shared";
 import { getLocale, he$ } from "../../i18n";
 import { toast } from "../../library";
 
@@ -8,7 +8,7 @@ export const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : e
 export type CourseRow = StudyCourse & { lectures: number; cards: number; due: number; daysLeft?: number; perDay?: number; backlog?: { steady: BacklogPlan; gentle: BacklogPlan } };
 export type LectureRow = Omit<StudyLecture, "text" | "summary"> & { chars: number; summarized: boolean; cards: number };
 export interface CourseInfo { course: StudyCourse; lectures: LectureRow[]; cards: number; due: number; drugs: StudyDrug[]; quizzes: Array<{ id: string; t: number; score?: number; of: number }>; plan: ExamPlan | null; pastExams?: Array<{ id: string; title: string; t: number; chars: number }>; syllabus?: StudySyllabus | null; courseSummary?: StudyCourseSummary | null; mocks?: Array<{ t: number; grade: number }> }
-export interface Progress { formats: Array<{ format: StudyFormat; n: number; recall: number; enough: boolean }>; byKind: Array<{ kind: string; formats: Progress["formats"] }>; weak: Array<{ lectureId: string; title: string; correct: number; n: number }>; mastery?: Array<{ lectureId: string; title: string; mastery: number; n: number; change: number }>; reviews: number; quizzed?: string[] }
+export interface Progress { formats: Array<{ format: StudyFormat; n: number; recall: number; enough: boolean }>; byKind: Array<{ kind: string; formats: Progress["formats"] }>; weak: Array<{ lectureId: string; title: string; correct: number; n: number }>; mastery?: Array<{ lectureId: string; title: string; mastery: number; n: number; change: number }>; reviews: number; quizzed?: string[]; retention?: RetentionSuggestion }
 
 export const FORMAT_NAME: Record<StudyFormat, [string, string]> = {
   text: ["טקסט", "Text"],

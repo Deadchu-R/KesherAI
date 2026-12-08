@@ -16,7 +16,7 @@ import { StudyFeed } from "../StudyFeed";
 import { StudyNotesTab } from "../StudyTimeNotes";
 import { OcclusionCard } from "../StudyOcclusion";
 import { StudyMatch } from "../StudyMatch";
-import { SIMILAR_MARK, markdownTableCsv, type ExamPlan, type StudySyllabus, type StudyLevel, syllabusNow, toolsFor, clinicalField, STUDY_FIELDS, STUDY_FORMATS, type StudyCard, type StudyLecture, type StudyQuiz, type StudyTerm } from "@kesher/shared";
+import { RETENTION_MIN_REVIEWS, type RetentionSuggestion, SIMILAR_MARK, markdownTableCsv, type ExamPlan, type StudySyllabus, type StudyLevel, syllabusNow, toolsFor, clinicalField, STUDY_FIELDS, STUDY_FORMATS, type StudyCard, type StudyLecture, type StudyQuiz, type StudyTerm } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { QuestionCheck } from "../StudyQuestionCheck";
 import { speak, stopSpeaking } from "../Speak";
@@ -970,6 +970,28 @@ function TopicMasteryCard({ courseId, rows }: { courseId: string; rows: NonNulla
   );
 }
 
+/**
+ * How much she remembered against what the schedule aims for, with a suggested target. Only a suggestion: nothing is
+ * changed by itself (the schedule keeps its target until she chooses otherwise).
+ */
+function RetentionCard({ r }: { r: RetentionSuggestion }) {
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const text: Record<RetentionSuggestion["change"], [string, string]> = {
+    wait: [`עוד מעט נתונים (${r.n} מתוך ${RETENTION_MIN_REVIEWS} חזרות). המשיכו לחזור על כרטיסיות.`, `Not enough data yet (${r.n} of ${RETENTION_MIN_REVIEWS} reviews). Keep reviewing your cards.`],
+    keep: ["מה שאת זוכרת קרוב ליעד של החזרה המרווחת. אין צורך לשנות.", "What you remember is close to the schedule's target. No change needed."],
+    raise: [`את זוכרת פחות מהיעד, אז כדאי להעלות ל-${pct(r.suggested)}: כרטיסיות יחזרו מוקדם יותר.`, `You remember less than the target, so raising it to ${pct(r.suggested)} would bring cards back sooner.`],
+    lower: [`את זוכרת יותר מהיעד, אז אפשר להוריד ל-${pct(r.suggested)}: פחות חזרות לאותה תוצאה.`, `You remember more than the target, so lowering it to ${pct(r.suggested)} gives fewer reviews for the same result.`],
+  };
+  return (
+    <div className="card study-retention">
+      <h2>{L("יעד הזכירה של החזרה המרווחת", "Spaced-review target")}</h2>
+      <p dir="auto">{L(`היעד עכשיו ${pct(r.current)}.`, `The target now is ${pct(r.current)}.`)}{r.n > 0 && L(` זכרת בפועל ${pct(r.observed)} (${r.n} חזרות).`, ` You actually remembered ${pct(r.observed)} (${r.n} reviews).`)}</p>
+      <p dir="auto"><b>{L("הצעה", "Suggestion")}:</b> {L(...text[r.change])}</p>
+      {r.change !== "keep" && r.change !== "wait" && <p className="muted small" dir="auto">{L("זו הצעה בלבד; שום דבר לא משתנה מעצמו.", "This is only a suggestion; nothing changes by itself.")}</p>}
+    </div>
+  );
+}
+
 function ProgressView({ courseId }: { courseId: string }) {
   const [p, setP] = useState<Progress | null>(null);
   useEffect(() => void api<Progress>(`/api/study/courses/${courseId}/progress`).then(setP, (e: Error) => toast(e.message)), [courseId]);
@@ -995,6 +1017,7 @@ function ProgressView({ courseId }: { courseId: string }) {
         )}
         {best && <p dir="auto"><b>{L("המלצה", "Suggestion")}:</b> {L(`${fmtName(best.format)} עבד לך הכי טוב (${Math.round(best.recall * 100)}%). חזרה מרווחת ובחנים נשארים תמיד — הם עוזרים לכולם.`, `${fmtName(best.format)} worked best for you (${Math.round(best.recall * 100)}%). Spaced review and quizzes stay on: they help everyone.`)}</p>}
       </div>
+      {p.retention && <RetentionCard r={p.retention} />}
       {!!p.mastery?.length && <TopicMasteryCard courseId={courseId} rows={p.mastery} />}
       {p.weak.length > 0 && !p.mastery?.length && (
         <div className="card">
