@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EDIT_ACTIONS, backHref, checkRequest, editInActions, isEditor, openHref, returnChipHref, runHandoff, ticketOf, type EditorId, type HandoffDeps, type OpenRequest } from "./editor-handoff";
+import { EDIT_ACTIONS, backHref, checkRequest, editInActions, image3dAvailable, isEditor, openHref, returnChipHref, runHandoff, ticketOf, type EditorId, type HandoffDeps, type OpenRequest } from "./editor-handoff";
 import { pageInput } from "./page-input";
 
 const req: OpenRequest = { from: "model-editor", to: "image-editor", chat: "abc", file: "shared/wood.png", ret: "shared/chair-working.glb", slot: "Seat:map", guide: "shared/uv.png" };
@@ -85,4 +85,14 @@ test("cancelling the Install window opens nothing; an install that does not come
   assert.ok(!no.log.some((l) => l.startsWith("go:")));
   const odd: HandoffDeps = { installed: async () => false, offerInstall: async () => true, go: () => assert.fail("must not open") };
   assert.equal(await runHandoff(odd, "model-editor", "#/x", "w"), "failed");
+});
+
+test("Make 3D is offered with a ready local flow or when the chat runs 3D on another computer", () => {
+  const ready = [{ id: "3d-hunyuan", installed: true, allowed: true }];
+  assert.equal(image3dAvailable(ready, "here"), true);
+  assert.equal(image3dAvailable([], "peer"), true);
+  assert.equal(image3dAvailable([], "here"), false);
+  assert.equal(image3dAvailable([], undefined), false);
+  assert.equal(image3dAvailable([{ id: "3d-x", installed: true, allowed: false }], "none"), false);
+  assert.equal(image3dAvailable([{ id: "img-x", installed: true, allowed: true }]), false);
 });

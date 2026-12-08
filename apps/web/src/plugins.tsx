@@ -7,7 +7,7 @@ import { createConversation, toast } from "./library";
 import { getLocale } from "./i18n";
 import { pluginAskMessage, surfaceFrameEvent, type PluginSurfaceDecl, type SurfaceFrameEvent } from "./plugin-surfaces";
 import { requestInstall } from "./InstallWindow";
-import { backHref, checkRequest, isEditor, openHref, runHandoff, ticketOf, type Capabilities, type EditorId, type HandoffDeps, type OpenRequest } from "./editor-handoff";
+import { backHref, checkRequest, isEditor, openHref, runHandoff, ticketOf, image3dAvailable, type Capabilities, type EditorId, type HandoffDeps, type OpenRequest } from "./editor-handoff";
 
 /** A file as a `data:` URL, the form plugin pages get pictures and sound in. */
 /**
@@ -114,13 +114,16 @@ async function saveInChat(chat: string, data: unknown, name: string): Promise<st
 }
 
 /**
- * Which optional tools the "Edit in…" menus can use on this computer. In remote the same question goes to the PC.
+ * Which optional tools the "Edit in…" menus can use. In remote the same question goes to the PC.
  *
- * @returns `image3d`: a picture-to-3D flow is listed, ComfyUI is installed and business mode lets it run.
+ * @param conversationId - The chat the editor was opened from: when its computer choice sends 3D work to another
+ *   computer, "Make 3D" is offered even if this one has no ComfyUI flow.
+ * @returns `image3d`: a picture-to-3D flow is ready here (listed, installed, allowed by business mode) or runs elsewhere.
  */
-export async function editorCapabilities(): Promise<Capabilities> {
+export async function editorCapabilities(conversationId?: string): Promise<Capabilities> {
   const flows = await api<Array<{ id: string; installed?: boolean; allowed?: boolean }>>("/api/comfy-ui/flows").catch(() => []);
-  return { image3d: flows.some((f) => f.id.startsWith("3d-") && f.installed === true && f.allowed === true) };
+  const where = conversationId ? await api<{ target?: string }>(`/api/devices/target?kind=3d&conversation=${encodeURIComponent(conversationId)}`).catch(() => undefined) : undefined;
+  return { image3d: image3dAvailable(flows, where?.target) };
 }
 
 /** The item a plugin surface's frame shows (what its page gets from `surface.item`). */
@@ -425,13 +428,13 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
         }
         // Which "Edit in…" entries exist on this computer: the picture-to-3D one only when a 3D tool is here (hidden otherwise).
         case "editor.capabilities":
-          return editorCapabilities();
+          return editorCapabilities(input?.conversationId);
         // "Make a 3D model from this" (the picture editor): the picture into the chat's folder, the model made from it
         // (the chat's make_3d; the first time its download is asked first), the 3D editor opened on it with the way back.
         case "editor.make3d": {
           need("image");
           if (!input) throw new Error("This page was not opened from a chat.");
-          if (!(await editorCapabilities()).image3d) throw new Error("No picture-to-3D tool is set up on this computer (the Nodes page).");
+          if (!(await editorCapabilities(input.conversationId)).image3d) throw new Error("No picture-to-3D tool is set up on this computer or the one this chat uses (the Nodes page).");
           const he = getLocale() === "he";
           const picture = await saveInChat(input.conversationId, p.data, String(p.name ?? "picture.png"));
           const post = (download: boolean) => fetch(withToken(`/api/conversations/${encodeURIComponent(input.conversationId)}/files/model3d`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ image: picture, download, colours: p.colours !== false }) });

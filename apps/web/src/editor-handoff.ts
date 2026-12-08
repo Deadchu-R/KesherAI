@@ -47,6 +47,18 @@ export interface Capabilities {
   image3d: boolean;
 }
 
+/**
+ * Whether the "Make a 3D model" entry is offered: a picture-to-3D flow is ready on this computer, or the chat's
+ * computer choice sends 3D work to another of the user's computers (the server's `GET /api/devices/target?kind=3d`
+ * says `peer`), so a laptop with no ComfyUI still shows the entry when its chat runs 3D on the PC.
+ *
+ * @param flows - The ready flows listed here (`/api/comfy-ui/flows`).
+ * @param target - Where the chat's 3D jobs run (`target` of the device-target answer), when it is known.
+ */
+export function image3dAvailable(flows: ReadonlyArray<{ id: string; installed?: boolean; allowed?: boolean }>, target?: string): boolean {
+  return target === "peer" || flows.some((f) => f.id.startsWith("3d-") && f.installed === true && f.allowed === true);
+}
+
 /** One entry of an editor's "Edit in…" menu. */
 export interface EditAction {
   id: "texture" | "audio" | "make3d";
