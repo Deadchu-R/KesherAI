@@ -72,3 +72,18 @@ test("the schedule text: off, the old one-window shape, and a weekly row", () =>
   assert.match(scheduleText({ autonomousHours: { enabled: true, rows: [row] } }, at), /Active now until 17:00\./);
   assert.match(scheduleText({ autonomousHours: { enabled: true, rows: [] } }, at), /Rows: none\. Never active\./);
 });
+
+test("device_target_status reads this chat's computer choice and says a refused one", async () => {
+  const here = { ramMb: 65536, vramMb: 24576, power: "ac" as const, game: true };
+  const asked: Array<string | undefined> = [];
+  const tools = statusSurfaceTools({ version: async () => ({ version: "1" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({}), now: () => 7, deviceTarget: async (_job, runOn) => (asked.push(runOn), { target: "none", reason: "game", heavy: true, refused: "game-running", here, me: "PC" }) });
+  const t = tools.find((x) => x.spec.name === "device_target_status")!;
+  const ctx = { signal: new AbortController().signal, recordChange: () => undefined };
+  const r = await t.run({}, { ...ctx, runOn: "here" });
+  assert.deepEqual(asked, ["here"]);
+  assert.match(r.output, /a game is running on this computer/);
+  assert.match(r.output, /set to this computer but that was refused \(game-running\)/);
+  await t.run({}, ctx);
+  assert.equal(asked[1], undefined);
+  assert.match((await t.run({}, ctx)).output, /This chat is on auto/);
+});

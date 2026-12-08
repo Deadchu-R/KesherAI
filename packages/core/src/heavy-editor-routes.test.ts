@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JobTarget } from "./device-profile.js";
@@ -50,4 +50,44 @@ test("the Images progress route answers an empty object for an unknown request",
     assert.equal(r.statusCode, 200);
     assert.deepEqual(r.json(), {});
   });
+});
+
+/** The chat's own computer choice (Conversation.runOn) reaches the target router on every wired route, and a refused one is said. */
+test("the editors' 3D routes and the Images route pass the chat's choice and say a refused one", async () => {
+  const data = await mkdtemp(join(tmpdir(), "kesher-core-"));
+  const server = await createKesherServer({ dataDir: data, autodetect: false, pluginRoots: [] });
+  const asked: Array<string | undefined> = [];
+  const s = server.services as unknown as { devices: { target: (job: unknown, runOn?: string) => Promise<unknown>; peer: () => undefined } };
+  // The router's answer for a pin it refused: the automatic pick (nowhere, on battery) with the refusal named.
+  s.devices.target = async (_job, runOn) => (asked.push(runOn), { target: "none", reason: "battery", heavy: true, refused: "game-running", asked: "Desk-PC", here: { ramMb: 0 }, me: "Laptop" });
+  s.devices.peer = () => undefined;
+  try {
+    const chat = (await server.app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "chat", modelId: "fake/m" } })).json<{ id: string }>().id;
+    assert.equal((await server.app.inject({ method: "PATCH", url: `/api/conversations/${chat}`, payload: { runOn: "device-abcdef12" } })).statusCode, 200);
+    const m = await server.app.inject({ method: "POST", url: `/api/conversations/${chat}/files/model3d`, payload: { image: "shared/a.png" } });
+    assert.equal(m.statusCode, 409);
+    assert.match(m.json<{ error: string }>().error, /Desk-PC.*game is running on it/, "the refusal is named, not silent");
+    const p = await server.app.inject({ method: "POST", url: `/api/conversations/${chat}/files/paint3d`, headers: { "accept-language": "he" }, payload: { model: "3d/a.glb", look: "wood" } });
+    assert.equal(p.statusCode, 409);
+    assert.match(p.json<{ error: string }>().error, /הבחירה של הצ'אט \(Desk-PC\) לא התקבלה: משחק רץ בו עכשיו/);
+    // The Images route: a local picture model asked for from this chat.
+    const file = join(data, "models", "image/acme/SDXL-Lite/sdxl-lite.safetensors");
+    await mkdir(join(file, ".."), { recursive: true });
+    await writeFile(file, "x");
+    await server.app.inject({ method: "GET", url: "/api/models" });
+    const img = await server.app.inject({ method: "POST", url: `/api/images?conversation=${chat}`, payload: { modelId: "sdcpp/acme/SDXL-Lite/sdxl-lite.safetensors", prompt: "a cat", width: 512, height: 512, steps: 4 } });
+    assert.equal(img.statusCode, 409, img.body);
+    assert.match(img.json<{ error: string }>().error, /Desk-PC.*game is running on it/);
+    assert.deepEqual(asked, ["device-abcdef12", "device-abcdef12", "device-abcdef12"]);
+    // A chat on auto asks with no choice, and the target route answers the choice and the note for the card.
+    await server.app.inject({ method: "PATCH", url: `/api/conversations/${chat}`, payload: { runOn: null } });
+    const t = (await server.app.inject({ url: `/api/devices/target?kind=image&conversation=${chat}` })).json<{ runOn?: string; note?: string }>();
+    assert.equal(asked.at(-1), undefined);
+    assert.equal(t.runOn, undefined);
+    const pinned = (await server.app.inject({ url: "/api/devices/target?kind=image&runOn=here" })).json<{ runOn?: string; note?: string }>();
+    assert.equal(pinned.runOn, "here");
+    assert.match(pinned.note ?? "", /was not used/);
+  } finally {
+    await server.close();
+  }
 });

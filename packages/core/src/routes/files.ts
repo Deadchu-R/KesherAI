@@ -9,7 +9,8 @@ import { buildExecutableTool, csvRows, docxHtml, documentText, pptxSlides, resol
 import type { KesherServices } from "../services.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
 import { paintModel, pictureTo3d } from "../chat-tools-media.js";
-import { heavyRefusal, mayRunHere, readSendFile, runOnPeer, whyNotHere, type HeavyRouteDeps } from "../heavy-route.js";
+import { cleanRunChoice } from "@kesher/shared";
+import { choiceNote, heavyRefusal, mayRunHere, readSendFile, runOnPeer, whyNotHere, type HeavyRouteDeps } from "../heavy-route.js";
 import { cubeText, parseCube } from "../video-lut.js";
 import { checkSegments, cutVideo, MAX_LUTS, EXPORT_HEIGHTS, TRANSITIONS, extractSound, findScenes, findSilences, SHAPES, srtOf, type MusicTrack, type TextOverlay } from "../video-cut.js";
 import { pickLanguage, toWav } from "../speech-tools.js";
@@ -183,7 +184,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
   // The laptop guard (CH-15, heavy-route.ts) for the editors' ComfyUI graphs: never on a laptop on battery; the picture
   // goes with the job to the computer that can carry it, or the editor gets a plain refusal (409, code device-guard).
   const route: HeavyRouteDeps = {
-    target: (job) => s.devices.target(job),
+    target: (job, runOn) => s.devices.target(job, runOn),
     peer: (id) => s.devices.peer(id),
     saveAsset: async (data, mime, from) => (await s.assets.save(data, mime, { sourceModelId: `device:${from}` })).id,
   };
@@ -191,10 +192,12 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
   app.post<{ Params: { id: string }; Body: { image?: string; download?: boolean; colours?: boolean } }>("/api/conversations/:id/files/model3d", async (req, reply) => {
     const root = await folderOf(req.params.id);
     if (!root) return reply.code(404).send({ error: "Conversation not found" });
-    const t = await s.devices.target({ kind: "3d" });
+    // The chat's own computer choice; a refused one is said in the answer (`note`), never dropped silently.
+    const t = await s.devices.target({ kind: "3d" }, cleanRunChoice(s.library.summary(req.params.id)?.runOn));
+    const note = choiceNote(t, lang(req));
     if (!mayRunHere(t)) {
       const peer = t.target === "peer" && t.id ? s.devices.peer(t.id) : undefined;
-      if (!peer) return reply.code(409).send({ error: heavyRefusal({ ...t, target: "none" }, "3d", lang(req)), code: "device-guard" });
+      if (!peer) return reply.code(409).send({ error: [note, heavyRefusal({ ...t, target: "none" }, "3d", lang(req))].filter(Boolean).join(" "), code: "device-guard" });
       const file = await readSendFile(root, req.body?.image);
       if (file === "too-large") return reply.code(409).send({ error: heavyRefusal({ ...t, name: peer.name }, "3d", lang(req)), code: "device-guard" });
       if (!file) return reply.code(400).send({ error: "The picture must be one attached to this chat." });
@@ -206,7 +209,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
         const r = await runOnPeer(route, peer, "make_3d", { image: file.name, colours: req.body?.colours === true }, AbortSignal.any([ac.signal, AbortSignal.timeout(30 * 60_000)]), { file, workspace: root });
         const path = r.files?.[0];
         // Nothing came back: the other computer said why (its model is missing there, say); never a download from here.
-        return path ? { path, device: peer.name } : reply.code(409).send({ error: `${peer.name}: ${r.output.replace(/^Made on .*?the user can see it here\.\s*/, "").slice(0, 500)}`, code: "device-guard" });
+        return path ? { path, device: peer.name, ...(note ? { note } : {}) } : reply.code(409).send({ error: `${peer.name}: ${r.output.replace(/^Made on .*?the user can see it here\.\s*/, "").slice(0, 500)}`, code: "device-guard" });
       } catch (err) {
         return reply.code(502).send({ error: `${peer.name}: ${(err as Error).message}` });
       } finally {
@@ -232,7 +235,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
     try {
       const made = await pictureTo3d(flows, root, String(req.body?.image ?? ""), AbortSignal.timeout(30 * 60_000), colours);
       if ("error" in made) return reply.code(400).send(made);
-      return made;
+      return note ? { ...made, note } : made;
     } finally {
       modelling = false;
     }
@@ -247,7 +250,8 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
     if (!look) return reply.code(400).send({ error: "Say how it should look." });
     // The laptop guard: painting is not sent on (the model may be far over what one request carries); the answer names
     // the computer that could do it.
-    const t = await s.devices.target({ kind: "3d" });
+    const t = await s.devices.target({ kind: "3d" }, cleanRunChoice(s.library.summary(req.params.id)?.runOn));
+    const note = choiceNote(t, lang(req));
     if (!mayRunHere(t)) {
       const l = lang(req);
       const name = t.target === "peer" ? t.name : undefined;
@@ -256,7 +260,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
         : l === "he"
           ? `לא הופעל: צביעת המודל — ${whyNotHere(t, "he")}. ${name} יכול לצבוע אותו: פתחו את KesherAI ב-${name} וצבעו שם.`
           : `Not run: painting the model: ${whyNotHere(t, "en")}. ${name} can paint it: open KesherAI on ${name} and paint it there.`;
-      return reply.code(409).send({ error, code: "device-guard" });
+      return reply.code(409).send({ error: [note, error].filter(Boolean).join(" "), code: "device-guard" });
     }
     const flows = s.conversations.flows;
     if (!flows) return reply.code(409).send({ error: "ComfyUI's ready flows are not set up here (the Nodes page)." });
@@ -274,7 +278,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
     try {
       const made = await paintModel(flows, root, String(req.body?.model ?? ""), look, AbortSignal.timeout(30 * 60_000));
       if ("error" in made) return reply.code(400).send(made);
-      return made;
+      return note ? { ...made, note } : made;
     } finally {
       modelling = false;
     }

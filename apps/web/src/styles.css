@@ -1048,6 +1048,10 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .device-target-answer.warn { color: var(--warn, #c98a00); }
 .device-target-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .device-target-list li, .device-target-lines span { overflow-wrap: anywhere; min-width: 0; }
+.device-target-choice { min-width: 0; gap: 6px; }
+.device-target-choice button { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.device-target-lines .warn, .device-target-list .pill { overflow-wrap: anywhere; max-width: 100%; }
+.cluster-status p.warn, .device-target-lines span.warn, .device-target-choice .warn { color: var(--warn, #c98a00); margin: 0; }
 @media (max-width: 480px) { .device-badge { max-width: 120px; } }
 .block { display: block; }
 .device-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

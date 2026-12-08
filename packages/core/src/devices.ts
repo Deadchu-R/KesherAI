@@ -6,8 +6,8 @@ import type { GoogleDrive } from "./google.js";
 import type { McpManager, McpServerConfig } from "./mcp.js";
 import { unityRelay } from "./mcp.js";
 import { findAddress } from "./device-address.js";
-import { cleanAwayNote, type AwayNote } from "@kesher/shared";
-import { cleanProfile, pickJobTarget, type DeviceProfile, type JobNeed, type JobTarget } from "./device-profile.js";
+import { cleanAwayNote, type AwayNote, type RunChoice } from "@kesher/shared";
+import { cleanProfile, pickWithChoice, type DeviceProfile, type JobNeed, type JobTarget } from "./device-profile.js";
 
 /**
  * "My devices": computers signed in to the same Google account find each
@@ -342,12 +342,13 @@ export class Devices {
    * here; heavy ones never run on this computer while it is on battery or short of graphics memory.
    *
    * @param job - What the job needs.
+   * @param runOn - The chat's own choice (`Conversation.runOn`; undefined = auto). A refused choice is reported in `refused`.
    * @returns The pick, this computer's profile, and its name.
    */
-  async target(job: JobNeed): Promise<JobTarget & { here: DeviceProfile; me: string }> {
+  async target(job: JobNeed, runOn?: RunChoice): Promise<JobTarget & { here: DeviceProfile; me: string }> {
     const here = (await this.d.profile?.().catch(() => undefined)) ?? { ramMb: 0 };
     const others = this.views.filter((v) => !v.me).map((v) => ({ id: v.id, name: v.name, online: v.online && !v.asleepSince, ...(v.profile ? { profile: v.profile } : {}) }));
-    return { ...pickJobTarget(job, here, others), here, me: hostname() };
+    return { ...pickWithChoice(job, here, others, runOn), here, me: hostname() };
   }
 
   /**

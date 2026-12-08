@@ -65,6 +65,8 @@ export interface ToolContext {
   env?: Record<string, string>;
   /** Lets a foreground command move to the background at its timeout or on the user's button (see ShellDetach). Optional. */
   detach?: import("./shell.js").ShellDetach;
+  /** Which computer carries this chat's heavy work (`Conversation.runOn`): "here" or a `device-…` id; absent = auto. */
+  runOn?: string;
   /** The chat's web search settings (sites, depth). */
   web?: import("@kesher/shared").WebPrefs;
   /** Opens a page through Tor, for a page that does not open directly (when Tor is installed and the chat allows it). */

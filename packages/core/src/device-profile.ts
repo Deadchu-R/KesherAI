@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { totalmem } from "node:os";
 import { join } from "node:path";
+import { deviceProviderId, planWithChoice, SELF_NODE_ID, type ChoiceOutcome, type ChoiceRefusal, type ClusterNode, type RunChoice } from "@kesher/shared";
 
 /**
  * Device capability profile and the laptop guard (CH-15, research c-20261122-06 §3-§4 and c-20261122-13 Part B):
@@ -54,7 +55,7 @@ export const HEAVY_MODEL_B = 8;
 export const HEAVY_DEFAULT_VRAM_MB = 6144;
 
 /** Why a job goes where it goes. `light`: not heavy; `fits`: this computer can carry it; the rest say why not here. */
-export type TargetReason = "light" | "fits" | "battery" | "low-vram";
+export type TargetReason = "light" | "fits" | "battery" | "low-vram" | "game" | "pinned";
 
 /** One computer the router may pick. */
 export interface TargetCandidate {
@@ -72,6 +73,10 @@ export interface JobTarget {
   /** The other computer (only for `peer`). */
   id?: string;
   name?: string;
+  /** Set when the chat's own choice (`Conversation.runOn`) was refused: why. The pick above is then the automatic one. */
+  refused?: ChoiceRefusal;
+  /** The name of the computer the chat asked for when it was refused (undefined for "this computer"). */
+  asked?: string;
 }
 
 /**
@@ -86,14 +91,15 @@ export function isHeavyJob(j: JobNeed): boolean {
 
 /**
  * Why a computer cannot run a heavy job, or undefined when it can. On battery always says no (the laptop guard), and
- * graphics memory below what the job needs says no.
+ * a running game and graphics memory below what the job needs say no.
  *
  * @param p - The computer's profile (undefined: unknown, so no).
  * @param j - The job.
  */
-export function heavyBlock(p: DeviceProfile | undefined, j: JobNeed): "battery" | "low-vram" | undefined {
+export function heavyBlock(p: DeviceProfile | undefined, j: JobNeed): "battery" | "low-vram" | "game" | undefined {
   if (!p) return "low-vram";
   if (p.power === "battery") return "battery";
+  if (p.game) return "game";
   const need = Math.max(j.minVramMb ?? 0, HEAVY_DEFAULT_VRAM_MB);
   return (p.vramMb ?? 0) >= need ? undefined : "low-vram";
 }
@@ -116,6 +122,47 @@ export function pickJobTarget(job: JobNeed, here: DeviceProfile, others: readonl
     .filter((o) => o.online && !heavyBlock(o.profile, job))
     .sort((a, b) => (b.profile?.vramMb ?? 0) - (a.profile?.vramMb ?? 0))[0];
   return best ? { target: "peer", reason: block, heavy, id: best.id, name: best.name } : { target: "none", reason: block, heavy };
+}
+
+/** The planner's node for one computer's profile (battery = light, game = busy; a memory figure the profile lacks is 0). */
+function nodeOf(id: string, p: DeviceProfile | undefined, online: boolean): ClusterNode {
+  return {
+    id,
+    online,
+    freeVramGb: (p?.vramMb ?? 0) / 1024,
+    freeRamGb: (p?.ramMb ?? 0) / 1024,
+    ...(p?.power === "battery" ? { light: true } : {}),
+    ...(p?.game ? { busy: true } : {}),
+    link: id === SELF_NODE_ID ? "self" : "wifi",
+  };
+}
+
+/**
+ * Where a job runs when the chat has its own choice (`Conversation.runOn`, cluster-choice.ts `planWithChoice`). No
+ * choice, or a light job: exactly {@link pickJobTarget}. A heavy job with a choice: the chosen computer when it is
+ * online, not a laptop on battery, not running a game, and big enough; otherwise the choice is refused and the
+ * automatic pick is returned with `refused` (and `asked`), so the caller says so and never falls back silently.
+ * Pure: it reads profiles only and never starts a model.
+ *
+ * @param job - The job.
+ * @param here - This computer's profile.
+ * @param others - The user's other computers.
+ * @param runOn - The chat's choice (`undefined` = auto).
+ */
+export function pickWithChoice(job: JobNeed, here: DeviceProfile, others: readonly TargetCandidate[], runOn?: RunChoice): JobTarget {
+  const auto = pickJobTarget(job, here, others);
+  if (!runOn || !auto.heavy) return auto;
+  const asked = runOn === "here" ? undefined : others.find((o) => deviceProviderId(o.id) === runOn);
+  const nodes = [nodeOf(SELF_NODE_ID, here, true), ...others.map((o) => nodeOf(o.id, o.profile, o.online))];
+  let out: ChoiceOutcome = planWithChoice(nodes, { modelGb: (job.minVramMb ?? 0) / 1024, heavy: true }, runOn);
+  // A computer that has not reported its hardware is not trusted with heavy work (as in the automatic pick).
+  if (!out.refused && asked && !asked.profile) out = { placement: { kind: "none", why: "no-computer-online" }, choice: runOn, refused: "unknown-computer" };
+  if (out.refused) return { ...auto, refused: out.refused, ...(asked ? { asked: asked.name } : {}) };
+  const p = out.placement;
+  if (p.kind !== "single") return auto;
+  if (p.node === SELF_NODE_ID) return { target: "here", reason: "fits", heavy: true };
+  const peer = others.find((o) => o.id === p.node);
+  return peer ? { target: "peer", reason: "pinned", heavy: true, id: peer.id, name: peer.name } : auto;
 }
 
 /**

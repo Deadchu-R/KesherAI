@@ -1172,6 +1172,8 @@ export class ConversationManager {
       warn: (line) => console.warn(`[kesher] ${line}`),
       // The chat's own web settings with the user's filter from Settings → Web (blocked sites, safe search, .onion).
       web: () => withFilter(this.deps.library.summary(id)?.web, this.deps.config.webFilter, this.deps.tor?.installed() === true),
+      // The chat's computer choice for heavy work (Settings of the chat: the model menu's "Heavy work" row).
+      runOn: () => this.deps.library.summary(id)?.runOn,
       // A blocked page once more through Tor, when it is installed and the chat did not switch it off.
       viaTor: () => {
         const tor = this.deps.tor;

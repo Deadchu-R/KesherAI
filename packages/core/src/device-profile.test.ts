@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanProfile, heavyBlock, isHeavyJob, localProfile, parseLinuxPower, parsePmset, parseWinBattery, pickJobTarget } from "./device-profile.js";
+import { cleanProfile, heavyBlock, isHeavyJob, localProfile, parseLinuxPower, parsePmset, parseWinBattery, pickJobTarget, pickWithChoice } from "./device-profile.js";
 
 const PC = { id: "pc", name: "Desk-PC", online: true, profile: { ramMb: 65536, vramMb: 24576, power: "ac" as const } };
 
@@ -66,4 +66,36 @@ test("the profile carries a running game, and only a true flag survives cleaning
   assert.equal((await localProfile(async () => 0, async () => undefined)).game, undefined);
   assert.equal(cleanProfile({ ramMb: 1024, game: true })?.game, true);
   assert.equal(cleanProfile({ ramMb: 1024, game: "yes" })?.game, undefined);
+});
+
+test("a running game blocks heavy work on that computer, in the guard and in the pick", () => {
+  assert.equal(heavyBlock({ ramMb: 1, vramMb: 24576, power: "ac", game: true }, { kind: "image" }), "game");
+  const gaming = { ramMb: 65536, vramMb: 24576, power: "ac" as const, game: true };
+  assert.deepEqual(pickJobTarget({ kind: "image" }, gaming, []), { target: "none", reason: "game", heavy: true });
+  assert.deepEqual(pickJobTarget({ kind: "image" }, gaming, [{ ...PC, id: "pc" }]), { target: "peer", reason: "game", heavy: true, id: "pc", name: "Desk-PC" });
+  assert.equal(cleanProfile({ ramMb: 1, game: true })?.game, true);
+});
+
+test("the chat's choice: none or a light job is the automatic pick; a pin is honoured or refused with a reason", () => {
+  const strong = { ramMb: 65536, vramMb: 24576, power: "ac" as const };
+  const laptop = { ramMb: 16384, vramMb: 4096, battery: true, power: "battery" as const };
+  const pcPin = `device-${PC.id.slice(0, 8)}` as const;
+  assert.deepEqual(pickWithChoice({ kind: "image" }, strong, [PC], undefined), pickJobTarget({ kind: "image" }, strong, [PC]));
+  assert.deepEqual(pickWithChoice({ kind: "chat", modelB: 3 }, strong, [PC], pcPin), { target: "here", reason: "light", heavy: false }, "light work ignores a pin");
+  // A pin to the other computer wins over "this one can".
+  assert.deepEqual(pickWithChoice({ kind: "image" }, strong, [PC], pcPin), { target: "peer", reason: "pinned", heavy: true, id: "pc", name: "Desk-PC" });
+  // A pin to this computer.
+  assert.deepEqual(pickWithChoice({ kind: "video" }, strong, [PC], "here"), { target: "here", reason: "fits", heavy: true });
+  // Refused: this laptop on battery -> the automatic pick (the strong PC), with the refusal named.
+  assert.deepEqual(pickWithChoice({ kind: "image" }, laptop, [PC], "here"), { target: "peer", reason: "battery", heavy: true, id: "pc", name: "Desk-PC", refused: "light" });
+  // Refused: the pinned computer runs a game -> falls back to this computer, never silently.
+  const busy = { ...PC, profile: { ...PC.profile, game: true } };
+  assert.deepEqual(pickWithChoice({ kind: "image" }, strong, [busy], pcPin), { target: "here", reason: "fits", heavy: true, refused: "game-running", asked: "Desk-PC" });
+  // Refused: offline, unknown hardware, too small for what the job asks, and a computer that is not in the list.
+  assert.equal(pickWithChoice({ kind: "image" }, strong, [{ ...PC, online: false }], pcPin).refused, "offline");
+  assert.equal(pickWithChoice({ kind: "image" }, strong, [{ ...PC, profile: undefined }], pcPin).refused, "unknown-computer");
+  assert.equal(pickWithChoice({ kind: "video", minVramMb: 30000 }, strong, [PC], pcPin).refused, "too-small");
+  assert.equal(pickWithChoice({ kind: "image" }, strong, [PC], "device-zzzzzzzz").refused, "unknown-computer");
+  // Here running a game: a pin to "here" is refused too, and with nowhere else the answer is none.
+  assert.deepEqual(pickWithChoice({ kind: "image" }, { ...strong, game: true }, [], "here"), { target: "none", reason: "game", heavy: true, refused: "game-running" });
 });

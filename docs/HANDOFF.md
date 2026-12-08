@@ -187,6 +187,8 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Security scan count since 0.6.596: 0.6.597, 0.6.599, 0.6.601 (the fifth release triggers the next scan).
 - Next: Autonomy (0a) is only waiting on Roee's PC/phone items; right after it comes 0a2 = the architecture audit (read-only, report ARCHITECTURE_AUDIT.md at the root, sections in WORK_LIST 0a2, an Opus helper), then 0b remote control with several monitors, 0c watch approvals, 1, 4–9.
 - Weekly schedule (branch sched, not merged): autonomous hours are now rows of days and hours (packages/shared/src/schedule.ts, WeeklyScheduleEditor.tsx, chat tool schedule_status); the old `{enabled, from, to}` config still loads and becomes one all-days row. Check on the phone and in remote; reuse the component for updates, model-unload and quiet hours.
+
+- mod-n (8.12, branch mod-n, not merged): smart split is code-complete: the runners honour the chat's `runOn` (WORK_LIST 🟨 "planner by hardware, game and per-chat choice"); waiting for a check on a second computer with a game running.
 - Timers: send_later chain every 45 min (change to 90 min in economy mode); never change or delete existing ones.
 - Messages to Roee: Hebrew only, once, one per release, end with the Israel time (HH:MM) on its own last line.
 

@@ -9,7 +9,7 @@
  */
 import type { AgentTool } from "@kesher/agent";
 import { JOB_KINDS, type DeviceProfile, type JobKind, type JobNeed, type JobTarget } from "./device-profile.js";
-import { dispatchConfigOf, FAILOVER_DEFAULTS, nextScheduleChange, normalizeSchedule, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings } from "@kesher/shared";
+import { cleanRunChoice, dispatchConfigOf, FAILOVER_DEFAULTS, nextScheduleChange, normalizeSchedule, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings, type RunChoice } from "@kesher/shared";
 
 /** Where the tools read from (each may be missing while that part of the server is off). */
 export interface StatusSurfaceDeps {
@@ -23,7 +23,7 @@ export interface StatusSurfaceDeps {
   /** The user's own tailnet name (config.privacy.ownTailnet; empty or undefined: none). */
   ownTailnet?: () => string | undefined;
   /** Where a job runs (Devices.target, CH-15); undefined while My devices is not built. */
-  deviceTarget?: (job: JobNeed) => Promise<JobTarget & { here: DeviceProfile; me: string }>;
+  deviceTarget?: (job: JobNeed, runOn?: RunChoice) => Promise<JobTarget & { here: DeviceProfile; me: string }>;
   /** The clock (ms). */
   now?: () => number;
 }
@@ -190,12 +190,14 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
         description: "Shows which of the user's computers runs heavy work (pictures, video, music, 3D, chat models over 8B): this one, or the strong PC when this one is a laptop on battery or short of graphics memory, with each computer's memory, graphics memory and power. The card has Check again.",
         inputSchema: { type: "object", properties: { kind: { type: "string", enum: [...JOB_KINDS], description: "The kind of job to route (default image)." } } },
       },
-      async run(input) {
+      async run(input, ctx) {
         const at = now();
         const raw = (input as { kind?: unknown } | undefined)?.kind;
         const kind: JobKind = JOB_KINDS.includes(raw as JobKind) ? (raw as JobKind) : "image";
-        const t = await d.deviceTarget?.({ kind }).catch(() => undefined);
-        return { output: t ? deviceTargetText(kind, t) : "My devices is not running here.", surface: { kind: "device-target", data: { at, job: kind } } };
+        // This chat's own choice (the card changes it, no model turn): read here, never set by the model.
+        const runOn = cleanRunChoice(ctx.runOn);
+        const t = await d.deviceTarget?.({ kind }, runOn).catch(() => undefined);
+        return { output: t ? deviceTargetText(kind, t, runOn) : "My devices is not running here.", surface: { kind: "device-target", data: { at, job: kind } } };
       },
     },
     {
@@ -214,11 +216,13 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
  *
  * @param kind - The job kind asked about.
  * @param t - The pick, with this computer's profile and name.
+ * @param runOn - This chat's computer choice (undefined = auto).
  */
-export function deviceTargetText(kind: JobKind, t: JobTarget & { here: DeviceProfile; me: string }): string {
+export function deviceTargetText(kind: JobKind, t: JobTarget & { here: DeviceProfile; me: string }, runOn?: RunChoice): string {
   const gb = (mb?: number) => (mb ? `${(mb / 1024).toFixed(mb < 10240 ? 1 : 0)} GB` : "none");
-  const why = t.reason === "battery" ? "this computer is on battery" : t.reason === "low-vram" ? "this computer has too little graphics memory" : "";
+  const why = t.reason === "battery" ? "this computer is on battery" : t.reason === "game" ? "a game is running on this computer" : t.reason === "pinned" ? "this chat is set to run heavy work there" : t.reason === "low-vram" ? "this computer has too little graphics memory" : "";
   const where = t.target === "here" ? `runs here on ${t.me}` : t.target === "peer" ? `goes to ${t.name ?? "the other computer"} because ${why}` : `has no computer that can run it now because ${why}; no strong computer is online`;
   const power = t.here.power === "battery" ? "on battery" : t.here.power === "ac" ? "on the wall" : "power unknown";
-  return `A ${t.heavy ? "heavy" : "light"} ${kind} job ${where}. ${t.me}: RAM ${gb(t.here.ramMb)}, graphics memory ${gb(t.here.vramMb)}, ${t.here.battery ? "laptop" : "desktop"}, ${power}.`;
+  const choice = runOn ? ` This chat is set to ${runOn === "here" ? "this computer" : "another computer"}${t.refused ? ` but that was refused (${t.refused}), so the automatic pick applies` : ""}.` : " This chat is on auto.";
+  return `A ${t.heavy ? "heavy" : "light"} ${kind} job ${where}.${choice} ${t.me}: RAM ${gb(t.here.ramMb)}, graphics memory ${gb(t.here.vramMb)}, ${t.here.battery ? "laptop" : "desktop"}, ${power}.`;
 }

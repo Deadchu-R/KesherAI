@@ -265,6 +265,8 @@ export interface AgentSessionOptions {
   env?(): Record<string, string>;
   /** The chat's web search settings (read on each tool call). */
   web?(): import("@kesher/shared").WebPrefs | undefined;
+  /** The chat's computer choice for heavy work (`Conversation.runOn`), read at each tool call; absent = auto. */
+  runOn?(): string | undefined;
   /** Opens a page through Tor (read on each tool call; absent when Tor is off for this chat). */
   viaTor?(): ((url: string, signal: AbortSignal) => Promise<{ url: string; status: number; type: string; body: string }>) | undefined;
   /** How many tokens the model can read (default 12 000, which fits a 16k-context local model). */
@@ -488,6 +490,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   /** Events of the calls running side by side are held here (by call id) and pushed in call order afterwards. */
   private held?: Map<string, Array<[NewEvent, boolean]>>;
   private readonly webOf?: () => import("@kesher/shared").WebPrefs | undefined;
+  private readonly runOnOf?: () => string | undefined;
   private readonly torOf?: AgentSessionOptions["viaTor"];
   /** Tokens the model can read; see {@link AgentSessionOptions.contextTokens}. */
   contextTokens: number;
@@ -649,6 +652,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.helperName = opts.helperName;
     this.envOf = opts.env;
     this.webOf = opts.web;
+    this.runOnOf = opts.runOn;
     this.parallelOf = opts.parallelReads;
     this.debugOf = opts.debug;
     this.warnOf = opts.warn;
@@ -2512,6 +2516,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       ...(this.askedLately().at(-1) ? { lastUser: this.askedLately().at(-1)!.split("\n\n[KesherAI]")[0]! } : {}),
       ...(this.envOf ? { env: this.envOf() } : {}),
       ...(this.webOf?.() ? { web: this.webOf()! } : {}),
+      ...(this.runOnOf?.() ? { runOn: this.runOnOf()! } : {}),
       ...(this.torOf?.() ? { viaTor: this.torOf()! } : {}),
       ...(this.unattended ? {} : { handOver: (question: string, info: SignInInfo, watch?: (s: AbortSignal) => Promise<boolean>) => this.handOver(question, info, signal, watch) }),
     };

@@ -5800,3 +5800,6 @@ Built from gemini-2026-12-01 smart-split plan step 3 and the earlier planner: th
 - **Language and weight**: pure TypeScript in packages/shared (a few hundred bytes of logic, no dependency, runs the same in the server, the web app and the phone); nothing to measure.
 - **Tasks**: ✅ shared maths and tests; ✅ Settings › Task inbox editor and chat surface; ⬜ reuse for updates, model-unload hours and quiet hours; ⬜ per-row labels (optional).
 - **Stopped at**: code done on branch sched; waiting for a check on the phone (390 px) and in remote.
+
+## 2026-12-08 mod-n: smart split, the runners honour the chat's choice (build note, no new research)
+Finished the last step of mod-m: `Devices.target(job, runOn)` now returns `pickWithChoice` (pure, over `planWithChoice`), so every heavy runner (chat tools, the editors' 3D routes, the Images route) follows `Conversation.runOn`. A refused pin falls back to the automatic pick and says so (`choiceNote`); a running game blocks heavy work in the automatic pick too. Language and weight: pure TypeScript on profiles already published by My devices; no model is started to plan, nothing loads at start. Stopped at: the check on two real computers with a game running.

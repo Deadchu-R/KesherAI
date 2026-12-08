@@ -1,13 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
-import { cleanAwayNote, type AwayNote } from "@kesher/shared";
+import { cleanAwayNote, cleanRunChoice, type AwayNote } from "@kesher/shared";
 import { JOB_KINDS, type JobKind } from "../device-profile.js";
 import { createReadStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HEAVY_TOOLS, HeavyJobs, MAX_SEND_B64, MAX_SEND_BYTES, forwardInput, mayRunHere, parseSentFile, whyNotHere } from "../heavy-route.js";
+import { HEAVY_TOOLS, choiceNote, HeavyJobs, MAX_SEND_B64, MAX_SEND_BYTES, forwardInput, mayRunHere, parseSentFile, whyNotHere } from "../heavy-route.js";
 
 /** What is running on this computer now: downloads, inbox tasks, self-work (counts only). */
 async function awayNote(s: KesherServices): Promise<AwayNote> {
@@ -39,7 +39,7 @@ export async function deviceRoutes(app: FastifyInstance, s: KesherServices): Pro
    * parameters) and `minVramMb`. Read only; answers for the computer that serves the request (the phone over remote
    * asks the PC it talks to), with that computer's profile for the chat header and the devices card.
    */
-  app.get<{ Querystring: { kind?: string; modelB?: string; minVramMb?: string } }>("/api/devices/target", async (req) => {
+  app.get<{ Querystring: { kind?: string; modelB?: string; minVramMb?: string; conversation?: string; runOn?: string } }>("/api/devices/target", async (req) => {
     const q = req.query ?? {};
     const kind: JobKind = JOB_KINDS.includes(q.kind as JobKind) ? (q.kind as JobKind) : "image";
     const num = (v?: string) => {
@@ -48,7 +48,12 @@ export async function deviceRoutes(app: FastifyInstance, s: KesherServices): Pro
     };
     const modelB = num(q.modelB);
     const minVramMb = num(q.minVramMb);
-    return s.devices.target({ kind, ...(modelB ? { modelB } : {}), ...(minVramMb ? { minVramMb } : {}) });
+    // The chat's computer choice (`conversation`), or one to try without saving it (`runOn`); none = auto. The answer
+    // says the choice and, when it was refused, a plain `note` in the page's language (never a silent fallback).
+    const runOn = cleanRunChoice(q.runOn ?? (q.conversation ? s.library.summary(q.conversation)?.runOn : undefined));
+    const t = await s.devices.target({ kind, ...(modelB ? { modelB } : {}), ...(minVramMb ? { minVramMb } : {}) }, runOn);
+    const note = choiceNote(t, String(req.headers["accept-language"] ?? "").startsWith("he") ? "he" : "en");
+    return { ...t, ...(runOn ? { runOn } : {}), ...(note ? { note } : {}) };
   });
 
   /**
