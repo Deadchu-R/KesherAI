@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { exportDeck, parseDeck, withDeckPictures } from "./study-deck.js";
 import { MAX_PICS, applyPlacement, placeDeckPictures, fitSize, parsePictures, pictureKey, picturesForDeck, validPicture, withPicture } from "./study-pictures.js";
 
 const png = "data:image/png;base64,iVBORw0KGgo=";
@@ -69,4 +70,28 @@ test("a title two lectures share is skipped, and a repeat counts once", () => {
   assert.equal(r.unmatched, 1);
   assert.equal(r.place.length, 1);
   assert.equal(placeDeckPictures([], lectures, {}).place.length, 0);
+});
+
+test("term pictures travel in the deck file from one device to another (different lecture ids), caps kept", () => {
+  // Device A: two lectures, three pictures (one of a lecture that was deleted).
+  const lecturesA = [{ id: "a1", title: "Heart" }, { id: "a2", title: "Lungs" }];
+  const mapA = { [pictureKey("a1", "Atrium")]: png, [pictureKey("a2", "Alveoli")]: png, [pictureKey("gone", "X")]: png };
+  const file = JSON.stringify(withDeckPictures(exportDeck("Anatomy", [], []), picturesForDeck(mapA, lecturesA)));
+  // Device B: the same lectures under other ids, one picture already hers, one term the lecture does not have.
+  const lecturesB = [{ id: "b9", title: "heart", terms: [{ term: "Atrium" }] }, { id: "b8", title: "Lungs", terms: [{ term: "Bronchi" }] }];
+  const deck = parseDeck(JSON.parse(file));
+  assert.equal(deck?.termPictures?.length, 2, "the deleted lecture's picture never left device A");
+  const hers = { [pictureKey("b9", "atrium")]: "data:image/png;base64,AAAA" };
+  const placed = placeDeckPictures(deck!.termPictures!, lecturesB, hers);
+  assert.deepEqual({ placed: placed.place.length, conflicts: placed.conflicts, unmatched: placed.unmatched }, { placed: 0, conflicts: 1, unmatched: 1 });
+  const fresh = placeDeckPictures(deck!.termPictures!, lecturesB, {});
+  assert.deepEqual(fresh.place.map((p) => [p.lectureId, p.term]), [["b9", "atrium"]]);
+  assert.equal(applyPlacement({}, fresh)[pictureKey("b9", "Atrium")], png);
+});
+
+test("an older deck file (no pictures, extra fields) still reads, and too many pictures are cut to the cap", () => {
+  const old = { kind: "kesherai-deck", version: 1, name: "Old", cards: [], reviews: [], somethingNew: true };
+  assert.equal(parseDeck(old)?.termPictures, undefined);
+  const many = Array.from({ length: 200 }, (_, i) => ({ lecture: "L", term: `t${i}`, url: png }));
+  assert.equal(parseDeck({ ...old, termPictures: many })?.termPictures?.length, MAX_PICS);
 });

@@ -694,8 +694,9 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
       c.reviews = m.reviews;
       // Her term pictures in the file go into the lectures with the same title and term; hers are never replaced.
       const placed = placeDeckPictures(deck.termPictures ?? [], c.lectures ?? [], termPics());
-      if (placed.place.length) saveTermPics(applyPlacement(termPics(), placed));
-      const note = deck.termPictures?.length ? L(`, ${placed.place.length} תמונות הוצבו`, `, ${placed.place.length} pictures placed`) : "";
+      const stored = !placed.place.length || saveTermPics(applyPlacement(termPics(), placed));
+      const skipped = placed.conflicts + placed.unmatched;
+      const note = !deck.termPictures?.length ? "" : stored ? L(`, ${placed.place.length} תמונות הוצבו${skipped ? ` (${skipped} דולגו)` : ""}`, `, ${placed.place.length} pictures placed${skipped ? ` (${skipped} skipped)` : ""}`) : L(", התמונות לא נשמרו: אין מקום בטלפון", ", the pictures were not saved: the phone is out of room");
       if (commit()) { alert(L(`נוספו ${m.added} כרטיסיות עם ההתקדמות${note}`, `${m.added} cards added with their progress${note}`)); draw(); }
     } });
     root.append(deckPick);

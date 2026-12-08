@@ -172,6 +172,26 @@ await open("📈 ההתקדמות שלי");
 await sec.locator("[role=radiogroup] button", { hasText: /^15$/ }).first().click();
 await pg.waitForTimeout(300);
 checks.progress = (await sec.locator("text=שליטה בנושאים").count()) > 0 && (await sec.locator("text=היעד של היום").count()) > 0 && (await wide());
+checks.progressNoReviews = (await sec.locator("text=אחרי החזרות הראשונות").count()) > 0;
+await backTo();
+// The reviews part of "My progress" from the phone's own history: today / week / all, 14 bars, the streak, and each
+// course's remembered share against its target (needs 60 real reviews for a suggestion). Seeded, then drawn again.
+await pg.evaluate(() => {
+  const db = JSON.parse(localStorage.getItem("kesherai-study"));
+  const now = Date.now();
+  db.courses[0].reviews = Array.from({ length: 70 }, (_, i) => ({ cardId: "c" + (i % 5), t: now - (i % 12) * 86400000 - 1000 * i, rating: i % 4 === 0 ? 1 : 3, format: "text", elapsedDays: 3 }));
+  localStorage.setItem("kesherai-study", JSON.stringify(db));
+});
+await pg.reload();
+await pg.waitForTimeout(1500);
+await open("📈 ההתקדמות שלי");
+checks.progressReviews = (await sec.locator("h2", { hasText: "חזרות" }).count()) > 0 && (await sec.locator("text=בסך הכול 70").count()) > 0 && (await sec.locator("[role=img][aria-label^='חזרות ב-14']").count()) === 1 && (await sec.locator("text=רצף:").count()) > 0 && (await sec.locator("button", { hasText: /^לקורס$/ }).count()) > 0 && (await wide());
+// No text or control may stick out of its box on the phone width (the page is one column; every child stays inside it).
+checks.progressNoOverflow = await pg.evaluate(() => [...document.querySelectorAll("#studySection *")].every((n) => { const r = n.getBoundingClientRect(); return !r.width || (r.left >= -1 && r.right <= 391); }));
+await sec.locator("button", { hasText: /^לקורס$/ }).first().click();
+await pg.waitForTimeout(300);
+checks.progressToCourse = (await sec.locator("text=יעד הזכירה של החזרה המרווחת").count()) > 0;
+await backTo();
 await backTo();
 await open("📅 השבוע שלי");
 checks.week = (await sec.locator("input[aria-label='תאריך הגשה']").count()) > 0 && (await wide());

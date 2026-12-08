@@ -78,7 +78,7 @@ function placeFilePictures(body: unknown, lectures: LectureRow[]): string {
   try { stored = localStorage.getItem(TERM_PICS_KEY); } catch { /* storage blocked: nothing is placed */ }
   const placement = placeDeckPictures(pictures, lectures, parsePictures(stored));
   if (placement.place.length) {
-    try { localStorage.setItem(TERM_PICS_KEY, JSON.stringify(applyPlacement(parsePictures(stored), placement))); } catch { /* storage full */ }
+    try { localStorage.setItem(TERM_PICS_KEY, JSON.stringify(applyPlacement(parsePictures(stored), placement))); } catch { return L(", התמונות לא נשמרו: אין מקום בדפדפן", ", the pictures were not saved: the browser is out of room"); }
   }
   const skipped = placement.conflicts + placement.unmatched;
   return L(`, ${placement.place.length} תמונות הוצבו${skipped ? ` (${skipped} דולגו)` : ""}`, `, ${placement.place.length} pictures placed${skipped ? ` (${skipped} skipped)` : ""}`);

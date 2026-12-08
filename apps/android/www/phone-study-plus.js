@@ -7,7 +7,7 @@
  * problem, letters to the lecturer, academic English, presentation rehearsal and papers. The same shared code as the
  * computer (vendor/study-core.js), the phone's own model, and the same course data, so all of it syncs.
  */
-import { schedulerFor, goalToday, weekRecap, studyBadges, topicMastery, studyStreak, studyDays, backlogPlan, cleanStudyPrefs, SETUP_STEPS, STUDY_FIELDS, recentMistakes, cardsToReview, createEmptyCard, findPassages, jsonIn, leechCards, LEECH_PROMPT, noteCards, readingPortion, studyFeed, courseWeb, whereTerm, QUIZ_TALK_PROMPT, QUESTION_CHECK_PROMPT, parseQuestionCheck, SIMILAR_MARK, PALACE_PROMPT, PALACE_SPOTS_HE, cleanPalace, PODCAST_PROMPT, parsePodcast, letterPrompt, parseLetter, ENGLISH_PROMPT, cleanEnglish, REHEARSE_PROMPT, speechStats, PAPERS_PROMPT, parseOpenAlex, cleanDoi, cleanSources, apaRef, apaCite, chicagoRef, chicagoCite, parseBibtex, parseRis, toBibtex, toRis, cleanGrades, rowGrade, weightedAverage, degreeProgress, moedB, mockMinutes, mockTime, mockResult, TEACH_BACK_PROMPT, parseTeachBack, cleanHighlights, WRITING_PROMPT, parseWritingFeedback, OPEN_QUIZ_PROMPT, parseOpenQuestions, rubricMessages, parseRubric, rulesGrade, rubricLine, gradeMark, checkCalcQuestion, detectField, attendanceFor, classesToMark, cleanTimetable, classNow, classesOn, freeSlots, planPrompt, checkPlan, TIMETABLE_PHOTO_PROMPT, cleanReadClasses } from "./vendor/study-core.js";
+import { schedulerFor, reviewDays, reviewTotals, suggestRetention, courseRetention, RETENTION_MIN_REVIEWS, goalToday, weekRecap, studyBadges, topicMastery, studyStreak, studyDays, backlogPlan, cleanStudyPrefs, SETUP_STEPS, STUDY_FIELDS, recentMistakes, cardsToReview, createEmptyCard, findPassages, jsonIn, leechCards, LEECH_PROMPT, noteCards, readingPortion, studyFeed, courseWeb, whereTerm, QUIZ_TALK_PROMPT, QUESTION_CHECK_PROMPT, parseQuestionCheck, SIMILAR_MARK, PALACE_PROMPT, PALACE_SPOTS_HE, cleanPalace, PODCAST_PROMPT, parsePodcast, letterPrompt, parseLetter, ENGLISH_PROMPT, cleanEnglish, REHEARSE_PROMPT, speechStats, PAPERS_PROMPT, parseOpenAlex, cleanDoi, cleanSources, apaRef, apaCite, chicagoRef, chicagoCite, parseBibtex, parseRis, toBibtex, toRis, cleanGrades, rowGrade, weightedAverage, degreeProgress, moedB, mockMinutes, mockTime, mockResult, TEACH_BACK_PROMPT, parseTeachBack, cleanHighlights, WRITING_PROMPT, parseWritingFeedback, OPEN_QUIZ_PROMPT, parseOpenQuestions, rubricMessages, parseRubric, rulesGrade, rubricLine, gradeMark, checkCalcQuestion, detectField, attendanceFor, classesToMark, cleanTimetable, classNow, classesOn, freeSlots, planPrompt, checkPlan, TIMETABLE_PHOTO_PROMPT, cleanReadClasses } from "./vendor/study-core.js";
 
 const GRADES_KEY = "kesherai-grades";
 const TIMER_KEY = "kesherai-card-timer";
@@ -939,10 +939,41 @@ export function studyPlus(x) {
     if (t.done || d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
     return { id: `goal-${dayKey(d)}`, at: d.getTime(), title: L("🎯 עוד לא הגעת ליעד של היום", "🎯 Today's goal is not reached yet"), body: L("כמה דקות של חזרה מספיקות.", "A few minutes of review are enough.") };
   }
+  /**
+   * The reviews part of "My progress", worked out from the phone's own history (no computer, no model): reviews today,
+   * this week and in all, a bar per day for two weeks, the study streak, and for each course what she really remembered
+   * against its target, with a button to its page where the target is changed (nothing changes here).
+   * @param {object[]} ds the courses as the shared helpers read them
+   */
+  function reviewsSection(ds) {
+    const all = x.db().courses.flatMap((c) => c.reviews ?? []);
+    if (!all.length) return section(L("חזרות", "Reviews"), el("p", { class: "muted small" }, L("אחרי החזרות הראשונות תופיע כאן ההתקדמות: כמה חזרת, הרצף, וכמה זכרת.", "After your first reviews your progress shows here: how many you did, the streak and how much you remembered.")));
+    const t = reviewTotals(all);
+    const days = reviewDays(all, 14);
+    const top = Math.max(1, ...days.map((d) => d.n));
+    const streak = studyStreak(studyDays(ds));
+    const pct = (v) => `${Math.round(v * 100)}%`;
+    const bars = el("div", { dir: "ltr", role: "img", "aria-label": L(`חזרות ב-14 הימים האחרונים: ${days.reduce((n, d) => n + d.n, 0)}`, `Reviews in the last 14 days: ${days.reduce((n, d) => n + d.n, 0)}`), style: "display: flex; align-items: flex-end; gap: 3px; height: 56px; min-width: 0" },
+      ...days.map((d) => el("span", { title: `${d.day}: ${d.n}`, style: `flex: 1 1 0; min-width: 0; border-radius: 2px; background: ${d.n ? "var(--accent, #7fd8a8)" : "#2a2a2e"}; height: ${d.n ? Math.max(6, Math.round((d.n / top) * 56)) : 3}px` })));
+    const rows = x.db().courses.filter((c) => (c.reviews ?? []).length).map((c) => {
+      const r = suggestRetention(c.reviews, courseRetention(c));
+      const note = r.change === "raise" ? L(`הצעה: להעלות ל-${pct(r.suggested)}`, `Suggestion: raise to ${pct(r.suggested)}`) : r.change === "lower" ? L(`הצעה: להוריד ל-${pct(r.suggested)}`, `Suggestion: lower to ${pct(r.suggested)}`) : r.change === "keep" ? L("קרוב ליעד", "Close to the target") : L(`עוד ${Math.max(0, RETENTION_MIN_REVIEWS - r.n)} חזרות להצעה`, `${Math.max(0, RETENTION_MIN_REVIEWS - r.n)} more reviews for a suggestion`);
+      return el("div", { style: "display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; margin: 6px 0" },
+        el("span", { dir: "auto", style: "flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere" }, el("b", {}, c.name), el("br"),
+          el("small", { class: "muted" }, r.n ? L(`זכרת ${pct(r.observed)} (${r.n} חזרות) · יעד ${pct(r.current)} · ${note}`, `Remembered ${pct(r.observed)} (${r.n} reviews) · target ${pct(r.current)} · ${note}`) : L(`יעד ${pct(r.current)} · ${note}`, `Target ${pct(r.current)} · ${note}`))),
+        el("button", { type: "button", style: "min-height: 44px", onclick: () => go({ at: "progress", course: c.id }) }, L("לקורס", "Open")));
+    });
+    return section(L("חזרות", "Reviews"),
+      el("p", { class: "small", dir: "auto", style: "margin: 4px 0; overflow-wrap: anywhere" }, L(`היום ${t.today} · 7 ימים ${t.week}${t.week ? ` (זכרת ${pct(t.weekRecall)})` : ""} · בסך הכול ${t.all}`, `Today ${t.today} · 7 days ${t.week}${t.week ? ` (remembered ${pct(t.weekRecall)})` : ""} · all ${t.all}`)),
+      bars,
+      el("p", { class: "small", dir: "auto", style: "margin: 6px 0; overflow-wrap: anywhere" }, streak.days ? L(`🔥 רצף: ${streak.days} ימים${streak.today ? "" : " · עוד לא היום"}${streak.shield ? " · יום חופש נוצל השבוע" : ""}`, `🔥 Streak: ${streak.days} days${streak.today ? "" : " · not yet today"}${streak.shield ? " · a day off used this week" : ""}`) : L("אין רצף כרגע. כמה חזרות היום מתחילות אחד.", "No streak right now. A few reviews today start one.")),
+      ...rows);
+  }
   function progress() {
     x.root.append(back({ at: "home" }), el("h2", {}, L("📈 ההתקדמות שלי", "📈 My progress")));
     const g = loadGoal();
     const ds = datas();
+    x.root.append(reviewsSection(ds));
     const pick = (k, values) => el("div", { role: "radiogroup", style: "display: flex; flex-wrap: wrap; gap: 6px" }, ...values.map((v) => chip(g.on && g.targets[k] === v, v ? String(v) : L("בלי", "None"), () => { saveGoal({ on: true, targets: { ...g.targets, [k]: v } }); x.draw(); })));
     x.root.append(goalCard() ?? "", section(L("היעד היומי", "The daily goal"),
       el("p", { class: "small", style: "margin: 4px 0" }, L("דקות ריכוז ביום", "Focus minutes a day")), pick("minutes", [0, 10, 15, 30, 60]),

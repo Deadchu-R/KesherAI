@@ -4,6 +4,7 @@
  * SUGGESTION to show; nothing here changes a setting. Pure functions, shared by the computer and the phone.
  */
 import type { StudyReview } from "./study.js";
+import { dayKey } from "./study-goals.js";
 
 /** FSRS default desired retention, used when no other target is known. */
 export const DEFAULT_RETENTION = 0.9;
@@ -93,4 +94,66 @@ export function suggestRetention(reviews: StudyReview[], current = DEFAULT_RETEN
     return to < current ? { ...base, suggested: to, change: "lower" } : { ...base, change: "keep" };
   }
   return { ...base, change: "keep" };
+}
+
+/** One day of reviews. */
+export interface ReviewDay {
+  /** The day, YYYY-MM-DD in the device's own time zone. */
+  day: string;
+  /** Reviews that day. */
+  n: number;
+  /** Of those, how many she remembered (any answer but "again"). */
+  recalled: number;
+}
+
+/**
+ * Reviews per day for the last `days` days, oldest first, ending today (days with none are there too, with zeros), for
+ * the progress page's bars. Pure; works from the review history alone, so it needs no computer.
+ * @param reviews the review history (one course's or all of them)
+ * @param days how many days to show (1 to 90, default 14)
+ * @param now the time to count back from
+ */
+export function reviewDays(reviews: StudyReview[], days = 14, now = Date.now()): ReviewDay[] {
+  const count = Math.min(90, Math.max(1, Math.round(days) || 14));
+  const out: ReviewDay[] = [];
+  const index = new Map<string, ReviewDay>();
+  // Step by calendar day (not by 24 hours) so a day with a clock change still counts once.
+  const d = new Date(now);
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - (count - 1));
+  for (let i = 0; i < count; i++) {
+    const row = { day: dayKey(d.getTime()), n: 0, recalled: 0 };
+    out.push(row);
+    index.set(row.day, row);
+    d.setDate(d.getDate() + 1);
+  }
+  for (const r of reviews) {
+    const row = Number.isFinite(r.t) ? index.get(dayKey(r.t)) : undefined;
+    if (!row) continue;
+    row.n++;
+    if (r.rating > 1) row.recalled++;
+  }
+  return out;
+}
+
+/** Totals for the progress page. */
+export interface ReviewTotals {
+  today: number;
+  /** The last 7 days, today included. */
+  week: number;
+  /** Of the last 7 days' reviews, the share she remembered, 0 to 1 (0 when there were none). */
+  weekRecall: number;
+  all: number;
+}
+
+/**
+ * How many reviews today, in the last 7 days and in all, and how much of the week she remembered.
+ * @param reviews the review history
+ * @param now the time to count back from
+ */
+export function reviewTotals(reviews: StudyReview[], now = Date.now()): ReviewTotals {
+  const week = reviewDays(reviews, 7, now);
+  const n = week.reduce((s, r) => s + r.n, 0);
+  const recalled = week.reduce((s, r) => s + r.recalled, 0);
+  return { today: week[week.length - 1]?.n ?? 0, week: n, weekRecall: n ? recalled / n : 0, all: reviews.length };
 }
