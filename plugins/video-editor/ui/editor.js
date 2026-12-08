@@ -237,6 +237,28 @@
   // ---------- playback: the edit, clip after clip ----------
   let playing = false;
   let rate = 1;
+  // ---------- exact frames (WebCodecs, frames.js): a paused scrub of the opened video shows the exact frame ----------
+  const exact = $("exact");
+  let frames = null; // { frameAt, close } for media 0 when the browser and the file allow it, else null (the <video> shows it)
+  /** Opens the opened video's bytes for exact frames; quietly stays off for a file or browser that cannot. */
+  async function openExact(bytes) {
+    frames?.close();
+    frames = null;
+    hideExact();
+    try { frames = await window.KFrames.open(bytes, { VideoDecoder: window.VideoDecoder, EncodedVideoChunk: window.EncodedVideoChunk }); } catch { frames = null; }
+  }
+  function hideExact() { exact.hidden = true; }
+  /** Draws the frame at `t` seconds of the opened file over the player; nothing changes when it is not ready. */
+  function showExact(t) {
+    const f = frames;
+    if (!f) return;
+    void f.frameAt(t).then((frame) => {
+      if (!frame || frames !== f || playing || !still.hidden || loadedM !== 0) return;
+      if (exact.width !== frame.displayWidth || exact.height !== frame.displayHeight) { exact.width = frame.displayWidth; exact.height = frame.displayHeight; }
+      exact.getContext("2d").drawImage(frame, 0, 0);
+      exact.hidden = false;
+    }).catch(() => undefined);
+  }
   function seek(t) {
     now = Math.max(0, Math.min(t, Math.max(0, total() - 0.001)));
     const { i, src } = locate(now);
@@ -245,11 +267,13 @@
       if (media[m]?.kind === "image") void setMedia(m);
       else if (loadedM !== m || !still.hidden) void setMedia(m).then(() => { video.currentTime = src; });
       else if (Math.abs(video.currentTime - src) > 0.03) video.currentTime = src;
+      if (m === 0 && media[0]?.kind !== "image" && !playing) showExact(src); else hideExact();
     }
     drawHead();
   }
   function play(on = !playing) {
     if (!source) return;
+    if (on) hideExact();
     playing = on;
     if (playing) {
       if (now >= total() - 0.05) seek(0);
@@ -1012,10 +1036,10 @@
   function drawOpacity() {
     const { i, start } = locate(now);
     const o = KF.valueAt(clips[i]?.opacity, now - start, 1);
-    video.style.opacity = still.style.opacity = o >= 1 ? "" : String(o);
+    video.style.opacity = exact.style.opacity = still.style.opacity = o >= 1 ? "" : String(o);
     // Size and place: the picture moves inside the player (a fraction of its own size, as the export moves it by the frame's).
     const sc = KF.valueAt(clips[i]?.scale, now - start, 1), px = KF.valueAt(clips[i]?.x, now - start, 0), py = KF.valueAt(clips[i]?.y, now - start, 0);
-    video.style.transform = still.style.transform = sc === 1 && !px && !py ? "" : `translate(${(px * 100).toFixed(2)}%, ${(py * 100).toFixed(2)}%) scale(${sc})`;
+    video.style.transform = exact.style.transform = still.style.transform = sc === 1 && !px && !py ? "" : `translate(${(px * 100).toFixed(2)}%, ${(py * 100).toFixed(2)}%) scale(${sc})`;
     const { c, keys, at } = opacityNow();
     $("opacity").disabled = !c;
     if (!sliding) $("opacity").value = String(Math.round(KF.valueAt(keys, at, PR().def) * 100));
@@ -1257,6 +1281,7 @@
       source = { name: input.name, path: input.path, duration: video.duration };
       media = [{ path: input.path, kind: "video", url: video.src, duration: video.duration, name: input.name }];
       loadedM = 0;
+      void openExact(input.bytes instanceof Uint8Array ? input.bytes : new Uint8Array(input.bytes));
       clips = [{ id: nextId++, from: 0, to: video.duration }];
       // Back from the sound editor: the edit as she left it (within a day), and the new sound playing instead.
       const kept = await kesher.call("storage.get", { key: editKey() }).catch(() => null);
