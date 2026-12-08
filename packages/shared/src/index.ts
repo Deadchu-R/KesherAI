@@ -56,6 +56,7 @@ export * from "./deck.js";
 export * from "./grades.js";
 export * from "./timetable.js";
 export * from "./study-plan.js";
+export * from "./study-retention.js";
 export * from "./study-speech.js";
 export * from "./link-beacon.js";
 export * from "./direct-path.js";

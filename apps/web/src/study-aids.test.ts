@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { conceptMap, factCards, graphLayout, nextSteps, splitSentences, termMiniCards, timeline } from "./study-aids";
+import { conceptMap, factCards, graphLayout, nextSteps, splitSentences, termKind, termMiniCards, timeline } from "./study-aids";
 
 const terms = [
   { term: "לב", en: "Heart", explain: "x" },
@@ -63,4 +63,12 @@ test("mini cards give an example sentence, and none for a term the text never us
   const lost = cards.find((c) => c.term === "נשכח")!;
   assert.equal(lost.example, undefined);
   assert.equal(lost.mentions, 0);
+});
+
+test("term kind: equation, year, process words, else definition", () => {
+  assert.equal(termKind("F = m * a", ""), "formula");
+  assert.equal(termKind("נמצא בשנת 1998", ""), "date");
+  assert.equal(termKind("A cycle with three stages", ""), "process");
+  assert.equal(termKind("איבר שואב דם", ""), "definition");
+  assert.equal(termKind("x", "The rate = k * c in 1901"), "formula");
 });

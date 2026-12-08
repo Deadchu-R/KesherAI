@@ -94,7 +94,33 @@ export function graphLayout(nodes: ConceptNode[], size = 600): { nodes: GraphNod
 }
 
 /** One term as a small card: its explanation and the first sentence of the lecture that uses it. */
-export interface TermMiniCard { term: string; en?: string; explain: string; example?: string; mentions: number }
+export interface TermMiniCard { term: string; en?: string; explain: string; example?: string; mentions: number; kind: TermKind }
+
+/** What a term is, for its little picture: an equation, a date, a series of steps, or a plain definition. */
+export type TermKind = "formula" | "date" | "process" | "definition";
+
+const YEAR = /(?<![\d.])(1[5-9]\d\d|20\d\d)(?!\d)/;
+const PROCESS = /(?:תהליך|שלב|שלבים|מחזור|ואז|לאחר מכן|\b(?:process|step|steps|stage|stages|cycle|then|pathway|phase)\b)/i;
+
+/**
+ * The kind of a term, from its explanation and the sentence that uses it (plain rules, no model). An equation wins,
+ * then a year, then process words; anything else is a definition.
+ */
+export function termKind(explain: string, example = ""): TermKind {
+  const all = `${explain} ${example}`;
+  if (FORMULA.test(all) && !/==|=>/.test(all)) return "formula";
+  if (YEAR.test(all)) return "date";
+  if (PROCESS.test(all)) return "process";
+  return "definition";
+}
+
+/** Drawing instructions (24 x 24 box, stroke only) for the little picture of each kind of term. */
+export const TERM_GLYPHS: Record<TermKind, string> = {
+  formula: "M5 9h14M5 15h14",
+  date: "M4 6h16v14H4zM4 11h16M8 3v4M16 3v4",
+  process: "M3 12h5M10 12h4M16 12h5M7 8l4 4-4 4M17 8l4 4-4 4",
+  definition: "M6 4h10l3 3v13H6zM9 11h7M9 15h7",
+};
 
 /**
  * A mini card for each key term: its explanation plus a sentence of the lecture where it appears (cut short), so the
@@ -113,6 +139,7 @@ export function termMiniCards(terms: StudyTerm[], text: string): TermMiniCard[] 
         explain: cut(t.explain ?? "", 200),
         ...(hits[0] ? { example: cut(hits[0], 160) } : {}),
         mentions: hits.length,
+        kind: termKind(t.explain ?? "", hits[0]),
       };
     });
 }

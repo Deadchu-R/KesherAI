@@ -5951,6 +5951,10 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .study-aids-minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; }
 .study-aids-mini { min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); overflow-wrap: anywhere; }
 .study-aids-mini p { margin: 4px 0 0; }
+.study-aids-pic { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; margin-bottom: 6px; }
+.study-aids-pic svg { width: 36px; height: 36px; flex: none; fill: none; stroke: var(--accent, currentColor); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.study-aids-pic img { width: 56px; height: 56px; flex: none; object-fit: cover; border-radius: var(--radius-sm); }
+.study-retention p { overflow-wrap: anywhere; }
 .study-aids-links { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .study-aids-timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; border-inline-start: 2px solid var(--border); padding-inline-start: 12px; }
 .study-aids-timeline li { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }

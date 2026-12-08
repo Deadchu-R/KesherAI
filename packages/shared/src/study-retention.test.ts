@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { retentionStats, suggestRetention, RETENTION_MAX, RETENTION_MIN } from "./study-retention.js";
+import type { StudyReview } from "./study.js";
+
+/** `n` reviews a day or more apart, of which `good` were remembered. */
+const make = (n: number, good: number, elapsedDays = 3): StudyReview[] =>
+  Array.from({ length: n }, (_, i) => ({ cardId: `c${i}`, t: i, rating: i < good ? 3 : 1, format: "text" as const, elapsedDays }));
+
+test("stats skip same-day repeats and bad ratings", () => {
+  const r = [...make(10, 8), ...make(5, 0, 0), { cardId: "x", t: 1, rating: 9, format: "text" as const, elapsedDays: 4 }];
+  assert.deepEqual(retentionStats(r), { n: 10, recalled: 8, observed: 0.8 });
+  assert.deepEqual(retentionStats([]), { n: 0, recalled: 0, observed: 0 });
+});
+
+test("too few reviews: wait, nothing changes", () => {
+  const s = suggestRetention(make(30, 10));
+  assert.equal(s.change, "wait");
+  assert.equal(s.suggested, 0.9);
+});
+
+test("remembering less than the target raises it, by at most 0.05", () => {
+  const s = suggestRetention(make(200, 120)); // 60% vs 90%
+  assert.equal(s.change, "raise");
+  assert.equal(s.suggested, 0.95);
+  assert.equal(suggestRetention(make(200, 164)).suggested, 0.94); // 82%: half the gap
+});
+
+test("remembering more than the target lowers it, never below the floor", () => {
+  const s = suggestRetention(make(300, 297), 0.82); // 99%
+  assert.equal(s.change, "lower");
+  assert.ok(s.suggested >= RETENTION_MIN && s.suggested < 0.82);
+});
+
+test("close to the target, or noise: keep", () => {
+  assert.equal(suggestRetention(make(100, 89)).change, "keep");
+  assert.equal(suggestRetention(make(60, 50)).change, "keep"); // 83% on 60 reviews is within the noise
+});
+
+test("never goes past the ceiling", () => {
+  const s = suggestRetention(make(300, 100), RETENTION_MAX);
+  assert.equal(s.change, "keep");
+  assert.equal(s.suggested, RETENTION_MAX);
+});
