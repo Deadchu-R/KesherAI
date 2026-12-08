@@ -23,6 +23,7 @@ import { StudyTeachBack } from "../../StudyTeachBack";
 import { StudyVideoLecture } from "../../StudyVideoLecture";
 import { L, LectureRow, askChat, call, fmtName, go } from "./common";
 import { Segmented } from "../../ui/Segmented";
+import { StudyAids } from "./StudyAids";
 
 /** A lecture's flowchart as boxes and arrows (or its source, when it is not a simple flowchart). */
 function FlowView({ src }: { src: string }) {
@@ -136,7 +137,7 @@ function LectureAudio({ courseId, lecture, player, startAt, onRemoved, onTime }:
 /** One lecture: its text or recording, summary, terms, diagram, pictures, notes and the cards made from it. */
 export function LectureView({ courseId, lectureId, courseField, startAt, onChange }: { courseId: string; lectureId: string; courseField?: string; startAt?: number; onChange: () => void }) {
   const [l, setL] = useState<StudyLecture | null>(null);
-  const [view, setView] = useState<"watch" | "summary" | "terms" | "diagram" | "video" | "teach" | "read" | "sheet" | "slides" | "portions" | "text">("summary");
+  const [view, setView] = useState<"watch" | "summary" | "terms" | "diagram" | "video" | "teach" | "read" | "sheet" | "slides" | "portions" | "aids" | "text">("summary");
   // A video lecture opens on its video.
   useEffect(() => {
     if (l?.youtube || l?.videoFile) setView("watch");
@@ -234,9 +235,9 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
       {l.recording && <LectureAudio courseId={courseId} lecture={l} player={player} {...(startAt !== undefined && !(l.youtube || l.videoFile) ? { startAt } : {})} onRemoved={() => setL({ ...l, recording: undefined })} onTime={(t) => setHeard(Math.floor(t))} />}
       {l.recording && !(l.youtube || l.videoFile) && <StudyTimeNotes base={base} lecture={l} now={heard ?? 0} onLecture={setL} onSeek={(sec) => { const a = player.current; if (a) { a.currentTime = sec; void a.play().catch(() => undefined); } }} />}
       <Segmented aria-label={L("תצוגה", "View")} value={view} onChange={setView}
-        options={(["watch", "summary", "terms", "diagram", "sheet", "slides", "video", "teach", "read", "portions", "text"] as const).filter((v) => (v !== "watch" || l.youtube || l.videoFile) && (v !== "portions" || l.text.length > 12_000)).map((v) => ({
+        options={(["watch", "summary", "terms", "diagram", "sheet", "slides", "video", "teach", "read", "portions", "aids", "text"] as const).filter((v) => (v !== "watch" || l.youtube || l.videoFile) && (v !== "portions" || l.text.length > 12_000)).map((v) => ({
           id: v,
-          label: { watch: L("▶ הרצאה בווידאו", "▶ Video lecture"), summary: L("סיכום", "Summary"), terms: L("מונחים", "Terms"), diagram: L("תרשים", "Diagram"), video: L("🎬 סרטון", "🎬 Video"), teach: L("🎓 ללמד בחזרה", "🎓 Teach back"), read: L("🖍 קריאה והדגשה", "🖍 Read and highlight"), sheet: L("📄 דף סיכום", "📄 One-page sheet"), portions: L("📖 קריאה במנות", "📖 Read in portions"), slides: L("📑 שקפים", "📑 Slides"), text: L("הטקסט המלא", "Full text") }[v],
+          label: { watch: L("▶ הרצאה בווידאו", "▶ Video lecture"), summary: L("סיכום", "Summary"), terms: L("מונחים", "Terms"), diagram: L("תרשים", "Diagram"), video: L("🎬 סרטון", "🎬 Video"), teach: L("🎓 ללמד בחזרה", "🎓 Teach back"), read: L("🖍 קריאה והדגשה", "🖍 Read and highlight"), sheet: L("📄 דף סיכום", "📄 One-page sheet"), portions: L("📖 קריאה במנות", "📖 Read in portions"), slides: L("📑 שקפים", "📑 Slides"), aids: L("🧩 עזרים", "🧩 Aids"), text: L("הטקסט המלא", "Full text") }[v],
         }))} />
       <div className="study-lecture-body" onMouseUp={pickSelection} onTouchEnd={() => setTimeout(pickSelection, 50)} onKeyUp={pickSelection}>
         {view === "watch" ? <StudyVideoLecture base={base} lecture={l} {...(startAt !== undefined ? { startAt } : {})} onLecture={setL} />
@@ -244,6 +245,7 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
           : view === "teach" ? <StudyTeachBack base={base} lecture={l} />
           : view === "slides" ? <StudySlides base={base} slides={l.slides ?? []} heard={heard} hasRecording={!!l.recording} onSlides={(sl) => setL({ ...l, slides: sl })} onSeek={(sec) => { const a = player.current; if (a) { a.currentTime = sec; void a.play().catch(() => undefined); } }} />
           : view === "sheet" ? <StudySheet lecture={l} {...(l.diagram ? { diagram: <FlowView src={l.diagram} /> } : {})} />
+          : view === "aids" ? <StudyAids lecture={l} courseId={courseId} onStep={(st) => st === "summarize" ? void summarize() : st === "terms" ? setView("terms") : st === "listen" ? void listen() : st === "cards" ? void makeCards() : setView("summary")} />
           : view === "portions" ? <StudyPortions base={base} lecture={l} onLecture={setL} onCards={onChange} />
           : view === "read" ? <StudyHighlights key={l.id} base={base} text={l.text} initial={l.highlights ?? []} onCards={onChange} />
           : view === "text" ? <div className="study-text" dir="auto">{l.recording ? <StampedText text={l.text} {...(heard !== undefined ? { now: heard } : {})} onSeek={(sec) => { const a = player.current; if (a) { a.currentTime = sec; void a.play().catch(() => undefined); } }} /> : l.youtube ? <StampedText text={l.text} onSeek={(sec) => window.open(`https://www.youtube.com/watch?v=${l.youtube}&t=${sec}s`, "_blank", "noopener")} /> : <ReadAlong text={l.text} plain />}</div>
