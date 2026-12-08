@@ -19,7 +19,7 @@ import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
 import { canParent, depthOf, parentOptions } from "./rig.js";
-import { advance, animationChatMessages, autoKey, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
+import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
 
 const $ = (id) => document.getElementById(id);
@@ -47,7 +47,7 @@ const HE = {
   pickFaces: "🎯 בחירה בלחיצה", angle: "זווית", separate: "הפרד", pickHint: "לחץ על המודל: הבחירה מתפשטת עד פינה חדה. Shift מוסיף.", picked: (n) => `נבחרו ${n} משולשים`, separated: "הבחירה הפכה לחלק משלה",
   texPromptPh: "✨ טקסטורה ממילים: עץ אלון ישן, קטיפה אדומה…", texAi: "✨", texMaking: "מודל התמונות מצייר טקסטורה… (במחשב)", texDone: "הטקסטורה החדשה על החלק", needWords: "כתוב איזו טקסטורה",
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
-  parentL: "הורה", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו עכשיו ביחס להורה החדש.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
+  parentL: "הורה", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו עכשיו ביחס להורה החדש.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eInOut: "האצה והאטה", eStep: "צעד", chRx: "סיבוב X", chRy: "סיבוב Y", chRz: "סיבוב Z", chSx: "גודל X", chSy: "גודל Y", chSz: "גודל Z", animChL: "ערוץ להצגה", animCurveL: "עקומת האנימציה", eLinearL: "ישר", eEaseL: "האצה והאטה", eInL: "האצה", eOutL: "האטה", eHoldL: "צעד", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
   modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", lockedBy: "נעול על ידי {name}: אי אפשר לבחור אותו.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
@@ -1453,7 +1453,8 @@ function showTime() {
   $("animKey").disabled = !chosen || !!chosen.userData.locked || !!chosen.userData.readOnly;
   $("animKey").textContent = here ? T("animKeyAgain", "◆ Update key") : T("animKey", "◆ Set key");
   $("animDel").disabled = !here;
-  $("animEase").disabled = !here; $("animEase").value = here?.e ?? "ease";
+  drawEasings(here);
+  drawCurve(keys, d, here);
   $("animKeys").replaceChildren(...keys.map((k) => {
     const b = document.createElement("button");
     b.textContent = k.t.toFixed(2);
@@ -1463,6 +1464,34 @@ function showTime() {
   }));
   $("animPlay").textContent = playing ? "⏸" : "▶";
 }
+const EASE_NAMES = { linear: ["eLinear", "Linear"], ease: ["eInOut", "In-out"], in: ["eIn", "Ease in"], out: ["eOut", "Ease out"], hold: ["eStep", "Step"] };
+/** The five easing buttons (each with its own little curve): the chosen part's key at the playhead shows which one it leaves with. */
+function drawEasings(here) {
+  for (const b of $("animEase").children) {
+    const [k, en] = EASE_NAMES[b.dataset.e];
+    if (!b.firstChild) b.innerHTML = `<svg viewBox="0 0 28 18" aria-hidden="true" focusable="false"><path d="${easePath(b.dataset.e, 28, 18)}"/></svg><span></span>`;
+    b.lastChild.textContent = T(k, en);
+    b.setAttribute("aria-label", T(k, en));
+    b.disabled = !here || !!chosen?.userData.locked || !!chosen?.userData.readOnly;
+    b.setAttribute("aria-pressed", String(!!here && here.e === b.dataset.e));
+  }
+}
+/** The curve editor: the chosen channel over the clip, a dot per key (tap to go there), the playhead as a line. */
+function drawCurve(keys, d, here) {
+  const svg = $("animCurve"), g = curveGraph(keys, $("animCh").value, d, 300, 90);
+  svg.replaceChildren();
+  $("animCurveInfo").textContent = g ? `${+g.lo.toFixed(2)} … ${+g.hi.toFixed(2)}` : "";
+  if (!g) return;
+  const NS = "http://www.w3.org/2000/svg", add = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [a, v] of Object.entries(attrs)) e.setAttribute(a, v); svg.append(e); return e; };
+  add("path", { d: g.path });
+  const x = (playT / d) * 300;
+  add("line", { x1: x, x2: x, y1: 0, y2: 90 });
+  for (const k of g.dots) {
+    const c = add("circle", { cx: k.x, cy: k.y, r: 6, class: here && Math.abs(k.t - here.t) < 1e-3 ? "on" : "" });
+    c.onclick = () => seek(k.t);
+  }
+}
+$("animCh").onchange = () => showTime();
 /** Move the playhead and show the clip there. */
 function seek(t) { playT = Math.min(duration(), Math.max(0, t)); poseAt(playT); showTime(); }
 /** Change the chosen part's keys with one undo step. */
@@ -1473,7 +1502,7 @@ $("animT").onchange = () => { restoreRest(); showTime(); }; // letting go of the
 $("animDur").onchange = () => { $("animDur").value = String(duration()); showTime(); };
 $("animKey").onclick = () => { if (chosen) setKeys(setKey(keysOf(chosen), playT, poseOf(chosen))); };
 $("animDel").onclick = () => { if (chosen) setKeys(removeKey(keysOf(chosen), playT)); };
-$("animEase").onchange = () => { if (chosen) setKeys(setEase(keysOf(chosen), playT, $("animEase").value)); };
+$("animEase").onclick = (e) => { const b = e.target.closest("button[data-e]"); if (chosen && b && !b.disabled) setKeys(setEase(keysOf(chosen), playT, b.dataset.e)); };
 $("animPrev").onclick = () => seek(neighbourKey(animated().map(keysOf), playT, -1));
 $("animNext").onclick = () => seek(neighbourKey(animated().map(keysOf), playT, 1));
 $("animPlay").onclick = () => {

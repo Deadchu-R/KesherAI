@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { addStop, applyGradient, cleanStops, moveStop, removeStop, reverseStops, stopsCss, stopValue, combineMasks, featherMask, gradientPosition, growMask, maskCount, maskToRgba, selectMode, smoothMask, wandMask } from "../../../plugins/image-editor/ui/select.js";
+import { addStop, applyColourGradient, applyGradient, setStopColour, stopColour, cleanStops, moveStop, removeStop, reverseStops, stopsCss, stopValue, combineMasks, featherMask, gradientPosition, growMask, maskCount, maskToRgba, selectMode, smoothMask, wandMask } from "../../../plugins/image-editor/ui/select.js";
 
 /** A w*h picture from a string rows ("." = black, "#" = white, "g" = near-black grey). */
 function pic(rows: string[]) {
@@ -161,4 +161,35 @@ test("applyGradient with stops: a dip in the middle, Reverse flips it, and no st
   const plain = new Uint8ClampedArray(11);
   applyGradient(plain, 11, 1, { x0: 0, y0: 0, x1: 10, y1: 0, stops: [{ p: 0, v: 1 }, { p: 1, v: 0 }] });
   assert.deepEqual([plain[0], plain[5], plain[10]], [255, 128, 0]);
+});
+
+test("gradient stops keep a valid #rrggbb colour and drop anything else; move and reverse keep it", () => {
+  const st = cleanStops([{ p: 0, v: 1, c: "#FF0000" }, { p: 1, v: 1, c: "red; x" }]);
+  assert.equal(st[0].c, "#ff0000");
+  assert.equal("c" in st[1], false);
+  assert.equal(moveStop(st, 0, 0.2, 1)[0].c, "#ff0000");
+  assert.equal(reverseStops(st)[1].c, "#ff0000");
+  assert.equal(setStopColour(st, 1, "#00ff00")[1].c, "#00ff00");
+  assert.equal(setStopColour(st, 1, "javascript:1"), st);
+  assert.equal(addStop(st, 0.5, 1, "#0000ff")[1].c, "#0000ff");
+});
+
+test("stopColour mixes the stops' colours (white without one) and the ends hold", () => {
+  const st = cleanStops([{ p: 0, v: 1, c: "#000000" }, { p: 1, v: 1, c: "#ff0000" }]);
+  assert.deepEqual(stopColour(st, 0.5).map(Math.round), [128, 0, 0]);
+  assert.deepEqual(stopColour(st, 2), [255, 0, 0]);
+  assert.deepEqual(stopColour(cleanStops(null), 0.3), [255, 255, 255]);
+});
+
+test("applyColourGradient lays the colours over the pixels by the stops' amount, within the cover", () => {
+  const stops = [{ p: 0, v: 1, c: "#ff0000" }, { p: 1, v: 0, c: "#0000ff" }];
+  const px = new Uint8ClampedArray(3 * 4); // transparent
+  assert.equal(applyColourGradient(px, 3, 1, { x0: 0, y0: 0, x1: 2, y1: 0, stops }), true);
+  assert.deepEqual([...px.slice(0, 4)], [255, 0, 0, 255]); // start: full red
+  assert.equal(px[11], 0); // end: nothing painted
+  assert.ok(px[7] > 100 && px[7] < 150); // middle: about half
+  const white = new Uint8ClampedArray([255, 255, 255, 255, 255, 255, 255, 255]);
+  applyColourGradient(white, 2, 1, { x0: 0, y0: 0, x1: 1, y1: 0, stops }, Uint8ClampedArray.of(0, 255));
+  assert.deepEqual([...white.slice(0, 4)], [255, 255, 255, 255]); // outside the cover: untouched
+  assert.equal(applyColourGradient(white, 2, 1, { x0: 1, y0: 1, x1: 1, y1: 1, stops }), false);
 });

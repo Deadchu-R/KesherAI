@@ -74,6 +74,53 @@ export function easeAt(kind, u) {
   return x;
 }
 
+/**
+ * The easing curve as an SVG path in a `w` x `h` box (time left to right, 0 at the bottom, 1 at the top), for the little
+ * picture on each easing button of the curve editor. "hold" is a step: flat, then a jump at the end.
+ */
+export function easePath(kind, w, h, n = 24) {
+  const pad = 3, iw = w - 2 * pad, ih = h - 2 * pad;
+  const pts = Array.from({ length: n + 1 }, (_, i) => [i / n, easeAt(kind, i / n)]);
+  if (kind === "hold") pts.splice(n, 0, [1 - 1e-6, 0]); // the jump is straight up at the very end
+  return pts.map(([x, y], i) => `${i ? "L" : "M"}${(pad + x * iw).toFixed(1)} ${(pad + (1 - y) * ih).toFixed(1)}`).join(" ");
+}
+
+/** The nine numbers of a pose the curve editor can draw: position, rotation (degrees) and scale on each axis. */
+export const CHANNELS = ["px", "py", "pz", "rx", "ry", "rz", "sx", "sy", "sz"];
+/** One channel of a pose ({ p, r, s }): "px" is `p[0]`, "rz" is `r[2]`, "sy" is `s[1]`; 0 for an unknown name. */
+export function channelValue(pose, ch) {
+  const part = { p: pose?.p, r: pose?.r, s: pose?.s }[ch?.[0]];
+  const i = "xyz".indexOf(ch?.[1]);
+  return part && i >= 0 && Number.isFinite(part[i]) ? part[i] : 0;
+}
+
+/**
+ * The drawing of one channel's curve for the curve editor (Blender's Graph Editor, kept simple): a path through the clip
+ * as the player plays it (each key's own easing between the keys, a hold as a step), and a dot for every key with its
+ * easing. The box is `w` x `h`; time runs left to right over `duration`, the value's range is fitted into the height.
+ * @param {object[]} keys the part's keys (cleaned)
+ * @param {string} ch one of CHANNELS
+ * @param {number} duration the clip's length, seconds
+ * @param {number} w
+ * @param {number} h
+ * @returns {{path:string, dots:{t:number,x:number,y:number,e:string}[], lo:number, hi:number}|null} null when there are no keys
+ */
+export function curveGraph(keys, ch, duration, w, h, n = 96) {
+  if (!keys?.length || !(duration > 0)) return null;
+  // Sample times: evenly spread, plus every key, plus just before a key that follows a "hold" (so the step is straight).
+  const times = new Set(Array.from({ length: n + 1 }, (_, i) => roundTime((i / n) * duration)));
+  keys.forEach((k, i) => { if (k.t <= duration) times.add(k.t); if (k.e === "hold" && keys[i + 1] && keys[i + 1].t <= duration) times.add(Math.round((keys[i + 1].t - 0.0005) * 1e4) / 1e4); });
+  const ts = [...times].sort((a, b) => a - b);
+  const vals = ts.map((t) => channelValue(sampleKeys(keys, t), ch));
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+  const pad = 6, ih = h - 2 * pad;
+  const X = (t) => (t / duration) * w, Y = (v) => pad + (1 - (v - lo) / (hi - lo)) * ih;
+  const path = ts.map((t, i) => `${i ? "L" : "M"}${X(t).toFixed(1)} ${Y(vals[i]).toFixed(1)}`).join(" ");
+  const dots = keys.filter((k) => k.t <= duration).map((k) => ({ t: k.t, x: X(k.t), y: Y(channelValue(k, ch)), e: k.e }));
+  return { path, dots, lo, hi };
+}
+
 /** A rotation as a unit quaternion [x, y, z, w] from Euler degrees in three.js's default "XYZ" order (what a key stores). */
 export function eulerToQuat([rx, ry, rz]) {
   const h = Math.PI / 360, [sx, sy, sz] = [rx, ry, rz].map((v) => Math.sin(v * h)), [cx, cy, cz] = [rx, ry, rz].map((v) => Math.cos(v * h));

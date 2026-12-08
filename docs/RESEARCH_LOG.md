@@ -5592,3 +5592,9 @@ Node 22), not on the PC.
 - Language and weight: pure TypeScript in the web bundle, one pass over the list; nothing to move to another runtime.
 - Backlog check: the "landing page" item already has its pipeline (`.github/workflows/docs.yml` publishes it with the API reference into the site repo); the other open Chat/UI and Platform items wait on accounts, a macOS/Linux run or a PC check.
 - Stopped at: built; next in line is a look on the PC and phone, then the landing page item's wording to be confirmed with the lead.
+
+## 2026-12-08 Editors leftovers 2: LUTs, wheels, colour gradient, 3D curve editor (ed-z; no new research, from the existing editor entries)
+- Models followed: DaVinci Resolve's colour page (lift / gamma / gain wheels, a LUT per clip, `.cube` as the exchange format), Photoshop's Gradient editor (colour stops with opacity stops), Blender's Graph Editor and Dope Sheet (per-key interpolation and a channel graph).
+- Language and weight: pure JS / TypeScript with no dependencies; the wheel maths is one formula, `(gain * (x + lift * (1 - x))) ^ power`, run by FFmpeg `lutrgb` in the export and by an SVG table filter in the player (17 samples per channel, rewritten only when a wheel moves); a LUT runs in FFmpeg `lut3d` (tetrahedral), parsed once on the server, no extra process. To measure: `lut3d` export speed with a 65-point LUT on a long 1080p clip; a WebGL2 LUT in the player (3D texture) would be the lightest preview.
+- Tasks: check wheels, LUT import and export, colour gradient and the curve editor at 390/1280 and in remote; LUT preview in the player; bezier handles on the 3D curves; text animation.
+- Stopped at: all four done in code; next in the editors list is the LUT preview and text animation.

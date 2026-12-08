@@ -169,4 +169,5 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .stops i.on { border-color: #4da3ff; background: #fff; }
 .stopv { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .stopv input { width: 90px; min-width: 0; }
+.stopv[hidden] { display: none; }
 @media (max-width: 600px) { .ctx[data-for="gradient"].show { flex-wrap: wrap; } }
