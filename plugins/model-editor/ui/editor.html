@@ -125,6 +125,12 @@
           <input id="boneRadius" type="number" min="0.0001" step="0.01" data-ta="boneRadiusL" aria-label="Radius" style="width:72px" />
           <button id="boneDel" data-ta="boneDelL" aria-label="Delete bone">✕</button>
         </div>
+        <!-- The hierarchy: the chosen bone's parent, a child bone from its tail, and what the drag gizmo in the view moves -->
+        <div class="row" id="boneTree" hidden>
+          <select id="boneParent" data-ta="boneParentL" aria-label="Parent bone" style="flex:1 1 40%;min-width:0;max-width:100%"></select>
+          <select id="boneGrab" data-ta="boneGrabL" aria-label="Drag moves" style="flex:1 1 40%;min-width:0;max-width:100%"></select>
+          <button id="boneChild" data-t="boneChild" style="max-width:100%">+ Child bone</button>
+        </div>
         <div class="row"><span class="muted small grow" id="boneInfo" role="status" style="min-width:0;overflow-wrap:anywhere"></span></div>
         <!-- Split a part into parts (Blender's Separate: by loose parts, by material), to texture each on its own -->
         <!-- Choose faces by a click (Blender's Select Linked, delimited by the angle), then Separate them into a part -->

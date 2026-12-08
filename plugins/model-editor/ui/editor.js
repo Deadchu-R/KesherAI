@@ -18,7 +18,7 @@ import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.j
 import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
-import { addSkinToGlb, bonePoses, cleanBones, poseSkin, skinSummary, skinWeights } from "./skin.js";
+import { addSkinToGlb, boneBranch, bonePoses, cleanBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
@@ -26,6 +26,7 @@ import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseMod
 const $ = (id) => document.getElementById(id);
 const kesher = window.kesher;
 const HE = {
+  boneChild: "+ עצם בת", boneParentL: "עצם אב", boneGrabL: "הגרירה מזיזה", boneNoParent: "ללא אב", boneGrabWhole: "כל העצם", boneGrabHead: "ראש העצם", boneGrabTail: "קצה העצם", boneLoop: "אי אפשר: העצם היא אב של עצמה", boneNeedBone: "בחר עצם קודם",
   editIn: "✎ ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", editTex: "ערוך טקסטורה בעורך התמונות", editTexHint: "החלק שנבחר, וחוזר לחומר שלו",
   matB: "◇ גרף חומר", graphS: "גרף", addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס למרכז התצוגה, נבחר", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", aCube: "קובייה", aSphere: "כדור", aCylinder: "גליל", aCone: "חרוט", aPlane: "מישור", aTorus: "טבעת", aLight: "אור", aCamera: "מצלמה", aRef: "תמונת רפרנס", aRefHint: "מאחורי המודל, לא נשמרת", aWords: "מודל ממילים, צורה בלבד", aWordsHint: "Hunyuan3D 2, מהיר יותר", aWordsColour: "מודל ממילים, עם צבעים", aWordsColourHint: "TRELLIS.2, במחשב שלך", aFromPic: "מודל מתמונה, עם צבעים", aFromPicHint: "חפץ אחד בתמונה", wordsPainting: "בונה וצובע את המודל… (כמה דקות, במחשב שלך)", added: (n) => `נוסף: ${n}`, notModel: "אפשר להוסיף כאן מודל (GLB, GLTF, FBX, OBJ) או תמונה", wordsDrawing: "מצייר את החפץ… (דקה-שתיים)", wordsModelling: "הופך את התמונה למודל… (כמה דקות, במחשב שלך)", wordsDownload: "מודל התלת-ממד עוד לא במחשב הזה. להוריד אותו עכשיו?", wordsPicKept: "התמונה בקבצי הצ׳אט; אפשר ליצור ממנה מודל אחר כך", wordsDownloading: "מודל התלת-ממד יורד (בעיגול ההורדות); נסה שוב כשיסתיים. התמונה בקבצי הצ׳אט.", needChat: "פתח את עורך התלת-ממד מצ׳אט כדי ליצור כאן מודל", wordsAsk: "מה לבנות? (למשל: כיסא עץ עתיק)", wordsSent: "ביקשתי מהצ׳אט. כשהמודל מוכן (כמה דקות), הוסף אותו מ״מהקבצים של הצ׳אט״.", scene: "סצנה",
   export: "ייצוא GLB", toChat: "שלח לצ'אט", empty: "פתח מודל מצ'אט: \"עריכה בעורך התלת ממד\" בתצוגה שלו.", partsH: "חלקים", noPart: "בחר חלק",
@@ -147,6 +148,7 @@ function setQuad(on) {
   // The gizmo is drawn and dragged in the perspective view only; it hides while four views show (move by numbers).
   gizmo.enabled = !quad;
   gizmo.getHelper().visible = !quad && !!gizmo.object;
+  syncBoneGizmo();
   resize();
 }
 (function loop() {
@@ -1170,7 +1172,9 @@ function dragHandle(obj) {
 }
 let glow = null;
 function choose(obj) {
+  const before = chosen;
   chosen = obj ?? null;
+  if (boneAt >= 0 && chosen && chosen !== before) { boneAt = -1; boneUpdate(); } // choosing a part leaves bone mode (the bone gizmo gives way to the part's)
   $("taskbar").hidden = !chosen;
   glow?.removeFromParent(); glow = null;
   gizmo.detach();
@@ -1181,6 +1185,7 @@ function choose(obj) {
   glow = new THREE.BoxHelper(chosen, 0xffa040);
   scene.add(glow);
   if (!chosen.userData.locked && !chosen.userData.readOnly && !guestRole) gizmo.attach(chosen);
+  syncBoneGizmo(); // in bone mode the bone's gizmo shows, not the part's
   if (chosen.userData.readOnly) msg(chosen.userData.readOnly === "tilemap" ? T("readOnlyTile", "Tilemaps: edit in Unity") : T("readOnly", "UI and prefab children: edit in Unity"));
   const mesh = chosen.isMesh ? chosen : chosen.getObjectByProperty("isMesh", true);
   const m = mesh && matOf(mesh);
@@ -1274,7 +1279,9 @@ document.querySelectorAll("#axisBar [data-axis]").forEach((b) => (b.onclick = ()
 let down = null;
 renderer.domElement.addEventListener("pointerdown", (e) => (down = [e.clientX, e.clientY]));
 renderer.domElement.addEventListener("pointerup", (e) => {
-  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || !model || gizmo.dragging || gizmo.axis) return;
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || !model || gizmo.dragging || gizmo.axis || boneGizmo.dragging || boneGizmo.axis) return;
+  const bone = pickBone(e);
+  if (bone >= 0) { boneAt = bone; boneUpdate(); showTime(); return; } // a bone drawn in the view is chosen by a tap on it
   const ray = rayAt(e);
   const hits = ray.intersectObjects(meshes.filter((p) => p.mesh.visible && (!picking || !isGenerated(p.mesh))).map((p) => p.mesh), false);
   // UI draws over the scene in its own order: the topmost drawn UI rect under the pointer wins.
@@ -2265,6 +2272,9 @@ function boneUpdate() {
     return el;
   }));
   $("boneEdit").hidden = boneAt < 0;
+  $("boneTree").hidden = boneAt < 0;
+  fillBoneTree();
+  drawBones();
   if (boneAt >= 0) { $("boneName").value = bones[boneAt].id; $("boneRadius").value = String(+bones[boneAt].radius.toFixed(4)); }
   $("boneInfo").textContent = bones.length ? (he ? HE.boneAdded(bones.length) : `${bones.length} bones`) : "";
 }
@@ -2319,6 +2329,105 @@ $("boneAdd").onclick = () => {
   if (next.length === bones.length) return msg(T("boneMax", "That is the most bones in one rig"), true);
   changeBones(next, next.length - 1);
 };
+// ---- bones drawn in the view (lines and joints), a drag gizmo for their place, and the hierarchy (parent bones) ----
+/** The bones as drawn in the view: a line per bone (head to tail), a dot at each head, a faint link from a parent's tail to the child's head. It follows the model's matrix. */
+const boneViz = new THREE.Group();
+boneViz.userData.generated = true; boneViz.matrixAutoUpdate = false; boneViz.renderOrder = 998;
+boneViz.updateMatrixWorld = function (force) { if (model) this.matrix.copy(model.matrixWorld); this.matrixWorldNeedsUpdate = true; THREE.Object3D.prototype.updateMatrixWorld.call(this, force); };
+const boneLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true }));
+const boneDots = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ vertexColors: true, size: 9, sizeAttenuation: false, depthTest: false, transparent: true }));
+/** The bone gizmo's handle: sits at the grabbed point of the chosen bone (model frame) and is what the drag moves. */
+const boneHandle = new THREE.Object3D();
+for (const o of [boneLines, boneDots]) { o.renderOrder = 999; o.frustumCulled = false; o.userData.generated = true; }
+boneViz.add(boneLines, boneDots, boneHandle);
+scene.add(boneViz);
+const boneGizmo = new TransformControls(camera, renderer.domElement);
+boneGizmo.setMode("translate"); boneGizmo.setSize(0.75);
+scene.add(boneGizmo.getHelper());
+/** What a drag of the bone gizmo moves: the whole bone (and everything below it), only its head, or only its tail. */
+const boneGrab = () => $("boneGrab").value || "whole";
+/** The grabbed point of bone `i` (model frame). */
+const grabPoint = (b) => (boneGrab() === "tail" ? b.tail : b.head);
+/** Redraws the lines and dots from `bones` (the chosen bone is orange), and puts the handle on the chosen bone. */
+function drawBones() {
+  const lines = [], colours = [], dots = [], dotColours = [], on = [1, 0.63, 0.25], off = [0.45, 0.78, 1], link = [0.5, 0.5, 0.6];
+  bones.forEach((b, i) => {
+    const c = i === boneAt ? on : off, p = b.parent ? bones.find((x) => x.id === b.parent) : null;
+    lines.push(...b.head, ...b.tail); colours.push(...c, ...c);
+    dots.push(...b.head); dotColours.push(...c);
+    if (p) { lines.push(...p.tail, ...b.head); colours.push(...link, ...link); }
+  });
+  for (const [o, pos, col] of [[boneLines, lines, colours], [boneDots, dots, dotColours]]) {
+    o.geometry.dispose();
+    o.geometry = new THREE.BufferGeometry();
+    o.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    o.geometry.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  }
+  if (boneAt >= 0 && !boneGizmo.dragging) boneHandle.position.fromArray(grabPoint(bones[boneAt]));
+  syncBoneGizmo();
+}
+/** The bone gizmo shows on the chosen bone (perspective view, not for guests); the part gizmo gives way to it. */
+function syncBoneGizmo() {
+  const on = boneAt >= 0 && !quad && !guestRole;
+  if (on) boneGizmo.attach(boneHandle); else boneGizmo.detach();
+  boneGizmo.enabled = on; boneGizmo.getHelper().visible = on;
+  gizmo.enabled = !quad && !on; gizmo.getHelper().visible = !quad && !on && !!gizmo.object;
+}
+/** Fills the parent and grab choosers for the chosen bone (a bone cannot take itself or anything below it as parent). */
+function fillBoneTree() {
+  if (boneAt < 0) return;
+  const below = new Set(boneBranch(bones, boneAt).map((k) => bones[k].id)), pick = $("boneParent"), grab = $("boneGrab"), mine = grab.value || "whole";
+  pick.replaceChildren(...[["", T("boneNoParent", "No parent")], ...bones.filter((b) => !below.has(b.id)).map((b) => [b.id, b.id])].map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
+  pick.value = bones[boneAt].parent ?? "";
+  grab.replaceChildren(...[["whole", T("boneGrabWhole", "Whole bone")], ["head", T("boneGrabHead", "Bone head")], ["tail", T("boneGrabTail", "Bone tail")]].map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
+  grab.value = mine;
+}
+/** The bone under a pointer (within about 14 px of its line), or -1; the nearest wins, the chosen bone's own gizmo is left alone. */
+function pickBone(e) {
+  if (!bones.length || quad || !model) return -1;
+  const r = renderer.domElement.getBoundingClientRect(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  const px = (v) => { v.applyMatrix4(model.matrixWorld).project(camera); return [(v.x + 1) / 2 * r.width, (1 - v.y) / 2 * r.height, v.z]; };
+  let best = -1, bestD = 14;
+  bones.forEach((bone, i) => {
+    const p = px(a.fromArray(bone.head)), q = px(b.fromArray(bone.tail));
+    if (p[2] > 1 && q[2] > 1) return; // behind the camera
+    const dx = q[0] - p[0], dy = q[1] - p[1], len2 = dx * dx + dy * dy, x = e.clientX - r.left, y = e.clientY - r.top;
+    const t = len2 ? Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / len2)) : 0, d = Math.hypot(x - p[0] - dx * t, y - p[1] - dy * t);
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  return best;
+}
+let boneDrag = null;
+boneGizmo.addEventListener("dragging-changed", (e) => {
+  controls.enabled = !e.value;
+  if (e.value) { remember(); boneDrag = { last: boneHandle.position.clone() }; } else { boneDrag = null; boneUpdate(); }
+});
+boneGizmo.addEventListener("objectChange", () => {
+  if (!boneDrag || boneAt < 0) return;
+  const d = boneHandle.position.clone().sub(boneDrag.last).toArray();
+  boneDrag.last.copy(boneHandle.position);
+  const move = (v) => v.map((x, k) => x + d[k]), mode = boneGrab(), moved = new Set(mode === "whole" ? boneBranch(bones, boneAt) : [boneAt]);
+  bones = bones.map((b, i) => (!moved.has(i) ? b : { ...b, ...(mode !== "tail" ? { head: move(b.head) } : {}), ...(mode !== "head" ? { tail: move(b.tail) } : {}) }));
+  drawBones();
+});
+$("boneGrab").onchange = () => { drawBones(); };
+/** Sets the chosen bone's parent (one undo step); a loop is refused. */
+$("boneParent").onchange = () => {
+  if (boneAt < 0) return;
+  const next = setBoneParent(bones, boneAt, $("boneParent").value);
+  if (!next) { msg(T("boneLoop", "A bone cannot be its own parent"), true); return boneUpdate(); }
+  changeBones(next);
+};
+/** A child bone: starts at the chosen bone's tail and goes on the same way for the same length (one undo step). */
+$("boneChild").onclick = () => {
+  if (boneAt < 0) return msg(T("boneNeedBone", "Choose a bone first"));
+  const p = bones[boneAt];
+  let n = bones.length + 1;
+  while (bones.some((b) => b.id === `bone ${n}`)) n++;
+  const next = cleanBones([...bones, { id: `bone ${n}`, parent: p.id, head: p.tail, tail: p.tail.map((v, k) => v + (p.tail[k] - p.head[k])), radius: p.radius, falloff: p.falloff }]);
+  if (next.length === bones.length) return msg(T("boneMax", "That is the most bones in one rig"), true);
+  changeBones(next, next.length - 1);
+};
 /** Every plain mesh that carries a skin (the ones this editor skinned), with its geometry. */
 function skinnedMeshes() { const out = []; model?.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && o.geometry.getAttribute("skinIndex") && o.geometry.getAttribute("skinWeight")) out.push(o); }); return out; }
 /**
@@ -2349,7 +2458,7 @@ $("boneDel").onclick = () => {
   if (boneAt < 0) return;
   remember(); // the skin and the bones are one undo step
   dropBoneFromSkins(boneAt);
-  setBones(bones.filter((_, i) => i !== boneAt), -1);
+  setBones(removeBoneKeepChildren(bones, boneAt), -1);
 };
 // ---- bone animation: a bone's keys are on the same timeline as the parts' (animation.js); turning is about its head ----
 /** Meshes shown posed by the bones: mesh -> { rest (its own positions), model (the same in the model's frame), from (model -> mesh matrix) }. */
@@ -2398,7 +2507,8 @@ $("boneName").onchange = () => {
   const id = $("boneName").value.trim().slice(0, 60);
   if (boneAt < 0 || !id || id === bones[boneAt].id) return boneUpdate();
   if (bones.some((b) => b.id === id)) { msg(T("boneDupName", "A bone with this name exists"), true); return boneUpdate(); }
-  changeBones(bones.map((b, i) => (i === boneAt ? { ...b, id } : b)));
+  const old = bones[boneAt].id; // children name their parent by id, so they follow the new name
+  changeBones(bones.map((b, i) => (i === boneAt ? { ...b, id } : b.parent === old ? { ...b, parent: id } : b)));
 };
 $("boneRadius").onchange = () => {
   const r = Number($("boneRadius").value);

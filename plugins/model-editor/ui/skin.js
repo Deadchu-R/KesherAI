@@ -6,7 +6,7 @@
 // calls these; nothing here throws on bad data. `addSkinToGlb` is the export side: it takes the GLB the exporter wrote
 // (meshes already carry JOINTS_0 / WEIGHTS_0) and adds the joint nodes, a skin per skinned mesh (joints, inverse bind
 // matrices, skeleton) as plain bytes, so it is tested without three.js by writing a GLB and reading it back.
-import { quatRotate, restoreKeys, sampleKeys } from "./animation.js";
+import { quatMul, quatRotate, restoreKeys, sampleKeys } from "./animation.js";
 
 /** The most bones in one rig, and the most that pull on one vertex (glTF's four). */
 export const MAX_BONES = 128;
@@ -20,9 +20,11 @@ const vec = (v) => (Array.isArray(v) && v.length >= 3 ? [num(v[0], 0), num(v[1],
  * points, repeated ids and anything past MAX_BONES are dropped; `radius` is at least 1e-4 (default 0.1) and `falloff`
  * (how many radii the pull fades over) between 0.1 and 10 (default 1). Never throws.
  * @param {unknown} data
+ * A bone's `parent` (another bone's id) makes a hierarchy; a parent that does not exist, the bone itself, or one that
+ * would close a loop is dropped.
  * A bone's `anim` (its keys on the timeline: `p` is a move, `r` a turn in degrees about the head, `s` is not used) is kept as
  * animation.js cleans it, and left out when it has none.
- * @returns {{ id: string, head: number[], tail: number[], radius: number, falloff: number, anim?: object[] }[]}
+ * @returns {{ id: string, head: number[], tail: number[], radius: number, falloff: number, parent?: string, anim?: object[] }[]}
  */
 export function cleanBones(data) {
   const seen = new Set(), out = [];
@@ -30,11 +32,56 @@ export function cleanBones(data) {
     const head = vec(b?.head), tail = vec(b?.tail), id = typeof b?.id === "string" ? b.id.slice(0, 60) : "";
     if (!id || seen.has(id) || !head || !tail) continue;
     seen.add(id);
-    const anim = restoreKeys(b.anim);
-    out.push({ id, head, tail, radius: Math.max(1e-4, num(b.radius, 0.1)), falloff: Math.min(10, Math.max(0.1, num(b.falloff, 1))), ...(anim.length ? { anim } : {}) });
+    const anim = restoreKeys(b.anim), parent = typeof b.parent === "string" ? b.parent.slice(0, 60) : "";
+    out.push({ id, head, tail, ...(parent ? { parent } : {}), radius: Math.max(1e-4, num(b.radius, 0.1)), falloff: Math.min(10, Math.max(0.1, num(b.falloff, 1))), ...(anim.length ? { anim } : {}) });
     if (out.length >= MAX_BONES) break;
   }
+  // Parents must exist, and no chain may loop back on itself.
+  const byId = new Map(out.map((b) => [b.id, b]));
+  for (const b of out) {
+    if (b.parent && (b.parent === b.id || !byId.has(b.parent))) delete b.parent;
+  }
+  for (const b of out) {
+    const chain = new Set([b.id]);
+    for (let p = b.parent; p; p = byId.get(p)?.parent) {
+      if (chain.has(p)) { delete b.parent; break; }
+      chain.add(p);
+    }
+  }
   return out;
+}
+
+/** The indices of bone `i` and everything below it in the hierarchy (its children, theirs, and so on). */
+export function boneBranch(bones, i) {
+  const ids = new Set([bones[i]?.id]), out = [];
+  for (let again = true; again;) {
+    again = false;
+    bones.forEach((b, k) => { if (!out.includes(k) && (k === i || (b.parent && ids.has(b.parent)))) { out.push(k); ids.add(b.id); again = true; } });
+  }
+  return out.sort((a, b) => a - b);
+}
+
+/**
+ * Gives bone `i` a new parent (an id, or "" for none) and returns the new list, or null when that is not allowed: the parent
+ * is the bone itself or one below it (it would loop). The bones keep their places; only the link changes.
+ */
+export function setBoneParent(bones, i, parentId) {
+  const bone = bones[i];
+  if (!bone || (parentId && (!bones.some((b) => b.id === parentId) || boneBranch(bones, i).some((k) => bones[k].id === parentId)))) return null;
+  return bones.map((b, k) => { if (k !== i) return b; const { parent: _old, ...rest } = b; return parentId ? { ...rest, parent: parentId } : rest; });
+}
+
+/**
+ * Bone `i` taken out of the hierarchy's links when it is deleted: its children go up to its parent (or become roots).
+ * Returns the list without the bone.
+ */
+export function removeBoneKeepChildren(bones, i) {
+  const gone = bones[i];
+  return bones.filter((_, k) => k !== i).map((b) => {
+    if (b.parent !== gone?.id) return b;
+    const { parent: _old, ...rest } = b;
+    return gone.parent ? { ...rest, parent: gone.parent } : rest;
+  });
 }
 
 /** The distance from point `p` to the segment a-b (a zero-length bone is a point). */
@@ -93,25 +140,46 @@ export function skinWeights(bones, positions) {
 }
 
 /**
+ * Every bone's whole change from rest, composed down the hierarchy: a bone's own pose (a turn about its head, then a move)
+ * first, then its parent's whole change, and so on up. Returns `{ q, t }` per bone: a point `x` goes to quatRotate(q, x) + t.
+ * With no parents this is each bone's own pose (a bone with no pose is rest).
+ * @param {{ id: string, head: number[], parent?: string }[]} bones  @param {({ q?: number[], t?: number[] } | undefined)[]} poses
+ * @returns {{ q: number[], t: number[] }[]}
+ */
+export function worldPoses(bones, poses) {
+  const index = new Map(bones.map((b, i) => [b.id, i])), done = [];
+  const walk = (i, depth) => {
+    if (done[i]) return done[i];
+    const bone = bones[i], pose = poses[i], h = bone.head;
+    const q = pose?.q ?? [0, 0, 0, 1], t = pose?.t ?? [0, 0, 0], rh = quatRotate(q, h);
+    let total = { q, t: [h[0] - rh[0] + t[0], h[1] - rh[1] + t[1], h[2] - rh[2] + t[2]] };
+    const up = bone.parent !== undefined && depth < bones.length ? index.get(bone.parent) : undefined;
+    if (up !== undefined) {
+      const p = walk(up, depth + 1), moved = quatRotate(p.q, total.t);
+      total = { q: quatMul(p.q, q), t: [moved[0] + p.t[0], moved[1] + p.t[1], moved[2] + p.t[2]] };
+    }
+    return (done[i] = total);
+  };
+  return bones.map((_, i) => walk(i, 0));
+}
+
+/**
  * One vertex moved by the bones' poses (linear blend skinning). `poses[i]` is bone i's change from rest as
- * { q: [x, y, z, w], t: [x, y, z] } (a turn about the bone's head, then a move); a missing pose is rest.
+ * { q: [x, y, z, w], t: [x, y, z] } (a turn about the bone's head, then a move); a missing pose is rest. A bone with a
+ * parent also follows its parent's pose (worldPoses). Pass `worldPoses(bones, poses)` as `whole` when posing many vertices.
  *
  * @param {number[]} p - The vertex at rest.  @param {number[]} joints4 - Its four bone indices.  @param {number[]} weights4 - Their weights.
  * @param {{ head: number[] }[]} bones  @param {({ q?: number[], t?: number[] } | undefined)[]} poses
+ * @param {{ q: number[], t: number[] }[]} [whole]
  */
-export function poseVertex(p, joints4, weights4, bones, poses) {
+export function poseVertex(p, joints4, weights4, bones, poses, whole = worldPoses(bones, poses)) {
   const out = [0, 0, 0];
   for (let k = 0; k < MAX_INFLUENCES; k++) {
     const w = weights4[k];
     if (!(w > 0)) continue;
-    const bone = bones[joints4[k]], pose = poses[joints4[k]];
-    let x = p;
-    if (bone && pose) {
-      const h = bone.head, t = pose.t ?? [0, 0, 0];
-      const r = pose.q ? quatRotate(pose.q, [p[0] - h[0], p[1] - h[1], p[2] - h[2]]) : [p[0] - h[0], p[1] - h[1], p[2] - h[2]];
-      x = [h[0] + r[0] + t[0], h[1] + r[1] + t[1], h[2] + r[2] + t[2]];
-    }
-    out[0] += w * x[0]; out[1] += w * x[1]; out[2] += w * x[2];
+    const m = whole[joints4[k]];
+    const x = m ? quatRotate(m.q, p) : p, t = m ? m.t : [0, 0, 0];
+    out[0] += w * (x[0] + t[0]); out[1] += w * (x[1] + t[1]); out[2] += w * (x[2] + t[2]);
   }
   return out;
 }
@@ -132,9 +200,9 @@ export function bonePoses(bones, t) {
  * @param {Parameters<typeof poseVertex>[3]} bones  @param {Parameters<typeof poseVertex>[4]} poses
  */
 export function poseSkin(rest, joints, weights, bones, poses) {
-  const n = Math.floor(rest.length / 3), out = new Float32Array(n * 3);
+  const n = Math.floor(rest.length / 3), out = new Float32Array(n * 3), whole = worldPoses(bones, poses);
   for (let v = 0; v < n; v++) {
-    const at = poseVertex([rest[v * 3], rest[v * 3 + 1], rest[v * 3 + 2]], [joints[v * 4], joints[v * 4 + 1], joints[v * 4 + 2], joints[v * 4 + 3]], [weights[v * 4], weights[v * 4 + 1], weights[v * 4 + 2], weights[v * 4 + 3]], bones, poses);
+    const at = poseVertex([rest[v * 3], rest[v * 3 + 1], rest[v * 3 + 2]], [joints[v * 4], joints[v * 4 + 1], joints[v * 4 + 2], joints[v * 4 + 3]], [weights[v * 4], weights[v * 4 + 1], weights[v * 4 + 2], weights[v * 4 + 3]], bones, poses, whole);
     out[v * 3] = at[0]; out[v * 3 + 1] = at[1]; out[v * 3 + 2] = at[2];
   }
   return out;
@@ -220,9 +288,13 @@ export function addSkinToGlb(glb, bones, clip = {}) {
   scene.nodes ??= [];
   const root = scene.nodes.length === 1 ? scene.nodes[0] : -1;
   const first = nodes.length;
-  list.forEach((b) => nodes.push({ name: b.id, translation: b.head.slice(), extras: { kesherBone: true } }));
+  // A joint sits at its bone's head, relative to its parent joint's head; bones with no parent go under the root (or the scene).
+  const slot = new Map(list.map((b, i) => [b.id, i])), parentOf = (b) => (b.parent ? list[slot.get(b.parent)] : undefined);
+  list.forEach((b) => { const up = parentOf(b)?.head ?? [0, 0, 0]; nodes.push({ name: b.id, translation: [b.head[0] - up[0], b.head[1] - up[1], b.head[2] - up[2]], extras: { kesherBone: true } }); });
   const joints = list.map((_, i) => first + i);
-  if (root >= 0) (nodes[root].children ??= []).push(...joints); else scene.nodes.push(...joints);
+  list.forEach((b, i) => { if (b.parent) (nodes[first + slot.get(b.parent)].children ??= []).push(joints[i]); });
+  const tops = joints.filter((_, i) => !list[i].parent);
+  if (root >= 0) (nodes[root].children ??= []).push(...tops); else scene.nodes.push(...tops);
 
   json.buffers ??= [{ byteLength: 0 }];
   json.bufferViews ??= []; json.accessors ??= []; json.skins ??= [];
@@ -261,7 +333,8 @@ export function addSkinToGlb(glb, bones, clip = {}) {
     anim.samplers ??= []; anim.channels ??= [];
     for (const [b, i] of animated) {
       const move = [], turn = [];
-      for (const t of times) { const k = sampleKeys(b.anim, t); move.push(b.head[0] + k.p[0], b.head[1] + k.p[1], b.head[2] + k.p[2]); turn.push(...k.q); }
+      const up = parentOf(b)?.head ?? [0, 0, 0]; // the joint's own place is relative to its parent's head
+      for (const t of times) { const k = sampleKeys(b.anim, t); move.push(b.head[0] - up[0] + k.p[0], b.head[1] - up[1] + k.p[1], b.head[2] - up[2] + k.p[2]); turn.push(...k.q); }
       for (const [path, data, type] of [["translation", move, "VEC3"], ["rotation", turn, "VEC4"]]) {
         anim.samplers.push({ input, output: addData(new Float32Array(data), type), interpolation: "LINEAR" });
         anim.channels.push({ sampler: anim.samplers.length - 1, target: { node: joints[i], path } });

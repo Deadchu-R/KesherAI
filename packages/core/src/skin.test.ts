@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
-import { addSkinToGlb, bonePoses, cleanBones, poseSkin, distToSegment, inverseBindMatrices, readGlb, writeGlb, envelopeWeight, poseVertex, skinSummary, skinWeights } from "../../../plugins/model-editor/ui/skin.js";
+import { addSkinToGlb, boneBranch, bonePoses, cleanBones, removeBoneKeepChildren, setBoneParent, worldPoses, poseSkin, distToSegment, inverseBindMatrices, readGlb, writeGlb, envelopeWeight, poseVertex, skinSummary, skinWeights } from "../../../plugins/model-editor/ui/skin.js";
 // @ts-expect-error: same
 import { eulerToQuat } from "../../../plugins/model-editor/ui/animation.js";
 
@@ -205,4 +205,65 @@ test("the GLB gets the bones' animation: shared times, a translation and a rotat
   // Bones with no keys add no animation at all.
   const plain = readGlb(addSkinToGlb(triangleGlb({ extras: { kesherSkin: { m: IDENTITY } } }).glb, arm()))!;
   assert.equal(plain.json.animations, undefined);
+});
+
+// ---------- hierarchy: parent bones, poses composed down the chain, joints nested in the GLB ----------
+const chain = () => cleanBones([
+  { id: "hip", head: [0, 0, 0], tail: [0, 1, 0] },
+  { id: "knee", head: [0, 1, 0], tail: [0, 2, 0], parent: "hip" },
+  { id: "foot", head: [0, 2, 0], tail: [0, 3, 0], parent: "knee" },
+]);
+
+test("cleanBones keeps real parents and drops unknown, self and looping ones", () => {
+  const b = cleanBones([{ id: "a", head: [0, 0, 0], tail: [0, 1, 0], parent: "b" }, { id: "b", head: [0, 1, 0], tail: [0, 2, 0], parent: "a" }, { id: "c", head: [0, 0, 0], tail: [0, 1, 0], parent: "c" }, { id: "d", head: [0, 0, 0], tail: [0, 1, 0], parent: "zzz" }, { id: "e", head: [0, 0, 0], tail: [0, 1, 0], parent: "d" }]);
+  assert.deepEqual(b.map((x: { parent?: string }) => x.parent), [undefined, "a", undefined, undefined, "d"]); // the loop is cut once, the rest stays
+  assert.equal(chain()[2].parent, "knee");
+});
+
+test("boneBranch, setBoneParent and removeBoneKeepChildren keep the tree valid", () => {
+  const c = chain();
+  assert.deepEqual(boneBranch(c, 1), [1, 2]);
+  assert.equal(setBoneParent(c, 0, "foot"), null); // would loop
+  assert.equal(setBoneParent(c, 0, "nobody"), null);
+  assert.equal(setBoneParent(c, 2, "hip")![2].parent, "hip");
+  assert.equal("parent" in setBoneParent(c, 2, "")![2], false);
+  const cut = removeBoneKeepChildren(c, 1);
+  assert.deepEqual(cut.map((b: { id: string; parent?: string }) => [b.id, b.parent]), [["hip", undefined], ["foot", "hip"]]);
+});
+
+test("a parent's pose carries its children: turning the hip moves the foot, turning the knee leaves the hip", () => {
+  const q = eulerToQuat([0, 0, 90]); // a quarter turn about z
+  const whole = worldPoses(chain(), [{ q }, undefined, undefined]);
+  // The foot's joint (0, 2, 0) turns about the hip's head (the origin): it ends up at (-2, 0, 0).
+  const foot = poseVertex([0, 2, 0], [2, 0, 0, 0], [1, 0, 0, 0], chain(), [{ q }, undefined, undefined]);
+  assert.ok(Math.abs(foot[0] + 2) < 1e-6 && Math.abs(foot[1]) < 1e-6);
+  assert.deepEqual(whole[0].q, whole[2].q);
+  const knee = poseVertex([0, 0.5, 0], [0, 0, 0, 0], [1, 0, 0, 0], chain(), [undefined, { q }, undefined]);
+  assert.deepEqual(knee.map((v: number) => Math.round(v * 1e6) / 1e6), [0, 0.5, 0]); // the hip is not moved by the knee
+  // Turn the knee about its own head: the foot (below it) swings round (0, 1, 0).
+  const swung = poseVertex([0, 2, 0], [2, 0, 0, 0], [1, 0, 0, 0], chain(), [undefined, { q }, undefined]);
+  assert.ok(Math.abs(swung[0] + 1) < 1e-6 && Math.abs(swung[1] - 1) < 1e-6);
+  // Both turn: the hip's turn then carries the knee's result along.
+  const both = poseVertex([0, 2, 0], [2, 0, 0, 0], [1, 0, 0, 0], chain(), [{ q }, { q }, undefined]);
+  assert.ok(Math.abs(both[0] + 1) < 1e-6 && Math.abs(both[1] + 1) < 1e-6);
+  // A move of the parent moves the child too.
+  const moved = poseVertex([0, 2, 0], [2, 0, 0, 0], [1, 0, 0, 0], chain(), [{ t: [5, 0, 0] }, undefined, undefined]);
+  assert.deepEqual(moved, [5, 2, 0]);
+});
+
+test("the GLB nests each joint under its parent joint, relative to its head, and the animation is relative too (read back)", () => {
+  const bones = chain().map((b: { id: string }) => (b.id === "knee" ? { ...b, anim: [{ t: 0, p: [0, 0, 0], r: [0, 0, 0], s: [1, 1, 1] }, { t: 1, p: [0.5, 0, 0], r: [0, 0, 90], s: [1, 1, 1] }] } : b));
+  const back = readGlb(addSkinToGlb(triangleGlb({ extras: { kesherSkin: { m: IDENTITY } } }).glb, bones, { duration: 1, fps: 2 }))!;
+  const n = back.json.nodes, hip = 2, knee = 3, foot = 4;
+  assert.deepEqual([n[hip].name, n[knee].name, n[foot].name], ["hip", "knee", "foot"]);
+  assert.deepEqual(n[hip].children, [knee]);
+  assert.deepEqual(n[knee].children, [foot]);
+  assert.equal(n[foot].children, undefined);
+  assert.deepEqual(n[0].children, [1, hip]); // only the parentless bone is under the root
+  assert.deepEqual([n[hip].translation, n[knee].translation, n[foot].translation], [[0, 0, 0], [0, 1, 0], [0, 1, 0]]);
+  assert.deepEqual(back.json.skins[0].joints, [hip, knee, foot]);
+  const anim = back.json.animations[0], move = anim.channels.find((c: { target: { node: number; path: string } }) => c.target.node === knee && c.target.path === "translation");
+  const acc = back.json.accessors[anim.samplers[move.sampler].output], v = floats(back.bin, back.json.bufferViews[acc.bufferView].byteOffset, acc.count * 3);
+  assert.deepEqual(v.slice(0, 3), [0, 1, 0]); // at the start: the knee's offset from the hip, not its place in the model
+  assert.deepEqual(v.slice(-3), [0.5, 1, 0]);
 });
