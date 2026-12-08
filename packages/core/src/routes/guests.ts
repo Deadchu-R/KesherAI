@@ -7,6 +7,7 @@ import { pairedDeviceIdOf } from "../request-origin.js";
 import { cleanForShare } from "../shares.js";
 import { BeatLimit, roomKey, SceneRooms } from "../scene-rooms.js";
 import { guestEngineProjects, guestPathPrivate, guestProjectFolder, type GuestEngine } from "../guest-scenes.js";
+import { collabLockRoutes, guestLockLabel } from "./collab-locks.js";
 import { godotAssetOf, godotSceneOf, godotScenes } from "./godot-scene.js";
 import { unityAssetOf, unitySceneOf, unityScenes } from "./unity-scene.js";
 
@@ -26,6 +27,8 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
   const limit = () => s.config.remote.guestDailyLimit;
   const devices = () => s.config.remote.devices;
   const watch = new GuestWatch();
+  /** The scene locks (routes/collab-locks.ts); set once the routes below are made. */
+  let lockStore: Awaited<ReturnType<typeof collabLockRoutes>> | undefined;
 
   // The owner hears about a guest trying to go outside the project, coming from a new address, or flooding requests.
   app.addHook("onResponse", async (req, reply) => {
@@ -104,6 +107,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (!d || guestOf(d.scope)?.projectId !== req.params.id) return reply.code(404).send({ error: "No such guest." });
     await s.deviceKeys?.remove(d.id);
     rooms.kick(d.id);
+    await lockStore?.releaseAll(guestLockLabel(d.name));
     return { ok: true };
   });
 
@@ -372,4 +376,6 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (sc) rooms.leave(sc.room, `${g.id}:${String(req.body?.tab ?? "").replace(/[^\w-]/g, "").slice(0, 40)}`);
     return { ok: true };
   });
+
+  lockStore = await collabLockRoutes(app, s, guestBehind, refuse);
 }
