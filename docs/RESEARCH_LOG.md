@@ -5786,3 +5786,6 @@ Node 22), not on the PC.
 - Language and weight: pure TypeScript shared by the computer and the phone; the rules are one pass over two short texts; no model, no download. The lecture text is cut to 20 000 characters for the stemming only.
 - Tasks: show the rubric in the mock exam's open part (it still uses the one-line feedback); let her flag a grade she disagrees with; rubric grading by an embedding match for the no-model case (needs a small model, so only when one is already loaded).
 - Stopped at: code and tests done (study-grading, study core); a look at the grade box at 390 px and 1280 px, on the phone with no model picked, and in remote is still to do.
+
+## 2026-12-08 study-g: rubric in the mock exam (build note, no new research)
+The mock exam's open part reused the shared rubric (study-grading.ts) on the computer review and the phone mock; no competitor research needed. Stopped at: no unticked buildable Study item left in WORK_LIST (only a real student's feedback and device checks remain).

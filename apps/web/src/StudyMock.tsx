@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { celebrate } from "./celebrate";
 import { QuestionCheck } from "./StudyQuestionCheck";
+import { OpenGradeView } from "./pages/study/OpenGradeView";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const EXTRA_KEY = "kesher-mock-extra";
@@ -156,7 +157,7 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
                   <b dir="auto" style={{ whiteSpace: "pre-wrap" }}>{q.q}</b>
                   {p.kind ? <>
                     {p.texts?.[k] && <span dir="auto" className="muted">{L("ענית", "You answered")}: {p.texts[k]}</span>}
-                    <span dir="auto">{p.feedback?.[k]}</span>
+                    {p.grades?.[k] ? <OpenGradeView grade={p.grades[k]!} /> : <span dir="auto">{p.feedback?.[k]}</span>}
                     <small dir="auto">{L("תשובה לדוגמה: ", "Model answer: ")}{q.explain}</small>
                   </> : <>
                     <span dir="auto">✓ {q.options[q.answer]}</span>

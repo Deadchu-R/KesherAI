@@ -7,7 +7,7 @@
  * problem, letters to the lecturer, academic English, presentation rehearsal and papers. The same shared code as the
  * computer (vendor/study-core.js), the phone's own model, and the same course data, so all of it syncs.
  */
-import { schedulerFor, goalToday, weekRecap, studyBadges, topicMastery, studyStreak, studyDays, backlogPlan, cleanStudyPrefs, SETUP_STEPS, STUDY_FIELDS, recentMistakes, cardsToReview, createEmptyCard, findPassages, jsonIn, leechCards, LEECH_PROMPT, noteCards, readingPortion, studyFeed, courseWeb, whereTerm, QUIZ_TALK_PROMPT, QUESTION_CHECK_PROMPT, parseQuestionCheck, SIMILAR_MARK, PALACE_PROMPT, PALACE_SPOTS_HE, cleanPalace, PODCAST_PROMPT, parsePodcast, letterPrompt, parseLetter, ENGLISH_PROMPT, cleanEnglish, REHEARSE_PROMPT, speechStats, PAPERS_PROMPT, parseOpenAlex, cleanDoi, cleanSources, apaRef, apaCite, chicagoRef, chicagoCite, parseBibtex, parseRis, toBibtex, toRis, cleanGrades, rowGrade, weightedAverage, degreeProgress, moedB, mockMinutes, mockTime, mockResult, TEACH_BACK_PROMPT, parseTeachBack, cleanHighlights, WRITING_PROMPT, parseWritingFeedback, OPEN_QUIZ_PROMPT, parseOpenQuestions, openGradeMessages, openMark, checkCalcQuestion, detectField, attendanceFor, classesToMark, cleanTimetable, classNow, classesOn, freeSlots, planPrompt, checkPlan, TIMETABLE_PHOTO_PROMPT, cleanReadClasses } from "./vendor/study-core.js";
+import { schedulerFor, goalToday, weekRecap, studyBadges, topicMastery, studyStreak, studyDays, backlogPlan, cleanStudyPrefs, SETUP_STEPS, STUDY_FIELDS, recentMistakes, cardsToReview, createEmptyCard, findPassages, jsonIn, leechCards, LEECH_PROMPT, noteCards, readingPortion, studyFeed, courseWeb, whereTerm, QUIZ_TALK_PROMPT, QUESTION_CHECK_PROMPT, parseQuestionCheck, SIMILAR_MARK, PALACE_PROMPT, PALACE_SPOTS_HE, cleanPalace, PODCAST_PROMPT, parsePodcast, letterPrompt, parseLetter, ENGLISH_PROMPT, cleanEnglish, REHEARSE_PROMPT, speechStats, PAPERS_PROMPT, parseOpenAlex, cleanDoi, cleanSources, apaRef, apaCite, chicagoRef, chicagoCite, parseBibtex, parseRis, toBibtex, toRis, cleanGrades, rowGrade, weightedAverage, degreeProgress, moedB, mockMinutes, mockTime, mockResult, TEACH_BACK_PROMPT, parseTeachBack, cleanHighlights, WRITING_PROMPT, parseWritingFeedback, OPEN_QUIZ_PROMPT, parseOpenQuestions, rubricMessages, parseRubric, rulesGrade, rubricLine, gradeMark, checkCalcQuestion, detectField, attendanceFor, classesToMark, cleanTimetable, classNow, classesOn, freeSlots, planPrompt, checkPlan, TIMETABLE_PHOTO_PROMPT, cleanReadClasses } from "./vendor/study-core.js";
 
 const GRADES_KEY = "kesherai-grades";
 const TIMER_KEY = "kesherai-card-timer";
@@ -702,22 +702,29 @@ export function studyPlus(x) {
         if (b) { b.disabled = true; b.textContent = L("בודק…", "Checking…"); }
         const marks = [];
         const feedback = [];
+        const grades = [];
         for (const [i, q] of z.openQs.entries()) {
           const text = (z.texts[i] || "").trim();
-          if (!text) { marks.push(0); feedback.push(L("לא נכתבה תשובה.", "No answer was written.")); continue; }
-          const r = await need(openGradeMessages({ lectures: c.lectures, question: q, text, budget: 2500 }));
-          const m = r ? openMark(r, /[\u0590-\u05ff]/.test(q.q)) : undefined;
-          marks.push(m?.mark ?? 0);
-          feedback.push(m?.line ?? L("לא הצלחתי לבדוק את התשובה הזאת.", "Could not check this answer."));
+          const he = /[\u0590-\u05ff]/.test(q.q);
+          // The rubric: the model grades when it can; with no model or an unreadable reply the key-term rules do, labelled so.
+          let g;
+          if (!text) g = { score: 0, covered: [], missing: [], feedback: he ? "לא נכתבה תשובה." : "No answer was written.", source: "rules" };
+          else {
+            const r = await need(rubricMessages({ lectures: c.lectures, question: q, text, budget: 2500 }), undefined, true);
+            g = (r ? parseRubric(r, he) : undefined) ?? rulesGrade({ question: q, text, lectureText: (c.lectures.find((l) => l.id === q.lectureId)?.text ?? "").slice(0, 20000), he });
+          }
+          grades.push(g);
+          marks.push(gradeMark(g.score));
+          feedback.push(rubricLine(g, he));
         }
         const at = Date.now();
         const m = { group: z.group, minutes: z.minutes, ...(z.extra ? { extra: true } : {}) };
         const score = z.qs.filter((q, i) => z.picked[i] === q.answer).length;
         c.quizzes ??= [];
         c.quizzes.push({ id: uid(), t: at, questions: z.qs, answers: z.qs.map((_, i) => z.picked[i] ?? -1), score, mock: m });
-        if (z.openQs.length) c.quizzes.push({ id: uid(), t: at, kind: "open", questions: z.openQs, answers: z.openQs.map(() => -1), texts: z.texts, marks, feedback, score: marks.reduce((a, b2) => a + b2, 0), mock: m });
+        if (z.openQs.length) c.quizzes.push({ id: uid(), t: at, kind: "open", questions: z.openQs, answers: z.openQs.map(() => -1), texts: z.texts, marks, feedback, grades, score: marks.reduce((a, b2) => a + b2, 0), mock: m });
         commit();
-        x.go({ ...v, mock: { ...z, done: true, feedback } });
+        x.go({ ...v, mock: { ...z, done: true, feedback, grades } });
       };
       const t = setInterval(() => {
         if (!left.isConnected) return clearInterval(t);
@@ -742,8 +749,21 @@ export function studyPlus(x) {
       res ? el("p", {}, L(`${res.right}/${res.choice} אמריקאיות נכונות${res.openMax ? ` · פתוחות: ${res.open}/${res.openMax}` : ""}`, `${res.right}/${res.choice} multiple choice right${res.openMax ? ` · open: ${res.open}/${res.openMax}` : ""}`)) : "",
       ...(res?.byLecture ?? []).slice(0, 5).map((b) => el("p", { class: "small", dir: "auto" }, `${title(b.lectureId) || L("הרצאה", "Lecture")}: ${b.got}/${b.of}`)),
       ...z.qs.map((q, i) => z.picked[i] === q.answer && !q.fixed ? "" : el("details", { open: !!q.checkNote }, el("summary", { dir: "auto" }, `${z.picked[i] === q.answer ? "✎" : "✗"} ${i + 1}. ${q.q.slice(0, 80)}`), el("p", { dir: "auto", class: "small" }, `${L("נכון: ", "Right: ")}${q.options[q.answer]}. ${q.explain || ""}`), questionCheck(c, q, z.picked[i] ?? -1, () => mockFix(c, z)))),
-      ...z.openQs.map((q, i) => el("details", {}, el("summary", { dir: "auto" }, `${z.qs.length + i + 1}. ${q.q.slice(0, 80)}`), el("p", { dir: "auto", class: "small" }, z.feedback?.[i] ?? ""))),
+      ...z.openQs.map((q, i) => el("details", {}, el("summary", { dir: "auto" }, `${z.qs.length + i + 1}. ${q.q.slice(0, 80)}`), openGradeBlock(z.grades?.[i], z.feedback?.[i]))),
       btns(el("button", { type: "button", class: "primary", onclick: () => x.go({ at: "mock", course: c.id }) }, L("מבחן דמה נוסף", "Another mock exam")))));
+  }
+
+  /**
+   * One graded written answer of the mock exam: score, the key points covered and missed, the feedback, and a label
+   * when the key-term rules (no model) graded it. Older results have only the one-line feedback. Text wraps in the box.
+   */
+  function openGradeBlock(g, line) {
+    if (!g) return el("p", { dir: "auto", class: "small" }, line ?? "");
+    return el("div", { dir: "auto", class: "small", style: "overflow-wrap: anywhere" },
+      el("p", { style: "margin: 2px 0" }, el("b", {}, `${g.score}/100`), g.source === "rules" ? ` · 📴 ${L("בדיקה לפי מילות מפתח", "Key-term check")}` : ""),
+      ...g.covered.map((t) => el("p", { dir: "auto", style: "margin: 2px 0; color: var(--good, #2e7d32)" }, `✓ ${t}`)),
+      ...g.missing.map((t) => el("p", { dir: "auto", style: "margin: 2px 0; color: var(--bad, #c62828)" }, `✗ ${t}`)),
+      g.feedback ? el("p", { dir: "auto", style: "margin: 2px 0" }, g.feedback) : "");
   }
 
   /** After a mock exam question was checked: its saved part leaves out a broken question and recounts the score. */
