@@ -1,14 +1,15 @@
 /**
  * Next-edit suggestions in the code editor: the model sees the numbered lines around the cursor and proposes one
  * small edit (replace lines A..B with new text), which the editor shows as a card (a bottom sheet on a phone) with
- * Apply / Dismiss. The model only proposes; the person applies. Pure helpers (no I/O) so they are easy to test.
+ * Accept / Skip / Why. The model only proposes; the person applies. Pure helpers (no I/O) so they are easy to test.
  */
 
-/** One proposed edit: lines `startLine`..`endLine` (1-based, inclusive) become `text`. `endLine = startLine - 1` inserts before `startLine`. */
+/** One proposed edit: lines `startLine`..`endLine` (1-based, inclusive) become `text`. `endLine = startLine - 1` inserts before `startLine`. `reason` is the model's short "why", shown under the Why button. */
 export interface NextEdit {
   startLine: number;
   endLine: number;
   text: string;
+  reason?: string;
 }
 
 /** Most lines one suggestion may replace or write, and its longest text: a small edit, never a rewrite of the file. */
@@ -16,6 +17,8 @@ export const NEXT_EDIT_MAX_LINES = 40;
 export const NEXT_EDIT_MAX_CHARS = 3000;
 /** Lines of context sent to the model on each side of the cursor. */
 export const NEXT_EDIT_WINDOW = 60;
+/** The longest "why this edit" line the card shows. */
+export const NEXT_EDIT_MAX_REASON = 240;
 
 /**
  * The numbered window of the file the model reads (`12| code`), so it can name lines exactly.
@@ -39,8 +42,8 @@ export function nextEditPrompt(o: { language: string; path: string; text: string
   return [
     `Suggest the single most useful NEXT small edit in ${o.path || "this file"} (${o.language}) after the person's last change near line ${o.cursorLine}`,
     "(for example a caller, a test, an import or a sibling line that must follow the change).",
-    `Answer with ONLY one JSON object: {"startLine":N,"endLine":M,"text":"the new text for lines N..M"} (1-based, inclusive, at most ${NEXT_EDIT_MAX_LINES} lines).`,
-    'To insert before line N use endLine = N-1. Do not include the "12| " line numbers in "text". Answer {} if no edit is needed.',
+    `Answer with ONLY one JSON object: {"startLine":N,"endLine":M,"text":"the new text for lines N..M","reason":"WHY this edit is needed, one short line"} (1-based, inclusive, at most ${NEXT_EDIT_MAX_LINES} lines).`,
+    `To insert before line N use endLine = N-1. Do not include the "12| " line numbers in "text". "reason" is a plain sentence, at most ${NEXT_EDIT_MAX_REASON} characters, no quotes and no line break. Answer {} if no edit is needed.`,
     "",
     editWindow(o.text, o.cursorLine).body,
   ].join("\n");
@@ -79,5 +82,12 @@ export function parseNextEdit(answer: string, doc: string): NextEdit | null {
   if (body.split("\n").length > NEXT_EDIT_MAX_LINES) return null;
   if (e >= s && lines.slice(s - 1, e).join("\n") === body) return null;
   if (e < s && !body) return null;
-  return { startLine: s, endLine: e, text: body };
+  return { startLine: s, endLine: e, text: body, ...reasonOf(o as Record<string, unknown>) };
+}
+
+/** The model's "why" line as plain one-line text, or nothing: never trusted, only shown. */
+function reasonOf(o: Record<string, unknown>): { reason: string } | undefined {
+  if (typeof o.reason !== "string") return undefined;
+  const r = o.reason.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, NEXT_EDIT_MAX_REASON);
+  return r ? { reason: r } : undefined;
 }
