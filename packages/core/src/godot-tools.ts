@@ -10,7 +10,7 @@ import { captureGodotFrame, createGodotProject, formatGodotRun, runGodotScript }
 import { godotEditDiff } from "./scene-diff-build.js";
 
 /** One short line while no Godot editor is connected (few tokens). */
-export const GODOT_IDLE_NOTE = "Godot: godot_status says whether the editor is connected; godot_connect adds KesherAI's addon to a Godot project and opens it.";
+export const GODOT_IDLE_NOTE = "Godot: godot_status says whether the editor is connected; godot_connect adds KesherAI's addon to a Godot project and opens it; godot_project_check finds broken res:// links with the editor closed.";
 
 /** The guide while the editor is connected. */
 export const GODOT_NOTE =

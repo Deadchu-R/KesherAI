@@ -3,6 +3,7 @@
  * and its Blueprints in words through the KesherAI Bridge), the Visual Scripting graphs, and running a game's Android
  * build on the user's phone. Few tokens until a project is in use: then the full set and its guide come.
  */
+import { godotProjectCheckTools } from "./godot-project-check.js";
 import { folderOf } from "./project-path.js";
 import { basename, dirname, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
@@ -84,6 +85,8 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     // All of them either way: the editor may connect during the chat (godot_connect opens it), and the tools are
     // fixed for a chat; the short note is enough until it is connected.
     tools.push(...g);
+    // Broken res:// links found from the project's text files (editor not needed; godot-project-check.ts).
+    tools.push(...godotProjectCheckTools(() => { const f = deps.godot?.status().editor?.projectFile; return f ? dirname(f) : undefined; }));
     notes.push(deps.godot.status().connected ? GODOT_NOTE : `${GODOT_IDLE_NOTE} Once connected: ${GODOT_NOTE}`);
   }
   // UEFN (Fortnite) and Verse: when UEFN has made its projects folder here.
