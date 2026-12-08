@@ -34,6 +34,9 @@ android {
     }
     kotlinOptions { jvmTarget = "21" }
     buildFeatures { compose true }
+    // The phone's "Install on watch" core (pure Java: ADB client, pairing, SPAKE2, the guided steps) lives in the
+    // notify plugin; its JVM tests run here, with the watch's other unit tests (src/test/kotlin/dev/kesherai/wearinstall).
+    sourceSets { test { java.srcDirs += "../plugins/notify/android/src/core/java" } }
 }
 
 dependencies {

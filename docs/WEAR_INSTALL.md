@@ -7,9 +7,31 @@ If the watch is not Wear OS (Apple Watch, Garmin, Samsung Tizen, Fitbit, Xiaomi 
 Use the light path that needs no watch app: the phone's ask notifications show Approve / Deny buttons on the watch.
 אם השעון אינו Wear OS (אפל, גרמין, טיזן ישן, פיטביט, צמיד שיאומי) אי אפשר להתקין. עובדים עם התראות הטלפון: כפתורי אישור / דחייה על השעון, בלי אפליקציה.
 
+## Easiest: from the phone, no computer / הדרך הקלה: מהטלפון, בלי מחשב
+The KesherAI phone app carries the watch app inside it and installs it on the watch by itself over the home Wi-Fi.
+אפליקציית KesherAI בטלפון מכילה את אפליקציית השעון ומתקינה אותה בשעון לבד, דרך ה-Wi-Fi של הבית.
+
+Phone app > Settings > Watch > "Install on watch" / בטלפון: הגדרות > שעון > "התקנה בשעון". One step per screen:
+1. Your watch: the phone finds the paired Wear OS watch. Battery above 30% or on the charger.
+2. Developer options on the watch: Settings > System > About > Versions, tap "Build number" 7 times.
+3. Same Wi-Fi: the watch joins the phone's network (not a guest network); keep the watch's Wi-Fi on.
+4. Wireless debugging: Developer options > "ADB debugging" and "Wireless debugging" on, tap "Allow".
+5. Pair: on the watch "Pair new device"; type the 6-digit code into the phone (the address fills in by itself).
+   Older watches with only "Debug over Wi-Fi": "Already paired / only Debug over Wi-Fi", then tap "Allow" on the watch.
+6. Install: about a minute; stay on the screen and keep the watch awake. It opens on the watch when done.
+7. Done: turn "Wireless debugging" and "ADB debugging" off again (battery, and no open door on the Wi-Fi).
+
+Update later: the same screen, "Install again / update" (no new pairing; the watch keeps its data, same signing key).
+Needs: Android 10+ phone, Wear OS 3+ watch, both on the same Wi-Fi. Nothing leaves the local network: the phone talks
+to the watch's private IP only. Each problem is explained on the screen (wrong code, watch asleep, other signing key,
+no space…); "Details" shows the technical line to send Claude.
+How it works: [RESEARCH_LOG.md](RESEARCH_LOG.md) 2026-12-08; code `apps/android/plugins/notify/android/src/{core,main}/java/dev/kesherai/wearinstall`.
+
+## From a computer (the older way) / מהמחשב (הדרך הישנה)
+
 ## 1. Get the APK / להשיג את ה-APK
 - Fast test build: GitHub > Actions > "Wear OS test build" > Run workflow > open the run > download the artifact `KesherAI-wear` (unzip: `KesherAI-wear.apk`).
-- Or, after any phone build: the release `android-latest` has `KesherAI-wear.apk` (only when the watch part built).
+- Or, after any phone build: the release `android-latest` has `KesherAI-wear.apk` (only when the watch part built). The same file is inside the phone APK (`assets/wear/`).
 - בנייה מהירה: Actions > "Wear OS test build" > Run workflow > להוריד את `KesherAI-wear` ולפתוח את ה-zip. או מהשחרור `android-latest`.
 - Both are signed with the same key as the phone app (needed: the watch and phone talk over the Data Layer only with the same app id and key).
 
