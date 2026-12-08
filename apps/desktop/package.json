@@ -56,6 +56,10 @@
         "to": "web"
       },
       {
+        "from": "../../tools/design/scenarios",
+        "to": "design-scenarios"
+      },
+      {
         "from": "../../plugins",
         "to": "plugins",
         "filter": [

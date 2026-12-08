@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-// @ts-expect-error plain browser JS module (served as is), tested from here
-import { COL_GAP, FALLBACK_HEIGHT, MAX_SCALE, MIN_SCALE, PAIR_GAP, ROW_GAP, UNIT_WIDTH, clampPan, clampScale, columnsFor, fitRect, fitWidth, flowLayout, overlaps, pictureFor, pinchView, shouldLoad, stepScale, toScreen, unitLayout, wheelScale, worldView, zoomAt } from "./site/canvas-math.js";
+// A plain browser JS module (served as is), typed by canvas-math.d.ts, tested from here.
+import { COL_GAP, FALLBACK_HEIGHT, MAX_SCALE, MIN_SCALE, PAIR_GAP, ROW_GAP, UNIT_WIDTH, clampPan, clampScale, columnsFor, fitRect, fitWidth, flowLayout, overlaps, pictureFor, pinchView, shouldLoad, stepScale, toScreen, unitLayout, wheelScale, worldView, zoomAt, ROWS, fitInSlot, rowsLayout, visibleInRows, rowView, rowAt } from "./site/canvas-math.js";
 
 type View = { x: number; y: number; s: number };
 const near = (a: number, b: number): void => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≉ ${b}`);
@@ -123,4 +123,76 @@ test("worldView and overlaps find the boards near the screen", () => {
   assert.deepEqual(worldView(v, { w: 400, h: 300 }, 50), { x: 100, y: 300, w: 1000, h: 800 });
   assert.equal(overlaps({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 5, w: 10, h: 10 }), true);
   assert.equal(overlaps({ x: 0, y: 0, w: 10, h: 10 }, { x: 10, y: 0, w: 10, h: 10 }), false);
+});
+
+test("fitInSlot centres a box in its slot and scales a too-large one down whole (never up, never cropped)", () => {
+  assert.deepEqual(fitInSlot({ w: 100, h: 50 }, { x: 10, y: 20, w: 200, h: 100 }), { x: 60, y: 45, w: 100, h: 50, s: 1 });
+  const big = fitInSlot({ w: 400, h: 1000 }, { x: 0, y: 0, w: 200, h: 500 });
+  assert.deepEqual(big, { x: 0, y: 0, w: 200, h: 500, s: 0.5 });
+  const tall = fitInSlot({ w: 390, h: 4000 }, { x: -500, y: 0, w: 1000, h: 2000 });
+  near(tall.h, 2000);
+  near(tall.x + tall.w / 2, -500 + 1000 / 2); // centred across, also left of 0 (an RTL row)
+  assert.ok(tall.x >= -500 && tall.x + tall.w <= 500);
+});
+
+test("rowsLayout: one row per category, label at the row's start (right in RTL), boards centred in their slots", () => {
+  const rows = [[{ w: 1000, h: 500 }, { w: 800, h: 900 }], [{ w: 500, h: 5000 }], []];
+  const o = { label: 300, gap: 100, rowGap: 200, minH: 400, maxH: 2000 };
+  const rtl = rowsLayout(rows, o);
+  assert.equal(rtl.w, 300 + 100 + 1000 + 100 + 800);
+  const [r0, r1, r2] = rtl.rows;
+  assert.deepEqual(r0.label, { x: rtl.w - 300, y: 0, w: 300, h: 900 });
+  assert.equal(r0.boxes[0].x + r0.boxes[0].w, rtl.w - 300 - 100); // first board right after the label, from the right
+  assert.equal(r0.boxes[0].y, 200); // 500 tall in a 900 slot: centred
+  assert.equal(r0.boxes[1].x + r0.boxes[1].w, r0.boxes[0].x - 100);
+  assert.equal(r1.y, 900 + 200);
+  assert.equal(r1.h, 2000); // the tall board is scaled into maxH
+  near(r1.boxes[0].s, 0.4);
+  assert.equal(r2.boxes.length, 0);
+  assert.equal(r2.h, 400);
+  assert.equal(rtl.h, r2.y + 400);
+  const ltr = rowsLayout(rows, { ...o, rtl: false });
+  assert.deepEqual(ltr.rows[0].label, { x: 0, y: 0, w: 300, h: 900 });
+  assert.equal(ltr.rows[0].boxes[0].x, 400);
+  for (const lay of [rtl, ltr]) for (const r of lay.rows) for (const b of r.boxes) {
+    assert.ok(b.x >= 0 && b.x + b.w <= lay.w + 1e-9 && b.y >= r.y && b.y + b.h <= r.y + r.h + 1e-9, "a board stays inside its row");
+  }
+});
+
+test("visibleInRows culls 40 categories x 10 boards to what is near the screen", () => {
+  const lay = rowsLayout(Array.from({ length: 40 }, () => Array.from({ length: 10 }, () => ({ w: 1750, h: 900 }))));
+  assert.equal(lay.rows.length, 40);
+  const v = rowView(lay, 20, { w: 1280, h: 800 });
+  const seen = visibleInRows(lay, worldView(v, { w: 1280, h: 800 }, 300));
+  assert.ok(seen.rows.includes(20));
+  assert.ok(seen.rows.length <= 6, `rows ${seen.rows}`);
+  assert.ok(seen.boards.length > 0 && seen.boards.length <= 30, `boards ${seen.boards.length}`);
+  assert.ok(seen.boards.every(([r]) => seen.rows.includes(r)));
+  assert.deepEqual(visibleInRows(lay, { x: 0, y: -5000, w: 10, h: 10 }), { rows: [], boards: [] });
+});
+
+test("rowView jumps to a row's start; rowAt finds the row in view; the first view is a fit, not a zoom-in", () => {
+  const lay = rowsLayout([[{ w: 1750, h: 900 }, { w: 1750, h: 900 }, { w: 1750, h: 900 }], [{ w: 1750, h: 900 }]]);
+  for (const stage of [{ w: 390, h: 700 }, { w: 1280, h: 800 }]) {
+    const v = rowView(lay, 1, stage);
+    assert.ok(v.s <= 0.5);
+    near(v.y + lay.rows[1].y * v.s, 24); // the row's top at the top margin
+    near(v.x + lay.rows[1].start * v.s, stage.w - 24); // its start (RTL: right edge) at the screen's start
+    assert.equal(rowAt(lay, v, stage), 1);
+    assert.equal(rowAt(lay, rowView(lay, 0, stage), stage), 0);
+    // The label and first board(s) fit across the screen.
+    const first = lay.rows[0].boxes[0];
+    assert.ok(rowView(lay, 0, stage).x + first.x * rowView(lay, 0, stage).s >= -1e-6);
+  }
+  assert.equal(rowAt(rowsLayout([]), { x: 0, y: 0, s: 1 }, { w: 1, h: 1 }), -1);
+  assert.equal(rowAt(lay, { x: 0, y: -1e6, s: 1 }, { w: 100, h: 100 }), 1); // past the end: the last row
+  assert.equal(rowAt(lay, { x: 0, y: 1e6, s: 1 }, { w: 100, h: 100 }), 0); // before the start: the first
+  assert.ok(ROWS.maxH > ROWS.minH);
+});
+
+test("rowView leaves screen room above the row for the boards' labels", () => {
+  const lay = rowsLayout([[{ w: 1750, h: 900 }]]);
+  const v = rowView(lay, 0, { w: 1280, h: 800 }, 24, 0.5, 64);
+  near(v.y + lay.rows[0].y * v.s, 24 + 64);
+  assert.ok(lay.rows[0].h * v.s <= 800 - 48 - 64 + 1e-9);
 });

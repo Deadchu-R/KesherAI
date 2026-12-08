@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { BOARD_NAME, findDesignRepo, OUT_DIR, readDesignOut, renderDesign, setBoardNote } from "../design-render.js";
+import { BOARD_NAME, findDesignSources, readDesignOut, renderDesign, setBoardNote } from "../design-render.js";
 import type { KesherServices } from "../services.js";
 
 type Name = { Params: { name: string } };
@@ -11,11 +11,9 @@ type Name = { Params: { name: string } };
  * Roee's note per board. Works from the phone too: the pictures come through this server. One render at a time.
  */
 export async function designRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  const repo = () => findDesignRepo([s.config.taskInbox?.repo]);
-  const out = () => {
-    const r = repo();
-    return r ? join(r, OUT_DIR) : undefined;
-  };
+  // A source folder with scenarios, else the scenarios shipped in the app (boards then live in the data folder).
+  const sources = () => findDesignSources([s.config.taskInbox?.repo], { resourcesPath: (process as { resourcesPath?: string }).resourcesPath, dataDir: s.paths.root });
+  const out = () => sources()?.out;
   let running: { since: string; step: string } | undefined;
   let lastError = "";
 
@@ -26,13 +24,13 @@ export async function designRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
 
   app.post<{ Body: { boards?: string[] } | null }>("/api/design/render", async (req, reply) => {
-    const r = repo();
-    if (!r) return reply.code(404).send({ error: "No KesherAI source folder with tools/design/scenarios (Settings > Task inbox > folder)." });
+    const r = sources();
+    if (!r) return reply.code(404).send({ error: "No design scenarios: no KesherAI source folder has tools/design/scenarios and this install has none built in (Settings > Task inbox > folder)." });
     if (running) return reply.code(409).send({ error: "A render is already running." });
     const only = Array.isArray(req.body?.boards) ? req.body.boards.filter((b) => typeof b === "string" && /^[A-Za-z][A-Za-z0-9-]{0,70}(\.dc\.html)?$/.test(b)).slice(0, 100) : undefined;
     running = { since: new Date().toISOString(), step: "" };
     lastError = "";
-    void renderDesign({ repo: r, ...(only?.length ? { only } : {}), log: (step) => { if (running) running.step = step; } })
+    void renderDesign({ ...(r.repo ? { repo: r.repo } : {}), scenarios: r.scenarios, out: r.out, ...(only?.length ? { only } : {}), log: (step) => { if (running) running.step = step; } })
       .catch((e: unknown) => { lastError = (e as Error).message; })
       .finally(() => { running = undefined; });
     return reply.code(202).send({ started: true });

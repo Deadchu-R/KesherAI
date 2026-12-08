@@ -1,7 +1,8 @@
 /**
  * The Designs canvas (Roee, 7.12): design approvals laid out like a Claude "Design" artifact, where Roee is signed in
- * (the public design site cannot approve safely: anyone with its link could press). One big zoomable, pannable canvas
- * per category (tabs); each proposal is an artboard with a small label above (title, route, date, state chip, the
+ * (the public design site cannot approve safely: anyone with its link could press). ONE big zoomable, pannable board
+ * for every design (Roee, 8.12): the approvals row on top, then a row per category, and a category bar that jumps
+ * between the rows (canvas-math.js rowsLayout / rowView / rowAt, shared with the site); each proposal is an artboard with a small label above (title, route, date, state chip, the
  * "newest" marker), its 390 px phone picture next to its 1280 px desktop picture (no "tap to open"), and the older
  * version beside it for a redesign. Under the label sits a fixed-size bar (never zoomed: 44 px buttons on the phone at
  * any zoom, 12 px between Approve and Reject) with Approve / Reject / Publish to folder; a decision waits 8 s with Undo
@@ -22,10 +23,12 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
-  ARTBOARD, artboardSize, boxVisible, canvasPicture, CANVAS_ROW_W, CANVAS_START, CANVAS_UNDO_MS, CANVAS_ZOOM, CANVAS_ZOOM_PRESETS, canvasActions, manualDesignPrompt, canvasArtboards, canvasCategories,
-  fitView, flowLayout, keyView, nextProposalState, panBy, pinchView, PROPOSAL_STATE_WORDS, safeCanvasProposals, safeCanvasView, toScreen,
-  canvasUndoSecondsLeft, renderPlaceholder, wheelZoomFactor, zoomAt, zoomTo, type CanvasArtboard, type CanvasProposal, type CanvasView, type DesignProposalState,
+  ARTBOARD, artboardSize, canvasPicture, CANVAS_START, CANVAS_UNDO_MS, CANVAS_ZOOM, CANVAS_ZOOM_PRESETS, canvasActions, manualDesignPrompt, canvasRows, clampZoom,
+  fitView, keyView, nextProposalState, panBy, pinchView, PROPOSAL_STATE_WORDS, safeCanvasProposals, safeCanvasView, toScreen,
+  canvasUndoSecondsLeft, renderPlaceholder, wheelZoomFactor, zoomAt, zoomTo, type CanvasArtboard, type CanvasProposal, type CanvasRow, type CanvasView, type DesignProposalState,
 } from "@kesher/shared";
+// The row layout, culling and jump maths are shared with the public design site (pure, tested in tools/design).
+import { rowAt, rowsLayout, rowView, visibleInRows, worldView, type View as MathView } from "../../../../tools/design/site/canvas-math.js";
 import { api, ApiError, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
@@ -48,8 +51,8 @@ const shot = (p: CanvasProposal, vp: "phone" | "desktop", size: "thumb" | "full"
 /** How long the zoom must rest before full pictures load (a pinch or wheel does not start dozens of downloads). */
 const SETTLE_MS = 220;
 
-/** Where each category's view is kept for the session (the canvas opens where it was left). */
-const VIEWS_KEY = "kesher.designCanvas.views";
+/** Where the board's view is kept for the session (the canvas opens where it was left). */
+const VIEW_KEY = "kesher.designCanvas.view";
 /** The on-screen width an artboard needs before its own bar is drawn over it; smaller ones use the bottom bar. */
 const BAR_MIN_W = 220;
 /** The fixed bar's height in screen pixels (44 px buttons and a little room). */
@@ -57,12 +60,13 @@ const BAR_H = 52;
 /** A pointer that moved less than this was a tap (selects an artboard), not a drag. */
 const TAP_PX = 6;
 
-function readViews(): Record<string, CanvasView> {
+/** The view kept for this session, or undefined (the board then opens with its first rows fitted). */
+function readView(): CanvasView | undefined {
   try {
-    const raw = JSON.parse(sessionStorage.getItem(VIEWS_KEY) ?? "{}") as Record<string, unknown>;
-    return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, safeCanvasView(v)]));
+    const raw = sessionStorage.getItem(VIEW_KEY);
+    return raw ? safeCanvasView(JSON.parse(raw)) : undefined;
   } catch {
-    return {};
+    return undefined;
   }
 }
 
@@ -253,26 +257,37 @@ function ActionBar({ p, pending, busy, onAct, onUndo, onFolder, style }: {
   );
 }
 
+/** The app's view ({x, y, zoom}) as canvas-math's ({x, y, s}), and back. */
+const toS = (v: CanvasView): MathView => ({ x: v.x, y: v.y, s: v.zoom });
+const fromS = (v: MathView): CanvasView => ({ x: v.x, y: v.y, zoom: clampZoom(v.s) });
+/** Screen pixels around the viewport whose boards are drawn too (a pan shows them at once). */
+const NEAR_PX = 300;
+/** Boards drawn narrower than this get no DOM (their row's band and label stand for them). */
+const MIN_BOARD_PX = 16;
+
 /**
- * The canvas.
+ * The canvas: ONE board with every design (Roee, 8.12). Each category is a row (its label at the row's start, its
+ * designs along it), the approvals row on top; the category bar jumps to a row (a smooth pan and zoom) and marks the
+ * row in view. Only the rows and boards near the screen are drawn (canvas-math.js visibleInRows); a pan or zoom changes
+ * one transform on the world layer.
  *
  * @param mode - `page` (the #/design page and the chat's side panel: tall) or `inline` (the card in a chat message: short).
  */
 export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "inline"; onOpenPanel?: () => void }) {
   const { items, error, reload } = useCanvasProposals();
   const [presets, setPresets] = useState(false);
-  const cats = useMemo(() => canvasCategories(items ?? []), [items]);
-  const [cat, setCat] = useState<string | null>(null);
-  const current = cat !== null && cats.some((c) => c.name === cat) ? cat : (cats[0]?.name ?? "");
-  const boards = useMemo(() => canvasArtboards(items ?? [], current), [items, current]);
-  const layout = useMemo(() => flowLayout(boards.map((b) => artboardSize(!!b.old)), CANVAS_ROW_W, ARTBOARD.between * 2), [boards]);
+  const he = getLocale() === "he";
+  const rows = useMemo(() => canvasRows(items ?? []), [items]);
+  const boards = useMemo(() => rows.flatMap((r) => r.boards), [rows]);
+  const lay = useMemo(() => rowsLayout(rows.map((r) => r.boards.map((b) => artboardSize(!!b.old))), { rtl: he }), [rows, he]);
+  const content = { w: Math.max(1, lay.w), h: Math.max(1, lay.h) };
 
   const stage = useRef<HTMLDivElement>(null);
   const loaded = items !== null;
   const [vp, setVp] = useState({ w: 0, h: 0 });
-  const [views, setViews] = useState<Record<string, CanvasView>>(readViews);
-  const [anim, setAnim] = useState(false);
-  const view = views[current] ?? CANVAS_START;
+  const [kept] = useState(readView);
+  const [view, setViewState] = useState<CanvasView>(kept ?? CANVAS_START);
+  const [anim, setAnim] = useState<false | "step" | "jump">(false);
   const viewRef = useRef(view);
   viewRef.current = view;
   // The zoom the pictures follow: it changes only once the zoom has rested (full PNGs are picked by it).
@@ -281,15 +296,16 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
     const t = setTimeout(() => setSettledZoom(view.zoom), SETTLE_MS);
     return () => clearTimeout(t);
   }, [view.zoom]);
-  const setView = useCallback((next: CanvasView, animate = false) => {
+  const setView = useCallback((next: CanvasView, animate: false | "step" | "jump" = false) => {
     setAnim(animate);
-    setViews((all) => ({ ...all, [current]: next }));
-  }, [current]);
+    setViewState(next);
+  }, []);
   useEffect(() => {
-    try { sessionStorage.setItem(VIEWS_KEY, JSON.stringify(views)); } catch { /* storage full or off: the view is not kept */ }
-  }, [views]);
+    const t = setTimeout(() => { try { sessionStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* storage full or off: the view is not kept */ } }, 300);
+    return () => clearTimeout(t);
+  }, [view]);
 
-  // The stage's size; the first time a category is shown (no kept view) it opens fitted.
+  // The stage's size; the first time (no kept view) the board opens with its first rows fitted (no zoom-in).
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -301,9 +317,28 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
     return () => ro.disconnect();
     // The stage exists only once the list has come (a loading placeholder before it).
   }, [loaded]);
+  const started = useRef(!!kept);
   useEffect(() => {
-    if (vp.w > 0 && boards.length && !views[current]) setView(fitView(layout.size, vp));
-  }, [vp.w, vp.h, current, boards.length]);
+    if (started.current || vp.w <= 0 || !boards.length) return;
+    started.current = true;
+    setView(fromS(rowView(lay, 0, vp)));
+  }, [vp.w, vp.h, boards.length]);
+
+  /** Glides to a row (the category bar and PageUp/PageDown). */
+  const jump = (i: number) => { if (lay.rows[i]) setView(fromS(rowView(lay, i, vp)), "jump"); };
+  const active = rowAt(lay, toS(view), vp);
+  const chips = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Keeps the marked chip in sight in the scrolling bar.
+    const on = chips.current?.querySelector<HTMLElement>("[aria-current=true]");
+    on?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [active]);
+
+  // What is near the screen: rows (their bands and labels) and boards; the rest have no DOM.
+  const near = useMemo(() => (vp.w ? visibleInRows(lay, worldView(toS(view), vp, NEAR_PX)) : { rows: [], boards: [] }), [lay, view, vp]);
+  const shown = near.boards
+    .map(([r, i]) => ({ a: rows[r]!.boards[i]!, box: lay.rows[r]!.boxes[i]! }))
+    .filter((x) => x.box.w * view.zoom >= MIN_BOARD_PX);
 
   // ---- Decisions: 8 s to undo, then sent; flushed at once if the canvas closes. ----
   const [pending, setPending] = useState<Record<string, Pending>>({});
@@ -421,35 +456,36 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
     // A tap selects the artboard under it (its bar then also shows at the bottom when the board is drawn small).
     const v = viewRef.current;
     const cx = (at.x - v.x) / v.zoom, cy = (at.y - v.y) / v.zoom;
-    const i = layout.boxes.findIndex((b) => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h);
-    setSelected(i >= 0 ? boards[i]!.p.id : null);
+    const hit = shown.find(({ box }) => cx >= box.x && cx <= box.x + box.w && cy >= box.y && cy <= box.y + box.h);
+    setSelected(hit ? hit.a.p.id : null);
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.target !== stage.current) return;
     if (e.key === " ") { setSpace(true); e.preventDefault(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const next = keyView(view, e.key, vp, layout.size, e.shiftKey);
+    if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); jump(Math.max(0, active + (e.key === "PageDown" ? 1 : -1))); return; }
+    const next = keyView(view, e.key, vp, content, e.shiftKey);
     if (!next) return;
     e.preventDefault();
-    setView(next, e.key.length === 1);
+    setView(next, e.key.length === 1 ? "step" : false);
   };
   const center = () => ({ x: vp.w / 2, y: vp.h / 2 });
-  const zoomBtn = (f: number) => { const c = center(); setView(zoomAt(view, f, c.x, c.y), true); };
+  const zoomBtn = (f: number) => { const c = center(); setView(zoomAt(view, f, c.x, c.y), "step"); };
 
-  const he = getLocale() === "he";
   const sel = boards.find((b) => b.p.id === selected);
   const dot = 24 * view.zoom * (view.zoom < 0.5 ? 4 : 1);
   const stageStyle: CSSProperties = { backgroundSize: `${dot}px ${dot}px`, backgroundPosition: `${view.x}px ${view.y}px` };
   const pendingList = Object.entries(pending);
+  const rowName = (r: CanvasRow) => (r.approvals ? L("ממתינים לאישור", "Waiting for approval") : r.name || L("כללי", "General"));
 
   return (
     <div className={`dcv dcv-${mode}`}>
       <div className="row dcv-head">
-        {cats.length > 0 && (
-          <div className="seg-pills dcv-cats" role="tablist" aria-label={L("קטגוריות", "Categories")}>
-            {cats.map((c) => (
-              <button key={c.name} type="button" role="tab" aria-selected={c.name === current} className={c.name === current ? "on" : ""} onClick={() => { setCat(c.name); setSelected(null); }}>
-                <span dir="auto">{c.name || L("כללי", "General")}</span> <span className="muted">({c.waiting ? `${c.waiting}/${c.count}` : c.count})</span>
+        {loaded && boards.length > 0 && (
+          <div ref={chips} className="dcv-cats" role="toolbar" aria-label={L("קפיצה לשורה", "Jump to a row")} dir={he ? "rtl" : "ltr"}>
+            {rows.map((r, i) => (
+              <button key={r.key} type="button" aria-current={i === active} className={`${i === active ? "on" : ""}${r.approvals ? " dcv-approvals" : ""}`} data-testid={r.approvals ? "dcv-chip-approvals" : undefined} onClick={() => { jump(i); setSelected(null); }}>
+                <span className="dcv-chip-name" dir="auto">{rowName(r)}</span> <span className="muted">({r.boards.length})</span>
               </button>
             ))}
           </div>
@@ -466,7 +502,7 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
         tabIndex={0}
         role="application"
         aria-roledescription={L("קנבס עיצובים", "Design canvas")}
-        aria-label={L("קנבס העיצובים: גלגלת או צביטה לזום, גרירה להזזה, + − 0 1 וחצים", "Design canvas: wheel or pinch to zoom, drag to pan, + − 0 1 and arrows")}
+        aria-label={L("קנבס העיצובים: גלגלת או צביטה לזום, גרירה להזזה, + − 0 1, חצים, PageUp/PageDown בין שורות", "Design canvas: wheel or pinch to zoom, drag to pan, + − 0 1, arrows, PageUp/PageDown between rows")}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -477,18 +513,30 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
       >
         {!items && <Skeleton />}
         {loaded && !boards.length && !error && <EmptyCanvas />}
-        <div className={`dcv-world${anim ? " dcv-anim" : ""}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`, width: layout.size.w, height: layout.size.h }}>
-          {boards.map((b, i) => (boxVisible(view, layout.boxes[i]!, vp) ? <Artboard key={b.p.id} a={b} x={layout.boxes[i]!.x} y={layout.boxes[i]!.y} selected={b.p.id === selected} zoom={settledZoom} onRender={renderAgain} /> : null))}
-        </div>
+        {boards.length > 0 && (
+          <div className={`dcv-world${anim === "step" ? " dcv-anim" : anim === "jump" ? " dcv-jump" : ""}`} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`, width: content.w, height: content.h }}>
+            {near.rows.map((i) => {
+              const r = rows[i]!, row = lay.rows[i]!;
+              return (
+                <div key={r.key} className={`dcv-row${r.approvals ? " approvals" : ""}`} style={{ left: lay.rtl ? lay.w - row.w : 0, top: row.y, width: row.w, height: row.h }}>
+                  <div className="dcv-rowlbl" dir={he ? "rtl" : "ltr"} style={{ width: row.label.w, [lay.rtl ? "right" : "left"]: 0 }}>
+                    <h2 dir="auto">{rowName(r)}</h2>
+                    <span>{r.boards.length ? L(`${r.boards.length} עיצובים`, `${r.boards.length} designs`) : L("אין עיצובים שממתינים", "Nothing waits")}</span>
+                  </div>
+                </div>
+              );
+            })}
+            {shown.map(({ a, box }) => <Artboard key={a.p.id} a={a} x={box.x} y={box.y} selected={a.p.id === selected} zoom={settledZoom} onRender={renderAgain} />)}
+          </div>
+        )}
         {/* The bars live outside the zoomed layer: always the same size, placed under each artboard's (newest) label. */}
         <div className="dcv-overlay" dir={he ? "rtl" : "ltr"}>
-          {boards.map((b, i) => {
-            const box = layout.boxes[i]!;
-            const newX = b.old ? box.x + box.w - (artboardSize(false).w) : box.x;
+          {shown.map(({ a, box }) => {
+            const newX = a.old ? box.x + box.w - (artboardSize(false).w) : box.x;
             const s = toScreen(view, { x: newX, y: box.y + ARTBOARD.label, w: artboardSize(false).w, h: ARTBOARD.picH });
             if (s.w < BAR_MIN_W || s.y < -BAR_H || s.y > vp.h - BAR_H || s.x + s.w < 0 || s.x > vp.w) return null;
             const left = Math.max(4, Math.min(s.x, vp.w - BAR_MIN_W));
-            return <ActionBar key={b.p.id} p={b.p} pending={pending[b.p.id]} busy={busy} onAct={act} onUndo={undo} onFolder={folder} style={{ left, top: s.y, maxWidth: Math.max(BAR_MIN_W, Math.min(s.w, vp.w - left - 4)) }} />;
+            return <ActionBar key={a.p.id} p={a.p} pending={pending[a.p.id]} busy={busy} onAct={act} onUndo={undo} onFolder={folder} style={{ left, top: s.y, maxWidth: Math.max(BAR_MIN_W, Math.min(s.w, vp.w - left - 4)) }} />;
           })}
         </div>
         <div className="dcv-float" dir={he ? "rtl" : "ltr"}>
@@ -523,13 +571,13 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
             <button type="button" className="dcv-pct" data-testid="dcv-zoom-pct" aria-haspopup="menu" aria-expanded={presets} aria-label={L(`זום ${Math.round(view.zoom * 100)}%: בחירת זום`, `Zoom ${Math.round(view.zoom * 100)}%: pick a zoom`)} onClick={() => setPresets((o) => !o)}>{Math.round(view.zoom * 100)}%</button>
             {presets && (
               <div className="dcv-presets" role="menu">
-                {CANVAS_ZOOM_PRESETS.map((z) => <button key={z} type="button" role="menuitem" onClick={() => { const c = center(); setView(zoomTo(view, z, c.x, c.y), true); setPresets(false); }}>{Math.round(z * 100)}%</button>)}
-                <button type="button" role="menuitem" onClick={() => { setView(fitView(layout.size, vp), true); setPresets(false); }}>⤢ {L("התאם הכול", "Fit all")}</button>
+                {CANVAS_ZOOM_PRESETS.map((z) => <button key={z} type="button" role="menuitem" onClick={() => { const c = center(); setView(zoomTo(view, z, c.x, c.y), "step"); setPresets(false); }}>{Math.round(z * 100)}%</button>)}
+                <button type="button" role="menuitem" onClick={() => { setView(fitView(content, vp), "step"); setPresets(false); }}>⤢ {L("התאם הכול", "Fit all")}</button>
               </div>
             )}
             <button type="button" aria-label={L("הגדלה", "Zoom in")} title="+" disabled={view.zoom >= CANVAS_ZOOM.max} onClick={() => zoomBtn(CANVAS_ZOOM.step)}>+</button>
-            <button type="button" title="0" onClick={() => setView(fitView(layout.size, vp), true)}>⤢ {L("הכול", "Fit")}</button>
-            <button type="button" title="1" onClick={() => { const c = center(); setView(zoomTo(view, 1, c.x, c.y), true); }}>100%</button>
+            <button type="button" title="0" onClick={() => setView(fitView(content, vp), "step")}>⤢ {L("הכול", "Fit")}</button>
+            <button type="button" title="1" onClick={() => { const c = center(); setView(zoomTo(view, 1, c.x, c.y), "step"); }}>100%</button>
           </div>
         </div>
       </div>

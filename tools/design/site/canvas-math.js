@@ -284,3 +284,123 @@ export function worldView(v, stage, margin = 0) {
 export function overlaps(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
+
+// ---- One board for every design (Roee, 8.12): each category is a horizontal row on a single canvas, its label at the
+// row's start, its boards along it; a category bar jumps between the rows. Shared by the public site (canvas.js) and
+// the app (apps/web DesignCanvas.tsx, through canvas-math.d.ts). ----
+
+/** Row parts in world pixels: the label column at the row's start, gaps, the tallest slot (taller boards are scaled into it). */
+export const ROWS = { label: 1000, gap: 160, rowGap: 360, minH: 600, maxH: 2400 };
+
+/**
+ * Fits a box into a slot whole (never cropped, never enlarged) and centres it on both axes.
+ * @param {{w:number,h:number}} size The box's own size.
+ * @param {{x:number,y:number,w:number,h:number}} slot The slot.
+ * @returns {{x:number,y:number,w:number,h:number,s:number}} Where the box is drawn and its scale (at most 1).
+ */
+export function fitInSlot(size, slot) {
+  const w = Math.max(1, size.w), h = Math.max(1, size.h);
+  const s = Math.min(1, Math.max(0, slot.w) / w, Math.max(0, slot.h) / h);
+  return { x: slot.x + (slot.w - w * s) / 2, y: slot.y + (slot.h - h * s) / 2, w: w * s, h: h * s, s };
+}
+
+/**
+ * Lays out every category as one horizontal row, all rows on one canvas, top to bottom. A row is its label column
+ * then its boards from the row's start (the right edge in RTL, the left in LTR). Each board gets a slot as tall as its
+ * row; a board taller than `maxH` is scaled down into it, and every board is centred in its slot.
+ * @param {Array<Array<{w:number,h:number}>>} rows Each row's board sizes, in order.
+ * @param {{rtl?:boolean,label?:number,gap?:number,rowGap?:number,minH?:number,maxH?:number}} [o] Direction and sizes (ROWS).
+ * @returns {{w:number,h:number,rtl:boolean,rows:Array<{y:number,h:number,w:number,start:number,label:{x:number,y:number,w:number,h:number},boxes:Array<{x:number,y:number,w:number,h:number,s:number}>}>}}
+ *   The world size and each row: its top, height, width, the x of its start edge, its label box and its boards' boxes.
+ */
+export function rowsLayout(rows, o = {}) {
+  const rtl = o.rtl ?? true;
+  const label = o.label ?? ROWS.label, gap = o.gap ?? ROWS.gap, rowGap = o.rowGap ?? ROWS.rowGap;
+  const minH = o.minH ?? ROWS.minH, maxH = o.maxH ?? ROWS.maxH;
+  const sized = rows.map((sizes) => {
+    const fit = sizes.map((z) => fitInSlot(z, { x: 0, y: 0, w: Math.max(1, z.w), h: maxH }));
+    const h = Math.max(minH, ...fit.map((f) => f.h));
+    const w = label + fit.reduce((n, f) => n + gap + f.w, 0);
+    return { fit, h, w };
+  });
+  const W = Math.max(label, ...sized.map((r) => r.w));
+  let y = 0;
+  const out = sized.map((r) => {
+    const start = rtl ? W : 0;
+    const lx = rtl ? W - label : 0;
+    let edge = rtl ? lx - gap : label + gap; // the next board's start edge
+    const boxes = r.fit.map((f) => {
+      const x = rtl ? edge - f.w : edge;
+      edge = rtl ? x - gap : x + f.w + gap;
+      return fitInSlot({ w: f.w / f.s, h: f.h / f.s }, { x, y, w: f.w, h: r.h });
+    });
+    const row = { y, h: r.h, w: r.w, start, label: { x: lx, y, w: label, h: r.h }, boxes };
+    y += r.h + rowGap;
+    return row;
+  });
+  return { w: W, h: out.length ? y - rowGap : 0, rtl, rows: out };
+}
+
+/**
+ * The rows and boards that overlap a world rectangle (rows are found by halving, as they are sorted top to bottom).
+ * @param {{rows:Array<{y:number,h:number,label:{x:number,y:number,w:number,h:number},boxes:Array<{x:number,y:number,w:number,h:number}>}>}} lay The layout.
+ * @param {{x:number,y:number,w:number,h:number}} r The world rectangle (worldView).
+ * @returns {{rows:number[], boards:Array<[number, number]>}} Visible rows and [row, board] pairs.
+ */
+export function visibleInRows(lay, r) {
+  const rows = [], boards = [];
+  let lo = 0, hi = lay.rows.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; const row = lay.rows[m]; if (row.y + row.h < r.y) lo = m + 1; else hi = m; }
+  for (let i = lo; i < lay.rows.length && lay.rows[i].y <= r.y + r.h; i++) {
+    const row = lay.rows[i];
+    if (overlaps(row.label, r) || row.boxes.some((b) => overlaps(b, r))) rows.push(i);
+    row.boxes.forEach((b, j) => { if (overlaps(b, r)) boards.push([i, j]); });
+  }
+  return { rows, boards };
+}
+
+/**
+ * The view that shows a row's start: its label and its first boards (one on a phone, more on a wide screen), its full
+ * height, the start edge at the screen's start. Used for the first view (row 0; a fit, not an animated zoom) and for
+ * the category bar's jumps.
+ * @param {ReturnType<typeof rowsLayout>} lay The layout.
+ * @param {number} i The row.
+ * @param {{w:number,h:number}} stage The viewport size.
+ * @param {number} [pad] Screen margin.
+ * @param {number} [max] The largest scale.
+ * @param {number} [top] Extra screen room above the row for the boards' labels (they keep their screen size).
+ * @returns {{x:number,y:number,s:number}} The view (the current origin when there is no such row).
+ */
+export function rowView(lay, i, stage, pad = 24, max = 0.5, top = 0) {
+  const row = lay.rows[Math.max(0, Math.min(lay.rows.length - 1, i))];
+  if (!row) return { x: 0, y: 0, s: clampScale(max) };
+  const k = Math.min(row.boxes.length, columnsFor(stage.w));
+  const far = k ? row.boxes[k - 1] : row.label;
+  const span = lay.rtl ? row.start - far.x : far.x + far.w - row.start;
+  const s = clampScale(Math.min(max, Math.max(1, stage.w - 2 * pad) / Math.max(1, span), Math.max(1, stage.h - 2 * pad - top) / Math.max(1, row.h)));
+  const x = lay.rtl ? stage.w - pad - row.start * s : pad - row.start * s;
+  return { x, y: pad + top - row.y * s, s };
+}
+
+/**
+ * The row in view (the category bar highlights it): the row that fills most of the screen's height, the upper one on
+ * a tie (so a zoomed-out view with several whole rows names the first of them).
+ * @param {ReturnType<typeof rowsLayout>} lay The layout.
+ * @param {{x:number,y:number,s:number}} v The view.
+ * @param {{w:number,h:number}} stage The viewport size.
+ * @returns {number} The row index (-1 when there are no rows).
+ */
+export function rowAt(lay, v, stage) {
+  if (!lay.rows.length) return -1;
+  const top = -v.y / v.s, bottom = (stage.h - v.y) / v.s;
+  let lo = 0, hi = lay.rows.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; const r = lay.rows[m]; if (r.y + r.h < top) lo = m + 1; else hi = m; }
+  let best = -1, bestShare = 0;
+  for (let i = lo; i < lay.rows.length && lay.rows[i].y <= bottom; i++) {
+    const r = lay.rows[i];
+    const share = (Math.min(bottom, r.y + r.h) - Math.max(top, r.y)) / Math.max(1e-9, Math.min(r.h, bottom - top));
+    if (share > bestShare + 1e-6) { best = i; bestShare = share; }
+  }
+  if (best >= 0) return best;
+  return top > lay.rows[lay.rows.length - 1].y ? lay.rows.length - 1 : 0;
+}

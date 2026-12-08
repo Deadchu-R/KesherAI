@@ -80,7 +80,7 @@
      "wait": ".dcv-tools"
     },
     {
-     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+     "click": "[data-testid=dcv-chip-approvals]"
     },
     {
      "wait": "[data-render=no-browser]"
@@ -94,7 +94,7 @@
      "wait": ".dcv-tools"
     },
     {
-     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+     "click": "[data-testid=dcv-chip-approvals]"
     },
     {
      "wait": "[data-render=no-browser]"
@@ -123,7 +123,7 @@
      "wait": ".dcv-tools"
     },
     {
-     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+     "click": "[data-testid=dcv-chip-approvals]"
     },
     {
      "wait": "[data-render=no-browser]"
@@ -137,7 +137,7 @@
      "wait": ".dcv-tools"
     },
     {
-     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+     "click": "[data-testid=dcv-chip-approvals]"
     },
     {
      "wait": "[data-render=no-browser]"
@@ -198,7 +198,7 @@
      "wait": ".dcv-tools"
     },
     {
-     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+     "click": "[data-testid=dcv-chip-approvals]"
     },
     {
      "wait": "[data-render=game]"
@@ -212,7 +212,7 @@
      "wait": ".dcv-tools"
     },
     {
-     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+     "click": "[data-testid=dcv-chip-approvals]"
     },
     {
      "wait": "[data-render=game]"
@@ -273,7 +273,7 @@
      "wait": ".dcv-tools"
     },
     {
-     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+     "click": "[data-testid=dcv-chip-approvals]"
     },
     {
      "wait": "[data-render=game]"
@@ -287,13 +287,295 @@
      "wait": ".dcv-tools"
     },
     {
-     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+     "click": "[data-testid=dcv-chip-approvals]"
     },
     {
      "wait": "[data-render=game]"
     },
     {
      "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasOneBoard",
+   "title": "לוח אחד לכל העיצובים: שורה לכל קטגוריה (שם בתחילתה), שורת אישורים למעלה, סרגל קטגוריות שקופץ לשורה ומסמן את השורה שבתצוגה",
+   "titleEn": "One board for every design: a row per category (its name at the start), the approvals row on top, a category bar that jumps to a row and marks the one in view",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals*",
+     "json": {
+      "items": [
+       {
+        "id": "d-20261208-a1",
+        "title": "כרטיס סיכום שיחה",
+        "screen": "צ'אט › כרטיס סיכום",
+        "state": "new",
+        "receivedAt": {
+         "$ago": "5m"
+        },
+        "render": "waiting",
+        "ahead": 0
+       },
+       {
+        "id": "d-20261208-a2",
+        "title": "בורר מודל עם תגיות",
+        "screen": "צ'אט › בורר מודל",
+        "state": "new",
+        "receivedAt": {
+         "$ago": "1h"
+        },
+        "render": "no-browser"
+       },
+       {
+        "id": "d-20261208-a3",
+        "title": "חיפוש בשיחות קודמות",
+        "screen": "צ'אט › חיפוש",
+        "state": "accepted",
+        "receivedAt": {
+         "$ago": "20h"
+        },
+        "render": "failed"
+       },
+       {
+        "id": "d-20261208-a4",
+        "title": "לוח משימות: עמודת סוכנים",
+        "screen": "משימות › לוח",
+        "state": "new",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "render": "waiting",
+        "ahead": 2,
+        "updateOf": "d-20261208-a5"
+       },
+       {
+        "id": "d-20261208-a5",
+        "title": "לוח משימות: גרסה מאושרת",
+        "screen": "משימות › לוח",
+        "state": "accepted",
+        "receivedAt": {
+         "$ago": "3d"
+        },
+        "render": "failed"
+       },
+       {
+        "id": "d-20261208-a6",
+        "title": "הגדרות מודלים מקומיים",
+        "screen": "הגדרות › מודלים",
+        "state": "published",
+        "receivedAt": {
+         "$ago": "2d"
+        },
+        "render": "failed"
+       },
+       {
+        "id": "d-20261208-a7",
+        "title": "הגדרות חיבור לטלפון",
+        "screen": "הגדרות › טלפון",
+        "state": "folder",
+        "receivedAt": {
+         "$ago": "4d"
+        },
+        "render": "failed"
+       },
+       {
+        "id": "d-20261208-a8",
+        "title": "עורך תמונות: שכבות",
+        "screen": "תמונות › שכבות",
+        "state": "accepted",
+        "receivedAt": {
+         "$ago": "1d"
+        },
+        "render": "waiting",
+        "ahead": 0,
+        "game": true
+       },
+       {
+        "id": "d-20261208-a9",
+        "title": "שימוש בספקים: גרף יומי",
+        "screen": "שימוש › ספקים",
+        "state": "published",
+        "receivedAt": {
+         "$ago": "5d"
+        },
+        "render": "failed"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "wait": ".dcv-row"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "wait": ".dcv-row"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasOneBoardEn",
+   "title": "לוח אחד לכל העיצובים באנגלית: שורות לפי קטגוריה, שורת אישורים למעלה, סרגל קטגוריות נגלל, כל לוח ממורכז במשבצת שלו",
+   "titleEn": "One board for every design in English: rows by category, approvals on top, a scrolling category bar, every board centred in its slot",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals*",
+     "json": {
+      "items": [
+       {
+        "id": "d-20261208-a1",
+        "title": "כרטיס סיכום שיחה",
+        "screen": "צ'אט › כרטיס סיכום",
+        "state": "new",
+        "receivedAt": {
+         "$ago": "5m"
+        },
+        "render": "waiting",
+        "ahead": 0
+       },
+       {
+        "id": "d-20261208-a2",
+        "title": "בורר מודל עם תגיות",
+        "screen": "צ'אט › בורר מודל",
+        "state": "new",
+        "receivedAt": {
+         "$ago": "1h"
+        },
+        "render": "no-browser"
+       },
+       {
+        "id": "d-20261208-a3",
+        "title": "חיפוש בשיחות קודמות",
+        "screen": "צ'אט › חיפוש",
+        "state": "accepted",
+        "receivedAt": {
+         "$ago": "20h"
+        },
+        "render": "failed"
+       },
+       {
+        "id": "d-20261208-a4",
+        "title": "לוח משימות: עמודת סוכנים",
+        "screen": "משימות › לוח",
+        "state": "new",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "render": "waiting",
+        "ahead": 2,
+        "updateOf": "d-20261208-a5"
+       },
+       {
+        "id": "d-20261208-a5",
+        "title": "לוח משימות: גרסה מאושרת",
+        "screen": "משימות › לוח",
+        "state": "accepted",
+        "receivedAt": {
+         "$ago": "3d"
+        },
+        "render": "failed"
+       },
+       {
+        "id": "d-20261208-a6",
+        "title": "הגדרות מודלים מקומיים",
+        "screen": "הגדרות › מודלים",
+        "state": "published",
+        "receivedAt": {
+         "$ago": "2d"
+        },
+        "render": "failed"
+       },
+       {
+        "id": "d-20261208-a7",
+        "title": "הגדרות חיבור לטלפון",
+        "screen": "הגדרות › טלפון",
+        "state": "folder",
+        "receivedAt": {
+         "$ago": "4d"
+        },
+        "render": "failed"
+       },
+       {
+        "id": "d-20261208-a8",
+        "title": "עורך תמונות: שכבות",
+        "screen": "תמונות › שכבות",
+        "state": "accepted",
+        "receivedAt": {
+         "$ago": "1d"
+        },
+        "render": "waiting",
+        "ahead": 0,
+        "game": true
+       },
+       {
+        "id": "d-20261208-a9",
+        "title": "שימוש בספקים: גרף יומי",
+        "screen": "שימוש › ספקים",
+        "state": "published",
+        "receivedAt": {
+         "$ago": "5d"
+        },
+        "render": "failed"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "wait": ".dcv-row"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "wait": ".dcv-row"
+    },
+    {
+     "waitMs": 400
     }
    ]
   }

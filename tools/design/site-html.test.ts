@@ -22,9 +22,11 @@ function sample(): ReturnType<typeof collectGroups> {
   );
 }
 
-test("index.html is only the frame: one empty world and tab per category, no board markup", () => {
+test("index.html is only the frame: ONE empty world for every category, a jump chip per category, no board markup", () => {
   const html = renderIndexHtml(sample());
-  assert.equal((html.match(/<section class="world"/g) ?? []).length, 2);
+  assert.equal((html.match(/<section class="world"/g) ?? []).length, 1);
+  assert.match(html, /<section class="world" id="world"/);
+  assert.match(html, /<a class="tab" href="#c-agents" data-cat="agents">/);
   assert.equal((html.match(/<a class="tab"/g) ?? []).length, 2);
   assert.doesNotMatch(html, /<article|class="ab |img\//);
   assert.match(html, /<div class="flow"><\/div><\/section>/);

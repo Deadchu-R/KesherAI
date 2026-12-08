@@ -1,8 +1,11 @@
 /* The Designs canvas (pages/DesignCanvas.tsx): artboards on a zoomable, pannable dot-grid canvas, like a Claude Design artifact. */
 .dcv { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .dcv-head { gap: 8px; flex-wrap: wrap; align-items: center; }
-.dcv-cats { max-width: 100%; }
-.dcv-cats button { min-height: 44px; }
+/* The category bar: one scrolling line of chips; a chip jumps to its row, the row in view is marked. */
+.dcv-cats { display: flex; gap: 6px; flex: 1 1 100%; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; padding-bottom: 2px; }
+.dcv-cats button { flex: none; min-height: 44px; max-width: min(260px, 70vw); display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; white-space: nowrap; }
+.dcv-cats .dcv-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dcv-cats button.on { background: var(--accent-soft, var(--panel)); border-color: var(--accent); color: var(--text); }
 .dcv-open { min-height: 44px; display: inline-flex; align-items: center; }
 .dcv-stage {
   position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: default;
@@ -23,7 +26,15 @@
 /* The zoomed layer: canvas pixels, left-to-right whatever the page language (the math is physical). */
 .dcv-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .dcv-world.dcv-anim { transition: transform 0.18s ease-out; }
-@media (prefers-reduced-motion: reduce) { .dcv-world.dcv-anim { transition: none; } }
+/* A jump between rows glides a little longer, so the eye follows it. */
+.dcv-world.dcv-jump { transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .dcv-world.dcv-anim, .dcv-world.dcv-jump { transition: none; } }
+/* One row per category (canvas pixels): a faint band, its name at the row's start; the approvals row on top. */
+.dcv-row { position: absolute; border-radius: 48px; background: rgb(127 127 127 / 0.05); pointer-events: none; }
+.dcv-row.approvals { background: rgb(127 127 127 / 0.1); }
+.dcv-rowlbl { position: absolute; top: 0; bottom: 0; box-sizing: border-box; padding: 60px; display: flex; flex-direction: column; justify-content: center; gap: 24px; overflow: hidden; }
+.dcv-rowlbl h2 { margin: 0; font-size: 110px; line-height: 1.1; color: var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.dcv-rowlbl span { font-size: 64px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dcv-art { position: absolute; display: flex; align-items: flex-start; }
 .dcv-col { display: flex; flex-direction: column; }
 .dcv-label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 20px; line-height: 1.3; color: var(--text-2); overflow: hidden; max-height: 100%; }
@@ -37,7 +48,7 @@
 .dcv-pair { display: flex; align-items: flex-start; }
 .dcv-frame { background: var(--panel, var(--bg)); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 12px rgb(0 0 0 / 0.18); }
 .dcv-frame { position: relative; }
-.dcv-frame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; pointer-events: none; }
+.dcv-frame img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; pointer-events: none; }
 /* The full PNG lies over the small WebP (loaded only when the zoom draws the frame larger than the small one). */
 .dcv-frame img.dcv-full { position: absolute; inset: 0; }
 /* While the list comes: grey artboards in screen pixels (the canvas frame shows at once). */
