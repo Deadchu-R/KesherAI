@@ -5452,3 +5452,14 @@ design board first), bus levels.
 - Taken: three sliders per clip (brightness, contrast, saturation) with a reset; player shows a CSS filter, export uses FFmpeg `eq` (numbers only). Brightness is a multiplier in CSS and an offset in `eq`, so the preview is close, not identical.
 - Left: temperature/tint, colour keyframes (the keys module already exists), LUTs, scopes; ducking depth and threshold; title styles. Language: JS in the page, TypeScript in core, FFmpeg filter; nothing new to run.
 - Stopped at: check the sliders on the PC and at 390 px, then ducking depth.
+
+## 2026-12-08 Picture editor: pixel selections (magic wand, colour range, grow / shrink)
+Photoshop: Magic Wand has tolerance, Contiguous on/off, Sample All Layers, and Shift / Alt / both to add, subtract,
+intersect; Color Range (whole picture, fuzziness) and Select > Modify > Expand / Contract. Affinity: Flood Select Tool
+with tolerance, contiguous and the same add / subtract modes. Take: tolerance, connected on/off (that is Colour Range),
+the three combine modes, grow / shrink. Leave for later: feather, refine edge, per-layer sampling. KesherAI samples the
+visible picture, reuses the Fill tool's distance scale, and traces the mask with the tap-select outline code; a New /
+Add / Remove list stands in for Shift and Alt on a phone. Language and weight: plain JS in the page (scanline flood on
+a few megapixels is milliseconds); a WebGL pass is only worth it for live Colour Range preview. Tasks: feather and
+smooth edge, layer-mask gradient tool, adjustment-layer clipping. Stopped at: the wand and grow / shrink are in; the
+masks gradient tool is next.

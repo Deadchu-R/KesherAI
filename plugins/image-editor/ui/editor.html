@@ -37,6 +37,8 @@
         <button id="selAll" data-t="selAll">Select all</button>
         <button id="selNone" data-t="selNone">Deselect</button>
         <button id="selInvert" data-t="selInvert">Invert</button>
+        <button id="selGrow" data-t="selGrow">Grow</button>
+        <button id="selShrink" data-t="selShrink">Shrink</button>
         <button id="selClear" data-t="clear">Clear</button>
         <button id="selToAi" data-t="toAi">Repaint with AI…</button>
       </div>
@@ -59,8 +61,17 @@
         <label><input type="checkbox" id="textOutline" /> <span data-t="textOutline">Outline</span></label>
         <span class="muted" data-t="textHint">Click the picture: new text · click a text: change it</span>
       </div>
-      <div class="ctx" data-for="fill">
+      <div class="ctx" data-for="fill wand">
         <label><span data-t="tolerance">Tolerance</span> <input type="range" id="tolerance" min="0" max="255" value="32" /></label>
+      </div>
+      <div class="ctx" data-for="wand">
+        <label><input type="checkbox" id="wandContig" checked /> <span data-t="wandContig">Connected only</span></label>
+        <select id="wandMode" title="How a tap joins the selection (on a phone there is no Shift or Alt)">
+          <option value="replace" data-t="wandNew">New</option>
+          <option value="add" data-t="wandAdd">Add</option>
+          <option value="subtract" data-t="wandSub">Remove</option>
+        </select>
+        <span class="muted" data-t="wandHint">Tap a colour · Shift adds · Alt removes</span>
       </div>
       <div class="ctx" data-for="move hand picker"><span class="muted" id="ctxHint"></span></div>
       <span class="grow"></span>
@@ -76,6 +87,7 @@
       <button data-tool="rect" title="Rectangle selection (M)">⬚</button>
       <button data-tool="ellipse" title="Ellipse selection">◌</button>
       <button data-tool="lasso" title="Lasso (L)">➰</button>
+      <button data-tool="wand" title="Magic wand (W): select the area of a similar colour. Shift adds, Alt removes">🪄</button>
       <button data-tool="tapsel" title="Select an object by tapping it (AI, on your computer; Shift adds)">🎯</button>
       <hr />
       <button data-tool="shape" title="Shape (U)">▭</button>

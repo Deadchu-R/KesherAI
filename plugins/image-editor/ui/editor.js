@@ -11,7 +11,7 @@
   const HE = {
     editIn: "ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", make3d: "צור מודל תלת ממד מזה", make3dHint: "חפץ אחד, במחשב שלך", making3d: "יוצר את מודל התלת ממד… (כמה דקות, במחשב שלך)", model3dDownloading: "מודל התלת ממד בהורדה (עיגול ההורדות); נסה שוב כשיסתיים.",
     new: "חדש…", open: "פתח תמונה…", openRecent: "פתח אחרונים…", placeChat: "הוסף מהקבצים של הצ׳אט…", placeBank: "הוסף מבנק היצירות…", fromProject: "פתח מפרויקט משחק…", hPlace: "הוספת תמונה", openProject: "פתח פרויקט…", saveProject: "שמור פרויקט", export: "ייצא PNG", fit: "התאם",
-    brushH: "מברשת", hardness: "קשיחות", flow: "אטימות", selectionH: "בחירה", selAll: "הכל", selNone: "בטל", selInvert: "הפוך", clear: "נקה",
+    brushH: "מברשת", hardness: "קשיחות", flow: "אטימות", selectionH: "בחירה", selAll: "הכל", selNone: "בטל", selInvert: "הפוך", selGrow: "הרחב", selShrink: "צמצם", wandNew: "חדשה", wandAdd: "הוסף", wandSub: "הסר", wandContig: "רק האזור הצמוד", wandHint: "הקש על צבע · Shift מוסיף · Alt מסיר", wandNone: "לא נבחר כלום; נסה סבילות גבוהה יותר", hWand: "שרביט קסמים", hSelGrow: "הרחבת הבחירה", hSelShrink: "צמצום הבחירה", clear: "נקה",
     aiH: "AI (מודל התמונות שלך)", promptPh: "תאר מה לצייר…", aiLayer: "שכבה חדשה ממילים", aiInpaint: "צייר מחדש את הבחירה", strength: "כמה לשנות", aiUpscale: "הגדל פי 4", aiNoBg: "✂ הסרת רקע", aiExpand: "⤢ הרחבה ב-AI", expandAll: "‎+25% מכל הצדדים", expandSame: "התמונה כבר בצורה הזאת", hExpand: "הרחבה", expandLayer: "הקצוות שהורחבו", tapSel: "🎯 בחירה בהקשה", tapWorking: "מחפש את האובייקט… (Segment Anything במחשב)", tapNone: "לא נמצא שם כלום; הקש באמצע האובייקט", tapDone: "נבחר. Shift והקשה מוסיפים; שורת המשימות עובדת עליו.", maskH: "מסכה", maskApply: "החל", maskInvert: "הפוך", maskDelete: "מחק", hMask: "הוספת מסכה", hMaskApply: "החלת מסכה", hMaskInvert: "היפוך מסכה", hMaskDelete: "מחיקת מסכה", maskThumb: "המסכה: לבן מראה, שקוף מסתיר. הקש כדי לצייר עליה", maskHint: "מציירים עכשיו על המסכה: המכחול מראה, המחק מסתיר. הקש על התמונה הקטנה כדי לחזור לצייר על השכבה.", noBgWorking: "מסיר את הרקע… (BiRefNet במחשב)", noBgSetup: "מתקין את מסיר הרקע… (פעם אחת)", noBgLayer: "בלי רקע", hNoBg: "הסרת רקע",
     filtersH: "פילטרים (לשכבה הפעילה)", apply: "החל", layersH: "שכבות", layerOpacity: "אטימות שכבה",
     newH: "תמונה חדשה", width: "רוחב", height: "גובה", whiteBg: "רקע לבן", cancel: "ביטול", create: "צור",
@@ -280,7 +280,7 @@
     tool = t;
     document.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("on", b.dataset.tool === t));
     // The phone bar shows it too, whether it was chosen there or by a key.
-    const phone = t === "rect" || t === "lasso" ? "select" : t === "brush" || t === "crop" || t === "text" || t === "shape" ? t : "";
+    const phone = t === "rect" || t === "lasso" || t === "wand" ? "select" : t === "brush" || t === "crop" || t === "text" || t === "shape" ? t : "";
     document.querySelectorAll(".phonebar [data-phone]").forEach((x) => x.classList.toggle("on", !!phone && x.dataset.phone === phone));
     // The context bar shows this tool's options (Photoshop's options bar).
     document.querySelectorAll(".ctx").forEach((c) => c.classList.toggle("show", c.dataset.for.split(" ").includes(t)));
@@ -402,6 +402,7 @@
     }
     else if (t === "picker") pick(p);
     else if (t === "tapsel") tapSelect(p, e.shiftKey);
+    else if (t === "wand") wandSelect(p, e);
   });
   view.addEventListener("pointermove", (e) => {
     if (!drag) return;
@@ -1678,6 +1679,47 @@
     return any ? { path, outline } : null;
   }
 
+  // ---------- pixel selections (select.js): the Magic Wand and Colour Range, grow and shrink ----------
+  let S = null; // select.js, loaded at start
+  import("./select.js").then((m) => { S = m; });
+  /** The current selection as a doc-sized 0/1 mask (null when nothing is selected). */
+  function selectionBits() {
+    if (!selection) return null;
+    const d = selectionMask().getContext("2d", { willReadFrequently: true }).getImageData(0, 0, doc.w, doc.h).data;
+    const bits = new Uint8Array(doc.w * doc.h);
+    for (let i = 0; i < bits.length; i++) bits[i] = d[i * 4] > 127 ? 1 : 0;
+    return bits;
+  }
+  /** Makes `bits` (doc-sized 0/1) the selection: traced into the outline path; nothing set when it is empty. */
+  function setSelectionBits(bits) {
+    const c = document.createElement("canvas");
+    c.width = doc.w; c.height = doc.h;
+    const g = c.getContext("2d");
+    const img = g.createImageData(doc.w, doc.h);
+    img.data.set(S.maskToRgba(bits));
+    g.putImageData(img, 0, 0);
+    const found = maskToSelection(c, false);
+    selection = found ? { ...found, inverted: false } : null;
+    draw();
+    return !!found;
+  }
+  // Magic wand (Photoshop's, Affinity's Flood Select): the area of a similar colour in the picture as you see it.
+  // Shift adds to the selection, Alt removes, both cross; "Connected only" off picks the colour everywhere (Colour Range).
+  function wandSelect(p, e) {
+    if (!S) return;
+    const { data } = flatten().getContext("2d", { willReadFrequently: true }).getImageData(0, 0, doc.w, doc.h);
+    const hit = S.wandMask(data, doc.w, doc.h, p.x, p.y, { tolerance: +$("tolerance").value, contiguous: $("wandContig").checked });
+    const bits = S.combineMasks(selectionBits(), hit, (e.shiftKey || e.altKey ? S.selectMode(e.shiftKey, e.altKey) : $("wandMode").value));
+    if (!setSelectionBits(bits)) msg(T("wandNone", "Nothing selected; try a higher tolerance"), true);
+  }
+  // Grow / Shrink (Photoshop's Select > Modify > Expand / Contract), 2 px a press.
+  for (const [id, n] of [["selGrow", 2], ["selShrink", -2]]) {
+    $(id).onclick = () => {
+      if (!selection || !S) return;
+      setSelectionBits(S.growMask(selectionBits(), doc.w, doc.h, n));
+    };
+  }
+
   // Select an object by tapping it (Photoshop's Object Selection, Segment Anything): SAM on the computer, through the
   // background remover's engine; Shift adds to the selection.
   async function tapSelect(p, add) {
@@ -1741,7 +1783,7 @@
     if ((e.ctrlKey || e.metaKey) && k === "d") { e.preventDefault(); $("selNone").click(); return; }
     if (k === " ") { spaceDown = true; stage.style.cursor = "grab"; e.preventDefault(); return; }
     if (k === "delete" || k === "backspace") return clearSelection();
-    const map = { u: "shape", t: "text", c: "crop", b: "brush", e: "eraser", m: "rect", l: "lasso", v: "move", g: "fill", i: "picker", h: "hand" };
+    const map = { u: "shape", t: "text", c: "crop", b: "brush", e: "eraser", m: "rect", w: "wand", l: "lasso", v: "move", g: "fill", i: "picker", h: "hand" };
     if (map[k]) setTool(map[k]);
     if (k === "[") $("size").value = String(Math.max(1, +$("size").value - 5));
     if (k === "]") $("size").value = String(+$("size").value + 5);
@@ -2123,7 +2165,7 @@
   }));
 
   // ---------- "?": the shortcuts ----------
-  const KEYS = [["U", "hShape", "Shape (Shift: square, circle, 45°)"], ["T", "hText", "Text"], ["B", "hBrush", "Brush"], ["E", "hEraser", "Eraser"], ["M", "rect", "Rectangle selection"], ["L", "lasso", "Lasso"], ["V", "hMove2", "Move"], ["C", "crop", "Crop"], ["G", "hFill", "Fill"], ["I", "picker", "Color picker"], ["H / Space", "hand", "Pan"], ["[  ]", "size", "Size"], ["X", "swap", "Swap colors"], ["Ctrl+Z / Ctrl+Y", "undo", "Undo / redo"], ["Ctrl+A / Ctrl+D", "selAll", "Select all / deselect"], ["Ctrl+J", "duplicate", "Duplicate layer"], ["Ctrl+E", "mergeDown", "Merge down"], ["Ctrl+S", "saveProject", "Save project"], ["Ctrl+Shift+E", "export", "Export PNG"], ["Ctrl+0", "fit", "Fit"], ["Ctrl+Enter", "toChat", "Send to the chat"], ["Del", "clear", "Clear"]];
+  const KEYS = [["U", "hShape", "Shape (Shift: square, circle, 45°)"], ["T", "hText", "Text"], ["B", "hBrush", "Brush"], ["E", "hEraser", "Eraser"], ["M", "rect", "Rectangle selection"], ["L", "lasso", "Lasso"], ["W", "hWand", "Magic wand"], ["V", "hMove2", "Move"], ["C", "crop", "Crop"], ["G", "hFill", "Fill"], ["I", "picker", "Color picker"], ["H / Space", "hand", "Pan"], ["[  ]", "size", "Size"], ["X", "swap", "Swap colors"], ["Ctrl+Z / Ctrl+Y", "undo", "Undo / redo"], ["Ctrl+A / Ctrl+D", "selAll", "Select all / deselect"], ["Ctrl+J", "duplicate", "Duplicate layer"], ["Ctrl+E", "mergeDown", "Merge down"], ["Ctrl+S", "saveProject", "Save project"], ["Ctrl+Shift+E", "export", "Export PNG"], ["Ctrl+0", "fit", "Fit"], ["Ctrl+Enter", "toChat", "Send to the chat"], ["Del", "clear", "Clear"]];
   function showKeys() {
     $("keysTable").replaceChildren(...KEYS.map(([k, key, en]) => {
       const tr = document.createElement("tr");
