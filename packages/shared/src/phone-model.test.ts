@@ -136,3 +136,17 @@ test("readVoiceNote: keeps a good answer, strips labels, falls back when the mod
   assert.deepEqual(readVoiceNote("Milk.", raw), fallback);
   assert.deepEqual(readVoiceNote("Sure! Here are ten recipes you can make with milk and eggs: ".repeat(4), raw), fallback);
 });
+
+test("notification digest: server list parsed, rule-based digest puts what needs the owner first, model answer checked", async () => {
+  const { parseDigestNotes, basicDigest, readDigest } = await import("./phone-model.js");
+  assert.deepEqual(parseDigestNotes("x"), []);
+  const notes = parseDigestNotes([{ title: "Task failed", body: "b", path: "#/tasks/t1" }, { title: "" }, null, { title: "Done", path: "" }]);
+  assert.deepEqual(notes, [{ app: "KesherAI", title: "Done" }, { app: "tasks", title: "Task failed", body: "b" }], "oldest first, bad rows dropped");
+  assert.equal(basicDigest([], true), "");
+  const d = basicDigest([{ app: "tasks", title: "Task failed" }, { app: "chat", title: "Reply ready" }, { app: "chat", title: "Reply 2" }, { app: "x", title: "Approval waiting\nnow" }], false);
+  assert.match(d, /^4 notifications, 2 need you\.\n- Task failed\n- Approval waiting now\nThe rest: chat ×2\.$/);
+  assert.match(basicDigest([{ app: "a", title: "ok" }], true), /^1 התראות, 0 דורשות אותך\./);
+  assert.deepEqual(readDigest("Here is the summary:\n```\nOne\nTwo\n```", notes, false), { text: "One\nTwo", model: true });
+  assert.equal(readDigest("", notes, false).model, false);
+  assert.equal(readDigest(Array.from({ length: 20 }, (_, i) => `l${i}`).join("\n"), notes, false).model, false, "an essay falls back to the rules");
+});

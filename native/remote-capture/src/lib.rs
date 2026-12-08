@@ -11,6 +11,7 @@
 //! - [`stats`]: frame timing and bandwidth, for the measurements that decide whether this path ships.
 
 pub mod annexb;
+pub mod backend;
 pub mod pick;
 pub mod rate;
 pub mod stats;

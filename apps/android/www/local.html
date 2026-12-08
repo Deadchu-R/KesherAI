@@ -1071,7 +1071,7 @@
       if (!hasModel) { out.textContent = T("קודם הורד מודל צ'אט (בלשונית צ'אט).", "First download a chat model (in the Chat tab)."); setCat("chat"); return; }
       location.href = "local.html?chat=1&talk=1";
     });
-    body.append(row, out, voiceNoteBlock());
+    body.append(row, out, voiceNoteBlock(), digestBlock());
   }
 
   /**
@@ -1124,6 +1124,47 @@
     btn(T("העתק", "Copy"), "", async () => { try { await navigator.clipboard.writeText(text.value); out.textContent = T("הועתק", "Copied"); } catch { /* no clipboard */ } });
     btn(T("שתף", "Share"), "", async () => { try { if (navigator.share) await navigator.share({ text: text.value }); else await navigator.clipboard.writeText(text.value); } catch { /* cancelled */ } });
     box.append(h, intro, text, row, out);
+    return box;
+  }
+
+  /**
+   * P6 notification digest: the last notifications the computer sent (read from it when it is on, kept on the phone for
+   * when it is off), summarised on the phone itself: Gemini Nano when ready, else a model already running here, else plain
+   * rules with no model. Rules and prompt: packages/shared/src/phone-model.ts (notificationDigestPrompt, readDigest).
+   */
+  function digestBlock() {
+    const KEY = "kesherai-phone-digest-notes";
+    const box = Object.assign(document.createElement("div"), { className: "voice-note" });
+    const h = Object.assign(document.createElement("strong"), { textContent: T("סיכום התראות", "Notification digest") });
+    const intro = Object.assign(document.createElement("p"), { className: "status", textContent: T("סיכום קצר של ההתראות האחרונות מהמחשב, בטלפון עצמו. כשהמחשב כבוי משתמשים בהתראות שנשמרו.", "A short summary of the computer's latest notifications, on the phone itself. When the computer is off, the saved ones are used.") });
+    const out = Object.assign(document.createElement("p"), { className: "status", style: "white-space:pre-wrap" });
+    const row = Object.assign(document.createElement("div"), { className: "row" });
+    const go = Object.assign(document.createElement("button"), { type: "button", className: "primary", textContent: T("סכם", "Summarise") });
+    go.onclick = async () => {
+      if (!PM) return;
+      go.disabled = true;
+      let notes = [];
+      const pc = computer();
+      try {
+        if (pc) { notes = PM.parseDigestNotes((await getJson(`${pc.base}/api/notifications?limit=20`, { Authorization: `Bearer ${pc.token}` }))?.recent); localStorage.setItem(KEY, JSON.stringify(notes)); }
+      } catch { /* the computer is off: the saved notes */ }
+      if (!notes.length) { try { notes = PM.parseDigestNotes(JSON.parse(localStorage.getItem(KEY) || "[]").slice().reverse()); } catch { notes = []; } }
+      if (!notes.length) { out.textContent = T("אין התראות לסכם.", "No notifications to summarise."); go.disabled = false; return; }
+      await nanoStatus();
+      const local = current?.item && !current.item.api ? current.item : null;
+      const name = nanoState === "ready" ? "Gemini Nano" : local && (local.native || wllama.isModelLoaded()) ? local.name || T("מודל הטלפון", "the phone model") : "";
+      let got = "";
+      if (name) {
+        out.textContent = T(`${name} מסכם…`, `${name} is summarising…`);
+        const prompt = PM.notificationDigestPrompt(notes, he);
+        try { got = (nanoState === "ready" ? (await NANO.generate({ prompt }))?.text : await askLong(local, [{ role: "user", content: prompt }])) ?? ""; } catch { /* the rules below */ }
+      }
+      const r = PM.readDigest(got, notes, he);
+      out.textContent = `${r.text}\n${r.model ? T(`סוכם ב-${name}, בטלפון.`, `Summarised by ${name}, on the phone.`) : T("סוכם בכללים פשוטים (בלי מודל).", "Summarised with simple rules (no model).")}`;
+      go.disabled = false;
+    };
+    row.append(go);
+    box.append(h, intro, row, out);
     return box;
   }
 

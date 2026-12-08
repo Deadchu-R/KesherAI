@@ -238,6 +238,68 @@ export function notificationDigestPrompt(notes: readonly DigestNote[], he: boole
   return `${head}\n\n${lines.join("\n")}`.slice(0, DIGEST_LIMITS.prompt);
 }
 
+/** Words that make a notification "needs you" (a failure, an approval, something waiting), English and Hebrew. */
+const URGENT = /fail|error|denied|approv|waiting|blocked|stuck|limit|נכשל|שגיאה|אישור|ממתין|תקוע|חסום|מגבלה/i;
+
+/**
+ * Turns the PC's `recent` list (`GET /api/notifications`) into digest notes. Anything that is not a note with a title is
+ * dropped; the app is the first part of the page it opens (`#/tasks/x` gives "tasks"), else "KesherAI".
+ *
+ * @param raw - The `recent` value from the server (untrusted shape).
+ * @returns The notes, oldest first (the server lists the newest first).
+ */
+export function parseDigestNotes(raw: unknown): DigestNote[] {
+  if (!Array.isArray(raw)) return [];
+  const out: DigestNote[] = [];
+  for (const r of raw.slice(0, DIGEST_LIMITS.notes)) {
+    const n = r as { title?: unknown; body?: unknown; path?: unknown };
+    if (!n || typeof n.title !== "string" || !n.title.trim()) continue;
+    const seg = typeof n.path === "string" ? /^#?\/?([a-z][\w-]{0,30})/i.exec(n.path)?.[1] : undefined;
+    out.push({ app: seg || "KesherAI", title: n.title, ...(typeof n.body === "string" && n.body ? { body: n.body } : {}) });
+  }
+  return out.reverse();
+}
+
+/**
+ * The digest without any model (also the fallback when the model's answer is not usable): a count, then the notes that
+ * need the owner (failure, approval, waiting) one per line, then the rest grouped by app in one line.
+ *
+ * @param notes - The notifications, newest last.
+ * @param he - Write in Hebrew (else English).
+ * @returns At most 3 lines of text ("" when there are no notifications).
+ */
+export function basicDigest(notes: readonly DigestNote[], he: boolean): string {
+  const clean = (s: string) => s.replace(/\p{Cc}+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 90);
+  const all = notes.slice(-DIGEST_LIMITS.notes).map((n) => ({ app: clean(n.app).slice(0, 30) || "KesherAI", text: clean(n.title) })).filter((n) => n.text);
+  if (!all.length) return "";
+  const urgent = all.filter((n) => URGENT.test(n.text));
+  const rest = all.filter((n) => !URGENT.test(n.text));
+  const lines = [he ? `${all.length} התראות, ${urgent.length} דורשות אותך.` : `${all.length} notifications, ${urgent.length} need you.`];
+  for (const n of urgent.slice(-2)) lines.push(`- ${n.text}`);
+  const by = new Map<string, number>();
+  for (const n of rest) by.set(n.app, (by.get(n.app) ?? 0) + 1);
+  if (by.size) lines.push(`${he ? "השאר" : "The rest"}: ${[...by].map(([a, c]) => `${a} ×${c}`).join(", ")}.`);
+  return lines.slice(0, 4).join("\n");
+}
+
+/**
+ * Reads the phone model's digest: drops code fences and a label line, keeps at most 4 lines and 700 characters. An empty
+ * answer, or one far longer than the notes it summarises (the model wrote an essay, or answered a notification), is not
+ * used: the digest is then {@link basicDigest}.
+ *
+ * @param reply - The model's answer.
+ * @param notes - The notifications it was given.
+ * @param he - Language of the fallback.
+ * @returns The text to show and whether the model's answer was used.
+ */
+export function readDigest(reply: string, notes: readonly DigestNote[], he: boolean): { text: string; model: boolean } {
+  let t = reply.replace(/```[a-z]*\n?/gi, "").trim();
+  t = t.replace(/^(?:here(?:'s| is)[^\n]*|summary[^\n]*|הנה[^\n]*|סיכום[^\n]*):\s*\n?/i, "").trim();
+  const lines = t.split("\n").map((l) => l.trim()).filter(Boolean);
+  const text = lines.slice(0, 4).join("\n").slice(0, 700);
+  return text && lines.length <= 8 ? { text, model: true } : { text: basicDigest(notes, he), model: false };
+}
+
 // ---------- P7: a dictated voice note, tidied (Android's recognizer → text → the phone model) ----------
 
 /** Longest dictated note (characters) the tidy-up takes: Gemini Nano's window is under 4,000 tokens. */

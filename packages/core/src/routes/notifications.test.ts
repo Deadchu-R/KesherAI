@@ -47,6 +47,8 @@ test("What reaches the phone: nine category switches with defaults, saved from t
   const first = (await app.inject({ url: "/api/notifications", headers: local })).json() as { categories: Record<string, boolean> };
   assert.equal(Object.keys(first.categories).length, 9);
   assert.equal(first.categories.approvals, true);
+  // `?limit=` is clamped to 1..20 (the phone digest asks for 20); junk falls back to 10.
+  for (const q of ["limit=99", "limit=x", "limit=0"]) assert.equal((await app.inject({ url: `/api/notifications?${q}`, headers: local })).statusCode, 200);
   assert.equal(first.categories.quotas, false);
   // The PC turns quotas on; unknown ids and non-boolean values are ignored.
   const put = await app.inject({ method: "PUT", url: "/api/notifications", headers: local, payload: { categories: { quotas: true, evil: true, research: "no" } } });

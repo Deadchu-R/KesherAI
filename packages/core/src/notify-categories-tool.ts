@@ -5,12 +5,14 @@
  * through `PUT /api/notifications` `categories` without a model turn (on the PC and from the paired phone).
  */
 import type { AgentTool } from "@kesher/agent";
-import { NOTIFY_CATEGORIES, categorySwitches, type NotifyCategorySwitches } from "@kesher/shared";
+import { NOTIFY_CATEGORIES, basicDigest, categorySwitches, parseDigestNotes, type NotifyCategorySwitches } from "@kesher/shared";
 
 /** Where the tool reads from. */
 export interface NotifyCategoriesDeps {
   /** config.notifications.categories. */
   switches: () => NotifyCategorySwitches | undefined;
+  /** The notifications sent so far (the notifier's list, newest last); the digest tool reads it. */
+  recent?: () => ReadonlyArray<{ title: string; body?: string; path?: string }>;
   /** The clock (ms). */
   now?: () => number;
 }
@@ -46,6 +48,19 @@ export function notifyCategoriesTools(d: NotifyCategoriesDeps): AgentTool[] {
       async run() {
         const at = (d.now ?? Date.now)();
         return { output: notifyCategoriesText(d.switches()), surface: { kind: "notify-categories", data: { at } } };
+      },
+    },
+    {
+      risk: "read",
+      spec: {
+        name: "notifications_digest",
+        description: "A short digest of the last notifications the PC sent to the phone: what needs the owner (failures, approvals, waiting) first, the rest grouped by app. Read only; no model is run for it.",
+        inputSchema: { type: "object", properties: { lang: { type: "string", enum: ["he", "en"] } } },
+      },
+      async run(input) {
+        const he = (input as { lang?: unknown }).lang === "he";
+        const notes = parseDigestNotes([...(d.recent?.() ?? [])].reverse());
+        return { output: basicDigest(notes, he) || (he ? "אין התראות אחרונות." : "No recent notifications.") };
       },
     },
   ];

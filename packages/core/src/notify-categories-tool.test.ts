@@ -12,3 +12,12 @@ test("notify_categories_status: says what reaches the phone and opens the notify
   const r = await tool!.run({}, {} as never);
   assert.deepEqual((r as { surface: unknown }).surface, { kind: "notify-categories", data: { at: 7 } });
 });
+
+test("notifications_digest: read-only, rule-based digest of the notifier's list, empty says so", async () => {
+  const sent = [{ title: "Reply ready", path: "#/chat/1" }, { title: "Task failed: build", path: "#/tasks/t1" }];
+  const tool = notifyCategoriesTools({ switches: () => ({}), recent: () => sent }).find((t) => t.spec.name === "notifications_digest")!;
+  assert.equal(tool.risk, "read");
+  assert.match(((await tool.run({}, {} as never)) as { output: string }).output, /^2 notifications, 1 need you\.\n- Task failed: build\nThe rest: chat ×1\.$/);
+  const none = notifyCategoriesTools({ switches: () => ({}) }).find((t) => t.spec.name === "notifications_digest")!;
+  assert.equal(((await none.run({ lang: "he" }, {} as never)) as { output: string }).output, "אין התראות אחרונות.");
+});

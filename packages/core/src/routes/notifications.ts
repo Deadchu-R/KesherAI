@@ -18,13 +18,14 @@ export async function notificationRoutes(app: FastifyInstance, s: KesherServices
   const local = async (req: FastifyRequest, reply: FastifyReply) => {
     if (!isLocalRequest(req) && !pairedDeviceOf(req)) return reply.code(403).send({ error: "Notifications can be set up on this computer or from a paired device." });
   };
-  const view = () => {
+  const view = (limit = 10) => {
     const n = s.config.notifications;
     const topic = n.ntfy.topic ?? "";
     // All nine "What reaches the phone" switches, defaults filled in.
-    return { ...n, categories: categorySwitches(n.categories), subscribeUrl: `${n.ntfy.server.replace(/\/$/, "")}/${topic}`, recent: s.notifier.sent.slice(-10).reverse() };
+    return { ...n, categories: categorySwitches(n.categories), subscribeUrl: `${n.ntfy.server.replace(/\/$/, "")}/${topic}`, recent: s.notifier.sent.slice(-limit).reverse() };
   };
-  app.get("/api/notifications", { preHandler: local }, async () => view());
+  // `?limit=` (1 to 20, default 10): the phone's digest reads the last 20.
+  app.get<{ Querystring: { limit?: string } }>("/api/notifications", { preHandler: local }, async (req) => view(Math.min(20, Math.max(1, Math.round(Number(req.query.limit)) || 10))));
   app.put<{ Body: { ntfy?: { enabled?: boolean; server?: string }; desktop?: boolean; minSeconds?: number; includeText?: boolean; waiting?: boolean; agents?: boolean; approveButtons?: boolean; runDone?: boolean; runFailed?: boolean; runApproval?: boolean; waitingSeconds?: number; newTopic?: boolean; categories?: Record<string, unknown> } }>(
     "/api/notifications",
     { preHandler: local },
