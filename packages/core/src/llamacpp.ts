@@ -833,11 +833,23 @@ export class LlamaEngine {
    * @returns llama-bench's JSON output.
    */
   async bench(modelPath: string, kv: "f16" | "q8_0", depths: number[], signal?: AbortSignal): Promise<string> {
+    return this.benchRaw(["-m", modelPath, "-p", "512", "-n", "64", "-r", "2", "-fa", "1", "-ctk", kv, "-ctv", kv, "-d", depths.join(","), "-o", "json"], signal);
+  }
+
+  /**
+   * Runs llama-bench (next to llama-server) with the given arguments and returns its standard output. Used by
+   * `bench` and by the MoE sweep (moe-bench.ts). It starts a program only when called, and the callers (routes) call
+   * it only on the user's click and behind the game gate.
+   *
+   * @param args - llama-bench arguments (the caller builds them; no user text goes in unchecked).
+   * @param signal - Stops it.
+   * @returns The standard output.
+   */
+  async benchRaw(args: string[], signal?: AbortSignal): Promise<string> {
     const binary = this.opts.binaryPath;
     if (!binary || !existsSync(binary)) throw new Error("The llama.cpp engine is not installed yet. Install it from the Models screen.");
     const tool = join(dirname(binary), basename(binary).replace(/llama-server/, "llama-bench"));
     if (!existsSync(tool)) throw new Error("This llama.cpp build has no llama-bench.");
-    const args = ["-m", modelPath, "-p", "512", "-n", "64", "-r", "2", "-fa", "1", "-ctk", kv, "-ctv", kv, "-d", depths.join(","), "-o", "json"];
     return await new Promise<string>((resolve, reject) => {
       const p = spawn(tool, args, { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
       let out = "";

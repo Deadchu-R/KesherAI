@@ -5686,3 +5686,5 @@ Node 22), not on the PC.
 - Language and weight: plain TypeScript/JS, a few string passes; nothing to measure.
 - Stopped at: code and tests done; device checks left (phone gallery/camera picker at 390 px, import across devices, offline label).
 
+
+- Build (8.12, branch moe-g): steps 3 and 4 done. The sweep runs one llama-bench per `--n-cpu-moe` value (`-ncmoe N`, five values around the plan, +-2 and +-4 layers) instead of one run with a list, so the result does not depend on how a build prints the value in its JSON; the parser reads only reading/writing rows (`n_prompt`/`n_gen`, `avg_ts`). The best value is the highest writing speed, fewer processor layers on a tie. Results are kept per file with the engine build they were measured on (a changed build shows "measure again"). The game gate asks the shared signal before the click is accepted and before each value. Nothing was run (no model, no benchmark); the tests use a fake spawner and sample output. Open: confirm `-ncmoe` exists in the installed build, and compare the plan with the sweep on the PC. Stopped at: step 5 (KV presets) next; a chat tool for "tune this model" is missing.

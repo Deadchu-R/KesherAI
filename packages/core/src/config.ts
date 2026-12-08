@@ -117,6 +117,24 @@ export const KesherConfigSchema = z.object({
         .default({}),
       /** Calibration results, by model file name and graphics card (calibrate.ts). */
       calibrations: z.record(z.string(), z.object({ at: z.string(), gpu: z.string(), rows: z.array(z.object({ kv: z.enum(["f16", "q8_0", "q4_0"]), depth: z.number(), read: z.number().optional(), write: z.number().optional() })), kv: z.enum(["f16", "q8_0", "q4_0"]) })).prefault({}),
+      /** "Tune for this PC" results for mixture-of-experts models, by model file name (routes/moe-tune.ts). */
+      moeTunings: z
+        .record(
+          z.string(),
+          z.object({
+            at: z.string(),
+            /** The llama.cpp build the numbers were measured with (a new build can change them). */
+            build: z.string(),
+            nCpuMoe: z.number().int(),
+            source: z.enum(["plan", "sweep"]),
+            tg: z.number().optional(),
+            pp: z.number().optional(),
+            fits: z.boolean(),
+            rows: z.array(z.object({ nCpuMoe: z.number().int(), pp: z.number().optional(), tg: z.number().optional(), failed: z.boolean().optional() })).default([]),
+            reason: z.object({ he: z.string(), en: z.string() }),
+          }),
+        )
+        .prefault({}),
       /** How models use the graphics cards (see gpus.ts). */
       gpus: z
         .object({
