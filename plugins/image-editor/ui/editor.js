@@ -1266,7 +1266,9 @@
     if (k === "levels" || A.TONE_KINDS.includes(k)) {
       const lut = k === "levels" ? A.levelsLut(l.adj.black, l.adj.white, l.adj.gamma) : A.adjToneLuts(l.adj);
       adj = { luts: Array.isArray(lut) ? lut : [lut, lut, lut] };
-    } else if (!A.COLOR_KINDS.includes(k) && !A.adjRange(l.adj)) {
+    } else if (A.COLOR_KINDS.includes(k)) {
+      if (!A.adjRange(l.adj)) adj = { color: { kind: k, amount: l.adj.amount } };
+    } else if (!A.adjRange(l.adj)) {
       const matrix = A.adjMatrix(l.adj);
       if (matrix) adj = { matrix };
     }
@@ -1279,7 +1281,7 @@
     c.height = doc.h;
     const x = c.getContext("2d", { willReadFrequently: true });
     // The whole stack (blend modes, masks, opacity, lookup-table and matrix adjustment layers) is composed on the graphics
-    // card when it can; vibrance, warmth, blur and colour ranges (`glItem` answers null) keep the canvas path.
+    // card when it can; blur and colour ranges (`glItem` answers null) keep the canvas path.
     const plain = doc.layers.filter((l) => l.visible && (!l.guide || guides));
     const items = GLS && plain.length ? plain.map(glItem) : null;
     const gpu = items && !items.includes(null) ? GLS.compose(doc.w, doc.h, items) : null;

@@ -20,7 +20,8 @@ uniform sampler2D layer;
 uniform sampler2D mask;
 uniform int hasMask;
 uniform int mode;
-uniform int adj;          // 0 = a picture layer, 1 = colour matrix, 2 = lookup tables (an adjustment layer)
+uniform int adj;          // 0 = a picture layer, 1 = colour matrix, 2 = lookup tables, 3 = warmth, 4 = vibrance (an adjustment layer)
+uniform float strength;   // (amount - 100) / 100, for adj 3 and 4 (adjust.js colorPixels)
 uniform sampler2D lut;    // 256 x 1, red / green / blue tables
 uniform vec3 rows[3];
 uniform vec3 off;
@@ -75,8 +76,20 @@ void main() {
   if (adj != 0) {
     // The adjusted copy of the backdrop (same alpha), shown with the layer's opacity and mask: normal blend.
     ivec3 i = ivec3(b.rgb * 255.0 + 0.5);
-    vec3 v = adj == 1 ? vec3(dot(rows[0], vec3(i)), dot(rows[1], vec3(i)), dot(rows[2], vec3(i))) + off * 255.0
-                      : vec3(texelFetch(lut, ivec2(i.r, 0), 0).r, texelFetch(lut, ivec2(i.g, 0), 0).g, texelFetch(lut, ivec2(i.b, 0), 0).b) * 255.0;
+    vec3 v = vec3(i);
+    if (adj == 1) {
+      v = vec3(dot(rows[0], v), dot(rows[1], v), dot(rows[2], v)) + off * 255.0;
+    } else if (adj == 2) {
+      v = vec3(texelFetch(lut, ivec2(i.r, 0), 0).r, texelFetch(lut, ivec2(i.g, 0), 0).g, texelFetch(lut, ivec2(i.b, 0), 0).b) * 255.0;
+    } else if (adj == 3) {
+      v.r += strength * 40.0;
+      v.b -= strength * 40.0;
+    } else {
+      float mx = max(v.r, max(v.g, v.b));
+      float sat = mx == 0.0 ? 0.0 : (mx - min(v.r, min(v.g, v.b))) / mx;
+      float grey = 0.299 * v.r + 0.587 * v.g + 0.114 * v.b;
+      v = grey + (v - grey) * (1.0 + strength * (1.0 - sat));
+    }
     l = vec4(clamp(floor(v + 0.5), 0.0, 255.0) / 255.0, b.a);
     a = b.a * opacity;
     if (hasMask == 1) a *= texelFetch(mask, ivec2(px.x, int(height) - 1 - px.y), 0).a;
@@ -154,14 +167,14 @@ export function createGlStack(makeCanvas = () => document.createElement("canvas"
     gl.uniform1i(u("mask"), 2);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    return { gl, canvas, ping, layer, mask, lut, size: [0, 0], max: gl.getParameter(gl.MAX_TEXTURE_SIZE), loc: { adj: u("adj"), rows: u("rows"), off: u("off"), hasMask: u("hasMask"), mode: u("mode"), opacity: u("opacity"), origin: u("origin"), size: u("size"), height: u("height") } };
+    return { gl, canvas, ping, layer, mask, lut, size: [0, 0], max: gl.getParameter(gl.MAX_TEXTURE_SIZE), loc: { adj: u("adj"), strength: u("strength"), rows: u("rows"), off: u("off"), hasMask: u("hasMask"), mode: u("mode"), opacity: u("opacity"), origin: u("origin"), size: u("size"), height: u("height") } };
   }
 
   /** True when an item cannot go through the shader (the caller then keeps the canvas path). */
   const badItem = (w, h) => (it) => {
     if (it.adj) {
-      const m = it.adj.matrix, l = it.adj.luts;
-      const ok = m ? m.rows?.length === 9 && m.offset?.length === 3 : l?.length === 3 && l.every((t) => t?.length === 256);
+      const m = it.adj.matrix, l = it.adj.luts, c = it.adj.color;
+      const ok = c ? (c.kind === "warmth" || c.kind === "vibrance") : m ? m.rows?.length === 9 && m.offset?.length === 3 : l?.length === 3 && l.every((t) => t?.length === 256);
       return !ok || (it.mask && (it.mask.width !== w || it.mask.height !== h));
     }
     return !(it.blend in GL_BLEND_MODES) || !it.canvas.width || !it.canvas.height || (it.mask && (it.mask.width !== it.canvas.width || it.mask.height !== it.canvas.height));
@@ -215,11 +228,12 @@ export function createGlStack(makeCanvas = () => document.createElement("canvas"
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, it.mask);
         }
         gl.uniform1i(loc.hasMask, it.mask ? 1 : 0);
-        gl.uniform1i(loc.adj, it.adj ? (it.adj.matrix ? 1 : 2) : 0);
+        gl.uniform1i(loc.adj, it.adj ? (it.adj.color ? (it.adj.color.kind === "warmth" ? 3 : 4) : it.adj.matrix ? 1 : 2) : 0);
+        if (it.adj?.color) gl.uniform1f(loc.strength, (Math.min(200, Math.max(0, Number(it.adj.color.amount) || 0)) - 100) / 100);
         if (it.adj?.matrix) {
           gl.uniform3fv(loc.rows, it.adj.matrix.rows);
           gl.uniform3fv(loc.off, it.adj.matrix.offset);
-        } else if (it.adj) {
+        } else if (it.adj?.luts) {
           for (let k = 0; k < 256; k++) for (let c = 0; c < 3; c++) lutBytes[k * 4 + c] = it.adj.luts[c][k];
           gl.activeTexture(gl.TEXTURE3);
           gl.bindTexture(gl.TEXTURE_2D, st.lut);
