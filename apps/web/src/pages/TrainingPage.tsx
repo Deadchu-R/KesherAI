@@ -39,6 +39,30 @@ const note = (n: string) => {
   return NOTES_HE.find(([re]) => re.test(n))?.[1] ?? n;
 };
 
+type RunKind = "image-lora" | "chat-lora" | "embeddings" | "music-lora";
+type Blocker = "gpu" | "engine" | "game";
+interface CatalogKind { id: RunKind; category: "images" | "chat" | "knowledge" | "audio"; minVramGb: number; support: { supported: boolean; blockers: Blocker[]; needVramGb: number } }
+interface Plan { kind: RunKind; name: string; category: CatalogKind["category"]; steps: string[]; support: CatalogKind["support"]; problems: string[] }
+const RUN_TITLE: Record<RunKind, [string, string, string]> = {
+  "image-lora": ["🎨", "סגנון לתמונות", "Picture style"],
+  "chat-lora": ["💬", "מודל צ'אט", "Chat model"],
+  embeddings: ["🔎", "חיפוש במסמכים שלך (embeddings)", "Search in your documents (embeddings)"],
+  "music-lora": ["🎵", "סגנון מוזיקלי", "Music style"],
+};
+/** Where a trained result shows up: the category's own page. */
+const CATEGORY: Record<CatalogKind["category"], [string, string, string]> = {
+  images: ["דף התמונות", "the Images page", "#/images"],
+  chat: ["מודלי הצ'אט", "your chat models", "#/models"],
+  knowledge: ["חיפוש לפי משמעות בידע שלך", "meaning search in your knowledge", "#/models"],
+  audio: ["דף הקול והמוזיקה", "the sound and music page", "#/models"],
+};
+const BLOCKER: Record<Blocker, (need: number) => [string, string]> = {
+  gpu: (n) => [`צריך כרטיס NVIDIA עם \u2066${n} GB\u2069 ומעלה.`, `Needs an NVIDIA card with ${n} GB or more.`],
+  engine: () => ["מאמן הקוד של הסוג הזה עוד לא מותקן במחשב הזה.", "The trainer for this kind is not installed on this computer."],
+  game: () => ["משחק פועל כרגע: האימון מחכה שיסתיים.", "A game is running: training waits until it ends."],
+};
+const STEP_WORD: Record<string, [string, string]> = { prepare: ["הכנת הנתונים", "Prepare the data"], train: ["אימון", "Train"], export: ["המרה לקובץ שאפשר לבחור", "Convert to a file you can pick"], plug: ["חיבור לקטגוריה", "Plug into the category"] };
+
 /** Reads a picture as base64, made smaller (at most 1024 px) like training expects. */
 async function prepare(file: File): Promise<{ data: string; mimeType: string }> {
   const bmp = await createImageBitmap(file);
@@ -96,6 +120,12 @@ export function TrainingPage() {
     const t = startPolling(load, 5000, { whenHidden: "pause", skipFirst: true });
     return t;
   }, []);
+  const [catalog, setCatalog] = useState<CatalogKind[]>([]);
+  const [plan, setPlan] = useState<Plan | undefined>();
+  const [planDs, setPlanDs] = useState("");
+  useEffect(() => void api<{ kinds: CatalogKind[] }>("/api/training/catalog").then((r) => setCatalog(r.kinds), () => undefined), []);
+  /** A dry run: says what would happen, changes nothing. */
+  const check = (kind: RunKind) => void api<Plan>("/api/training/run", { method: "POST", body: { kind, name: planDs || kind, dataset: planDs, dryRun: true } }).then(setPlan, (e: Error) => toast(e.message));
   const pic = kinds.find((k) => k.id === "image-lora");
   const running = jobs.some((j) => j.status === "running");
   const start = async () => {
@@ -128,6 +158,30 @@ export function TrainingPage() {
           </section>
         ))}
       </div>
+
+      {catalog.length > 0 && (
+        <section className="card stack train-catalog">
+          <h2>{L("מה אפשר לאמן כאן", "What can be trained here")}</h2>
+          <p className="muted small">{L("לכל סוג: מה חסר במחשב הזה, ולאיזו קטגוריה התוצאה מתחברת. בדיקה לא משנה כלום.", "For each kind: what this computer lacks, and which category the result plugs into. A check changes nothing.")}</p>
+          <label>{L("מאגר לבדיקה", "Dataset to check")}<Select value={planDs} onChange={(e) => setPlanDs(e.target.value)}><option value="">{L("בחר…", "Choose…")}</option>{datasets.map((d) => <option key={d.name} value={d.name}>{d.name} ({d.examples})</option>)}</Select></label>
+          <ul className="train-jobs">
+            {catalog.map((k) => (
+              <li key={k.id} className={k.support.supported ? "done" : ""}>
+                <b>{RUN_TITLE[k.id][0]} {L(RUN_TITLE[k.id][1], RUN_TITLE[k.id][2])}</b>
+                <span className="small">{k.support.supported ? L("✓ מוכן", "✓ Ready") : k.support.blockers.map((b) => L(...BLOCKER[b](k.support.needVramGb))).join(" ")}</span>
+                <span className="muted small">{L(`התוצאה תופיע ב${CATEGORY[k.category][0]}`, `The result shows in ${CATEGORY[k.category][1]}`)}</span>
+                <button type="button" disabled={!planDs} onClick={() => check(k.id)}>{L("בדוק", "Check")}</button>
+              </li>
+            ))}
+          </ul>
+          {plan && (
+            <div className="small" role="status">
+              <b>{RUN_TITLE[plan.kind][0]} {L(RUN_TITLE[plan.kind][1], RUN_TITLE[plan.kind][2])}</b>: {plan.steps.map((st) => L(...(STEP_WORD[st] ?? [st, st]))).join(" ← ")}
+              {plan.problems.length > 0 && <p className="bad">{L("לבדוק את השם והמאגר.", "Check the name and the dataset.")}</p>}
+            </div>
+          )}
+        </section>
+      )}
 
       {pic?.ready && (
         <section className="card stack">

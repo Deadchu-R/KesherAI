@@ -5408,3 +5408,9 @@ Stopped at: built and unit tested; waiting for the on-device check.
 - Debate: `debate.model` default is now "auto"; with no second loaded model of another family it uses the chat's own, so there is no extra memory cost.
 - Language and weight: all of this is TypeScript on the existing server, no new process; the 5-minute check reads config and one cached hardware probe (the cached `nvidia-smi` runs at most once a minute).
 - Stopped at: needs a real check on the PC (NVIDIA) and on an AMD or Intel machine; the consent switch (Settings and welcome) needs a design board first.
+
+## 2026-12-08 — Train models: the generic runner and the "what can be trained here" card (build note)
+- Built: `training-runner.ts` (kinds with their needs and the category their result plugs into, `supportFor` blockers as codes the page words in Hebrew and English, dry run, one job at a time, result copied only from the job's own work folder and only as an allowed file type, no overwrite, dataset named not pathed), routes `GET /api/training/catalog` and `POST /api/training/run`, page card on Train models (also in the chat page panel and remote). Games: a running game is a blocker, so a training never starts under one; nothing loads at start (a trainer starts only with its job).
+- Language and weight: TypeScript on the existing server, no new process; the only heavy part is the trainer itself (Python, GPU), started on demand.
+- Left: real trainers for embeddings and music (GPU run on the PC), then move the picture and chat trainers onto the same runner.
+- Stopped at: needs a look on the PC and the phone (390 px) and a first real embeddings trainer.

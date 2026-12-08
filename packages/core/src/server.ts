@@ -96,6 +96,7 @@ import { buildCpuBench } from "./server/build-cpu-bench.js";
 import type { CpuRole } from "./cpu-pool.js";
 import { buildGate } from "./server/build-gate.js";
 import { GameWatch } from "./game-watch.js";
+import { TrainingRunner } from "./training-runner.js";
 import { FreeCloudPool, FreeCloudPoolProvider, FREE_POOL_PROVIDER, freeCloudFactory } from "./free-cloud.js";
 import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
@@ -1540,7 +1541,16 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
     modelsDir: () => paths.models,
   });
-  await trainingRoutes(app, { training, chatTrainer, vramGb: async () => Math.max(0, ...(await nvidiaGpus()).map((g) => g.vramTotal / 1024 ** 3)) });
+  // The generic runner: what each kind needs, and results plugged into their category. The real trainers for embeddings
+  // and music need a GPU run to check and are not given yet, so those kinds say "no trainer" until they are.
+  const trainRunner = new TrainingRunner({
+    hardware: async () => ({ vramGb: Math.max(0, ...(await nvidiaGpus()).map((g) => g.vramTotal / 1024 ** 3)), gameRunning: (await gameWatch.running()).length > 0, engines: {} }),
+    categoryDir: (c) => ({ images: sd.loraDir, chat: join(paths.models, "chat"), knowledge: join(paths.models, "embedding"), audio: join(paths.models, "audio") })[c],
+    datasetRoot: () => join(paths.root, "training", "datasets"),
+    workRoot: () => join(paths.root, "training", "work"),
+    runners: {},
+  });
+  await trainingRoutes(app, { training, chatTrainer, runner: trainRunner, datasetDir: () => join(paths.root, "training", "datasets"), vramGb: async () => Math.max(0, ...(await nvidiaGpus()).map((g) => g.vramTotal / 1024 ** 3)) });
   // A voice of her own: Chatterbox Multilingual (Hebrew too), from a short clip, in its own Python (voice-clone.ts).
   // The most free memory on any card (the guard's last reading), for the engines that need room on it.
   // Read the card now (the guard reads every 15 s when idle: a model unloaded a moment ago still looked loaded).
