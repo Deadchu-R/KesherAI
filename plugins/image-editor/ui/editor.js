@@ -1264,6 +1264,10 @@
     c.width = doc.w;
     c.height = doc.h;
     const x = c.getContext("2d", { willReadFrequently: true });
+    // Without adjustment layers the whole stack (blend modes, masks, opacity) is composed on the graphics card when it can.
+    const plain = doc.layers.filter((l) => l.visible && (!l.guide || guides));
+    const gpu = GLS && plain.length && !plain.some((l) => l.adj) ? GLS.compose(doc.w, doc.h, plain.map((l) => ({ canvas: l.canvas, x: l.x, y: l.y, opacity: l.opacity, blend: l.blend, mask: l.mask }))) : null;
+    if (gpu) { x.drawImage(gpu, 0, 0); return c; }
     for (const l of doc.layers) {
       // A guide (a model's UV layout) is shown while painting and never goes into the picture.
       if (!l.visible || (l.guide && !guides)) continue;
@@ -1502,6 +1506,8 @@
   import("./adjust.js").then((m) => { A = m; draw(); });
   let GL = null; // gl-adjust.js: lookup-table layers on the graphics card; null (or its null answers) = the canvas path
   import("./gl-adjust.js").then((m) => { GL = m.createGlLut(); draw(); }).catch(() => undefined);
+  let GLS = null; // gl-blend.js: the layer stack composed on the graphics card; null (or its null answers) = the canvas path
+  import("./gl-blend.js").then((m) => { GLS = m.createGlStack(); }).catch(() => undefined);
   let V = null; // versions.js, loaded the first time a repaint needs it (this page is a classic script)
   const loadVersions = async () => (V ||= await import("./versions.js"));
   /** The versions of the last repaint: the layer they live on, their pictures, and which one shows. */

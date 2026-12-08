@@ -219,3 +219,88 @@ test("without WebGL2 the runner answers null, so the editor keeps the canvas pat
     await env.browser.close();
   }
 });
+
+test("WebGL2 layer stack (blend modes, masks, opacity, offsets) matches the canvas within two levels (solid) or a few (masked); unknown modes answer null", async (t) => {
+  const env = await openPage();
+  if (!env) return t.skip("no Playwright Chromium here");
+  try {
+    const r = await env.page.evaluate(async () => {
+      (globalThis as unknown as { __name?: (f: unknown) => unknown }).__name ??= (f: unknown) => f; // the test runner's helper for named functions, missing in the page
+      const { createGlStack } = await import("http://kesher.test/gl-blend.js");
+      const w = 41, h = 27;
+      const make = (cw: number, ch: number, seed: number, alpha: (i: number) => number) => {
+        const c = document.createElement("canvas");
+        c.width = cw;
+        c.height = ch;
+        const g = c.getContext("2d", { willReadFrequently: true })!;
+        const img = g.createImageData(cw, ch);
+        for (let i = 0; i < cw * ch; i++) {
+          img.data[i * 4] = (i * 7 + seed) % 256;
+          img.data[i * 4 + 1] = (i * 13 + seed * 3) % 256;
+          img.data[i * 4 + 2] = (i * 29 + seed * 5) % 256;
+          img.data[i * 4 + 3] = alpha(i);
+        }
+        g.putImageData(img, 0, 0);
+        return c;
+      };
+      const base = make(w, h, 10, () => 255);
+      const solid = make(30, 20, 77, () => 255);
+      const cut = make(30, 20, 77, (i) => (i % 5 === 0 ? 128 : 255));
+      const cutMask = make(30, 20, 5, (i) => (i % 3 === 0 ? 0 : i % 3 === 1 ? 255 : 100));
+      const gl = createGlStack();
+      const modes = ["source-over", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "soft-light", "difference"];
+      const worst: Record<string, number> = {};
+      const worstOpaque: Record<string, number> = {};
+      let on = true;
+      for (const blend of modes) for (const opaque of [true, false]) {
+        // opaque: the top layer fully solid, no mask (the common case); else half see-through pixels and a mask
+        const top = opaque ? solid : cut;
+        const mask = opaque ? null : cutMask;
+        const items = [{ canvas: base, x: 0, y: 0, opacity: 1, blend: "source-over" }, { canvas: top, x: 6, y: 4, opacity: 0.6, blend, mask }];
+        const gpu = gl.compose(w, h, items);
+        if (!gpu) { on = false; break; }
+        const got = document.createElement("canvas");
+        got.width = w;
+        got.height = h;
+        const a = got.getContext("2d", { willReadFrequently: true })!;
+        a.drawImage(gpu, 0, 0);
+        // The canvas path: the layer cut by its mask, then drawn with its opacity and blend mode.
+        const want = document.createElement("canvas");
+        want.width = w;
+        want.height = h;
+        const b = want.getContext("2d", { willReadFrequently: true })!;
+        b.drawImage(base, 0, 0);
+        const shown = document.createElement("canvas");
+        shown.width = 30;
+        shown.height = 20;
+        const s = shown.getContext("2d")!;
+        s.drawImage(top, 0, 0);
+        if (mask) {
+          s.globalCompositeOperation = "destination-in";
+          s.drawImage(mask, 0, 0);
+        }
+        b.globalAlpha = 0.6;
+        b.globalCompositeOperation = blend as GlobalCompositeOperation;
+        b.drawImage(shown, 6, 4);
+        const x = a.getImageData(0, 0, w, h).data;
+        const y = b.getImageData(0, 0, w, h).data;
+        let m = 0;
+        for (let i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i] - y[i]));
+        (opaque ? worstOpaque : worst)[blend] = m;
+      }
+      if (!on) return { gl: false };
+      const refused = [gl.compose(w, h, [{ canvas: base, x: 0, y: 0, opacity: 1, blend: "luminosity" }]), gl.compose(w, h, [])];
+      const sized = gl.compose(w, h, [{ canvas: base, x: 0, y: 0, opacity: 1, blend: "source-over", mask: cutMask }]);
+      return { gl: true, worst, worstOpaque, refused, sized, ready: gl.ready() };
+    });
+    if (!r.gl) return t.skip("no WebGL2 in this Chromium");
+    for (const [mode, diff] of Object.entries(r.worstOpaque ?? {})) assert.ok((diff as number) <= 2, `${mode}: within two levels (${diff})`);
+    // With see-through pixels and a mask the canvas rounds each step, and dodge / burn divide by it: a few levels.
+    for (const [mode, diff] of Object.entries(r.worst ?? {})) assert.ok((diff as number) <= 5, `${mode}: masked and see-through, within a few levels (${diff})`);
+    assert.deepEqual(r.refused, [null, null], "an unsupported mode or nothing to compose: the canvas path");
+    assert.equal(r.sized, null, "a mask of another size: the canvas path");
+    assert.ok(r.ready);
+  } finally {
+    await env.browser.close();
+  }
+});
