@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { STEP_COPY, PROBLEM_COPY, WEAR_STEPS, cleanAddress, cleanCode, isLocalAddress, problemText, versionLine } from "./wear-install";
+
+test("every step and problem has Hebrew and English, and steps warn about something", () => {
+  for (const s of WEAR_STEPS) {
+    const c = STEP_COPY[s];
+    for (const w of [c.title, ...c.how, ...c.warn]) {
+      assert.ok(w[0].trim() && w[1].trim(), s);
+      assert.match(w[0], /[֐-׿]/, `${s} Hebrew`);
+    }
+    assert.ok(c.how.length >= 1, s);
+  }
+  for (const [code, w] of Object.entries(PROBLEM_COPY)) assert.ok(w[0] && w[1], code);
+  assert.equal(problemText("NOPE", false), PROBLEM_COPY.OTHER[1]);
+  assert.equal(problemText(undefined, true), "");
+});
+
+test("the safety warnings Roee asked for are there", () => {
+  const all = WEAR_STEPS.flatMap((s) => STEP_COPY[s].warn.map((w) => w[1])).join(" ");
+  for (const needle of ["30%", "same key", "Nothing leaves", "turn it off", "Keep the watch screen on", "Do not leave this screen"]) {
+    assert.ok(all.includes(needle), needle);
+  }
+});
+
+test("code and address cleanup", () => {
+  assert.equal(cleanCode(" 48 29-10 7"), "482910");
+  assert.equal(cleanCode("٤٨٢٩١٠"), "482910");
+  assert.equal(cleanAddress(" 192.168.1.50 : 41235. "), "192.168.1.50:41235");
+  assert.ok(isLocalAddress("192.168.1.50:41235"));
+  assert.ok(isLocalAddress("10.0.0.2:5555"));
+  assert.ok(!isLocalAddress("8.8.8.8:5555"));
+  assert.ok(!isLocalAddress("192.168.1.50"));
+  assert.ok(!isLocalAddress("192.168.1.50:70000"));
+});
+
+test("version line: install, update, already current, missing", () => {
+  const bundled = { available: true, versionCode: 412, versionName: "0.6.610 (412)" };
+  assert.match(versionLine({ bundled, watchVersion: -2 }, false), /Watch app in this phone/);
+  assert.match(versionLine({ bundled, watchVersion: 400 }, false), /Updates the watch/);
+  assert.match(versionLine({ bundled, watchVersion: 412 }, true), /כבר/);
+  assert.equal(versionLine({ bundled: { ...bundled, available: false }, watchVersion: -1 }, false), PROBLEM_COPY.NO_APK_IN_BUILD[1]);
+});

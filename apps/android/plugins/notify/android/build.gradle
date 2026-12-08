@@ -11,6 +11,8 @@ android {
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
     }
+    // "Install on watch": the pure-Java core (no Android imports) sits apart so the wear module's JVM tests use it too.
+    sourceSets { main { java.srcDirs += "src/core/java" } }
 }
 
 repositories {

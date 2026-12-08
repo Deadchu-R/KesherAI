@@ -5369,3 +5369,35 @@ loops and caches, and the new pages' polling.
   files are the user's own and the route is token-gated. A prompt hook with no matcher asks the model on every tool call
   (one small call, cost is the plugin author's choice).
 - Stopped at: scan done; next scan after 5 more releases.
+
+## 2026-12-08 - Install the Wear OS app from the phone, without a computer (Claude helper, code + sources)
+Ask (Roee 10:37): installing the watch app needs adb on a PC; do it from the phone app instead.
+
+How others do it (no Play Store):
+- **Wear Installer 2, Bugjaeger, LADB, Shizuku-style apps**: the phone itself is an adb client over Wi-Fi. Wear OS 3+
+  (Android 11 base) has "Wireless debugging" with "Pair new device" (6-digit code + IP:port); older watches have
+  "Debug over Wi-Fi" (port 5555, RSA key + "Allow debugging?" prompt). This is the only path that needs nothing on the watch.
+- **libadb-android** (GPL-3.0 or Apache-2.0): the reference Java client. Pairing = TLS 1.3 to the pairing port, password =
+  code + 64 bytes of RFC 5705 keying material ("adb-label\0"), SPAKE2 (BoringSSL's spake25519 variant, names
+  "adb pair client\0"/"adb pair server\0"), HKDF-SHA256 "adb pairing_auth aes-128-gcm key" -> AES-128-GCM with counter
+  nonces, then encrypted 8192-byte peer info carrying the adb public key. It pulls in BouncyCastle and a native SPAKE2;
+  we took the protocol, not the library.
+- **Data Layer ChannelClient file push**: only works once a watch app already runs (no first install; an update would
+  still need the watch's installer confirmation). Kept for later as an "update without debugging" idea.
+- **Play Store companion links / internal testing tracks**: need a Play listing; out of scope (no store).
+- **APK inside the phone APK's assets**: how all of the above carry the watch build; ours is built first in CI and copied in.
+
+Decision: in-app adb over Wi-Fi with pairing code, pure Java (JDK + Android only, no new dependency): SPAKE2/edwards25519
+on BigInteger (a few ms per pairing; verified byte-for-byte against BoringSSL's SPAKE2 built from source, vector in the
+tests), RSA 2048 software key + hand-written self-signed X.509 (private key sealed with an Android Keystore AES key), TLS
+keying export via `android.net.ssl.SSLSockets` (Android 10+, reflection; Conscrypt fallback), mDNS (`_adb-tls-pairing._tcp`,
+`_adb-tls-connect._tcp`) so only the code is typed, `cmd package install -r -S` streamed with ADB flow control, `am start`
+to open it. Only literal private / link-local IPs are contacted.
+
+Language and weight: Java on the phone is right (runs once per install; BigInteger SPAKE2 ~ms; streaming a ~10 MB APK is
+Wi-Fi bound). Nothing for the PC. Other platforms: an iPhone cannot pair with Wear OS at all; a desktop path (adb) stays in
+docs/WEAR_INSTALL.md. Measure first on device: pairing time, install time, failure rate when the watch screen sleeps.
+
+Tasks: built (see WORK_LIST 08.12). Open: check on a real phone + watch; maybe a Data Layer "update available" nudge from
+the watch app later.
+Stopped at: built and unit tested; waiting for the on-device check.

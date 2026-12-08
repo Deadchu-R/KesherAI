@@ -152,14 +152,11 @@ jobs:
               exclude group: "com.google.protobuf", module: "protobuf-javalite"
           }
           GRADLE
-      - name: Build the APK
-        working-directory: apps/android/android
-        # Only the phone app: the Wear OS module is wired in after this (next step), so it can never break the APK.
-        run: ./gradlew :app:assembleDebug --no-daemon
-      - run: cp apps/android/android/app/build/outputs/apk/debug/app-debug.apk KesherAI-android.apk
-      - name: Build the Wear OS app (approvals on the watch; apps/android/wear/README.md)
+      - name: Build the Wear OS app first (approvals on the watch; apps/android/wear/README.md)
         id: wear
-        # Its own step and allowed to fail: the phone APK above is already built and is what the release needs.
+        # Built before the phone app so the phone carries it (Settings > Watch > "Install on watch" puts it on the
+        # watch from the phone, docs/WEAR_INSTALL.md). Allowed to fail: the phone APK is what the release needs, and
+        # without the watch part its install screen says so. Also runs the JVM tests of the phone's install core.
         continue-on-error: true
         working-directory: apps/android/android
         run: |
@@ -167,6 +164,25 @@ jobs:
           printf "\ninclude ':wear'\nproject(':wear').projectDir = new File('../wear')\n" >> settings.gradle
           ./gradlew :wear:testDebugUnitTest :wear:assembleDebug --no-daemon -PkesherVersionCode=${{ github.run_number }} -PkesherVersionName="$VERSION (${{ github.run_number }})"
           cp ../wear/build/outputs/apk/debug/wear-debug.apk "$GITHUB_WORKSPACE/KesherAI-wear.apk"
+      - name: Put the watch app inside the phone app (same key, checked)
+        if: steps.wear.outcome == 'success'
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs KesherAI-wear.apk | grep -qi "SHA-256 digest: d2415a1e4f3ebc53b70e065edf2393c2e2134331f1da229815a3a1f4aa3648d3" \
+            || { echo "::error::The watch APK is not signed with apps/android/signing/debug.keystore."; exit 1; }
+          VERSION=$(node -p "require('./package.json').version")
+          mkdir -p apps/android/android/app/src/main/assets/wear
+          cp KesherAI-wear.apk apps/android/android/app/src/main/assets/wear/KesherAI-wear.apk
+          echo "{\"versionCode\": ${{ github.run_number }}, \"versionName\": \"$VERSION (${{ github.run_number }})\"}" > apps/android/android/app/src/main/assets/wear/wear.json
+          cat apps/android/android/app/src/main/assets/wear/wear.json
+      - name: Build the APK
+        working-directory: apps/android/android
+        # Only the phone app's task. When the watch step failed, its module is taken out again so a broken watch
+        # build can never fail the phone APK.
+        run: |
+          if [ "${{ steps.wear.outcome }}" != "success" ]; then sed -i "/:wear/d" settings.gradle; fi
+          ./gradlew :app:assembleDebug --no-daemon
+      - run: cp apps/android/android/app/build/outputs/apk/debug/app-debug.apk KesherAI-android.apk
       - name: Check the APK is signed with the project's key
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
