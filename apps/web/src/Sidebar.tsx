@@ -6,6 +6,7 @@ import { splitArchived } from "./chat-archive";
 import { setArchived } from "./pages/ArchivedPage";
 import { branding, type ConversationSummary } from "@kesher/shared";
 import { ToolIcon } from "./ToolIcon";
+import { categoryStyle } from "./category-hue";
 import { Glyph } from "./ui/Glyph";
 import { NAV_ICONS } from "./nav-icons";
 import { SidebarShortcuts } from "./SidebarShortcuts";
@@ -512,7 +513,7 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
   const app = useAppMenu();
   const [pinned] = usePins();
   // Pinned tools in the user's own order (long press and drag to change it), from the shared menu.
-  const pinnedItems = app.pinned.map((e) => ({ href: e.href!, label: e.label }));
+  const pinnedItems = app.pinned.map((e) => ({ href: e.href!, label: e.label, group: e.group ?? "" }));
   const pinDrag = useDragOrder(pinnedItems.map((n) => n.href), (order) => setPinOrder([...order, ...pinned.filter((h) => !order.includes(h))]));
 
   return (
@@ -544,7 +545,7 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
         {!editing && pinnedItems.length > 0 && (
           <div className={`nav-pins${pinDrag.dragging ? " reordering" : ""}`} title={t("dragToReorder")}>
             {pinnedItems.map((n) => (
-              <a key={n.href} href={n.href} className={`nav-link nav-pin${pinDrag.dragging === n.href ? " dragging" : ""}`} aria-current={hash === n.href ? "page" : undefined} {...pinDrag.props(n.href)}>
+              <a key={n.href} href={n.href} className={`nav-link nav-pin cat-coded${pinDrag.dragging === n.href ? " dragging" : ""}`} style={categoryStyle(n.group, document.documentElement.dataset.light === "1")} aria-current={hash === n.href ? "page" : undefined} {...pinDrag.props(n.href)}>
                 {NAV_ICONS[n.href] && <span className="nav-ico" aria-hidden="true"><ToolIcon href={n.href} fallback={NAV_ICONS[n.href]!} /></span>} {n.label}
                 {n.href === "#/tasks" && <RunningCount />}
                 {n.href === RESEARCH_HREF && <ResearchCount />}

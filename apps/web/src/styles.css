@@ -5903,3 +5903,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .scene-lock .pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scene-lock button { min-height: 36px; }
 .standin-scenes > .stack { flex-basis: 100%; min-width: 0; }
+
+/* Menu pins (sidebar, home tools): one colour per page group, a stripe and a tint on the icon (the "--cat" colour reads on light and dark). */
+.nav-pin.cat-coded { border-inline-start: 3px solid var(--cat); min-width: 0; overflow-wrap: anywhere; }
+.nav-pin.cat-coded .nav-ico { color: var(--cat); }
+.home-pins a.cat-coded { border-top: 3px solid var(--cat); min-width: 0; overflow-wrap: anywhere; text-align: center; }
