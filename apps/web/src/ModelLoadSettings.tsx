@@ -3,17 +3,15 @@ import { applyGpuPreset, checkExtraArgs, presetChangedFields, rtx3090Preset, spl
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** Two to four choices as pills; the first ("Auto") clears the setting. */
 function Pills<T extends string>({ value, options, onChange, label }: { value: T | undefined; options: Array<[T | undefined, string]>; onChange: (v: T | undefined) => void; label: string }) {
   return (
-    <div className="seg-pills" role="radiogroup" aria-label={label}>
-      {options.map(([v, text]) => (
-        <button key={text} type="button" role="radio" aria-checked={value === v} className={value === v ? "on" : ""} onClick={() => onChange(v)}>{text}</button>
-      ))}
-    </div>
+    <Segmented aria-label={label} value={options.find(([v]) => v === value)?.[1]} onChange={(text) => onChange(options.find(([, t]) => t === text)?.[0])}
+      options={options.map(([, text]) => ({ id: text, label: text }))} />
   );
 }
 

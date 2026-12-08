@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Segmented } from "./ui/Segmented";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
@@ -76,12 +77,10 @@ export function ProjectShare({ projectId, name, onClose }: { projectId: string; 
         <p className="muted small">{L("רק הפרויקט הזה: הצ'אטים שלו. לא ההגדרות, לא המודלים, לא שאר הפרויקטים ולא המחשב. בצ'אטים של אורחים אין כלים ואין זיכרון.", "Only this project: its chats. Not Settings, models, other projects or the computer. Guests' chats have no tools and no memory.")}</p>
 
         <b className="small">{L("קישור הזמנה חד-פעמי", "A one-time invite link")}</b>
-        <div className="seg-pills" role="radiogroup" aria-label={L("הרשאה", "Access")}>
-          {(["read", "edit"] as const).map((r) => <button key={r} type="button" role="radio" aria-checked={role === r} className={role === r ? "on" : ""} onClick={() => setRole(r)}>{r === "read" ? L("צפייה", "Read") : L("צפייה וכתיבה", "Read and write")}</button>)}
-        </div>
-        <div className="seg-pills" role="radiogroup" aria-label={L("תוקף", "Works for")}>
-          {[[1, L("שעה", "1 hour")], [24, L("יום", "1 day")], [168, L("7 ימים", "7 days")]].map(([h, t]) => <button key={h} type="button" role="radio" aria-checked={hours === h} className={hours === h ? "on" : ""} onClick={() => setHours(h as number)}>{t}</button>)}
-        </div>
+        <Segmented aria-label={L("הרשאה", "Access")} value={role} onChange={setRole}
+          options={[{ id: "read", label: L("צפייה", "Read") }, { id: "edit", label: L("צפייה וכתיבה", "Read and write") }]} />
+        <Segmented aria-label={L("תוקף", "Works for")} value={String(hours)} onChange={(h) => setHours(Number(h))}
+          options={[{ id: "1", label: L("שעה", "1 hour") }, { id: "24", label: L("יום", "1 day") }, { id: "168", label: L("7 ימים", "7 days") }]} />
         {anywhere === null && <p className="muted small">{L("כדי שמישהו מחוץ לבית יוכל להיכנס, צריך להפעיל \"גישה מכל מקום\" (הגדרות ← טלפון). בלי זה הקישור עובד רק ברשת הביתית.", "For someone outside your home to come in, turn on \"Access from anywhere\" (Settings → Phone). Without it the link works on your home network only.")}</p>}
         <button type="button" className="primary" onClick={() => void make(false)}>{L("צור קישור והעתק", "Make a link and copy it")}</button>
         {link && <input readOnly value={link} dir="ltr" onFocus={(e) => e.target.select()} aria-label={L("קישור ההזמנה", "The invite link")} />}

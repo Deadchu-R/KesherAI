@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Segmented } from "./ui/Segmented";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
@@ -99,19 +100,13 @@ export function CpuModelsCard() {
           <label className="row"><input type="checkbox" checked={s.enabled} onChange={(e) => put({ enabled: e.target.checked })} /> <span className="grow">{L("מאגר אחד לכל המודלים הקטנים", "One pool for all small models")}</span></label>
           <div className="stack">
             <span className="small">{L("המתרגם רץ על", "The translator runs on")}</span>
-            <div className="seg-pills" role="radiogroup" aria-label={L("המתרגם רץ על", "The translator runs on")}>
-              {([["cpu", L("המעבד", "Processor")], ["gpu", L("כרטיס המסך", "Graphics card")], ["auto", L("אוטומטי", "Automatic")]] as const).map(([k, text]) => (
-                <button key={k} type="button" role="radio" aria-checked={s.translatorDevice === k} className={s.translatorDevice === k ? "on" : ""} onClick={() => put({ translatorDevice: k })}>{text}</button>
-              ))}
-            </div>
+            <Segmented aria-label={L("המתרגם רץ על", "The translator runs on")} value={s.translatorDevice} onChange={(k) => put({ translatorDevice: k })}
+              options={[{ id: "cpu", label: L("המעבד", "Processor") }, { id: "gpu", label: L("כרטיס המסך", "Graphics card") }, { id: "auto", label: L("אוטומטי", "Automatic") }]} />
           </div>
           <div className="stack">
             <span className="small">{L("כמה עונים בבת אחת", "How many answer at once")}</span>
-            <div className="seg-pills" role="radiogroup" aria-label={L("כמה עונים בבת אחת", "How many answer at once")}>
-              {[1, 2, 3, 4].map((n) => (
-                <button key={n} type="button" role="radio" aria-checked={s.maxGenerating === n} className={s.maxGenerating === n ? "on" : ""} onClick={() => put({ maxGenerating: n })}>{n}</button>
-              ))}
-            </div>
+            <Segmented aria-label={L("כמה עונים בבת אחת", "How many answer at once")} value={String(s.maxGenerating)} onChange={(n) => put({ maxGenerating: Number(n) })}
+              options={["1", "2", "3", "4"].map((n) => ({ id: n, label: n }))} />
           </div>
           <label className="row small">
             <span className="grow">{L("פריקת שומר הריצה אחרי (דקות)", "Unload the watchdog after (minutes)")}</span>
