@@ -2,6 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="utf-8" />
+  <script src="crash-note.js"></script>
   <script src="vendor/address.js"></script>
   <script src="vendor/phone-model.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
@@ -147,6 +148,11 @@
     .live-bar button.on { background: var(--accent); color: var(--accent-ink); }
     .tune-bar { height: 5px; border-radius: 3px; background: var(--raised); overflow: hidden; margin: 0 4px 6px; }
     .tune-bar > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+    .last-err { margin: 0 4px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; display: grid; gap: 6px; min-width: 0; }
+    .last-err[hidden] { display: none; }
+    .last-err small { color: var(--muted); overflow-wrap: anywhere; }
+    .last-err pre { margin: 0; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow: auto; }
+    .last-err button { justify-self: start; }
     .status { font-size: 12.5px; color: var(--muted); margin: 0 4px 6px; min-height: 1em; }
     .error { color: var(--bad); }
     [hidden] { display: none !important; }
@@ -321,6 +327,7 @@
   </main>
 
   <main id="settingsView" hidden>
+    <div id="lastErr" class="last-err" hidden role="status"></div>
     <div class="lbl"><span data-he="עלייך" data-en="About you">עלייך</span></div>
     <label class="about-name"><span data-he="איך לקרוא לך?" data-en="What should I call you?">איך לקרוא לך?</span><input id="setName" maxlength="60" dir="auto" autocomplete="given-name" /></label>
     <p class="about-sub" data-he="ובעברית, איך לפנות אלייך?" data-en="And in Hebrew, how should I address you?">ובעברית, איך לפנות אלייך?</p>
@@ -835,7 +842,33 @@
   $("selPin").onclick = () => { const ids = selecting; saveChats(allChats().map((x) => (ids?.has(x.id) ? { ...x, pinned: true } : x))); selecting = null; drawChats(); };
   $("selDelete").onclick = () => { if (selecting?.size && confirm(T(`למחוק ${selecting.size} צ׳אטים? אי אפשר לבטל.`, `Delete ${selecting.size} chats? This cannot be undone.`))) deleteChats([...selecting]); };
 
+  /**
+   * Settings' "last error" note: the page's last uncaught error (crash-note.js) and the newest native crash file
+   * (KesherNotify.crashLog), each until dismissed. Kept on the phone only, never sent.
+   */
+  async function drawLastError() {
+    const box = $("lastErr");
+    const crumb = globalThis.kesherCrashNote?.crumb;
+    if (!crumb) return;
+    let nat = null;
+    try { nat = (await window.Capacitor?.Plugins?.KesherNotify?.crashLog?.()) ?? null; } catch { /* an older app */ }
+    const { js, native } = crumb.pending(nat);
+    if (!js && !native) { box.hidden = true; return; }
+    const when = (at) => new Date(at).toLocaleString(he ? "he-IL" : "en-GB", { dateStyle: "short", timeStyle: "short" });
+    const head = Object.assign(document.createElement("b"), { textContent: T("השגיאה האחרונה", "Last error") });
+    const sub = Object.assign(document.createElement("small"), { textContent: T("נשמרה בטלפון בלבד ולא נשלחה לשום מקום. אם האפליקציה נסגרה לבד, זו כנראה הסיבה.", "Kept on this phone only and not sent anywhere. If the app closed by itself, this is probably why.") });
+    const pre = Object.assign(document.createElement("pre"), { dir: "ltr" });
+    pre.textContent = [
+      js ? `${when(js.at)} · ${js.page}\n${js.message}\n${js.stack}` : "",
+      native ? `${when(native.at)} · ${T("האפליקציה", "app")}\n${native.text}` : "",
+    ].filter(Boolean).join("\n\n").slice(0, 4000);
+    const close = Object.assign(document.createElement("button"), { type: "button", textContent: T("הסתרה", "Dismiss") });
+    close.onclick = () => { crumb.dismiss(...[js?.at, native?.name].filter(Boolean)); box.hidden = true; };
+    box.replaceChildren(head, sub, pre, close);
+    box.hidden = false;
+  }
   function drawSettings() {
+    void drawLastError();
     const on = partsOn();
     $("autoConnect").checked = localStorage.getItem("kesherai-auto-connect") !== "0";
     $("partList").replaceChildren(...PARTS.map((x) => {
