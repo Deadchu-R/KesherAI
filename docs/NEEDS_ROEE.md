@@ -11,6 +11,7 @@ Decisions
 - GitHub repo variable PARTS_MIN_SHELL (Settings > Secrets and variables > Actions > Variables) = the version of the full installer he installed (0.6.604), so the next release's parts update works in the app instead of saying "the full installer is needed". Claude cannot set it (proxy blocks it).
 
 Checks on his devices
+- Design page in the installed app (no code folder): press Render; boards should appear using KesherAI's own browser (code done, waiting for a check on device; `:has-text`/iframe plugin boards are the likeliest to differ).
 - GTA with game mode (no dropped frames); canvas fills after the game closes.
 - Update in parts: seen 8.12 10:10: 0.6.601 says full installer needed (expected: no PARTS_MIN_SHELL yet). After the full 0.6.604 install and the variable, test with the next release; laptop guard; Make 3D menu on the laptop; Edge render; signed .mcpb.
 - Phone: translate/digest blocks in the Voice tab (Hebrew quality on Nano; permission flow for other apps' notifications; the Android build with the new OtherNotes.java compiled only on CI, never locally); task inbox; Wear OS on a real watch; number-match on a real phone; Gemini connector mode (12 tasks).

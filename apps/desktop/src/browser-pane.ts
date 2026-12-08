@@ -631,6 +631,15 @@ export class BrowserPane {
   }
 
   /**
+   * A blank tab in a fresh in-memory session, for the design render (its Chromium, no sign-ins, nothing kept).
+   *
+   * @returns The tab (the model's side, so it does not take the user's tab away).
+   */
+  newPrivateTab(): Tab {
+    return this.newTab(undefined, { owner: "agent", partition: this.privateSession() });
+  }
+
+  /**
    * Opens a web page in a new private window: a new tab in a fresh in-memory session (see the top of this file).
    *
    * @param url - An http(s) address only (never file:, javascript:, data: or KesherAI itself).

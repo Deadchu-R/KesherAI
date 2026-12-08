@@ -793,6 +793,7 @@ function setupBrowserPane(): BrowserPane | undefined {
     if (action === "pane-nav") return p.nav(navWhat(a.what), idOf(a.id));
     if (action === "pane-select") return p.select(Number(a.id));
     if (action === "pane-close") return p.close(Number(a.id));
+    if (action === "pane-new" && a.private === true) return p.newPrivateTab().id;
     if (action === "pane-new") return p.newTab(undefined, { instance: typeof a.instance === "string" ? a.instance : undefined }).id;
     if (action === "pane-user-tab") return p.userTab(typeof a.instance === "string" ? a.instance : undefined);
     if (action === "pane-frame") return p.frame(Number(a.id), Number(a.width) || 780, a.force === true);

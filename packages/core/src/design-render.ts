@@ -29,6 +29,7 @@ import { join, resolve } from "node:path";
 import { applyBoardNotes, BOARD_WIDTH, boardHtml, diffRenders, mergeCanvas, readCanvas, type RenderDiff, type RenderedBoard } from "./design-canvas.js";
 import { shotsDiffer } from "./design-png.js";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
+import { CdpRenderBrowser, type CdpTabs } from "./design-cdp.js";
 import { parseScenarios, type DesignJob, type DesignStep } from "./design-scenarios.js";
 import { FAKE_VAPID, HUB_ORIGIN_JS, HUB_PUSH_JS, HUB_SEED_JS, hubOwnerState, hubPlan, hubPublicDir, startHubServer } from "./design-hub.js";
 
@@ -142,7 +143,7 @@ async function writeAtomic(file: string, text: string | Buffer): Promise<void> {
 }
 
 /** Minimal shape of the Playwright API the renderer uses (it is loaded from the repo at run time). */
-interface PwPage {
+export interface PwPage {
   clock: { setFixedTime(t: number): Promise<void> };
   route(url: string, h: (r: PwRoute) => Promise<void>): Promise<void>;
   addInitScript(fn: string | ((a: { locale: string; phone: boolean }) => void), arg?: { locale: string; phone: boolean }): Promise<void>;
@@ -153,7 +154,8 @@ interface PwPage {
   locator(sel: string): { first(): PwLocator };
   screenshot(o: Record<string, unknown>): Promise<Buffer>;
 }
-interface PwLocator {
+/** One element of the page. */
+export interface PwLocator {
   click(o?: { timeout?: number; force?: boolean }): Promise<void>;
   waitFor(o?: { timeout?: number }): Promise<void>;
   fill(v: string, o?: { timeout?: number }): Promise<void>;
@@ -162,14 +164,18 @@ interface PwLocator {
   evaluate(fn: (el: Element) => void): Promise<void>;
   screenshot(o: Record<string, unknown>): Promise<Buffer>;
 }
-interface PwRoute {
+/** One paused request of a mocked page. */
+export interface PwRoute {
   request(): { method(): string };
   fulfill(o: Record<string, unknown>): Promise<void>;
   fallback(): Promise<void>;
   abort(errorCode?: string): Promise<void>;
   fetch(): Promise<{ json(): Promise<unknown> }>;
 }
-interface PwBrowser {
+/** The browser (Playwright, or the app's own Chromium): a context per board. */
+export interface PwBrowser {
+  /** True when the browser also gives WebP pictures (the app's own Chromium). */
+  readonly webp?: boolean;
   newContext(o: Record<string, unknown>): Promise<{ newPage(): Promise<PwPage>; close(): Promise<void> }>;
   close(): Promise<void>;
 }
@@ -266,8 +272,8 @@ async function prepareHub(page: PwPage, hubBase: string, job: DesignJob): Promis
   });
 }
 
-/** Shoots one job; returns the PNG. */
-async function shoot(browser: PwBrowser, base: string, job: DesignJob, hubBase?: string): Promise<Buffer> {
+/** Shoots one job; returns the PNG (and a WebP of the same still page when the browser can). */
+async function shoot(browser: PwBrowser, base: string, job: DesignJob, hubBase?: string): Promise<{ png: Buffer; webp?: Buffer }> {
   const phone = job.viewport === "phone";
   const hub = job.target === "hub";
   const ctx = await browser.newContext({ viewport: { width: job.width, height: job.height }, locale: job.locale === "he" ? "he-IL" : "en-US", ...(phone ? { deviceScaleFactor: 2, isMobile: true, hasTouch: true } : {}) });
@@ -316,7 +322,7 @@ async function shoot(browser: PwBrowser, base: string, job: DesignJob, hubBase?:
     if (hub) await page.evaluate(HUB_ORIGIN_JS);
     await page.waitForTimeout(400);
     const o = { animations: "disabled", caret: "hide", type: "png" };
-    const take = () => (job.shot ? page.locator(job.shot).first().screenshot(o) : page.screenshot({ ...o, fullPage: job.fullPage }));
+    const take = (type = "png") => (job.shot ? page.locator(job.shot).first().screenshot({ ...o, type }) : page.screenshot({ ...o, type, fullPage: job.fullPage }));
     // Wait for a still picture (two shots in a row the same), so a transition still running does not count as a change.
     let png = await take();
     for (let i = 0; i < 4; i++) {
@@ -325,7 +331,7 @@ async function shoot(browser: PwBrowser, base: string, job: DesignJob, hubBase?:
       if (next.equals(png)) break;
       png = next;
     }
-    return png;
+    return { png, ...(browser.webp ? { webp: await take("webp") } : {}) };
   } finally {
     await ctx.close();
   }
@@ -343,6 +349,8 @@ export interface RenderOptions {
   web?: string;
   /** Render only these board ids or names (the rest keep their last picture). */
   only?: string[];
+  /** The app's own browser tabs (design-cdp.ts `paneTabs`): used before Playwright, so an install needs neither. */
+  tabs?: CdpTabs;
   /** Progress lines. */
   log?: (line: string) => void;
 }
@@ -372,11 +380,14 @@ export async function renderDesign(o: RenderOptions): Promise<DesignRenderResult
   const main = o.repo ? join(o.repo, "packages/core/dist/main.js") : join(import.meta.dirname, "main.js");
   const web = o.web ?? (o.repo ? join(o.repo, "apps/web/dist") : join((process as { resourcesPath?: string }).resourcesPath ?? "", "web"));
   if (!existsSync(main) || !existsSync(join(web, "index.html"))) throw new Error(o.repo ? "Build KesherAI in this folder first (pnpm build): the render shoots the built interface." : "This install has no built interface to render the boards from.");
-  let pw: { chromium: { launch(o?: Record<string, unknown>): Promise<PwBrowser> } };
-  try {
-    pw = createRequire(o.repo ? join(o.repo, "package.json") : import.meta.url)("playwright") as typeof pw;
-  } catch {
-    throw new Error(o.repo ? "Playwright is not installed in this folder (pnpm install)." : "Rendering the boards needs Playwright, which this install does not have: choose a KesherAI source folder with `pnpm install` in Settings > Task inbox. The boards rendered before still show.");
+  // The app's own Chromium first; Playwright (a source folder with `pnpm install`) is the developer's fallback.
+  let pw: { chromium: { launch(o?: Record<string, unknown>): Promise<PwBrowser> } } | undefined;
+  if (!o.tabs) {
+    try {
+      pw = createRequire(o.repo ? join(o.repo, "package.json") : import.meta.url)("playwright") as typeof pw;
+    } catch {
+      throw new Error(o.repo ? "Playwright is not installed in this folder (pnpm install)." : "Rendering the boards needs KesherAI's own browser, which is part of the desktop app: open KesherAI on the computer. The boards rendered before still show.");
+    }
   }
 
   for (const d of ["project", "shots"]) await mkdir(join(out, d), { recursive: true });
@@ -385,7 +396,7 @@ export async function renderDesign(o: RenderOptions): Promise<DesignRenderResult
   const base = `http://127.0.0.1:${port}`;
   // A fresh server with an empty data folder: what is not mocked comes back empty, never from the real install.
   const server = spawn(process.execPath, [main, "--port", String(port), "--data-dir", data, "--no-autodetect", "--web", web], { stdio: "ignore", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, windowsHide: true });
-  const shots: Record<string, { png: Buffer; job: DesignJob }> = {};
+  const shots: Record<string, { png: Buffer; webp?: Buffer; job: DesignJob }> = {};
   // The hub page's files, served locally, when a board is a hub board.
   const hub = o.repo && jobs.some((j) => j.target === "hub") ? await startHubServer(hubPublicDir(o.repo)) : undefined;
   try {
@@ -398,12 +409,12 @@ export async function renderDesign(o: RenderOptions): Promise<DesignRenderResult
     // Past the welcome, with every part shown.
     await fetch(base + "/api/onboarding", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ done: true, simple: false }) });
     // KESHER_CHROME: an installed Chrome when Playwright's own browser is not downloaded (CI, a cloud workspace).
-    const browser = await pw.chromium.launch(process.env.KESHER_CHROME ? { executablePath: process.env.KESHER_CHROME } : {});
+    const browser = o.tabs ? new CdpRenderBrowser(o.tabs) : await pw!.chromium.launch(process.env.KESHER_CHROME ? { executablePath: process.env.KESHER_CHROME } : {});
     try {
       for (const job of jobs) {
         log(`${job.name} (${job.viewport})`);
         try {
-          shots[job.name] = { png: await shoot(browser, base, job, hub?.base), job };
+          shots[job.name] = { ...(await shoot(browser, base, job, hub?.base)), job };
         } catch (e) {
           errors.push(`${job.name}: ${(e as Error).message.split("\n")[0]}`);
         }
@@ -443,6 +454,8 @@ export async function renderDesign(o: RenderOptions): Promise<DesignRenderResult
     const { png, job } = shots[name]!;
     const b = now[name]!;
     await writeAtomic(join(out, "shots", name.replace(/\.dc\.html$/, ".png")), png);
+    const webp = shots[name]!.webp;
+    if (webp) await writeAtomic(join(out, "shots", name.replace(/\.dc\.html$/, ".webp")), webp);
     await writeAtomic(join(out, "project", name), boardHtml(b.title, b.w, b.h, png.toString("base64"), job.locale));
     if (!state.pending.includes(name)) state.pending.push(name);
   }
