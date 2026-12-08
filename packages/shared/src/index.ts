@@ -10,6 +10,8 @@ export * from "./model-fit.js";
 export * from "./model-recommend.js";
 export * from "./pick-source.js";
 export * from "./model-args.js";
+export * from "./gguf-moe.js";
+export * from "./moe-offload.js";
 export * from "./gpu-presets.js";
 export * from "./sampling-presets.js";
 export * from "./prompt-fields.js";
