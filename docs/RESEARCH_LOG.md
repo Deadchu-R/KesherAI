@@ -5446,3 +5446,9 @@ per-track effects already apply (mixer.js, effects.js). Test `sound-synth.test.t
 page is enough (a minute of audio renders in well under a second); it can move into the mixer's AudioWorklet later.
 Chords from a hum (Basic Pitch) wait for Roee's yes (docs/NEEDS_ROEE.md). Stopped at: the piano-roll screen (needs a
 design board first), bus levels.
+
+## 2026-12-08 Video editor: colour correction first (build helper, video-h)
+- Competitors: DaVinci Resolve's primary controls (wheels, contrast, saturation, scopes), CapCut's Adjust panel (brightness, contrast, saturation, temperature, per clip, live preview), Premiere's Lumetri basic tab. All are per clip, shown live, with a reset.
+- Taken: three sliders per clip (brightness, contrast, saturation) with a reset; player shows a CSS filter, export uses FFmpeg `eq` (numbers only). Brightness is a multiplier in CSS and an offset in `eq`, so the preview is close, not identical.
+- Left: temperature/tint, colour keyframes (the keys module already exists), LUTs, scopes; ducking depth and threshold; title styles. Language: JS in the page, TypeScript in core, FFmpeg filter; nothing new to run.
+- Stopped at: check the sliders on the PC and at 390 px, then ducking depth.
