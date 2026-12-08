@@ -1,0 +1,547 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-08T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/task-inbox/settings",
+   "method": "PUT",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 5,
+     "dailyCap": 10,
+     "maxMinutes": 120,
+     "model": "",
+     "allowedPaths": [
+      "apps/**",
+      "packages/**"
+     ],
+     "forbiddenPaths": [],
+     "commands": [
+      "pnpm -s typecheck",
+      "pnpm -s lint"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0,
+     "askBeforeNext": {
+      "antigravity": true,
+      "local": false
+     },
+     "opencode": {
+      "enabled": true,
+      "small": "opencode-go/mimo-v2.6-flash",
+      "strong": "opencode-go/mimo-v2.6-pro",
+      "dailyCap": 15
+     },
+     "claude": {
+      "enabled": true,
+      "askRun": true,
+      "dailyCap": 5,
+      "fiveHourMax": 80,
+      "weekMax": 85,
+      "model": ""
+     },
+     "loop": true,
+     "moveStaleHours": 12,
+     "staleChain": [
+      "opencode",
+      "ghostcli",
+      "auto",
+      "claude"
+     ],
+     "autonomousHours": {
+      "enabled": true,
+      "rows": [
+       {
+        "id": "r1",
+        "enabled": true,
+        "days": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6
+        ],
+        "from": "23:00",
+        "to": "08:00"
+       },
+       {
+        "id": "r2",
+        "enabled": true,
+        "days": [
+         5,
+         6
+        ],
+        "from": "13:00",
+        "to": "16:30"
+       },
+       {
+        "id": "r3",
+        "enabled": false,
+        "days": [
+         1,
+         3
+        ],
+        "from": "12:00",
+        "to": "12:45"
+       }
+      ]
+     }
+    },
+    "today": {
+     "date": "2026-12-07",
+     "used": 3
+    },
+    "busy": {
+     "free": true,
+     "reasons": []
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "models": [],
+    "opencode": {
+     "ready": true,
+     "used": 3,
+     "models": [
+      "opencode-go/mimo-v2.6-flash",
+      "opencode-go/mimo-v2.6-pro"
+     ]
+    },
+    "loop": {
+     "state": "running"
+    },
+    "tasks": []
+   }
+  },
+  {
+   "url": "**/api/task-inbox?*",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 5,
+     "dailyCap": 10,
+     "maxMinutes": 120,
+     "model": "",
+     "allowedPaths": [
+      "apps/**",
+      "packages/**"
+     ],
+     "forbiddenPaths": [],
+     "commands": [
+      "pnpm -s typecheck",
+      "pnpm -s lint"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0,
+     "askBeforeNext": {
+      "antigravity": true,
+      "local": false
+     },
+     "opencode": {
+      "enabled": true,
+      "small": "opencode-go/mimo-v2.6-flash",
+      "strong": "opencode-go/mimo-v2.6-pro",
+      "dailyCap": 15
+     },
+     "claude": {
+      "enabled": true,
+      "askRun": true,
+      "dailyCap": 5,
+      "fiveHourMax": 80,
+      "weekMax": 85,
+      "model": ""
+     },
+     "loop": true,
+     "moveStaleHours": 12,
+     "staleChain": [
+      "opencode",
+      "ghostcli",
+      "auto",
+      "claude"
+     ],
+     "autonomousHours": {
+      "enabled": true,
+      "rows": [
+       {
+        "id": "r1",
+        "enabled": true,
+        "days": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6
+        ],
+        "from": "23:00",
+        "to": "08:00"
+       },
+       {
+        "id": "r2",
+        "enabled": true,
+        "days": [
+         5,
+         6
+        ],
+        "from": "13:00",
+        "to": "16:30"
+       },
+       {
+        "id": "r3",
+        "enabled": false,
+        "days": [
+         1,
+         3
+        ],
+        "from": "12:00",
+        "to": "12:45"
+       }
+      ]
+     }
+    },
+    "today": {
+     "date": "2026-12-07",
+     "used": 3
+    },
+    "busy": {
+     "free": true,
+     "reasons": []
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "models": [],
+    "opencode": {
+     "ready": true,
+     "used": 3,
+     "models": [
+      "opencode-go/mimo-v2.6-flash",
+      "opencode-go/mimo-v2.6-pro"
+     ]
+    },
+    "loop": {
+     "state": "running"
+    },
+    "tasks": []
+   }
+  },
+  {
+   "url": "**/api/conversations/c304",
+   "method": "GET",
+   "json": {
+    "id": "c304",
+    "projectId": null,
+    "title": "לוז עבודה אוטונומית",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c304",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "user",
+      "text": "מה הלוז של העבודה האוטונומית?"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_call",
+      "callId": "c304t",
+      "name": "schedule_status",
+      "input": {}
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_result",
+      "callId": "c304t",
+      "name": "schedule_status",
+      "ok": true,
+      "output": "Autonomous work hours are on, by the PC's clock. Rows: Sun,Mon,Tue,Wed,Thu,Fri,Sat 23:00-08:00; Fri,Sat 13:00-16:30; (off) Mon,Wed 12:00-12:45. Tasks started by hand are always allowed.",
+      "surface": {
+       "kind": "schedule",
+       "data": {
+        "at": {
+         "$agoMs": "3m"
+        }
+       }
+      }
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "העבודה האוטונומית רצה כל לילה 23:00-08:00 ובסופי שבוע גם 13:00-16:30. אפשר לערוך את השורות בכרטיס בלי לכתוב לי."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c304/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/c305",
+   "method": "GET",
+   "json": {
+    "id": "c305",
+    "projectId": null,
+    "title": "Autonomous work schedule",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c305",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "user",
+      "text": "What is the schedule of autonomous work?"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_call",
+      "callId": "c305t",
+      "name": "schedule_status",
+      "input": {}
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_result",
+      "callId": "c305t",
+      "name": "schedule_status",
+      "ok": true,
+      "output": "Autonomous work hours are on, by the PC's clock. Rows: Sun,Mon,Tue,Wed,Thu,Fri,Sat 23:00-08:00; Fri,Sat 13:00-16:30; (off) Mon,Wed 12:00-12:45. Tasks started by hand are always allowed.",
+      "surface": {
+       "kind": "schedule",
+       "data": {
+        "at": {
+         "$agoMs": "3m"
+        }
+       }
+      }
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "Autonomous work runs every night 23:00-08:00 and on weekends also 13:00-16:30. You can edit the rows in the card without writing to me."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c305/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "WeekSchedSettings",
+   "title": "הגדרות › תיבת משימות: לוז עבודה אוטונומית לפי ימים ושעות — שורות עם מתג, שעת התחלה וסיום, כפתורי ימים, שכפול ומחיקה, תבניות מהירות ושורת \"השינוי הבא\"",
+   "titleEn": "Settings › Task inbox: weekly schedule for autonomous work — rows with switch, times, day chips, duplicate, delete, quick presets and the next-change line",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": ".wsched"
+    },
+    {
+     "top": ".wsched"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "WeekSchedSettingsEn",
+   "title": "הגדרות › תיבת משימות באנגלית: הלוז השבועי עם תבניות מהירות (Nightly, Weekdays, Weekend, Always, Never) ושורת \"השינוי הבא\"",
+   "titleEn": "Settings › Task inbox in English: the weekly schedule with quick presets (Nightly, Weekdays, Weekend, Always, Never) and the next-change line",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": ".wsched"
+    },
+    {
+     "top": ".wsched"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "WeekSchedChatCard",
+   "title": "לוז העבודה האוטונומית בצ'אט: הכרטיס אחרי schedule_status — שורת \"עכשיו פעיל עד…\" / \"יופעל מחר ב-…\" וכפתור פתיחה",
+   "titleEn": "Autonomous work schedule in a chat: the card after schedule_status — the \"Active now until…\" / \"Starts tomorrow at…\" line and Open",
+   "route": "#/c/c304",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 760,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".status-card [role=status]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "WeekSchedChatPanel",
+   "title": "לוז העבודה האוטונומית בצ'אט: הפאנל (בטלפון מסך מלא) — אותו עורך כמו בהגדרות, נשמר בלי תור של המודל",
+   "titleEn": "Autonomous work schedule in a chat: the panel (full screen on the phone) — the same editor as in Settings, saved without a model turn",
+   "route": "#/c/c304",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": ".status-card .item-card-open"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".schedule-panel .wsched"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "WeekSchedChatPanelEn",
+   "title": "לוז העבודה האוטונומית בצ'אט באנגלית: הפאנל עם השורות והתבניות",
+   "titleEn": "Autonomous work schedule in a chat, in English: the panel with the rows and the presets",
+   "route": "#/c/c305",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": ".status-card .item-card-open"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".schedule-panel .wsched"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AUTONOMY_DEFAULTS, type AutonomyPr, type AutonomyView } from "@kesher/shared";
-import { autonomyText, deviceTargetText, dispatcherText, staleMoveText, statusSurfaceTools, updatesText } from "./status-surface-tools.js";
+import { autonomyText, deviceTargetText, dispatcherText, scheduleText, staleMoveText, statusSurfaceTools, updatesText } from "./status-surface-tools.js";
 
 const DAY = 86_400_000;
 
@@ -42,9 +42,9 @@ test("the dispatcher text: off, on with defaults, the small model and the game r
 
 test("each tool opens its own surface and is read only", async () => {
   const tools = statusSurfaceTools({ version: async () => ({ version: "1.0.0" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({ moveStaleHours: 3 }), ownTailnet: () => "tail1234.ts.net", now: () => 42 });
-  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["dispatcher_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"], ["device_target_status", "read"]]);
+  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["dispatcher_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"], ["device_target_status", "read"], ["schedule_status", "read"]]);
   const out = await Promise.all(tools.map((t) => t.run({}, {} as never)));
-  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }, { kind: "device-target", data: { at: 42, job: "image" } }]);
+  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }, { kind: "device-target", data: { at: 42, job: "image" } }, { kind: "schedule", data: { at: 42 } }]);
   assert.match(out[5]!.output, /tail1234\.ts\.net/);
   assert.equal(out[1]!.output, "The autonomy loop is not running.");
 });
@@ -62,4 +62,13 @@ test("device_target_status says where heavy work goes and why", async () => {
   const o2 = await none.run({ kind: "rm -rf" }, {} as never);
   assert.equal(o2.output, "My devices is not running here.");
   assert.deepEqual(o2.surface, { kind: "device-target", data: { at: 1, job: "image" } });
+});
+
+test("the schedule text: off, the old one-window shape, and a weekly row", () => {
+  const at = new Date(2026, 11, 8, 12, 0).getTime(); // a Tuesday noon
+  assert.match(scheduleText({}, at), /are off/);
+  assert.match(scheduleText({ autonomousHours: { enabled: true, from: "23:00", to: "08:00" } }, at), /Sun,Mon,Tue,Wed,Thu,Fri,Sat 23:00-08:00\. Not active now; starts today at 23:00\./);
+  const row = { id: "a", enabled: true, days: [2], from: "09:00", to: "17:00" };
+  assert.match(scheduleText({ autonomousHours: { enabled: true, rows: [row] } }, at), /Active now until 17:00\./);
+  assert.match(scheduleText({ autonomousHours: { enabled: true, rows: [] } }, at), /Rows: none\. Never active\./);
 });

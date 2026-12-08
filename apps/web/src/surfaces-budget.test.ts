@@ -55,6 +55,7 @@ const BUDGET_KB: Record<string, number> = {
   dispatcher: 10.7, // 2026-12-07: measured 9.7 KB (9902 B), budget ~10% above; 2026-12-06: pages/DispatcherSurface.tsx + Dispatcher.tsx (bar, why?, its chat) + dispatch-view + css; measured 9.7 KB
   "own-network": 4.4, // 2026-12-07: settings/OwnNetwork.tsx (card + panel + the Settings section, one form) + the shared shell; measured 4.0 KB, budget ~10% above
   "device-target": 4.5, // 2026-12-07: new (DeviceTarget.tsx card + panel, device-target-view.ts, the shared shell): estimate until `pnpm measure:surfaces` runs
+  schedule: 6.5, // 2026-12-08: new (settings/ScheduleSurface.tsx + WeeklyScheduleEditor.tsx + schedule-view.ts + css + the shared shell; the schedule maths is in @kesher/shared): estimate until `pnpm measure:surfaces` runs
   processor: 5, // 2026-12-07: new (ModelLifecycle.tsx, card + panel + the Processor card's section, + the shared shell): estimate until `pnpm measure:surfaces` runs
   logs: 7.6, // 2026-12-07: pages/LogsSurface.tsx + the shared shell + logs-view helpers + log-alert toggle + safe readers; measured 6.9 KB
   companion: 5, // 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05

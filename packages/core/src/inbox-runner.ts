@@ -10,7 +10,7 @@ import { FailureWatch, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAu
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
-import { inAutonomousWindow, minutesOfDay, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
+import { inAutonomousWindow, nextScheduleChange, normalizeSchedule, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
@@ -645,10 +645,14 @@ export class TaskInbox {
 
   /** The state's `window` part: absent while the setting is off; outside the hours it says when work resumes. */
   private windowState(): Pick<InboxState, "window"> {
-    const c = this.s.autonomousHours;
-    if (!c?.enabled || minutesOfDay(c.from) === undefined) return {};
+    const c = normalizeSchedule(this.s.autonomousHours);
+    if (!c?.enabled) return {};
     const open = !this.windowClosed();
-    return { window: open ? { open } : { open, resumeAt: c.from } };
+    if (open) return { window: { open } };
+    const next = nextScheduleChange(c, this.now());
+    if (!next) return { window: { open } };
+    const hhmm = `${String(next.at.getHours()).padStart(2, "0")}:${String(next.at.getMinutes()).padStart(2, "0")}`;
+    return { window: { open, resumeAt: next.daysAhead === 0 ? hhmm : `${next.at.toLocaleDateString("en-US", { weekday: "short" })} ${hhmm}` } };
   }
 
   /** Whether the autonomous work hours are on and closed now (the PC's local clock; see autonomous-hours.ts). */

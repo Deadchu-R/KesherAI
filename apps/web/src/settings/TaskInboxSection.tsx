@@ -12,6 +12,7 @@ import { GhostCliTrialCard } from "./GhostCliTrialCard";
 import { StaleChainList } from "./StaleChain";
 import { inboxSummaryPath } from "../inbox-delta";
 import { keepIfSame } from "../poll";
+import { WeeklyScheduleEditor } from "../WeeklyScheduleEditor";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -541,11 +542,7 @@ export function TaskInboxSection() {
       </label>
       <h3>{L("שעות עבודה אוטונומית", "Autonomous work hours")}</h3>
       <p className="small muted">{L("משימות שרצות לבד (OpenCode, GhostCLI, Gemini, מודל מקומי, לולאת המחקר, שחרור עצמי) מתחילות רק בחלון הזה, לפי שעון המחשב. משימה שאתה מריץ ידנית תמיד מותרת.", "Tasks that run by themselves (OpenCode, GhostCLI, Gemini, the local model, the research loop, self-release) start only in this window, by the PC's clock. A task you run by hand is always allowed.")}</p>
-      <div className="row wrap small">
-        <label className="row small"><input type="checkbox" checked={!!c.autonomousHours?.enabled} onChange={(e) => put({ autonomousHours: { enabled: e.target.checked } })} /> {L("רק בשעות האלה", "Only in these hours")}</label>
-        <label className="row small">{L("מ-", "From")} <input type="time" dir="ltr" value={c.autonomousHours?.from ?? "23:00"} disabled={!c.autonomousHours?.enabled} onChange={(e) => e.target.value && put({ autonomousHours: { from: e.target.value } })} /></label>
-        <label className="row small">{L("עד", "To")} <input type="time" dir="ltr" value={c.autonomousHours?.to ?? "08:00"} disabled={!c.autonomousHours?.enabled} onChange={(e) => e.target.value && put({ autonomousHours: { to: e.target.value } })} /></label>
-      </div>
+      <WeeklyScheduleEditor value={c.autonomousHours} masterLabel={L("רק בשעות האלה", "Only in these hours")} onChange={(next) => put({ autonomousHours: next })} />
       <p className={`small ${s.busy.free ? "" : "tinbox-err"}`}>● {s.busy.free ? L("עכשיו: פנוי.", "Now: free.") : L("עכשיו: עסוק.", "Now: busy.")} {s.busy.reasons.join(", ")}{s.busy.gpu !== undefined ? ` GPU ${s.busy.gpu}%` : ""}</p>
     </section>
   );
