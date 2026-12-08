@@ -5,6 +5,15 @@
  */
 import { STUDY_FORMATS, type StudyCard, type StudyReview } from "./study.js";
 
+/** One picture of a term (her own, shrunk), found again by the lecture's title and the term. */
+export interface DeckPicture {
+  lecture: string;
+  /** The term, trimmed and lower-case (as the Aids tab keys it). */
+  term: string;
+  /** A small `data:image/...;base64,` URL. */
+  url: string;
+}
+
 /** The deck file. */
 export interface DeckFile {
   kind: "kesherai-deck";
@@ -12,13 +21,46 @@ export interface DeckFile {
   name: string;
   cards: StudyCard[];
   reviews: StudyReview[];
+  /** Her pictures of terms, only when she chose to include them (they are shrunk, so the file stays small). */
+  termPictures?: DeckPicture[];
 }
 
 const MAX_CARDS = 20_000;
 const MAX_REVIEWS = 200_000;
+/** Most pictures in a file, and the longest data URL of one (about 60 KB: a picture shrunk to 220 px). */
+export const MAX_DECK_PICTURES = 60;
+const MAX_PICTURE_CHARS = 80_000;
+const PICTURE_URL = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 
 /** A string cut to `n` characters (anything else becomes ""). */
 const str = (v: unknown, n: number): string => (typeof v === "string" ? v.slice(0, n) : "");
+
+/**
+ * Keeps the well-formed pictures of a list: a lecture title, a term, and a small image data URL (anything else, and
+ * anything past `MAX_DECK_PICTURES`, is dropped).
+ * @param raw the list to check (anything)
+ */
+export function cleanDeckPictures(raw: unknown): DeckPicture[] {
+  if (!Array.isArray(raw)) return [];
+  const out: DeckPicture[] = [];
+  for (const p of raw as Array<Partial<DeckPicture> | null>) {
+    if (out.length >= MAX_DECK_PICTURES) break;
+    const term = str(p?.term, 200).trim().toLowerCase();
+    const url = p?.url;
+    if (term && typeof url === "string" && url.length <= MAX_PICTURE_CHARS && PICTURE_URL.test(url)) out.push({ lecture: str(p?.lecture, 200), term, url });
+  }
+  return out;
+}
+
+/**
+ * The deck with her term pictures added (a copy); the same deck when there is none to add.
+ * @param deck the deck from `exportDeck`
+ * @param pictures her pictures, with the title of the lecture each belongs to
+ */
+export function withDeckPictures(deck: DeckFile, pictures: DeckPicture[]): DeckFile {
+  const termPictures = cleanDeckPictures(pictures);
+  return termPictures.length ? { ...deck, termPictures } : deck;
+}
 
 /**
  * The deck as a file: every card with its schedule, and the reviews of those cards.
@@ -62,7 +104,8 @@ export function parseDeck(raw: unknown): DeckFile | undefined {
       ...(r.kind ? { kind: str(r.kind, 40) } : {}), ...(typeof r.sure === "boolean" ? { sure: r.sure } : {}),
     });
   }
-  return { kind: "kesherai-deck", version: 1, name: str(f.name, 120), cards, reviews };
+  const termPictures = cleanDeckPictures(f.termPictures);
+  return { kind: "kesherai-deck", version: 1, name: str(f.name, 120), cards, reviews, ...(termPictures.length ? { termPictures } : {}) };
 }
 
 /**

@@ -389,3 +389,27 @@ test("a small model context: the material is cut down and the answer still comes
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("desired retention: kept inside 0.80-0.95, the default clears it, and a longer target schedules sooner", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-study-ret-"));
+  try {
+    const st = new Study(dir, () => undefined);
+    const c = await st.addCourse("Bio");
+    assert.equal((await st.setRetention(c.id, 0.99)).retention, 0.95);
+    assert.equal((await st.setRetention(c.id, 0.5)).retention, 0.8);
+    const reset = await st.setRetention(c.id, 0.9);
+    assert.equal(reset.retention, undefined);
+    assert.ok(reset.retentionAt);
+    await assert.rejects(st.setRetention(c.id, Number.NaN));
+    // The same card, reviewed "good" twice: a higher target brings it back sooner.
+    const due = async (r: number) => {
+      await st.setRetention(c.id, r);
+      const card = await st.addCard(c.id, { front: `q${r}`, back: "a" });
+      await st.review(c.id, card.id, 3);
+      return Date.parse((await st.review(c.id, card.id, 3)).due);
+    };
+    assert.ok((await due(0.95)) <= (await due(0.8)));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

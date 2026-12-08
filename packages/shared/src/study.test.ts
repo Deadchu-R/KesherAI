@@ -631,3 +631,12 @@ test("fixQuizQuestion moves the key or removes the question, and recounts the sc
   const fresh = quiz(); delete fresh.answers; delete fresh.score;
   assert.equal(fixQuizQuestion(fresh, 0, 1, "her").score, undefined);
 });
+
+test("merge: the newer retention setting wins, even when it is back to the default", () => {
+  const mk = (retention?: number, retentionAt?: number): StudyCourseData => ({ course: { id: "c", name: "n", createdAt: 1, ...(retention ? { retention } : {}), ...(retentionAt ? { retentionAt } : {}) }, lectures: [], cards: [], reviews: [], quizzes: [] });
+  assert.equal(mergeCourseData(mk(0.9 + 0.02, 5), mk(0.85, 9)).course.retention, 0.85);
+  assert.equal(mergeCourseData(mk(0.92, 9), mk(0.85, 5)).course.retention, 0.92);
+  const reset = mergeCourseData(mk(0.92, 5), mk(undefined, 9)).course;
+  assert.equal(reset.retention, undefined);
+  assert.equal(reset.retentionAt, 9);
+});

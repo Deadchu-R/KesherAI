@@ -5,13 +5,12 @@
  * model is the one chosen on the phone (Chat tab). Everything is kept on this phone (localStorage).
  * The same shapes as the computer's Study page (packages/shared/src/study.ts), so courses can move to it later.
  */
-import { backlogOrder, calcCorrect, createEmptyCard, fsrs, jsonIn, LAB_VALUES, practiceProblem, clinicalField, detectField, formatStats, weakLectures, STUDY_FIELDS, benefitsFor, mergeCourseData, examPlan, cardsToReview, findPassages, tutorMessages, explainMessages, gradeMessages, gradeLine, cleanScript, MISSED_PROMPT, TRANSLATE_PROMPT, AUDIO_PROMPT, shareCourse, openSharedCourse, parseFlow, studyStreak, studyDays, focusWeek, pastExamStyle, parseSyllabus, syllabusNow, SYLLABUS_PROMPT, dayKey, checkCalcQuestion, studyNext, cardsToTsv, cardsFromTsv, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, toolsFor, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, searchStudy, courseSummaryInput, parseCourseSummary, extractiveSummary, offlineTerms, clozeQuestions, exportDeck, parseDeck, mergeDeck } from "./vendor/study-core.js";
+import { schedulerFor, courseRetention, suggestRetention, clampRetention, RETENTION_MIN_REVIEWS, RETENTION_MIN, RETENTION_MAX, DEFAULT_RETENTION, backlogOrder, calcCorrect, createEmptyCard, jsonIn, LAB_VALUES, practiceProblem, clinicalField, detectField, formatStats, weakLectures, STUDY_FIELDS, benefitsFor, mergeCourseData, examPlan, cardsToReview, findPassages, tutorMessages, explainMessages, gradeMessages, gradeLine, cleanScript, MISSED_PROMPT, TRANSLATE_PROMPT, AUDIO_PROMPT, shareCourse, openSharedCourse, parseFlow, studyStreak, studyDays, focusWeek, pastExamStyle, parseSyllabus, syllabusNow, SYLLABUS_PROMPT, dayKey, checkCalcQuestion, studyNext, cardsToTsv, cardsFromTsv, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, toolsFor, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, searchStudy, courseSummaryInput, parseCourseSummary, extractiveSummary, offlineTerms, clozeQuestions, exportDeck, parseDeck, mergeDeck } from "./vendor/study-core.js";
 import { studyPlus } from "./phone-study-plus.js";
 
 const KEY = "kesherai-study";
 const he = () => (document.documentElement.lang || "he").startsWith("he");
 const L = (h, e) => (he() ? (globalThis.kesherHebrew ? globalThis.kesherHebrew(h) : h) : e);
-const scheduler = fsrs();
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 
 function load() {
@@ -990,7 +989,42 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
     const w = weakLectures(c.quizzes ?? []);
     root.append(back({ at: "course", course: c.id }), el("p", { class: "muted" }, L("לפי מה שזכרת בחזרות אחרי יום ויותר. לא \"סגנון למידה\" — התוצאות שלך.", "From what you remembered a day or more later. Not a \"learning style\" — your own results.")),
       el("section", { class: "api" }, el("h2", {}, L("כמה זכרת", "How much you remembered")), ...(f.length ? f.map((x) => el("div", { class: "ph-row" }, el("span", {}, x.format), el("span", { dir: "ltr" }, `${Math.round(x.recall * 100)}% · ${x.n}`))) : [el("p", { class: "muted" }, L("עוד אין מספיק חזרות.", "Not enough reviews yet."))])),
+      retentionCard(c),
       w.length && el("section", { class: "api" }, el("h2", {}, L("נושאים חלשים", "Weak topics")), ...w.map((x) => el("div", { class: "ph-row" }, el("span", { dir: "auto" }, c.lectures.find((l) => l.id === x.lectureId)?.title ?? ""), el("span", {}, `${Math.round(x.correct * 100)}%`)))));
+  }
+
+  /**
+   * The spaced-review target card on the progress page: what she remembered against the target, a suggestion, and an
+   * explicit "apply" button (nothing changes by itself), plus a list to pick the course's target by hand.
+   */
+  function retentionCard(c) {
+    const r = suggestRetention(c.reviews ?? [], courseRetention(c));
+    const pct = (v) => `${Math.round(v * 100)}%`;
+    const text = {
+      wait: [`עוד מעט נתונים (${r.n} מתוך ${RETENTION_MIN_REVIEWS} חזרות). המשיכו לחזור על כרטיסיות.`, `Not enough data yet (${r.n} of ${RETENTION_MIN_REVIEWS} reviews). Keep reviewing your cards.`],
+      keep: ["מה שאת זוכרת קרוב ליעד של החזרה המרווחת. אין צורך לשנות.", "What you remember is close to the schedule's target. No change needed."],
+      raise: [`את זוכרת פחות מהיעד, אז כדאי להעלות ל-${pct(r.suggested)}: כרטיסיות יחזרו מוקדם יותר.`, `You remember less than the target, so raising it to ${pct(r.suggested)} would bring cards back sooner.`],
+      lower: [`את זוכרת יותר מהיעד, אז אפשר להוריד ל-${pct(r.suggested)}: פחות חזרות לאותה תוצאה.`, `You remember more than the target, so lowering it to ${pct(r.suggested)} gives fewer reviews for the same result.`],
+    }[r.change];
+    /** Sets the course's target (her tap or choice only); the default clears the setting. The sync carries it to the computer. */
+    const set = (v) => {
+      const n = clampRetention(v);
+      if (n === DEFAULT_RETENTION) delete c.retention; else c.retention = n;
+      c.retentionAt = Date.now();
+      if (commit()) draw();
+    };
+    const pick = el("select", { "aria-label": L("יעד לקורס", "Course target"), onchange: (e) => set(Number(e.target.value)) });
+    for (let v = RETENTION_MIN; v <= RETENTION_MAX + 1e-9; v += 0.01) {
+      const n = clampRetention(v);
+      pick.append(el("option", { value: String(n), ...(n === r.current ? { selected: "" } : {}) }, pct(n) + (n === DEFAULT_RETENTION ? L(" (ברירת מחדל)", " (default)") : "")));
+    }
+    const actionable = r.change === "raise" || r.change === "lower";
+    return el("section", { class: "api" }, el("h2", {}, L("יעד הזכירה של החזרה המרווחת", "Spaced-review target")),
+      el("p", { dir: "auto" }, L(`היעד עכשיו ${pct(r.current)}.`, `The target now is ${pct(r.current)}.`) + (r.n > 0 ? L(` זכרת בפועל ${pct(r.observed)} (${r.n} חזרות).`, ` You actually remembered ${pct(r.observed)} (${r.n} reviews).`) : "")),
+      el("p", { dir: "auto" }, el("b", {}, L("הצעה", "Suggestion") + ": "), L(text[0], text[1])),
+      actionable ? el("button", { type: "button", class: "primary", onclick: () => set(r.suggested) }, L(`החלת ההצעה (${pct(r.suggested)})`, `Apply suggestion (${pct(r.suggested)})`)) : "",
+      actionable ? el("p", { class: "muted", dir: "auto" }, L("זו הצעה בלבד; שום דבר לא משתנה עד שתלחצי \"החלת ההצעה\".", "This is only a suggestion; nothing changes until you tap \"Apply suggestion\".")) : "",
+      el("label", { class: "ph-row" }, el("span", {}, L("יעד לקורס", "Course target")), pick));
   }
 
   function life() {
@@ -1363,7 +1397,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
       const f = card.fsrs;
       const before = { ...f, due: new Date(f.due), ...(f.last_review ? { last_review: new Date(f.last_review) } : {}) };
       const elapsedDays = before.last_review ? Math.floor((Date.now() - before.last_review.getTime()) / 86400000) : 0;
-      const next = scheduler.next(before, new Date(), r).card;
+      const next = schedulerFor(c).next(before, new Date(), r).card;
       card.fsrs = JSON.parse(JSON.stringify(next));
       card.due = next.due.toISOString();
       c.reviews.push({ cardId: card.id, t: Date.now(), rating: r, format: card.format, elapsedDays });

@@ -37,6 +37,10 @@ export interface StudyCourse {
   semesterEnd?: string;
   /** Her study groups' links (a WhatsApp group, Discord, Telegram, a shared drive): design StudyTogether. */
   groups?: StudyGroupLink[];
+  /** The spaced-repetition target (FSRS desired retention, 0.80 to 0.95); none = 0.90. Changed only by her choice. */
+  retention?: number;
+  /** When `retention` was last set (ms); the newer setting wins when the phone and the computer sync. */
+  retentionAt?: number;
 }
 
 /** A study group's link. */
@@ -889,6 +893,18 @@ function byId<T extends { id: string }>(a: T[], b: T[], gone: Set<string>, pick:
   return [...out.values()];
 }
 
+/** The newer of two retention settings (the one set last wins, even when it is "back to the default"). */
+function retentionOf(a: StudyCourse, b: StudyCourse): Pick<StudyCourse, "retention" | "retentionAt"> {
+  if ((b.retentionAt ?? 0) <= (a.retentionAt ?? 0)) return { ...(a.retention !== undefined ? { retention: a.retention } : {}), ...(a.retentionAt ? { retentionAt: a.retentionAt } : {}) };
+  return { ...(b.retention !== undefined ? { retention: b.retention } : {}), retentionAt: b.retentionAt! };
+}
+
+/** The course with exactly the given retention setting (none = the default, so a copy's older value is removed). */
+function withRetention(course: StudyCourse, r: Pick<StudyCourse, "retention" | "retentionAt">): StudyCourse {
+  const { retention: _r, retentionAt: _t, ...rest } = course;
+  return { ...rest, ...r };
+}
+
 /**
  * Merges two copies of a course (the phone's and the computer's) so studying in either place counts: everything from
  * both is kept, except what was deleted in either. For the same card, the copy reviewed last wins (its schedule is
@@ -919,7 +935,7 @@ export function mergeCourseData(a: StudyCourseData, b: StudyCourseData): StudyCo
   const focusSeen = new Set<number>();
   const focus = [...(a.focus ?? []), ...(b.focus ?? [])].filter((f) => !focusSeen.has(f.t) && focusSeen.add(f.t)).sort((x, y) => x.t - y.t).slice(-5000);
   return {
-    course: { ...a.course, ...field, ...(!a.course.examDate && b.course.examDate ? { examDate: b.course.examDate } : {}) },
+    course: withRetention({ ...a.course, ...field, ...(!a.course.examDate && b.course.examDate ? { examDate: b.course.examDate } : {}) }, retentionOf(a.course, b.course)),
     lectures: byId(a.lectures, b.lectures, gone, (x, y) => {
       const pick = lectureWeight(y) > lectureWeight(x) || (lectureWeight(y) === lectureWeight(x) && y.text.length > x.text.length) ? y : x;
       // Her notes are hers: the newer notes win whichever copy has the better summary.

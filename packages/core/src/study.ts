@@ -9,9 +9,9 @@ import { ocrText } from "./ocr.js";
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
-import { createEmptyCard, fsrs, Rating, type Card, type Grade } from "ts-fsrs";
+import { createEmptyCard, fsrs, generatorParameters, Rating, type Card, type Grade } from "ts-fsrs";
 import { downloadPicture } from "./look-pictures.js";
-import { exportDeck, parseDeck, mergeDeck, extractiveSummary, offlineTerms, clozeQuestions, QUESTION_CHECK_PROMPT, parseQuestionCheck, fixQuizQuestion, type QuestionCheck, backlogPlan, backlogOrder, type BacklogPlan, cleanStudyPrefs, type StudyPrefs, parseBibtex, parseRis, cleanProject, type StudyProject, ENGLISH_PROMPT, cleanEnglish, type EnglishPractice, speechStats, REHEARSE_PROMPT, LETTER_KINDS, letterPrompt, parseLetter, type LetterKind, TIMETABLE_PHOTO_PROMPT, cleanReadClasses, type ReadClass, noteCards, leechCards, LEECH_PROMPT, type LeechFix, PODCAST_PROMPT, parsePodcast, PALACE_PROMPT, cleanPalace, type StudyPalace, QUIZ_TALK_PROMPT, cleanSources, cleanDoi, parseOpenAlex, PAPERS_PROMPT, type StudySource, cleanGroupLinks, AUDIO_PROMPT, VIDEO_PROMPT, parseVideoSlides, CHAPTERS_PROMPT, parseChapters, lastStamp, TEACH_BACK_PROMPT, parseTeachBack, type TeachBackResult, cardsToReview, detectField, examPlan, findPassages, openSharedCourse, shareCourse, MISSED_PROMPT, tutorMessages, gradeMessages, gradeLine, cleanScript, explainMessages, TRANSLATE_PROMPT, type TutorMessage, type StudyPassage, type SharedCourse, jsonIn, mergeCourseData, STUDY_FIELDS, STUDY_FORMATS, topicMastery, weakLectures, type StudyCard, type StudyCourse, type StudyCourseData, type StudyFocus, type StudyPastExam, pastExamStyle, parseSyllabus, SYLLABUS_PROMPT, checkCalcQuestion, studyNext, type StudyNext, cardsFromTsv, dayKey, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, RECORDING_DEFAULTS, recordingExpired, semesterEnd, type StudyRecordingSettings, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, type StudyPicture, type StudyMediaKind, STUDY_TOOLS, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, type StudyLevel, type StudyMock, cleanGrades, type Grades, cleanHighlights, type StudyHighlight, alignSlides, stampedChunks, type StudySlide, cleanBoxes, cleanTimetable, classRemindNow, attendanceAskNow, type Timetable, searchStudy, type StudyHit, courseSummaryInput, parseCourseSummary, type StudyCourseSummary, type StudySyllabus, studyStreak, studyDays, focusWeek, goalToday, goalRemindNow, GOAL_DEFAULTS, GOAL_KINDS, type StudyGoal, type StudyActivity, type GoalKind, type StudyEnergy, weekRecap, studyBadges, type StudyBadge, WRITING_PROMPT, parseWritingFeedback, type WritingFeedback, type WritingStage, type StudyDrug, type StudyFormat, type StudyLecture, type StudyQuestion, type StudyQuiz, type StudyReview, type StudyTerm } from "@kesher/shared";
+import { clampRetention, courseRetention, exportDeck, parseDeck, mergeDeck, extractiveSummary, offlineTerms, clozeQuestions, QUESTION_CHECK_PROMPT, parseQuestionCheck, fixQuizQuestion, type QuestionCheck, backlogPlan, backlogOrder, type BacklogPlan, cleanStudyPrefs, type StudyPrefs, parseBibtex, parseRis, cleanProject, type StudyProject, ENGLISH_PROMPT, cleanEnglish, type EnglishPractice, speechStats, REHEARSE_PROMPT, LETTER_KINDS, letterPrompt, parseLetter, type LetterKind, TIMETABLE_PHOTO_PROMPT, cleanReadClasses, type ReadClass, noteCards, leechCards, LEECH_PROMPT, type LeechFix, PODCAST_PROMPT, parsePodcast, PALACE_PROMPT, cleanPalace, type StudyPalace, QUIZ_TALK_PROMPT, cleanSources, cleanDoi, parseOpenAlex, PAPERS_PROMPT, type StudySource, cleanGroupLinks, AUDIO_PROMPT, VIDEO_PROMPT, parseVideoSlides, CHAPTERS_PROMPT, parseChapters, lastStamp, TEACH_BACK_PROMPT, parseTeachBack, type TeachBackResult, cardsToReview, detectField, examPlan, findPassages, openSharedCourse, shareCourse, MISSED_PROMPT, tutorMessages, gradeMessages, gradeLine, cleanScript, explainMessages, TRANSLATE_PROMPT, type TutorMessage, type StudyPassage, type SharedCourse, jsonIn, mergeCourseData, STUDY_FIELDS, STUDY_FORMATS, topicMastery, weakLectures, type StudyCard, type StudyCourse, type StudyCourseData, type StudyFocus, type StudyPastExam, pastExamStyle, parseSyllabus, SYLLABUS_PROMPT, checkCalcQuestion, studyNext, type StudyNext, cardsFromTsv, dayKey, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, RECORDING_DEFAULTS, recordingExpired, semesterEnd, type StudyRecordingSettings, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, type StudyPicture, type StudyMediaKind, STUDY_TOOLS, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, type StudyLevel, type StudyMock, cleanGrades, type Grades, cleanHighlights, type StudyHighlight, alignSlides, stampedChunks, type StudySlide, cleanBoxes, cleanTimetable, classRemindNow, attendanceAskNow, type Timetable, searchStudy, type StudyHit, courseSummaryInput, parseCourseSummary, type StudyCourseSummary, type StudySyllabus, studyStreak, studyDays, focusWeek, goalToday, goalRemindNow, GOAL_DEFAULTS, GOAL_KINDS, type StudyGoal, type StudyActivity, type GoalKind, type StudyEnergy, weekRecap, studyBadges, type StudyBadge, WRITING_PROMPT, parseWritingFeedback, type WritingFeedback, type WritingStage, type StudyDrug, type StudyFormat, type StudyLecture, type StudyQuestion, type StudyQuiz, type StudyReview, type StudyTerm } from "@kesher/shared";
 import { documentText, type ModelTurn } from "@kesher/agent";
 
 /** Everything kept for one course. */
@@ -29,7 +29,7 @@ export function cleanCourseData(raw: unknown): CourseData | undefined {
   const d = raw as Partial<CourseData> | undefined;
   const c = d?.course;
   if (!c || typeof c.id !== "string" || !/^[a-z0-9-]{8,40}$/.test(c.id)) return undefined;
-  const course: StudyCourse = { id: c.id, name: str(c.name, 120) || "Course", createdAt: Number(c.createdAt) || Date.now(), ...(STUDY_FIELDS.some((f) => f.id === c.field) ? { field: c.field } : {}), ...(c.fieldChosen ? { fieldChosen: true } : {}), ...(typeof c.examDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.examDate) ? { examDate: c.examDate } : {}), ...(cleanGroupLinks(c.groups).length ? { groups: cleanGroupLinks(c.groups) } : {}) };
+  const course: StudyCourse = { id: c.id, name: str(c.name, 120) || "Course", createdAt: Number(c.createdAt) || Date.now(), ...(STUDY_FIELDS.some((f) => f.id === c.field) ? { field: c.field } : {}), ...(c.fieldChosen ? { fieldChosen: true } : {}), ...(typeof c.examDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.examDate) ? { examDate: c.examDate } : {}), ...(cleanGroupLinks(c.groups).length ? { groups: cleanGroupLinks(c.groups) } : {}), ...(typeof c.retention === "number" ? { retention: clampRetention(c.retention) } : {}), ...(Number(c.retentionAt) > 0 ? { retentionAt: Number(c.retentionAt) } : {}) };
   const lectures = arr<StudyLecture>(d.lectures, 2000).filter((l) => okId(l?.id)).map((l) => ({
     id: l.id, title: str(l.title, 200), date: /^\d{4}-\d{2}-\d{2}$/.test(l.date) ? l.date : new Date().toISOString().slice(0, 10), text: str(l.text, 400_000),
     ...(l.summary ? { summary: str(l.summary, 100_000) } : {}),
@@ -142,7 +142,8 @@ function latinMostly(text: string): boolean {
 
 /** The study store. */
 export class Study {
-  private readonly scheduler = fsrs();
+  /** One scheduler per target retention (0.80 to 0.95), made when first used. */
+  private readonly schedulers = new Map<number, ReturnType<typeof fsrs>>();
   private readonly cache = new Map<string, CourseData>();
   private writing = Promise.resolve();
 
@@ -1747,6 +1748,30 @@ export class Study {
     return cardsToReview(d, Date.now(), limit);
   }
 
+  /** The scheduler for a course's target retention. */
+  private schedulerFor(retention: number): ReturnType<typeof fsrs> {
+    let s = this.schedulers.get(retention);
+    if (!s) this.schedulers.set(retention, s = fsrs(generatorParameters({ request_retention: retention })));
+    return s;
+  }
+
+  /**
+   * Sets the course's desired retention (the share of cards she should still remember when they come back). Always her
+   * own choice, from the card's "apply" button or its list; nothing sets it by itself. The default (0.90) clears it.
+   * @param id the course
+   * @param value 0.80 to 0.95 (kept inside that range)
+   */
+  async setRetention(id: string, value: number): Promise<StudyCourse> {
+    if (typeof value !== "number" || !Number.isFinite(value)) throw Object.assign(new Error("The target is a number from 0.80 to 0.95."), { statusCode: 400 });
+    const d = await this.get(id);
+    const v = clampRetention(value);
+    if (v === courseRetention(undefined)) delete d.course.retention;
+    else d.course.retention = v;
+    d.course.retentionAt = Date.now();
+    await this.save(d);
+    return d.course;
+  }
+
   /** Records a review (1 again … 4 easy) and schedules the card's next one. */
   async review(id: string, cardId: string, rating: number, sure?: boolean): Promise<StudyCard> {
     if (!isGrade(rating)) throw Object.assign(new Error("Rating is 1 to 4."), { statusCode: 400 });
@@ -1756,7 +1781,7 @@ export class Study {
     const now = new Date();
     const before = toCard(card);
     const elapsedDays = before.last_review ? Math.floor((now.getTime() - before.last_review.getTime()) / 86_400_000) : 0;
-    const next = this.scheduler.next(before, now, rating).card;
+    const next = this.schedulerFor(courseRetention(d.course)).next(before, now, rating).card;
     card.fsrs = fromCard(next);
     card.due = next.due.toISOString();
     d.reviews.push({ cardId, t: now.getTime(), rating, format: card.format, ...(card.kind ? { kind: card.kind } : {}), elapsedDays, ...(typeof sure === "boolean" ? { sure } : {}) });

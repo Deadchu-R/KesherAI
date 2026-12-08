@@ -3,6 +3,7 @@
  * anywhere and never downloaded; a picture is shrunk to a small JPEG/PNG data URL first. These are the pure parts
  * (the key, the checks and the size limits); the page does the file picking and the shrinking.
  */
+import type { DeckPicture } from "@kesher/shared";
 
 /** localStorage key of the whole map. */
 export const TERM_PICS_KEY = "kesherai.study.termPictures";
@@ -52,4 +53,21 @@ export function fitSize(w: number, h: number): { w: number; h: number } {
   if (!(w > 0) || !(h > 0)) return { w: 1, h: 1 };
   const k = Math.min(1, PIC_SIDE / Math.max(w, h));
   return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+}
+
+/**
+ * Her pictures as a deck file lists them: each with the title of its lecture and the term, instead of the lecture's
+ * id (ids differ between devices). Pictures of lectures that no longer exist are left out.
+ * @param map the pictures kept on this device
+ * @param lectures the course's lectures (id and title)
+ */
+export function picturesForDeck(map: TermPictures, lectures: Array<{ id: string; title: string }>): DeckPicture[] {
+  const titles = new Map(lectures.map((l) => [l.id, l.title]));
+  const out: DeckPicture[] = [];
+  for (const [key, url] of Object.entries(map)) {
+    const [lectureId = "", term = ""] = key.split("\u0000");
+    const lecture = titles.get(lectureId);
+    if (lecture !== undefined && term) out.push({ lecture, term, url });
+  }
+  return out;
 }

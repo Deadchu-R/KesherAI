@@ -5668,3 +5668,10 @@ Node 22), not on the PC.
 - Open questions: RAM is 96 GB (log) or 64 GB (task text)? Which engine build is on the PC now (b12110 predates `--moe-cache-mib`)? Is an engine update acceptable (download needs Roee's ok)?
 - Stopped at: research written, tasks added to the work list; next is step 1 (GGUF MoE reader) when the lead hands it out. Secondary sources: the vLLM answer is from a forum bot, the ik_llama page could not be fetched (its numbers come from the earlier techyon entry and the Doctor-Shotgun guide).
 - Sources: [llama.cpp offload guide](https://huggingface.co/blog/Doctor-Shotgun/llamacpp-moe-offload-guide), [Hardware Corner 3090 gpt-oss-120B](https://www.hardware-corner.net/guides/gpt-oss-offloading-moe-layers/), [KTransformers + SGLang](https://lmsys.org/blog/2025-10-22-KTransformers), [ktransformers PyPI](https://pypi.org/project/ktransformers/), [vLLM forum](https://discuss.vllm.ai/t/enable-expert-offloading/1884), [llama.cpp discussion #18049 (fit)](https://github.com/ggml-org/llama.cpp/discussions/18049), earlier entries 2026-11-10 (moe-cache) and the ik_llama notes.
+
+## 2026-12-08 - Study: per-course desired retention and term pictures in the deck file (build note, study-d)
+- Decision: the target is one number per course (0.80 to 0.95, default 0.90, FSRS `request_retention`), changed only by her tap ("Apply suggestion") or her own pick in a list; the suggestion from `suggestRetention` never writes it. Same as Anki's per-preset desired retention, which is also a manual setting.
+- Sync: the newer `retentionAt` wins, so choosing the default on one device also resets the other.
+- Term pictures live in the browser (localStorage, shrunk to 220 px, at most 60), so the deck file gets them on the client when the checkbox is ticked; the server route is unchanged.
+- Language and weight: no new runtime; one scheduler object per target value (cached). Nothing to measure.
+- Stopped at: placing imported term pictures into matching lectures (match by lecture title and term) and a phone-side picture picker.
