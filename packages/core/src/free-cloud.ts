@@ -136,6 +136,8 @@ export class RateLimiter {
   private stamps: number[] = [];
   private day = "";
   private dayUsed = 0;
+  /** Tokens the provider reported today (input + output); only calls that reported usage count. */
+  private dayTokens = 0;
   private blockedUntil = 0;
   private strikes = 0;
 
@@ -192,16 +194,35 @@ export class RateLimiter {
     return { minute: this.stamps.length, day: this.dayUsed, blockedUntil: this.blockedUntil > now ? this.blockedUntil : 0 };
   }
 
+  /**
+   * Adds the tokens a finished call reported.
+   *
+   * @param n - Input plus output tokens (ignored when not a positive finite number).
+   * @param now - The clock (ms), to roll the day first.
+   */
+  addTokens(n: number, now: number): void {
+    if (!Number.isFinite(n) || n <= 0) return;
+    this.roll(now);
+    this.dayTokens = Math.min(this.dayTokens + Math.floor(n), Number.MAX_SAFE_INTEGER);
+  }
+
+  /** Today's reported tokens (0 after the day rolled over). */
+  tokens(now: number): number {
+    this.roll(now);
+    return this.dayTokens;
+  }
+
   /** What to keep across a restart. */
-  snapshot(): { day: string; dayUsed: number; blockedUntil: number } {
-    return { day: this.day, dayUsed: this.dayUsed, blockedUntil: this.blockedUntil };
+  snapshot(): { day: string; dayUsed: number; dayTokens: number; blockedUntil: number } {
+    return { day: this.day, dayUsed: this.dayUsed, dayTokens: this.dayTokens, blockedUntil: this.blockedUntil };
   }
 
   /** Reads {@link snapshot}. */
-  restore(s: { day?: string; dayUsed?: number; blockedUntil?: number } | undefined, now: number): void {
+  restore(s: { day?: string; dayUsed?: number; dayTokens?: number; blockedUntil?: number } | undefined, now: number): void {
     if (!s) return;
     this.day = typeof s.day === "string" ? s.day : "";
     this.dayUsed = Number.isFinite(s.dayUsed) ? Math.max(0, Number(s.dayUsed)) : 0;
+    this.dayTokens = Number.isFinite(s.dayTokens) ? Math.max(0, Math.min(Number(s.dayTokens), Number.MAX_SAFE_INTEGER)) : 0;
     this.blockedUntil = Number.isFinite(s.blockedUntil) ? Number(s.blockedUntil) : 0;
     this.roll(now);
   }
@@ -211,6 +232,7 @@ export class RateLimiter {
     if (today !== this.day) {
       this.day = today;
       this.dayUsed = 0;
+      this.dayTokens = 0;
     }
     while (this.stamps.length && this.stamps[0]! <= now - MINUTE) this.stamps.shift();
   }
@@ -293,6 +315,8 @@ export interface FreeProviderStatus {
   until?: number;
   minute: { used: number; limit: number };
   day: { used: number; limit: number };
+  /** Tokens (input + output) the provider reported today; absent when none was reported. */
+  tokensToday?: number;
   model: string;
   /** The last error, with secrets removed. */
   lastError?: string;
@@ -301,8 +325,8 @@ export interface FreeProviderStatus {
 
 /** Where the pool keeps the day counters across restarts. */
 export interface FreeCloudStore {
-  load(): Record<string, { day?: string; dayUsed?: number; blockedUntil?: number }>;
-  save(state: Record<string, { day: string; dayUsed: number; blockedUntil: number }>): void;
+  load(): Record<string, { day?: string; dayUsed?: number; dayTokens?: number; blockedUntil?: number }>;
+  save(state: Record<string, { day: string; dayUsed: number; dayTokens: number; blockedUntil: number }>): void;
 }
 
 /** What the pool needs from the app. */
@@ -343,7 +367,7 @@ export class FreeCloudPool {
 
   private persist(): void {
     if (!this.d.store) return;
-    const out: Record<string, { day: string; dayUsed: number; blockedUntil: number }> = {};
+    const out: Record<string, { day: string; dayUsed: number; dayTokens: number; blockedUntil: number }> = {};
     for (const [id, m] of this.members) out[id] = m.limiter.snapshot();
     this.d.store.save(out);
   }
@@ -503,6 +527,7 @@ export class FreeCloudPool {
       const configured = !!this.config(id)?.apiKey && !!this.d.registry.get(id);
       const enabled = !s.disabled.includes(id);
       const u = m.limiter.usage(now);
+      const tokens = m.limiter.tokens(now);
       const block = m.limiter.check(now);
       const paused = m.breaker.until(now);
       const state: FreeProviderStatus["state"] = !configured ? "nokey" : !enabled ? "off" : paused ? "paused" : !block.ok ? "limited" : "ready";
@@ -515,6 +540,7 @@ export class FreeCloudPool {
         ...(until ? { until } : {}),
         minute: { used: u.minute, limit: m.info.limits.rpm },
         day: { used: u.day, limit: m.info.limits.rpd },
+        ...(tokens ? { tokensToday: tokens } : {}),
         model: this.modelFor(id),
         ...(m.lastError ? { lastError: m.lastError } : {}),
         ...(m.lastOkAt ? { lastOkAt: m.lastOkAt } : {}),
@@ -539,10 +565,13 @@ export class FreeCloudPool {
           try {
             // Free tiers that may train (Mistral, OpenRouter's free models) get sensitive things hidden: privacy-guard.ts.
             const { messages } = guardMessages(`${id}/${model}`, req.messages);
-            return await provider.chatWithTools({ providerModelId: model, messages, tools: req.tools, ...(req.maxTokens ? { maxTokens: req.maxTokens } : {}) }, signal, (t) => {
+            const res = await provider.chatWithTools({ providerModelId: model, messages, tools: req.tools, ...(req.maxTokens ? { maxTokens: req.maxTokens } : {}) }, signal, (t) => {
               shown += t.length;
               onText(t);
             });
+            // Tokens only when the provider reported them (the usage meter never guesses).
+            this.members.get(id)?.limiter.addTokens((res.usage?.inputTokens ?? 0) + (res.usage?.outputTokens ?? 0), this.now());
+            return res;
           } catch (e) {
             if (shown > 0) throw Object.assign(e as Error, { noFallback: true });
             throw e;

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { FailureSummary, ProviderQuota } from "@kesher/shared";
-import { barView, failuresOf, inWords, otherFailures, parseUsage, usageFromResult, usageLine } from "./provider-usage.js";
+import { barView, failuresOf, inWords, otherFailures, parseUsage, tokensToday, usageFromResult, usageLine } from "./provider-usage.js";
 import { BUILT_IN, findSurface, itemFromResult, loadSurfaceReaders, resultExtra } from "./surfaces.js";
 
 // The readers (what each tool step made) load on first use in the app; load them before the tests read results.
@@ -78,4 +78,13 @@ test("barView says when a bar runs out at the current pace, only if that is befo
   assert.equal(barView({ label: "day", left: 0.3, outAt: NOW + 6 * 3_600_000, resetAt: NOW + 5 * 3_600_000 }, NOW).burn, undefined);
   assert.equal(barView({ label: "day", left: 0.3, outAt: NOW - 1 }, NOW).burn, undefined);
   assert.equal(barView({ label: "day", left: 0.3, outAt: NOW + 3_600_000 }, NOW).burn?.en, "At this pace it runs out in 1h");
+});
+
+test("tokensToday: nothing when none was reported, a short form otherwise, both languages", () => {
+  assert.equal(tokensToday(undefined), undefined);
+  assert.equal(tokensToday(0), undefined);
+  assert.deepEqual(tokensToday(950), { he: "950 טוקנים היום", en: "950 tokens today" });
+  assert.equal(tokensToday(1500)?.en, "1.5K tokens today");
+  assert.equal(tokensToday(42_000)?.en, "42K tokens today");
+  assert.equal(tokensToday(3_400_000)?.he, "3.4M טוקנים היום");
 });

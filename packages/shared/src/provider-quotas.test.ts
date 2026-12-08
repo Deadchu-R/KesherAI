@@ -198,3 +198,12 @@ test("quota failover: an out provider's row says where its waiting work went; th
   assert.deepEqual(clean[0]!.movedTo?.[0], { name: "Ghost CLI", tasks: 2 });
   assert.ok((clean[0]!.movedTo?.length ?? 0) <= 6);
 });
+
+test("free cloud helpers carry today's reported tokens, and the cleaner keeps only a sane number", () => {
+  const rows = buildProviderQuotas({ now: NOW, freeCloud: [{ id: "fc-groq", name: "Groq", configured: true, enabled: true, state: "ready", day: { used: 3, limit: 100 }, tokensToday: 4200 }, { id: "fc-mistral", name: "Mistral", configured: true, enabled: true, state: "ready", day: { used: 1, limit: 0 } }] });
+  assert.equal(rows[rows.length - 2]!.tokensToday, 4200);
+  assert.equal("tokensToday" in rows[rows.length - 1]!, false);
+  const clean = cleanProviderQuotas(JSON.parse(JSON.stringify(rows)));
+  assert.deepEqual(clean, rows);
+  assert.equal(cleanProviderQuotas([{ ...rows[rows.length - 2], tokensToday: -4 }])[0]!.tokensToday, undefined);
+});

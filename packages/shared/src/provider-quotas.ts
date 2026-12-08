@@ -58,6 +58,8 @@ export interface ProviderQuota {
   bars: QuotaBar[];
   /** Runs today (UTC day, as the PC counts its days). */
   today?: QuotaCounts;
+  /** Tokens (input + output) the provider reported today; absent when it reports none. */
+  tokensToday?: number;
   /** Runs in the whole report, and since when (ms). */
   total?: QuotaCounts & { since?: number };
   /** Average minutes of a finished run. */
@@ -106,7 +108,7 @@ export interface ProviderQuotaInput {
     moves?: Array<{ from: Exclude<InboxExecutor, "auto">; to: Exclude<InboxExecutor, "auto"> }>;
   };
   /** The free cloud helpers of chats (`/api/free-cloud`'s providers). */
-  freeCloud?: Array<{ id: string; name?: string; configured: boolean; enabled: boolean; state: string; until?: number; day: { used: number; limit: number }; lastOkAt?: number }>;
+  freeCloud?: Array<{ id: string; name?: string; configured: boolean; enabled: boolean; state: string; until?: number; day: { used: number; limit: number }; tokensToday?: number; lastOkAt?: number }>;
   /** The built-in engine: loaded or not, and its model file (a path is cut to the file name). */
   local?: { loaded: boolean; model?: string };
 }
@@ -277,7 +279,7 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
     if (!p.configured) continue;
     const until = later(p.until);
     const bar: QuotaBar = { label: "day", used: p.day.used, ...(p.day.limit ? { limit: p.day.limit } : {}), ...(until ? { resetAt: until } : p.day.limit && p.day.used >= p.day.limit ? { resetAt: nextUtcDay(now) } : {}) };
-    out.push({ id: `cloud-${p.id}`.slice(0, 64), kind: "free", group: "chat", name: (p.name ?? p.id).slice(0, QUOTA_LIMITS.nameChars), state: !p.enabled || p.state === "off" ? "off" : until ? "out" : p.day.limit ? stateOf([bar]) : "ok", bars: [bar], ...(until ? { until } : {}), readAt: now });
+    out.push({ id: `cloud-${p.id}`.slice(0, 64), kind: "free", group: "chat", name: (p.name ?? p.id).slice(0, QUOTA_LIMITS.nameChars), state: !p.enabled || p.state === "off" ? "off" : until ? "out" : p.day.limit ? stateOf([bar]) : "ok", bars: [bar], ...(p.tokensToday ? { tokensToday: p.tokensToday } : {}), ...(until ? { until } : {}), readAt: now });
   }
   // Where the work of each task agent went while it was out (the row ids are the executors' ids).
   for (const row of out) {
@@ -357,6 +359,7 @@ export function cleanProviderQuotas(x: unknown): ProviderQuota[] {
       state: STATES.includes(q.state as QuotaState) ? (q.state as QuotaState) : "unknown",
       bars: Array.isArray(q.bars) ? q.bars.slice(0, QUOTA_LIMITS.bars).map(cleanBar).filter((b): b is QuotaBar => !!b) : [],
       ...opt("today", cleanCounts(q.today)),
+      ...opt("tokensToday", n0(q.tokensToday) || undefined),
       ...opt("total", total ? { ...total, ...opt("since", since || undefined) } : undefined),
       ...opt("avgMinutes", avg),
       ...opt("health", h && ms !== undefined && at ? { ok: h.ok === true, model: line(h.model, QUOTA_LIMITS.nameChars), ms, at } : undefined),

@@ -9,6 +9,18 @@
 import { cleanProviderQuotas, shareLeft, type FailureCode, type FailureSide, type FailureSummary, type ProviderQuota, type QuotaBar } from "@kesher/shared";
 import type { ResultExtra } from "./surfaces";
 
+/**
+ * Today's reported tokens in a short form ("1.2K", "3.4M").
+ *
+ * @param n - Tokens the provider reported today.
+ * @returns "1,234 tokens today" in both languages, or undefined when the provider reported none.
+ */
+export function tokensToday(n: number | undefined): Words | undefined {
+  if (!n || n <= 0) return undefined;
+  const short = n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}K` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
+  return { he: `${short} טוקנים היום`, en: `${short} tokens today` };
+}
+
 /** The surface data kind the `provider_usage` chat tool sets. */
 export const USAGE_DATA_KIND = "provider-usage";
 

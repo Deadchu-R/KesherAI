@@ -11,6 +11,8 @@ function setup(over: Partial<FreeCloudSettings> = {}) {
   let now = Date.UTC(2026, 10, 22, 10, 0, 0);
   const calls: string[] = [];
   const fail: Record<string, { status: number; headers?: Record<string, string>; message?: string } | undefined> = {};
+  /** Usage the fake providers report with their next answers (none: they report nothing). */
+  const reported: { usage?: { inputTokens: number; outputTokens: number } } = {};
   const ids = ["fc-groq", "fc-openrouter", "fc-mistral"];
   const configs: ProviderConfig[] = ids.map((id) => ({ id, type: "free-cloud", apiKey: id === "fc-groq" ? KEY : `key-${id}-abcdefgh`, baseUrl: "https://x" }));
   const provider = (id: string) => ({
@@ -19,14 +21,14 @@ function setup(over: Partial<FreeCloudSettings> = {}) {
       calls.push(id);
       const f = fail[id];
       if (f) throw Object.assign(new Error(f.message ?? `POST https://x → ${f.status} err: ${KEY}`), { status: f.status, rateHeaders: f.headers ?? {} });
-      return { text: `from ${id}`, toolCalls: [] };
+      return { text: `from ${id}`, toolCalls: [], ...(reported.usage ? { usage: reported.usage } : {}) };
     },
   });
   const registry = { list: () => configs.map((config) => ({ config, provider: provider(config.id) })), get: (id: string) => (ids.includes(id) ? provider(id) : undefined) } as unknown as ProviderRegistry;
   const settings: FreeCloudSettings = { order: ["fc-groq", "fc-openrouter", "fc-mistral"], disabled: [], chatFallback: false, backgroundFallback: true, models: {}, ...over };
   const pool = new FreeCloudPool({ registry, settings: () => settings, now: () => now });
   const ask = () => pool.run("background", async (id) => (await registry.get(id)!.chatWithTools!({ providerModelId: "m", messages: [], tools: [] })).text);
-  return { pool, calls, fail, ask, settings, advance: (ms: number) => (now += ms) };
+  return { pool, calls, fail, reported, ask, settings, advance: (ms: number) => (now += ms) };
 }
 
 test("a model with a price above zero is refused, a :free one is allowed", () => {
@@ -163,4 +165,30 @@ test("parseModelList: Cloudflare rows are named by their @cf name, not their UUI
   const json = { result: [{ id: "fd81c856-07a9-4965-9241-a124f369826c", name: "@cf/meta/llama-3.1-8b-instruct" }, { id: "plain-id", name: "x" }] };
   const ids = parseModelList("fc-cloudflare", json).map((m) => m.id);
   assert.deepEqual(ids, ["@cf/meta/llama-3.1-8b-instruct", "plain-id"]);
+});
+
+test("the day's tokens count only what the provider reported, roll over at midnight and survive a restart", async () => {
+  const t = setup();
+  const turn = t.pool.turn("background");
+  const go = () => turn({ messages: [], tools: [] }, new AbortController().signal, () => undefined);
+  await go();
+  assert.equal(t.pool.status()[0]?.tokensToday, undefined, "no usage reported: no number");
+  t.reported.usage = { inputTokens: 120, outputTokens: 30 };
+  await go();
+  await go();
+  assert.equal(t.pool.status()[0]?.tokensToday, 300);
+  assert.equal(t.pool.status()[1]?.tokensToday, undefined, "another provider is not touched");
+  t.advance(15 * 3_600_000);
+  assert.equal(t.pool.status()[0]?.tokensToday, undefined, "a new UTC day starts from zero");
+  const l = new RateLimiter({ rpm: 0, rpd: 0 });
+  const noon = Date.UTC(2026, 10, 22, 12);
+  l.addTokens(50, noon);
+  l.addTokens(-5, noon);
+  l.addTokens(Number.NaN, noon);
+  const kept = l.snapshot();
+  assert.equal(kept.dayTokens, 50);
+  const back = new RateLimiter({ rpm: 0, rpd: 0 });
+  back.restore(JSON.parse(JSON.stringify(kept)), noon);
+  assert.equal(back.tokens(noon), 50);
+  assert.equal(back.tokens(noon + 86_400_000), 0);
 });
