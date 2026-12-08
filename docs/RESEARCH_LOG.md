@@ -5425,3 +5425,9 @@ Source: Gemini report `gemini-2026-12-01-kesherai-models-smart-split-of.md`; tas
 Tasks: ⬜ real two-computer run; ⬜ tunnel hop between the gates (tailnet address or cloudflared TCP); ⬜ start the helper from the
 model's computer and feed `rpcSplitArgs`; ⬜ chat tool/surface for start and stop.
 Stopped at: built and unit tested with fakes; waiting for a second computer.
+
+## 2026-12-08 — Train models: the generic runner and the "what can be trained here" card (build note)
+- Built: `training-runner.ts` (kinds with their needs and the category their result plugs into, `supportFor` blockers as codes the page words in Hebrew and English, dry run, one job at a time, result copied only from the job's own work folder and only as an allowed file type, no overwrite, dataset named not pathed), routes `GET /api/training/catalog` and `POST /api/training/run`, page card on Train models (also in the chat page panel and remote). Games: a running game is a blocker, so a training never starts under one; nothing loads at start (a trainer starts only with its job).
+- Language and weight: TypeScript on the existing server, no new process; the only heavy part is the trainer itself (Python, GPU), started on demand.
+- Left: real trainers for embeddings and music (GPU run on the PC), then move the picture and chat trainers onto the same runner.
+- Stopped at: needs a look on the PC and the phone (390 px) and a first real embeddings trainer.

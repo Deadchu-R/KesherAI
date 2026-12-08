@@ -1,0 +1,127 @@
+{
+  "group": "אימון: מה נתמך ולאן התוצאה מתחברת · Training catalog",
+  "now": "2026-12-08T12:00:00Z",
+  "boards": [
+    {
+      "id": "TrainingCatalog",
+      "title": "\"מה אפשר לאמן כאן\" באימון מודלים: לכל סוג מה חסר במחשב הזה ולאיזו קטגוריה התוצאה מתחברת; בדיקה לא משנה כלום. אותו דף בצ'אט ובטלפון",
+      "titleEn": "\"What can be trained here\" on Train models: per kind what this computer lacks and which category the result plugs into; a check changes nothing. Same page in the chat and on the phone",
+      "route": "#/training",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/voice-clone",
+          "json": {
+            "installed": false,
+            "log": [],
+            "voices": [],
+            "langs": [
+              "he",
+              "en"
+            ]
+          }
+        },
+        {
+          "url": "**/api/training",
+          "json": {
+            "kinds": [
+              {
+                "id": "image-lora",
+                "ready": true,
+                "notes": []
+              },
+              {
+                "id": "chat-lora",
+                "ready": true,
+                "notes": []
+              },
+              {
+                "id": "voice",
+                "ready": true,
+                "notes": []
+              }
+            ],
+            "jobs": []
+          }
+        },
+        {
+          "url": "**/api/training/catalog",
+          "json": {
+            "kinds": [
+              {
+                "id": "image-lora",
+                "category": "images",
+                "minVramGb": 8,
+                "support": {
+                  "supported": true,
+                  "blockers": [],
+                  "needVramGb": 8
+                }
+              },
+              {
+                "id": "chat-lora",
+                "category": "chat",
+                "minVramGb": 8,
+                "support": {
+                  "supported": true,
+                  "blockers": [],
+                  "needVramGb": 8
+                }
+              },
+              {
+                "id": "embeddings",
+                "category": "knowledge",
+                "minVramGb": 6,
+                "support": {
+                  "supported": false,
+                  "blockers": [
+                    "engine"
+                  ],
+                  "needVramGb": 6
+                }
+              },
+              {
+                "id": "music-lora",
+                "category": "audio",
+                "minVramGb": 12,
+                "support": {
+                  "supported": false,
+                  "blockers": [
+                    "gpu",
+                    "engine"
+                  ],
+                  "needVramGb": 12
+                }
+              }
+            ],
+            "jobs": []
+          }
+        },
+        {
+          "url": "**/api/training/datasets",
+          "json": [
+            {
+              "name": "my-texts",
+              "file": "my-texts.jsonl",
+              "examples": 240,
+              "bytes": 182000
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".train-kinds"
+        }
+      ]
+    }
+  ]
+}
