@@ -1230,10 +1230,14 @@
         g.putImageData(d, 0, 0);
       }
     } else if (A.COLOR_KINDS.includes(l.adj.kind)) {
-      g.drawImage(base, 0, 0);
-      const d = g.getImageData(0, 0, out.width, out.height);
-      A.colorPixels(d.data, l.adj.kind, l.adj.amount);
-      g.putImageData(d, 0, 0);
+      const gpu = GL?.applyColor(base, l.adj.kind, l.adj.amount);
+      if (gpu) g.drawImage(gpu, 0, 0);
+      else {
+        g.drawImage(base, 0, 0);
+        const d = g.getImageData(0, 0, out.width, out.height);
+        A.colorPixels(d.data, l.adj.kind, l.adj.amount);
+        g.putImageData(d, 0, 0);
+      }
     } else if (A.adjRange(l.adj)) {
       g.drawImage(base, 0, 0);
       const d = g.getImageData(0, 0, out.width, out.height);

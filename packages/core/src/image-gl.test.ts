@@ -94,6 +94,55 @@ test("WebGL2 lookup tables match the canvas path, upright, with per-channel curv
   }
 });
 
+test("WebGL2 vibrance and warmth match the canvas colour maths within one level", async (t) => {
+  const env = await openPage();
+  if (!env) return t.skip("no Playwright Chromium here");
+  try {
+    const r = await env.page.evaluate(async () => {
+      const A = await import("http://kesher.test/adjust.js");
+      const { createGlLut } = await import("http://kesher.test/gl-adjust.js");
+      const w = 31, h = 19;
+      const src = document.createElement("canvas");
+      src.width = w;
+      src.height = h;
+      const g = src.getContext("2d", { willReadFrequently: true })!;
+      const img = g.createImageData(w, h);
+      for (let i = 0; i < w * h; i++) {
+        img.data[i * 4] = (i * 11) % 256;
+        img.data[i * 4 + 1] = (i * 17 + 30) % 256;
+        img.data[i * 4 + 2] = (i * 5 + 200) % 256;
+        img.data[i * 4 + 3] = 255;
+      }
+      img.data.set([0, 0, 0, 255, 255, 255, 255, 255], 0); // black and white corners: no division trouble
+      g.putImageData(img, 0, 0);
+      const gl = createGlLut();
+      const out = document.createElement("canvas");
+      out.width = w;
+      out.height = h;
+      const o = out.getContext("2d", { willReadFrequently: true })!;
+      const diffs: Record<string, number> = {};
+      for (const [kind, amount] of [["warmth", 160], ["warmth", 30], ["vibrance", 200], ["vibrance", 20], ["vibrance", 100]] as const) {
+        const gpu = gl.applyColor(src, kind, amount);
+        if (!gpu) return { gl: false };
+        o.clearRect(0, 0, w, h);
+        o.drawImage(gpu, 0, 0);
+        const got = o.getImageData(0, 0, w, h).data;
+        const want = g.getImageData(0, 0, w, h);
+        A.colorPixels(want.data, kind, amount);
+        let m = 0;
+        for (let i = 0; i < got.length; i++) m = Math.max(m, Math.abs(got[i] - want.data[i]));
+        diffs[`${kind}${amount}`] = m;
+      }
+      return { gl: true, diffs, other: gl.applyColor(src, "sepia", 120) };
+    });
+    if (!r.gl) return t.skip("no WebGL2 in this Chromium");
+    for (const [k, d] of Object.entries(r.diffs ?? {})) assert.ok(d <= 1, `${k}: off by ${d}`);
+    assert.equal(r.other, null, "other kinds stay on the canvas path");
+  } finally {
+    await env.browser.close();
+  }
+});
+
 test("without WebGL2 the runner answers null, so the editor keeps the canvas path", async (t) => {
   const env = await openPage();
   if (!env) return t.skip("no Playwright Chromium here");

@@ -1,5 +1,5 @@
 // WebGL2 path for the live adjustment layers that are lookup tables (Curves with its red / green / blue curves, Levels,
-// Shadows, Highlights): the picture goes to the graphics card once and one small shader maps every pixel, instead of a
+// Shadows, Highlights) and the two colour kinds (Vibrance, Warmth): the picture goes to the graphics card once and one small shader maps every pixel, instead of a
 // JavaScript loop over getImageData. Everything else, and any page without WebGL2 (an old phone, a lost context, a
 // picture larger than the card allows), keeps the canvas path: `apply` then answers null and the caller does it itself.
 // The result is the same bytes as the canvas path for opaque pixels (checked in packages/core/src/image-gl.test.ts).
@@ -18,23 +18,40 @@ const FRAG = `#version 300 es
 precision highp float;
 uniform sampler2D src;
 uniform sampler2D lut;
+uniform int mode;   // 0 = lookup tables, 1 = warmth, 2 = vibrance (the same maths as adjust.js colorPixels)
+uniform float s;    // (amount - 100) / 100, for modes 1 and 2
 in vec2 uv;
 out vec4 color;
 void main() {
   vec4 c = texture(src, uv);
   ivec3 i = ivec3(c.rgb * 255.0 + 0.5);
-  color = vec4(texelFetch(lut, ivec2(i.r, 0), 0).r, texelFetch(lut, ivec2(i.g, 0), 0).g, texelFetch(lut, ivec2(i.b, 0), 0).b, c.a);
+  if (mode == 0) {
+    color = vec4(texelFetch(lut, ivec2(i.r, 0), 0).r, texelFetch(lut, ivec2(i.g, 0), 0).g, texelFetch(lut, ivec2(i.b, 0), 0).b, c.a);
+    return;
+  }
+  vec3 v = vec3(i);
+  if (mode == 1) {
+    v.r += s * 40.0;
+    v.b -= s * 40.0;
+  } else {
+    float mx = max(v.r, max(v.g, v.b));
+    float sat = mx == 0.0 ? 0.0 : (mx - min(v.r, min(v.g, v.b))) / mx;
+    float k = 1.0 + s * (1.0 - sat);
+    float grey = 0.299 * v.r + 0.587 * v.g + 0.114 * v.b;
+    v = grey + (v - grey) * k;
+  }
+  color = vec4(clamp(floor(v + 0.5), 0.0, 255.0) / 255.0, c.a);
 }`;
 
 /**
  * A reusable WebGL2 lookup-table runner. Nothing is created until the first `apply`; when WebGL2 is missing or fails
  * it turns itself off for good and every `apply` answers null.
  * @param {() => HTMLCanvasElement | OffscreenCanvas} [makeCanvas]  where to draw (a test can pass its own)
- * @returns {{ apply: (source: CanvasImageSource & {width: number, height: number}, lut: Uint8ClampedArray | Uint8ClampedArray[]) => HTMLCanvasElement | OffscreenCanvas | null, ready: () => boolean }}
+ * @returns {{ apply: (source: CanvasImageSource & {width: number, height: number}, lut: Uint8ClampedArray | Uint8ClampedArray[]) => HTMLCanvasElement | OffscreenCanvas | null, applyColor: (source: CanvasImageSource & {width: number, height: number}, kind: string, amount: number) => HTMLCanvasElement | OffscreenCanvas | null, ready: () => boolean }}
  */
 export function createGlLut(makeCanvas = () => document.createElement("canvas")) {
   let off = false;
-  /** @type {null | {gl: WebGL2RenderingContext, canvas: HTMLCanvasElement | OffscreenCanvas, src: WebGLTexture, lut: WebGLTexture, max: number}} */
+  /** @type {null | {gl: WebGL2RenderingContext, canvas: HTMLCanvasElement | OffscreenCanvas, src: WebGLTexture, lut: WebGLTexture, mode: WebGLUniformLocation | null, amount: WebGLUniformLocation | null, max: number}} */
   let st = null;
   const lutBytes = new Uint8Array(256 * 4);
 
@@ -77,34 +94,39 @@ export function createGlLut(makeCanvas = () => document.createElement("canvas"))
     gl.uniform1i(gl.getUniformLocation(prog, "lut"), 1);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    return { gl, canvas, src, lut, max: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
+    return { gl, canvas, src, lut, mode: gl.getUniformLocation(prog, "mode"), amount: gl.getUniformLocation(prog, "s"), max: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
   }
 
   /**
-   * Run the lookup table(s) over `source` on the graphics card.
-   * @param {CanvasImageSource & {width: number, height: number}} source  e.g. the canvas of what is under the layer
-   * @param {Uint8ClampedArray | Uint8ClampedArray[]} lut  one 256-entry table, or [red, green, blue] tables
-   * @returns {HTMLCanvasElement | OffscreenCanvas | null}  a shared canvas (draw it before the next call), or null = use the canvas path
+   * Draw `source` through the shader in `mode` (0 tables, 1 warmth, 2 vibrance); null = use the canvas path.
+   * @param {CanvasImageSource & {width: number, height: number}} source
+   * @param {number} mode  @param {number} s  the colour strength  @param {Uint8ClampedArray[] | null} luts  [r, g, b] tables for mode 0
    */
-  function apply(source, lut) {
+  function run(source, mode, s, luts) {
     if (off || !source.width || !source.height) return null;
     try {
       st ||= setup();
       if (!st) { off = true; return null; }
       const { gl, canvas, max } = st;
       if (gl.isContextLost() || source.width > max || source.height > max) return null;
-      const [lr, lg, lb] = Array.isArray(lut) ? lut : [lut, lut, lut];
-      for (let i = 0; i < 256; i++) {
-        lutBytes[i * 4] = lr[i];
-        lutBytes[i * 4 + 1] = lg[i];
-        lutBytes[i * 4 + 2] = lb[i];
-        lutBytes[i * 4 + 3] = 255;
+      if (luts) {
+        const [lr, lg, lb] = luts;
+        for (let i = 0; i < 256; i++) {
+          lutBytes[i * 4] = lr[i];
+          lutBytes[i * 4 + 1] = lg[i];
+          lutBytes[i * 4 + 2] = lb[i];
+          lutBytes[i * 4 + 3] = 255;
+        }
       }
       if (canvas.width !== source.width) canvas.width = source.width;
       if (canvas.height !== source.height) canvas.height = source.height;
       gl.viewport(0, 0, source.width, source.height);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, lutBytes);
+      gl.uniform1i(st.mode, mode);
+      gl.uniform1f(st.amount, s);
+      if (luts) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, lutBytes);
+      }
       gl.activeTexture(gl.TEXTURE0);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -117,5 +139,27 @@ export function createGlLut(makeCanvas = () => document.createElement("canvas"))
     }
   }
 
-  return { apply, ready: () => !off && !!st };
+  /**
+   * Run the lookup table(s) over `source` on the graphics card.
+   * @param {CanvasImageSource & {width: number, height: number}} source  e.g. the canvas of what is under the layer
+   * @param {Uint8ClampedArray | Uint8ClampedArray[]} lut  one 256-entry table, or [red, green, blue] tables
+   * @returns {HTMLCanvasElement | OffscreenCanvas | null}  a shared canvas (draw it before the next call), or null = use the canvas path
+   */
+  function apply(source, lut) {
+    return run(source, 0, 0, Array.isArray(lut) ? lut : [lut, lut, lut]);
+  }
+
+  /**
+   * Vibrance or warmth over `source` on the graphics card (adjust.js `colorPixels`, same result within one level).
+   * @param {CanvasImageSource & {width: number, height: number}} source
+   * @param {string} kind  "warmth" or "vibrance"  @param {number} amount  0-200 (100 = no change)
+   * @returns {HTMLCanvasElement | OffscreenCanvas | null}  a shared canvas, or null = use the canvas path
+   */
+  function applyColor(source, kind, amount) {
+    if (kind !== "warmth" && kind !== "vibrance") return null;
+    const s = (Math.min(200, Math.max(0, Number(amount) || 0)) - 100) / 100;
+    return run(source, kind === "warmth" ? 1 : 2, s, null);
+  }
+
+  return { apply, applyColor, ready: () => !off && !!st };
 }
