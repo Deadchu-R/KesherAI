@@ -68,6 +68,12 @@ input[type="number"] { width: 64px; background: var(--well); border: 1px solid v
 select { background: var(--well); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; color: inherit; }
 #fxBox { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
 #fx { max-width: 45vw; text-overflow: ellipsis; }
+/* The gate / de-esser threshold sliders sit under the effects menu; on a phone each takes the full row and nothing leaves the box. */
+.fx-sliders { display: inline-flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; max-width: 100%; min-width: 0; }
+.fx-s { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; }
+.fx-s input[type=range] { width: 110px; min-width: 0; max-width: 34vw; }
+.fx-v { min-width: 3.6em; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+@media (max-width: 600px) { .fx-sliders { display: flex; width: 100%; } .fx-s { flex: 1 1 100%; } .fx-s input[type=range] { flex: 1 1 auto; max-width: none; min-height: 32px; } }
 [hidden] { display: none !important; }
 
 /* Phone (after Ferrite and CapCut): the waveform large, tools at the bottom, the transcript as a sheet. */

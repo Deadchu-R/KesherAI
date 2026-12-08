@@ -12,7 +12,7 @@
     addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", recHere: "הקלטה כאן", micToo: "מהמיקרופון", voiceWords: "קול ממילים", howH: "איך להכניס?", insertHere: "להכניס במקום הסמן", insertHint: "השאר זז קדימה", mixHere: "לערבב מעל, מהסמן", mixHint: "האורך לא משתנה", addedSound: (n) => `נוסף: ${n}`,
     kHomeEnd: "התחלה / סוף",
     needSound: "פתח צליל קודם", spectrumBtn: "📊 ספקטרום", spectrumH: "ספקטרום", spectrumHint: "כמה חזק כל גובה צליל בקטע שנבחר (או בכל הצליל)", spectrumSel: "הקטע שנבחר", spectrumLive: "חי, בזמן הנגינה", spectrumPlay: "▶ נגן", spectrumAll: "כל הצליל", spectrumDb: "‎0 dB = חזק ביותר; ציר תדרים לוגריתמי",
-    fxL: "אפקטים", trackFx: "אפקטים לערוץ", trackFxHint: "רק לערוץ הזה, אפשר לבטל", fxHint: "אקולייזר, מדחס וחלל על הקטע שנבחר", fxPick: "בחר…", fxLowCut: "חיתוך נמוכים (רעש רחוק)", fxHighCut: "חיתוך גבוהים (סיס)", fxBass: "יותר בס", fxTreble: "יותר גבוהים", fxVoice: "קול ברור יותר", fxCompress: "איזון עוצמה", fxReverb: "חלל (הד טבעי)", fxGate: "שער רעשים (השתקת רחש)", fxDeess: "ריכוך צלילי ס חדים",
+    fxL: "אפקטים", gateTh: "שער", deessTh: "ריכוך ס", gateAria: "סף שער הרעשים", deessAria: "סף ריכוך צלילי ס", trackFx: "אפקטים לערוץ", trackFxHint: "רק לערוץ הזה, אפשר לבטל", fxHint: "אקולייזר, מדחס וחלל על הקטע שנבחר", fxPick: "בחר…", fxLowCut: "חיתוך נמוכים (רעש רחוק)", fxHighCut: "חיתוך גבוהים (סיס)", fxBass: "יותר בס", fxTreble: "יותר גבוהים", fxVoice: "קול ברור יותר", fxCompress: "איזון עוצמה", fxReverb: "חלל (הד טבעי)", fxGate: "שער רעשים (השתקת רחש)", fxDeess: "ריכוך צלילי ס חדים",
     export: "ייצוא WAV", toChat: "שלח לצ'אט", empty: "פתח צליל מצ'אט: \"עריכה בעורך הסאונד\" בתצוגה שלו.",
     cut: "✂ מחיקה", keep: "השאר רק את זה", silence: "השתקה", fadeIn: "◢ דהייה פנימה", fadeOut: "◣ דהייה החוצה", reverse: "⇄ הפוך", echo: "הד", aiSel: "✦ עם AI…", aiH: "הקטע הזה, עם AI", aiSfx: "אפקט קולי בשבילו (גשם, דלת, צעדים…; כמה שניות עד דקה; נכנס לבד)", aiMusic: "מוזיקה בשבילו (מודל השירים של הצ׳אט, כמה דקות; נכנסת לבד)", aiVoice: "מילים אחרות בקול (שלך או טבעי)", aiMix: "מתחת למה שיש (בלי סימון: במקומו)", aiWhat: "מה זה צריך להיות?", aiGo: "צור", aiNoWords: "כתוב מה זה צריך להיות", aiWaiting: "ביקשתי מהצ׳אט; הצליל ייכנס לבד כשיהיה מוכן", aiLate: "הצליל לא הגיע תוך 20 דקות; הוסף אותו מבנק היצירות כשיגיע", aiIn: "הצליל נכנס", gap: "+ שנייה שקטה", speedL: "מהירות", speedHint: "מהיר או איטי יותר; בלי \"שמור גובה\" גם גבוה או נמוך יותר", keepPitch: "שמור גובה", louder: "‎+3 dB", quieter: "‎−3 dB", normalize: "נרמול", normalizeHeadroom: "נרמול -1 dB", dcRemove: "הסר DC", trimZeroCross: "חיתוך לשקט", makeLoop: "צירת לולאה", clean: "🧹 ניקוי רעש", cleaning: "מנקה רעש…", cleanedSel: "הרעש נוקה (נלמד מהקטע שבחרת)", cleanedAuto: "הרעש נוקה (נלמד מהרגעים השקטים)", noLoopPoint: "לא נמצא נקודת לולאה טובה. נסה צליל ארוך וחוזר יותר.", loopDone: (s) => `הלולאה נוצרה (התאמה: ${s}%)`,
     hint: "גרירה לבחירה · Space נגן · Delete מחיקה · Ctrl+A הכל · Esc ביטול בחירה",
@@ -1045,6 +1045,21 @@
     ]);
   }
   $("addBtn").onclick = () => addMenu($("addBtn"));
+  /** The gate and de-esser threshold sliders' values (dB); effects.js clamps them, the effects read them on every use. */
+  const fxOpts = { gate: { threshold: -45 }, deess: { threshold: -30 } };
+  for (const [k, id] of [["gate", "gateTh"], ["deess", "deessTh"]]) {
+    const el = $(id), out = $(id + "V"), show = () => { out.textContent = `${el.value} dB`; fxOpts[k].threshold = Number(el.value); };
+    el.oninput = show;
+    // Letting go of the slider rebuilds the tracks that use that effect, so the mix follows without another tap.
+    el.onchange = async () => {
+      show();
+      const todo = layers.filter((l) => l.fx?.includes(k));
+      if (!todo.length) return;
+      const { renderChain } = await import("./effects.js");
+      for (const l of todo) l.samples = renderChain(l.src ?? l.samples, l.fx, rate, fxOpts);
+      renderLayers();
+    };
+  }
   const FX_LABELS = [["lowCut", "fxLowCut", "Low cut (rumble)"], ["highCut", "fxHighCut", "High cut (hiss)"], ["bass", "fxBass", "More bass"], ["treble", "fxTreble", "More treble"], ["voice", "fxVoice", "Clearer voice"], ["compress", "fxCompress", "Even out the volume"], ["reverb", "fxReverb", "Room (reverb)"], ["gate", "fxGate", "Noise gate (quiet the hiss)"], ["deess", "fxDeess", "Soften harsh S sounds"]];
   /** Menu of effects for one track: a tap switches an effect on or off, then the track's sound is rebuilt from its original. */
   async function trackFxMenu(l, anchor) {
@@ -1056,7 +1071,7 @@
       run: () => {
         l.src ??= l.samples;
         l.fx = l.fx?.includes(id) ? l.fx.filter((x) => x !== id) : [...(l.fx ?? []), id];
-        l.samples = renderChain(l.src, l.fx, rate);
+        l.samples = renderChain(l.src, l.fx, rate, fxOpts);
         renderLayers();
       },
     })));
@@ -1271,7 +1286,7 @@
     if (!name || !need()) return;
     const { applyEffect } = await import("./effects.js");
     remember();
-    applyEffect(name, chans, sel[0], sel[1], rate);
+    applyEffect(name, chans, sel[0], sel[1], rate, fxOpts);
     after();
   }
   /** Draws spectrum bars (dB, 0 = loudest) and the 100 / 1k / 10k marks on the dialog's canvas. */
@@ -1340,7 +1355,7 @@
   kesher.call("info").then((i) => {
     he = i.locale === "he";
     openFile?.setHebrew(he);
-    if (he) { document.documentElement.dir = "rtl"; $("busLive").setAttribute("aria-label", HE.liveLevel); document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent))); $("fxBox").title = T("fxHint", "Equaliser, compressor and room on the selection"); $("toNotes").title = T("toNotesHint", "Hum or whistle to notes on a synth track (an AI model on this device, loaded when you first press it)"); $("spectrumBtn").title = T("spectrumHint", "How loud each pitch is in the selection (or the whole sound)"); $("speedBox").title = T("speedHint", "Faster or slower; without \"keep pitch\" also higher or lower"); }
+    if (he) { document.documentElement.dir = "rtl"; $("busLive").setAttribute("aria-label", HE.liveLevel); $("gateTh").setAttribute("aria-label", HE.gateAria); $("deessTh").setAttribute("aria-label", HE.deessAria); document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent))); $("fxBox").title = T("fxHint", "Equaliser, compressor and room on the selection"); $("toNotes").title = T("toNotesHint", "Hum or whistle to notes on a synth track (an AI model on this device, loaded when you first press it)"); $("spectrumBtn").title = T("spectrumHint", "How loud each pitch is in the selection (or the whole sound)"); $("speedBox").title = T("speedHint", "Faster or slower; without \"keep pitch\" also higher or lower"); }
     draw();
   }).catch(() => undefined);
   open();

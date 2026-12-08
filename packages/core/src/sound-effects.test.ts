@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { applyEffect, EFFECTS, renderChain } from "../../../plugins/sound-editor/ui/effects.js";
+import { applyEffect, cleanFxOpts, EFFECTS, FX_RANGE, renderChain } from "../../../plugins/sound-editor/ui/effects.js";
 
 const RATE = 24000;
 const sine = (hz: number, n = RATE, amp = 0.5) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / RATE));
@@ -92,4 +92,19 @@ test("the new effects work in a track's chain too", () => {
   const out = renderChain(src, ["deess", "gate"], RATE);
   assert.notEqual(out, src);
   assert.equal(out[0].length, src[0].length);
+});
+
+test("the threshold sliders: values are clamped, and a higher gate threshold mutes louder sound", () => {
+  assert.deepEqual(cleanFxOpts(undefined), { gate: { threshold: -45 }, deess: { threshold: -30 } });
+  assert.equal(cleanFxOpts({ gate: { threshold: -500 } }).gate.threshold, FX_RANGE.gate.min);
+  assert.equal(cleanFxOpts({ deess: { threshold: 99 } }).deess.threshold, FX_RANGE.deess.max);
+  assert.equal(cleanFxOpts({ gate: { threshold: NaN }, deess: { threshold: "x" } }).gate.threshold, -45);
+  // A 0.02-amplitude tone (about -34 dB) passes a -50 dB gate and is muted by a -20 dB one.
+  const x = sine(300, RATE, 0.02);
+  const at = (th: number) => { const c = [x.slice()]; applyEffect("gate", c, 0, x.length, RATE, { gate: { threshold: th } }); return rms(c[0]); };
+  assert.ok(at(-50) > rms(x) * 0.97);
+  assert.ok(at(-20) < rms(x) * 0.1);
+  // The de-esser: a lower threshold softens the same S more; the chain carries the setting too.
+  const s = sine(8000, RATE, 0.1), soft = (th: number) => rms(renderChain([s], ["deess"], RATE, { deess: { threshold: th } })[0]);
+  assert.ok(soft(-45) < soft(-15));
 });

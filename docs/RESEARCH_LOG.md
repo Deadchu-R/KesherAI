@@ -5772,3 +5772,10 @@ Node 22), not on the PC.
 - Language and weight: all JS, no dependency; the gate is one pass, the de-esser one filter pass plus one pass (a copy of the stretch for the band); the GLB read is one linear pass over the positions.
 - Tasks: weight-paint view; "connected" bones; mirror keys on mirrored bones; a chat op to write the skinned GLB (needs the editor's exporter or `addSkinToGlb` fed JOINTS_0 / WEIGHTS_0 from `skinWeights`); gate and de-esser sliders (threshold) instead of fixed values.
 - Stopped at: code and tests done (model-bones-tool, skin mirror, sound-effects); a look at the new button and the two menu entries at 390/1280 and in remote is still to do.
+
+## Editors ed-s: write the skinned GLB from the chat, gate and de-esser sliders (08.12)
+- Sources: glTF 2.0 skin rules (the skinned mesh node's own transform is ignored, so it moves into the inverse bind matrices; JOINTS_0 as UNSIGNED_SHORT VEC4, WEIGHTS_0 as float VEC4), Audition / Reaper / Audacity (gate and de-esser expose a threshold slider in dB).
+- Decisions: the chat tool adds the two attribute accessors to the file's one primitive and hands the bytes to the editor's own `addSkinToGlb`, so chat and editor write the same skin; the copy is written beside the original, never over it. The slider values are one small object clamped by `cleanFxOpts` and read at every use, so the selection effect and track chains agree.
+- Language and weight: all JS; one linear pass over the vertices plus two small buffers; the sliders rebuild only the tracks that use the effect, when the slider is let go.
+- Tasks: several primitives per mesh; weight-paint view; gate hold/release and de-esser frequency sliders.
+- Stopped at: code and tests done; a look at the sliders at 390/1280 and in remote, and the skinned GLB in Blender, are still to do.

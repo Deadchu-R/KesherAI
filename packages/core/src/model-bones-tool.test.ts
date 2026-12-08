@@ -84,6 +84,21 @@ test("a mesh of a GLB is read in the model's frame and skinned to the rig", asyn
     const r = out(await tool.run({ name: "Arm", ops, skin: { glb: "arm.glb", mesh: "Arm" } }, ctx));
     assert.match(r.output, /Skinned "Arm": 3 vertices, 2 of 2 bones/);
     assert.match(r.output, /1 vertices outside/);
+    // The skinned copy is written beside the original: joints, weights, a skin, the joint nodes; the original is untouched.
+    assert.match(r.output, /Written as arm\.skinned\.glb/);
+    const back = api.readGlb(await readFile(join(dir, "arm.skinned.glb")))!;
+    const prim = back.json.meshes![0]!.primitives![0]!;
+    assert.ok(prim.attributes!.JOINTS_0 !== undefined && prim.attributes!.WEIGHTS_0 !== undefined);
+    assert.equal(back.json.skins![0]!.joints.length, 2);
+    assert.equal(back.json.nodes!.length, 3); // the mesh plus two joints
+    assert.equal(back.json.accessors![prim.attributes!.WEIGHTS_0!]!.count, 3);
+    assert.equal(back.json.buffers![0]!.byteLength, back.bin.length);
+    assert.equal(api.readGlb(await readFile(join(dir, "arm.glb")))!.json.skins, undefined);
+    // Skinning the copy again is refused; `out` picks the name; it never overwrites the source.
+    assert.match(out(await tool.run({ name: "Arm", skin: { glb: "arm.skinned.glb", out: "again.glb" } }, ctx)).output, /already skinned/);
+    assert.match(out(await tool.run({ name: "Arm", skin: { glb: "arm.glb", out: "arm.glb" } }, ctx)).output, /Could not write/);
+    assert.match(out(await tool.run({ name: "Arm", skin: { glb: "arm.glb", out: "../x.glb" } }, ctx)).output, /Could not write/);
+    assert.match(out(await tool.run({ name: "Arm", skin: { glb: "arm.glb", out: "sub/legs.glb" } }, ctx)).output, /Written as sub\/legs\.glb/);
     // Outside the chat's folder, and not a GLB: refused, nothing read.
     assert.match(out(await tool.run({ name: "Arm", skin: { glb: "../../etc/passwd.glb" } }, ctx)).output, /Could not find/);
     assert.match(out(await tool.run({ name: "Arm", skin: { glb: "arm.txt" } }, ctx)).output, /needs a \.glb/);

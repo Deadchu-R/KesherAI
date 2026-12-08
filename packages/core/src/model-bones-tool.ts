@@ -2,11 +2,11 @@
  * The chat's `model_bones` tool: builds a skeleton (bones, child bones) and skins a mesh of a GLB to it, with the same
  * pure logic as the 3D editor's bones (plugins/model-editor/ui/skin.js, loaded while that plugin is active). Before this
  * the bones lived only in the editor's page. The rig is a JSON file in the chat's outputs folder, so a later call with
- * the same name continues the same rig; a GLB is only read (the skin is computed and summarised, nothing is written
- * into it), and only from the chat's own folder.
+ * the same name continues the same rig; a GLB is only read; the skinned copy is written beside it (`skinGlb`, using the editor's
+ * `addSkinToGlb`), and both stay in the chat's own folder.
  */
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { resolveInWorkspace } from "@kesher/agent";
 
@@ -23,14 +23,19 @@ export interface SkinApi {
   skinWeights(bones: Bone[], positions: ArrayLike<number>): { joints: Uint16Array; weights: Float32Array; vertices: number; fallback: number };
   skinSummary(skin: { joints: ArrayLike<number>; weights: ArrayLike<number>; vertices: number; fallback: number }, boneCount: number): { vertices: number; bonesUsed: number; bones: number; fallback: number };
   readGlb(glb: ArrayBuffer | Uint8Array): { json: GltfJson; bin: Uint8Array } | null;
+  writeGlb(json: unknown, bin: Uint8Array): Uint8Array;
+  addSkinToGlb(glb: ArrayBuffer | Uint8Array, bones: Bone[], clip?: { duration?: number; fps?: number }): ArrayBuffer | Uint8Array;
 }
 
 /** The few glTF fields read here. */
 interface GltfJson {
-  nodes?: Array<{ name?: string; mesh?: number; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }>;
-  meshes?: Array<{ name?: string; primitives?: Array<{ attributes?: { POSITION?: number } }> }>;
+  nodes?: Array<{ name?: string; mesh?: number; children?: number[]; extras?: Record<string, unknown>; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }>;
+  meshes?: Array<{ name?: string; primitives?: Array<{ attributes?: Record<string, number> }> }>;
   accessors?: Array<{ bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string }>;
-  bufferViews?: Array<{ byteOffset?: number; byteStride?: number }>;
+  bufferViews?: Array<{ buffer?: number; byteOffset?: number; byteLength?: number; byteStride?: number; target?: number }>;
+  buffers?: Array<{ byteLength: number }>;
+  scenes?: Array<{ nodes?: number[] }>;
+  scene?: number;
 }
 
 /** The one line the model gets when the tool is offered. */
@@ -189,6 +194,56 @@ export function readMeshPositions(api: SkinApi, glb: Uint8Array, mesh?: string):
   return { positions: out, name: node.name ?? json.meshes?.[node.mesh]?.name ?? `mesh ${at}` };
 }
 
+/**
+ * Skins one mesh of a GLB to the rig and returns the new file: the mesh gets JOINTS_0 / WEIGHTS_0 (from `skinWeights`),
+ * then the editor's `addSkinToGlb` adds the joint nodes, the skin and the bones' animation. The mesh node's own
+ * transform moves into the inverse bind matrices (glTF ignores it on a skinned mesh), so the model looks the same.
+ *
+ * @param api - The skin module.
+ * @param glb - The file's bytes (never changed).
+ * @param bones - The rig.
+ * @param mesh - A mesh or node name (the first mesh when empty).
+ * @returns The skinned GLB with the weight summary, or a reason it could not be done.
+ */
+export function skinGlb(api: SkinApi, glb: Uint8Array, bones: Bone[], mesh?: string): { bytes: Uint8Array; name: string; summary: ReturnType<SkinApi["skinSummary"]> } | { error: string } {
+  const m = readMeshPositions(api, glb, mesh);
+  if ("error" in m) return m;
+  const read = api.readGlb(glb);
+  if (!read) return { error: "That is not a GLB file." };
+  const { json, bin } = read;
+  const nodes = json.nodes ?? [];
+  const at = nodes.findIndex((n) => n.mesh !== undefined && (!mesh || n.name === mesh || json.meshes?.[n.mesh]?.name === mesh));
+  const node = nodes[at]!;
+  const prims = json.meshes?.[node.mesh!]?.primitives ?? [];
+  if (prims.length !== 1) return { error: `"${m.name}" has ${prims.length} primitives; skinning needs a mesh with exactly one.` };
+  const attrs = (prims[0]!.attributes ??= {});
+  if (attrs.JOINTS_0 !== undefined || attrs.WEIGHTS_0 !== undefined) return { error: `"${m.name}" is already skinned.` };
+  const skin = api.skinWeights(bones, m.positions);
+  // The weights go after the existing binary data, each block on a 4-byte boundary, as new buffer views and accessors.
+  const joints = new Uint8Array(skin.joints.buffer, skin.joints.byteOffset, skin.joints.byteLength);
+  const weights = new Uint8Array(skin.weights.buffer, skin.weights.byteOffset, skin.weights.byteLength);
+  const start = (bin.length + 3) & ~3;
+  const grown = new Uint8Array(start + joints.length + weights.length);
+  grown.set(bin); grown.set(joints, start); grown.set(weights, start + joints.length);
+  json.bufferViews ??= []; json.accessors ??= []; json.buffers ??= [{ byteLength: 0 }];
+  json.buffers[0]!.byteLength = grown.length;
+  for (const [name, from, bytes, componentType] of [["JOINTS_0", start, joints, 5123], ["WEIGHTS_0", start + joints.length, weights, 5126]] as const) {
+    json.bufferViews.push({ buffer: 0, byteOffset: from, byteLength: bytes.length, target: 34962 });
+    json.accessors.push({ bufferView: json.bufferViews.length - 1, componentType, count: skin.vertices, type: "VEC4" });
+    attrs[name] = json.accessors.length - 1;
+  }
+  // The editor's marker: the mesh's matrix in the model's frame, then its own transform is dropped (it lives in the skin now).
+  node.extras = { ...node.extras, kesherSkin: { m: nodeMatrix(node) } };
+  delete node.matrix; delete node.translation; delete node.rotation; delete node.scale;
+  // A file with no scene gets one with its top-level nodes, so the joints have somewhere to hang.
+  if (!json.scenes?.length) {
+    const child = new Set(nodes.flatMap((n) => n.children ?? []));
+    json.scenes = [{ nodes: nodes.map((_, i) => i).filter((i) => !child.has(i)) }];
+  }
+  const bytes = api.addSkinToGlb(api.writeGlb(json, grown), bones);
+  return { bytes: bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), name: m.name, summary: api.skinSummary(skin, bones.length) };
+}
+
 /** What the tool needs. */
 export interface ModelBonesDeps {
   /** Loads the plugin's module (on the first call, so a chat that never uses the tool pays nothing). */
@@ -209,14 +264,14 @@ export function modelBonesTool(d: ModelBonesDeps): AgentTool {
     risk: "write",
     spec: {
       name: "model_bones",
-      description: "Build or change the skeleton of a 3D model with bone operations, and optionally skin a mesh of a GLB to it. The rig is kept under its name, so a later call with the same name continues it. Ops run in order: add {id, head:[x,y,z], tail:[x,y,z], radius?, falloff?, parent?}, child {parent, id?, tail?} (starts at the parent's tail, same direction and radius), set {bone, head?, tail?, radius?, falloff?}, parent {bone, parent?} (empty = top level), remove {bone}, mirror {axis?: x|y|z, center?} (mirrored copies of the bones, left/right names swapped). Coordinates are in the model's own units. skin {glb, mesh?} reads a GLB in this chat's folder and reports how its vertices share the bones (up to 4 per vertex, weights add up to 1); nothing is written into the GLB.",
+      description: "Build or change the skeleton of a 3D model with bone operations, and optionally skin a mesh of a GLB to it. The rig is kept under its name, so a later call with the same name continues it. Ops run in order: add {id, head:[x,y,z], tail:[x,y,z], radius?, falloff?, parent?}, child {parent, id?, tail?} (starts at the parent's tail, same direction and radius), set {bone, head?, tail?, radius?, falloff?}, parent {bone, parent?} (empty = top level), remove {bone}, mirror {axis?: x|y|z, center?} (mirrored copies of the bones, left/right names swapped). Coordinates are in the model's own units. skin {glb, mesh?, out?} reads a GLB in this chat's folder, works out how its vertices share the bones (up to 4 per vertex, weights add up to 1) and writes a skinned copy (joints, weights, inverse bind matrices, bone animation) as `out` (default <glb name>.skinned.glb); the original is never changed. The mesh needs one primitive and no skin yet.",
       inputSchema: {
         type: "object",
         properties: {
           name: { type: "string", description: "The rig's name (letters, digits, - and _)." },
           ops: { type: "array", items: { type: "object", properties: { op: { type: "string", enum: ["add", "child", "set", "parent", "remove", "mirror"] } }, required: ["op"] } },
           reset: { type: "boolean", description: "Start the rig again with no bones." },
-          skin: { type: "object", properties: { glb: { type: "string", description: "A .glb file in this chat's folder." }, mesh: { type: "string", description: "The mesh or node name (the first mesh when empty)." } }, required: ["glb"] },
+          skin: { type: "object", properties: { glb: { type: "string", description: "A .glb file in this chat's folder." }, mesh: { type: "string", description: "The mesh or node name (the first mesh when empty)." }, out: { type: "string", description: "Name of the skinned .glb to write in this chat's folder." } }, required: ["glb"] },
         },
         required: ["name"],
       },
@@ -249,11 +304,19 @@ export function modelBonesTool(d: ModelBonesDeps): AgentTool {
           if (!path || !info?.isFile()) lines.push(`Could not find ${sk.glb} in this chat's folder.`);
           else if (info.size > MAX_GLB_BYTES) lines.push("That GLB is too big to read here.");
           else {
-            const m = readMeshPositions(api, await readFile(path), typeof sk.mesh === "string" ? sk.mesh : undefined);
-            if ("error" in m) lines.push(m.error);
+            const r = skinGlb(api, await readFile(path), bones, typeof sk.mesh === "string" ? sk.mesh : undefined);
+            if ("error" in r) lines.push(r.error);
             else {
-              const s = api.skinSummary(api.skinWeights(bones, m.positions), bones.length);
-              lines.push(`Skinned "${m.name}": ${s.vertices} vertices, ${s.bonesUsed} of ${s.bones} bones pull on it${s.fallback ? `, ${s.fallback} vertices outside every bone's reach went to the nearest bone (make the radius larger or add a bone there)` : ""}.`);
+              // The copy is written beside the original (or as `out`), in the chat's folder; the original is never overwritten.
+              const rel = typeof sk.out === "string" && /\.glb$/i.test(sk.out) ? sk.out : `${join(dirname(sk.glb), basename(sk.glb, extname(sk.glb)))}.skinned.glb`;
+              const target = await resolveInWorkspace(ctx.workspace, rel).catch(() => undefined);
+              if (!target || target === path) lines.push("Could not write the skinned file there (it must be a new .glb inside this chat's folder).");
+              else {
+                await mkdir(dirname(target), { recursive: true });
+                await writeFile(target, r.bytes);
+                const s = r.summary;
+                lines.push(`Skinned "${r.name}": ${s.vertices} vertices, ${s.bonesUsed} of ${s.bones} bones pull on it${s.fallback ? `, ${s.fallback} vertices outside every bone's reach went to the nearest bone (make the radius larger or add a bone there)` : ""}. Written as ${rel} (${r.bytes.length} bytes).`);
+              }
             }
           }
         }

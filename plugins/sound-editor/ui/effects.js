@@ -138,6 +138,21 @@ export function reverb(chans, a, b, rate, wet = 0.25) {
   });
 }
 
+/** The slider ranges (dB) and defaults of the gate's and the de-esser's threshold: `{ min, max, def }`. */
+export const FX_RANGE = { gate: { min: -70, max: -20, def: -45 }, deess: { min: -50, max: -10, def: -30 } };
+
+/**
+ * The effect settings from the sliders (or saved data), safe to hand to the effects: each threshold is a finite number
+ * inside its slider range (rounded to a whole dB), anything else is the default. Never throws.
+ *
+ * @param o - `{ gate?: { threshold? }, deess?: { threshold? } }` or anything.
+ * @returns `{ gate: { threshold }, deess: { threshold } }`.
+ */
+export function cleanFxOpts(o) {
+  const one = (k) => { const r = FX_RANGE[k], v = o?.[k]?.threshold; return { threshold: typeof v === "number" && Number.isFinite(v) ? Math.min(r.max, Math.max(r.min, Math.round(v))) : r.def }; };
+  return { gate: one("gate"), deess: one("deess") };
+}
+
 /**
  * A noise gate: while the level (the loudest channel, smoothed) is under `threshold` dB the sound is pulled down by
  * `floor` dB, so hiss and room noise between words go quiet; above it the sound passes. A short `hold` keeps the gate
@@ -203,15 +218,16 @@ export function deess(chans, a, b, rate, o = {}) {
  * @param a - First sample.
  * @param b - End sample (not included).
  * @param rate - Samples per second.
+ * @param opts - Optional `{ gate: { threshold }, deess: { threshold } }` (dB; see {@link cleanFxOpts}), the sliders' values.
  * @returns false when the name is unknown or the stretch is empty (nothing changed).
  */
-export function applyEffect(name, chans, a, b, rate) {
+export function applyEffect(name, chans, a, b, rate, opts) {
   a = Math.max(0, Math.floor(a)); b = Math.min(chans[0]?.length ?? 0, Math.floor(b));
   if (!(b > a) || !EFFECTS.includes(name)) return false;
   if (name === "compress") compress(chans, a, b, rate);
   else if (name === "reverb") reverb(chans, a, b, rate);
-  else if (name === "gate") gate(chans, a, b, rate);
-  else if (name === "deess") deess(chans, a, b, rate);
+  else if (name === "gate") gate(chans, a, b, rate, cleanFxOpts(opts).gate);
+  else if (name === "deess") deess(chans, a, b, rate, cleanFxOpts(opts).deess);
   else for (const [t, f, q, g] of EQ[name]) { const k = biquad(t, f, q, g, rate); for (const c of chans) runBiquad(c, a, b, k); }
   return true;
 }
@@ -224,12 +240,13 @@ export function applyEffect(name, chans, a, b, rate) {
  * @param src - Float32Array per channel (not changed).
  * @param chain - Effect names from {@link EFFECTS}, applied in order.
  * @param rate - Samples per second.
+ * @param opts - The sliders' values, as for {@link applyEffect}.
  * @returns New channels with the chain applied (the very `src` array when the chain is empty).
  */
-export function renderChain(src, chain, rate) {
+export function renderChain(src, chain, rate, opts) {
   const names = [...new Set(Array.isArray(chain) ? chain : [])].filter((n) => EFFECTS.includes(n));
   if (!names.length) return src;
   const out = src.map((c) => Float32Array.from(c));
-  for (const n of names) applyEffect(n, out, 0, out[0]?.length ?? 0, rate);
+  for (const n of names) applyEffect(n, out, 0, out[0]?.length ?? 0, rate, opts);
   return out;
 }
