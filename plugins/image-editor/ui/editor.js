@@ -1258,15 +1258,31 @@
     }
     return out;
   }
+  /** One layer as an item for the graphics-card stack (gl-blend.js), or null when only the canvas path can do it. */
+  function glItem(l) {
+    if (!l.adj) return { canvas: l.canvas, x: l.x, y: l.y, opacity: l.opacity, blend: l.blend, mask: l.mask };
+    const k = l.adj.kind;
+    let adj = null;
+    if (k === "levels" || A.TONE_KINDS.includes(k)) {
+      const lut = k === "levels" ? A.levelsLut(l.adj.black, l.adj.white, l.adj.gamma) : A.adjToneLuts(l.adj);
+      adj = { luts: Array.isArray(lut) ? lut : [lut, lut, lut] };
+    } else if (!A.COLOR_KINDS.includes(k) && !A.adjRange(l.adj)) {
+      const matrix = A.adjMatrix(l.adj);
+      if (matrix) adj = { matrix };
+    }
+    return adj ? { adj, opacity: l.opacity, mask: l.mask } : null;
+  }
   /** The whole stack as one canvas, adjustment layers applied to what is under them. `guides` keeps a model's UV layout. */
   function compose(guides) {
     const c = document.createElement("canvas");
     c.width = doc.w;
     c.height = doc.h;
     const x = c.getContext("2d", { willReadFrequently: true });
-    // Without adjustment layers the whole stack (blend modes, masks, opacity) is composed on the graphics card when it can.
+    // The whole stack (blend modes, masks, opacity, lookup-table and matrix adjustment layers) is composed on the graphics
+    // card when it can; vibrance, warmth, blur and colour ranges (`glItem` answers null) keep the canvas path.
     const plain = doc.layers.filter((l) => l.visible && (!l.guide || guides));
-    const gpu = GLS && plain.length && !plain.some((l) => l.adj) ? GLS.compose(doc.w, doc.h, plain.map((l) => ({ canvas: l.canvas, x: l.x, y: l.y, opacity: l.opacity, blend: l.blend, mask: l.mask }))) : null;
+    const items = GLS && plain.length ? plain.map(glItem) : null;
+    const gpu = items && !items.includes(null) ? GLS.compose(doc.w, doc.h, items) : null;
     if (gpu) { x.drawImage(gpu, 0, 0); return c; }
     for (const l of doc.layers) {
       // A guide (a model's UV layout) is shown while painting and never goes into the picture.

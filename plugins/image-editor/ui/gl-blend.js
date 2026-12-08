@@ -4,6 +4,8 @@
 // color-burn, soft-light, difference) and the four non-separable ones (hue, saturation, color, luminosity), with the
 // W3C compositing maths the canvas uses. Anything else (an unknown mode, a layer larger than the card allows, a mask
 // of another size, no WebGL2, a lost context) makes `compose` answer null and the caller keeps the canvas path.
+// Adjustment layers (a lookup table or a colour matrix, from gl-adjust.js's kinds) are items too: `adj` instead of a
+// picture, they change what is composed so far, cut by their mask and opacity (the same as adjusted() in editor.js).
 // Checked against the canvas result in packages/core/src/image-gl.test.ts.
 
 /* global document */
@@ -18,6 +20,10 @@ uniform sampler2D layer;
 uniform sampler2D mask;
 uniform int hasMask;
 uniform int mode;
+uniform int adj;          // 0 = a picture layer, 1 = colour matrix, 2 = lookup tables (an adjustment layer)
+uniform sampler2D lut;    // 256 x 1, red / green / blue tables
+uniform vec3 rows[3];
+uniform vec3 off;
 uniform float opacity;
 uniform vec2 origin;      // the layer's top-left on the picture
 uniform vec2 size;        // the layer's size
@@ -66,7 +72,15 @@ void main() {
   vec2 at = vec2(float(px.x), height - 1.0 - float(px.y)) - origin;
   float a = 0.0;
   vec4 l = vec4(0.0);
-  if (at.x >= 0.0 && at.y >= 0.0 && at.x < size.x && at.y < size.y) {
+  if (adj != 0) {
+    // The adjusted copy of the backdrop (same alpha), shown with the layer's opacity and mask: normal blend.
+    ivec3 i = ivec3(b.rgb * 255.0 + 0.5);
+    vec3 v = adj == 1 ? vec3(dot(rows[0], vec3(i)), dot(rows[1], vec3(i)), dot(rows[2], vec3(i))) + off * 255.0
+                      : vec3(texelFetch(lut, ivec2(i.r, 0), 0).r, texelFetch(lut, ivec2(i.g, 0), 0).g, texelFetch(lut, ivec2(i.b, 0), 0).b) * 255.0;
+    l = vec4(clamp(floor(v + 0.5), 0.0, 255.0) / 255.0, b.a);
+    a = b.a * opacity;
+    if (hasMask == 1) a *= texelFetch(mask, ivec2(px.x, int(height) - 1 - px.y), 0).a;
+  } else if (at.x >= 0.0 && at.y >= 0.0 && at.x < size.x && at.y < size.y) {
     ivec2 q = ivec2(at);
     l = texelFetch(layer, q, 0);
     a = l.a * opacity;
@@ -86,11 +100,12 @@ export const GL_BLEND_MODES = { "source-over": 0, multiply: 1, screen: 2, overla
  * A reusable WebGL2 layer compositor. Nothing is created until the first `compose`; when WebGL2 is missing or fails it
  * turns itself off for good and every `compose` answers null.
  * @param {() => HTMLCanvasElement | OffscreenCanvas} [makeCanvas]  where to draw (a test can pass its own)
- * @returns {{ compose: (w: number, h: number, items: {canvas: CanvasImageSource & {width: number, height: number}, x: number, y: number, opacity: number, blend: string, mask?: (CanvasImageSource & {width: number, height: number}) | null}[]) => HTMLCanvasElement | OffscreenCanvas | null, ready: () => boolean }}
+ * @returns {{ compose: (w: number, h: number, items: object[]) => HTMLCanvasElement | OffscreenCanvas | null, ready: () => boolean }}
  */
 export function createGlStack(makeCanvas = () => document.createElement("canvas")) {
   let off = false;
   let st = null;
+  const lutBytes = new Uint8Array(256 * 4).fill(255);
 
   function setup() {
     const canvas = makeCanvas();
@@ -131,29 +146,43 @@ export function createGlStack(makeCanvas = () => document.createElement("canvas"
     const layer = texture();
     gl.activeTexture(gl.TEXTURE2);
     const mask = texture();
+    gl.activeTexture(gl.TEXTURE3);
+    const lut = texture();
+    gl.uniform1i(u("lut"), 3);
     gl.uniform1i(u("back"), 0);
     gl.uniform1i(u("layer"), 1);
     gl.uniform1i(u("mask"), 2);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    return { gl, canvas, ping, layer, mask, size: [0, 0], max: gl.getParameter(gl.MAX_TEXTURE_SIZE), loc: { hasMask: u("hasMask"), mode: u("mode"), opacity: u("opacity"), origin: u("origin"), size: u("size"), height: u("height") } };
+    return { gl, canvas, ping, layer, mask, lut, size: [0, 0], max: gl.getParameter(gl.MAX_TEXTURE_SIZE), loc: { adj: u("adj"), rows: u("rows"), off: u("off"), hasMask: u("hasMask"), mode: u("mode"), opacity: u("opacity"), origin: u("origin"), size: u("size"), height: u("height") } };
   }
+
+  /** True when an item cannot go through the shader (the caller then keeps the canvas path). */
+  const badItem = (w, h) => (it) => {
+    if (it.adj) {
+      const m = it.adj.matrix, l = it.adj.luts;
+      const ok = m ? m.rows?.length === 9 && m.offset?.length === 3 : l?.length === 3 && l.every((t) => t?.length === 256);
+      return !ok || (it.mask && (it.mask.width !== w || it.mask.height !== h));
+    }
+    return !(it.blend in GL_BLEND_MODES) || !it.canvas.width || !it.canvas.height || (it.mask && (it.mask.width !== it.canvas.width || it.mask.height !== it.canvas.height));
+  };
 
   /**
    * Compose the layers, bottom first, on the graphics card.
    * @param {number} w  the picture's width  @param {number} h  its height
-   * @param {{canvas: CanvasImageSource & {width: number, height: number}, x: number, y: number, opacity: number, blend: string, mask?: (CanvasImageSource & {width: number, height: number}) | null}[]} items
-   *   the visible plain layers: pixels, place, opacity 0-1, canvas blend name, optional mask (alpha = how much shows, same size as the pixels)
+   * @param {({canvas: CanvasImageSource & {width: number, height: number}, x: number, y: number, opacity: number, blend: string, mask?: (CanvasImageSource & {width: number, height: number}) | null} | {adj: {matrix?: {rows: number[], offset: number[]}, luts?: Uint8ClampedArray[]}, opacity: number, mask?: (CanvasImageSource & {width: number, height: number}) | null})[]} items
+   *   the visible layers: pixels, place, opacity 0-1, canvas blend name, optional mask (alpha = how much shows, same size as the pixels);
+   *   or an adjustment layer: `adj` = a colour matrix (adjust.js `adjMatrix`) or [red, green, blue] tables, its mask the picture's size
    * @returns {HTMLCanvasElement | OffscreenCanvas | null}  a shared canvas (draw it before the next call), or null = use the canvas path
    */
   function compose(w, h, items) {
     if (off || !items.length || !(w > 0) || !(h > 0)) return null;
-    if (items.some((it) => !(it.blend in GL_BLEND_MODES) || !it.canvas.width || !it.canvas.height || (it.mask && (it.mask.width !== it.canvas.width || it.mask.height !== it.canvas.height)))) return null;
+    if (items.some(badItem(w, h))) return null;
     try {
       st ||= setup();
       if (!st) { off = true; return null; }
       const { gl, canvas, ping, loc, max } = st;
-      if (gl.isContextLost() || w > max || h > max || items.some((it) => it.canvas.width > max || it.canvas.height > max)) return null;
+      if (gl.isContextLost() || w > max || h > max || items.some((it) => !it.adj && (it.canvas.width > max || it.canvas.height > max))) return null;
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
       if (st.size[0] !== w || st.size[1] !== h) {
@@ -178,7 +207,7 @@ export function createGlStack(makeCanvas = () => document.createElement("canvas"
         gl.bindTexture(gl.TEXTURE_2D, ping[i % 2].tex);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, st.layer);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, it.canvas);
+        if (!it.adj) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, it.canvas);
         // The mask's unit always holds the mask texture (never a buffer being drawn into).
         gl.activeTexture(gl.TEXTURE2);
         gl.bindTexture(gl.TEXTURE_2D, st.mask);
@@ -186,10 +215,20 @@ export function createGlStack(makeCanvas = () => document.createElement("canvas"
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, it.mask);
         }
         gl.uniform1i(loc.hasMask, it.mask ? 1 : 0);
-        gl.uniform1i(loc.mode, GL_BLEND_MODES[it.blend]);
+        gl.uniform1i(loc.adj, it.adj ? (it.adj.matrix ? 1 : 2) : 0);
+        if (it.adj?.matrix) {
+          gl.uniform3fv(loc.rows, it.adj.matrix.rows);
+          gl.uniform3fv(loc.off, it.adj.matrix.offset);
+        } else if (it.adj) {
+          for (let k = 0; k < 256; k++) for (let c = 0; c < 3; c++) lutBytes[k * 4 + c] = it.adj.luts[c][k];
+          gl.activeTexture(gl.TEXTURE3);
+          gl.bindTexture(gl.TEXTURE_2D, st.lut);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, lutBytes);
+        }
+        gl.uniform1i(loc.mode, it.adj ? 0 : GL_BLEND_MODES[it.blend]);
         gl.uniform1f(loc.opacity, Math.min(1, Math.max(0, Number(it.opacity) || 0)));
-        gl.uniform2f(loc.origin, Math.round(it.x), Math.round(it.y));
-        gl.uniform2f(loc.size, it.canvas.width, it.canvas.height);
+        gl.uniform2f(loc.origin, it.adj ? 0 : Math.round(it.x), it.adj ? 0 : Math.round(it.y));
+        gl.uniform2f(loc.size, it.adj ? w : it.canvas.width, it.adj ? h : it.canvas.height);
         gl.bindFramebuffer(gl.FRAMEBUFFER, last ? null : ping[(i + 1) % 2].fbo);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       });
