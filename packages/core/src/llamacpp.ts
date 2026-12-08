@@ -315,10 +315,16 @@ export interface EngineStatus {
   lookup?: boolean;
   /** The host-RAM prompt cache is allowed (the setting; the build may still lack it). */
   ramCache?: boolean;
+  /** A fixed slot per agent kind (main, helper, other) on one shared context pool (the setting; off by default). */
+  kindSlots?: boolean;
 }
 
 /** The first build with `--cache-ram` (checked in its common/arg.cpp; b6710 lacks it). */
 const RAM_CACHE_BUILD = 6730;
+/** The first build taken to have `--kv-unified` (one context pool shared by all slots); checked on the PC with `--help`. */
+const KV_UNIFIED_BUILD = 6730;
+/** Slots for the agent kinds main, helper and other (SLOT_OF in the providers package). */
+const KIND_SLOTS = 3;
 /** The first build checked to have `--cache-idle-slots` (b8850 still had the older `--clear-idle`). */
 const IDLE_SLOTS_BUILD = 8950;
 /** The host-RAM prompt cache KesherAI asks for on a big computer (MiB; llama.cpp's own default is 8192). */
@@ -353,7 +359,7 @@ export class LlamaEngine {
    * @param opts.label - Who runs it, in a few words (`main chat model`, `task dispatcher`…), shown on the Processor card.
    */
   constructor(
-    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; label?: string; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
+    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; label?: string; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; kindSlots?: boolean; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
   ) {}
 
   /**
@@ -382,6 +388,7 @@ export class LlamaEngine {
       ...(this.opts.mtpDraft !== undefined ? { mtpDraft: this.opts.mtpDraft } : {}),
       lookup: this.opts.lookup !== false,
       ramCache: this.opts.ramCache !== false,
+      kindSlots: this.opts.kindSlots === true,
     };
   }
 
@@ -445,7 +452,8 @@ export class LlamaEngine {
   }
 
   /**
-   * The slot size from llama-server's arguments: its `-c`/`--ctx-size` over its slots (0 means the model's own size,
+   * The slot size from llama-server's arguments: its `-c`/`--ctx-size` over its slots (not divided with a shared
+   * `--kv-unified` pool, where each slot may use all of it) (0 means the model's own size,
    * unknown here).
    *
    * @param args - The server's arguments.
@@ -454,7 +462,7 @@ export class LlamaEngine {
   static slotFromArgs(args: string[]): number | undefined {
     const i = args.findIndex((a) => a === "-c" || a === "--ctx-size");
     const ctx = i >= 0 ? Math.round(Number(args[i + 1])) : 0;
-    return Number.isFinite(ctx) && ctx > 0 ? Math.floor(ctx / LlamaEngine.slotsIn(args)) : undefined;
+    return Number.isFinite(ctx) && ctx > 0 ? Math.floor(ctx / (args.includes("--kv-unified") || args.includes("-kvu") ? 1 : LlamaEngine.slotsIn(args))) : undefined;
   }
 
   /** The last prompt-reading speed llama-server reported (see {@link LlamaEngine.promptSpeed}). */
@@ -681,9 +689,10 @@ export class LlamaEngine {
    * @param opts.vision - Whether a vision file (`--mmproj`) is used.
    * @param opts.ramCache - The "Keep chats' prompts in RAM" setting (default on).
    * @param opts.ramGiB - The computer's RAM in GB (default: this computer's).
+   * @param opts.kindSlots - The "fixed slot per agent kind" setting (default off): see {@link LlamaEngine.kindSlotArgs}.
    * @returns The arguments to add and a short list of the features turned on (for the log).
    */
-  static speedArgs(args: readonly string[], version: string | undefined, opts: { lookup?: boolean; vision?: boolean; ramCache?: boolean; ramGiB?: number } = {}): { args: string[]; features: string[] } {
+  static speedArgs(args: readonly string[], version: string | undefined, opts: { lookup?: boolean; vision?: boolean; ramCache?: boolean; ramGiB?: number; kindSlots?: boolean } = {}): { args: string[]; features: string[] } {
     const build = Number(/^b(\d+)$/.exec(version ?? "")?.[1] ?? 0);
     const add: string[] = [];
     const features: string[] = [];
@@ -708,7 +717,41 @@ export class LlamaEngine {
         features.push(`RAM prompt cache ${RAM_CACHE_MIB / 1024} GB`);
       }
     }
+    const kind = LlamaEngine.kindSlotArgs(args, build, opts.kindSlots === true);
+    if (kind.length) {
+      add.push(...kind);
+      features.push(`a slot per agent kind (${KIND_SLOTS})`);
+    }
     return { args: add, features };
+  }
+
+  /**
+   * The arguments that give the engine one slot for each agent kind (main chat, helper, other: the router's tiny
+   * prompt, a helper's long one) so none pushes another's cached prompt out, and `id_slot` pinning (llamaCppFields)
+   * can work. The slots share ONE context pool (`--kv-unified`): with a split pool the total context would have to
+   * triple, but a shared one costs no more memory than the one slot did, and one chat may still use all of it.
+   * Nothing is added when the setting is off, the build lacks `--kv-unified`, or the arguments already set the
+   * slot count (chats at once, or the user's own `-np`): those own the slots.
+   *
+   * @param args - The full argument list the server will get.
+   * @param build - The build number (0 when unknown).
+   * @param on - The setting.
+   * @returns The arguments to add (none when nothing applies).
+   */
+  static kindSlotArgs(args: readonly string[], build: number, on: boolean): string[] {
+    if (!on || build < KV_UNIFIED_BUILD) return [];
+    if (args.some((a) => a === "-np" || a === "--parallel" || a === "--kv-unified" || a === "-kvu" || a === "--no-kv-unified")) return [];
+    return ["-np", String(KIND_SLOTS), "--kv-unified"];
+  }
+
+  /**
+   * Turns the fixed slot per agent kind on or off; takes effect at the next load.
+   *
+   * @param on - True for on; undefined for the default (off).
+   */
+  setKindSlots(on: boolean | undefined): void {
+    if (on === undefined) delete this.opts.kindSlots;
+    else this.opts.kindSlots = on;
   }
 
   /**
@@ -1024,7 +1067,7 @@ export class LlamaEngine {
   }
 
   /** A slot saved to disk before the server was stopped for a VRAM-heavy job (see {@link parkSlot}). */
-  private parked?: { modelPath: string; slot: number; file: string };
+  private parked: Array<{ modelPath: string; slot: number; file: string }> = [];
 
   /**
    * The folder llama-server saves slots to (`--slot-save-path`), added unless the user's arguments set one.
@@ -1060,17 +1103,32 @@ export class LlamaEngine {
     if (!modelPath || !this.proc || this.proc.exitCode !== null || slot >= Math.max(1, this.startedSlots)) return false;
     const file = `kesher-slot-${slot}.bin`;
     const ok = await this.slotAction(slot, "save", file);
-    this.parked = ok ? { modelPath, slot, file } : undefined;
+    this.parked = [...this.parked.filter((p) => p.slot !== slot), ...(ok ? [{ modelPath, slot, file }] : [])];
     if (ok) this.log.push(`KesherAI: saved slot ${slot}'s cache to disk before freeing the graphics card.`);
     return ok;
   }
 
-  /** After a load: puts a parked slot back when the same model was loaded again (a different model drops it). */
+  /**
+   * Saves every slot the server has (the main chat's, and with a fixed slot per agent kind also the helper's and
+   * the other's) before the server is stopped for a VRAM-heavy job; each is put back by the next load.
+   *
+   * @returns How many slots were saved.
+   */
+  async parkAllSlots(): Promise<number> {
+    const n = Math.min(this.startedSlots, KIND_SLOTS);
+    let saved = 0;
+    for (let slot = 0; slot < Math.max(1, n); slot++) if (await this.parkSlot(slot)) saved++;
+    return saved;
+  }
+
+  /** After a load: puts the parked slots back when the same model was loaded again (a different model drops them). */
   private async restoreParked(modelPath: string): Promise<void> {
-    const p = this.parked;
-    this.parked = undefined;
-    if (!p || p.modelPath !== modelPath || p.slot >= Math.max(1, this.startedSlots)) return;
-    if (await this.slotAction(p.slot, "restore", p.file)) this.log.push(`KesherAI: restored slot ${p.slot}'s cache (the chat goes on without reading it again).`);
+    const all = this.parked;
+    this.parked = [];
+    for (const p of all) {
+      if (p.modelPath !== modelPath || p.slot >= Math.max(1, this.startedSlots)) continue;
+      if (await this.slotAction(p.slot, "restore", p.file)) this.log.push(`KesherAI: restored slot ${p.slot}'s cache (the chat goes on without reading it again).`);
+    }
   }
 
   /** How the cards are used for the loaded model, e.g. "Split across … ; … leads". */
@@ -1110,7 +1168,7 @@ export class LlamaEngine {
       }
     }
     const vision = args.includes("--mmproj");
-    const fast = speed ? LlamaEngine.speedArgs(args, this.opts.version, { ...(this.opts.lookup !== undefined ? { lookup: this.opts.lookup } : {}), ...(this.opts.ramCache !== undefined ? { ramCache: this.opts.ramCache } : {}), vision }) : { args: [], features: [] };
+    const fast = speed ? LlamaEngine.speedArgs(args, this.opts.version, { ...(this.opts.lookup !== undefined ? { lookup: this.opts.lookup } : {}), ...(this.opts.kindSlots !== undefined ? { kindSlots: this.opts.kindSlots } : {}), ...(this.opts.ramCache !== undefined ? { ramCache: this.opts.ramCache } : {}), vision }) : { args: [], features: [] };
     if (fast.features.length) this.log.push(`KesherAI: speed features on: ${fast.features.join(", ")}.`);
     const plain = args;
     args = [...args, ...fast.args];

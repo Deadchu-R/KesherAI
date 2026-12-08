@@ -244,3 +244,20 @@ test("load: another model waits for the first (never two starting at once) and a
   await e.load("/m/b.gguf");
   assert.equal(priv.starts, 3);
 });
+
+test("kindSlotArgs: three slots on one shared context pool, only when asked for and nothing else owns the slots", () => {
+  assert.deepEqual(LlamaEngine.kindSlotArgs(["--jinja"], 12110, true), ["-np", "3", "--kv-unified"]);
+  assert.deepEqual(LlamaEngine.kindSlotArgs([], 12110, false), [], "off by default");
+  assert.deepEqual(LlamaEngine.kindSlotArgs([], 5000, true), [], "an older build lacks --kv-unified");
+  assert.deepEqual(LlamaEngine.kindSlotArgs(["-np", "2"], 12110, true), [], "chats at once own the slots");
+  assert.deepEqual(LlamaEngine.kindSlotArgs(["--parallel", "4"], 12110, true), []);
+  assert.deepEqual(LlamaEngine.kindSlotArgs(["--no-kv-unified"], 12110, true), [], "the user's own choice stays");
+  const fast = LlamaEngine.speedArgs([], "b12110", { ...small, kindSlots: true });
+  assert.ok(fast.args.join(" ").includes("-np 3 --kv-unified") && fast.features.some((f) => f.startsWith("a slot per agent kind")));
+  assert.equal(LlamaEngine.slotsIn(["-np", "3", "--kv-unified"]), 3, "the providers then pin each kind to its slot");
+});
+
+test("slotFromArgs: a shared pool is not divided over its slots", () => {
+  assert.equal(LlamaEngine.slotFromArgs(["-c", "49152", "-np", "3", "--kv-unified"]), 49152);
+  assert.equal(LlamaEngine.slotFromArgs(["-c", "49152", "-np", "3"]), 16384);
+});

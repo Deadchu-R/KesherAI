@@ -191,7 +191,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     const provider = new ComfyUIProvider({ id: "comfyui-flows", type: "comfyui", name: "ComfyUI", baseUrl: comfy.status().url, location: "local" });
     const graph = await build((data, name, subfolder) => provider.uploadImage(data, name, subfolder), comfyList);
     // A VRAM-heavy job: the chat model steps aside with its cache saved to disk (slot-park.ts).
-    await parkChatFor({ running: () => engine.status().running, busy: () => guard.status().running > 0, short: () => vramShort(guard.status().cards), park: () => engine.parkSlot(0), stop: (why) => engine.stop(why) });
+    await parkChatFor({ running: () => engine.status().running, busy: () => guard.status().running > 0, short: () => vramShort(guard.status().cards), park: async () => (await engine.parkAllSlots()) > 0, stop: (why) => engine.stop(why) });
     await guard.before("comfyui", signal);
     try {
       return await provider.runFlow(graph, signal, undefined, onProgress);
