@@ -8,6 +8,8 @@
  * Pure functions only.
  */
 
+import { DEEP_STEP2_RULE } from "@kesher/shared";
+
 /** A topic longer than this many characters counts as deep. */
 export const DEEP_MIN_LENGTH = 140;
 
@@ -94,5 +96,5 @@ export function buildDeepPrompt(p: { id: number; title: string; topic: string; c
  * @param id - The prompt's number.
  */
 export function buildDeepSubmitPrompt(id: number): string {
-  return `Here is the Deep Research report for KesherAI#${id}. Submit it as-is with the title KesherAI#${id}.\n\n[paste the report here]`;
+  return `Here is the Deep Research report for KesherAI#${id}. Submit it as-is with the title KesherAI#${id}.\n\n${DEEP_STEP2_RULE}\n\n[paste the report here]`;
 }

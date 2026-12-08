@@ -4743,6 +4743,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .tinbox-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: calc(999px * var(--r-scale, 1)); border: 1px solid var(--border-strong); background: var(--panel-2); font-size: 12.5px; white-space: nowrap; }
 .tinbox-chip.good { color: var(--good); border-color: rgb(111 211 165 / 0.35); }
 .tinbox-chip.warn { color: var(--warn); border-color: rgb(242 182 109 / 0.35); }
+.tinbox-chip.research-submitted { white-space: normal; max-width: 100%; min-width: 0; overflow-wrap: anywhere; border-radius: 12px; }
 .tinbox-chip.wrap { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 .tinbox .chip-text.on { background: var(--raised); color: var(--text); }
 .tinbox-status { gap: 8px; }

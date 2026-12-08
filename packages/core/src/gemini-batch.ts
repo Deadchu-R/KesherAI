@@ -17,7 +17,7 @@
  * ones it takes ({@link GeminiBatches.claim}) and says when they are delivered ({@link GeminiBatches.finish}). An unclaimed
  * copy is offered again after `BATCH_CLAIM.unconfirmedMinutes` (no slot held), so two chats never take the same task.
  */
-import { BATCH_ID, BATCH_KEY, batchKey, buildGeminiBatches, geminiGemInstructions, textFingerprint, cleanBatchLimits, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type GeminiBatchLimits, categoryOf, codeBatchEnding, codeRules, designBatchEnding, designRules, REVISION_CATEGORY, selectBatchRows, batchLabel, type BatchKind, type BatchSelection, type GeminiBatchCopy, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow, type AgentPromptItem } from "@kesher/shared";
+import { BATCH_ID, BATCH_KEY, DEEP_STEP2_RULE, batchKey, buildGeminiBatches, geminiGemInstructions, textFingerprint, cleanBatchLimits, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type GeminiBatchLimits, categoryOf, codeBatchEnding, codeRules, designBatchEnding, designRules, REVISION_CATEGORY, selectBatchRows, batchLabel, type BatchKind, type BatchSelection, type GeminiBatchCopy, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow, type AgentPromptItem } from "@kesher/shared";
 import { BATCH_REMOTE, connectorPrompt, DEFAULT_BATCH_MODE, docParts, isSecurityItem, linkPrompt, parseBatchMode, type BatchGetArgs, type BatchMode } from "@kesher/shared";
 import { BATCH_DEFAULT_PROVIDER, batchClaimPhase, type BatchClaimArgs, type BatchClaimResult, type BatchDoneResult } from "@kesher/shared";
 import { buildDesignQueue, REVISION_PREFIX, type DesignQueueInput } from "./design-queue.js";
@@ -219,7 +219,8 @@ function kindTexts(research: BatchResearchSource | undefined): Partial<Record<Ba
     code: { rules: codeRules(), ending: codeBatchEnding },
     research: { rules: research ? `Context: ${research.context}\nOutput rule: ${research.rule}` : "", ending: (xs) => submitEnding(xs.map((x) => Number(x.id)).filter(Number.isInteger)) },
     // A Deep Research prompt is the standalone one (its own rule and ending inside it); Google blocks Deep Research together with the connector.
-    deep: { rules: "", ending: () => "" },
+    // Its only shared rule is where step 2 goes (DEEP_STEP2_RULE).
+    deep: { rules: DEEP_STEP2_RULE, ending: () => "" },
   };
 }
 

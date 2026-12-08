@@ -55,6 +55,7 @@ test("build: a mixed selection is one prompt with each kind's rules once; waitin
   assert.equal(t.split("KesherAI code rules").length - 1, 1);
   const again = await svc.build({ ids: ["deep:13"] });
   assert.match(again.copies[0]!.text, /## KesherAI#13 deep: Market/, "copy again by key");
+  assert.match(again.copies[0]!.text, /Step 2 goes through a regular Gemini chat with the KesherAI connector on, not the Deep Research chat/, "the step 2 rule rides with deep items");
   const only = await svc.build({ kinds: ["code"] });
   assert.deepEqual(only.copies.flatMap((c) => c.ids), ["code:c1"]);
   await assert.rejects(svc.build({ ids: ["design:nope"] }), /Nothing matches/);

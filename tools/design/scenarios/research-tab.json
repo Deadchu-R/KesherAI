@@ -461,6 +461,62 @@
      "wait": ".research-body"
     }
    ]
+  },
+  {
+   "id": "DeepResearchSubmitted",
+   "title": "משימות › מחקרים מעמיקים: שלב 2 דרך צ'אט Gemini רגיל (לא צ'אט ה-Deep Research), ואחרי ההגשה: הוגש, הדוח נשמר, כמה משימות בלוח",
+   "titleEn": "Tasks > Deep Research: step 2 goes through a regular Gemini chat, and after submitting the card says Submitted with the task count",
+   "route": "#/task-inbox?deep",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "steps": [
+    {
+     "wait": ".research-deep-steps"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "shot": ".research-tab",
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": 52,
+        "kind": "research",
+        "title": "KesherAI#52 Local TTS market and competitors",
+        "topic": "Local TTS market and competitors",
+        "at": 1764475200000,
+        "prompt": "KesherAI#52 Local TTS market and competitors",
+        "status": "done",
+        "file": "research/2026-12-09-local-tts.md",
+        "deep": true,
+        "deepSubmit": "Here is the Deep Research report for KesherAI#52.",
+        "tasks": [
+         {
+          "id": "r-20261209-1",
+          "title": "Voice picker in the TTS settings",
+          "status": "queued"
+         },
+         {
+          "id": "r-20261209-2",
+          "title": "Reference-audio length check",
+          "status": "queued"
+         }
+        ],
+        "needsRoee": [
+         "Pick the default voice by ear"
+        ]
+       }
+      ]
+     }
+    }
+   ]
   }
  ]
 }

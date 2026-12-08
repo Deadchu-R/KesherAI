@@ -37,6 +37,13 @@ export const GEMINI_BATCH = {
   inFlightHours: 48,
 } as const;
 
+/**
+ * The rule for step 2 of a Deep Research (Roee, 9.12): the finished report goes to KesherAI from a REGULAR Gemini chat
+ * that has the KesherAI connector on, never from the Deep Research chat itself (Google blocks connectors there, so the
+ * submit call would fail or the report would only stay in that chat).
+ */
+export const DEEP_STEP2_RULE = "Step 2 goes through a regular Gemini chat with the KesherAI connector on, not the Deep Research chat (Google blocks the connector there): paste the finished report into the regular chat and submit it from there.";
+
 /** The connector tools each kind goes back through. */
 export const BATCH_SUBMIT_TOOL: Record<BatchKind, string> = { design: "kesher_submit_design", research: "kesher_submit_research", deep: "kesher_submit_research", code: "kesher_submit_code" };
 

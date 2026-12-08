@@ -30,6 +30,7 @@ import { clipboardWrite } from "../clipboard";
 import { batchable, cardBatchIds, MAX_BATCH } from "../research-batch-pick";
 import { RefreshNow } from "../RefreshNow";
 import { INBOX_REF, shownResearchTitle } from "../research-title";
+import { deepStepsHint, submittedLine } from "../research-submitted";
 import { modeChip } from "../research-deep-toggle";
 import { ResearchMoveButton, ResearchMoveUndo } from "./ResearchMove";
 import { keepIfSame, startPolling } from "../poll";
@@ -62,6 +63,12 @@ const copy = (text: string) => void clipboardWrite(text).then(() => toast(L("ה�
  * connector): 1 = the standalone research for a new chat with Deep Research on and the connector off; 2 = the short
  * submit prompt for the connected agent chat. Step 1 copied shows "working" until the prompt is done.
  */
+/** The "Submitted: report saved · N tasks on the board" line of a done research (research-submitted.ts). */
+function SubmittedChip({ p }: { p: PromptItem }) {
+  const line = submittedLine(p, getLocale() === "he");
+  return line ? <span className="small tinbox-chip research-st-done research-submitted" dir="auto" role="status">✓ {line}</span> : null;
+}
+
 function DeepSteps({ p, submit }: { p: PromptItem; submit: string }) {
   const [started, setStarted] = useState(false);
   return (
@@ -71,12 +78,13 @@ function DeepSteps({ p, submit }: { p: PromptItem; submit: string }) {
         <button type="button" onClick={() => { copy(p.prompt); setStarted(true); }}>📋 {L("העתק שלב 1", "Copy step 1")}</button>
         {started && p.status !== "done" && <span className="tinbox-chip research-st-sent">{L("בעבודה", "In progress")}</span>}
       </div>
-      <span className="small muted">{L("שלב 1 בצ'אט חדש עם Deep Research, בלי המחבר · שלב 2 בצ'אט של הסוכן המחובר", "Step 1 in a new chat with Deep Research, without the connector · step 2 in the connected agent's chat")}</span>
+      <span className="small muted" dir="auto">{deepStepsHint(getLocale() === "he")}</span>
       <div className="row wrap">
         <b className="small">{L("שלב 2 · שליחה לקשר", "Step 2 · Send to Kesher")}</b>
         <button type="button" onClick={() => copy(submit)}>📋 {L("העתק שלב 2", "Copy step 2")}</button>
         {p.status === "done" && p.file && <a className="button" href={`#/research/${encodeURIComponent(reportId(p.file))}`}>📚 {L("לדוח", "Report")}</a>}
       </div>
+      <SubmittedChip p={p} />
     </div>
   );
 }
@@ -181,6 +189,7 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
                 {p.status === "not-sent" && <button type="button" onClick={() => void api(`/api/gemini-reader/prompts/${p.id}`, { method: "DELETE" }).then(() => onLoad?.(), (e) => toast((e as Error).message))}>✕ {L("בטל מחקר", "Cancel research")}</button>}
                 {p.status === "done" && p.file && <a className="button" href={`#/research/${encodeURIComponent(reportId(p.file))}`}>📚 {L("לדוח", "Report")}</a>}
               </div>}
+      {!(p.deep && p.deepSubmit) && <SubmittedChip p={p} />}
       {p.status === "done" && <MadeTasks tasks={p.tasks} needsRoee={p.needsRoee} />}
     </div>
   );
