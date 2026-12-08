@@ -93,6 +93,14 @@ jobs:
       - run: node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test --test-force-exit --test-timeout=120000 packages/core/src/windows-commands.test.ts packages/core/src/jobs.test.ts
       - run: node scripts/smoke.mjs
       - run: node tools/check-temp-leaks.mjs pnpm test
+      # The native capture addon (Rust + napi-rs): the pure crate's tests, then the binding builds (also with the fake
+      # backend), so a change that breaks the Windows build is caught before a release.
+      - name: Native capture addon
+        shell: bash
+        run: |
+          cargo test --locked --manifest-path native/remote-capture/Cargo.toml
+          cargo build --locked --manifest-path native/remote-capture/node/Cargo.toml
+          cargo build --locked --features fake --manifest-path native/remote-capture/node/Cargo.toml
       # The Companion's native tray (Rust): its tests, then the release build. On Windows, where it runs: on Ubuntu its
       # GTK/xdo system libraries are not on the runner. The app falls back to the PowerShell tray without the file.
       - name: Companion native tray

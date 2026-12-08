@@ -598,6 +598,9 @@ else {
   const nativeOn = process.env[NATIVE_SWITCH] === "1";
   const nativeAddon = nativeOn ? loadAddon(addonFile(process.resourcesPath ?? "", process.platform, process.arch), existsSync, createRequire(import.meta.url)) : undefined;
   const capturePath = pickCapturePath(nativeOn, nativeAddon);
+  // The server process (packages/core/src/native-live.ts) loads the same file, and only when this says it works.
+  if (capturePath.path === "native") process.env.KESHER_NATIVE_ADDON = addonFile(process.resourcesPath ?? "", process.platform, process.arch);
+  else delete process.env.KESHER_NATIVE_ADDON;
   if (nativeOn) mainLog(`remote capture: ${capturePath.path === "native" ? `native (${capturePath.capture} + ${capturePath.encoder})` : `JPEG (${capturePath.reason})`}`);
 }
 /** `--headless` (or `--server`): run KesherAI without a window, as a server for the phone and other computers (the tray icon opens the window). */

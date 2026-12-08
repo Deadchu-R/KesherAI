@@ -61,6 +61,27 @@ pub trait Backend: Send {
     fn stop(&mut self);
 }
 
+impl Backend for Box<dyn Backend> {
+    fn outputs(&mut self) -> Result<Vec<Output>, BackendError> {
+        (**self).outputs()
+    }
+    fn start(&mut self, id: &str) -> Result<(), BackendError> {
+        (**self).start(id)
+    }
+    fn next_frame(&mut self, t: u32) -> Result<Option<Frame>, BackendError> {
+        (**self).next_frame(t)
+    }
+    fn force_keyframe(&mut self) {
+        (**self).force_keyframe()
+    }
+    fn set_bitrate(&mut self, k: u32) {
+        (**self).set_bitrate(k)
+    }
+    fn stop(&mut self) {
+        (**self).stop()
+    }
+}
+
 /// The rules every backend gets for free: switching monitors restarts the capture and the first frame after it is a
 /// keyframe, and nothing works after `close`.
 pub struct Session<B: Backend> {

@@ -1,6 +1,7 @@
-# The Node binding of kesher-remote-capture (napi-rs), loaded by apps/desktop/src/native-capture.ts.
-# NOT built yet: napi / napi-derive / the platform crates are new dependencies and need the owner's approval
-# (AGENTS.md: no dependencies without asking). Until then the app uses the JPEG path. Plan: docs/REMOTE_CAPTURE.md.
+# The Node binding of kesher-remote-capture (napi-rs), loaded by apps/desktop (checked) and packages/core (used) from
+# resources/native/kesher-remote-capture-<platform>-<arch>.node. napi, napi-derive and napi-build were approved by Roee
+# on 8.12 (docs/REMOTE_CAPTURE.md); the platform crates for DXGI / Media Foundation (`windows`) are NOT approved yet.
+# Plan: docs/REMOTE_CAPTURE.md.
 [package]
 name = "kesher-remote-capture-node"
 version = "0.1.0"
@@ -10,6 +11,10 @@ publish = false
 
 [lib]
 crate-type = ["cdylib"]
+
+[features]
+# A build with the fake backend (synthetic H.264, two monitors) for testing the JS side without a GPU. Never shipped.
+fake = []
 
 [dependencies]
 kesher-remote-capture = { path = ".." }

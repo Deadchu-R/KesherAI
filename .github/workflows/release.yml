@@ -95,6 +95,19 @@ jobs:
           cargo build --locked --release --manifest-path tools/kesher-disk-scan/Cargo.toml
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item tools\kesher-disk-scan\target\release\kesher-disk-scan.exe apps\desktop\disk-scan\
+      # The native remote-control capture addon (Rust + napi-rs, native/remote-capture): tests, then the release build,
+      # packed into native/ under the file name the app looks for. A problem here never stops a release: the app then
+      # keeps the JPEG capture (docs/REMOTE_CAPTURE.md). The backend is a stub until the DXGI check on the PC.
+      - if: runner.os == 'Windows'
+        name: Build the native capture addon (kesher-remote-capture)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          cargo test --locked --manifest-path native/remote-capture/Cargo.toml
+          if ($LASTEXITCODE) { exit 1 }
+          cargo build --locked --release --manifest-path native/remote-capture/node/Cargo.toml
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item native\remote-capture\node\target\release\kesher_remote_capture_node.dll apps\desktop\native\kesher-remote-capture-win32-x64.node
       # The Companion's native tray (Rust, packages/companion/native), next to its files. A problem here never stops a
       # release: without the file the Companion uses its PowerShell tray.
       - if: runner.os == 'Windows'

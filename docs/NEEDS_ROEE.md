@@ -1,7 +1,7 @@
 # Waiting on Roee (kept short; Claude repeats the open ones in the morning message)
 
 Decisions
-- Architecture audit Quick Wins (see ARCHITECTURE_AUDIT.md section 4): which to approve. Recommended: parts.ts fix, game-time policy (chatOnCpu), downloads timer.
+- Architecture audit: Q1-Q3 approved and done 8.12. Q4-Q8 and the Structural refactors wait for his pick (ARCHITECTURE_AUDIT.md section 4).
 - Quiet-part button in the video editor: keep or remove.
 - Self-release switch (Settings > Task inbox > Autonomy).
 - Hub deploy (needed for the Gemini batch link mode): needs his go.

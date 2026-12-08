@@ -44,6 +44,10 @@
         "to": "disk-scan"
       },
       {
+        "from": "native",
+        "to": "native"
+      },
+      {
         "from": "../../tools/lipsync",
         "to": "lipsync"
       },

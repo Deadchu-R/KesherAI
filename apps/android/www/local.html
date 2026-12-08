@@ -1071,7 +1071,7 @@
       if (!hasModel) { out.textContent = T("קודם הורד מודל צ'אט (בלשונית צ'אט).", "First download a chat model (in the Chat tab)."); setCat("chat"); return; }
       location.href = "local.html?chat=1&talk=1";
     });
-    body.append(row, out, voiceNoteBlock(), digestBlock());
+    body.append(row, out, voiceNoteBlock(), digestBlock(), translateBlock());
   }
 
   /**
@@ -1165,6 +1165,43 @@
     };
     row.append(go);
     box.append(h, intro, row, out);
+    return box;
+  }
+
+  /**
+   * P8 translate: a message or notification (typed, pasted or shared in), Hebrew to English or the other way, on the
+   * phone itself: Gemini Nano when ready, else a model already running here (never an API model: the text stays on the
+   * phone). Rules cannot translate, so with no model it says so. Prompt and checks: packages/shared/src/phone-model.ts.
+   */
+  function translateBlock() {
+    const box = Object.assign(document.createElement("div"), { className: "voice-note" });
+    const h = Object.assign(document.createElement("strong"), { textContent: T("תרגום", "Translate") });
+    const intro = Object.assign(document.createElement("p"), { className: "status", textContent: T("מדביקים הודעה או התראה, ומתרגמים בטלפון עצמו: עברית לאנגלית ואנגלית לעברית. הטקסט לא יוצא מהטלפון.", "Paste a message or notification and translate it on the phone itself: Hebrew to English, or English to Hebrew. The text never leaves the phone.") });
+    const text = Object.assign(document.createElement("textarea"), { rows: 3, placeholder: T("הטקסט לתרגום", "Text to translate"), maxLength: PM?.TRANSLATE_CHARS ?? 2000 });
+    const result = Object.assign(document.createElement("textarea"), { rows: 3, readOnly: true, placeholder: T("התרגום יופיע כאן", "The translation shows here") });
+    const out = Object.assign(document.createElement("p"), { className: "status" });
+    const row = Object.assign(document.createElement("div"), { className: "row" });
+    const btn = (label, cls, fn) => { const b = Object.assign(document.createElement("button"), { type: "button", textContent: label }); if (cls) b.className = cls; b.onclick = fn; row.append(b); return b; };
+    const go = btn(T("תרגם", "Translate"), "primary", async () => {
+      const src = text.value.trim();
+      if (!src || !PM) return;
+      go.disabled = true;
+      await nanoStatus();
+      const local = current?.item && !current.item.api ? current.item : null;
+      const name = nanoState === "ready" ? "Gemini Nano" : local && (local.native || wllama.isModelLoaded()) ? local.name || T("מודל הטלפון", "the phone model") : "";
+      if (!name) { result.value = ""; out.textContent = T("אין מודל פתוח בטלפון. הורידו את Gemini Nano או פתחו מודל, ונסו שוב.", "No model is open on the phone. Get Gemini Nano or open a model, then try again."); go.disabled = false; return; }
+      out.textContent = T(`${name} מתרגם…`, `${name} is translating…`);
+      const prompt = PM.translatePrompt(src);
+      let got = "";
+      try { got = (nanoState === "ready" ? (await NANO.generate({ prompt }))?.text : await askLong(local, [{ role: "user", content: prompt }])) ?? ""; } catch { /* reported below */ }
+      const t = PM.readTranslation(got, src);
+      result.value = t;
+      out.textContent = t ? T(`תורגם ב-${name}, בטלפון.`, `Translated by ${name}, on the phone.`) : T("המודל לא החזיר תרגום שמיש. נסו שוב.", "The model did not return a usable translation. Try again.");
+      go.disabled = false;
+    });
+    btn(T("העתק", "Copy"), "", async () => { try { await navigator.clipboard.writeText(result.value); out.textContent = T("הועתק", "Copied"); } catch { /* no clipboard */ } });
+    btn(T("הדבק", "Paste"), "", async () => { try { text.value = (await navigator.clipboard.readText()).slice(0, PM?.TRANSLATE_CHARS ?? 2000); } catch { /* no clipboard */ } });
+    box.append(h, intro, text, row, result, out);
     return box;
   }
 
