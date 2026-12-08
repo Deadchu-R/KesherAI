@@ -1,38 +1,62 @@
 {
- "group": "לימודים · Study",
- "now": "2026-12-08T10:00:00Z",
- "mocks": [
-  {
-   "url": "**/api/study/courses/c1/lectures/l1",
-   "method": "GET",
-   "json": {
-    "id": "l1",
-    "title": "מערכת הדם",
-    "date": "2026-12-01",
-    "text": "הלב שואב דם אל העורק הראשי. העורק מוביל דם לכליה. בשנת 1628 תיאר הארווי את מחזור הדם. בשנת 1901 התגלו סוגי הדם. לחץ דם הוא הכוח שהדם מפעיל על דופן העורק. P = F / A מגדיר לחץ.",
-    "summary": "הלב מזרים דם בעורקים.",
-    "terms": [
-     { "term": "לב", "en": "Heart", "explain": "שריר שמזרים דם" },
-     { "term": "עורק", "en": "Artery", "explain": "כלי דם מהלב" },
-     { "term": "כליה", "en": "Kidney", "explain": "מסננת את הדם" }
-    ]
-   }
-  }
- ],
- "boards": [
-  {
-   "id": "StudyLessonAids",
-   "title": "לימודים, הרצאה: לשונית חדשה \"עזרים\" (🧩): מה עושים עכשיו, מפת מושגים, ציר זמן, נוסחאות והגדרות, מהטקסט של ההרצאה בלי מודל; גם בפאנל בצ'אט ובטלפון",
-   "titleEn": "Study, a lecture: new \"Aids\" tab (🧩): what to do next, concept map, timeline, formulas and definitions, made from the lecture text with no model; also in the chat panel and on the phone",
-   "route": "#/study/c1/l1",
-   "viewports": ["desktop", "phone"],
-   "height": { "desktop": 700, "phone": 900 },
-   "locale": "he",
-   "steps": [
-    { "wait": ".study-lecture" },
-    { "click": ".study-lecture [role=tab]:has-text(\"עזרים\")" },
-    { "wait": ".study-aids" }
-   ]
-  }
- ]
+  "group": "לימודים · Study",
+  "now": "2026-12-08T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/study/courses/c1/lectures/l1",
+      "method": "GET",
+      "json": {
+        "id": "l1",
+        "title": "מערכת הדם",
+        "date": "2026-12-01",
+        "text": "הלב שואב דם אל העורק הראשי. העורק מוביל דם לכליה. בשנת 1628 תיאר הארווי את מחזור הדם. בשנת 1901 התגלו סוגי הדם. לחץ דם הוא הכוח שהדם מפעיל על דופן העורק. P = F / A מגדיר לחץ.",
+        "summary": "הלב מזרים דם בעורקים.",
+        "terms": [
+          {
+            "term": "לב",
+            "en": "Heart",
+            "explain": "שריר שמזרים דם"
+          },
+          {
+            "term": "עורק",
+            "en": "Artery",
+            "explain": "כלי דם מהלב"
+          },
+          {
+            "term": "כליה",
+            "en": "Kidney",
+            "explain": "מסננת את הדם"
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "StudyLessonAids",
+      "title": "לימודים, הרצאה: לשונית חדשה \"עזרים\" (🧩): מה עושים עכשיו, מפת מושגים, ציר זמן, נוסחאות והגדרות, מהטקסט של ההרצאה בלי מודל; גם בפאנל בצ'אט ובטלפון",
+      "titleEn": "Study, a lecture: new \"Aids\" tab (🧩): what to do next, concept map, timeline, formulas and definitions, made from the lecture text with no model",
+      "route": "#/study/c1/l1",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 700,
+        "phone": 900
+      },
+      "locale": "he",
+      "steps": [
+        {
+          "wait": ".study-lecture"
+        },
+        {
+          "click": ".study-lecture [role=tab]:has-text(\"עזרים\")"
+        },
+        {
+          "wait": ".study-aids"
+        }
+      ]
+    }
+  ]
 }
