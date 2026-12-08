@@ -5,7 +5,7 @@
  * model is the one chosen on the phone (Chat tab). Everything is kept on this phone (localStorage).
  * The same shapes as the computer's Study page (packages/shared/src/study.ts), so courses can move to it later.
  */
-import { backlogOrder, calcCorrect, createEmptyCard, fsrs, jsonIn, LAB_VALUES, practiceProblem, clinicalField, detectField, formatStats, weakLectures, STUDY_FIELDS, benefitsFor, mergeCourseData, examPlan, cardsToReview, findPassages, tutorMessages, explainMessages, gradeMessages, gradeLine, cleanScript, MISSED_PROMPT, TRANSLATE_PROMPT, AUDIO_PROMPT, shareCourse, openSharedCourse, parseFlow, studyStreak, studyDays, focusWeek, pastExamStyle, parseSyllabus, syllabusNow, SYLLABUS_PROMPT, dayKey, checkCalcQuestion, studyNext, cardsToTsv, cardsFromTsv, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, toolsFor, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, searchStudy, courseSummaryInput, parseCourseSummary } from "./vendor/study-core.js";
+import { backlogOrder, calcCorrect, createEmptyCard, fsrs, jsonIn, LAB_VALUES, practiceProblem, clinicalField, detectField, formatStats, weakLectures, STUDY_FIELDS, benefitsFor, mergeCourseData, examPlan, cardsToReview, findPassages, tutorMessages, explainMessages, gradeMessages, gradeLine, cleanScript, MISSED_PROMPT, TRANSLATE_PROMPT, AUDIO_PROMPT, shareCourse, openSharedCourse, parseFlow, studyStreak, studyDays, focusWeek, pastExamStyle, parseSyllabus, syllabusNow, SYLLABUS_PROMPT, dayKey, checkCalcQuestion, studyNext, cardsToTsv, cardsFromTsv, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, toolsFor, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, searchStudy, courseSummaryInput, parseCourseSummary, extractiveSummary, offlineTerms, clozeQuestions } from "./vendor/study-core.js";
 import { studyPlus } from "./phone-study-plus.js";
 
 const KEY = "kesherai-study";
@@ -185,7 +185,8 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
   };
   const course = () => db.courses.find((c) => c.id === view.course);
   const commit = () => save(db);
-  const need = async (msgs, busyBtn) => {
+  // With `offline` set, "no model picked" returns null (no alert) so the caller can use its no-model fallback.
+  const need = async (msgs, busyBtn, offline) => {
     const old = busyBtn?.textContent;
     if (busyBtn) {
       busyBtn.disabled = true;
@@ -198,6 +199,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
       for (let tries = 0; ; tries++) {
         try {
           const r = await ask(list);
+          if (r === undefined && offline) return null;
           if (r === undefined) alert(L("קודם בחרי מודל בלשונית צ'אט, ואז חזרי לכאן.", "First pick a model in the Chat tab, then come back."));
           return r;
         } catch (err) {
@@ -725,8 +727,16 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
     sum.onclick = async () => {
       const notes = [];
       for (const p of pieces(l.text)) {
-        const r = await need([{ role: "system", content: `Summarise this part of a lecture in short bullet lines: main ideas, terms, numbers. ${LANG} ${ONLY}${hint(c)}` }, { role: "user", content: p }], sum);
+        const r = await need([{ role: "system", content: `Summarise this part of a lecture in short bullet lines: main ideas, terms, numbers. ${LANG} ${ONLY}${hint(c)}` }, { role: "user", content: p }], sum, true);
         if (r === undefined) return;
+        // No model on this phone: a summary and terms by plain rules from her own text (study-offline.ts).
+        if (r === null) {
+          l.summary = extractiveSummary(l.text);
+          if (!l.summary) return alert(L("אין מספיק טקסט לסכם.", "Not enough text to summarize."));
+          l.terms = offlineTerms(l.text);
+          if (commit()) draw();
+          return;
+        }
         notes.push(r);
       }
       l.summary = notes.join("\n").slice(0, 60000);
@@ -1378,7 +1388,13 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
         const chosen = c.lectures.slice(-3);
         const material = chosen.map((l, i) => `### Lecture ${i + 1}: ${l.title}\n${(l.summary || l.text).slice(0, 2000)}`).join("\n\n");
         const style = levelLine() + (licensing ? " Write them like the Israeli nursing licensing exam: short patient cases asking what the nurse should do first." : likePast ? `\n${pastExamStyle(c.pastExams, 3000)}\n` : "");
-        const r = await need([{ role: "system", content: `Write 5 multiple-choice questions from the material, 4 options each, exactly one right.${style} ${LANG} ${ONLY}${hint(c)} Answer with JSON only: [{"q":"...","options":["...","...","...","..."],"answer":0,"explain":"...","lecture":1}]` }, { role: "user", content: material }], b);
+        const r = await need([{ role: "system", content: `Write 5 multiple-choice questions from the material, 4 options each, exactly one right.${style} ${LANG} ${ONLY}${hint(c)} Answer with JSON only: [{"q":"...","options":["...","...","...","..."],"answer":0,"explain":"...","lecture":1}]` }, { role: "user", content: material }], b, true);
+        // No model on this phone: fill-in-the-blank questions from her own notes, graded by code (study-offline.ts).
+        if (r === null) {
+          const offline = clozeQuestions(chosen.map((l) => ({ id: l.id, title: l.title, text: l.text, summary: l.summary })), 5, Date.now());
+          if (!offline.length) return alert(L("אין מספיק חומר לבוחן בלי מודל. הוסיפי עוד טקסט להרצאות.", "Not enough material for a quiz without a model. Add more text to the lectures."));
+          return go({ at: "quiz", course: c.id, quiz: { questions: offline, i: 0, picked: [] } });
+        }
         const list = r && jsonIn(r);
         // Calculation questions are checked against their own working (a wrong option marked right is fixed or dropped).
         const qs = Array.isArray(list) ? list.filter((x) => x?.q && Array.isArray(x.options) && x.options.length >= 2 && x.answer >= 0 && x.answer < x.options.length).map((x) => checkCalcQuestion({ ...x, options: x.options.map(String) })).filter(Boolean) : [];

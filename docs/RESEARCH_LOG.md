@@ -5558,3 +5558,10 @@ Node 22), not on the PC.
   200+ real boards on the phone.
 - Language and weight: all fixes stay in TypeScript (file I/O bound; nothing to move to a native helper).
 - Stopped at: scan done (3 fixes, tests, budgets); the device checks above are left for the PC.
+
+## Study with no model (08.12, study-t)
+- How others do it: NotebookLM needs the cloud for summaries and quizzes (no offline mode); Quizlet generates cards with a server model and runs study modes offline only in its paid app; Anki has no generation but works fully offline, schedules with FSRS, and moves decks as .apkg/TSV. KesherAI already matches Anki (FSRS, TSV) and adds model generation on the phone.
+- Gap found: with no model picked the phone's Summarize and Quiz only said "pick a model". Built the rule fallback (frequency-scored extractive summary, repeated-word terms, cloze multiple-choice from the notes with distractors from the course's other terms), all pure functions in packages/shared/src/study-offline.ts.
+- Language and weight: plain TypeScript string work, a few ms per lecture on a phone, no model memory; nothing to measure beyond very long (100k+ characters) lectures, where `pieces` could cap input.
+- Tasks: deck JSON export/import with progress; offline audio overview from the rule summary; fallback in the computer Study page; Hebrew prefixes (ה, ב, ל) not stripped from terms yet.
+- Stopped at: fallback built and tested; device check on the phone open.
