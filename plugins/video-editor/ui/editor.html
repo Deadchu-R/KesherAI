@@ -37,6 +37,14 @@
         <label class="row"><span data-t="speedL">Speed</span> <select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="4">4×</option></select></label>
         <label class="row" id="intoRow" hidden><span data-t="intoL">Comes in with</span> <select id="into"><option value="" data-t="intoAll">As between all clips</option><option value="cut" data-t="tCut">A cut</option><option value="dissolve" data-t="tDissolve">Dissolve</option><option value="fade" data-t="tFade">Cross-fade</option><option value="fadeblack" data-t="tDip">Fade to black</option><option value="fadewhite" data-t="tWhite">Through white</option><option value="slideleft" data-t="tSlide">Slide</option><option value="wipeleft" data-t="tWipe">Wipe</option><option value="circleopen" data-t="tCircle">Circle</option><option value="zoomin" data-t="tZoom">Zoom in</option><option value="pixelize" data-t="tPixel">Pixels</option></select></label>
         <label class="row"><span data-t="clipVol">Volume</span> <input type="range" id="clipVol" min="0" max="200" step="5" value="100" /> <span id="clipVolV" class="muted">100%</span></label>
+        <!-- Voice clean-up (Premiere's Reduce rumble / Reduce noise, CapCut's Voice enhance): FFmpeg in the export, no model -->
+        <div id="voiceBox" class="stack">
+          <div class="row"><b data-t="voiceH">Voice clean-up</b><button id="voiceReset" data-t="colorReset" class="grow">Reset</button></div>
+          <label class="row"><span data-t="voiceNoise">Background noise</span> <select id="voiceN" style="flex:1;min-width:0"><option value="0" data-t="vOff">Off</option><option value="1" data-t="vLight">Light</option><option value="2" data-t="vStrong">Strong</option></select></label>
+          <label class="row"><input type="checkbox" id="voiceR" /> <span data-t="voiceRumble">Cut low rumble</span></label>
+          <label class="row"><input type="checkbox" id="voiceL" /> <span data-t="voiceLevel">Even out the voice</span></label>
+          <div class="muted" data-t="voiceNote">Heard in the export, not in the player.</div>
+        </div>
         <!-- Colour correction (Resolve's primary controls, CapCut's Adjust): one setting per clip, shown in the player and applied in the export -->
         <div id="colorBox" class="stack">
           <div class="row"><b data-t="colorH">Colour</b><button id="colorReset" data-t="colorReset" class="grow">Reset</button></div>
@@ -194,6 +202,7 @@
   <script src="grade.js"></script>
   <script src="glgrade.js"></script>
   <script src="duck.js"></script>
+  <script src="voice.js"></script>
   <script src="textstyle.js"></script>
   <script src="textanim.js"></script>
   <script src="frames.js"></script>

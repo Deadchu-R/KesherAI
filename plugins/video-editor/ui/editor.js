@@ -20,6 +20,7 @@
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
     transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `סמן ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
+    voiceH: "ניקוי קול", voiceNoise: "רעש רקע", vOff: "כבוי", vLight: "קל", vStrong: "חזק", voiceRumble: "חיתוך רעש נמוך (המהום)", voiceLevel: "איזון עוצמת הקול", voiceNote: "נשמע בייצוא, לא בנגן.",
     opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
     nothing: "אין קליפ מתחת לראש הניגון", summary: (n, len) => `${n} קליפים · ${len}`, loading: "טוען את הווידאו…",
@@ -333,7 +334,7 @@
       if (mOf(c)) d.classList.add("added");
       const s = document.createElement("small");
       // Its speed and volume, when changed, so a faster or quieter clip shows on the timeline.
-      const marks = [(c.speed ?? 1) !== 1 ? `${c.speed}×` : "", (c.vol ?? 1) !== 1 ? `🔊${Math.round(c.vol * 100)}%` : "", c.opacity?.length ? "◐" : "", c.scale?.length || c.x?.length || c.y?.length ? "⤢" : ""].filter(Boolean).join(" ");
+      const marks = [(c.speed ?? 1) !== 1 ? `${c.speed}×` : "", (c.vol ?? 1) !== 1 ? `🔊${Math.round(c.vol * 100)}%` : "", c.opacity?.length ? "◐" : "", window.KVoice.mark(c.voice), c.scale?.length || c.x?.length || c.y?.length ? "⤢" : ""].filter(Boolean).join(" ");
       s.textContent = `${fmt(c.from)}–${fmt(c.to)}${marks ? ` · ${marks}` : ""}`;
       d.append(s);
       d.onpointerdown = (e) => {
@@ -416,6 +417,7 @@
     $("clipVol").value = String(Math.round((c?.vol ?? 1) * 100));
     $("clipVolV").textContent = `${$("clipVol").value}%`;
     syncColor(c);
+    syncVoice(c);
     $("clipVol").disabled = !c || media[mOf(c)]?.kind === "image";
     $("speed").disabled = !c || media[mOf(c)]?.kind === "image";
     // Its own way in (CapCut lets each cut have its own transition): the first clip has none.
@@ -1338,6 +1340,38 @@
     after();
     void saveEdit();
   };
+  // ---------- voice clean-up (voice.js): rumble cut, noise reduction and an even level, done by FFmpeg in the export ----------
+  /** Shows the chosen clip's voice settings; a picture clip or a clip with no sound has none. */
+  function syncVoice(c) {
+    const v = window.KVoice.clean(c?.voice) ?? {};
+    const off = !c || media[mOf(c)]?.kind === "image";
+    $("voiceN").value = String(v.n ?? 0);
+    $("voiceR").checked = !!v.r;
+    $("voiceL").checked = !!v.l;
+    for (const id of ["voiceN", "voiceR", "voiceL"]) $(id).disabled = off;
+    $("voiceReset").disabled = off || !c.voice;
+  }
+  /** One voice setting changed on the chosen clip: one undo step, saved at once. */
+  function setVoice(name, value) {
+    const c = clips[chosen];
+    if (!c) return;
+    remember();
+    const v = window.KVoice.set(c.voice, name, value);
+    if (v) c.voice = v; else delete c.voice;
+    after();
+    void saveEdit();
+  }
+  $("voiceN").onchange = () => setVoice("n", Number($("voiceN").value));
+  $("voiceR").onchange = () => setVoice("r", $("voiceR").checked);
+  $("voiceL").onchange = () => setVoice("l", $("voiceL").checked);
+  $("voiceReset").onclick = () => {
+    const c = clips[chosen];
+    if (!c?.voice) return;
+    remember();
+    delete c.voice;
+    after();
+    void saveEdit();
+  };
   // The chosen clip's speed (its sound keeps its pitch: FFmpeg's atempo).
   $("speed").onchange = () => {
     const c = clips[chosen];
@@ -1649,7 +1683,7 @@
           return bytes ? { ...md, url: URL.createObjectURL(new Blob([bytes])) } : null;
         }));
         media = [media[0], ...back.map((b) => b ?? { kind: "gone" })];
-        clips = kept.clips.filter((c) => media[mOf(c)] && media[mOf(c)].kind !== "gone").map((c) => ({ ...c, color: window.KColor.clean(c.color), grade: window.KGrade.clean(c.grade), ...Object.fromEntries(Object.entries(window.KKeyframes.PROPS).filter(([n]) => c[n]).map(([n, r]) => [n, window.KKeyframes.clean(c[n], r.min, r.max)])) }));
+        clips = kept.clips.filter((c) => media[mOf(c)] && media[mOf(c)].kind !== "gone").map((c) => ({ ...c, color: window.KColor.clean(c.color), voice: window.KVoice.clean(c.voice), grade: window.KGrade.clean(c.grade), ...Object.fromEntries(Object.entries(window.KKeyframes.PROPS).filter(([n]) => c[n]).map(([n, r]) => [n, window.KKeyframes.clean(c[n], r.min, r.max)])) }));
         luts = Array.isArray(kept.luts) ? kept.luts.filter((l) => typeof l?.cube === "string" && typeof l.name === "string").slice(0, window.KGrade.MAX_LUTS) : [];
         texts = Array.isArray(kept.texts) ? kept.texts.filter((t) => typeof t?.text === "string") : [];
         nextText = Math.max(0, ...texts.map((t) => t.id)) + 1;
@@ -1690,7 +1724,7 @@
     const used = [];
     const lutOrder = []; // the project's LUTs the stretches use, in the order first used: that is the order they are sent in
     const segments = clips.map((c) => {
-      const sp = { ...(spd(c) !== 1 ? { speed: spd(c) } : {}), ...((c.vol ?? 1) !== 1 ? { volume: c.vol } : {}), ...Object.fromEntries(Object.entries(KF.PROPS).filter(([n, r]) => c[n]?.some((k) => k.v !== r.def)).map(([n]) => [n, c[n]])), ...(c.into ? { into: c.into } : {}), ...(window.KColor.clean(c.color) ? { color: window.KColor.clean(c.color) } : {}), ...(window.KGrade.clean(c.grade) ? { grade: window.KGrade.clean(c.grade) } : {}), ...(c.lut !== undefined && luts[c.lut] ? { lut: lutOrder.indexOf(c.lut) < 0 ? lutOrder.push(c.lut) - 1 : lutOrder.indexOf(c.lut) } : {}) };
+      const sp = { ...(spd(c) !== 1 ? { speed: spd(c) } : {}), ...((c.vol ?? 1) !== 1 ? { volume: c.vol } : {}), ...Object.fromEntries(Object.entries(KF.PROPS).filter(([n, r]) => c[n]?.some((k) => k.v !== r.def)).map(([n]) => [n, c[n]])), ...(c.into ? { into: c.into } : {}), ...(window.KVoice.clean(c.voice) ? { voice: window.KVoice.clean(c.voice) } : {}), ...(window.KColor.clean(c.color) ? { color: window.KColor.clean(c.color) } : {}), ...(window.KGrade.clean(c.grade) ? { grade: window.KGrade.clean(c.grade) } : {}), ...(c.lut !== undefined && luts[c.lut] ? { lut: lutOrder.indexOf(c.lut) < 0 ? lutOrder.push(c.lut) - 1 : lutOrder.indexOf(c.lut) } : {}) };
       if (!mOf(c)) return { from: c.from, to: c.to, ...sp };
       let k = used.indexOf(mOf(c));
       if (k < 0) k = used.push(mOf(c)) - 1;

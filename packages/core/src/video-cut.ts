@@ -5,6 +5,7 @@ import { ffInput } from "./ffmpeg-input.js";
 import { cleanDuckKeys, duckParams, duckRatioCommands, duckStartRatio } from "./video-duck.js";
 import { cleanKeys, keyExpr, type Keyframe } from "./keyframes.js";
 import { cleanColour, colourFilter, type Colour } from "./video-color.js";
+import { cleanVoice, voiceFilter, type Voice } from "./video-voice.js";
 import { cleanGrade, gradeFilter, lutFilter, type Grade } from "./video-lut.js";
 import { cleanTextAnim, isTyped, pieceGraph, textAnimFilter, type Piece, type TextAnim } from "./video-textanim.js";
 import { textKeysExpr, type TextKeys } from "./video-textkeys.js";
@@ -23,6 +24,8 @@ export interface Segment {
   opacity?: Keyframe[];
   /** Its colour (brightness, contrast, saturation); see video-color.ts. */
   color?: Colour;
+  /** Its voice clean-up (rumble cut, noise reduction, even level); see video-voice.ts. */
+  voice?: Voice;
   /** Its colour over time (see video-color.ts): brightness, contrast and saturation curves, at seconds into the stretch as played. */
   cb?: Keyframe[];
   cc?: Keyframe[];
@@ -103,10 +106,11 @@ export function checkSegments(given: unknown, extras = 0): Segment[] {
     const opacity = cleanKeys((g as Segment)?.opacity);
     const scale = cleanKeys((g as Segment)?.scale, 0.25, 4), x = cleanKeys((g as Segment)?.x, -1, 1), y = cleanKeys((g as Segment)?.y, -1, 1);
     const color = cleanColour((g as Segment)?.color);
+    const voice = cleanVoice((g as Segment)?.voice);
     const grade = cleanGrade((g as Segment)?.grade);
     const lut = Number((g as Segment)?.lut);
     const cb = cleanKeys((g as Segment)?.cb, -0.5, 0.5), cc = cleanKeys((g as Segment)?.cc, 0.5, 1.5), cs = cleanKeys((g as Segment)?.cs, 0, 2);
-    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(color ? { color } : {}), ...(grade ? { grade } : {}), ...(Number.isInteger(lut) && lut >= 0 && lut < MAX_LUTS ? { lut } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(scale.some((k) => k.v !== 1) ? { scale } : {}), ...(x.some((k) => k.v !== 0) ? { x } : {}), ...(y.some((k) => k.v !== 0) ? { y } : {}), ...(cb.some((k) => k.v !== 0) ? { cb } : {}), ...(cc.some((k) => k.v !== 1) ? { cc } : {}), ...(cs.some((k) => k.v !== 1) ? { cs } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}) };
+    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(color ? { color } : {}), ...(voice ? { voice } : {}), ...(grade ? { grade } : {}), ...(Number.isInteger(lut) && lut >= 0 && lut < MAX_LUTS ? { lut } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(scale.some((k) => k.v !== 1) ? { scale } : {}), ...(x.some((k) => k.v !== 0) ? { x } : {}), ...(y.some((k) => k.v !== 0) ? { y } : {}), ...(cb.some((k) => k.v !== 0) ? { cb } : {}), ...(cc.some((k) => k.v !== 1) ? { cc } : {}), ...(cs.some((k) => k.v !== 1) ? { cs } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}) };
   });
 }
 
@@ -282,10 +286,10 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
     const vin = c ? `${first + s.src! - 1}:v` : "0:v";
     const move = frame && hasTransform(s) ? transformFilter(s, frame, i) : "";
     const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${fit}${move}${opacityFilter(s.opacity)}${colourFilter(s.color, { b: s.cb, c: s.cc, s: s.cs })}${gradeFilter(s.grade)}${s.lut !== undefined && look.luts?.[s.lut] ? lutFilter(look.luts[s.lut]!) : ""}${dp.v}[v${i}]`;
-    if (!extra) return audio || sound ? `${v};[${a}]atrim=start=${s.from}:end=${s.to},asetpts=PTS-STARTPTS${tempo(k, s.volume)}${dp.a}[a${i}]` : v;
+    if (!extra) return audio || sound ? `${v};[${a}]atrim=start=${s.from}:end=${s.to},asetpts=PTS-STARTPTS${tempo(k, s.volume)}${voiceFilter(s.voice)}${dp.a}[a${i}]` : v;
     const hasSound = c ? c.audio : audio || !!sound;
     const ain = c ? `${first + s.src! - 1}:a` : a;
-    return hasSound ? `${v};[${ain}]atrim=start=${s.from}:end=${s.to},asetpts=PTS-STARTPTS${tempo(k, s.volume)}${af}${dp.a}[a${i}]` : `${v};anullsrc=r=48000:cl=stereo,atrim=duration=${((s.to - s.from) / k).toFixed(3)}[a${i}]`;
+    return hasSound ? `${v};[${ain}]atrim=start=${s.from}:end=${s.to},asetpts=PTS-STARTPTS${tempo(k, s.volume)}${voiceFilter(s.voice)}${af}${dp.a}[a${i}]` : `${v};anullsrc=r=48000:cl=stereo,atrim=duration=${((s.to - s.from) / k).toFixed(3)}[a${i}]`;
   });
   audio = audio || !!sound || !!extra;
   const ins = segments.map((_, i) => (audio ? `[v${i}][a${i}]` : `[v${i}]`)).join("");

@@ -5836,3 +5836,15 @@ Ran `scripts/ui-check.mjs` (22 screens + chat, 1280/390/360 px, axe, speed), `sc
 
 Cause: `anywhere` also lowers a box's minimum width, so table columns shrank to a few letters. Fix (styles.css, next to the global rule): th, td, code, kbd, samp, pre and time use `overflow-wrap: break-word` (a word is broken only when it is longer than its cell); `pre` scrolls inside itself. `pnpm ui:check:all` runs the three scripts; `release:check` prints a reminder to run it.
 - **Stopped at**: done; the real-data tables (Logs, Models picks) are covered only by mocked data, a look on a phone is still open.
+
+## 2026-12-09 Competitor check from knowledge (build note): video voice clean-up and 3D smooth subdivision
+Short check before building two editor items (no web search; from what the tools are known to do).
+
+| Feature | Premiere / Resolve / CapCut | Blender / 3ds Max / Maya | Taken for KesherAI | Left out |
+|---|---|---|---|---|
+| Voice clean-up per clip | Premiere Essential Sound: Reduce Noise (one slider), Reduce Rumble (high-pass), Dynamics; CapCut: Reduce noise, Voice enhance; Resolve Fairlight: noise reduction, EQ | - | Per clip: noise off / light / strong (`afftdn` 12 / 24 dB), rumble cut (`highpass` 80 Hz), even level (`dynaudnorm`); fixed numbers, no model, same clean-up for the page and the export | De-reverb, de-ess and a model denoiser (a later task; a model would load at first use only); a live preview (the player cannot run FFmpeg filters, so the box says "heard in the export") |
+| Smooth subdivision | Blender Subdivision Surface (Catmull-Clark, levels, keep-corners option), Max TurboSmooth / OpenSubdiv, Maya Smooth | all of them | Loop subdivision for triangle meshes, levels 1-3 (limit 200 000 triangles after), borders and sharp border corners stay, seams welded for the rounding so nothing tears, uv kept, one undo step | Creases / edge weights, quad Catmull-Clark (our meshes are triangles), live non-destructive stack entry (needs a mesh per modifier; later), bevel (needs edge selection) |
+
+- **Language and weight**: both are plain JavaScript in the page (a few ms for 10 000 triangles x 1 level; the 200 000 limit keeps a phone responsive); the voice filters run in the FFmpeg that the export already uses. Measure first: subdividing a 50 000-triangle part x 2 on a mid phone.
+- **Tasks**: subdivision as a live modifier-stack entry; bevel with edge selection; voice de-reverb / de-ess; a chat tool `model_subdivide` (the editor opened from chat already has the button).
+- **Stopped at**: both built (code, tests); needs a look in the editors on a phone and in remote.

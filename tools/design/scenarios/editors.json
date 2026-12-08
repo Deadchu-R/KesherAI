@@ -963,6 +963,49 @@
     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #partParent"
    }
   ]
+ },
+ {
+  "id": "VideoVoiceCleanup",
+  "title": "עורך הווידאו: תיבת \"ניקוי קול\" בהגדרות הקליפ – רעש רקע (כבוי, קל, חזק), חיתוך רעש נמוך ואיזון עוצמה; נשמע בייצוא, לא בנגן",
+  "titleEn": "Video editor: the Voice clean-up box in the clip settings – noise (off, light, strong), low rumble and level; heard in the export, not the player",
+  "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #voiceBox"
+   }
+  ]
+ },
+ {
+  "id": "ModelSubdivideRow",
+  "title": "עורך התלת ממד: שורת \"חלוקה והחלקה\" – בוחרים רמה (×1 עד ×3) והחלק מתעגל (Loop); ביטול מחזיר אותו",
+  "titleEn": "3D editor: the Subdivide row – pick a level (x1 to x3) and the part is rounded (Loop subdivision, like Blender's Subdivision Surface); undo brings it back",
+  "route": "#/p/model-editor/editor",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"inspector\"]",
+    "optional": true
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #subdBtn"
+   }
+  ]
  }
 ]
 }
