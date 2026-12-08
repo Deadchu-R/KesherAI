@@ -5481,3 +5481,10 @@ uses the phone) and falls back to the CPU; the pure post-processing is tiny. Mea
 on the phone and the PC with a real GPU. Idle unload after 3 minutes.
 Tasks: the piano-roll screen to fix notes (also in the chat card); a polyphony switch; pitch bends; cancel button.
 Stopped at: code and tests done; the in-editor check at 390/1280 and a real hum are open.
+
+## 2026-12-08 3D editor: keyframe animation of part transforms (build helper, model-n)
+- Competitors: Blender's Dope Sheet / Graph Editor (a key = a snapshot of the object's transform at a frame; interpolation set per key: constant, linear, Bezier; before the first and after the last key the value holds), Spline's timeline (keys per object, easing presets, loop, play), Maya's time slider (set key, prev / next key).
+- Taken: keys per part (time, position, rotation in degrees, scale, easing of the key it leaves: linear, smooth, in, out, hold), playhead scrub, play with loop, prev / next key, ✨ keys from words, GLB export with the clip baked at 30 fps (easing included). Pure logic in `plugins/model-editor/ui/animation.js`, test `packages/core/src/animation.test.ts`.
+- Left: Bezier handles / curve editor, auto-key, quaternion slerp (rotation is Euler lerp as Blender's default), camera / material / modifier keys, rigging and skinning (bones, weights: needs a skeleton model and is the next slice), NLA clips. Language and weight: plain JS in the page; sampling is a few multiplications per key.
+- Stopped at: check the timeline in the editor at 390 px and in remote; next: bones (a skeleton of joints with parenting) or auto-key.
+

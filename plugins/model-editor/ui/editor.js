@@ -18,6 +18,7 @@ import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.j
 import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
+import { advance, animationChatMessages, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
 
 const $ = (id) => document.getElementById(id);
@@ -45,6 +46,7 @@ const HE = {
   pickFaces: "🎯 בחירה בלחיצה", angle: "זווית", separate: "הפרד", pickHint: "לחץ על המודל: הבחירה מתפשטת עד פינה חדה. Shift מוסיף.", picked: (n) => `נבחרו ${n} משולשים`, separated: "הבחירה הפכה לחלק משלה",
   texPromptPh: "✨ טקסטורה ממילים: עץ אלון ישן, קטיפה אדומה…", texAi: "✨", texMaking: "מודל התמונות מצייר טקסטורה… (במחשב)", texDone: "הטקסטורה החדשה על החלק", needWords: "כתוב איזו טקסטורה",
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
+  animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
   modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", lockedBy: "נעול על ידי {name}: אי אפשר לבחור אותו.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
@@ -1127,7 +1129,7 @@ function choose(obj) {
   gizmo.detach();
   renderParts();
   $("partName").textContent = chosen ? label(chosen) : T("noPart", "Choose a part");
-  if (!chosen) { document.querySelectorAll("[data-ch]").forEach((inp) => (inp.value = "")); $("size").textContent = ""; renderMods(); if (matGraph.isOpen()) matGraph.setTarget(null); return; }
+  if (!chosen) { document.querySelectorAll("[data-ch]").forEach((inp) => (inp.value = "")); $("size").textContent = ""; renderMods(); showTime(); if (matGraph.isOpen()) matGraph.setTarget(null); return; }
   // The chosen object is outlined by a box (Blender's orange outline, simply) and gets the gizmo.
   glow = new THREE.BoxHelper(chosen, 0xffa040);
   scene.add(glow);
@@ -1141,6 +1143,7 @@ function choose(obj) {
   showChannels();
   renderMods();
   showTexture();
+  showTime();
   if (matGraph.isOpen()) matGraph.setTarget(mesh);
   $("hidePart").textContent = chosen.visible ? T("hide", "Hide") : T("show", "Show");
 }
@@ -1361,6 +1364,107 @@ $("modAi").onclick = async () => {
     $("modPrompt").value = "";
   } catch (e) { msg(e.message || String(e), true); } finally { busy(""); }
 };
+
+// ---------- animation: keys on a part's transform and a timeline (Blender's Dope Sheet, Spline's timeline) ----------
+// The pure part (keys, easing, sampling) is animation.js; this part reads a part's pose, shows the timeline and plays it.
+let playT = 0; // the playhead, in seconds
+let playing = false;
+/** Every part with keys. */
+const animated = () => { const out = []; model?.traverse((o) => { if (o !== model && !o.userData.generated && o.userData.anim?.length) out.push(o); }); return out; };
+const keysOf = (o) => restoreKeys(o?.userData.anim);
+/** The clip's length: the number in the box, or longer when a key is later. */
+const duration = () => clipDuration(Number($("animDur").value), animated().map(keysOf));
+/** A part's own transform as a pose (rotation in degrees). */
+const poseOf = (o) => ({ p: o.position.toArray(), r: [o.rotation.x, o.rotation.y, o.rotation.z].map((v) => v * 180 / Math.PI), s: o.scale.toArray() });
+/** Put every animated part where its keys say at time `t` (no undo step: scrubbing only shows the clip). */
+function poseAt(t) {
+  for (const o of animated()) {
+    const k = sampleKeys(keysOf(o), t);
+    if (!k) continue;
+    o.position.fromArray(k.p); o.rotation.set(...k.r.map((v) => v * Math.PI / 180)); o.scale.fromArray(k.s);
+  }
+  if (glow) glow.update();
+  showChannels();
+}
+/** Redraw the timeline: the playhead, the chosen part's keys (tap one to go there) and which buttons work. */
+function showTime() {
+  const keys = keysOf(chosen), d = duration();
+  playT = Math.min(playT, d);
+  $("animT").max = String(d); $("animT").value = String(playT);
+  $("animTime").textContent = `${timeLabel(playT)} / ${timeLabel(d)}`;
+  const here = keys.find((k) => Math.abs(k.t - playT) < 1e-3);
+  $("animKey").disabled = !chosen || !!chosen.userData.locked || !!chosen.userData.readOnly;
+  $("animKey").textContent = here ? T("animKeyAgain", "◆ Update key") : T("animKey", "◆ Set key");
+  $("animDel").disabled = !here;
+  $("animEase").disabled = !here; $("animEase").value = here?.e ?? "ease";
+  $("animKeys").replaceChildren(...keys.map((k) => {
+    const b = document.createElement("button");
+    b.textContent = k.t.toFixed(2);
+    b.className = k === here ? "on" : "";
+    b.onclick = () => seek(k.t);
+    return b;
+  }));
+  $("animPlay").textContent = playing ? "⏸" : "▶";
+}
+/** Move the playhead and show the clip there. */
+function seek(t) { playT = Math.min(duration(), Math.max(0, t)); poseAt(playT); showTime(); }
+/** Change the chosen part's keys with one undo step. */
+function setKeys(next) { remember(); chosen.userData.anim = next; showTime(); renderParts(); }
+$("animBtn").onclick = () => { const d = $("animDock"); d.hidden = !d.hidden; $("animBtn").classList.toggle("on", !d.hidden); if (!d.hidden) showTime(); };
+$("animT").oninput = () => { playing = false; seek(Number($("animT").value)); };
+$("animDur").onchange = () => { $("animDur").value = String(duration()); showTime(); };
+$("animKey").onclick = () => { if (chosen) setKeys(setKey(keysOf(chosen), playT, poseOf(chosen))); };
+$("animDel").onclick = () => { if (chosen) setKeys(removeKey(keysOf(chosen), playT)); };
+$("animEase").onchange = () => { if (chosen) setKeys(setEase(keysOf(chosen), playT, $("animEase").value)); };
+$("animPrev").onclick = () => seek(neighbourKey(animated().map(keysOf), playT, -1));
+$("animNext").onclick = () => seek(neighbourKey(animated().map(keysOf), playT, 1));
+$("animPlay").onclick = () => {
+  playing = !playing;
+  if (playing && playT >= duration()) playT = 0;
+  showTime();
+  if (!playing) return;
+  let last = performance.now();
+  const tick = (now) => {
+    if (!playing) return;
+    const r = advance(playT, (now - last) / 1000, duration(), $("animLoop").checked);
+    last = now; playT = r.t; poseAt(playT);
+    if (r.done) playing = false;
+    showTime();
+    if (playing) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+};
+/** The chat model makes the chosen part's keys from words; the reply is cleaned like any saved list. */
+$("animAi").onclick = async () => {
+  const words = $("animPrompt").value.trim();
+  if (!chosen || !words) return;
+  busy(T("animBusy", "The model is animating…"));
+  try {
+    const next = parseAnimationReply(await kesher.call("chat", { messages: animationChatMessages(keysOf(chosen), words, duration()), temperature: 0 }));
+    if (!next?.length) return msg(T("animNone", "The model gave no keys. Try other words."), true);
+    setKeys(next);
+    $("animPrompt").value = "";
+    seek(0);
+  } catch (e) { msg(e.message || String(e), true); } finally { busy(""); }
+};
+/** The clip for the GLB export: every animated part's keys baked at 30 frames a second (easing included), or null when there are none. */
+function bakeClip() {
+  const parts = animated();
+  if (!parts.length) return null;
+  const d = duration(), fps = 30, n = Math.max(2, Math.ceil(d * fps) + 1);
+  const times = Array.from({ length: n }, (_, i) => Math.min(d, i / fps));
+  const tracks = [];
+  for (const o of parts) {
+    const keys = keysOf(o), pos = [], rot = [], scl = [], e = new THREE.Euler(), q = new THREE.Quaternion();
+    for (const t of times) {
+      const k = sampleKeys(keys, t);
+      pos.push(...k.p); scl.push(...k.s);
+      q.setFromEuler(e.set(...k.r.map((v) => v * Math.PI / 180))); rot.push(q.x, q.y, q.z, q.w);
+    }
+    tracks.push(new THREE.VectorKeyframeTrack(`${o.uuid}.position`, times, pos), new THREE.QuaternionKeyframeTrack(`${o.uuid}.quaternion`, times, rot), new THREE.VectorKeyframeTrack(`${o.uuid}.scale`, times, scl));
+  }
+  return new THREE.AnimationClip("kesher", d, tracks);
+}
 
 // ---------- textures: glTF's PBR slots (colour, roughness, normal), each edited in the image editor (a hand-off with the way back) ----------
 /** The slots, as glTF and Blender's Principled BSDF: colour is sRGB; roughness and normal are data (linear). */
@@ -1966,7 +2070,7 @@ function snap() {
   model?.traverse((o) => {
     if (o === model || o.userData.generated) return;
     const m = o.isMesh ? matOf(o) : null;
-    out.push({ o, parent: o.parent, i: o.parent.children.indexOf(o), p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), v: o.visible, c: m?.color?.getHex(), r: m?.roughness, mt: m?.metalness, maps: m ? [m.map, m.roughnessMap, m.normalMap] : undefined, mods: o.userData.mods ? JSON.parse(JSON.stringify(o.userData.mods)) : undefined });
+    out.push({ o, parent: o.parent, i: o.parent.children.indexOf(o), p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), v: o.visible, c: m?.color?.getHex(), r: m?.roughness, mt: m?.metalness, maps: m ? [m.map, m.roughnessMap, m.normalMap] : undefined, mods: o.userData.mods ? JSON.parse(JSON.stringify(o.userData.mods)) : undefined, anim: o.userData.anim ? JSON.parse(JSON.stringify(o.userData.anim)) : undefined });
   });
   return out;
 }
@@ -1986,8 +2090,10 @@ function apply(state) {
     // Textures too: each change (and each paint stroke) works on a new copy, so the one kept here is as it was.
     if (m && x.maps) { [m.map, m.roughnessMap, m.normalMap] = x.maps; m.needsUpdate = true; }
     if (x.mods || x.o.userData.mods) { x.o.userData.mods = restoreStack(x.mods); applyMods(x.o); }
+    if (x.anim || x.o.userData.anim) x.o.userData.anim = restoreKeys(x.anim);
   }
   rebuild();
+  showTime();
   choose(chosen && keep.has(chosen) ? chosen : null);
   stats();
 }
@@ -2231,7 +2337,8 @@ async function glb() {
     const refs = [];
     model.traverse((o) => { if (o.userData.reference && o.visible) { refs.push(o); o.visible = false; } });
     try {
-      const out = await new GLTFExporter().parseAsync(model, { binary: true, onlyVisible: true });
+      const clip = bakeClip();
+      const out = await new GLTFExporter().parseAsync(model, { binary: true, onlyVisible: true, animations: clip ? [clip] : [] });
       return new Blob([out], { type: "model/gltf-binary" });
     } finally { refs.forEach((o) => (o.visible = true)); }
   } finally { if (glow) scene.add(glow); if (document.querySelector('[data-shade="solid"].on')) scene.overrideMaterial = solidMat; }

@@ -127,7 +127,27 @@
     </main>
     <!-- The chosen part's material as nodes (ui/material-graph.js): the view above is its live preview -->
     <section class="matdock" id="matDock" hidden aria-label="Material graph"></section>
+    <!-- Animation (Blender's Dope Sheet, Spline's timeline): keys on the chosen part's transform; play, scrub, GLB export (ui/animation.js) -->
+    <section class="animdock" id="animDock" hidden aria-label="Animation">
+      <div class="row">
+        <button id="animPrev" data-ta="animPrev" aria-label="Previous key">⏮</button>
+        <button id="animPlay" data-ta="animPlay" aria-label="Play">▶</button>
+        <button id="animNext" data-ta="animNext" aria-label="Next key">⏭</button>
+        <input type="range" id="animT" min="0" max="2" step="0.01" value="0" class="grow" data-ta="animScrub" aria-label="Time" />
+        <span class="muted small" id="animTime"></span>
+      </div>
+      <div class="row">
+        <button id="animKey" class="primary" data-t="animKey">◆ Set key</button>
+        <button id="animDel" data-t="animDel">Delete key</button>
+        <select id="animEase" data-ta="animEase" aria-label="Easing"><option value="linear" data-t="eLinear">Linear</option><option value="ease" data-t="eEase">Smooth</option><option value="in" data-t="eIn">Ease in</option><option value="out" data-t="eOut">Ease out</option><option value="hold" data-t="eHold">Hold</option></select>
+        <label class="row small"><span data-t="animDurL">Length (s)</span> <input type="number" id="animDur" min="0.1" max="120" step="0.5" value="2" /></label>
+        <label class="row small"><input type="checkbox" id="animLoop" /> <span data-t="animLoop">Loop</span></label>
+      </div>
+      <div class="keystrip" id="animKeys"></div>
+      <div class="row"><input id="animPrompt" dir="auto" data-tp="animPromptPh" placeholder="✨ Say it: spin 360° in two seconds…" style="flex:1;min-width:0" /><button id="animAi" data-t="texAi" aria-label="Animate from words">✨</button></div>
+    </section>
     <footer class="versions">
+      <button id="animBtn" data-t="animBtn">🎞 Animation</button>
       <button id="keep" data-t="keep">＋ Keep a version</button>
       <div class="strip" id="strip"></div>
     </footer>

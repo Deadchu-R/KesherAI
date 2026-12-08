@@ -208,3 +208,14 @@ body.guest #matBtn, body.guest .phonebar [data-do="graph"], body.guest .matdock 
 .axisbar button { width: 44px; height: 44px; padding: 0; border-radius: 10px; font-weight: 700; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); }
 .axisbar button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 @media (max-width: 760px), (pointer: coarse) { .axisbar { display: flex; } }
+
+/* Animation timeline: wraps on a phone; the key list wraps instead of overflowing */
+.animdock { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; min-width: 0; background: var(--panel); border-top: 1px solid #111; }
+.animdock[hidden] { display: none; }
+.animdock .row { flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.animdock input[type="range"] { min-width: 120px; }
+.animdock input[type="number"] { width: 64px; background: var(--well); border: 1px solid var(--line); border-radius: 4px; color: inherit; padding: 2px 4px; }
+.keystrip { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.keystrip button { padding: 0 8px; min-height: 32px; }
+.keystrip button.on, #animBtn.on { outline: 2px solid var(--accent, #4a9eff); }
+body.guest .animdock, body.guest #animBtn { display: none !important; }
