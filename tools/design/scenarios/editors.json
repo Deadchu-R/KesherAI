@@ -640,6 +640,24 @@
     }
    ]
   },
+  {
+   "id": "VideoQuietMarked",
+   "title": "עורך הווידאו: \"חיתוך שקטים\" מסמן את הקטעים השקטים על ציר הזמן, כל קטע עם תיבת סימון ו-✕ משלו, ו\"מחק מסומנים\"",
+   "titleEn": "Video editor: \"Cut quiet parts\" marks the quiet stretches on the timeline, each with its own tick and ✕, plus \"Delete marked\"",
+   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #quietCut"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #quietCut"
+    }
+   ]
+  },
  {
   "id": "ModelModifierStack",
   "title": "עורך התלת ממד: ערימת מודיפיירים – מראה, מערך והצללה לפי סדר, כל אחד עם עין, ↑ ↓ ו-✕, ושורת ✨ לשינוי במילים",

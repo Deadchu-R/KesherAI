@@ -57,6 +57,13 @@
         <button id="scenes" data-t="scenes">🎬 Split at shot changes</button>
         <!-- Premiere's and Descript's "remove silences" by sound level (FFmpeg's silencedetect): no transcript needed -->
         <button id="quietCut" data-t="quietCut">🔇 Cut quiet parts (by sound level)</button>
+        <!-- The marked quiet parts: each can be ticked or unticked, deleted by itself, or all the ticked at once -->
+        <div id="quietBox" class="stack" hidden>
+          <span class="muted small" data-t="quietHint">The quiet parts are marked on the timeline. Tap one to mark or unmark it, then delete what stays marked.</span>
+          <div class="row wrap"><button id="quietAll" data-t="quietAll">Mark all</button><button id="quietNone" data-t="quietNone">Unmark all</button><button id="quietClear" data-t="quietClear">Clear marks</button></div>
+          <ol class="quietlist" id="quietList"></ol>
+          <button id="quietSel"></button>
+        </div>
         <hr />
         <!-- Between clips (CapCut's transitions, Apply all): seen in the player at each cut, and in the export -->
       <label class="row" id="transRow"><span data-t="between">Between clips</span> <select id="trans"><option value="" data-t="tCut">A cut</option><option value="dip" data-t="tDip">Fade to black</option><option value="dissolve" data-t="tDissolve">Dissolve</option><option value="fade" data-t="tFade">Cross-fade</option><option value="fadewhite" data-t="tWhite">Through white</option><option value="slideleft" data-t="tSlide">Slide</option><option value="wipeleft" data-t="tWipe">Wipe</option><option value="circleopen" data-t="tCircle">Circle</option><option value="zoomin" data-t="tZoom">Zoom in</option><option value="pixelize" data-t="tPixel">Pixels</option></select>
@@ -88,7 +95,7 @@
       </div>
       <div class="overview" id="overview"><div class="window" id="window"></div></div>
       <div class="tracks" id="tracks">
-        <div class="lane"><span class="lab" data-t="videoTrack">Video</span><div class="clips" id="clips"></div></div>
+        <div class="lane"><span class="lab" data-t="videoTrack">Video</span><div class="clips" id="clips"></div><div class="clips qbands" id="quietBands"></div></div>
         <div class="lane"><span class="lab" id="soundLab" data-t="soundTrack">Sound</span><div class="clips" id="sounds" title="Double-click: edit in the sound editor"></div></div>
         <!-- The music lane (CapCut's music, Premiere's Essential Sound "Music"): drag it to where it starts -->
         <div class="lane"><span class="lab" data-t="musicTrack">🎵 Music</span><div class="clips" id="musicLane"></div></div>
@@ -147,6 +154,7 @@
 
   <script src="kesher.js"></script>
   <script src="keyframes.js"></script>
+  <script src="quiet.js"></script>
   <script src="frames.js"></script>
   <script src="editor.js" crossorigin="anonymous"></script>
 </body>

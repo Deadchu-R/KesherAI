@@ -62,6 +62,15 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .transcript time { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
 .transcript span { flex: 1; }
 .transcript button { padding: 0 6px; flex: none; }
+/* Marked quiet parts: a band over the video track (tap to tick / untick) and the list in the inspector. */
+.lane:has(#quietBands) { position: relative; }
+.qbands { position: absolute; left: 56px; top: 4px; width: 0; z-index: 2; pointer-events: none; }
+.qband { position: absolute; top: 0; height: 100%; border-radius: 6px; border: 2px dashed #ffd27a; background: rgba(255, 210, 122, 0.12); pointer-events: auto; cursor: pointer; box-sizing: border-box; }
+.qband.on { background: rgba(255, 107, 107, 0.45); border-style: solid; border-color: var(--cut); }
+.quietlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 30vh; overflow-y: auto; }
+.quietlist li { display: flex; gap: 6px; align-items: center; justify-content: space-between; padding: 2px 4px; border-radius: 6px; }
+.quietlist label { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 0; }
+.quietlist button { padding: 0 8px; flex: none; min-height: 32px; }
 [hidden] { display: none !important; }
 
 /* Phone (design VideoEditorWorkspacePhone, after CapCut mobile): viewer, timeline, tools at the bottom. */

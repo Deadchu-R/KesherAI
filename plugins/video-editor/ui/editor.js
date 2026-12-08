@@ -18,7 +18,7 @@
     splitS: "פיצול", trimS: "התחלה", trimE: "סוף", deleteS: "מחיקה", playS: "נגן",
     toChatH: "שליחה לצ'אט", toChatMsg: "הודעה איתו (לא חובה)", cancel: "ביטול", send: "שלח", keysH: "קיצורים (כמו ב-Premiere וב-CapCut)", close: "סגור",
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
-    transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, silences: (n) => `הסר ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
+    transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `הסר ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
     opacityH: "שקיפות", pScale: "גודל", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
@@ -420,6 +420,7 @@
     $("into").value = c?.into?.kind ?? "";
     $("clipInfo").textContent = c ? `${T("clip", "Clip")} ${chosen + 1} ${T("of", "of")} ${clips.length} · ${T("length", "length")} ${fmt(len(c))} · ${T("from", "from ")}${fmt(c.from)}` : "";
     if (parts.length) renderTranscript();
+    renderQuiet();
     drawCurve();
     $("undo").disabled = !undoStack.length;
     $("redo").disabled = !redoStack.length;
@@ -461,13 +462,7 @@
   let parts = []; // [{ start, end, text }] in seconds of the source
   /** Cuts a stretch of the source out of every clip it falls in (the rest of each clip stays, in its place). */
   function cutSource(a, b) {
-    const next = [];
-    for (const c of clips) {
-      if (mOf(c) || b <= c.from || a >= c.to) { next.push(c); continue; }
-      if (a - c.from >= 0.1) next.push({ ...c, id: nextId++, from: c.from, to: a });
-      if (c.to - b >= 0.1) next.push({ ...c, id: nextId++, from: b, to: c.to });
-    }
-    if (next.length) clips = next;
+    clips = window.KQuiet.cut(clips, a, b, mOf, () => nextId++);
   }
   /** Whether a stretch of the source is still in the edit. */
   const kept = (a, b) => clips.some((c) => !mOf(c) && c.from < b - 0.05 && c.to > a + 0.05);
@@ -527,10 +522,62 @@
     for (const [a, b] of quiet.reverse()) cutSource(a, b);
     after();
   };
+  // ---------- the quiet parts: marked first, deleted by the user (select / deselect each, delete one or the selected) ----------
+  const Q = window.KQuiet;
+  let quietMarks = []; // [{ id, a, b, on }] in seconds of the source (quiet.js)
+  let nextMark = 1;
+  /** The marks that are still in the edit. */
+  const quietShown = () => Q.visible(quietMarks, kept);
+  /** Deletes the given marks' stretches in one undo step. */
+  function deleteQuiet(list) {
+    if (!list.length) return;
+    remember();
+    for (const m of list) cutSource(m.a, m.b);
+    after();
+    msg(he ? HE.quietDone(list.length) : `Cut ${list.length} quiet stretches`);
+  }
+  /** Draws the list in the inspector (works on the phone sheet too) and the marks on the video track. */
+  function renderQuiet() {
+    const shown = quietShown();
+    const sel = shown.filter((m) => m.on).length;
+    $("quietBox").hidden = !shown.length;
+    $("quietSel").textContent = he ? HE.quietSel(sel) : `Delete ${sel} marked`;
+    $("quietSel").disabled = !sel;
+    $("quietList").replaceChildren(...shown.map((m, i) => {
+      const li = document.createElement("li");
+      const lab = document.createElement("label");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = m.on;
+      cb.setAttribute("aria-label", T("quietTog", "Mark / unmark"));
+      cb.onchange = () => { quietMarks = Q.toggle(quietMarks, m.id); render(); };
+      const t = document.createElement("span");
+      t.dir = "ltr";
+      t.textContent = `${i + 1}. ${fmt(m.a)}–${fmt(m.b)}`;
+      lab.append(cb, t);
+      const del = document.createElement("button");
+      del.textContent = "✕";
+      del.title = del.ariaLabel = T("quietDel", "Delete this quiet part");
+      del.onclick = () => deleteQuiet([m]);
+      li.append(lab, del);
+      return li;
+    }));
+    // On the timeline: a band over each stretch; a tap marks or unmarks it, and does not move the playhead.
+    $("quietBands").replaceChildren(...Q.layout(shown, clips, mOf).map((p) => {
+      const d = document.createElement("div");
+      d.className = `qband${p.on ? " on" : ""}`;
+      d.style.left = `${p.start * zoom}px`;
+      d.style.width = `${Math.max(6, (p.end - p.start) * zoom - 2)}px`;
+      d.title = T("quietTog", "Mark / unmark");
+      d.onpointerdown = (e) => { e.stopPropagation(); quietMarks = Q.toggle(quietMarks, p.id); render(); };
+      return d;
+    }));
+  }
   /**
-   * Cuts the quiet stretches by the sound's level (FFmpeg's silencedetect on the computer, as Premiere's and Descript's
-   * "remove silences"): no transcript needed, so it works for music and game capture too. A little sound is kept on
-   * each side (0.15 s) so the cuts do not clip the first and last syllables; one step of undo.
+   * Finds the quiet stretches by the sound's level (FFmpeg's silencedetect on the computer, as Premiere's and Descript's
+   * "remove silences") and MARKS them, none is deleted yet: the user selects or deselects each, deletes one with its ✕
+   * or all the selected at once (one undo step). No transcript needed, so it works for music and game capture too. A
+   * little sound is kept on each side (0.15 s) so the cuts do not clip the first and last syllables.
    */
   async function cutQuiet() {
     busy(T("findingQuiet", "Finding the quiet stretches… (FFmpeg on your computer)"));
@@ -538,13 +585,16 @@
       const ranges = await kesher.call("video.silences", { noiseDb: -30, minSec: 1 });
       const quiet = ranges.map(([a, b]) => [a + 0.15, b - 0.15]).filter(([a, b]) => b - a >= 0.4 && kept(a, b));
       if (!quiet.length) return msg(T("noQuiet", "No long quiet stretches"));
-      remember();
-      // From the end, so the earlier stretches keep their places.
-      for (const [a, b] of quiet.reverse()) cutSource(a, b);
-      after();
-      msg(he ? HE.quietDone(quiet.length) : `Cut ${quiet.length} quiet stretches`);
+      quietMarks = Q.make(quiet, nextMark);
+      nextMark += quiet.length;
+      render();
+      msg(he ? HE.quietMarked(quiet.length) : `Marked ${quiet.length} quiet stretches`);
     } catch (e) { msg(e.message, true); } finally { busy(""); }
   }
+  $("quietSel").onclick = () => deleteQuiet(Q.selected(quietMarks, kept));
+  $("quietAll").onclick = () => { quietMarks = Q.setAll(quietMarks, true); render(); };
+  $("quietNone").onclick = () => { quietMarks = Q.setAll(quietMarks, false); render(); };
+  $("quietClear").onclick = () => { quietMarks = []; render(); };
   $("quietCut").onclick = cutQuiet;
   $("transcribe").onclick = async () => {
     busy(T("transcribing", "Transcribing on your computer… (whisper)"));
@@ -1220,7 +1270,7 @@
   /** Empties the editor, as it is before a video is opened. */
   function resetProject() {
     play(false);
-    source = null; media = []; clips = []; texts = []; chosen = -1; chosenText = null; nextId = 1; nextText = 1; loadedM = 0; soundPath = null;
+    source = null; media = []; clips = []; texts = []; chosen = -1; chosenText = null; nextId = 1; nextText = 1; loadedM = 0; soundPath = null; quietMarks = [];
     undoStack.length = redoStack.length = 0;
     video.removeAttribute("src");
     video.load();
