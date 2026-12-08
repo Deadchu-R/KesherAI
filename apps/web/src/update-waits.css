@@ -16,3 +16,5 @@
 .update-waits-box { min-width: 0; gap: 8px; }
 .update-waits-stop-all { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .update-waits-stop-all.danger { color: var(--bad); border-color: var(--bad); }
+.update-waits-actions { display: flex; gap: 6px; flex-wrap: wrap; flex: 0 0 auto; }
+.update-waits-open { text-decoration: none; }

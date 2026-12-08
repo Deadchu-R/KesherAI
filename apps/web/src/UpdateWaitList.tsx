@@ -63,6 +63,16 @@ export function StopAllAndUpdate({ onStarted, className = "danger" }: { onStarte
   );
 }
 
+/** A chat's own "Open": goes to the chat to see what it is doing (the update list stays in its tab). */
+function OpenOne({ item }: { item: UpdateWaitItem }) {
+  if ((item.kind !== "chat" && item.kind !== "waiting-chat") || !item.id) return null;
+  return (
+    <a className="button small update-waits-open" href={`#/c/${encodeURIComponent(item.id)}`}>
+      {L("פתח", "Open")}
+    </a>
+  );
+}
+
 /** One item's own Stop (a chat, a download, the agent task, self-work); nothing for items that end by themselves. */
 function StopOne({ item }: { item: UpdateWaitItem }) {
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
@@ -105,7 +115,10 @@ export function UpdateWaitList({ waits, showFree = false, stopAll = true, onStar
             <li key={`${i.kind}-${i.id ?? i.name ?? ""}-${n}`} className={i.holds ? "holds" : "goes-on"}>
               <div className="update-waits-head">
                 <span className="update-waits-what" dir="auto"><bdi>{t.what}</bdi></span>
-                <StopOne item={i} />
+                <span className="row update-waits-actions">
+                  <OpenOne item={i} />
+                  <StopOne item={i} />
+                </span>
               </div>
               <span className="update-waits-why muted" dir="auto">{t.why}</span>
             </li>
