@@ -202,3 +202,9 @@ body.guest #matBtn, body.guest .phonebar [data-do="graph"], body.guest .matdock 
   .md-side { width: auto; max-height: 34%; border-inline-start: 0; border-top: 1px solid var(--line); }
   .md-top .md-title { display: none; }
 }
+
+/* Touch axis buttons: only on a phone or a touch screen, a column at the view's edge, 44 px targets. */
+.axisbar { display: none; position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); flex-direction: column; gap: 6px; z-index: 4; }
+.axisbar button { width: 44px; height: 44px; padding: 0; border-radius: 10px; font-weight: 700; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); }
+.axisbar button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+@media (max-width: 760px), (pointer: coarse) { .axisbar { display: flex; } }

@@ -16,6 +16,7 @@ import { openMenu, pickDevice, pickMedia, setHebrew, takeMedia, uploadMedia } fr
 import { kindOfName, saveAs, setHebrew as setOpenHebrew, wireOpen } from "./open-file.js";
 import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.js";
 import * as matGraph from "./material-graph.js";
+import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, toggleModifier, updateModifier } from "./modifier-stack.js";
 
 const $ = (id) => document.getElementById(id);
@@ -42,7 +43,7 @@ const HE = {
   pickFaces: "🎯 בחירה בלחיצה", angle: "זווית", separate: "הפרד", pickHint: "לחץ על המודל: הבחירה מתפשטת עד פינה חדה. Shift מוסיף.", picked: (n) => `נבחרו ${n} משולשים`, separated: "הבחירה הפכה לחלק משלה",
   texPromptPh: "✨ טקסטורה ממילים: עץ אלון ישן, קטיפה אדומה…", texAi: "✨", texMaking: "מודל התמונות מצייר טקסטורה… (במחשב)", texDone: "הטקסטורה החדשה על החלק", needWords: "כתוב איזו טקסטורה",
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
-  modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
+  modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
 };
@@ -1168,7 +1169,7 @@ gizmo.addEventListener("dragging-changed", (e) => { controls.enabled = !e.value;
 gizmo.addEventListener("objectChange", () => showChannels());
 function setMode(mode) {
   gizmo.setMode(mode);
-  gizmo.showX = gizmo.showY = gizmo.showZ = true;
+  lockAxis(null);
   document.querySelectorAll("#modes [data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
 }
 document.querySelectorAll("#modes [data-mode]").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
@@ -1184,8 +1185,15 @@ function toggleSnap() {
   gizmo.setScaleSnap(snapping ? 0.1 : null);
 }
 $("snap").onclick = toggleSnap;
-/** Only one axis on the gizmo (Blender's G then X, as in all three tools). */
-function lockAxis(a) { gizmo.showX = a === "x"; gizmo.showY = a === "y"; gizmo.showZ = a === "z"; }
+/** Only one axis on the gizmo (Blender's G then X, as in all three tools); null frees them. The phone's X / Y / Z buttons follow it. */
+let axisLock = null;
+function lockAxis(a) {
+  axisLock = a;
+  const f = axisFlags(a);
+  gizmo.showX = f.x; gizmo.showY = f.y; gizmo.showZ = f.z;
+  document.querySelectorAll("#axisBar [data-axis]").forEach((b) => { const on = b.dataset.axis === a; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+}
+document.querySelectorAll("#axisBar [data-axis]").forEach((b) => (b.onclick = () => lockAxis(tapAxis(axisLock, b.dataset.axis))));
 
 // A click in the view chooses the part under it (a drag turns the view instead).
 let down = null;
@@ -1243,13 +1251,20 @@ document.querySelectorAll("[data-shade]").forEach((b) => (b.onclick = () => shad
 
 // ---------- modifiers: generated from the object, never changing it (3ds Max's stack, Blender's modifiers) ----------
 /** What each modifier adds or changes, in the stack's order; the results live in a child group named "⚙ modifiers". */
-const MOD_NAMES = { mirror: ["mMirror", "Mirror"], array: ["mArray", "Array"], smooth: ["mSmooth", "Smooth shading"] };
+const MOD_NAMES = { mirror: ["mMirror", "Mirror"], array: ["mArray", "Array"], smooth: ["mSmooth", "Smooth shading"], scale: ["mScale", "Scale"] };
 function applyMods(obj) {
   obj.getObjectByName("⚙ modifiers")?.removeFromParent();
   const stack = obj.userData.mods ?? [];
   const plan = planStack(stack, sizeOf(obj));
   // Shading first: it changes the object's own normals (and is undone by turning it off).
   obj.traverse((o) => { if (o.isMesh && o.name !== "⚙ modifiers") [].concat(o.material).forEach((m) => { m.flatShading = !plan.smooth && !!o.userData.wasFlat; m.needsUpdate = true; }); });
+  // The scale modifier's own share: the object's parts grow about its centre (their first look is kept to come back to).
+  for (const part of obj.children) {
+    if (part.name === "⚙ modifiers" || part.userData.generated) continue;
+    part.userData.base ??= { pos: part.position.toArray(), scale: part.scale.toArray() };
+    part.position.fromArray(part.userData.base.pos.map((v, i) => v * plan.scale[i]));
+    part.scale.fromArray(part.userData.base.scale.map((v, i) => v * plan.scale[i]));
+  }
   if (!plan.copies.length) return;
   const out = new THREE.Group();
   out.name = "⚙ modifiers";
@@ -1295,7 +1310,15 @@ function renderMods() {
     head.append(name, mk(m.on ? "👁" : "◌", T("on", "On"), () => toggleModifier(mods, i)), mk("↑", T("up", "Up"), () => moveModifier(mods, i, i - 1), i === 0), mk("↓", T("down", "Down"), () => moveModifier(mods, i, i + 1), i === mods.length - 1), mk("✕", T("remove", "Remove"), () => removeModifier(mods, i)));
     li.append(head);
     const field = (key, labelText, el) => { const l = document.createElement("label"); l.append(labelText, el); el.onchange = () => setStack(updateModifier(mods, i, { [key]: el.type === "number" ? Number(el.value) : el.value })); li.append(l); };
-    if (m.kind !== "smooth") {
+    if (m.kind === "scale") {
+      // One number per axis (X, Y, Z), 0.01 to 100.
+      m.factor.forEach((v, k) => {
+        const n = document.createElement("input"); n.type = "number"; n.step = "0.1"; n.min = String(LIMITS.factor[0]); n.max = String(LIMITS.factor[1]); n.value = String(v);
+        const l = document.createElement("label"); l.append(AXES[k].toUpperCase(), n);
+        n.onchange = () => setStack(updateModifier(mods, i, { factor: m.factor.map((x, j) => (j === k ? Number(n.value) : x)) }));
+        li.append(l);
+      });
+    } else if (m.kind !== "smooth") {
       const ax = document.createElement("select");
       AXES.forEach((a) => { const o = document.createElement("option"); o.value = a; o.textContent = a.toUpperCase(); ax.append(o); });
       ax.value = m.axis;
@@ -2197,7 +2220,7 @@ addEventListener("keydown", (e) => {
   const tools = blender ? { g: "translate", r: "rotate", s: "scale" } : { w: "translate", e: "rotate", r: "scale" };
   if (tools[k]) { e.preventDefault(); setMode(tools[k]); lastTool = true; return; }
   // X / Y / Z right after a tool's key lock its axis; in Blender X alone deletes.
-  if (["x", "y", "z"].includes(k) && lastTool) { e.preventDefault(); lockAxis(k); return; }
+  if (lockFromKey(k) && lastTool) { e.preventDefault(); lockAxis(lockFromKey(k)); return; }
   lastTool = false;
   const map = {
     f: () => $("frame").click(), "/": isolate, home: frameAll, a: frameAll, h: () => $("hidePart").click(),

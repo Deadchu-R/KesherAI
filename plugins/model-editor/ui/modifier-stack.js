@@ -6,10 +6,10 @@
 // smooth shading are pure JavaScript and need no download.
 
 /** The kinds the stack knows, with the axis-bearing ones marked. */
-export const MODIFIER_KINDS = ["mirror", "array", "smooth"];
+export const MODIFIER_KINDS = ["mirror", "array", "smooth", "scale"];
 export const AXES = ["x", "y", "z"];
 /** Limits that keep a stack from freezing a phone: an array's count, the stack's length, all copies together. */
-export const LIMITS = { count: [2, 50], gap: [-100, 100], stack: 16, copies: 2000 };
+export const LIMITS = { count: [2, 50], gap: [-100, 100], factor: [0.01, 100], stack: 16, copies: 2000 };
 
 const clamp = (v, [lo, hi], fallback) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback);
 
@@ -18,6 +18,7 @@ export function newModifier(kind) {
   if (kind === "mirror") return { kind, on: true, axis: "x" };
   if (kind === "array") return { kind, on: true, axis: "x", count: 3, gap: 0.05 };
   if (kind === "smooth") return { kind, on: true };
+  if (kind === "scale") return { kind, on: true, factor: [1, 1, 1] };
   return null;
 }
 
@@ -31,6 +32,10 @@ export function cleanModifier(m) {
   if (base.kind === "array") {
     base.count = Math.round(clamp(Number(m.count), LIMITS.count, base.count));
     base.gap = clamp(Number(m.gap), LIMITS.gap, base.gap);
+  }
+  if (base.kind === "scale") {
+    const f = Array.isArray(m.factor) ? m.factor : [];
+    base.factor = AXES.map((_, i) => clamp(Number(f[i]), LIMITS.factor, 1));
   }
   return base;
 }
@@ -69,13 +74,21 @@ export const updateModifier = (stack, i, patch) => stack.map((m, j) => (j === i 
  * What the stack makes from an object of `size` ({x,y,z}): a list of copies, the object itself not included.
  * Each modifier works on everything the ones before it made, in order, as Blender's does; off ones are skipped.
  * A copy is { pos:[x,y,z], scale:[x,y,z] } relative to the object (scale -1 on an axis = mirrored there).
- * `smooth` is true when an enabled smooth-shading modifier is present. Copies stop at LIMITS.copies.
+ * A scale modifier multiplies the size and the place of everything before it (the copies and the object itself).
+ * `scale` is the object's own scale from the stack ([1,1,1] when none). `smooth` is true when an enabled smooth-shading modifier is present. Copies stop at LIMITS.copies.
  */
 export function planStack(stack, size) {
   const on = stack.filter((m) => m.on);
   let all = [{ pos: [0, 0, 0], scale: [1, 1, 1] }];
+  let self = [1, 1, 1];
   for (const m of on) {
     if (m.kind === "smooth") continue;
+    if (m.kind === "scale") {
+      // Everything made so far grows or shrinks about the object's centre; later modifiers work on the result.
+      all = all.map((c) => ({ pos: c.pos.map((v, i) => v * m.factor[i] || 0), scale: c.scale.map((v, i) => v * m.factor[i]) }));
+      self = self.map((v, i) => v * m.factor[i]);
+      continue;
+    }
     const k = AXES.indexOf(m.axis);
     const made = [];
     for (const src of all) {
@@ -86,7 +99,7 @@ export function planStack(stack, size) {
         c.pos[k] = 0 - src.pos[k]; // (0 - x keeps a zero from becoming -0)
         made.push(c);
       } else if (m.kind === "array") {
-        const step = (Number(size?.[m.axis]) || 0) + m.gap;
+        const step = (Number(size?.[m.axis]) || 0) * self[k] + m.gap; // the object as scaled so far
         for (let i = 1; i < m.count; i++) {
           const c = { pos: [...src.pos], scale: [...src.scale] };
           c.pos[k] = src.pos[k] + i * step;
@@ -97,12 +110,12 @@ export function planStack(stack, size) {
     }
     all = [...all, ...made].slice(0, LIMITS.copies);
   }
-  return { copies: all.slice(1), smooth: on.some((m) => m.kind === "smooth") };
+  return { copies: all.slice(1), scale: self, smooth: on.some((m) => m.kind === "smooth") };
 }
 
 /** The chat model's messages for "change the stack from words": it answers with the whole new stack as JSON. */
 export function modifierChatMessages(stack, words) {
-  const system = `You edit a 3D object's modifier stack. Kinds: mirror {axis}, array {axis, count 2-${LIMITS.count[1]}, gap}, smooth. `
+  const system = `You edit a 3D object's modifier stack. Kinds: mirror {axis}, array {axis, count 2-${LIMITS.count[1]}, gap}, scale {factor:[x,y,z], each ${LIMITS.factor[0]}-${LIMITS.factor[1]}}, smooth. `
     + `Each has "on" (true/false); they apply in order. Axis is "x", "y" or "z". Answer only JSON: {"stack":[...]} with the whole new stack.`;
   return [{ role: "system", content: system }, { role: "user", content: `Current: ${serializeStack(stack)}\nRequest: ${String(words).slice(0, 500)}` }];
 }

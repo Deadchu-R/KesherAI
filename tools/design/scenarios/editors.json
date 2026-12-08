@@ -667,6 +667,34 @@
     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #mods"
    }
   ]
+ },
+ {
+  "id": "ModelAxisButtonsScale",
+  "title": "עורך התלת ממד בטלפון: כפתורי X Y Z לנעילת ציר המושך, ומודיפייר \"גודל\" חדש בערימה",
+  "titleEn": "3D editor on the phone: X Y Z buttons lock the gizmo to an axis, plus a new Scale modifier in the stack",
+  "route": "#/p/model-editor/editor",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #axisBar [data-axis=\"x\"]",
+    "optional": true
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #axisBar"
+   }
+  ]
  }
- ]
+]
 }

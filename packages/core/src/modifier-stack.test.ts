@@ -66,3 +66,16 @@ test("the chat reply becomes a cleaned stack; a reply without one is undefined",
   assert.equal(parseModifierReply('{"x":1}'), undefined);
   assert.match(modifierChatMessages([], "mirror it")[1].content, /mirror it/);
 });
+
+test("scale multiplies copies and the object, in stack order, with factors kept in range", () => {
+  const s = addModifier(addModifier([], "mirror"), "scale");
+  const scaled = updateModifier(s, 1, { factor: [2, 0.5, 1000] });
+  assert.deepEqual((scaled[1] as { factor: number[] }).factor, [2, 0.5, 100]);
+  const p = planStack(updateModifier(s, 1, { factor: [2, 2, 2] }), size);
+  assert.deepEqual(p.scale, [2, 2, 2]);
+  assert.deepEqual(p.copies[0].scale, [-2, 2, 2]); // the mirror made before the scale is scaled too
+  const arr = planStack([{ kind: "scale", on: true, factor: [2, 1, 1] }, { kind: "array", on: true, axis: "x", count: 2, gap: 0 }], size);
+  assert.deepEqual(arr.copies[0].pos, [4, 0, 0]); // an array after a scale steps by the scaled size
+  assert.deepEqual(planStack([{ kind: "scale", on: false, factor: [3, 3, 3] }], size).scale, [1, 1, 1]);
+  assert.deepEqual(restoreStack([{ kind: "scale", factor: "x" }]), [{ kind: "scale", on: true, factor: [1, 1, 1] }]);
+});

@@ -61,6 +61,8 @@
           <button id="taskGo" class="primary" title="Do it (Enter)">✦</button>
         </form>
         <!-- After 3ds Max's ViewCube and Blender's header: the views, and the shading -->
+        <!-- Touch axis buttons (phone): lock the gizmo to X, Y or Z; a second tap frees it -->
+        <div class="axisbar" id="axisBar" role="group" aria-label="Lock to an axis" data-ta="axisBar"><button data-axis="x" aria-pressed="false">X</button><button data-axis="y" aria-pressed="false">Y</button><button data-axis="z" aria-pressed="false">Z</button></div>
         <div class="viewcube" id="viewcube">
           <button data-view="front" data-t="vFront">Front</button><button data-view="right" data-t="vRight">Right</button><button data-view="top" data-t="vTop">Top</button><button data-view="persp" data-t="vPersp">Persp</button><button id="quad" title="Four views: top, front, left and perspective (Alt+W)" data-t="quadB">⊞</button>
         </div>
@@ -108,7 +110,7 @@
         <hr />
         <!-- Modifiers, as 3ds Max's stack and Blender's modifiers: non-destructive, each on/off, in order -->
         <div class="row"><b class="grow" data-t="modsH">Modifiers</b>
-          <select id="addMod"><option value="" data-t="addMod">＋ Add…</option><option value="mirror" data-t="mMirror">Mirror</option><option value="array" data-t="mArray">Array</option><option value="smooth" data-t="mSmooth">Smooth shading</option></select>
+          <select id="addMod"><option value="" data-t="addMod">＋ Add…</option><option value="mirror" data-t="mMirror">Mirror</option><option value="array" data-t="mArray">Array</option><option value="smooth" data-t="mSmooth">Smooth shading</option><option value="scale" data-t="mScale">Scale</option></select>
         </div>
         <ol class="mods" id="mods"></ol>
         <div class="row"><input id="modPrompt" dir="auto" data-tp="modPromptPh" placeholder="✨ Say it: mirror on x, then 4 copies…" style="flex:1;min-width:0" /><button id="modAi" data-t="texAi" aria-label="Change the modifiers from words">✨</button></div>
