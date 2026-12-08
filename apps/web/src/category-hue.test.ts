@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { categoryColor, categoryHue } from "./category-hue";
+
+test("known categories keep their fixed, different hues", () => {
+  const ids = ["games", "art", "code", "study", "writing", "research", "everyday", "system", "more"];
+  const hues = ids.map(categoryHue);
+  assert.equal(new Set(hues).size, ids.length);
+  assert.equal(categoryHue("code"), 205);
+});
+
+test("an unknown category gets a stable hue inside the wheel", () => {
+  const a = categoryHue("plugin-photos");
+  assert.equal(a, categoryHue("plugin-photos"));
+  assert.ok(a >= 0 && a < 360);
+});
+
+test("the colour is darker on a light theme and lighter on a dark one", () => {
+  assert.equal(categoryColor("art", false), "hsl(330 70% 68%)");
+  assert.equal(categoryColor("art", true), "hsl(330 55% 42%)");
+});

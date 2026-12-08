@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { PARTS, categorizeTools } from "@kesher/shared";
+import { categoryColor } from "../category-hue";
 import { getLocale, t } from "../i18n";
 import { NAV_GROUPS, NAV_ICONS, usePins } from "../Sidebar";
 import { setParts, useParts } from "../parts";
@@ -98,7 +99,7 @@ export function AppsPage() {
       <p className="muted">{t("toolsIntro")}</p>
       <input className="apps-search" type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("toolsSearch")} aria-label={t("toolsSearch")} />
       {groups.map((g) => (
-        <section key={g.id} className="apps-group">
+        <section key={g.id} className="apps-group cat-coded" style={{ "--cat": categoryColor(g.id, document.documentElement.dataset.light === "1") } as CSSProperties}>
           <h2><Glyph of={g.icon} /> {g.label}</h2>
           <div className="apps-grid">
             {g.items.map((i) => {

@@ -1,0 +1,16 @@
+{
+  "group": "כל הכלים · All tools",
+  "now": "2026-12-08T10:00:00Z",
+  "boards": [
+    {
+      "id": "AllToolsColourCoded",
+      "title": "כל הכלים: כל קטגוריה בצבע משלה (פס בכותרת וגוון באייקון), נקרא גם בבהיר, אותו מסך בצ'אט ובשלט",
+      "titleEn": "All tools: each category has its own colour (a stripe on the heading, a tint on the icons), readable on light too, same screen in chat and remote",
+      "route": "#/apps",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 760, "phone": 900 },
+      "locale": "he",
+      "steps": [{ "wait": ".apps-group" }]
+    }
+  ]
+}

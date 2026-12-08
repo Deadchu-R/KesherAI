@@ -1,0 +1,44 @@
+/**
+ * Colour coding of the tool categories on the All tools page (REDESIGN_PLAN: "colour-coded"). Each category gets one
+ * hue, so a section is told apart by more than its icon. Pure, so it can be tested without a browser.
+ */
+
+/** Fixed hues (degrees on the colour wheel) of the known categories; keep them apart so neighbours differ. */
+const HUES: Record<string, number> = {
+  games: 275,
+  art: 330,
+  code: 205,
+  study: 45,
+  writing: 15,
+  research: 170,
+  everyday: 95,
+  system: 225,
+  more: 250,
+};
+
+/**
+ * The hue of a category. Known ids have a fixed hue; any other id (a plugin's category) gets a stable one from its
+ * text, so it keeps the same colour on every device and in every session.
+ *
+ * @param id - The category id.
+ * @returns A hue from 0 to 359.
+ */
+export function categoryHue(id: string): number {
+  const fixed = HUES[id];
+  if (fixed !== undefined) return fixed;
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360;
+  return h;
+}
+
+/**
+ * The CSS colour of a category. Lightness and saturation depend on the theme so the colour reads on a dark panel and
+ * on a light one (text stays the theme's own colour; this one is only a stripe and a tint).
+ *
+ * @param id - The category id.
+ * @param light - True on a light theme.
+ * @returns An `hsl(...)` colour.
+ */
+export function categoryColor(id: string, light: boolean): string {
+  return `hsl(${categoryHue(id)} ${light ? 55 : 70}% ${light ? 42 : 68}%)`;
+}

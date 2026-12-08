@@ -1568,6 +1568,8 @@ button.big { padding: 12px 22px; font-size: 16px; border-radius: calc(12px * var
 .apps-page { max-width: 1080px; }
 .apps-search { width: min(420px, 100%); margin: 6px 0 4px; }
 .apps-group h2 { font-size: 14px; color: var(--muted); font-weight: 600; margin: 22px 0 10px; }
+.apps-group.cat-coded h2 { border-inline-start: 3px solid var(--cat); padding-inline-start: 8px; }
+.apps-group.cat-coded .app-tile-icon { background: color-mix(in srgb, var(--cat) 16%, var(--panel-2)); }
 .apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
 .app-tile { position: relative; display: flex; align-items: stretch; border-radius: calc(14px * var(--r-scale, 1)); background: var(--panel); border: 1px solid var(--border); transition: border-color 0.15s, background 0.15s; }
 .app-tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--panel-2); }
