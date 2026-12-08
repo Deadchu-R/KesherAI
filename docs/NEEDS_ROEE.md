@@ -12,8 +12,12 @@ Checks on his devices
 - Update in parts: seen 8.12 10:10: 0.6.601 says full installer needed (expected: no PARTS_MIN_SHELL yet). After the full 0.6.604 install and the variable, test with the next release; laptop guard; Make 3D menu on the laptop; Edge render; signed .mcpb.
 - Phone: translate/digest blocks in the Voice tab (Hebrew quality on Nano; permission flow for other apps' notifications; the Android build with the new OtherNotes.java compiled only on CI, never locally); task inbox; Wear OS on a real watch; number-match on a real phone; Gemini connector mode (12 tasks).
 
+- Native remote capture on Windows (code done, waiting for a measurement on the PC; branch win-capture until merged):
+  start KesherAI with `KESHER_NATIVE_CAPTURE=1`, check main.log says "native (Dxgi + MediaFoundation ...)", then the
+  runs in docs/REMOTE_CAPTURE.md "How Roee measures" (latency, CPU/GPU use, quality; native vs JPEG). Never run yet.
+
 - Watch app from the phone (code done, waiting for a check on device; branch wear-install): phone app > Settings > Watch > "Install on watch", follow the 7 steps with a Wear OS 3+ watch on the same Wi-Fi. Check: the watch is found, the address fills in by itself, a right code pairs, a wrong code is explained, install shows progress and opens the app on the watch, "Install again / update" updates in place. If anything fails, the screen's "Details" line is what Claude needs.
 
-Answered 8.12 15:07: hub deploy approved, but the built-in browser is not signed in to Cloudflare (SSO) and Claude never types credentials: Roee signs in once or runs `npx wrangler deploy` in apps/hub himself; quiet-part button kept (marks quiet parts as selectable segments instead of deleting; then he picks and deletes).
-Answered 8.12 15:04: Rust `windows` crate approved (DXGI capture + hardware H.264, build next); manifold-3d approved (3D boolean, build next).
+Answered 8.12 15:07: hub deploy approved; the hub already deploys itself from GitHub (Cloudflare Workers Builds), 0.6.606 is live, nothing left to do. Quiet-part button kept (marks quiet parts, he then selects and deletes).
+Answered 8.12 15:04: Rust `windows` crate approved (DXGI capture + hardware H.264: code done, see the check above); manifold-3d approved (3D boolean, build next).
 Answered 8.12: LosslessScaling is not a game (done); native capture packages (napi) approved; parts-signing-key file deleted.

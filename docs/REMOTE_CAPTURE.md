@@ -76,8 +76,18 @@ Foundation, VideoToolbox, VA-API), so the picture never comes back to the CPU.
   `probe`, `outputs`, `open` (switch = forced keyframe), `nextFrame`, `keyframe`, `setBitrate`, `close`. The pure crate's
   `backend.rs` has the `Backend` trait, the `Session` rules (one monitor, keyframe on every switch, closed means closed),
   a `FakeBackend` (two monitors, synthetic H.264; `cargo build --features fake` for JS-side tests, never shipped) and an
-  `UnsupportedBackend`, which is what Windows gets until the DXGI + Media Foundation backend is written (it needs the
-  `windows` crate, not approved yet, and a real GPU). `probe` therefore says "not built yet" and the app keeps JPEG.
+  `UnsupportedBackend` (macOS and Linux for now).
+- `native/remote-capture/node/src/win.rs` (Windows only, `cfg(windows)`; the `windows` crate =0.62.2, approved by Roee
+  8.12): DXGI Desktop Duplication of the chosen output, our own BGRA copy, the D3D11 video processor turns it into NV12
+  on the GPU (scaled to fit 4096, even sizes, portrait monitors turned upright), then the card's Media Foundation
+  hardware H.264 encoder (async MFT, picked by the adapter's LUID; low-latency, CBR, Main profile, no B-frames, IDR
+  every 10 s and on demand). SPS/PPS go in front of a keyframe that lacks them. `probe` only enumerates (monitors +
+  hardware encoders, no device) and names the encoder. Nothing is created when the addon loads: `open` (the first
+  picture of a live session) builds everything, `close` and a switch free it all (MFShutdown last). Access lost
+  (UAC, desktop switch, mode change) duplicates again on the next call; an encoder stuck 500 ms is an error, so the
+  JS rule (three failures in a row: JPEG until restart) takes over. No hardware encoder: `probe` says so and JPEG/FFmpeg
+  stay. Pure choices (size, ids, rotation, SPS) are in `src/plan.rs` with tests. Not drawn: the mouse pointer (the
+  phone already draws its own); HDR desktops may refuse the old duplication call (then JPEG).
 - `packages/core/src/native-live.ts`: loads the addon (only the app's own file names), `matchOutputs` (Electron monitor to
   capture output by physical size, reading order), `NativeLive` (opens/switches the monitor, three failures drop native).
   The live route (`routes/remote-desktop.ts`) sends native access units with the same `frame` + binary messages as the
@@ -107,11 +117,32 @@ long web page), for JPEG, FFmpeg H.264 and native.
 Ship rule: native goes on by default on a platform only when it beats JPEG on CPU and latency in all four runs and
 nothing visual breaks (mixed DPI, a monitor left of the main one, portrait). Until then it stays behind the switch.
 
+### How Roee measures the Windows backend (step 2)
+
+1. Install the release that has it. Start KesherAI with the environment variable `KESHER_NATIVE_CAPTURE=1` (for example
+   `set KESHER_NATIVE_CAPTURE=1` in a terminal, then start the app from it); main.log must say `remote capture: native (Dxgi + MediaFoundation (<encoder name>))`. If it says JPEG,
+   the reason after it is what Claude needs.
+2. Phone on the same Wi-Fi, Remote control, one 1080p monitor: 60 s idle, then 60 s scrolling a long web page. Then the
+   same on the 1440p monitor. Then the same with the switch off (JPEG), for the baseline.
+3. Read the `stats` sent with every `pong` on the live socket (the same numbers as the JPEG baseline): `p50Ms` / `p95Ms`, `fps`, `cpuPct`, `kbps`.
+   Task Manager › Performance › GPU: "Video Encode" and "3D" use of the card while active.
+4. Latency: the phone films a stopwatch on the PC next to its own view of it; the difference of the two is the
+   glass-to-glass time. Monitor switch: tap "2", time to the first picture of monitor 2.
+5. Picture: text sharp while still (no smear after 1 s idle), colours right (no green/purple tint: NV12 range),
+   a portrait monitor upright (if upside down, Claude swaps 90/270 in `plan.rs`), a monitor left of the main one,
+   150 % + 100 % DPI mix, Win+L and back, a UAC prompt and back (must come back by itself or drop to JPEG).
+6. While a game runs nothing changes from today (remote capture does not look at the game signal); note the game's fps
+   with the phone watching, native vs JPEG.
+
+Targets are the table above. Pass: native goes on by default on Windows. Fail: the numbers go to Claude.
+
 ### Next steps (tasks)
 
-1. [S] Done 8.12: napi / napi-derive / napi-build approved. Still to approve: the `windows` crate for DXGI + Media Foundation.
-2. [M] Windows backend: DXGI duplication of the chosen output + Media Foundation H.264 (then NVENC/AMF via their SDK
-   headers), `open(displayId)`, `next()`, `switchDisplay()` with forced IDR, `close()`.
+1. [S] Done 8.12: napi / napi-derive / napi-build approved; the `windows` crate approved 8.12 15:04.
+2. [M] 🟨 Code done (8.12), waiting for a measurement on the PC: Windows backend (DXGI duplication + D3D11 NV12 +
+   Media Foundation hardware H.264), `node/src/win.rs`. Written without a Windows machine: type-checked against the
+   real `windows` 0.62.2 API on Linux, Windows CI compiles it; never run yet. NVENC/AMF SDKs directly only if the
+   Media Foundation numbers fall short.
 3. [S] Done (code): CI + release build the addon for win32-x64 into `resources/native/`; the app keeps working when it is missing.
 4. [M] Done (code, tested with a fake addon): native access units go into the live WebSocket. Waits for the real backend.
 5. [M] Measure (table above), then decide default per platform; macOS and Linux backends after Windows.

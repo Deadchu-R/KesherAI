@@ -8,14 +8,19 @@
 use kesher_remote_capture::backend::{Backend, BackendError, Session};
 #[cfg(feature = "fake")]
 use kesher_remote_capture::backend::FakeBackend;
-#[cfg(not(feature = "fake"))]
+#[cfg(all(not(windows), not(feature = "fake")))]
 use kesher_remote_capture::backend::UnsupportedBackend;
-#[cfg(not(feature = "fake"))]
+#[cfg(all(not(windows), not(feature = "fake")))]
 use kesher_remote_capture::pick::{choose, Choice, Machine};
 use napi::bindgen_prelude::Buffer;
 use napi::{Error, Result};
 use napi_derive::napi;
 use std::sync::Mutex;
+
+/// The Windows backend (DXGI Desktop Duplication + Media Foundation hardware H.264). Not in fake builds, so tests
+/// and Linux/macOS builds never touch it.
+#[cfg(all(windows, not(feature = "fake")))]
+mod win;
 
 /// The one session; created on first use.
 static SESSION: Mutex<Option<Session<Box<dyn Backend>>>> = Mutex::new(None);
@@ -26,9 +31,14 @@ fn make_backend() -> Box<dyn Backend> {
     {
         Box::new(FakeBackend::two_monitors())
     }
-    #[cfg(not(feature = "fake"))]
+    #[cfg(all(windows, not(feature = "fake")))]
     {
-        // Windows DXGI + Media Foundation comes here once it is written and checked on the PC.
+        // Creates nothing yet; the GPU work starts when a live session opens a monitor.
+        Box::new(win::WinBackend::new())
+    }
+    #[cfg(all(not(windows), not(feature = "fake")))]
+    {
+        // macOS (ScreenCaptureKit) and Linux (PipeWire) backends come after Windows is measured.
         Box::new(UnsupportedBackend)
     }
 }
@@ -74,15 +84,25 @@ pub fn api_version() -> u32 {
     kesher_remote_capture::API_VERSION
 }
 
-/// What this machine can do: `{ ok, capture?, encoder?, reason? }` as JSON text. With no backend written for the
-/// platform it answers "not ok" with the reason (so the app keeps JPEG); a fake build answers ok.
+/// What this machine can do: `{ ok, capture?, encoder?, reason? }` as JSON text. On Windows: ok when a monitor can
+/// be duplicated and a hardware H.264 encoder exists (only enumerates; no device, no capture). With no backend for
+/// the platform, or no hardware encoder, it answers "not ok" with the reason (so the app keeps JPEG); a fake build
+/// answers ok.
 #[napi]
 pub fn probe() -> String {
     #[cfg(feature = "fake")]
     {
         r#"{"ok":true,"capture":"Fake","encoder":"Fake"}"#.to_string()
     }
-    #[cfg(not(feature = "fake"))]
+    #[cfg(all(windows, not(feature = "fake")))]
+    {
+        // The encoder name is already reduced to plain characters (win.rs `friendly_name`), safe inside JSON.
+        match win::probe() {
+            Ok(name) => format!(r#"{{"ok":true,"capture":"Dxgi","encoder":"MediaFoundation ({name})"}}"#),
+            Err(reason) => format!(r#"{{"ok":false,"reason":"{reason}"}}"#),
+        }
+    }
+    #[cfg(all(not(windows), not(feature = "fake")))]
     {
         let m = Machine { platform: std::env::consts::OS.replace("windows", "win32").replace("macos", "darwin"), ..Default::default() };
         match choose(&m) {
