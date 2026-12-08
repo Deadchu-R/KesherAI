@@ -2,9 +2,7 @@
 
 Decisions
 - Architecture audit: Q1-Q3 approved and done 8.12. Q4-Q8 and the Structural refactors wait for his pick (ARCHITECTURE_AUDIT.md section 4).
-- Quiet-part button in the video editor: keep or remove.
 - Self-release switch (Settings > Task inbox > Autonomy).
-- Hub deploy (needed for the Gemini batch link mode): needs his go.
 
 - GitHub repo variable PARTS_MIN_SHELL (Settings > Secrets and variables > Actions > Variables) = the version of the full installer he installed (0.6.604), so the next release's parts update works in the app instead of saying "the full installer is needed". Claude cannot set it (proxy blocks it).
 
@@ -16,5 +14,6 @@ Checks on his devices
 
 - Watch app from the phone (code done, waiting for a check on device; branch wear-install): phone app > Settings > Watch > "Install on watch", follow the 7 steps with a Wear OS 3+ watch on the same Wi-Fi. Check: the watch is found, the address fills in by itself, a right code pairs, a wrong code is explained, install shows progress and opens the app on the watch, "Install again / update" updates in place. If anything fails, the screen's "Details" line is what Claude needs.
 
+Answered 8.12 15:07: hub deploy approved, but the built-in browser is not signed in to Cloudflare (SSO) and Claude never types credentials: Roee signs in once or runs `npx wrangler deploy` in apps/hub himself; quiet-part button kept (marks quiet parts as selectable segments instead of deleting; then he picks and deletes).
 Answered 8.12 15:04: Rust `windows` crate approved (DXGI capture + hardware H.264, build next); manifold-3d approved (3D boolean, build next).
 Answered 8.12: LosslessScaling is not a game (done); native capture packages (napi) approved; parts-signing-key file deleted.
