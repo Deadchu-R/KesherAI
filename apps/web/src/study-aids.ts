@@ -59,6 +59,64 @@ export function conceptMap(terms: StudyTerm[], text: string): ConceptNode[] {
   return nodes.sort((a, b) => b.links.length - a.links.length || b.mentions - a.mentions).slice(0, MAX_NODES);
 }
 
+/** A term placed on the drawn concept graph (coordinates in a 0..size square). */
+export interface GraphNode { term: string; x: number; y: number; mentions: number }
+/** A line between two drawn terms; `weight` is how many sentences hold both (1..n), for the line's thickness. */
+export interface GraphEdge { a: number; b: number; weight: number }
+
+/**
+ * Places the concept map's terms on a circle (the busiest first, from the top) and lists each link once, for the
+ * drawn graph on wide screens. Pure geometry, so it is tested without a browser; the phone keeps the list.
+ * @param nodes the map from `conceptMap`
+ * @param size side of the square the graph is drawn in
+ */
+export function graphLayout(nodes: ConceptNode[], size = 600): { nodes: GraphNode[]; edges: GraphEdge[] } {
+  const r = size / 2 - Math.max(40, size * 0.1);
+  const c = size / 2;
+  const placed = nodes.map((n, i) => {
+    const ang = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, nodes.length);
+    return { term: n.term, x: Math.round(c + r * Math.cos(ang)), y: Math.round(c + r * Math.sin(ang)), mentions: n.mentions };
+  });
+  const index = new Map(nodes.map((n, i) => [n.term, i]));
+  const seen = new Set<string>();
+  const edges: GraphEdge[] = [];
+  nodes.forEach((n, i) => {
+    for (const l of n.links) {
+      const j = index.get(l.term);
+      if (j === undefined || j === i) continue;
+      const key = i < j ? `${i}-${j}` : `${j}-${i}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      edges.push({ a: Math.min(i, j), b: Math.max(i, j), weight: l.weight });
+    }
+  });
+  return { nodes: placed, edges };
+}
+
+/** One term as a small card: its explanation and the first sentence of the lecture that uses it. */
+export interface TermMiniCard { term: string; en?: string; explain: string; example?: string; mentions: number }
+
+/**
+ * A mini card for each key term: its explanation plus a sentence of the lecture where it appears (cut short), so the
+ * student sees the term in context. Terms the text never mentions still get a card, without an example.
+ */
+export function termMiniCards(terms: StudyTerm[], text: string): TermMiniCard[] {
+  const sentences = splitSentences(text);
+  return terms
+    .filter((t) => t.term.trim())
+    .slice(0, MAX_NODES * 2)
+    .map((t) => {
+      const hits = sentences.filter((s) => mentions(s, t));
+      return {
+        term: t.term,
+        ...(t.en ? { en: t.en } : {}),
+        explain: cut(t.explain ?? "", 200),
+        ...(hits[0] ? { example: cut(hits[0], 160) } : {}),
+        mentions: hits.length,
+      };
+    });
+}
+
 /** One dated sentence on the timeline. */
 export interface TimelineItem { year: number; text: string }
 

@@ -759,6 +759,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
         if (r === null) {
           l.summary = extractiveSummary(l.text);
           if (!l.summary) return alert(L("אין מספיק טקסט לסכם.", "Not enough text to summarize."));
+          l.summaryOffline = true;
           l.terms = offlineTerms(l.text);
           if (commit()) draw();
           return;
@@ -766,6 +767,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
         notes.push(r);
       }
       l.summary = notes.join("\n").slice(0, 60000);
+      delete l.summaryOffline; // a model summary replaces the rule-made one
       // The terms, from the summary (short, so a small model can do it).
       const t = await need([{ role: "system", content: `List the key terms of these notes. ${LANG} ${ONLY} Answer with JSON only: [{"term":"...","en":"English name if any","explain":"one sentence"}]` }, { role: "user", content: l.summary.slice(0, 6000) }], sum);
       const list = t && jsonIn(t);
@@ -859,7 +861,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
       }));
     };
     root.append(...[back({ at: "course", course: c.id }), el("h2", { dir: "auto" }, l.title), player ? el("section", { class: "api" }, player, el("small", { class: "muted" }, L("ההקלטה שמורה במחשב. לחיצה על דקה בטקסט המלא מנגנת משם.", "The recording is kept on the computer. A minute in the full text plays from there."))) : "", explainBox,
-      el("section", { class: "api" }, el("h2", {}, L("סיכום", "Summary")), l.summary ? el("div", { dir: "auto", style: "white-space: pre-wrap; line-height: 1.6" }, l.summary) : el("p", { class: "muted" }, L("עוד לא סוכם.", "Not summarized yet.")), l.summary || l.text ? el("small", { class: "muted" }, L("טיפ: סמני מילים בסיכום או בטקסט המלא לקבלת הסבר או להדגשה.", "Tip: select words in the summary or full text for an explanation or a highlight.")) : "", el("div", { class: "ph-btns", style: "flex-wrap: wrap" }, sum, listen, cards, flowBtn, clinicalField(c.field) && drugBtn(c, l), search && moreBtn(l), plus.podcastBtn(c, l))),
+      el("section", { class: "api" }, el("h2", {}, L("סיכום", "Summary")), l.summary && l.summaryOffline ? el("p", { class: "muted small", dir: "auto", style: "overflow-wrap: anywhere" }, "📴 " + L("סיכום לא מקוון (בלי מודל): משפטים נבחרים מהטקסט שלך. בחרי מודל צ'אט לסיכום מלא.", "Offline summary (no model): sentences picked from your own text. Choose a chat model for a full summary.")) : "", l.summary ? el("div", { dir: "auto", style: "white-space: pre-wrap; line-height: 1.6" }, l.summary) : el("p", { class: "muted" }, L("עוד לא סוכם.", "Not summarized yet.")), l.summary || l.text ? el("small", { class: "muted" }, L("טיפ: סמני מילים בסיכום או בטקסט המלא לקבלת הסבר או להדגשה.", "Tip: select words in the summary or full text for an explanation or a highlight.")) : "", el("div", { class: "ph-btns", style: "flex-wrap: wrap" }, sum, listen, cards, flowBtn, clinicalField(c.field) && drugBtn(c, l), search && moreBtn(l), plus.podcastBtn(c, l))),
       plus.portions(c, l),
       plus.highlightsBox(c, l),
       plus.teachBackBox(c, l),

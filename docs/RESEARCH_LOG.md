@@ -5598,3 +5598,9 @@ Node 22), not on the PC.
 - Language and weight: pure JS / TypeScript with no dependencies; the wheel maths is one formula, `(gain * (x + lift * (1 - x))) ^ power`, run by FFmpeg `lutrgb` in the export and by an SVG table filter in the player (17 samples per channel, rewritten only when a wheel moves); a LUT runs in FFmpeg `lut3d` (tetrahedral), parsed once on the server, no extra process. To measure: `lut3d` export speed with a 65-point LUT on a long 1080p clip; a WebGL2 LUT in the player (3D texture) would be the lightest preview.
 - Tasks: check wheels, LUT import and export, colour gradient and the curve editor at 390/1280 and in remote; LUT preview in the player; bezier handles on the 3D curves; text animation.
 - Stopped at: all four done in code; next in the editors list is the LUT preview and text animation.
+
+## 2026-12-08 Study Aids slice 2 and phone offline label (study-b; no new research, follows the Aids entry)
+- Models followed: Obsidian's graph view and Kialo-style term maps (a drawn graph is for reading links, not for editing), Quizlet's term cards (term, meaning, an example in context); the list stays the phone's view because a drawing of 12 labelled nodes is unreadable at 390 px.
+- Language and weight: pure TypeScript, one pass over the lecture sentences, no layout library (nodes on a circle, svg lines); nothing to move to another runtime. The drawing is CSS-hidden under 900 px, so the phone pays nothing.
+- Tasks: check the graph at 1280 (light and dark, Hebrew and English terms), the mini cards and the offline note at 390, in chat panel and remote; next: pictures per term, spaced-repetition tuning from review history.
+- Stopped at: graph, mini cards and the phone's offline label done in code; next in the Study list is pictures per term.
