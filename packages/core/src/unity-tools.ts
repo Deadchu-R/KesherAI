@@ -9,6 +9,7 @@ import { targetFps, unityFrameRateScript, type Phone } from "./phones.js";
 import { clampInt, hierarchyCs, unityEditTools, type UnityEditDeps } from "./unity-edit-tools.js";
 import { unityBuildTools } from "./engine-build-tools.js";
 import { unityVfxReadTools } from "./unity-vfx-read.js";
+import { unityAssetWriteTools } from "./unity-asset-write.js";
 import { unityProBuilderTools } from "./unity-probuilder-tool.js";
 import { MAX_COMPILE_FIXES, UNITY_EDIT_TOOLS, compileErrors, type UnityTurnHandle } from "./unity-turns.js";
 import { UNITY_FAST_NOTE, unityFastTools } from "./unity-fast-tools.js";
@@ -37,6 +38,7 @@ const FLAG = /^[a-z_][a-z0-9_-]{0,60}$/i;
 export const UNITY_TOOL_NAMES = [
   "unity_add_component",
   "unity_add_package",
+  "unity_asset_write",
   "unity_build",
   "unity_build_and_preview",
   "unity_command",
@@ -580,6 +582,8 @@ return "Changed " + PathOf(go.transform) + report + " (not saved yet: unity_scen
     ...unityProBuilderTools({ project, need, evalCs: async (code) => cut(await evalCs(code)) }),
     // A VFX Graph asset read from its file, Unity closed or open (unity-vfx-read.ts).
     ...unityVfxReadTools(project, need),
+    // A generated file plus a .meta with a stable GUID, Unity closed or open (unity-asset-write.ts).
+    ...unityAssetWriteTools(project, need),
     {
       risk: "read",
       spec: {
