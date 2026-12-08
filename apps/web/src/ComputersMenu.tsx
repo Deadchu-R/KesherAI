@@ -4,8 +4,10 @@ import { api, appHome, disconnectComputer, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 import { COMPUTERS_EVENT, refreshComputers } from "./computers";
-import { ACTIVE_COMPUTER_EVENT, activeComputer, computerLine, computerWhy, setActiveComputer, sortComputers, type ComputerRow } from "./active-computer";
+import { ACTIVE_COMPUTER_EVENT, activeComputer, computerLine, computerWhy, filterComputers, setActiveComputer, sortComputers, type ComputerFilter, type ComputerRow } from "./active-computer";
 import { computerState } from "@kesher/shared";
+import { categoryStyle } from "./category-hue";
+import { Segmented } from "./ui/Segmented";
 import "./computers-menu.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -34,6 +36,7 @@ export function ComputersPanel() {
   const [rows, setRows] = useState<ComputerRow[]>([]);
   const [active, setActive] = useState(activeComputer);
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState<ComputerFilter>("all");
   useEffect(() => {
     let alive = true;
     const load = () => void api<{ devices: ComputerRow[] }>("/api/devices").then((r) => alive && setRows(r.devices), () => undefined);
@@ -62,11 +65,24 @@ export function ComputersPanel() {
   const canOpen = (r: ComputerRow) => r.online && !r.me && (!!home || (!!bridge?.openDevice && !isRemote()));
   return (
     <div className="pcs">
-      {sortComputers(rows, active).map((r) => {
+      {rows.length > 1 && (
+        <Segmented<ComputerFilter>
+          aria-label={L("אילו מחשבים להציג", "Which computers to show")}
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { id: "all", label: L("הכל", "All") },
+            { id: "online", label: L("זמינים", "Online") },
+            { id: "away", label: L("לא זמינים", "Away") },
+          ]}
+        />
+      )}
+      {sortComputers(filterComputers(rows, filter, active), active).map((r) => {
         const inUse = active ? r.providerId === active : r.me;
+        const state = computerState(r);
         return (
-          <div key={r.id} className={`pcs-row${inUse ? " use" : ""}`}>
-            <span className={`hub-led ${computerState(r) === "online" ? "ok" : computerState(r) === "asleep" ? "asleep" : "off"}`} aria-hidden />
+          <div key={r.id} className={`pcs-row cat-coded${inUse ? " use" : ""}`} style={categoryStyle(state, document.documentElement.dataset.light === "1")}>
+            <span className={`hub-led ${state === "online" ? "ok" : state === "asleep" ? "asleep" : "off"}`} aria-hidden />
             <div className="pcs-main">
               <b dir="auto">{r.name}</b>
               <span className="muted small" dir="auto">

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeComputer, computerLine, computerWhy, lastSeenText, setActiveComputer, sortComputers, startComputer } from "./active-computer.js";
+import { activeComputer, computerLine, computerWhy, filterComputers, lastSeenText, setActiveComputer, sortComputers, startComputer } from "./active-computer.js";
 
 // The "since" clock is the screen's local time: pinned to UTC here.
 process.env.TZ = "UTC";
@@ -70,4 +70,16 @@ test("computerWhy: restarting for an update, asleep, offline; nothing for one th
   assert.equal(computerWhy({ ...base, asleepSince: "2026-11-27T15:50:00Z", asleepNote: { update: "0.6.498" } })?.reason, "pc-restarting");
   assert.equal(computerWhy({ ...base, asleepSince: "2026-11-27T15:50:00Z" })?.reason, "pc-asleep");
   assert.equal(computerWhy(base)?.reason, "pc-offline");
+});
+
+test("filterComputers: online and away split the list, the one in use stays in both", () => {
+  const rows = [
+    { id: "a", name: "A", me: true, online: true },
+    { id: "b", name: "B", me: false, online: true, providerId: "pb" },
+    { id: "c", name: "C", me: false, online: false, providerId: "pc" },
+  ];
+  assert.equal(filterComputers(rows, "all", "").length, 3);
+  assert.deepEqual(filterComputers(rows, "online", "").map((r) => r.id), ["a", "b"]);
+  assert.deepEqual(filterComputers(rows, "away", "").map((r) => r.id), ["a", "c"]);
+  assert.deepEqual(filterComputers(rows, "away", "pb").map((r) => r.id), ["b", "c"]);
 });

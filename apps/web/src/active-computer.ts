@@ -99,6 +99,23 @@ export function sortComputers(rows: ComputerRow[], active: string): ComputerRow[
   return [...rows].sort((a, b) => Number(inUse(b)) - Number(inUse(a)) || Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
 }
 
+/** Which computers the menu lists: all, those that can be used now, or those that cannot. */
+export type ComputerFilter = "all" | "online" | "away";
+
+/**
+ * Keeps the computers of one filter (the menu's segmented control). The computer in use stays in every filter so the
+ * list never hides where the app is working.
+ *
+ * @param rows - The computers found.
+ * @param filter - "online" keeps those online, "away" those asleep or offline, "all" keeps everything.
+ * @param active - The app-wide choice ("" is the connected computer, shown as `me`).
+ */
+export function filterComputers(rows: ComputerRow[], filter: ComputerFilter, active: string): ComputerRow[] {
+  if (filter === "all") return rows;
+  const inUse = (r: ComputerRow) => (active ? r.providerId === active : r.me);
+  return rows.filter((r) => inUse(r) || (filter === "online" ? r.online : !r.online));
+}
+
 /**
  * "Last seen" for a computer that does not answer: minutes, hours or days ago.
  *

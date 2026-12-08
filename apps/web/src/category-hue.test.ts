@@ -34,3 +34,7 @@ test("the menu's page groups have fixed hues apart from each other", () => {
   assert.equal(new Set(ids.map(categoryHue)).size, ids.length);
   assert.equal(categoryHue("create"), 330);
 });
+
+test("the computer states have hues apart from each other", () => {
+  assert.equal(new Set(["online", "asleep", "offline"].map(categoryHue)).size, 3);
+});

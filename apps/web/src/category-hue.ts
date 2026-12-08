@@ -26,6 +26,10 @@ const HUES: Record<string, number> = {
   create: 330,
   work: 45,
   assistant: 150,
+  // The computers menu's states (ComputersMenu): ready, asleep, not answering.
+  online: 140,
+  asleep: 45,
+  offline: 0,
 };
 
 /**
