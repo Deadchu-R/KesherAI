@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 /**
  * Colour coding of the tool categories on the All tools page (REDESIGN_PLAN: "colour-coded"). Each category gets one
  * hue, so a section is told apart by more than its icon. Pure, so it can be tested without a browser.
@@ -56,8 +57,8 @@ export function categoryColor(id: string, light: boolean): string {
  *
  * @param id - The category id.
  * @param light - True on a light theme.
- * @returns A style object with the `--cat` custom property.
+ * @returns A style object with the `--cat` custom property (typed as CSS properties so it can go on `style`).
  */
-export function categoryStyle(id: string, light: boolean): Record<"--cat", string> {
-  return { "--cat": categoryColor(id, light) };
+export function categoryStyle(id: string, light: boolean): CSSProperties {
+  return { "--cat": categoryColor(id, light) } as CSSProperties;
 }

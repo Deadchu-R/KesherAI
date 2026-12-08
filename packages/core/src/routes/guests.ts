@@ -29,6 +29,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
   const devices = () => s.config.remote.devices;
   const watch = new GuestWatch();
   /** The scene locks (routes/collab-locks.ts); set once the routes below are made. */
+  // eslint-disable-next-line prefer-const -- the routes are made later in this function and read by closures above
   let lockStore: Awaited<ReturnType<typeof collabLockRoutes>> | undefined;
 
   // The owner hears about a guest trying to go outside the project, coming from a new address, or flooding requests.
