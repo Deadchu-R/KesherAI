@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildIndexFast, buildIndexMft, driveLetterOf, elevateWithPowerShell, findDiskScanner, isDiskIndex, mftFiles, readGrowth, readLiveIndex, stopWatch, type Elevate } from "./disk-mft.js";
+import { buildIndexFast, buildIndexMft, driveLetterOf, elevateWithPowerShell, findDiskScanner, isDiskIndex, mftFiles, readGrowth, readLiveIndex, stopWatch, unsafeOutputReason, type Elevate } from "./disk-mft.js";
 import type { DiskIndex } from "./disk-index.js";
 
 /** What the helper writes for a tiny drive. */
@@ -117,4 +117,42 @@ test("disk-mft: live index, growth and stop files", async () => {
 test("disk-mft: arguments that could break out of their quotes are refused before any prompt", async () => {
   await assert.rejects(elevateWithPowerShell("x.exe", ["--out", 'C:\\a" & calc & ".json']), /unsafe/);
   await assert.rejects(elevateWithPowerShell("x.exe", ["--root", "C:\\"]), /unsafe/);
+});
+
+/** A fake `lstat` answer. */
+const kind = (k: "link" | "dir" | "file") => ({ isSymbolicLink: () => k === "link", isDirectory: () => k === "dir", isFile: () => k === "file" });
+
+test("disk-mft: the helper's folder and files must not be links (it writes with the highest rights)", async () => {
+  const seen: Record<string, ReturnType<typeof kind> | undefined> = { d: kind("dir"), "d/out": kind("file") };
+  const stat = (p: string) => (p in seen ? Promise.resolve(seen[p]!) : Promise.reject(Object.assign(new Error("x"), { code: "ENOENT" })));
+  assert.equal(await unsafeOutputReason("d", ["d/out", "d/missing"], stat), undefined);
+  seen["d/out"] = kind("link");
+  assert.match((await unsafeOutputReason("d", ["d/out"], stat))!, /plain file/);
+  seen["d/out"] = kind("dir");
+  assert.match((await unsafeOutputReason("d", ["d/out"], stat))!, /plain file/);
+  seen.d = kind("link");
+  assert.match((await unsafeOutputReason("d", [], stat))!, /plain folder/);
+  delete seen.d;
+  assert.match((await unsafeOutputReason("d", [], stat))!, /plain folder/);
+  assert.match((await unsafeOutputReason("d", [], () => Promise.reject(Object.assign(new Error("x"), { code: "EACCES" }))))!, /could not be checked/);
+});
+
+test("disk-mft: a link planted in place of the output means no elevated start", async () => {
+  const base = await mkdtemp(join(tmpdir(), "kesher-mft-link-"));
+  try {
+    const real = join(base, "real");
+    await mkdir(real);
+    const dir = join(base, "data");
+    try {
+      await symlink(real, dir, "dir");
+    } catch {
+      return; // no permission to make links here (some Windows set-ups): the fake-stat test above covers the logic
+    }
+    let started = false;
+    const idx = await buildIndexMft("C:\\", { binary: "x.exe", dir, pollMs: 5, stopWaitMs: 0, elevate: async () => void (started = true) });
+    assert.equal(idx, undefined);
+    assert.equal(started, false);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
 });
