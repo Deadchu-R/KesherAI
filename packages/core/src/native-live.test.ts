@@ -96,3 +96,10 @@ test("NativeLive: three failures in a row drop native for good; a success in bet
   f.st.boom = false;
   assert.equal(live.next(ds, "a", 10), undefined);
 });
+
+test("capturePathLabel: native only when the desktop app named a working addon", async () => {
+  const { capturePathLabel } = await import("./native-live.js");
+  assert.equal(capturePathLabel({}), "jpeg");
+  assert.equal(capturePathLabel({ KESHER_NATIVE_ADDON: "" }), "jpeg");
+  assert.equal(capturePathLabel({ KESHER_NATIVE_ADDON: "/r/native/kesher-remote-capture-win32-x64.node" }), "native");
+});

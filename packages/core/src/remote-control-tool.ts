@@ -14,6 +14,8 @@ export interface RemoteControlStatusDeps {
   settings: () => { enabled: boolean; hasPin: boolean };
   /** The monitors now (labels only). */
   monitors: () => Array<{ index: number; label: string; primary: boolean }>;
+  /** Which capture path is switched on: `native` (GPU H.264, one monitor at a time) or `jpeg`. */
+  capture?: () => "native" | "jpeg";
   /** The clock (ms). */
   now?: () => number;
 }
@@ -25,10 +27,11 @@ export interface RemoteControlStatusDeps {
  * @param hasPin - Whether a PIN is set.
  * @param monitors - The monitors now.
  */
-export function remoteControlText(on: boolean, hasPin: boolean, monitors: ReadonlyArray<{ index: number; label: string; primary: boolean }>): string {
+export function remoteControlText(on: boolean, hasPin: boolean, monitors: ReadonlyArray<{ index: number; label: string; primary: boolean }>, capture: "native" | "jpeg" = "jpeg"): string {
   const mons = monitors.length ? `${monitors.length} monitor${monitors.length === 1 ? "" : "s"}: ${monitors.map((m) => `${m.index}${m.primary ? " (main)" : ""} ${m.label}`).join(", ")}.` : "Monitors: unknown (the desktop app gives the list).";
+  const path = capture === "native" ? " Picture: hardware H.264 from the graphics card (JPEG when a view cannot use it)." : "";
   if (!on) return `Control of this computer from the phone is off. ${mons}`;
-  return `Control from the phone is on${hasPin ? "" : " but no PIN is set yet"}. The phone picks a monitor, sees it live and taps on it. ${mons}`;
+  return `Control from the phone is on${hasPin ? "" : " but no PIN is set yet"}. The phone picks a monitor, sees it live and taps on it. ${mons}${path}`;
 }
 
 /**
@@ -55,7 +58,7 @@ export function remoteControlTools(d: RemoteControlStatusDeps): AgentTool[] {
         } catch {
           // no monitor list: the text says so
         }
-        return { output: remoteControlText(s.enabled, s.hasPin, monitors), surface: { kind: "remote-control", data: { at, monitors: monitors.length } } };
+        return { output: remoteControlText(s.enabled, s.hasPin, monitors, d.capture?.() ?? "jpeg"), surface: { kind: "remote-control", data: { at, monitors: monitors.length, capture: d.capture?.() ?? "jpeg" } } };
       },
     },
   ];

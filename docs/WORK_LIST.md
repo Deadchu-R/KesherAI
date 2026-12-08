@@ -204,6 +204,13 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
      `native/remote-capture` (pick/annexb/rate/stats, cargo test), napi binding skeleton (not built), JS selector +
      FallbackGuard (`native-capture.ts`, `KESHER_NATIVE_CAPTURE=1`), JPEG baseline numbers in the live `pong`.
      Waiting on Roee: approve napi deps; then the Windows DXGI + Media Foundation backend (tasks in the doc).
+   - 🟨 Native capture wiring (8.12, napi approved): Rust `Backend` trait + `Session` + fake backend (`cargo test`, 14 tests),
+     napi binding (outputs/open/nextFrame/keyframe/setBitrate/close, builds on Linux with `--features fake`), core
+     `native-live.ts` (monitor-to-output match, switch with keyframe, 3-failure fallback) fed into the live WebSocket,
+     CI + release build to `resources/native/`, chat card text names the picture path. Code done, waiting for a check on
+     his PC: the Windows DXGI + Media Foundation/NVENC backend itself (needs the `windows` crate approved), then the
+     measurements in docs/REMOTE_CAPTURE.md with `KESHER_NATIVE_CAPTURE=1`: monitor switch <= 150 ms, p95 <= 8 ms at 1080p,
+     a monitor left of the main one, 150 % + 100 % mix.
    - ✅ Remote control as a chat surface (every page inside the chat).
 0c. **Approvals from a watch** (Wear OS, was far future): approve / deny / run from the watch.
    - ✅ Light path (30.11, research docs/research/gemini/gemini-2026-11-30-approvals-from-a-wear-os-watch.md): the

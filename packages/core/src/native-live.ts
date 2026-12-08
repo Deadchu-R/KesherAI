@@ -193,3 +193,13 @@ export class NativeLive {
     }
   }
 }
+
+/**
+ * Which capture path the desktop app switched on for this server process (it sets `KESHER_NATIVE_ADDON` only when the
+ * addon works). Shown in the chat's remote-control card; the live view still falls back to JPEG per picture.
+ *
+ * @param env - `process.env`.
+ */
+export function capturePathLabel(env: Record<string, string | undefined>): "native" | "jpeg" {
+  return env.KESHER_NATIVE_ADDON ? "native" : "jpeg";
+}

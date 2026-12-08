@@ -72,8 +72,18 @@ Foundation, VideoToolbox, VA-API), so the picture never comes back to the CPU.
 - `native/remote-capture/` (Rust, no dependencies): `pick` (capture + encoder choice per platform),
   `annexb` (NAL split, keyframe, `avc1.PPCCLL` codec string), `rate` (the same bitrate rule as the FFmpeg path, plus
   a step down on dropped frames), `stats` (fps, p50/p95 ms, kbps). `cargo test` there: 9 tests.
-- `native/remote-capture/node/` (napi-rs binding): `apiVersion()`, `probe()`. **Not built**: napi, napi-derive and
-  napi-build are new dependencies and need Roee's approval (AGENTS.md).
+- `native/remote-capture/node/` (napi-rs binding; napi, napi-derive and napi-build approved by Roee on 8.12): `apiVersion`,
+  `probe`, `outputs`, `open` (switch = forced keyframe), `nextFrame`, `keyframe`, `setBitrate`, `close`. The pure crate's
+  `backend.rs` has the `Backend` trait, the `Session` rules (one monitor, keyframe on every switch, closed means closed),
+  a `FakeBackend` (two monitors, synthetic H.264; `cargo build --features fake` for JS-side tests, never shipped) and an
+  `UnsupportedBackend`, which is what Windows gets until the DXGI + Media Foundation backend is written (it needs the
+  `windows` crate, not approved yet, and a real GPU). `probe` therefore says "not built yet" and the app keeps JPEG.
+- `packages/core/src/native-live.ts`: loads the addon (only the app's own file names), `matchOutputs` (Electron monitor to
+  capture output by physical size, reading order), `NativeLive` (opens/switches the monitor, three failures drop native).
+  The live route (`routes/remote-desktop.ts`) sends native access units with the same `frame` + binary messages as the
+  FFmpeg path, one session at a time owns the addon, `view.d = "all"` and any trouble use the JPEG path.
+  `main.ts` sets `KESHER_NATIVE_ADDON` for the server only when the addon passed the probe. CI builds the addon (also with
+  `--features fake`); the release builds it on Windows into `resources/native/` (never stops a release).
 - `apps/desktop/src/native-capture.ts`: the addon is looked for only when `KESHER_NATIVE_CAPTURE=1`, only at
   `resources/native/kesher-remote-capture-<platform>-<arch>.node` (never a configurable path), must report API
   version 1 and a working backend; otherwise JPEG with the reason in main.log. `FallbackGuard`: a native failure
@@ -99,10 +109,10 @@ nothing visual breaks (mixed DPI, a monitor left of the main one, portrait). Unt
 
 ### Next steps (tasks)
 
-1. [S] Roee: approve napi / napi-derive / napi-build (and, per platform, `windows` crate for DXGI + Media Foundation).
+1. [S] Done 8.12: napi / napi-derive / napi-build approved. Still to approve: the `windows` crate for DXGI + Media Foundation.
 2. [M] Windows backend: DXGI duplication of the chosen output + Media Foundation H.264 (then NVENC/AMF via their SDK
    headers), `open(displayId)`, `next()`, `switchDisplay()` with forced IDR, `close()`.
-3. [S] CI: build the addon for win32-x64 into `resources/native/`; the app keeps working when it is missing.
-4. [M] Feed native access units into the live WebSocket (same `frame` + binary messages as the FFmpeg path).
+3. [S] Done (code): CI + release build the addon for win32-x64 into `resources/native/`; the app keeps working when it is missing.
+4. [M] Done (code, tested with a fake addon): native access units go into the live WebSocket. Waits for the real backend.
 5. [M] Measure (table above), then decide default per platform; macOS and Linux backends after Windows.
 6. [L] WebRTC transport, only if the WebSocket path is the bottleneck after native capture.
