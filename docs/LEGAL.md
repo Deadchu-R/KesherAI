@@ -38,6 +38,13 @@ Users bring their own API keys and are bound by each provider's terms. KesherAI 
 
 Runtime dependencies must use licences compatible with Apache-2.0 distribution (MIT, BSD, ISC, Apache-2.0 and similar). Avoid adding GPL or AGPL libraries that would be linked into KesherAI. Bundling external programs (for example ffmpeg, which can be LGPL or GPL depending on the build) needs a check of that program's licence and its notice in the installer.
 
+Rust crates linked into the native remote-capture addon (`native/remote-capture`, exact versions in its `Cargo.lock`):
+
+| Crate | Licence | Why |
+|---|---|---|
+| napi, napi-derive, napi-build (napi-rs) | MIT | The Node binding (approved 8.12). |
+| windows (+ windows-core and its other `windows-*` parts), 0.62.2 | MIT OR Apache-2.0 (Microsoft) | Windows only: DXGI Desktop Duplication and Media Foundation H.264 (approved 8.12). |
+
 ## Privacy
 
 KesherAI collects no data. If telemetry or crash reporting is ever added, it must be opt-in and come with a privacy policy before release.

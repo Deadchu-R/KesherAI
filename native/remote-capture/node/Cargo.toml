@@ -1,6 +1,7 @@
 # The Node binding of kesher-remote-capture (napi-rs), loaded by apps/desktop (checked) and packages/core (used) from
 # resources/native/kesher-remote-capture-<platform>-<arch>.node. napi, napi-derive and napi-build were approved by Roee
-# on 8.12 (docs/REMOTE_CAPTURE.md); the platform crates for DXGI / Media Foundation (`windows`) are NOT approved yet.
+# on 8.12; the `windows` crate (Microsoft's official bindings, MIT OR Apache-2.0) for DXGI / Media Foundation was approved
+# by Roee on 8.12 (docs/REMOTE_CAPTURE.md). It is pinned to an exact version and only the features the backend uses.
 # Plan: docs/REMOTE_CAPTURE.md.
 [package]
 name = "kesher-remote-capture-node"
@@ -23,3 +24,20 @@ napi-derive = "2"
 
 [build-dependencies]
 napi-build = "2"
+
+# Windows only (src/win.rs): DXGI Desktop Duplication, D3D11 video processor (BGRA to NV12) and the Media Foundation
+# hardware H.264 encoder. Not compiled on Linux/macOS. Ole is needed for VARIANT (ICodecAPI values), Gdi for
+# DXGI_OUTPUT_DESC's monitor handle.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", default-features = false, features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Direct3D",
+  "Win32_Graphics_Direct3D11",
+  "Win32_Graphics_Dxgi",
+  "Win32_Graphics_Dxgi_Common",
+  "Win32_Graphics_Gdi",
+  "Win32_Media_MediaFoundation",
+  "Win32_System_Com",
+  "Win32_System_Ole",
+  "Win32_System_Variant",
+] }

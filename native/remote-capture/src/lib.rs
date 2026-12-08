@@ -8,11 +8,13 @@
 //! - [`pick`]: which capture + encoder backend to use on this machine, and why not the others.
 //! - [`annexb`]: splitting the encoder's Annex-B output into NAL units, keyframes, the WebCodecs codec string.
 //! - [`rate`]: the adaptive bitrate from the phone's round trip and dropped frames.
+//! - [`plan`]: the Windows backend's pure choices (encoded size, monitor ids, rotation, SPS in front of keyframes).
 //! - [`stats`]: frame timing and bandwidth, for the measurements that decide whether this path ships.
 
 pub mod annexb;
 pub mod backend;
 pub mod pick;
+pub mod plan;
 pub mod rate;
 pub mod stats;
 

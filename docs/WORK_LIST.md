@@ -209,10 +209,13 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
    - 🟨 Native capture wiring (8.12, napi approved): Rust `Backend` trait + `Session` + fake backend (`cargo test`, 14 tests),
      napi binding (outputs/open/nextFrame/keyframe/setBitrate/close, builds on Linux with `--features fake`), core
      `native-live.ts` (monitor-to-output match, switch with keyframe, 3-failure fallback) fed into the live WebSocket,
-     CI + release build to `resources/native/`, chat card text names the picture path. Code done, waiting for a check on
-     his PC: the Windows DXGI + Media Foundation/NVENC backend itself (needs the `windows` crate approved), then the
-     measurements in docs/REMOTE_CAPTURE.md with `KESHER_NATIVE_CAPTURE=1`: monitor switch <= 150 ms, p95 <= 8 ms at 1080p,
-     a monitor left of the main one, 150 % + 100 % mix.
+     CI + release build to `resources/native/`, chat card text names the picture path.
+   - 🟨 code done, waiting for a measurement on the PC (latency, CPU/GPU use, quality): Windows backend (8.12, branch
+     win-capture; `windows` =0.62.2 approved 15:04): DXGI Desktop Duplication + D3D11 BGRA->NV12 + Media Foundation
+     hardware H.264 (`native/remote-capture/node/src/win.rs`, pure parts + tests in `src/plan.rs`). Type-checked against
+     the real API on Linux, never run. Measure per docs/REMOTE_CAPTURE.md "How Roee measures": p50/p95 ms, fps, CPU %,
+     GPU Video Encode %, kbps, glass-to-glass and monitor-switch time, picture quality (text, colours, portrait,
+     left monitor, DPI mix, Win+L/UAC), native vs JPEG.
    - ✅ Remote control as a chat surface (every page inside the chat).
 0c. **Approvals from a watch** (Wear OS, was far future): approve / deny / run from the watch.
    - ✅ Light path (30.11, research docs/research/gemini/gemini-2026-11-30-approvals-from-a-wear-os-watch.md): the
