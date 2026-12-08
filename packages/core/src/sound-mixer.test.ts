@@ -61,3 +61,45 @@ test("bad values fall back: negative start, NaN gain, pan out of range", () => {
   assert.equal(M.trackGain({ samples: [], at: 0, pan: 9 }, 1, 2), 1);
   assert.equal(M.trackGain({ samples: [], at: 0, pan: -9 }, 1, 2), 0);
 });
+
+const tracks: Track[] = [
+  { samples: [f(0.3, -0.2, 0.9, 0.9, 0.1), f(0.1, 0.1, 0.1, 0.1, 0.1)], at: 2, gain: 0.8, pan: -0.5 },
+  { samples: [f(0.4, 0.4, 0.4)], at: 0, gain: 1.5, solo: true },
+  { samples: [f(0.9)], at: 1, muted: true },
+];
+const base = stereo([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], [0, 0, 0, 0, 0, 0, 0, 0.1]);
+const join = (blocks: Float32Array[][]) => base.map((_, ch) => Float32Array.from(blocks.flatMap((b) => Array.from(b[ch]))));
+
+test("the block reader gives the same samples as the whole mix, in any block size", () => {
+  const whole = M.mixRange(base, tracks, 0, 10) as Float32Array[];
+  for (const size of [1, 3, 4, 128]) {
+    const p = M.player(base, tracks, 0, 10) as { render(n: number): Float32Array[] | null };
+    const blocks: Float32Array[][] = [];
+    for (let b = p.render(size); b; b = p.render(size)) blocks.push(b);
+    assert.deepEqual(join(blocks), whole);
+  }
+});
+
+test("the worklet module renders what the mixer renders (driven by a fake worklet host, no clock)", () => {
+  let Processor: new (o: unknown) => { process(i: unknown, o: Float32Array[][]): boolean; port: { onmessage: ((e: unknown) => void) | null } } | undefined;
+  let name = "";
+  class FakeBase { port: { onmessage: ((e: unknown) => void) | null; postMessage(m: unknown): void } = { onmessage: null, postMessage: (m) => { posted.push(m); } }; }
+  const posted: unknown[] = [];
+  new Function("registerProcessor", "AudioWorkletProcessor", (M.workletSource as () => string)())(
+    (n: string, c: typeof Processor) => { name = n; Processor = c; }, FakeBase);
+  assert.equal(name, (M as unknown as { WORKLET_NAME: string }).WORKLET_NAME);
+  const node = new Processor!({ processorOptions: { base, tracks, from: 0, to: 10 } });
+  const got: Float32Array[][] = [];
+  let alive = true;
+  while (alive) {
+    const out = [new Float32Array(4), new Float32Array(4)];
+    alive = node.process([], [out] as never);
+    if (alive) got.push(out.map((c) => c.slice()));
+    else break;
+  }
+  // Blocks are 4 long and the mix 10, so the last block is shorter than the host's: the worklet pads nothing, so
+  // compare the first 10 samples only.
+  const all = join(got).map((c) => c.slice(0, 10));
+  assert.deepEqual(all, M.mixRange(base, tracks, 0, 10));
+  assert.deepEqual(posted, [{ ended: true }]);
+});

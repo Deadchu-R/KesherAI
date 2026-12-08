@@ -56,5 +56,52 @@
     return mixRange(base, tracks, 0, mixLength(base, tracks));
   }
 
-  globalThis.KMixer = { audible, trackGain, mixLength, mixRange, mixTracks };
+  /**
+   * A block-by-block reader of the mix of samples [from, to): `render(n)` gives the next n samples (fewer at the end,
+   * null once finished) from exactly the same maths as mixRange. The AudioWorklet runs this, a test can too.
+   */
+  function player(base, tracks, from, to) {
+    const live = audible(tracks);
+    let pos = Math.max(0, from);
+    return {
+      get pos() { return pos; },
+      render(n) {
+        if (pos >= to) return null;
+        const end = Math.min(to, pos + n);
+        const out = mixRange(base, live, pos, end);
+        pos = end;
+        return out;
+      },
+    };
+  }
+
+  /** Name the worklet processor is registered under. */
+  const WORKLET_NAME = "kesher-mixer";
+
+  /**
+   * The source of an AudioWorklet module that mixes live: the very functions above (copied by their source, so the
+   * worklet cannot drift from them) plus a processor fed through processorOptions { base, tracks, from, to }. It posts
+   * { ended: true } when the mix is over and stops on { stop: true }. Load it from a Blob URL (nothing to fetch, so it
+   * also works inside the plugin page); if that is refused, the page plays through a buffer instead.
+   */
+  function workletSource() {
+    return [audible, trackGain, mixRange, player].map(String).join("\n") + `
+registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletProcessor {
+  constructor(o) {
+    super();
+    const { base, tracks, from, to } = o.processorOptions;
+    this.p = player(base, tracks, from, to);
+    this.on = true;
+    this.port.onmessage = (e) => { if (e.data?.stop) this.on = false; };
+  }
+  process(_in, outputs) {
+    const out = outputs[0], blk = this.on ? this.p.render(out[0].length) : null;
+    if (!blk) { this.port.postMessage({ ended: true }); return false; }
+    out.forEach((c, ch) => c.set(blk[Math.min(ch, blk.length - 1)]));
+    return true;
+  }
+});`;
+  }
+
+  globalThis.KMixer = { audible, trackGain, mixLength, mixRange, mixTracks, player, workletSource, WORKLET_NAME };
 })();

@@ -2,7 +2,7 @@
 // a waveform with a selection, edits on the samples (cut, keep, silence, fades, gain, normalize) with undo, the
 // transcript from whisper, and a WAV sent back to the chat. A plugin page with no build step: it talks to KesherAI
 // only through window.kesher (kesher.js).
-/* global confirm, navigator, window, OfflineAudioContext, document, kesher, Blob, URL, AudioContext, requestAnimationFrame, addEventListener, setTimeout, clearTimeout, ResizeObserver, FileReader, devicePixelRatio, setInterval, clearInterval */
+/* global confirm, navigator, window, OfflineAudioContext, AudioWorkletNode, document, kesher, Blob, URL, AudioContext, requestAnimationFrame, addEventListener, setTimeout, clearTimeout, ResizeObserver, FileReader, devicePixelRatio, setInterval, clearInterval */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -259,20 +259,42 @@
   // ---------- playback ----------
   let src = null;
   let startedAt = 0, startedFrom = 0, endAt = 0;
+  // The tracks are mixed live in an AudioWorklet (the code is mixer.js's own, loaded from a Blob URL so it needs no
+  // fetch inside the plugin page). Until it is ready, or where it is unavailable or refused, play() uses a buffer.
+  let worklet = "idle"; // idle | loading | ready | no
+  function loadWorklet() {
+    if (worklet !== "idle") return;
+    if (!ctx.audioWorklet) { worklet = "no"; return; }
+    worklet = "loading";
+    const url = URL.createObjectURL(new Blob([window.KMixer.workletSource()], { type: "text/javascript" }));
+    ctx.audioWorklet.addModule(url).then(() => { worklet = "ready"; }, () => { worklet = "no"; }).finally(() => URL.revokeObjectURL(url));
+  }
   function play() {
     if (!length()) return;
     if (src) return stop();
     ctx ??= new AudioContext();
-    const all = mixed();
-    const buf = ctx.createBuffer(all.length, all[0].length, rate);
-    all.forEach((c, i) => buf.copyToChannel(c, i));
-    src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.connect(ctx.destination);
-    const [a, b] = sel ?? [head >= all[0].length - 10 ? 0 : head, all[0].length];
+    loadWorklet();
+    const n = window.KMixer.mixLength(chans, layers);
+    const [a, b] = sel ?? [head >= n - 10 ? 0 : head, n];
+    if (worklet === "ready") {
+      const node = new AudioWorkletNode(ctx, window.KMixer.WORKLET_NAME, {
+        numberOfInputs: 0, outputChannelCount: [chans.length],
+        processorOptions: { base: chans, tracks: layers, from: a, to: b },
+      });
+      node.connect(ctx.destination);
+      src = { stop() { node.port.postMessage({ stop: true }); } };
+      node.port.onmessage = () => { node.disconnect(); src = null; $("play").textContent = "▶"; draw(); };
+    } else {
+      const all = mixed();
+      const buf = ctx.createBuffer(all.length, all[0].length, rate);
+      all.forEach((c, i) => buf.copyToChannel(c, i));
+      src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0, secs(a), secs(b - a));
+      src.onended = () => { src = null; $("play").textContent = "▶"; draw(); };
+    }
     startedFrom = a; endAt = b; startedAt = ctx.currentTime;
-    src.start(0, secs(a), secs(b - a));
-    src.onended = () => { src = null; $("play").textContent = "▶"; draw(); };
     $("play").textContent = "⏸";
     requestAnimationFrame(follow);
   }
