@@ -5,7 +5,7 @@ import type { KesherServices } from "../services.js";
 import { applyPartsOrInstaller, partsUpdateRoutes } from "./parts-update.js";
 
 /** Services with only what the routes read. */
-function fake(o: { parts?: boolean; working?: string[]; offer?: "parts" | "installer" | "none" } = {}) {
+function fake(o: { parts?: boolean; working?: string[]; offer?: "parts" | "installer" | "none"; installing?: boolean } = {}) {
   const calls: string[] = [];
   const partsUpdater = {
     state: () => ({ phase: "idle", running: { version: "1.0.0", fromParts: false } }),
@@ -18,10 +18,10 @@ function fake(o: { parts?: boolean; working?: string[]; offer?: "parts" | "insta
     library: { summary: (id: string) => ({ title: `chat ${id}` }) },
     taskInbox: { runningTask: () => undefined },
     resume: { save: async () => void calls.push("resume") },
-    updater: { apply: async () => void calls.push("installer"), status: () => ({ running: false }) },
+    updater: { apply: async () => void calls.push("installer"), status: () => ({ running: o.installing === true }), check: async () => ({ latestVersion: "1.1.0" }) },
+    updateGuard: { beforeInstall: async (v?: string) => void calls.push(`guard:${v}`) },
     config: { port: 1 },
     downloads: { list: () => [{ label: "model.gguf", status: "downloading" }] },
-    guard: { gameMode: false },
   } as unknown as KesherServices;
   return { s, calls };
 }
@@ -64,4 +64,35 @@ test("parts: the automatic path uses the parts when it can, else the installer",
   const c = fake({ parts: false });
   await applyPartsOrInstaller(c.s);
   assert.deepEqual(c.calls, ["installer"]);
+});
+
+test("stop everything and update now: records what runs, then installs without asking; refused while installing", async () => {
+  const busy = fake({ working: ["c1", "c2"] });
+  const app = Fastify();
+  await partsUpdateRoutes(app, busy.s);
+  const r = await app.inject({ method: "POST", url: "/api/updates/stop-and-update" });
+  assert.equal(r.statusCode, 200);
+  // The record first (so "Continue what was running" brings the work back), then the guard, then the parts.
+  assert.deepEqual(busy.calls, ["resume", "guard:1.1.0", "check", "apply"]);
+
+  const full = fake({ working: ["c1"], parts: false });
+  const app2 = Fastify();
+  await partsUpdateRoutes(app2, full.s);
+  assert.equal((await app2.inject({ method: "POST", url: "/api/updates/stop-and-update" })).statusCode, 200);
+  assert.deepEqual(full.calls, ["resume", "guard:1.1.0", "installer"]);
+
+  const installing = fake({ installing: true });
+  const app3 = Fastify();
+  await partsUpdateRoutes(app3, installing.s);
+  const no = await app3.inject({ method: "POST", url: "/api/updates/stop-and-update" });
+  assert.equal(no.statusCode, 409);
+  assert.deepEqual(installing.calls, []);
+});
+
+test("a chat that only waits for the user does not make the update ask first", async () => {
+  const { s } = fake();
+  (s.conversations as unknown as { activitySince: () => unknown }).activitySince = () => ({ w: { status: "waiting", since: 0 } });
+  const app = Fastify();
+  await partsUpdateRoutes(app, s);
+  assert.equal((await app.inject({ method: "POST", url: "/api/updates/parts/apply", payload: {} })).statusCode, 200);
 });

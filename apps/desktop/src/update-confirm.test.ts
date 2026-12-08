@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { updateWaitsOf } from "@kesher/shared";
 import { updateConfirmBox } from "./update-confirm.js";
 
-const none = { chats: [], downloads: [], updating: false, study: 0, gameMode: false, engineBusy: 0, builds: [] };
+const none = { chats: [], downloads: [], updating: false, study: 0, engineBusy: 0, builds: [] };
 
 test("tray update: no box when free, the named list with Wait / Update anyway when busy", () => {
   assert.equal(updateConfirmBox(updateWaitsOf({ ...none, builds: [{ key: "night:x" }] }, 0), false), undefined);

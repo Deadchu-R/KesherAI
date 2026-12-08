@@ -174,6 +174,8 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
   → bump all package.json → commit with the repo's configured git identity (name and GitHub nickname only; no email)
   → push main → `git push -qf origin HEAD:release`.
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
+- After the release is available: nothing to do by hand. KesherAI prepares itself (the drain: no new inbox task or agent routine starts),
+  installs once the running work ends, and continues it after the restart; a running game never holds an update.
 
 ## State (update on each move)
 **Snapshot 7.12 23:30 (read this first; the older State lines below are history).**

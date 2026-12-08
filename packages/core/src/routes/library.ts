@@ -9,7 +9,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { basename, dirname, join, resolve as resolvePath, sep as pathSep } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentEvent, ConversationKind, PermissionMode, Project, Teammate, ThinkingLevel } from "@kesher/shared";
-import { NumberMatchStore, phoneView, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, VOICE_CUT_MAX } from "@kesher/shared";
+import { NumberMatchStore, phoneView, STOP_AND_UPDATE_LABEL, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, VOICE_CUT_MAX } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
 import { assertFolder, NoModelError } from "../conversations.js";
@@ -1283,15 +1283,19 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
             const w = await readUpdateWaits(s);
             return s.notifier.send({
               title: "Update waiting for: " + (updateWaitsLine(w, false) || "running work"),
-              body: "עדכון ממתין ל: " + (updateWaitsLine(w, true) || "עבודה שרצה") + ". The update installs when they end; tap to install now (it stops them; Continue what was running brings them back).",
+              body: "עדכון ממתין ל: " + (updateWaitsLine(w, true) || "עבודה שרצה") + ". The update installs when they end; tap to stop them and update now (Continue what was running brings them back).",
               path: "#/settings",
-              actions: [{ label: "Install now / התקן עכשיו", path: `api/quick-install/${drain.makeCode()}` }],
+              actions: [{ label: `${STOP_AND_UPDATE_LABEL.en} / ${STOP_AND_UPDATE_LABEL.he}`, path: `api/quick-install/${drain.makeCode()}` }],
             });
           },
         }
       : {}),
   });
-  app.addHook("onClose", async () => whenFree.stop());
+  let closed = false;
+  app.addHook("onClose", async () => {
+    closed = true;
+    whenFree.stop();
+  });
   // An install that could not start (the download, the fingerprint, the window refused the installer): new work starts
   // again and the wait comes back in an hour, instead of the drain holding every task until a manual restart. The guard
   // drops its "installing" note, so the next start does not take the old version for a failed install.
@@ -1300,10 +1304,21 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     void s.updateGuard?.installFailedNow().catch(() => undefined);
   };
   // On by default (Roee 2026-11-22): every start waits for a free moment again, so updates keep coming by themselves.
-  if (s.config.taskInbox?.enabled && s.config.taskInbox.installWhenFree !== false) whenFree.set(true);
+  // An installed copy waits even with the task inbox off (it did not: with the inbox off, a new version never drained nor
+  // installed by itself). A source checkout (git) keeps the old rule, so a developer's clone and the tests never pull
+  // by themselves unless the inbox is on or the switch was turned on.
+  const auto = s.config.taskInbox?.installWhenFree;
+  if (auto === true || (auto !== false && s.config.taskInbox?.enabled)) whenFree.set(true);
+  else if (auto !== false)
+    void s.updater
+      .version()
+      .then((v) => {
+        if (!closed && v.install !== "git") whenFree.set(true);
+      })
+      .catch(() => undefined);
   app.get("/api/updates/ready", async () => {
     const now = Date.now();
-    const facts = await readUpdateFacts(s, now);
+    const facts = await readUpdateFacts(s);
     return { ...freeStateOf(facts), whenFree: whenFree.on, wait: whenFree.status(), waits: updateWaitsOf(facts, now), guard: s.updateGuard?.view() ?? null };
   });
   /**
@@ -1346,7 +1361,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.post<{ Body: { force?: boolean } | undefined }>("/api/updates/apply", async (req, reply) => {
     // Installing restarts KesherAI: a chat that is working would stop in the middle. Ask first.
     // A chat that only waits for the user for hours is resumed after the restart: it does not stop the install.
-    const working = blockingChats(s.conversations.activitySince(), Date.now());
+    const working = blockingChats(s.conversations.activitySince());
     if (working.length && req.body?.force !== true) {
       const titles = working.map((id) => s.library.summary(id)?.title ?? id).slice(0, 5);
       return reply.code(409).send({ error: `${working.length} chat(s) are working now: ${titles.join(", ")}. The update restarts KesherAI and stops them (after it, "Continue what was running" brings them back).`, code: "chats-working", chats: titles, waits: await readUpdateWaits(s).catch(() => undefined) });

@@ -15,7 +15,7 @@ import { PartsUpdateBox } from "./PartsUpdateBox";
 import { LineIcon } from "./ui/Glyph";
 import { partsLine, type PartsView } from "./parts-update-view";
 import { updateWaitsLine, type UpdateWaits } from "@kesher/shared";
-import { UpdateWaitList } from "./UpdateWaitList";
+import { StopAllAndUpdate, UpdateWaitList } from "./UpdateWaitList";
 
 /** What the surface reads: `/api/version` and `/api/updates/ready` (the same as UpdatesPage.tsx). */
 interface UpdatesState {
@@ -75,6 +75,7 @@ export function AppUpdatesCard({ item }: SurfaceCardProps) {
           <bdi className="mono">{versionText(data)}</bdi>
           {wait && <span dir="auto">{wait}</span>}
           {wait && !!data.waits?.holding && <span dir="auto" className="parts-update-text">{L("מחכה ל: ", "Waiting for: ")}<bdi>{updateWaitsLine(data.waits, getLocale() === "he", 2)}</bdi></span>}
+          {wait && !!data.waits?.holding && data.waits.canForce && <StopAllAndUpdate onStarted={reload} />}
           {data.parts?.available && partsLine(data.parts, L) && <span dir="auto" className="parts-update-text"><LineIcon name="puzzle" size={14} /> {partsLine(data.parts, L)}</span>}
           {back && <span className="error" dir="auto">↩ {L(`${back.from} בוטל (${clock(back.at)}), חזרה ל-${back.to}`, `${back.from} rolled back (${clock(back.at)}), back on ${back.to}`)}</span>}
         </div>
@@ -122,7 +123,7 @@ export function AppUpdatesPanel({ full, onFull }: SurfacePanelProps) {
         <>
           <p className="mono">{versionText(data)}</p>
           <p className="small" dir="auto" role="status">{wait || L("אין עדכון שממתין לרגע פנוי.", "No update is waiting for a free moment.")}</p>
-          {wait && <UpdateWaitList waits={data.waits ?? null} />}
+          {wait && <UpdateWaitList waits={data.waits ?? null} onStarted={reload} />}
           {data.whenFree
             ? <button type="button" disabled={busy} onClick={() => setWhenFree(false)}>{L("בטל המתנה", "Stop waiting")}</button>
             : <button type="button" className="primary" disabled={busy} onClick={() => setWhenFree(true)}>{L("התקן כשהמחשב פנוי", "Install when the computer is free")}</button>}

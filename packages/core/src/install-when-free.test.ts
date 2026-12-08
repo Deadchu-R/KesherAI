@@ -64,11 +64,12 @@ test("a check that never answers does not stop later looks", async () => {
   w.stop();
 });
 
-test("idle gate: game mode and a compiling editor hold the install back", () => {
+test("idle gate: a compiling editor holds the install back; a game never does", () => {
   const idle: FreeState = { chats: 0, selfWork: false, downloads: 0, updating: false };
-  assert.equal(isFree({ ...idle, gameMode: true }), false);
+  // Older callers may still pass gameMode: it is ignored (games must not affect updates).
+  assert.equal(isFree({ ...idle, gameMode: true } as FreeState), true);
   assert.equal(isFree({ ...idle, engineBusy: 1 }), false);
-  assert.deepEqual(busyReasons({ ...idle, gameMode: true, engineBusy: 2, agentTask: "x" }), ["agent", "game", "engine"]);
+  assert.deepEqual(busyReasons({ ...idle, gameMode: true, engineBusy: 2, agentTask: "x" } as FreeState), ["agent", "engine"]);
   assert.deepEqual(busyReasons({ ...idle, localRuns: 1 }), ["local-run"]);
 });
 
