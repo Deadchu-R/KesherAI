@@ -77,7 +77,7 @@ test("both computers must run the same engine build", () => {
 });
 
 test("rpc-server is the sibling of llama-server, on loopback, with a fresh token each time", () => {
-  assert.equal(rpcServerPath("/e/llama/llama-server"), "/e/llama/rpc-server");
+  assert.equal(rpcServerPath("/e/llama/llama-server").replace(/\\/g, "/"), "/e/llama/rpc-server");
   assert.match(rpcServerPath("C:\\x\\llama-server.exe").replace(/\\/g, "/"), /rpc-server\.exe$/);
   assert.deepEqual(rpcServerArgs(50052), ["-H", "127.0.0.1", "-p", "50052"]);
   assert.match(newSessionToken(), /^[0-9a-f]{64}$/);
