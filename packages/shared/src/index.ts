@@ -72,6 +72,7 @@ export * from "./hub-sync.js";
 export * from "./device-status.js";
 export * from "./cluster-placement.js";
 export * from "./cluster-probe.js";
+export * from "./cluster-split.js";
 export * from "./cluster-status.js";
 export * from "./drive-sync.js";
 export * from "./work-list.js";
