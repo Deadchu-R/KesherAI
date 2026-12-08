@@ -3,6 +3,7 @@ import type { StudySource } from "./papers.js";
 export * from "./study-clinical.js";
 export * from "./study-fields.js";
 export * from "./study-goals.js";
+export * from "./study-offline.js";
 import { STUDY_FIELDS } from "./study-fields.js";
 import { dayKey, type StudyFocus } from "./study-goals.js";
 import type { StudyDrug } from "./study-clinical.js";

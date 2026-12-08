@@ -1,0 +1,130 @@
+/**
+ * Study with no model (phone alone, a weak laptop): a summary, key terms and a fill-in-the-blank quiz made from the
+ * student's own notes by plain rules. Pure functions, the same on the phone page and the computer; the model path stays
+ * the better one, this is what runs when no model is loaded (or while a game is running and models stay closed).
+ */
+import type { StudyQuestion, StudyTerm } from "./study.js";
+
+/** Words that carry no topic (Hebrew and English); kept short on purpose. */
+const STOP = new Set(
+  ("the and for are was were with that this from have has had not but you your they their them then than into over " +
+    "also can will would should could may might about which when what where who how its our out any all one two more " +
+    "such been being each other some only very just like של על את עם הוא היא הם הן זה זו זאת אבל או גם כי אם לא כל " +
+    "מה מי איך מתי כמו אחר יותר רק עוד היה היו יש אין לפי בין אל מן ללא").split(/\s+/),
+);
+
+/** Splits notes into sentences (Hebrew and English punctuation, new lines), keeping the useful ones. */
+export function noteSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?։؟])\s+|\n+/u)
+    .map((s) => s.replace(/^[\s\-*•\d.)]+/u, "").trim())
+    .filter((s) => s.length >= 25 && s.length <= 400 && /\p{L}{3}/u.test(s));
+}
+
+/** The topic words of a text (lower case, no stop words, 3+ letters), in order of appearance. */
+function words(text: string): string[] {
+  return (text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) ?? []).filter((w) => w.length >= 3 && !STOP.has(w) && !/^\d+$/.test(w));
+}
+
+/** How often each topic word appears. */
+function frequency(text: string): Map<string, number> {
+  const f = new Map<string, number>();
+  for (const w of words(text)) f.set(w, (f.get(w) ?? 0) + 1);
+  return f;
+}
+
+/**
+ * A short extractive summary: the sentences whose words are the most frequent in the notes, shortest-bias, shown in the
+ * order they were written, as bullet lines. Empty when the text has no usable sentence.
+ * @param text the lecture text or notes
+ * @param max the most bullet lines (default 8)
+ */
+export function extractiveSummary(text: string, max = 8): string {
+  const sentences = noteSentences(text);
+  if (!sentences.length) return "";
+  const freq = frequency(text);
+  const scored = sentences.map((s, i) => {
+    const ws = words(s);
+    const sum = ws.reduce((n, w) => n + (freq.get(w) ?? 0), 0);
+    return { s, i, score: (sum / Math.sqrt(ws.length || 1)) * (i === 0 ? 1.3 : 1) };
+  });
+  return scored
+    .sort((a, b) => b.score - a.score)
+    .slice(0, Math.max(1, max))
+    .sort((a, b) => a.i - b.i)
+    .map((x) => `- ${x.s}`)
+    .join("\n");
+}
+
+/**
+ * Key terms by rule: the words that come back most in the notes, each explained by the first sentence that has it.
+ * @param text the lecture text or notes
+ * @param max the most terms (default 12)
+ */
+export function offlineTerms(text: string, max = 12): StudyTerm[] {
+  const sentences = noteSentences(text);
+  const out: StudyTerm[] = [];
+  const ranked = [...frequency(text)].filter(([w, n]) => n >= 2 && w.length >= 4).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length);
+  for (const [w] of ranked) {
+    const s = sentences.find((x) => new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(w)}($|[^\\p{L}\\p{N}])`, "iu").test(x));
+    if (s) out.push({ term: w, explain: s.slice(0, 400) });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** Escapes a word for a regular expression. */
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** A small seeded random generator, so a quiz can be repeated and tested. */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A lecture as far as the quiz maker needs it. */
+export interface OfflineLecture { id: string; title?: string; text: string; summary?: string }
+
+/**
+ * A fill-in-the-blank multiple-choice quiz from the notes, no model: a sentence with one key term blanked, four options
+ * (the term and three other terms from the course), the sentence as the explanation. Graded by code like any quiz.
+ * @param lectures the lectures to take sentences from
+ * @param count how many questions at most (default 5)
+ * @param seed makes the pick and the option order repeatable
+ */
+export function clozeQuestions(lectures: OfflineLecture[], count = 5, seed = 1): StudyQuestion[] {
+  const rand = rng(seed);
+  const per = lectures.map((l) => ({ l, terms: offlineTerms(`${l.text}\n${l.summary ?? ""}`, 20).map((t) => t.term), sentences: noteSentences(l.summary ? `${l.text}\n${l.summary}` : l.text) }));
+  const pool = [...new Set(per.flatMap((p) => p.terms))];
+  const shuffle = <T,>(a: T[]): T[] => {
+    const b = [...a];
+    for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [b[i], b[j]] = [b[j]!, b[i]!]; }
+    return b;
+  };
+  const cands: Array<{ id: string; sentence: string; term: string }> = [];
+  for (const p of per) for (const s of p.sentences) {
+    const term = p.terms.find((t) => new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(t)}($|[^\\p{L}\\p{N}])`, "iu").test(s));
+    if (term) cands.push({ id: p.l.id, sentence: s, term });
+  }
+  const out: StudyQuestion[] = [];
+  const usedTerms = new Set<string>();
+  for (const c of shuffle(cands)) {
+    if (out.length >= count) break;
+    if (usedTerms.has(c.term)) continue;
+    const wrong = shuffle(pool.filter((t) => t !== c.term)).slice(0, 3);
+    if (wrong.length < 3) continue;
+    const options = shuffle([c.term, ...wrong]);
+    const q = c.sentence.replace(new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(c.term)}(?=$|[^\\p{L}\\p{N}])`, "iu"), (_m, pre: string) => `${pre}_____`);
+    usedTerms.add(c.term);
+    out.push({ q, options, answer: options.indexOf(c.term), explain: c.sentence, lectureId: c.id });
+  }
+  return out;
+}

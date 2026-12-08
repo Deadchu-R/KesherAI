@@ -1034,7 +1034,7 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ✅ Asset bank of everything made, with Edit in... under each chat result (#/bank)
 
 ## Backlog: Study and personal tools
-- ⬜ Study works fully on a phone alone and on weak laptops, including summaries and quizzes without a PC not built
+- 🔨 Study works fully on a phone alone and on weak laptops, including summaries and quizzes without a PC: ✅ already on the phone with no PC: FSRS review, Anki/Quizlet TSV export and import, search, plans, model summaries/quizzes/audio on the phone model. 🟨 (08.12) new slice, code done, waiting for a check on the phone with no model picked: with no model, Summarize gives a rule-made summary and terms and Quiz gives fill-in-the-blank questions from her own notes (`packages/shared/src/study-offline.ts` `extractiveSummary`/`offlineTerms`/`clozeQuestions` + test; phone-study.js `need(…, offline)`); same code serves the computer page; no new screen so no board. ⬜ still needs a model: open/case questions and grading, audio overview, course summary; next: deck JSON export/import with progress, offline audio overview from the rule summary, same fallback in the computer Study page
 - ✅ A "Student" option in the welcome and a complete package to send to a student (roles.ts Student; Settings → Study → "Send KesherAI to a student": student-pack.ts, StudentPackCard.tsx, board StudentPack)
 - ✅ Lecture recording, also from the phone (apps/web/src/StudyRecorder.tsx), summaries, quizzes, mock exams
 - ✅ Moodle, My week, slides, writing coach, sources, mind maps, oral exam practice (FUTURE_FEATURES)

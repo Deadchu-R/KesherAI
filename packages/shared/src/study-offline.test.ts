@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { clozeQuestions, extractiveSummary, offlineTerms, noteSentences } from "./study-offline.js";
+
+const EN = "Photosynthesis happens in the chloroplast of a plant cell. The chloroplast holds chlorophyll, which absorbs light. Mitochondria make energy for the cell from glucose. Glucose is made during photosynthesis from water and carbon dioxide. Respiration in the mitochondria releases energy from glucose.";
+const HE = "הפוטוסינתזה מתרחשת בכלורופלסט של תא הצמח. הכלורופלסט מכיל כלורופיל שסופג אור. המיטוכונדריה מפיקה אנרגיה מגלוקוז בתוך התא. גלוקוז נוצר בפוטוסינתזה ממים ופחמן דו חמצני.";
+
+test("sentences: short fragments are dropped, Hebrew works", () => {
+  assert.equal(noteSentences("Yes. No.\n" + EN).length, 5);
+  assert.equal(noteSentences(HE).length, 4);
+  assert.deepEqual(noteSentences(""), []);
+});
+
+test("summary: bullet lines in written order, capped", () => {
+  const s = extractiveSummary(EN, 3);
+  const lines = s.split("\n");
+  assert.equal(lines.length, 3);
+  assert.ok(lines.every((l) => l.startsWith("- ")));
+  assert.ok(EN.indexOf(lines[0]!.slice(2)) < EN.indexOf(lines[2]!.slice(2)));
+  assert.equal(extractiveSummary("hi"), "");
+});
+
+test("terms: repeated words, each with a sentence that has it", () => {
+  const t = offlineTerms(EN);
+  assert.ok(t.some((x) => x.term === "glucose"));
+  for (const x of t) assert.ok(EN.toLowerCase().includes(x.term) && x.explain.toLowerCase().includes(x.term));
+  assert.deepEqual(offlineTerms("one short line"), []);
+});
+
+test("cloze quiz: right answer is the blanked word, repeatable, graded by index", () => {
+  const lec = [{ id: "a", text: EN }, { id: "b", text: EN.split(". ").reverse().join(". ") + " Chlorophyll is green." }];
+  const qs = clozeQuestions(lec, 4, 7);
+  assert.ok(qs.length >= 2);
+  for (const q of qs) {
+    assert.equal(q.options.length, 4);
+    assert.equal(new Set(q.options).size, 4);
+    assert.ok(q.q.includes("_____"));
+    assert.equal(q.explain.toLowerCase().includes(q.options[q.answer]!), true);
+    assert.equal(q.explain.replace(new RegExp(q.options[q.answer]!, "i"), "_____").trim(), q.q.trim());
+  }
+  assert.deepEqual(clozeQuestions(lec, 4, 7), qs);
+  assert.deepEqual(clozeQuestions([{ id: "x", text: "too little" }]), []);
+});
