@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { MEDIA_TRANSITIONS } from "@kesher/shared";
 import { dirname } from "node:path";
 import { ffInput } from "./ffmpeg-input.js";
+import { duckParams } from "./video-duck.js";
 import { cleanKeys, keyExpr, type Keyframe } from "./keyframes.js";
 import { cleanColour, colourFilter, type Colour } from "./video-color.js";
 
@@ -167,6 +168,9 @@ export interface MusicTrack {
   fadeOut: number;
   /** Lowered under the voice. */
   duck: boolean;
+  /** How far (dB, 3 to 30) and from what voice level (dB, -50 to -10) it is lowered; see video-duck.ts. Default when none. */
+  duckDepth?: number;
+  duckThreshold?: number;
 }
 
 /**
@@ -186,8 +190,10 @@ export function musicGraph(m: MusicTrack, input: number, total: number, voice?: 
   let g = `[${input}:a]atrim=0:${len.toFixed(3)},asetpts=PTS-STARTPTS,volume=${vol.toFixed(3)}${fi ? `,afade=t=in:d=${fi.toFixed(3)}` : ""}${fo ? `,afade=t=out:st=${(len - fo).toFixed(3)}:d=${fo.toFixed(3)}` : ""}${ms ? `,adelay=${ms}|${ms}` : ""},apad=whole_dur=${total.toFixed(3)}[mu]`;
   if (!voice) return { graph: g, out: "[mu]" };
   // The voice keeps its level; the music is pressed down while the voice is there, and comes back after it.
-  if (m.duck) g += `;${voice}asplit=2[vo][vk];[mu][vk]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[md];[vo][md]amix=inputs=2:duration=first:normalize=0[am]`;
-  else g += `;${voice}[mu]amix=inputs=2:duration=first:normalize=0[am]`;
+  if (m.duck) {
+    const d = duckParams({ depth: m.duckDepth, threshold: m.duckThreshold });
+    g += `;${voice}asplit=2[vo][vk];[mu][vk]sidechaincompress=threshold=${d.threshold.toFixed(5)}:ratio=${d.ratio}:attack=20:release=400[md];[vo][md]amix=inputs=2:duration=first:normalize=0[am]`;
+  } else g += `;${voice}[mu]amix=inputs=2:duration=first:normalize=0[am]`;
   return { graph: g, out: "[am]" };
 }
 

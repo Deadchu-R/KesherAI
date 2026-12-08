@@ -732,6 +732,51 @@
     "optional": true
    }
   ]
- }
+ },
+{
+ "id": "VideoColourBox",
+ "title": "עורך הווידאו: תיבת \"צבע\" בהגדרות הקליפ – בהירות, ניגודיות ורוויה עם איפוס, נראית בנגן ובייצוא",
+ "titleEn": "Video editor: the \"Colour\" box in the clip settings – brightness, contrast and saturation sliders with Reset, seen in the player and the export",
+ "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+ "height": {
+  "desktop": 760,
+  "phone": 844
+ },
+ "steps": [
+  {
+   "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #colorBox"
+  }
+ ]
+},
+{
+ "id": "VideoDuckingControls",
+ "title": "עורך הווידאו: הנמכת מוזיקה מתחת לדיבור – מתג, עומק ההנמכה (dB) ורגישות לקול (dB)",
+ "titleEn": "Video editor: music ducking under speech – the switch plus depth (dB) and voice-level threshold (dB) sliders, heard in the player and the export",
+ "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+ "height": {
+  "desktop": 760,
+  "phone": 844
+ },
+ "steps": [
+  {
+   "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #duck"
+  }
+ ]
+},
+{
+ "id": "VideoTitleStyles",
+ "title": "עורך הווידאו: סגנון כותרות – גודל, צבע, קו מתאר ומיקום לכל טקסט, אותו מראה בנגן ובייצוא",
+ "titleEn": "Video editor: title styles – size, colour, outline and place for each text, the same look in the player and the export",
+ "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+ "height": {
+  "desktop": 760,
+  "phone": 844
+ },
+ "steps": [
+  {
+   "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #textLane"
+  }
+ ]
+}
 ]
 }
