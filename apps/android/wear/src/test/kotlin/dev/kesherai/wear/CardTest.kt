@@ -68,6 +68,10 @@ class CardTest {
     }
 
     @Test fun answerIsIdAndPath() {
-        assertEquals("""{"id":"c1","path":"p"}""", Card.answer("c1", "p"))
+        // Parsed, not compared as text: the order of the keys depends on the JSON library.
+        val o = org.json.JSONObject(Card.answer("c1", "p"))
+        assertEquals("c1", o.getString("id"))
+        assertEquals("p", o.getString("path"))
+        assertEquals(2, o.length())
     }
 }
