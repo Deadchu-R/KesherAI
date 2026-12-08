@@ -64,18 +64,19 @@ export function keyValueAt(keys: readonly Keyframe[], t: number, fallback = 1): 
  *
  * @param keys - A cleaned curve.
  * @param fallback - The value for a curve with no keys.
+ * @param tv - The filter's time variable: `T` for `geq`, `t` for `scale` and `overlay`.
  */
-export function keyExpr(keys: readonly Keyframe[], fallback = 1): string {
+export function keyExpr(keys: readonly Keyframe[], fallback = 1, tv: "T" | "t" = "T"): string {
   const n = (x: number) => x.toFixed(4).replace(/\.?0+$/, "") || "0";
   if (!keys.length) return n(fallback);
   // From the last key backwards: after it the value is its own, and each earlier stretch is chosen by `lt(T, next)`.
   let e = n(keys[keys.length - 1]!.v);
   for (let i = keys.length - 2; i >= 0; i--) {
     const a = keys[i]!, b = keys[i + 1]!;
-    const u = `(T-${n(a.t)})/${n(b.t - a.t)}`;
+    const u = `(${tv}-${n(a.t)})/${n(b.t - a.t)}`;
     const w = a.ease === "ease" ? `(${u})*(${u})*(3-2*(${u}))` : u;
     const seg = a.ease === "hold" ? n(a.v) : `${n(a.v)}+(${n(b.v - a.v)})*(${w})`;
-    e = `if(lt(T,${n(b.t)}),${seg},${e})`;
+    e = `if(lt(${tv},${n(b.t)}),${seg},${e})`;
   }
-  return `if(lt(T,${n(keys[0]!.t)}),${n(keys[0]!.v)},${e})`;
+  return `if(lt(${tv},${n(keys[0]!.t)}),${n(keys[0]!.v)},${e})`;
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bidiLine, checkSegments, cutArgs, probeText, sceneArgs, sceneTimes, silenceArgs, silenceRanges, soundArgs, srtOf } from "./video-cut.js";
+import { bidiLine, checkSegments, cutArgs, hasTransform, probeText, sceneArgs, sceneTimes, silenceArgs, silenceRanges, soundArgs, srtOf } from "./video-cut.js";
 
 test("the stretches to keep are checked and rounded", () => {
   assert.deepEqual(checkSegments([{ from: 0, to: 2.00049 }, { from: 5, to: 9 }]), [{ from: 0, to: 2 }, { from: 5, to: 9 }]);
@@ -201,4 +201,29 @@ test("an opacity curve is checked, and fades only the stretch that has one", () 
   const graph = g[g.indexOf("-filter_complex") + 1]!;
   assert.match(graph, /\[0:v\]trim=start=0:end=3,setpts=PTS-STARTPTS,format=yuv420p,geq=lum='16\+\(lum\(X,Y\)-16\)\*\(if\(lt\(T,0\),0,/);
   assert.equal((graph.match(/geq=/g) ?? []).length, 1);
+});
+
+test("size and place curves are checked, clamped, and dropped when they change nothing", () => {
+  const [a, b] = checkSegments([
+    { from: 0, to: 3, scale: [{ t: 0, v: 1 }, { t: 1, v: 9 }], x: [{ t: 0, v: -5 }], y: [{ t: 0, v: 0 }] },
+    { from: 3, to: 5, scale: [{ t: 0, v: 1 }], x: "2; rm" },
+  ]);
+  assert.deepEqual(a!.scale, [{ t: 0, v: 1 }, { t: 1, v: 4 }]);
+  assert.deepEqual(a!.x, [{ t: 0, v: -1 }]);
+  assert.equal(a!.y, undefined);
+  assert.equal(b!.scale, undefined);
+  assert.equal(b!.x, undefined);
+  assert.equal(hasTransform(a!), true);
+  assert.equal(hasTransform(b!), false);
+});
+
+test("a stretch with size or place keys is laid over black by time, the others are untouched", () => {
+  const [moving] = checkSegments([{ from: 0, to: 2, scale: [{ t: 0, v: 1 }, { t: 1, v: 2 }], x: [{ t: 0, v: 0 }, { t: 1, v: 0.5 }] }]);
+  const g = cutArgs("in.mp4", "out.mp4", [moving!, { from: 2, to: 4 }], false, undefined, undefined, undefined, undefined, { clips: [], frame: { w: 640, h: 360, fps: 30 } });
+  const graph = g[g.indexOf("-filter_complex") + 1]!;
+  assert.match(graph, /scale=w='max\(2,trunc\(640\*\(if\(lt\(t,0\),1,if\(lt\(t,1\),1\+\(1\)\*\(\(t-0\)\/1\),2\)\)\)\/2\)\*2\)'.*:eval=frame\[z0\];color=c=black:s=640x360:r=30,format=yuv420p\[g0\];\[g0\]\[z0\]overlay=x='\(main_w-overlay_w\)\/2\+\(if\(lt\(t,0\)/);
+  assert.match(graph, /:y='\(main_h-overlay_h\)\/2\+\(0\)\*main_h':eval=frame:shortest=1/);
+  assert.equal((graph.match(/overlay=/g) ?? []).length, 1);
+  // The second stretch has no curves: it is fitted into the frame only.
+  assert.match(graph, /\[0:v\]trim=start=2:end=4,setpts=PTS-STARTPTS,scale=640:360[^;]*format=yuv420p\[v1\]/);
 });

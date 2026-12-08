@@ -695,6 +695,25 @@
     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #axisBar"
    }
   ]
+ },
+ {
+  "id": "VideoPositionScaleKeyframes",
+  "title": "עורך הווידאו: בורר \"מה להנפיש\" – שקיפות, גודל ומיקום אופקי ואנכי, כל אחד עם מפתחות (◆) ועקומה, נראה בנגן ובייצוא",
+  "titleEn": "Video editor: a \"what to animate\" picker – opacity, size and horizontal / vertical place, each with keys (◆) and a curve, seen in the player and the export",
+  "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #keyProp"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #keyAdd",
+    "optional": true
+   }
+  ]
  }
 ]
 }

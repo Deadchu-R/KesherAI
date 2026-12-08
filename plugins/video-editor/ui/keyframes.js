@@ -54,19 +54,30 @@
     return a.v + (b.v - a.v) * w;
   }
 
+  /**
+   * What each animated property of a clip may be: opacity 0..1 (1 = as it is), scale 0.25..4 (1 = as it is), and the
+   * picture's place x / y as a fraction of the frame from the middle (-1..1, 0 = centred). Keys are `clip[name]`.
+   */
+  const PROPS = {
+    opacity: { min: 0, max: 1, def: 1 },
+    scale: { min: 0.25, max: 4, def: 1 },
+    x: { min: -1, max: 1, def: 0 },
+    y: { min: -1, max: 1, def: 0 },
+  };
+
   /** The curve with a key at `t` (a key already there is replaced, but its ease is kept unless one is given). */
-  function addKey(keys, t, v, ease) {
+  function addKey(keys, t, v, ease, min = 0, max = 1) {
     const old = keys.find((k) => Math.abs(k.t - t) < SAME);
     const key = { t, v };
     const e = ease ?? old?.ease;
     if (e === "ease" || e === "hold") key.ease = e;
-    return clean([...keys.filter((k) => k !== old), key]);
+    return clean([...keys.filter((k) => k !== old), key], min, max);
   }
 
   /** Key number `i` moved to time `t` and value `v`. */
-  function moveKey(keys, i, t, v) {
+  function moveKey(keys, i, t, v, min = 0, max = 1) {
     if (!keys[i]) return keys;
-    return clean([...keys.filter((_, j) => j !== i), { ...keys[i], t, v }]);
+    return clean([...keys.filter((_, j) => j !== i), { ...keys[i], t, v }], min, max);
   }
 
   /** The curve without key number `i`. */
@@ -93,5 +104,5 @@
     return clean([head, ...inner, tail], min, max);
   }
 
-  globalThis.KKeyframes = { EASES, clean, valueAt, addKey, moveKey, removeKey, setEase, slice };
+  globalThis.KKeyframes = { EASES, PROPS, clean, valueAt, addKey, moveKey, removeKey, setEase, slice };
 })();
