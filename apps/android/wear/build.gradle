@@ -36,7 +36,12 @@ android {
     buildFeatures { compose true }
     // The phone's "Install on watch" core (pure Java: ADB client, pairing, SPAKE2, the guided steps) lives in the
     // notify plugin; its JVM tests run here, with the watch's other unit tests (src/test/kotlin/dev/kesherai/wearinstall).
-    sourceSets { test { java.srcDirs += "../plugins/notify/android/src/core/java" } }
+    sourceSets {
+        test { java.srcDirs += "../plugins/notify/android/src/core/java" }
+        // The same KesherAI launcher icon as the phone app (scripts/brand-icons.mjs), so the watch's app list shows
+        // the Kesher mark and not the system "info" glyph.
+        main { res.srcDirs += "../icon/res" }
+    }
 }
 
 dependencies {

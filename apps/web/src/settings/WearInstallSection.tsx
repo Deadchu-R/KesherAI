@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { getLocale, he$ } from "../i18n";
-import { STEP_COPY, WEAR_STEPS, cleanAddress, cleanCode, isLocalAddress, pick, problemText, versionLine, type WearState } from "./wear-install";
+import { STEP_COPY, WEAR_STEPS, cleanAddress, cleanCode, typingAddress, isLocalAddress, pick, problemText, versionLine, type WearState } from "./wear-install";
 import "./wear-install.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -125,11 +125,11 @@ export function WearInstallSection() {
               onChange={(e) => setCode(cleanCode(e.target.value))} placeholder="123456" disabled={working} />
           </label>
           <label dir="auto">{L("כתובת הצימוד (IP:פורט)", "Pairing address (IP:port)")}
-            <input dir="ltr" inputMode="decimal" value={pairAt} onChange={(e) => setPairAt(cleanAddress(e.target.value))} placeholder="192.168.1.50:37123" disabled={working} />
+            <input dir="ltr" inputMode="text" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={pairAt} onChange={(e) => setPairAt(typingAddress(e.target.value))} placeholder="192.168.1.50:37123" disabled={working} />
           </label>
           {pairAt && !isLocalAddress(pairAt) && <p className="wear-problem small" dir="auto">{L("זו לא נראית כתובת ברשת הביתית (למשל 192.168.1.50:37123).", "That does not look like a home-network address (like 192.168.1.50:37123).")}</p>}
           <button className="primary wear-big" disabled={working || code.length !== 6 || !isLocalAddress(pairAt)}
-            onClick={() => run(() => p.pair({ code, address: pairAt }))}>
+            onClick={() => run(() => p.pair({ code, address: cleanAddress(pairAt) }))}>
             {working ? L("מצמד…", "Pairing…") : L("צימוד", "Pair")}
           </button>
           <button className="wear-link" disabled={working} onClick={() => run(() => p.skipPairing())}>
@@ -142,7 +142,7 @@ export function WearInstallSection() {
         <div className="wear-form">
           <p className="muted" dir="auto">{versionLine(s, he)}</p>
           <label dir="auto">{L("כתובת השעון (IP:פורט)", "Watch address (IP:port)")}
-            <input dir="ltr" inputMode="decimal" value={connectAt} onChange={(e) => setConnectAt(cleanAddress(e.target.value))} placeholder="192.168.1.50:41235" disabled={working} />
+            <input dir="ltr" inputMode="text" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={connectAt} onChange={(e) => setConnectAt(typingAddress(e.target.value))} placeholder="192.168.1.50:41235" disabled={working} />
           </label>
           {working && (
             <div className="wear-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={s.percent}>
@@ -154,7 +154,7 @@ export function WearInstallSection() {
           {done && <p className="wear-check ok" dir="auto">{L("הותקן בשעון.", "Installed on the watch.")}</p>}
           {!done && (
             <button className="primary wear-big" disabled={working || !isLocalAddress(connectAt) || !s.bundled.available}
-              onClick={() => run(() => p.install({ address: connectAt }))}>
+              onClick={() => run(() => p.install({ address: cleanAddress(connectAt) }))}>
               {working ? L("מתקין…", "Installing…") : s.watchAppFound || s.watchVersion >= 0 ? L("עדכון", "Update") : L("התקנה", "Install")}
             </button>
           )}

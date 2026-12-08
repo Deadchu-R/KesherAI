@@ -170,9 +170,18 @@ export function cleanCode(s: string): string {
     .slice(0, 6);
 }
 
-/** Trims an "ip:port" the user typed; spaces and a trailing dot from the keyboard are dropped. */
+/**
+ * What the address box keeps WHILE the user types: only spaces are dropped, so a "." or ":" typed last stays (the
+ * box is controlled; cutting the last character here made "192.168.1." and "192.168.1.5:" impossible to type).
+ * An Arabic comma or a comma from a numeric keyboard stands for the dot.
+ */
+export function typingAddress(s: string): string {
+  return s.replace(/\s+/g, "").replace(/[,،]/g, ".").replace(/[：﹕]/g, ":");
+}
+
+/** Trims an "ip:port" the user typed, when it is used (not while typing): spaces and a trailing dot are dropped. */
 export function cleanAddress(s: string): string {
-  return s.replace(/\s+/g, "").replace(/[.,]+$/, "");
+  return typingAddress(s).replace(/[.,]+$/, "");
 }
 
 /** True for a literal private / link-local "ip:port" (the plugin checks the same before connecting). */

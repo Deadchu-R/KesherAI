@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STEP_COPY, PROBLEM_COPY, WEAR_STEPS, cleanAddress, cleanCode, isLocalAddress, problemText, versionLine } from "./wear-install";
+import { STEP_COPY, PROBLEM_COPY, WEAR_STEPS, cleanAddress, cleanCode, typingAddress, isLocalAddress, problemText, versionLine } from "./wear-install";
 
 test("every step and problem has Hebrew and English, and steps warn about something", () => {
   for (const s of WEAR_STEPS) {
@@ -40,4 +40,12 @@ test("version line: install, update, already current, missing", () => {
   assert.match(versionLine({ bundled, watchVersion: 400 }, false), /Updates the watch/);
   assert.match(versionLine({ bundled, watchVersion: 412 }, true), /כבר/);
   assert.equal(versionLine({ bundled: { ...bundled, available: false }, watchVersion: -1 }, false), PROBLEM_COPY.NO_APK_IN_BUILD[1]);
+});
+
+test("typing an address keeps a last dot or colon, so the user can go on typing", () => {
+  assert.equal(typingAddress("192.168.1."), "192.168.1.");
+  assert.equal(typingAddress("192.168.1.50:"), "192.168.1.50:");
+  assert.equal(typingAddress(" 192.168.1.50 : 4123 "), "192.168.1.50:4123");
+  assert.equal(typingAddress("192,168,1,50\u003a41235"), "192.168.1.50:41235");
+  assert.equal(cleanAddress("192.168.1.50:41235."), "192.168.1.50:41235");
 });
