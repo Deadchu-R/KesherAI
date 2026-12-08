@@ -79,6 +79,8 @@ export const KesherConfigSchema = z.object({
       autoLoadLast: z.boolean().default(true),
       /** Install the llama.cpp build for this computer's hardware by itself when it is missing (unset: on; false: only by hand). */
       autoInstall: z.boolean().optional(),
+      /** Consent for the starter chat model: the biggest download in GB that starts by itself when no chat model is set up (unset or 0: ask first). */
+      autoModelGb: z.number().min(0).max(200).optional(),
       /** The last model was unloaded for being unused (or stopped by hand): not loaded again at start-up, only when a
        * request needs it (an update's restart filled the graphics card again with a model nobody was using). */
       lastUnloaded: z.boolean().optional(),
@@ -443,9 +445,9 @@ export const KesherConfigSchema = z.object({
   /**
    * Debate / critic mode, stage 1 (agent/debate.ts): a planner writes a short plan, the chat's model answers, a critic
    * checks it and asks for at most `maxRevisions` fixes, all within `tokenBudget` helper tokens per turn. Off by default.
-   * `model` is the planner and critic ("main" = the chat's own model; another model id is better, it breaks shared blind spots).
+   * `model` is the planner and critic ("auto" = a loaded local model of another family, else the chat's own: the default; "main" = the chat's own model; another model id is better, it breaks shared blind spots).
    */
-  debate: z.object({ on: z.boolean().default(false), model: z.string().max(200).default("main"), tokenBudget: z.number().int().min(300).max(8000).default(1500), maxRevisions: z.number().int().min(0).max(2).default(1) }).prefault({}),
+  debate: z.object({ on: z.boolean().default(false), model: z.string().max(200).default("auto"), tokenBudget: z.number().int().min(300).max(8000).default(1500), maxRevisions: z.number().int().min(0).max(2).default(1) }).prefault({}),
   /**
    * The model team's translator (answer-language.ts): when a final answer is in another language than the user wrote
    * in (or mixes alphabets), its prose is translated. "main" uses the chat's own model, a model id a small translation

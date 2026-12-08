@@ -68,21 +68,61 @@ export async function linuxGpus(root = "/sys/class/drm"): Promise<HardwareInfo["
   return out;
 }
 
+/**
+ * Reads the output of the Windows registry script (`DriverDesc|memory|MatchingDeviceId` per line) into AMD and
+ * Intel cards. NVIDIA lines are skipped (nvidia-smi reports those); the vendor comes from the PCI id (`ven_1002`
+ * AMD, `ven_8086` Intel). Pure, so tests feed it fixtures.
+ *
+ * @param stdout - The script's output.
+ * @returns The cards found.
+ */
+export function parseWindowsGpus(stdout: string): HardwareInfo["gpus"] {
+  const out: HardwareInfo["gpus"] = [];
+  for (const line of stdout.split(/\r?\n/)) {
+    const [name = "", mem = "", id = ""] = line.split("|").map((x) => x.trim());
+    const vendor = /ven_1002/i.test(id) ? "amd" : /ven_8086/i.test(id) ? "intel" : undefined;
+    if (!vendor || !name) continue;
+    // Intel's built-in graphics have no memory entry: 0 (they share the RAM).
+    const total = Number(mem) || 0;
+    out.push({ name, vramTotal: total, vramFree: total, vendor });
+  }
+  return out;
+}
+
 /** AMD and Intel cards on Windows, from the display driver's registry entries (their real memory size). */
 async function windowsGpus(): Promise<HardwareInfo["gpus"]> {
   const script =
     "Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' -ErrorAction SilentlyContinue | " +
     "ForEach-Object { '{0}|{1}|{2}' -f $_.DriverDesc, $_.'HardwareInformation.qwMemorySize', $_.MatchingDeviceId }";
   const { stdout } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { timeout: 5000, windowsHide: true }).catch(() => ({ stdout: "" }));
-  const out: HardwareInfo["gpus"] = [];
-  for (const line of stdout.split(/\r?\n/)) {
-    const [name = "", mem = "", id = ""] = line.split("|").map((x) => x.trim());
-    const vendor = /ven_1002/i.test(id) ? "amd" : /ven_8086/i.test(id) ? "intel" : undefined;
-    if (!vendor || !name) continue;
-    const total = Number(mem) || 0;
-    out.push({ name, vramTotal: total, vramFree: total, vendor });
+  return parseWindowsGpus(stdout);
+}
+
+/**
+ * Reads `nvidia-smi --query-gpu=index,name,memory.total,memory.free[,compute_cap] --format=csv,noheader,nounits`
+ * into NVIDIA cards. A card that reports "[N/A]" memory (DGX Spark and other unified-memory machines) uses the
+ * computer's RAM. Pure, so tests feed it fixtures.
+ *
+ * @param stdout - The tool's output.
+ * @param ram - The computer's RAM in bytes, used for unified-memory cards.
+ * @returns The cards found, each marked `vendor: "nvidia"`.
+ */
+export function parseNvidiaSmi(stdout: string, ram: { total: number; free: number } = { total: totalmem(), free: freemem() }): HardwareInfo["gpus"] {
+  const gpus: HardwareInfo["gpus"] = [];
+  for (const line of stdout.trim().split("\n")) {
+    const [index, name, total, free, cap] = line.split(",").map((x) => x.trim());
+    if (!name || !total || !free) continue;
+    const shared = Number.isNaN(Number(total));
+    gpus.push({
+      name,
+      vramTotal: shared ? ram.total : Number(total) * 1024 ** 2,
+      vramFree: shared ? ram.free : Number(free) * 1024 ** 2,
+      ...(index && /^\d+$/.test(index) ? { index: Number(index) } : {}),
+      ...(cap && !Number.isNaN(Number(cap)) ? { computeCap: Number(cap) } : {}),
+      vendor: "nvidia",
+    });
   }
-  return out;
+  return gpus;
 }
 
 /**
@@ -96,26 +136,12 @@ export async function detectHardware(): Promise<HardwareInfo> {
   for (const fields of ["index,name,memory.total,memory.free,compute_cap", "index,name,memory.total,memory.free"]) {
     try {
       const { stdout } = await run("nvidia-smi", [`--query-gpu=${fields}`, "--format=csv,noheader,nounits"], { timeout: 3000 });
-      for (const line of stdout.trim().split("\n")) {
-        const [index, name, total, free, cap] = line.split(",").map((s) => s.trim());
-        if (name && total && free) {
-          // DGX Spark (GB10) and other unified-memory machines report "[N/A]": the card uses the computer's RAM.
-          const shared = Number.isNaN(Number(total));
-          gpus.push({
-            name,
-            vramTotal: shared ? totalmem() : Number(total) * 1024 ** 2,
-            vramFree: shared ? freemem() : Number(free) * 1024 ** 2,
-            ...(index && /^\d+$/.test(index) ? { index: Number(index) } : {}),
-            ...(cap && !Number.isNaN(Number(cap)) ? { computeCap: Number(cap) } : {}),
-          });
-        }
-      }
+      gpus.push(...parseNvidiaSmi(stdout));
       break;
     } catch {
       // Older drivers do not know compute_cap: try without it. No driver at all: no GPUs.
     }
   }
-  for (const g of gpus) g.vendor = "nvidia";
   // AMD and Intel: after NVIDIA, so CUDA's card numbers stay as they are.
   if (platform() === "linux") gpus.push(...(await linuxGpus().catch(() => [])));
   else if (platform() === "win32") gpus.push(...(await windowsGpus().catch(() => [])));

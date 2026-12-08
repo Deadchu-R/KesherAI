@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BUNDLED_BUILD, autoEngineDue, bundledUpgradeDue, findBundledEngine } from "./engine-auto.js";
+import { BUNDLED_BUILD, autoEngineDue, autoModelDue, bundledUpgradeDue, findBundledEngine } from "./engine-auto.js";
 
 const base = { installed: false, autoInstall: undefined, busy: false, failedBefore: false };
 
@@ -32,4 +32,22 @@ test("the bundled build is replaced only when a card can use a download", () => 
   assert.equal(bundledUpgradeDue(BUNDLED_BUILD, false), false);
   assert.equal(bundledUpgradeDue("CUDA 12.4", true), false);
   assert.equal(bundledUpgradeDue(undefined, true), false);
+});
+
+const model = { consentGb: 10, hasChatModel: false, engineInstalled: true, busy: false, failedBefore: false, modelGb: 5, freeGb: 100 };
+
+test("the starter model downloads by itself only with consent that covers its size", () => {
+  assert.equal(autoModelDue(model), true);
+  assert.equal(autoModelDue({ ...model, consentGb: undefined }), false);
+  assert.equal(autoModelDue({ ...model, consentGb: 0 }), false);
+  assert.equal(autoModelDue({ ...model, consentGb: 4 }), false);
+});
+
+test("no quiet model download when a model exists, the engine is missing or busy, it failed, or the disk is tight", () => {
+  assert.equal(autoModelDue({ ...model, hasChatModel: true }), false);
+  assert.equal(autoModelDue({ ...model, engineInstalled: false }), false);
+  assert.equal(autoModelDue({ ...model, busy: true }), false);
+  assert.equal(autoModelDue({ ...model, failedBefore: true }), false);
+  assert.equal(autoModelDue({ ...model, freeGb: 9 }), false);
+  assert.equal(autoModelDue({ ...model, freeGb: undefined }), false);
 });

@@ -6,7 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, PICK_TASKS, clusterStatus, mergePickModels, parseCuratedUpdate, planPick, rankForTask, recommendPerTask, type PickTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
-import { detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
+import { budgetOf, detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
 import { insideAny, looksLikeGguf, matchRecommended, scanComputer, scanFolder, type FoundModel } from "../model-scan.js";
@@ -15,7 +15,9 @@ import { RECOMMENDED_VIDEO_MODEL, comfyWanStatus, ensureImageModel, ensureVideoM
 import { HarnessJobs, runOnEngine } from "../harness-run.js";
 import { BENCH_SET, BENCH_SYSTEM, benchRight } from "../bench-set.js";
 import { SideEngine, sideEngineOf } from "../side-engine.js";
-import { BUNDLED_BUILD, autoEngineDue, bundledUpgradeDue, findBundledEngine } from "../engine-auto.js";
+import { statfs } from "node:fs/promises";
+import { pickStarterModels } from "../starter-models.js";
+import { BUNDLED_BUILD, autoEngineDue, autoModelDue, bundledUpgradeDue, findBundledEngine } from "../engine-auto.js";
 
 /**
  * Installs the llama.cpp engine if it is missing. Shared by the install
@@ -328,6 +330,26 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     });
   }, 25_000);
   quiet.unref?.();
+
+  // Models without a tap: when the user consented to a size (`engines.autoModelGb`), the starter model for this
+  // computer's hardware downloads by itself once the engine is there and no chat model is set up. Checked every
+  // few minutes (the engine may still be installing); one failure stops it for this run.
+  const quietModel = setInterval(() => {
+    void (async () => {
+      if (quietModelFailed || !(s.config.engines.autoModelGb && s.config.engines.autoModelGb > 0)) return;
+      const hw = await detectHardwareCached().catch(() => undefined);
+      const pick = hw ? pickStarterModels(RECOMMENDED_MODELS, budgetOf(hw), { roles: [], hebrew: false })[0] : undefined;
+      const model = pick && RECOMMENDED_MODELS.find((m) => m.id === pick.id);
+      if (!model) return;
+      const freeGb = await statfs(s.paths.models).then((st) => (st.bavail * st.bsize) / 1024 ** 3, () => undefined);
+      const due = autoModelDue({
+        consentGb: s.config.engines.autoModelGb, hasChatModel: !!s.config.activeModels.chat, engineInstalled: !!s.engine.status().binaryPath,
+        busy: engineBusy(s), failedBefore: quietModelFailed, modelGb: model.sizeGb, freeGb,
+      });
+      if (due) void setUp(s, [model]).catch((err) => { quietModelFailed = true; s.engine.fail(err); });
+    })().catch(() => undefined);
+  }, 5 * 60_000);
+  quietModel.unref?.();
 
   // On Linux, an engine installed for the processor alone is replaced once a graphics card can be used (AMD and
   // Intel were not detected before 0.6.126). A little after start, so the server answers first.
@@ -797,6 +819,8 @@ export function engineBusy(s: KesherServices): boolean {
 
 /** Whether the quiet engine install failed in this run. */
 let quietFailed = false;
+/** Whether the quiet starter-model download failed in this run. */
+let quietModelFailed = false;
 
 /** The setup download running now, so "Skip for now" can skip it. */
 let setupJob: { id: string; skipped: boolean } | undefined;

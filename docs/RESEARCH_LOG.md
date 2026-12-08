@@ -5401,3 +5401,10 @@ docs/WEAR_INSTALL.md. Measure first on device: pairing time, install time, failu
 Tasks: built (see WORK_LIST 08.12). Open: check on a real phone + watch; maybe a Data Layer "update available" nudge from
 the watch app later.
 Stopped at: built and unit tested; waiting for the on-device check.
+
+## 2026-12-08 - Models and agents: hardware auto-setup and debate stage 2 (build helper, no new outside research)
+- Hardware: the nvidia-smi and Windows-registry parsing were inline in `detectHardware`, so no vendor could be tested without a machine. Now `parseNvidiaSmi` and `parseWindowsGpus` are pure and covered with fixtures for NVIDIA (incl. old drivers and unified memory), AMD, Intel Arc, Intel built-in graphics and a mixed machine. Linux already had fixtures (`hardware-gpus.test.ts`).
+- Models without a tap: the starter model downloads by itself only with the user's consent for a size (`engines.autoModelGb`); a download of several GB is not started silently by default. Guard rails: no chat model yet, engine installed and idle, 5 GB of disk kept free, one failure stops it for the run.
+- Debate: `debate.model` default is now "auto"; with no second loaded model of another family it uses the chat's own, so there is no extra memory cost.
+- Language and weight: all of this is TypeScript on the existing server, no new process; the 5-minute check reads config and one cached hardware probe (the cached `nvidia-smi` runs at most once a minute).
+- Stopped at: needs a real check on the PC (NVIDIA) and on an AMD or Intel machine; the consent switch (Settings and welcome) needs a design board first.

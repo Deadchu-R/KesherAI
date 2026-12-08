@@ -77,3 +77,39 @@ export interface AutoEngineState {
 export function autoEngineDue(s: AutoEngineState): boolean {
   return !s.installed && s.autoInstall !== false && !s.busy && !s.failedBefore;
 }
+
+/** What the quiet model download looks at. */
+export interface AutoModelState {
+  /** The user's consent (Settings, `engines.autoModelGb`): the biggest download, in GB, KesherAI may start without a tap. Unset or 0: ask first. */
+  consentGb: number | undefined;
+  /** Whether a chat model is already active. */
+  hasChatModel: boolean;
+  /** Whether the engine program is installed (the model needs it to run). */
+  engineInstalled: boolean;
+  /** Whether the engine is installing, downloading or loading now. */
+  busy: boolean;
+  /** Whether an automatic download already failed in this run. */
+  failedBefore: boolean;
+  /** Size of the picked starter model, in GB. */
+  modelGb: number;
+  /** Free disk space where models go, in GB (unknown: undefined, then nothing starts). */
+  freeGb: number | undefined;
+}
+
+/** Disk space that must stay free after the download, in GB. */
+const KEEP_FREE_GB = 5;
+
+/**
+ * Whether the starter model for this hardware should be downloaded now without a tap: the user consented to a size
+ * that covers it, there is no chat model yet, the engine is there and idle, the disk keeps room to spare, and an
+ * earlier try in this run did not fail. Without consent nothing starts: the welcome and the Models card ask first.
+ *
+ * @param s - The state to decide on.
+ * @returns True when the quiet model download should start.
+ */
+export function autoModelDue(s: AutoModelState): boolean {
+  const consent = s.consentGb ?? 0;
+  if (consent <= 0 || s.hasChatModel || !s.engineInstalled || s.busy || s.failedBefore) return false;
+  if (s.freeGb === undefined || s.freeGb < s.modelGb + KEEP_FREE_GB) return false;
+  return s.modelGb <= consent;
+}
