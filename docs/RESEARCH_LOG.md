@@ -5408,3 +5408,20 @@ Stopped at: built and unit tested; waiting for the on-device check.
 - Debate: `debate.model` default is now "auto"; with no second loaded model of another family it uses the chat's own, so there is no extra memory cost.
 - Language and weight: all of this is TypeScript on the existing server, no new process; the 5-minute check reads config and one cached hardware probe (the cached `nvidia-smi` runs at most once a minute).
 - Stopped at: needs a real check on the PC (NVIDIA) and on an AMD or Intel machine; the consent switch (Settings and welcome) needs a design board first.
+
+## 2026-12-08 — Smart split across computers: build notes (cluster-b)
+
+Source: Gemini report `gemini-2026-12-01-kesherai-models-smart-split-of.md`; tasks 1 and 2 built as far as one computer allows.
+- Decision: llama.cpp `rpc-server` has no login, so it listens on 127.0.0.1 only; a 90-line gate in front of it checks the
+  source address (this computer or the home network, never public), a per-session 256-bit token (`KESHER-RPC1 <token>` in
+  3 s) and a connection cap. The model's computer reaches it through a loopback forwarder that does the handshake, so
+  `--rpc 127.0.0.1:<port>` works unchanged. Chosen over mTLS/SSH: no new dependency, works the same on Windows/macOS/Linux.
+- Version pin: `rpc-server` is taken from the folder of the installed `llama-server` (same release), and both computers'
+  build tags (`b12110`) must be equal before it starts.
+- Link probe: 4 timed GETs of the peer's own `/api/health` (500 ms each), cached 60 s; reuses the existing discovery
+  (Drive list + UDP beacon) instead of a second mDNS layer.
+- Language and weight: all TypeScript on node:net; the data path is a plain byte pipe (no parsing), so the cost is one extra
+  loopback hop per side. Measure first: tok/s of a real split over cable vs single computer, with and without the gate hop.
+Tasks: ⬜ real two-computer run; ⬜ tunnel hop between the gates (tailnet address or cloudflared TCP); ⬜ start the helper from the
+model's computer and feed `rpcSplitArgs`; ⬜ chat tool/surface for start and stop.
+Stopped at: built and unit tested with fakes; waiting for a second computer.

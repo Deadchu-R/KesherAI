@@ -1,7 +1,7 @@
 /**
  * Settings → Computer and graphics card: "My computers". Lists this computer and, once other computers of the user are
  * connected, how each is linked (cable, Wi-Fi, offline) and the room each has for a model; says in one line where a
- * big model would run. Read-only; data: GET /api/cluster/status (logic: @kesher/shared cluster-status). Nothing loads
+ * big model would run. Read-only (names come from the discovered computers); data: GET /api/cluster/status (logic: @kesher/shared cluster-status). Nothing loads
  * a model. Works from the phone too (remote): one column, text wraps at 390 px.
  */
 import { useEffect, useState } from "react";
@@ -47,6 +47,7 @@ export function ClusterStatusCard() {
       <ul className="task-picks-list">
         {s.rows.map((r) => (
           <li key={r.id} className="row">
+            {r.name && <span className="small" dir="auto" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{r.name}</span>}
             <span className="pill small">{STATE[r.state]()}</span>
             <span className="small muted" dir="ltr">{`${r.capacityGb} GB${r.rttMs !== undefined ? ` · ${r.rttMs} ms` : ""}`}</span>
             {r.light && <span className="pill small">{L("קל", "Light")}</span>}

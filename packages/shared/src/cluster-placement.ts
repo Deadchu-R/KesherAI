@@ -10,6 +10,8 @@
 export interface ClusterNode {
   /** Stable computer id. */
   id: string;
+  /** Name shown on the status card (optional; the planner ignores it). */
+  name?: string;
   /** Answering now. Offline or asleep computers are never picked. */
   online: boolean;
   /** Free video memory (0 when there is no usable GPU). */
