@@ -3,8 +3,6 @@
 Decisions
 - Architecture audit: Q1-Q3 approved and done 8.12. Q4-Q8 and the Structural refactors wait for his pick (ARCHITECTURE_AUDIT.md section 4).
 - Quiet-part button in the video editor: keep or remove.
-- Rust `windows` crate (Microsoft's official Windows API bindings) for the DXGI screen capture + hardware H.264 on the PC: approve or not. Without it the native capture stays on the fake backend.
-- 3D editor boolean (union/subtract): add the manifold-3d package (Apache-2.0, about 0.5 MB WASM, loaded only when a boolean is used)? Not added yet (AGENTS.md: no dependencies without asking); the modifier stack (mirror, array, smooth) is pure JavaScript meanwhile.
 - Self-release switch (Settings > Task inbox > Autonomy).
 - Hub deploy (needed for the Gemini batch link mode): needs his go.
 
@@ -18,4 +16,5 @@ Checks on his devices
 
 - Watch app from the phone (code done, waiting for a check on device; branch wear-install): phone app > Settings > Watch > "Install on watch", follow the 7 steps with a Wear OS 3+ watch on the same Wi-Fi. Check: the watch is found, the address fills in by itself, a right code pairs, a wrong code is explained, install shows progress and opens the app on the watch, "Install again / update" updates in place. If anything fails, the screen's "Details" line is what Claude needs.
 
+Answered 8.12 15:04: Rust `windows` crate approved (DXGI capture + hardware H.264, build next); manifold-3d approved (3D boolean, build next).
 Answered 8.12: LosslessScaling is not a game (done); native capture packages (napi) approved; parts-signing-key file deleted.
