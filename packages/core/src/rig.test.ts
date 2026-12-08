@@ -1,0 +1,70 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+// @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
+import { ancestorsOf, canParent, childrenOf, cleanLinks, depthOf, descendantsOf, parentOptions, parentsFirst, removeNode, setParent, worldPose } from "../../../plugins/model-editor/ui/rig.js";
+// @ts-expect-error: same
+import { eulerToQuat, sampleKeys, setKey } from "../../../plugins/model-editor/ui/animation.js";
+
+type Links = Map<string, string>;
+const near = (a: number[], b: number[], tol = 1e-9) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) <= tol, `${a} is not near ${b}`));
+const chain = (): Links => setParent(setParent(new Map(), "hand", "arm"), "arm", "body");
+
+test("setParent links parts, refuses loops and itself, and returns the same links when nothing changes", () => {
+  const l = chain();
+  assert.equal(l.get("hand"), "arm");
+  assert.equal(setParent(l, "body", "hand"), l); // body under its own grandchild would be a loop
+  assert.equal(setParent(l, "arm", "arm"), l);
+  assert.equal(setParent(l, "hand", "arm"), l);
+  assert.ok(!canParent(l, "body", "arm"));
+  assert.ok(canParent(l, "hand", "body") && canParent(l, "hand", null) && !canParent(l, "", "body"));
+  assert.equal(setParent(l, "hand", null).has("hand"), false);
+  assert.equal(l.has("hand"), true); // the old links are untouched
+});
+
+test("ancestors, children, descendants, depth and the parent menu list", () => {
+  const l = chain();
+  assert.deepEqual(ancestorsOf(l, "hand"), ["arm", "body"]);
+  assert.deepEqual(childrenOf(l, "body"), ["arm"]);
+  assert.deepEqual(descendantsOf(l, "body"), ["arm", "hand"]);
+  assert.equal(depthOf(l, "hand"), 2);
+  assert.deepEqual(parentOptions(l, ["body", "arm", "hand", "leg"], "arm"), ["body", "leg"]); // not itself, not its child
+  assert.deepEqual(parentsFirst(l, ["hand", "leg", "arm", "body"]), ["leg", "body", "arm", "hand"]);
+});
+
+test("removeNode moves the children up and cleanLinks drops bad entries and loops", () => {
+  const l = removeNode(chain(), "arm");
+  assert.equal(l.get("hand"), "body");
+  assert.equal(l.has("arm"), false);
+  const c: Links = cleanLinks([["a", "b"], ["b", "c"], ["c", "a"], ["x", "x"], [1, "q"], "no", ["", "z"]]);
+  assert.deepEqual([...c], [["a", "b"], ["b", "c"]]); // c -> a would close a loop
+  assert.equal(cleanLinks("junk").size, 0);
+  assert.equal(cleanLinks({ k: "p" }).get("k"), "p");
+});
+
+test("a child follows its parent: world pose through move, turn and scale", () => {
+  const l = chain();
+  const poses = new Map([
+    ["body", { p: [10, 0, 0], q: eulerToQuat([0, 90, 0]), s: [2, 2, 2] }],
+    ["arm", { p: [1, 0, 0], q: [0, 0, 0, 1], s: [1, 1, 1] }],
+  ]);
+  // arm is 1 along the body's x, scaled to 2, then turned 90 degrees about y (x -> -z): world (10, 0, -2)
+  near(worldPose(l, poses, "arm").p, [10, 0, -2]);
+  near(worldPose(l, poses, "arm").s, [2, 2, 2]);
+  near(worldPose(l, poses, "arm").q, eulerToQuat([0, 90, 0]));
+  assert.deepEqual(worldPose(l, poses, "hand").p, worldPose(l, poses, "arm").p); // hand has no pose: it stays on the arm
+  assert.deepEqual(worldPose(l, new Map(), "hand").s, [1, 1, 1]);
+});
+
+test("keys animate through the hierarchy: the child moves with the parent's key and adds its own", () => {
+  const l = chain();
+  const pose = (x: number, y: number) => ({ p: [x, 0, 0], r: [0, y, 0], s: [1, 1, 1] });
+  const body = setKey(setKey([], 0, pose(0, 0), "linear"), 2, pose(8, 90));
+  const arm = setKey(setKey([], 0, pose(1, 0), "linear"), 2, pose(1, 0)); // the arm itself never moves
+  const at = (t: number) => {
+    const b = sampleKeys(body, t), a = sampleKeys(arm, t);
+    return worldPose(l, new Map([["body", b], ["arm", a]]), "arm");
+  };
+  near(at(0).p, [1, 0, 0]);
+  near(at(1).p, [4 + Math.cos(Math.PI / 4), 0, -Math.sin(Math.PI / 4)], 1e-9); // body at x 4 turned 45 degrees, arm 1 out
+  near(at(2).p, [8, 0, -1], 1e-9);
+});

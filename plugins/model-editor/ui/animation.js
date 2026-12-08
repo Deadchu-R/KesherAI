@@ -74,11 +74,54 @@ export function easeAt(kind, u) {
   return x;
 }
 
-/** The pose { p, r, s } of a part at time `t`, or null when it has no keys. Before the first key and after the last it holds that key. */
+/** A rotation as a unit quaternion [x, y, z, w] from Euler degrees in three.js's default "XYZ" order (what a key stores). */
+export function eulerToQuat([rx, ry, rz]) {
+  const h = Math.PI / 360, [sx, sy, sz] = [rx, ry, rz].map((v) => Math.sin(v * h)), [cx, cy, cz] = [rx, ry, rz].map((v) => Math.cos(v * h));
+  return [sx * cy * cz + cx * sy * sz, cx * sy * cz - sx * cy * sz, cx * cy * sz + sx * sy * cz, cx * cy * cz - sx * sy * sz];
+}
+/** Euler degrees ("XYZ" order, y within -90..90) from a quaternion; the way back of `eulerToQuat` (the same turn, maybe other numbers). */
+export function quatToEuler([x, y, z, w]) {
+  const n = Math.hypot(x, y, z, w) || 1;
+  [x, y, z, w] = [x / n, y / n, z / n, w / n];
+  const m13 = Math.min(1, Math.max(-1, 2 * (x * z + y * w))), d = 180 / Math.PI;
+  const ey = Math.asin(m13);
+  if (Math.abs(m13) < 0.9999999) return [Math.atan2(-2 * (y * z - x * w), 1 - 2 * (x * x + y * y)) * d, ey * d, Math.atan2(-2 * (x * y - z * w), 1 - 2 * (y * y + z * z)) * d];
+  return [Math.atan2(2 * (y * z + x * w), 1 - 2 * (x * x + z * z)) * d, ey * d, 0]; // gimbal lock: all the turn goes to x
+}
+/** Spherical interpolation between two unit quaternions, `u` 0..1, always the shorter way round (a and -a are the same turn). */
+export function slerp(a, b, u) {
+  let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+  const sign = d < 0 ? -1 : 1;
+  d = Math.abs(d);
+  let ka = 1 - u, kb = u;
+  if (d < 0.9995) { const th = Math.acos(d), sn = Math.sin(th); ka = Math.sin((1 - u) * th) / sn; kb = Math.sin(u * th) / sn; } // nearly equal: a straight mix is exact enough
+  const q = a.map((v, i) => ka * v + kb * sign * b[i]);
+  const n = Math.hypot(...q) || 1;
+  return q.map((v) => v / n);
+}
+/** Hamilton product a * b of two quaternions (b first, then a). */
+export const quatMul = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+/** The vector `v` turned by the quaternion `q`. */
+export function quatRotate(q, v) {
+  const t = quatMul(quatMul(q, [v[0], v[1], v[2], 0]), [-q[0], -q[1], -q[2], q[3]]);
+  return [t[0], t[1], t[2]];
+}
+
+/**
+ * The pose { p, r, s, q } of a part at time `t`, or null when it has no keys. Before the first key and after the last it
+ * holds that key. Position and scale are mixed straight; rotation is a quaternion slerp (the shortest turn at an even
+ * speed, no gimbal wobble), so `q` is the exact rotation and `r` (Euler degrees) is only the same turn for display.
+ * A turn of more than 180 degrees between two keys needs a key in the middle.
+ */
 export function sampleKeys(keys, t) {
   if (!keys?.length) return null;
   const first = keys[0], last = keys[keys.length - 1];
-  const pick = (k) => ({ p: [...k.p], r: [...k.r], s: [...k.s] });
+  const pick = (k) => ({ p: [...k.p], r: [...k.r], s: [...k.s], q: eulerToQuat(k.r) });
   if (t <= first.t) return pick(first);
   if (t >= last.t) return pick(last);
   let i = 0;
@@ -86,7 +129,8 @@ export function sampleKeys(keys, t) {
   const a = keys[i], b = keys[i + 1];
   const u = easeAt(a.e, (t - a.t) / (b.t - a.t));
   const mix = (x, y) => x.map((v, j) => v + (y[j] - v) * u);
-  return { p: mix(a.p, b.p), r: mix(a.r, b.r), s: mix(a.s, b.s) };
+  const q = slerp(eulerToQuat(a.r), eulerToQuat(b.r), u);
+  return { p: mix(a.p, b.p), r: quatToEuler(q), s: mix(a.s, b.s), q };
 }
 
 /** The clip's length: the longer of the length chosen and the last key of any part (`lists` = every part's keys). */
@@ -110,7 +154,7 @@ export const timeLabel = (t) => `${(Number(t) || 0).toFixed(2)} s`;
 
 /** The chat model's messages for "animate it from words": it answers with the whole new list of keys as JSON. */
 export function animationChatMessages(keys, words, duration) {
-  const system = `You animate one 3D part with keyframes. A key is {"t": seconds 0-${LIMITS.duration[1]}, "p":[x,y,z] position, "r":[x,y,z] rotation in degrees, "s":[x,y,z] scale, "e": one of ${EASES.join("|")}}. `
+  const system = `You animate one 3D part with keyframes. A key is {"t": seconds 0-${LIMITS.duration[1]}, "p":[x,y,z] position, "r":[x,y,z] rotation in degrees (a turn between two keys takes the shorter way, so for a full spin use a key every 120 degrees at most), "s":[x,y,z] scale, "e": one of ${EASES.join("|")}}. `
     + `The pose holds before the first key and after the last; between keys it is interpolated with the easing of the earlier key. The clip is ${duration} s long. Answer only JSON: {"keys":[...]} with the whole new list.`;
   return [{ role: "system", content: system }, { role: "user", content: `Current: ${JSON.stringify(keys)}\nRequest: ${String(words).slice(0, 500)}` }];
 }

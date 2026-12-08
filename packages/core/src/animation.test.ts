@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
-import { LIMITS, advance, animationChatMessages, clipDuration, easeAt, moveKey, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey } from "../../../plugins/model-editor/ui/animation.js";
+import { LIMITS, advance, animationChatMessages, clipDuration, easeAt, eulerToQuat, quatToEuler, slerp, moveKey, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey } from "../../../plugins/model-editor/ui/animation.js";
 
+const near = (a: number, b: number, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
+const nearAll = (a: number[], b: number[], tol = 1e-9) => a.forEach((v, i) => near(v, b[i], tol));
 type Key = { t: number; p: number[]; r: number[]; s: number[]; e: string };
 const pose = (x: number, rot = 0, sc = 1) => ({ p: [x, 0, 0], r: [0, rot, 0], s: [sc, sc, sc] });
 
@@ -33,7 +35,8 @@ test("sampleKeys holds outside the keys and interpolates with the earlier key's 
   assert.deepEqual(sampleKeys(k, -1)?.p, [0, 0, 0]);
   assert.deepEqual(sampleKeys(k, 9)?.p, [10, 0, 0]);
   const mid = sampleKeys(k, 1);
-  assert.deepEqual([mid.p[0], mid.r[1], mid.s[0]], [5, 45, 2]);
+  assert.deepEqual([mid.p[0], mid.s[0]], [5, 2]);
+  near(mid.r[1], 45);
   const held: Key[] = setEase(k, 0, "hold");
   assert.equal(sampleKeys(held, 1.9)?.p[0], 0);
   const eased: Key[] = setEase(k, 0, "ease");
@@ -83,4 +86,45 @@ test("the chat reply is read from JSON text and cleaned", () => {
   assert.deepEqual(k.map((x) => x.t), [0, 1]);
   assert.equal(k[1].r[1], 360);
   assert.match(animationChatMessages([], "spin", 2)[1].content, /Request: spin/);
+});
+
+test("euler and quaternion convert both ways (XYZ order) within float tolerance", () => {
+  nearAll(eulerToQuat([0, 90, 0]), [0, Math.SQRT1_2, 0, Math.SQRT1_2]);
+  for (const r of [[10, 20, 30], [-80, 45, 170], [0, 0, 0], [33, -60, -120]]) {
+    const back = quatToEuler(eulerToQuat(r));
+    nearAll(eulerToQuat(back), eulerToQuat(r), 1e-9); // the same turn, even if the numbers differ
+    nearAll(back, r, 1e-6);
+  }
+  near(quatToEuler(eulerToQuat([0, 90, 0]))[1], 90, 1e-5); // gimbal lock: no NaN
+  assert.ok(quatToEuler(eulerToQuat([20, 90, 40])).every(Number.isFinite));
+});
+
+test("rotation is a slerp: even speed, unit length, shortest way, not an Euler mix", () => {
+  const k: Key[] = setKey(setKey([], 0, { p: [0, 0, 0], r: [0, 0, 0], s: [1, 1, 1] }, "linear"), 1, { p: [0, 0, 0], r: [90, 90, 0], s: [1, 1, 1] });
+  const half = sampleKeys(k, 0.5)!;
+  // Half way between the identity and the full turn is half of the turn's angle about the same axis.
+  const full = eulerToQuat([90, 90, 0]);
+  const angle = 2 * Math.acos(Math.min(1, full[3]));
+  const axis = full.slice(0, 3).map((v: number) => v / Math.sin(angle / 2));
+  const s = Math.sin(angle / 4);
+  nearAll(half.q, [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 4)]);
+  near(Math.hypot(...(half.q as number[])), 1);
+  // An Euler lerp would give [45, 45, 0]; the real half turn differs.
+  assert.ok(Math.abs(half.r[0] - 45) > 1);
+  // Even speed: the angle from the start grows in equal steps.
+  const ang = (t: number) => 2 * Math.acos(Math.min(1, Math.abs(sampleKeys(k, t)!.q[3])));
+  near(ang(0.25) * 2, ang(0.5), 1e-9); near(ang(0.75) - ang(0.5), ang(0.5) - ang(0.25), 1e-9);
+  nearAll(sampleKeys(k, 1)!.q, full); nearAll(sampleKeys(k, 0)!.q, [0, 0, 0, 1]);
+  // Shortest way: 0 to 350 degrees about y goes back 10 degrees, passing -5, not 175.
+  const wrap: Key[] = setKey(setKey([], 0, pose(0, 0), "linear"), 1, pose(0, 350));
+  near(sampleKeys(wrap, 0.5)!.r[1], -5, 1e-6);
+  // Opposite quaternions are the same turn: slerp must not take the long way.
+  nearAll(slerp([0, 0, 0, 1], [0, 0, 0, -1], 0.5), [0, 0, 0, 1]);
+});
+
+test("the sampled rotation agrees with the Euler it was made from at every key", () => {
+  const k: Key[] = setKey(setKey([], 0, pose(0, 10), "ease"), 2, pose(4, 120));
+  nearAll(sampleKeys(k, 0)!.r, [0, 10, 0], 1e-6);
+  // y 120 is the same turn as (180, 60, 180) in XYZ order, so only the rotation itself is compared
+  nearAll(sampleKeys(k, 2)!.q, eulerToQuat([0, 120, 0]));
 });

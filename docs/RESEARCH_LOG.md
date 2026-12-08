@@ -5488,3 +5488,10 @@ Stopped at: code and tests done; the in-editor check at 390/1280 and a real hum 
 - Left: Bezier handles / curve editor, auto-key, quaternion slerp (rotation is Euler lerp as Blender's default), camera / material / modifier keys, rigging and skinning (bones, weights: needs a skeleton model and is the next slice), NLA clips. Language and weight: plain JS in the page; sampling is a few multiplications per key.
 - Stopped at: check the timeline in the editor at 390 px and in remote; next: bones (a skeleton of joints with parenting) or auto-key.
 
+
+## 2026-12-08 3D editor: slerp, rest pose and parenting (build helper, model-q)
+- Competitors: Blender stores rotation as Euler or quaternion per bone/object and interpolates quaternions by slerp; scrubbing shows a pose but the rest pose and the pose are separate (the armature's rest position); Unreal's Sequencer and glTF keep keys in the parent's space; Spline and Three.js editors parent by a drag in the outliner.
+- Taken: quaternion slerp (shortest way, Euler kept for display and storage so old saves load), rest pose kept in a map and restored on stop / scrub end / save, one parent per part by a menu (works on a phone), keys in the parent's space, world-preserving reparent, loop check.
+- Left: bones and skinning, drag-to-parent, auto-key, keys re-expressed on reparent, a turn above 180 degrees needs a middle key (said in the chat model's prompt).
+- Language and weight: all of it is plain JS on the page, a few float operations per part per frame; nothing to move to another runtime.
+- Stopped at: check the Parent menu and a played clip in the editor at 390 px and in remote; next: bones or auto-key.
