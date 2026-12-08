@@ -8,6 +8,7 @@
 import { anthropicFactory } from "./anthropic.js";
 import { comfyUIFactory } from "./comfyui.js";
 import { openAICompatibleFactory } from "./openai-compatible.js";
+import { localEngineFactory } from "./local-engine.js";
 import type { ProviderFactory } from "./provider.js";
 
 export * from "./provider.js";
@@ -23,4 +24,5 @@ export { GROUNDING_MODELS, groundingBody, groundingError, parseGrounding, type G
 export { ComfyUIProvider, comfyUIFactory, defaultTextToImageWorkflow, type ComfyWorkflow } from "./comfyui.js";
 
 /** The factories the core server registers before loading plugins. */
-export const BUILT_IN_FACTORIES: readonly ProviderFactory[] = [openAICompatibleFactory, anthropicFactory, comfyUIFactory];
+export { LOCAL_ENGINE_TYPE, LocalEngineProvider, localEngineFactory, parseEngineUrl, engineId, probeEngine, setLocalEngineGate, type EngineProbe, type EngineProblem, type EngineUrl } from "./local-engine.js";
+export const BUILT_IN_FACTORIES: readonly ProviderFactory[] = [openAICompatibleFactory, localEngineFactory, anthropicFactory, comfyUIFactory];

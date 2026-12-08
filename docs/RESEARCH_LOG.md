@@ -5624,3 +5624,9 @@ Node 22), not on the PC.
 - Tasks: check the glyphs and the picture picker at 390 px (gallery) and 1280 px, the retention card on Progress; next: the phone's own progress page, an apply switch once the schedule has a target setting, and syncing pictures through the deck file.
 - Stopped at: both items done in code; next in the Study list is a real student's feedback and the retention card on the phone.
 
+
+## 2026-12-08 External local engine as a provider (mod-e; no new research, the existing OpenAI-compatible provider already covered chat, tools and the model list)
+- Already there: `openai-compatible` provider, presets for LM Studio, Ollama, llama.cpp and others, `isOwnNetworkUrl`. Missing and added: a typed "local engine" with an address check (loopback or home-network IPv4 only, like `assertSafeBind`), a one-request health check plus model list that never loads anything, the `local` badge, and a game gate for an engine on this same PC. Competitors (LM Studio, Open WebUI, Jan) all take "any OpenAI-compatible URL"; none refuses cloud addresses in that slot, which is the safety KesherAI adds.
+- Language and weight: pure TypeScript, one `GET /v1/models`, no process and no model started; nothing to move to another runtime.
+- Tasks: check against a real llama.cpp and an Ollama server at 390/1280 and in remote; engines needing a key; Anthropic-compatible local servers (not covered); a LAN engine behind a hostname (refused for now, IP only).
+- Stopped at: provider, routes, Connections card and tests done; checks on the PC pending.

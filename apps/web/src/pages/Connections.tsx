@@ -8,6 +8,7 @@ import { ClaudeCodeCard } from "../ClaudeCodeCard";
 import { GitHubCard } from "../GitHubCard";
 import { TrainTag } from "../privacy";
 import { Select } from "../ui/Select";
+import { LocalEngineCard } from "../LocalEngineCard";
 
 interface ProviderRow {
   id: string; type: string; name?: string; baseUrl?: string; location?: string;
@@ -105,6 +106,8 @@ export function ConnectionsPage() {
           <div style={{ alignSelf: "end" }}><button type="submit" className="primary">{t("add")}</button></div>
         </form>
       </section>
+
+      <LocalEngineCard onAdded={reload} />
 
       <DevicesSection />
 

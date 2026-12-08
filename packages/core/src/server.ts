@@ -78,7 +78,7 @@ import { findEngines } from "./unreal-install.js";
 import { DriveSync } from "./drive-sync.js";
 import { GpuGuard, realCpuTemp } from "./gpu-guard.js";
 import { CpuTempSource, chainedCpuTemp } from "./cpu-temp.js";
-import { ComfyUIProvider } from "@kesher/providers";
+import { ComfyUIProvider, setLocalEngineGate } from "@kesher/providers";
 import { Copilot, copilotProvider } from "./copilot.js";
 import { managedPolicy, policyCheck } from "./business.js";
 import { ProjectFacts } from "./project-facts.js";
@@ -873,6 +873,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // inbox), written by the light profile once the engines start.
   const gameWatch = new GameWatch();
   services.gameSignal = new GameSignal(Date.now, gameWatch);
+  // An external local engine on this computer gets no new request while a game runs (providers/local-engine.ts).
+  setLocalEngineGate(() => services.gameSignal?.blocksLocal() ?? false);
   // The small models on the processor share one pool (cpu-pool.ts): the watchdog, the translator and embeddings.
   let gateRestore: Promise<unknown> = Promise.resolve();
   if (!worker) {
