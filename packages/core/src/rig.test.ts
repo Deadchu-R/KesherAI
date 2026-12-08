@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
-import { ancestorsOf, canParent, childrenOf, cleanLinks, depthOf, descendantsOf, parentOptions, parentsFirst, removeNode, setParent, worldPose } from "../../../plugins/model-editor/ui/rig.js";
+import { ancestorsOf, canParent, childrenOf, cleanLinks, depthOf, descendantsOf, parentOptions, parentsFirst, reexpressKeys, removeNode, setParent, worldPose } from "../../../plugins/model-editor/ui/rig.js";
 // @ts-expect-error: same
 import { eulerToQuat, sampleKeys, setKey } from "../../../plugins/model-editor/ui/animation.js";
 
@@ -67,4 +67,31 @@ test("keys animate through the hierarchy: the child moves with the parent's key 
   near(at(0).p, [1, 0, 0]);
   near(at(1).p, [4 + Math.cos(Math.PI / 4), 0, -Math.sin(Math.PI / 4)], 1e-9); // body at x 4 turned 45 degrees, arm 1 out
   near(at(2).p, [8, 0, -1], 1e-9);
+});
+
+test("keys put in a new parent's space give the same world pose at every key", () => {
+  const r = Math.SQRT1_2;
+  const oldP = { p: [1, 2, 3], q: [0, 0, r, r], s: [2, 2, 2] }; // turned 90 degrees about z, twice as big
+  const newP = { p: [-4, 0.5, 2], q: eulerToQuat([30, 40, 50]), s: [0.5, 0.5, 0.5] };
+  const keys = [{ t: 0, p: [1, 0, 0], r: [10, 20, 30], s: [1, 2, 1], e: "ease" }, { t: 1, p: [0, 3, -1], r: [0, 0, 90], s: [1, 1, 1], e: "linear" }];
+  const out = reexpressKeys(keys, oldP, newP);
+  assert.deepEqual(out.map((k) => [k.t, k.e]), [[0, "ease"], [1, "linear"]]);
+  const world = (parent: typeof oldP, k: (typeof keys)[number]) => worldPose(setParent(new Map(), "c", "p"), new Map([["p", parent], ["c", { p: k.p, q: eulerToQuat(k.r), s: k.s }]]), "c");
+  keys.forEach((k, i) => {
+    const a = world(oldP, k), b = world(newP, out[i]!);
+    a.p.forEach((v: number, j: number) => assert.ok(Math.abs(v - b.p[j]!) < 1e-3, `p${j}`));
+    a.s.forEach((v: number, j: number) => assert.ok(Math.abs(v - b.s[j]!) < 1e-3, `s${j}`));
+    // the same turn (a quaternion and its negative are one turn)
+    const d = Math.abs(a.q.reduce((n: number, v: number, j: number) => n + v * b.q[j]!, 0));
+    assert.ok(Math.abs(d - 1) < 1e-4, "q");
+  });
+  assert.deepEqual(keys[0]!.p, [1, 0, 0]); // the originals are untouched
+});
+
+test("moving a part to the top level and back gives its keys back", () => {
+  const root = { p: [0, 0, 0], q: [0, 0, 0, 1], s: [1, 1, 1] }, par = { p: [3, 0, 0], q: eulerToQuat([0, 45, 0]), s: [1.5, 1.5, 1.5] };
+  const keys = [{ t: 0, p: [1, 1, 0], r: [0, 0, 20], s: [1, 1, 1], e: "ease" }];
+  const there = reexpressKeys(reexpressKeys(keys, par, root), root, par)[0]!;
+  keys[0]!.p.forEach((v, j) => assert.ok(Math.abs(v - there.p[j]!) < 1e-3));
+  keys[0]!.r.forEach((v, j) => assert.ok(Math.abs(v - there.r[j]!) < 1e-2));
 });

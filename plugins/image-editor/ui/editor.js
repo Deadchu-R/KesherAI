@@ -1217,6 +1217,12 @@
       const d = t.getImageData(0, 0, tmp.width, tmp.height);
       A.applyLut(d.data, A.adjToneLuts({ kind: f, amount: a, points: curveSet.rgb, channels: curveSet }));
       t.putImageData(d, 0, 0);
+    } else if (A?.AUTO_KINDS.includes(f)) {
+      // Worked out from this layer's own pixels (no model); the slider is the strength, 100 = the full fix.
+      t.drawImage(l.canvas, 0, 0);
+      const d = t.getImageData(0, 0, tmp.width, tmp.height);
+      A.applyLut(d.data, A.autoLuts(d.data, f, a));
+      t.putImageData(d, 0, 0);
     } else if (A?.COLOR_KINDS.includes(f)) {
       t.drawImage(l.canvas, 0, 0);
       const d = t.getImageData(0, 0, tmp.width, tmp.height);
@@ -2354,7 +2360,7 @@
     document.documentElement.dir = "rtl";
     document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent)));
     document.querySelectorAll("[data-tp]").forEach((el) => (el.placeholder = T(el.dataset.tp, el.placeholder)));
-    const OPT = { brightness: "בהירות", contrast: "ניגודיות", saturate: "רוויה", "hue-rotate": "גוון", blur: "טשטוש", grayscale: "שחור-לבן", sepia: "ספיה", invert: "היפוך", sharpen: "חידוד", curves: "עקומות", shadows: "צללים (הארה)", highlights: "אורות (שחזור)", vibrance: "חיוניות צבע", warmth: "חום (חם / קר)", "source-over": "רגיל", multiply: "הכפלה", screen: "מסך", overlay: "שכבת-על", darken: "הכהיה", lighten: "הבהרה", "color-dodge": "הבהרת צבע", "color-burn": "צריבת צבע", "soft-light": "אור רך", difference: "הפרש", color: "צבע", luminosity: "בהירות אור" };
+    const OPT = { brightness: "בהירות", contrast: "ניגודיות", saturate: "רוויה", "hue-rotate": "גוון", blur: "טשטוש", grayscale: "שחור-לבן", sepia: "ספיה", invert: "היפוך", sharpen: "חידוד", curves: "עקומות", shadows: "צללים (הארה)", highlights: "אורות (שחזור)", vibrance: "חיוניות צבע", warmth: "חום (חם / קר)", autotone: "טון אוטומטי", autocolor: "צבע אוטומטי", autowhite: "איזון לבן אוטומטי", "source-over": "רגיל", multiply: "הכפלה", screen: "מסך", overlay: "שכבת-על", darken: "הכהיה", lighten: "הבהרה", "color-dodge": "הבהרת צבע", "color-burn": "צריבת צבע", "soft-light": "אור רך", difference: "הפרש", color: "צבע", luminosity: "בהירות אור" };
     document.querySelectorAll("#filter option, #blend option").forEach((o) => (o.textContent = OPT[o.value] ?? o.textContent));
     const RANGE_HE = { reds: "אדומים", yellows: "צהובים", greens: "ירוקים", cyans: "טורקיזים", blues: "כחולים", magentas: "מג׳נטה" };
     document.querySelectorAll("#ranges [data-range]").forEach((b) => b.dataset.range && b.setAttribute("aria-label", RANGE_HE[b.dataset.range]));

@@ -3,7 +3,7 @@
 // moving or animating the parent carries the whole branch with it, and the GLB keeps the node tree.
 // editor.js keeps the real links in three.js's own tree (object.parent); this file decides what is allowed (no loops),
 // lists the choices for the "Parent" menu and works the world pose out for the tests and the chat.
-import { quatMul, quatRotate } from "./animation.js";
+import { cleanKey, eulerToQuat, quatMul, quatRotate, quatToEuler } from "./animation.js";
 
 /** The most parts in one rig, so data from outside cannot freeze a phone. */
 export const MAX_NODES = 5000;
@@ -95,4 +95,34 @@ export function worldPose(links, poses, id) {
     world = { p: world.p.map((v, i) => v + turned[i]), q: quatMul(world.q, l.q), s: world.s.map((v, i) => v * l.s[i]) };
   }
   return world ?? rest;
+}
+
+/** A pose put on top of a parent's: `a` (the parent's world pose) then `b` (the child's own), the same sums as `worldPose`. */
+function compose(a, b) {
+  const turned = quatRotate(a.q, b.p.map((x, j) => x * a.s[j]));
+  return { p: a.p.map((v, i) => v + turned[i]), q: quatMul(a.q, b.q), s: a.s.map((v, i) => v * b.s[i]) };
+}
+/** The pose that undoes `a` (exact for an even scale). */
+function invert(a) {
+  const q = [-a.q[0], -a.q[1], -a.q[2], a.q[3]], s = a.s.map((v) => 1 / (v || 1)), t = quatRotate(q, a.p);
+  return { p: t.map((v, i) => -v * s[i]), q, s };
+}
+
+/**
+ * A part's keys (each a pose in its parent's space) put in the space of a new parent so the animation looks the same:
+ * every key becomes `inverse(new parent) * old parent * key`, with both parents at rest. Exact when the parents scale
+ * evenly; with an uneven scale a turned child would also shear, which a key cannot hold, so it is the nearest pose.
+ *
+ * @param keys - The part's keys ({ t, p, r (Euler degrees), s, e }).
+ * @param oldParent - The old parent's world pose `{ p, q, s }` (the model's root = no move, no turn, scale 1).
+ * @param newParent - The new parent's world pose.
+ * @returns New keys (the originals are not changed).
+ */
+export function reexpressKeys(keys, oldParent, newParent) {
+  const into = invert(newParent);
+  return keys.map((k) => {
+    const w = compose(oldParent, { p: k.p, q: eulerToQuat(k.r), s: k.s });
+    const l = compose(into, w);
+    return cleanKey({ t: k.t, p: l.p, r: quatToEuler(l.q), s: l.s, e: k.e }) ?? k;
+  });
 }

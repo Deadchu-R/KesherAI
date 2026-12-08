@@ -5702,3 +5702,8 @@ Node 22), not on the PC.
 - Text keyframes: opacity, size (0.1 to 4), place across and down (-1 to 1 of the frame), straight lines between keys, times from the text's start (moving the text moves its keys). `ui/textkeys.js` and `video-textkeys.ts` (reusing the clip keyframe maths); the export scales and moves each piece about the text's middle (the page sends it as `cy`) with `scale eval=frame` + `overlay`, opacity by `geq`. A test keeps page and export the same and a real FFmpeg 6.1 run checks the movement by pixels.
 - Language and weight: plain JS / TS, no library. The export adds one `crop` + `overlay` per piece (at most 48 per text, 600 per export); not measured on a long clip.
 - Left: easing on text keys (only straight lines), a wave / bounce per letter, text keys dragged on a curve strip. Stopped at: code and tests done; check the new rows at 390 / 1280, the typing in Hebrew and a real export on the PC.
+
+## 2026-12-08 - Picture editor automatic fixes and 3D keys on re-parenting (build note, ed-j)
+- Photoshop Auto Tone / Auto Color and Affinity Auto Levels / Auto White Balance are histogram maths, not models, so they are built now: Auto tone, Auto colour, Auto white balance as Apply-only entries (`autoLuts` in `ui/adjust.js`, tables fed to the existing `applyLut`). Blender and Unity keep a child's world motion when it is re-parented; the 3D editor now does the same by re-expressing each key (`reexpressKeys`, `ui/rig.js`).
+- Language and weight: plain JS over a 1M-pixel sample; the table apply is the existing loop (GPU path is possible later through `GL.apply`). Nothing to measure first.
+- Left: denoise and auto-straighten (model-free), the model tools. Stopped at: code and tests done; check in the editors on a device.

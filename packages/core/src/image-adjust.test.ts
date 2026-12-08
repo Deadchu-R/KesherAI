@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { adjFilter, clipBase, adjRange, adjToneLut, adjToneLuts, applyLut, cleanChannels, cleanCurve, colorPixels, curveIsIdentity, curvePointsLut, levelsLut, makeAdj, rangePixels, rangeWeight, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
+import { autoLuts, AUTO_KINDS, adjFilter, clipBase, adjRange, adjToneLut, adjToneLuts, applyLut, cleanChannels, cleanCurve, colorPixels, curveIsIdentity, curvePointsLut, levelsLut, makeAdj, rangePixels, rangeWeight, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
 
 test("adjFilter maps kinds and clamps the amount", () => {
   assert.equal(adjFilter({ kind: "brightness", amount: 120 }), "brightness(120%)");
@@ -185,4 +185,45 @@ test("clipBase: a clipped adjustment acts on the nearest layer below that is not
   assert.equal(clipBase(stack, 1), -1, "a pixel layer has no base");
   assert.equal(clipBase([L(true)], 0), -1, "nothing under it");
   assert.equal(clipBase([], 3), -1);
+});
+
+const fill = (n: number, px: (i: number) => number[]) => { const d = new Uint8ClampedArray(n * 4); for (let i = 0; i < n; i++) d.set(px(i), i * 4); return d; };
+const avg = (d: Uint8ClampedArray, c: number) => { let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i + c]!; return s / (d.length / 4); };
+
+test("auto tone stretches a flat grey picture to the full range with the colours' balance kept", () => {
+  const d = fill(1000, (i) => { const v = 80 + (i % 100); return [v, v, v, 255]; }); // 80..179
+  const luts = autoLuts(d, "autotone");
+  assert.equal(luts.length, 3);
+  assert.deepEqual([...luts[0]!], [...luts[1]!]);
+  assert.ok(luts[0]![85]! < 15 && luts[0]![175]! > 240);
+  applyLut(d, luts);
+  assert.ok(Math.min(...d.filter((_, i) => i % 4 === 0)) < 15 && Math.max(...d.filter((_, i) => i % 4 === 0)) > 240);
+});
+
+test("auto colour removes a cast by stretching each colour; auto white balance brings the averages together", () => {
+  const cast = fill(2000, (i) => { const v = (i % 200) + 20; return [Math.min(255, v + 40), v, Math.max(0, v - 20), 255]; });
+  const out = fill(2000, (i) => { const v = (i % 200) + 20; return [Math.min(255, v + 40), v, Math.max(0, v - 20), 255]; });
+  applyLut(out, autoLuts(out, "autocolor"));
+  assert.ok(Math.abs(avg(out, 0) - avg(out, 2)) < Math.abs(avg(cast, 0) - avg(cast, 2)) / 3);
+  const white = fill(2000, () => [200, 150, 100, 255]);
+  applyLut(white, autoLuts(white, "autowhite"));
+  assert.ok(Math.max(avg(white, 0), avg(white, 1), avg(white, 2)) - Math.min(avg(white, 0), avg(white, 1), avg(white, 2)) < 2);
+});
+
+test("auto fixes: strength 0 changes nothing, transparent or unknown input is left alone, a full-range picture stays", () => {
+  const d = fill(500, (i) => [i % 256, (i * 3) % 256, (i * 7) % 256, 255]);
+  for (const k of AUTO_KINDS) assert.deepEqual([...autoLuts(d, k, 0)[0]!], Array.from({ length: 256 }, (_, i) => i));
+  const clear = fill(10, () => [10, 20, 30, 0]);
+  assert.deepEqual([...autoLuts(clear, "autocolor")[1]!], Array.from({ length: 256 }, (_, i) => i));
+  assert.deepEqual([...autoLuts(d, "nope")[2]!], Array.from({ length: 256 }, (_, i) => i));
+  const full = fill(2560, (i) => [i % 256, i % 256, i % 256, 255]);
+  const l = autoLuts(full, "autocolor")[0]!;
+  assert.ok(Math.abs(l[128]! - 128) < 6);
+  // a picture with a tiny range is not blown up into noise
+  const flat = fill(100, () => [120, 121, 122, 255]);
+  assert.deepEqual([...autoLuts(flat, "autocolor")[0]!], Array.from({ length: 256 }, (_, i) => i));
+});
+
+test("auto fixes are applied only: they cannot be adjustment layers", () => {
+  for (const k of AUTO_KINDS) assert.equal(makeAdj(k, 100), null);
 });
