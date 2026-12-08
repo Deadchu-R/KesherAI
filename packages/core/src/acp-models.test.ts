@@ -64,4 +64,17 @@ test("ACP models: a configOptions model select works too (set through set_config
   assert.deepEqual(readModels(null, []).models, []);
 });
 
+test("ACP models: GPT-OSS 120B, listed and available, is accepted by setModel (not refused as 'does not offer')", async () => {
+  const seen = { prompts: [] as string[] } as { setModel?: string; prompts: string[] };
+  const a = await AcpAgent.connect(modelAgent(seen), { update: () => undefined, permission: async () => undefined });
+  try {
+    await a.newSession("/p");
+    assert.equal(a.models.find((m) => m.id === "gpt-oss-120b")?.available, true, "the '(Medium)' tag is not read as unavailable");
+    assert.equal(await a.setModel("gpt-oss-120b"), "gpt-oss-120b");
+    assert.equal(seen.setModel, "gpt-oss-120b");
+  } finally {
+    a.close();
+  }
+});
+
 export { modelAgent };

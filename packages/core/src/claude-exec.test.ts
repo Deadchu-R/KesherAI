@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
-import { checkClaude, claudeArgs, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
+import { checkClaude, claudeArgs, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
 import { claudeQuotaBlock } from "@kesher/shared";
 
 /**
@@ -192,4 +192,12 @@ test("checkClaude: the version and the login from Claude Code's own answers; an 
   assert.equal((await checkClaude(run({ loggedIn: true, authMethod: "api_key" }))).account, "api-key");
   assert.deepEqual(await checkClaude(run({ loggedIn: false, authMethod: "none" })), { installed: true, version: "2.1.331", loggedIn: false, account: "none" });
   assert.deepEqual(await checkClaude(async () => ({ code: -1, out: "" })), { installed: false });
+});
+
+test("resultTokens: fresh input, cache writes and output count; cache reads and odd values do not", () => {
+  assert.equal(resultTokens({ input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 100, cache_read_input_tokens: 99_999 }), 115);
+  assert.equal(resultTokens({ input_tokens: -4, output_tokens: "x", cache_creation_input_tokens: NaN }), 0);
+  assert.equal(resultTokens(undefined), 0);
+  const ev = parseClaudeLine(JSON.stringify({ type: "result", subtype: "success", result: "ok", usage: { input_tokens: 3, output_tokens: 4 } }))[0];
+  assert.deepEqual(ev, { kind: "result", ok: true, text: "ok", subtype: "success", tokens: 7 });
 });

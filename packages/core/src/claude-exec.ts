@@ -151,7 +151,7 @@ export type ClaudeEvent =
   | { kind: "step"; step: AgentStep }
   | { kind: "text"; text: string }
   | { kind: "limit"; window?: string; used?: number; resetsAt?: number; status?: string }
-  | { kind: "result"; ok: boolean; text: string; subtype?: string };
+  | { kind: "result"; ok: boolean; text: string; subtype?: string; tokens?: number };
 
 /** An epoch in seconds or milliseconds, as milliseconds (undefined when it is not a number). */
 const epochMs = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v > 0 ? (v < 1e12 ? v * 1000 : v) : undefined);
@@ -204,12 +204,27 @@ export function parseClaudeLine(line: string): ClaudeEvent[] {
   }
   if (j.type === "result") {
     const text = typeof j.result === "string" ? j.result : "";
-    return [{ kind: "result", ok: j.is_error !== true && (j.subtype === undefined || j.subtype === "success"), text, ...(typeof j.subtype === "string" ? { subtype: j.subtype } : {}) }];
+    const tokens = resultTokens(j.usage);
+    return [{ kind: "result", ok: j.is_error !== true && (j.subtype === undefined || j.subtype === "success"), text, ...(typeof j.subtype === "string" ? { subtype: j.subtype } : {}), ...(tokens ? { tokens } : {}) }];
   }
   return [];
 }
 
 /** Claude Code's own words when the subscription's limit is reached. */
+/**
+ * The tokens one Claude Code answer used, from the `usage` of its `result` line: what it read fresh (input and
+ * cache writes) plus what it wrote. Cache reads are left out (they are not new work and would swamp the number).
+ *
+ * @param usage - The `usage` value of the line (anything; a missing or odd one counts as none).
+ * @returns Whole tokens, or 0 when the line reported none.
+ */
+export function resultTokens(usage: unknown): number {
+  if (!usage || typeof usage !== "object") return 0;
+  const u = usage as Record<string, unknown>;
+  const n = (k: string): number => (typeof u[k] === "number" && Number.isFinite(u[k]) && (u[k] as number) > 0 ? Math.floor(u[k] as number) : 0);
+  return n("input_tokens") + n("output_tokens") + n("cache_creation_input_tokens");
+}
+
 const LIMIT_TEXT = /usage limit reached|you['’]ve (hit|reached) your (usage |session |weekly )?limit|(5-hour|five-hour|weekly|session) limit (reached|hit)|limit will reset|limit resets/i;
 
 /**
@@ -300,6 +315,8 @@ export interface ClaudeRunEnd {
   code: number | null;
   /** The last `result` (undefined when it ended without one). */
   result?: { ok: boolean; text: string; subtype?: string };
+  /** Tokens the run reported over all its answers (absent: it reported none). */
+  tokens?: number;
   /** The subscription's limit stopped it (`until` when known). */
   limit?: { until?: number };
   /** The end of its error output, for the note. */
@@ -330,6 +347,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
     let stderr = "";
     let result: ClaudeRunEnd["result"];
     let limit: ClaudeRunEnd["limit"];
+    let tokens = 0;
     const message = (text: string) => `${JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text }] } })}\n`;
     const send = async (text: string) => {
       if (closed || !child.stdin?.writable) throw new Error("The Claude Code run has ended.");
@@ -352,6 +370,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
         if (e.kind === "limit" && e.status === "rejected") limit = { ...(e.resetsAt ? { until: e.resetsAt } : {}) };
         if (e.kind === "result") {
           result = { ok: e.ok, text: e.text, ...(e.subtype ? { subtype: e.subtype } : {}) };
+          tokens += e.tokens ?? 0;
           const l = !e.ok ? usageLimitOf(e.text) : undefined;
           if (l) limit = { ...limit, ...l };
           pending = Math.max(0, pending - 1);
@@ -370,7 +389,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
         const l = usageLimitOf(stderr);
         if (l) limit = l;
       }
-      resolve({ code, ...(result ? { result } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() });
+      resolve({ code, ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() });
     });
     void send(o.prompt);
     o.attach?.(send);
