@@ -19,6 +19,16 @@ import type { StepNote } from "./task-steps.js";
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
 export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action";
 
+/**
+ * The ops the hub may send a second time after a try without an answer: reads (nothing changes) and the ones that
+ * ignore a repeat (`research` returns the number it already made, `research-move` and `cancel` set a state). `add`,
+ * `action`, `approve` and `job-action` are never repeated by the hub: the first may have been done.
+ */
+export const CONNECTOR_RETRY_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "research", "research-move", "cancel"];
+
+/** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
+export const CONNECTOR_LANE_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "jobs"];
+
 export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action"];
 
 /**
@@ -112,8 +122,18 @@ export const CONNECTOR_LIMITS = {
   titleChars: 120,
   /** The plain answer, in characters, before it is sealed. */
   answerChars: 10_000,
-  /** How long the hub waits for the PC's answer. */
-  waitMs: 10_000,
+  /** How long the hub waits for the PC's answer to one try (a try that fails is made once more: see `retryBackoffMs`). */
+  waitMs: 8_000,
+  /** The pause before the hub's one retry of a try that got no answer, or a "busy:" answer (ms; shortened for short waits). */
+  retryBackoffMs: 700,
+  /**
+   * The PC's fast lane (hub-connector.ts): a read that is still running after `laneSoftMs` is answered from its last
+   * good answer (when it is younger than `laneStaleMs`) and goes on in the background; any op still running after
+   * `laneHardMs` is answered "busy: ..." so the hub never waits in silence. `laneHardMs` stays below `waitMs`.
+   */
+  laneSoftMs: 1_500,
+  laneHardMs: 5_000,
+  laneStaleMs: 5 * 60_000,
   /**
    * How far a query's time (`at`, set by the hub) may be from the PC's clock, either way: an older query is refused,
    * so one captured and delivered again after the PC restarted (its replay memory is gone) does nothing. Wide enough

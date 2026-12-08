@@ -8,6 +8,7 @@ import { attemptLines, branding, cleanAttempts, nodeOnlyMemory, summarizeAppMemo
 import { redact } from "../fault-log.js";
 import { isLocalRequest } from "../auth.js";
 import { heavyGate } from "../heavy-gate.js";
+import { loopLagSnapshot } from "../perf-monitor.js";
 import { readShutdownInfo } from "../shutdown-info.js";
 import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
 import { healthDigest, healthItems, healthPrompt, readHealth, type HealthReading } from "../pc-health.js";
@@ -261,6 +262,8 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
 
   // KesherAI's own recent faults (already cleaned of secrets and home paths), for the Health page.
   app.get("/api/faults", async () => s.faults.recent({ limit: 15 }));
+  // How held up the server's event loop was lately (numbers only; perf-monitor.ts): the first thing to read when the connector says "busy".
+  app.get("/api/loop-lag", async () => loopLagSnapshot());
   /**
    * A page of the web interface that crashed or could not load its code (the error boundary sends it), so it shows in
    * the Health page's faults and in faults.jsonl. Body: `{ where, error, stack?, device? }`. At most 20 a minute, so a

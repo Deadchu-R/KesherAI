@@ -16,6 +16,51 @@ export const LOOP_LAG_MS = 200;
 /** A request slower than this gets a line (ms). */
 export const SLOW_ROUTE_MS = 1000;
 
+/** A lag this long also goes into the faults list (`/api/faults`), at most once per {@link LAG_FAULT_EVERY_MS}. */
+export const LAG_FAULT_MS = 1000;
+/** The faults list gets at most one loop-lag entry in this time (ms), so a long stall is one line, not a flood. */
+export const LAG_FAULT_EVERY_MS = 5 * 60_000;
+
+/** What the loop-lag watch saw lately (for `/api/loop-lag` and the connector's "busy" reason). */
+export interface LoopLagSnapshot {
+  /** The worst delay in the last window (ms). */
+  lastMaxMs: number;
+  /** The worst delay since the app started (ms). */
+  peakMs: number;
+  /** When the last window that passed the threshold ended (epoch ms), or 0 for never. */
+  lastOverAt: number;
+  /** How many windows passed the threshold since the app started. */
+  overCount: number;
+}
+
+const lag: LoopLagSnapshot = { lastMaxMs: 0, peakMs: 0, lastOverAt: 0, overCount: 0 };
+
+/**
+ * The loop-lag watch's latest numbers.
+ *
+ * @returns A copy (no ids, paths or text: numbers only).
+ */
+export function loopLagSnapshot(): LoopLagSnapshot {
+  return { ...lag };
+}
+
+/**
+ * Records one sample window in the snapshot.
+ *
+ * @param maxMs - The worst delay in the window (ms).
+ * @param at - When the window ended (epoch ms).
+ * @param limitMs - The threshold.
+ * @returns Whether the window passed the threshold.
+ */
+export function noteLoopLag(maxMs: number, at: number, limitMs = LOOP_LAG_MS): boolean {
+  lag.lastMaxMs = Math.round(maxMs);
+  lag.peakMs = Math.max(lag.peakMs, lag.lastMaxMs);
+  if (!(maxMs > limitMs)) return false;
+  lag.lastOverAt = at;
+  lag.overCount += 1;
+  return true;
+}
+
 /**
  * The loop-lag line for one sample window, or undefined when the loop kept up.
  *
@@ -49,16 +94,26 @@ export function slowRouteLine(method: string, route: string, ms: number, status:
  *
  * @param log - Where lines go (console.info by default).
  * @param everyMs - The sample window.
+ * @param onSerious - Called (at most once per {@link LAG_FAULT_EVERY_MS}) with a window that held the loop up for
+ *   {@link LAG_FAULT_MS} or more: the server puts it into the faults list.
  * @returns A function that stops it.
  */
-export function startLoopLagMonitor(log: (line: string) => void = console.info, everyMs = 5000): () => void {
+export function startLoopLagMonitor(log: (line: string) => void = console.info, everyMs = 5000, onSerious?: (maxMs: number, p99Ms: number) => void): () => void {
   const h = monitorEventLoopDelay({ resolution: 20 });
   h.enable();
+  let lastFault = 0;
   const timer = setInterval(() => {
     // The histogram is in nanoseconds.
-    const line = loopLagLine(h.max / 1e6, h.percentile(99) / 1e6);
+    const maxMs = h.max / 1e6;
+    const p99Ms = h.percentile(99) / 1e6;
+    const line = loopLagLine(maxMs, p99Ms);
     h.reset();
+    noteLoopLag(maxMs, Date.now());
     if (line) log(line);
+    if (onSerious && maxMs >= LAG_FAULT_MS && Date.now() - lastFault >= LAG_FAULT_EVERY_MS) {
+      lastFault = Date.now();
+      onSerious(maxMs, p99Ms);
+    }
   }, everyMs);
   timer.unref();
   return () => {

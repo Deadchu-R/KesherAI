@@ -1275,7 +1275,8 @@ function groupBy<T>(items: readonly T[], key: (x: T) => string): Map<string, T[]
 export class GeminiReader {
   private saved: ReaderSaved = { settings: { ...READER_DEFAULTS }, status: "unknown", counter: 0, requests: {}, chats: {}, probed: {}, results: [] };
   private seen: SeenChat[] = [];
-  private loaded = false;
+  /** The first load, shared: a second caller waits for it instead of reading the empty defaults (a connector call racing the start gave id 1 again). */
+  private loading?: Promise<void>;
   private current: Promise<ReaderView> | undefined;
   private timer: NodeJS.Timeout | undefined;
   private stopper: AbortController | undefined;
@@ -1297,9 +1298,11 @@ export class GeminiReader {
     return (this.d.now ?? Date.now)();
   }
 
-  private async load(): Promise<void> {
-    if (this.loaded) return;
-    this.loaded = true;
+  private load(): Promise<void> {
+    return (this.loading ??= this.loadOnce());
+  }
+
+  private async loadOnce(): Promise<void> {
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Partial<ReaderSaved>;
       this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, probed: raw.probed && typeof raw.probed === "object" ? raw.probed : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [], submitted: Array.isArray(raw.submitted) ? raw.submitted.filter((k): k is string => typeof k === "string").slice(-100) : [], reportHashes: Array.isArray(raw.reportHashes) ? raw.reportHashes.filter((k): k is string => typeof k === "string").slice(-20) : [], ...(raw.queue ? { queue: cleanQueue(raw.queue) } : {}), ...(raw.refill ? { refill: cleanRefill(raw.refill) } : {}) };
@@ -1385,6 +1388,27 @@ export class GeminiReader {
     await this.save();
     this.d.agentsChanged?.();
     return { id, ...made, deep };
+  }
+
+  /**
+   * A research prompt with the same topic made lately and not yet cancelled: `kesher_add_research` returns it instead of
+   * making a second one (a call that timed out may already have queued it). The topic is compared as the prompt keeps it
+   * (one line, cut to 300), ignoring case and extra spaces.
+   *
+   * @param topic - The topic as the caller sent it.
+   * @param withinMs - How far back to look (ms).
+   * @returns The newest matching prompt, or undefined.
+   */
+  async recentResearch(topic: unknown, withinMs: number): Promise<{ id: number; title: string; deep: boolean } | undefined> {
+    await this.load();
+    const norm = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase();
+    const want = norm(oneLine(topic, 300));
+    if (!want) return undefined;
+    const removed = new Set(this.queueState().removed);
+    const found = Object.values(this.saved.requests)
+      .filter((r) => r.kind === "research" && r.at >= this.now() - withinMs && !removed.has(r.id) && norm(r.topic) === want)
+      .sort((a, b) => b.id - a.id)[0];
+    return found ? { id: found.id, title: found.title, deep: found.deep === true } : undefined;
   }
 
   /** How many prompts were made and have no Gemini result yet (status "asked"). */

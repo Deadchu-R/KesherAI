@@ -496,7 +496,14 @@ test("kesher_* tools: disallowed requests are refused before sealing; another PC
     })();
   };
   const r = await hub.connectorAsk({ op: "quotas" }, "g1", "", 200);
-  assert.ok("error" in r && /did not answer/.test(r.error));
+  assert.ok("error" in r && /^busy: .*did not answer quotas.*\(tried twice\)/.test(r.error), JSON.stringify(r));
+  // A read is tried once more with a new query id (the first answer, from the other PC, was dropped).
+  assert.equal(seen.length, 2);
+  assert.notEqual(seen[0], seen[1]);
+  // A write is never repeated by the hub: the first try may have been done.
+  seen.length = 0;
+  const w = await hub.connectorAsk({ op: "add", title: "x", goal: "y" }, "g1", "", 200);
+  assert.ok("error" in w && /^busy: /.test(w.error) && !/tried twice/.test(w.error), JSON.stringify(w));
   assert.equal(seen.length, 1);
   // A device cannot send the connector's query kind to a PC.
   const forged = await sealMessage({ from: other.id, to: pc.id, kind: "connector_query" }, { type: "connector_query", queryId: "q1", op: "tasks" } as never, other.keys.privateKey, pc.keys.publicKey);

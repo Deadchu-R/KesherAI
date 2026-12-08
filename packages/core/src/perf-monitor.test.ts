@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import Fastify from "fastify";
 import { gunzipSync } from "node:zlib";
 import { encodeJson } from "./library.js";
-import { logSlowRoutes, loopLagLine, slowRouteLine, startLoopLagMonitor } from "./perf-monitor.js";
+import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, slowRouteLine, startLoopLagMonitor } from "./perf-monitor.js";
 
 test("loop-lag line only above the threshold", () => {
   assert.equal(loopLagLine(150, 40), undefined);
@@ -50,4 +50,28 @@ test("library files: big ones gzip off the main thread, small ones stay plain", 
   const body = await encodeJson(big);
   assert.ok(Buffer.isBuffer(body));
   assert.deepEqual(JSON.parse(gunzipSync(body).toString("utf8")), big);
+});
+
+test("the loop-lag snapshot keeps the last window, the peak and how many windows passed the threshold", () => {
+  const before = loopLagSnapshot();
+  assert.equal(noteLoopLag(50, 1000), false);
+  assert.equal(loopLagSnapshot().overCount, before.overCount);
+  assert.equal(noteLoopLag(700, 2000), true);
+  const s = loopLagSnapshot();
+  assert.equal(s.lastMaxMs, 700);
+  assert.ok(s.peakMs >= 700);
+  assert.equal(s.lastOverAt, 2000);
+  assert.equal(s.overCount, before.overCount + 1);
+});
+
+test("a serious stall calls onSerious once, not every window", async () => {
+  const seen: number[] = [];
+  const stop = startLoopLagMonitor(() => undefined, 300, (ms) => seen.push(ms));
+  await new Promise((r) => setTimeout(r, 30));
+  const until = Date.now() + 1100;
+  while (Date.now() < until) { /* hold the loop */ }
+  await new Promise((r) => setTimeout(r, 700));
+  stop();
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0]! >= 1000);
 });

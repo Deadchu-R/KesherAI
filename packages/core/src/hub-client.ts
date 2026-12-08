@@ -1785,12 +1785,16 @@ export class HubClient {
     let place = 0;
     const sent = { ...this.s.inboxSent };
     let changed = false;
+    // Read once for the whole report, not once per task (up to INBOX_REPORTED times, each a walk over the queue).
+    const askNext = this.deps.inboxAskNext?.();
+    const models = this.deps.inboxModels?.();
+    const agQuota = this.deps.inboxAgQuota?.();
+    let n = 0;
     for (const t of tasks) {
+      // Let the connector's answers and the pages in between: a long report must not hold the loop for its whole length.
+      if (++n % 25 === 0) await new Promise<void>((r) => setImmediate(r));
       const base = hubInboxTask(t, now);
       const waits = base?.state === "waiting" || base?.state === "waiting-run";
-      const askNext = this.deps.inboxAskNext?.();
-      const models = this.deps.inboxModels?.();
-      const agQuota = this.deps.inboxAgQuota?.();
       const report = base && hubInboxTask(t, now, { ...(agQuota ? { agQuota } : {}), ...(askNext ? { askNext } : {}), ...(models?.length ? { models } : {}), ...(t.boardId && prio.has(t.boardId) ? { priority: prio.get(t.boardId)! } : {}), ...(waits ? { queuePos: ++place } : {}) });
       if (!report) continue;
       const { at: _at, ...shape } = report;

@@ -16,6 +16,7 @@ import {
   importPublicKey,
   keyFingerprint,
   CONNECTOR_LIMITS,
+  CONNECTOR_RETRY_OPS,
   parseConnectorQuery,
   type ConnectorAnswer,
   type ConnectorQuery,
@@ -1620,12 +1621,12 @@ export class Hub {
     const named = want ? pcs.filter((d) => d.id.toLowerCase() === want || d.name.toLowerCase() === want) : pcs.filter((d) => d.optIn.connector);
     if (!named.length) return { error: want ? `No paired PC is called "${device.slice(0, 60)}".` : "No PC lets the Claude connector in yet. On the PC: Settings › Kesher Cloud › tick \"Claude connector may read and run\"." };
     const on = named.filter((d) => d.online);
-    if (!on.length) return { error: `"${named[0]!.name}" is not online now; try again when it is on.` };
+    if (!on.length) return { error: `offline: "${named[0]!.name}" is not online now; try again when it is on.` };
     if (on.length > 1) return { error: `More than one PC fits; name one (device): ${on.map((d) => d.name).join(", ")}.` };
     const pc = on[0]!;
     if (!pc.optIn.connector) return { error: `"${pc.name}" does not let the Claude connector in. On the PC: Settings › Kesher Cloud › tick "Claude connector may read and run".` };
     if (!this.limits.take(`connectorAsk:${grantId}`, LIMITS.connectorAsk)) return { error: "Too many requests in a minute; try again shortly." };
-    return this.askPc(pc, q, wait);
+    return this.askPcRetry(pc, q, wait);
   }
 
   /**
@@ -1645,20 +1646,45 @@ export class Hub {
     const row = this.geminiRow();
     if (!row || !this.store.device(row.deviceId)) return { error: "The Gemini connector is not set up (KesherAI › Settings › Kesher Cloud › Connect Gemini)." };
     const pc = this.presence().find((d) => d.id === row.deviceId);
-    if (!pc?.online) return { error: op === "batch-get" ? "KesherAI's PC is not online now, so the copy cannot be read. Try again when it is on." : "KesherAI's PC is not online now, so the claim was not recorded. Write the line \"Taking: <keys>\" and go on." };
+    if (!pc?.online) return { error: op === "batch-get" ? "offline: KesherAI's PC is not online now, so the copy cannot be read. Try again when it is on." : "offline: KesherAI's PC is not online now, so the claim was not recorded. Write the line \"Taking: <keys>\" and go on." };
     if (!this.limits.take(`batchClaim:${row.deviceId}`, LIMITS.connectorAsk)) return { error: "Too many claim calls in a minute; try again shortly." };
     const q = parseConnectorQuery({ op, ...args, queryId: randomB64url(12), at: this.now() });
     if (!q) return { error: "Those ids are not allowed." };
     this.audit(`mcp-kesher_${op.replace("-", "_")}`, { deviceId: row.deviceId });
-    const r = await this.askPc(pc, q, CONNECTOR_LIMITS.waitMs);
+    const r = await this.askPcRetry(pc, q, CONNECTOR_LIMITS.waitMs);
     if ("error" in r) return r;
     if (!r.answer.ok) return { error: r.answer.text ?? "The PC refused." };
     const { doc, part, parts } = r.answer;
     return { text: r.answer.text ?? "Received.", pc: r.pc, ...(doc !== undefined ? { doc } : {}), ...(part ? { part } : {}), ...(parts ? { parts } : {}) };
   }
 
+  /**
+   * {@link askPc} with one retry (Roee, 08.12: calls failed for minutes with "did not answer"): a try that got no answer, or
+   * an answer starting "busy:" (the PC's fast lane gave up on a slow op), is made once more after a short backoff, with a
+   * new query id. Only for the ops in CONNECTOR_RETRY_OPS (a repeat changes nothing there); the others (`add`, `action`,
+   * `approve`, `job-action`) are tried once, because the first may have been done. The PC going offline between the
+   * tries ends it at once with the offline reason.
+   */
+  private async askPcRetry(pc: { id: string; name: string; publicKey: string }, q: ConnectorQuery, wait: number): Promise<{ answer: ConnectorAnswer; pc: string } | { error: string; timedOut?: true }> {
+    const first = await this.askPc(pc, q, wait);
+    const slow = "error" in first ? first.timedOut === true : first.answer.ok === false && /^busy:/.test(first.answer.text ?? "");
+    if (!slow || !CONNECTOR_RETRY_OPS.includes(q.op)) return first;
+    await new Promise((r) => setTimeout(r, Math.min(CONNECTOR_LIMITS.retryBackoffMs, Math.floor(wait / 3))));
+    if (!this.presence().find((d) => d.id === pc.id)?.online) return { error: `offline: "${pc.name}" went offline while this call waited; try again when it is on.` };
+    const second = await this.askPc(pc, { ...q, queryId: randomB64url(12), at: this.now() }, wait);
+    // Both tries failed: the second's reason (it names the wait); a "busy:" answer from the PC is passed on as it is.
+    return "error" in second && second.timedOut ? { ...second, error: `${second.error} (tried twice)` } : second;
+  }
+
+  /** How long ago a PC last sent anything, in whole seconds (a heartbeat comes about every half minute); undefined if never seen. */
+  private silentSeconds(pcId: string): number | undefined {
+    const seen = this.presence().find((d) => d.id === pcId)?.lastSeen;
+    const at = seen ? Date.parse(seen) : NaN;
+    return Number.isFinite(at) ? Math.max(0, Math.round((this.now() - at) / 1000)) : undefined;
+  }
+
   /** Seals one checked query to a PC over its open socket (never queued) and waits for its answer. */
-  private async askPc(pc: { id: string; name: string; publicKey: string }, q: ConnectorQuery, wait: number): Promise<{ answer: ConnectorAnswer; pc: string } | { error: string }> {
+  private async askPc(pc: { id: string; name: string; publicKey: string }, q: ConnectorQuery, wait: number): Promise<{ answer: ConnectorAnswer; pc: string } | { error: string; timedOut?: true }> {
     const key = await this.ownKey();
     if (!key) return { error: "The hub has no key yet." };
     const { queryId, ...rest } = q;
@@ -1666,7 +1692,14 @@ export class Hub {
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.asks.delete(queryId);
-        resolve({ error: `"${pc.name}" did not answer in time (an older KesherAI, or it is busy); try again.` });
+        // Two different reasons, said apart: a link that went quiet (asleep, a dead socket) and a PC that is there but loaded.
+        const quiet = this.silentSeconds(pc.id);
+        const secs = Math.round(wait / 1000);
+        const error =
+          quiet !== undefined && quiet > 90
+            ? `offline: "${pc.name}" has been silent for ${quiet} s (asleep, or its link is stale), so it did not answer in time; try again when it is awake.`
+            : `busy: "${pc.name}" is online but did not answer ${q.op} within ${secs} s (its server is loaded, or an older KesherAI). Try again in a minute. A call that adds something may already have gone through: check the list before repeating.`;
+        resolve({ error, timedOut: true });
       }, wait);
       this.asks.set(queryId, {
         pc: pc.id,
@@ -1677,7 +1710,7 @@ export class Hub {
         },
       });
       // Straight to the open socket: not written to the queue (this.store), so it is never kept.
-      if (!this.sockets.send(pc.id, { t: "deliver", env })) this.asks.get(queryId)?.done({ error: `"${pc.name}" is not online now.` });
+      if (!this.sockets.send(pc.id, { t: "deliver", env })) this.asks.get(queryId)?.done({ error: `offline: "${pc.name}" is not online now.` });
     });
   }
 
