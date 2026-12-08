@@ -22,6 +22,7 @@ import { StudyVideo } from "../../StudyVideo";
 import { StudyTeachBack } from "../../StudyTeachBack";
 import { StudyVideoLecture } from "../../StudyVideoLecture";
 import { L, LectureRow, askChat, call, fmtName, go } from "./common";
+import { Segmented } from "../../ui/Segmented";
 
 /** A lecture's flowchart as boxes and arrows (or its source, when it is not a simple flowchart). */
 function FlowView({ src }: { src: string }) {
@@ -232,13 +233,11 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
       {l.web && <p className="muted small">🔗 {L("נשמר מ:", "Saved from:")} <a href={l.web} target="_blank" rel="noopener noreferrer" dir="ltr">{l.web.replace(/^https?:\/\//, "").slice(0, 80)}</a></p>}
       {l.recording && <LectureAudio courseId={courseId} lecture={l} player={player} {...(startAt !== undefined && !(l.youtube || l.videoFile) ? { startAt } : {})} onRemoved={() => setL({ ...l, recording: undefined })} onTime={(t) => setHeard(Math.floor(t))} />}
       {l.recording && !(l.youtube || l.videoFile) && <StudyTimeNotes base={base} lecture={l} now={heard ?? 0} onLecture={setL} onSeek={(sec) => { const a = player.current; if (a) { a.currentTime = sec; void a.play().catch(() => undefined); } }} />}
-      <div className="seg-pills" role="tablist" aria-label={L("תצוגה", "View")}>
-        {(["watch", "summary", "terms", "diagram", "sheet", "slides", "video", "teach", "read", "portions", "text"] as const).filter((v) => (v !== "watch" || l.youtube || l.videoFile) && (v !== "portions" || l.text.length > 12_000)).map((v) => (
-          <button key={v} type="button" role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => setView(v)}>
-            {{ watch: L("▶ הרצאה בווידאו", "▶ Video lecture"), summary: L("סיכום", "Summary"), terms: L("מונחים", "Terms"), diagram: L("תרשים", "Diagram"), video: L("🎬 סרטון", "🎬 Video"), teach: L("🎓 ללמד בחזרה", "🎓 Teach back"), read: L("🖍 קריאה והדגשה", "🖍 Read and highlight"), sheet: L("📄 דף סיכום", "📄 One-page sheet"), portions: L("📖 קריאה במנות", "📖 Read in portions"), slides: L("📑 שקפים", "📑 Slides"), text: L("הטקסט המלא", "Full text") }[v]}
-          </button>
-        ))}
-      </div>
+      <Segmented aria-label={L("תצוגה", "View")} value={view} onChange={setView}
+        options={(["watch", "summary", "terms", "diagram", "sheet", "slides", "video", "teach", "read", "portions", "text"] as const).filter((v) => (v !== "watch" || l.youtube || l.videoFile) && (v !== "portions" || l.text.length > 12_000)).map((v) => ({
+          id: v,
+          label: { watch: L("▶ הרצאה בווידאו", "▶ Video lecture"), summary: L("סיכום", "Summary"), terms: L("מונחים", "Terms"), diagram: L("תרשים", "Diagram"), video: L("🎬 סרטון", "🎬 Video"), teach: L("🎓 ללמד בחזרה", "🎓 Teach back"), read: L("🖍 קריאה והדגשה", "🖍 Read and highlight"), sheet: L("📄 דף סיכום", "📄 One-page sheet"), portions: L("📖 קריאה במנות", "📖 Read in portions"), slides: L("📑 שקפים", "📑 Slides"), text: L("הטקסט המלא", "Full text") }[v],
+        }))} />
       <div className="study-lecture-body" onMouseUp={pickSelection} onTouchEnd={() => setTimeout(pickSelection, 50)} onKeyUp={pickSelection}>
         {view === "watch" ? <StudyVideoLecture base={base} lecture={l} {...(startAt !== undefined ? { startAt } : {})} onLecture={setL} />
           : view === "video" ? <StudyVideo base={base} lecture={l} onLecture={setL} />
@@ -327,9 +326,7 @@ function LecturePictures({ base }: { base: string }) {
   return (
     <details className="study-notes" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && !got.image && !busy) void find("image"); }}>
       <summary>{L("תמונות, אנימציות וסרטונים מוויקישיתוף", "Pictures, animations and videos from Wikimedia")}</summary>
-      <div className="seg-pills" role="tablist" aria-label={L("סוג", "Kind")} style={{ marginTop: 8 }}>
-        {KINDS.map(([k, he, en]) => <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => void find(k)}>{L(he, en)}</button>)}
-      </div>
+      <Segmented aria-label={L("סוג", "Kind")} className="study-kinds" value={kind} onChange={(k) => void find(k)} options={KINDS.map(([k, he, en]) => ({ id: k, label: L(he, en) }))} />
       {busy && <p className="muted small">{L("מחפש…", "Searching…")}</p>}
       {r && (r.pictures.length ? (
         <div className="study-pics">

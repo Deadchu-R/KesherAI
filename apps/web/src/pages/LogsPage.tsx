@@ -8,6 +8,7 @@ import type { ModelInfo, ModelListing } from "../api";
 import { LogAlertToggle } from "./LogAlertToggle";
 import { UsageLogView } from "./UsageLogView";
 import "./logs-page.css";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -324,11 +325,17 @@ export function LogsPage() {
             })}
           </select>
           <div className="row logs-tabs">
-            <div className="seg-pills" role="tablist" aria-label={L("תצוגה", "View")}>
-              <button type="button" role="tab" aria-selected={tab === "patterns" && !merging} className={tab === "patterns" && !merging ? "on" : ""} onClick={() => { setMerging(false); setTab("patterns"); }}>{L("תבניות", "Patterns")}</button>
-              <button type="button" role="tab" aria-selected={tab === "lines" && !merging} className={tab === "lines" && !merging ? "on" : ""} onClick={() => { setMerging(false); setTab("lines"); }}>{L("שורות", "Lines")}</button>
-              <button type="button" role="tab" aria-selected={merging} className={merging ? "on" : ""} title={L("שורות של כמה יומנים ברצף אחד לפי זמן", "Lines of several logs in one list by time")} onClick={() => { setMerging((x) => !x); setMergeIds((cur) => (cur.length ? cur : source ? [source] : [])); }}>{L("מיזוג", "Merge")}</button>
-            </div>
+            <Segmented aria-label={L("תצוגה", "View")} value={merging ? "merge" : tab}
+              onChange={(id) => {
+                if (id === "merge") { setMerging(true); setMergeIds((cur) => (cur.length ? cur : source ? [source] : [])); return; }
+                setMerging(false);
+                setTab(id);
+              }}
+              options={[
+                { id: "patterns" as const, label: L("תבניות", "Patterns") },
+                { id: "lines" as const, label: L("שורות", "Lines") },
+                { id: "merge" as const, title: L("שורות של כמה יומנים ברצף אחד לפי זמן", "Lines of several logs in one list by time"), label: L("מיזוג", "Merge") },
+              ]} />
             {current && !merging && <span className="muted small grow log-source-note" dir="auto">{nameOf(current)}{current.modified ? ` · ${L("נכתב", "written")} ${ago(current.modified, he())}` : ""}</span>}
           </div>
 

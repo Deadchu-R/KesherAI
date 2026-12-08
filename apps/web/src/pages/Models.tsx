@@ -23,6 +23,7 @@ import { HarnessButton } from "../ModelHarness";
 import { ModelFolders } from "../ModelFolders";
 import { RouterModelCard } from "../settings/AutoModelSection";
 import { standbyText, useStandby } from "../standby";
+import { Segmented } from "../ui/Segmented";
 
 interface Recommended {
   id: string; name: string; repo: string; sizeGb: number; goodForCode: boolean; downloaded: boolean;
@@ -437,11 +438,7 @@ export function ModelsPage() {
         ))}
       </nav>
       {group.kinds.length > 1 && (
-        <div className="seg-pills" role="group" aria-label={group.label}>
-          {group.kinds.map((k) => (
-            <button key={k} type="button" aria-pressed={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{categoryLabel(k)}</button>
-          ))}
-        </div>
+        <Segmented aria-label={group.label} value={tab} onChange={setTab} options={group.kinds.map((k) => ({ id: k, label: categoryLabel(k) }))} />
       )}
 
       {error && <p className="error">{error}</p>}

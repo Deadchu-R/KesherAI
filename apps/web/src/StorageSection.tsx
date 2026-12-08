@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { startPolling } from "./poll";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -317,22 +318,18 @@ function AppsDialog({ onClose }: { onClose: () => void }) {
           <strong className="grow">{L(`תוכנות ומשחקים${apps ? ` (${all.length})` : ""}`, `Programs and games${apps ? ` (${all.length})` : ""}`)}</strong>
           <input type="search" dir="auto" placeholder={L("חיפוש…", "Search…")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <div className="seg-pills" role="tablist">
-          {(["all", "games", "programs", "store"] as const).map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={only === k} className={only === k ? "on" : ""} onClick={() => setOnly(k)}>
-              {{ all: L("הכל", "All"), games: L("משחקים", "Games"), programs: L("תוכנות", "Programs"), store: "Store" }[k]}
-            </button>
-          ))}
-        </div>
+        <Segmented aria-label={L("סוג", "Kind")} value={only} onChange={setOnly}
+          options={(["all", "games", "programs", "store"] as const).map((k) => ({ id: k, label: { all: L("הכל", "All"), games: L("משחקים", "Games"), programs: L("תוכנות", "Programs"), store: "Store" }[k] }))} />
         {drives.length > 1 && (
-          <div className="seg-pills" role="tablist" aria-label={L("כונן", "Drive")}>
-            <button type="button" role="tab" aria-selected={drive === "all"} className={drive === "all" ? "on" : ""} onClick={() => setDrive("all")}>{L("כל הכוננים", "All drives")}</button>
-            {drives.map(([d, bytes]) => (
-              <button key={d} type="button" role="tab" aria-selected={drive === d} className={drive === d ? "on" : ""} onClick={() => setDrive(d)} title={L(`רק מה שמותקן ב־${d}`, `Only what is installed on ${d}`)}>
-                <span dir="ltr">{d}</span>{bytes ? <span className="muted small" dir="ltr">{size(bytes)}</span> : null}
-              </button>
-            ))}
-          </div>
+          <Segmented aria-label={L("כונן", "Drive")} value={drive} onChange={setDrive}
+            options={[
+              { id: "all", label: L("כל הכוננים", "All drives") },
+              ...drives.map(([d, bytes]) => ({
+                id: d,
+                title: L(`רק מה שמותקן ב־${d}`, `Only what is installed on ${d}`),
+                label: <><span dir="ltr">{d}</span>{bytes ? <span className="muted small" dir="ltr">{size(bytes)}</span> : null}</>,
+              })),
+            ]} />
         )}
         {games === null && <p className="muted small">{L("מחפש משחקים ב־Steam, ‏Epic ו־Xbox…", "Looking for games in Steam, Epic and Xbox…")}</p>}
         {!apps ? (
