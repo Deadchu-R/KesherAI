@@ -1820,6 +1820,12 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .lib-group.cat-coded h2 { border-inline-start: 3px solid var(--cat); padding-inline-start: 8px; min-width: 0; overflow-wrap: anywhere; font-size: 1rem; }
 .lib-group.cat-coded .lib-card { border-inline-start: 3px solid var(--cat); }
 .lib-card .row { flex-wrap: wrap; }
+/* Colour-coded editable lists (Personas, Prompts; editable-groups.ts): a stripe on the heading and each card. */
+.list-group.cat-coded h2 { border-inline-start: 3px solid var(--cat); padding-inline-start: 8px; min-width: 0; overflow-wrap: anywhere; font-size: 1rem; }
+.list-group.cat-coded .persona-card { border-inline-start: 3px solid var(--cat); min-width: 0; }
+.list-group.cat-coded .persona-card .row { flex-wrap: wrap; }
+.list-group.cat-coded .persona-card strong, .list-group.cat-coded .persona-card .persona-text { min-width: 0; overflow-wrap: anywhere; }
+.list-group.cat-coded .persona-mark { background: color-mix(in srgb, var(--cat) 18%, var(--panel-2)); color: var(--cat); }
 .add-pop { min-width: 260px; max-height: min(70vh, 560px); overflow: auto; gap: 1px; }
 .add-pop hr { border: 0; border-top: 1px solid var(--border); margin: 4px 6px; }
 .add-pop > a { display: block; padding: 8px 10px; border-radius: 8px; color: inherit; text-decoration: none; }

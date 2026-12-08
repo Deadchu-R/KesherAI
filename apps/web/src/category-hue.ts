@@ -48,6 +48,13 @@ const HUES: Record<string, number> = {
   settings: 355,
   design: 315,
   other: 270,
+  // The Personas page's groups (editable-groups.ts; `chat` and `knowledge`-like blue are apart): agent, knowledge base.
+  agent: 310,
+  knowledge: 205,
+  // The Prompts page's groups (editable-groups.ts): fields form, text after the command, fixed text.
+  form: 285,
+  input: 175,
+  fixed: 35,
   // The computers menu's states (ComputersMenu): ready, asleep, not answering.
   online: 140,
   asleep: 45,

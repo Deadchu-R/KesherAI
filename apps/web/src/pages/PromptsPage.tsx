@@ -2,17 +2,24 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Segmented } from "../ui/Segmented";
+import { categoryStyle } from "../category-hue";
+import { groupByKind, promptKind, PROMPT_KINDS, type PromptKind } from "../editable-groups";
 import { refreshPrompts, usePrompts, type SavedPrompt } from "../SlashMenu";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Draft = Omit<SavedPrompt, "id"> & { id?: string };
 const HE_TITLES: Record<string, string> = { summarize: "סיכום", translate: "תרגום (עברית ⇄ אנגלית)", fix: "תיקון באג", explain: "הסבר פשוט", email: "כתיבת מייל", review: "סקירת קוד" };
 
+const KIND_NAME: Record<PromptKind, [string, string]> = { form: ["עם טופס", "With a form"], input: ["עם טקסט אחרי הפקודה", "Takes your text"], fixed: ["טקסט קבוע", "Fixed text"] };
+
 /** The prompt library: prompts run with `/command` in any message box. */
 export function PromptsPage() {
   const prompts = usePrompts().filter((p) => !p.plugin);
   const [templates, setTemplates] = useState<Draft[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [kind, setKind] = useState<PromptKind | "all">("all");
+  const light = document.documentElement.dataset.light === "1";
   useEffect(() => {
     void api<{ templates: Draft[] }>("/api/prompts").then((r) => setTemplates(r.templates), () => undefined);
   }, []);
@@ -53,16 +60,27 @@ export function PromptsPage() {
       ) : (
         <div className="row"><button type="button" className="primary" onClick={() => setDraft({ command: "", title: "", text: "" })}>{L("+ פרומפט חדש", "+ New prompt")}</button></div>
       )}
-      {prompts.map((p) => (
-        <section key={p.id} className="card persona-card">
-          <div className="row">
-            <strong className="slash-cmd" dir="ltr">/{p.command}</strong>
-            <span className="muted small" dir="auto">{p.title}</span>
-            <span className="grow" />
-            <button type="button" onClick={() => setDraft(p)}>{L("עריכה", "Edit")}</button>
-            <button type="button" onClick={() => void remove(p)}>{L("מחיקה", "Delete")}</button>
-          </div>
-          <p className="muted small persona-text" dir="auto">{p.text.length > 240 ? `${p.text.slice(0, 240)}…` : p.text}</p>
+      {prompts.length > 1 && (
+        <Segmented aria-label={L("סינון פרומפטים", "Filter prompts")} value={kind} onChange={setKind} options={[
+          { id: "all", label: L("הכול", "All") },
+          ...PROMPT_KINDS.map((k) => ({ id: k, label: L(...KIND_NAME[k]) })),
+        ]} />
+      )}
+      {groupByKind(prompts, PROMPT_KINDS, promptKind, kind).map((g) => (
+        <section key={g.kind} className="stack list-group cat-coded" style={categoryStyle(g.kind, light)}>
+          <h2>{L(...KIND_NAME[g.kind])}</h2>
+          {g.items.map((p) => (
+            <section key={p.id} className="card persona-card">
+              <div className="row">
+                <strong className="slash-cmd" dir="ltr">/{p.command}</strong>
+                <span className="muted small" dir="auto">{p.title}</span>
+                <span className="grow" />
+                <button type="button" onClick={() => setDraft(p)}>{L("עריכה", "Edit")}</button>
+                <button type="button" onClick={() => void remove(p)}>{L("מחיקה", "Delete")}</button>
+              </div>
+              <p className="muted small persona-text" dir="auto">{p.text.length > 240 ? `${p.text.slice(0, 240)}…` : p.text}</p>
+            </section>
+          ))}
         </section>
       ))}
       {!draft && templates.some((tp) => !have.has(tp.command)) && (

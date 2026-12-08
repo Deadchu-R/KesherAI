@@ -6,10 +6,14 @@ import { ModelMenu } from "../ModelMenu";
 import { refreshPersonas, usePersonas, type Persona } from "../Personas";
 import { useModels } from "../useModels";
 import { Select } from "../ui/Select";
+import { Segmented } from "../ui/Segmented";
+import { categoryStyle } from "../category-hue";
+import { groupByKind, personaKind, PERSONA_KINDS, type PersonaKind } from "../editable-groups";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Draft = Omit<Persona, "id"> & { id?: string };
 const HE_NAMES: Record<string, string> = { "Unity mentor": "מנטור Unity", "Code reviewer": "סוקר קוד", Translator: "מתרגם", Editor: "עורך לשון", Teacher: "מורה" };
+const KIND_NAME: Record<PersonaKind, [string, string]> = { agent: ["סוכנים", "Agents"], knowledge: ["עם מאגר ידע", "With a knowledge base"], chat: ["שיחה", "Chat"] };
 const localName = (n: string) => (getLocale() === "he" ? HE_NAMES[n] ?? n : n);
 
 /** Personas: saved assistants with their own instructions, model and knowledge base. */
@@ -22,6 +26,8 @@ export function PersonasPage() {
   const [describe, setDescribe] = useState("");
   const [building, setBuilding] = useState(false);
   const [web, setWeb] = useState(true);
+  const [kind, setKind] = useState<PersonaKind | "all">("all");
+  const light = document.documentElement.dataset.light === "1";
   // Agent Builder: the chat model writes the assistant from a description; you review it before saving.
   const build = async () => {
     if (!describe.trim()) return;
@@ -136,19 +142,30 @@ export function PersonasPage() {
         <div className="row"><button type="button" className="primary" onClick={() => setDraft({ name: "", instructions: "" })}>{L("+ פרסונה חדשה", "+ New persona")}</button></div>
         </>
       )}
-      {personas.map((p) => (
-        <section key={p.id} className="card persona-card">
-          <div className="row">
-            <span className="persona-mark" aria-hidden>{p.icon || p.name.slice(0, 1)}</span>
-            <strong>{p.name}</strong>
-            {p.agentWhen && <span className="pill small" title={p.agentWhen}>{L("סוכן", "Agent")}</span>}
-            <span className="muted small">{[p.modelId?.split("/").slice(-1)[0], p.knowledge && `${L("ידע", "Knowledge")}: ${p.knowledge}`].filter(Boolean).join(" · ")}</span>
-            <span className="grow" />
-            <button type="button" className="primary" onClick={() => void chat(p)}>{L("שיחה חדשה", "New chat")}</button>
-            <button type="button" onClick={() => setDraft(p)}>{L("עריכה", "Edit")}</button>
-            <button type="button" onClick={() => void remove(p)}>{L("מחיקה", "Delete")}</button>
-          </div>
-          <p className="muted small persona-text" dir="auto">{p.instructions.length > 220 ? `${p.instructions.slice(0, 220)}…` : p.instructions}</p>
+      {personas.length > 1 && (
+        <Segmented aria-label={L("סינון פרסונות", "Filter personas")} value={kind} onChange={setKind} options={[
+          { id: "all", label: L("הכול", "All") },
+          ...PERSONA_KINDS.map((k) => ({ id: k, label: L(...KIND_NAME[k]) })),
+        ]} />
+      )}
+      {groupByKind(personas, PERSONA_KINDS, personaKind, kind).map((g) => (
+        <section key={g.kind} className="stack list-group cat-coded" style={categoryStyle(g.kind, light)}>
+          <h2>{L(...KIND_NAME[g.kind])}</h2>
+          {g.items.map((p) => (
+            <section key={p.id} className="card persona-card">
+              <div className="row">
+                <span className="persona-mark" aria-hidden>{p.icon || p.name.slice(0, 1)}</span>
+                <strong>{p.name}</strong>
+                {p.agentWhen && <span className="pill small" title={p.agentWhen}>{L("סוכן", "Agent")}</span>}
+                <span className="muted small">{[p.modelId?.split("/").slice(-1)[0], p.knowledge && `${L("ידע", "Knowledge")}: ${p.knowledge}`].filter(Boolean).join(" · ")}</span>
+                <span className="grow" />
+                <button type="button" className="primary" onClick={() => void chat(p)}>{L("שיחה חדשה", "New chat")}</button>
+                <button type="button" onClick={() => setDraft(p)}>{L("עריכה", "Edit")}</button>
+                <button type="button" onClick={() => void remove(p)}>{L("מחיקה", "Delete")}</button>
+              </div>
+              <p className="muted small persona-text" dir="auto">{p.instructions.length > 220 ? `${p.instructions.slice(0, 220)}…` : p.instructions}</p>
+            </section>
+          ))}
         </section>
       ))}
       {!draft && <FoundPersonas />}

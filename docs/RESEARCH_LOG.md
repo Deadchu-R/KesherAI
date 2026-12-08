@@ -5586,3 +5586,9 @@ Node 22), not on the PC.
 - Language and weight: pure TypeScript with no dependencies (`library-groups.ts`, `plugin-store-filter.ts`, tests next to them) plus CSS only; no extra request or process. To measure: nothing (render cost is a few dozen cards).
 - Tasks: check Libraries and Plugin store at 390/1280, light and dark, in chat (LIST_PAGES) and remote.
 - Stopped at: both code done; next in the refresh is Personas and Prompts (editable lists).
+
+## 2026-12-08 Personas and Prompts colour refresh (build note, no new research)
+- Reused the Libraries / Plugin store pattern: a derived group per item (no category field exists), a stripe from `categoryStyle`, and the shared `Segmented` filter. Personas: agent / knowledge base / chat; Prompts: form / takes your text / fixed text (`apps/web/src/editable-groups.ts`).
+- Language and weight: pure TypeScript in the web bundle, one pass over the list; nothing to move to another runtime.
+- Backlog check: the "landing page" item already has its pipeline (`.github/workflows/docs.yml` publishes it with the API reference into the site repo); the other open Chat/UI and Platform items wait on accounts, a macOS/Linux run or a PC check.
+- Stopped at: built; next in line is a look on the PC and phone, then the landing page item's wording to be confirmed with the lead.
