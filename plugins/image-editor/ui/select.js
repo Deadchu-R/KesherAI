@@ -113,3 +113,93 @@ export function maskToRgba(m) {
   }
   return out;
 }
+
+// ---------- gradient on a layer mask, feather and smooth (Photoshop's Gradient tool, Select > Modify > Feather / Smooth) ----------
+
+/**
+ * Where a point lies on a gradient, 0 at its start and 1 at its end (clamped).
+ * "linear": the drag's line, projected; "radial": the distance from the start, the drag's length being the radius.
+ * @param {number} x the point
+ * @param {number} y the point
+ * @param {{x0:number,y0:number,x1:number,y1:number,type?:"linear"|"radial"}} g the drag, start to end, in picture pixels
+ */
+export function gradientPosition(x, y, g) {
+  const dx = g.x1 - g.x0, dy = g.y1 - g.y0;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return 0;
+  const t = g.type === "radial" ? Math.sqrt(((x - g.x0) ** 2 + (y - g.y0) ** 2) / len2) : ((x - g.x0) * dx + (y - g.y0) * dy) / len2;
+  return Math.max(0, Math.min(1, t));
+}
+
+/**
+ * Paints a gradient onto a mask's alpha plane (what shows, 0 to 255): fully shown at the start of the drag, fully hidden
+ * at its end (`reverse` swaps them). One call is one undo step in the editor.
+ * @param {Uint8ClampedArray} alpha the mask's alpha, `w * h` long; changed in place
+ * @param {number} w mask width
+ * @param {number} h mask height
+ * @param {{x0:number,y0:number,x1:number,y1:number,type?:"linear"|"radial",reverse?:boolean,ox?:number,oy?:number}} g the drag in picture pixels; `ox`, `oy` is where the mask's top-left sits in the picture
+ * @param {Uint8ClampedArray|null} [cover] how much each pixel may change (0 to 255, e.g. a feathered selection); null = all
+ * @returns false when the drag has no length (nothing changed)
+ */
+export function applyGradient(alpha, w, h, g, cover = null) {
+  if (g.x0 === g.x1 && g.y0 === g.y1) return false;
+  const ox = g.ox || 0, oy = g.oy || 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const c = cover ? cover[i] : 255;
+      if (!c) continue;
+      const t = gradientPosition(x + ox, y + oy, g);
+      const v = 255 * (g.reverse ? t : 1 - t);
+      alpha[i] = Math.round(alpha[i] + (v - alpha[i]) * (c / 255));
+    }
+  }
+  return true;
+}
+
+/** One blur pass along a line of `n` values (`stride` apart), a box of half-width `b`; the edge value repeats past the ends. */
+function boxLine(src, dst, start, stride, n, b) {
+  const get = (k) => src[start + Math.max(0, Math.min(n - 1, k)) * stride];
+  let sum = 0;
+  for (let k = -b; k <= b; k++) sum += get(k);
+  const size = 2 * b + 1;
+  for (let k = 0; k < n; k++) {
+    dst[start + k * stride] = sum / size;
+    sum += get(k + b + 1) - get(k - b);
+  }
+}
+
+/** A Gaussian-like blur (three box passes, sigma = `sigma`) of a w*h plane of numbers; a new Float32Array. */
+function blurPlane(plane, w, h, sigma) {
+  const b = Math.max(1, Math.round(sigma - 0.5));
+  let a = Float32Array.from(plane), t = new Float32Array(plane.length);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < h; y++) boxLine(a, t, y * w, 1, w, b);
+    for (let x = 0; x < w; x++) boxLine(t, a, x, w, h, b);
+  }
+  return a;
+}
+
+/**
+ * Feather (Photoshop's Select > Modify > Feather): the selection's edge fades over about `radius` pixels each way.
+ * @param {Uint8Array} m the selection, 1 = selected
+ * @returns {Uint8ClampedArray} a soft selection, 0 to 255 (the input is not changed); radius 0 gives it unsoftened
+ */
+export function featherMask(m, w, h, radius) {
+  const r = Math.min(Math.max(0, Number(radius) || 0), 250);
+  const plane = new Float32Array(m.length);
+  for (let i = 0; i < m.length; i++) plane[i] = m[i] ? 255 : 0;
+  const out = r > 0 ? blurPlane(plane, w, h, r / 2) : plane;
+  return Uint8ClampedArray.from(out, (v) => Math.round(v));
+}
+
+/**
+ * Smooth (Photoshop's Select > Modify > Smooth): rounds jagged edges and drops specks, by blurring and cutting at half.
+ * @returns {Uint8Array} the new 0/1 selection; the input is not changed
+ */
+export function smoothMask(m, w, h, radius) {
+  const r = Math.min(Math.max(0, Math.round(Number(radius) || 0)), 100);
+  if (r === 0) return Uint8Array.from(m);
+  const soft = featherMask(m, w, h, r * 2);
+  return Uint8Array.from(soft, (v) => (v >= 128 ? 1 : 0));
+}

@@ -11,7 +11,7 @@
   const HE = {
     editIn: "ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", make3d: "צור מודל תלת ממד מזה", make3dHint: "חפץ אחד, במחשב שלך", making3d: "יוצר את מודל התלת ממד… (כמה דקות, במחשב שלך)", model3dDownloading: "מודל התלת ממד בהורדה (עיגול ההורדות); נסה שוב כשיסתיים.",
     new: "חדש…", open: "פתח תמונה…", openRecent: "פתח אחרונים…", placeChat: "הוסף מהקבצים של הצ׳אט…", placeBank: "הוסף מבנק היצירות…", fromProject: "פתח מפרויקט משחק…", hPlace: "הוספת תמונה", openProject: "פתח פרויקט…", saveProject: "שמור פרויקט", export: "ייצא PNG", fit: "התאם",
-    brushH: "מברשת", hardness: "קשיחות", flow: "אטימות", selectionH: "בחירה", selAll: "הכל", selNone: "בטל", selInvert: "הפוך", selGrow: "הרחב", selShrink: "צמצם", wandNew: "חדשה", wandAdd: "הוסף", wandSub: "הסר", wandContig: "רק האזור הצמוד", wandHint: "הקש על צבע · Shift מוסיף · Alt מסיר", wandNone: "לא נבחר כלום; נסה סבילות גבוהה יותר", hWand: "שרביט קסמים", hSelGrow: "הרחבת הבחירה", hSelShrink: "צמצום הבחירה", clear: "נקה",
+    brushH: "מברשת", hardness: "קשיחות", flow: "אטימות", selectionH: "בחירה", selAll: "הכל", selNone: "בטל", selInvert: "הפוך", selGrow: "הרחב", selShrink: "צמצם", wandNew: "חדשה", wandAdd: "הוסף", wandSub: "הסר", wandContig: "רק האזור הצמוד", wandHint: "הקש על צבע · Shift מוסיף · Alt מסיר", wandNone: "לא נבחר כלום; נסה סבילות גבוהה יותר", hWand: "שרביט קסמים", hSelGrow: "הרחבת הבחירה", featherPx: "מריחה", selFeather: "מרח קצוות", selSmooth: "החלק", hSelFeather: "מריחת קצוות הבחירה", hSelSmooth: "החלקת קצוות הבחירה", selNeed: "אין בחירה; בחר משהו קודם", gradLinear: "ישר", gradRadial: "מעגלי", gradReverse: "הפוך", gradHint: "גרור על התמונה: המסכה מראה בהתחלה ומסתירה בסוף", maskGradient: "מעבר", hGradient: "מעבר צבע במסכה", gradAdded: "נוספה מסכה והמעבר צויר עליה. אפשר לצייר עליה עוד.", hSelShrink: "צמצום הבחירה", clear: "נקה",
     aiH: "AI (מודל התמונות שלך)", promptPh: "תאר מה לצייר…", aiLayer: "שכבה חדשה ממילים", aiInpaint: "צייר מחדש את הבחירה", strength: "כמה לשנות", aiUpscale: "הגדל פי 4", aiNoBg: "✂ הסרת רקע", aiExpand: "⤢ הרחבה ב-AI", expandAll: "‎+25% מכל הצדדים", expandSame: "התמונה כבר בצורה הזאת", hExpand: "הרחבה", expandLayer: "הקצוות שהורחבו", tapSel: "🎯 בחירה בהקשה", tapWorking: "מחפש את האובייקט… (Segment Anything במחשב)", tapNone: "לא נמצא שם כלום; הקש באמצע האובייקט", tapDone: "נבחר. Shift והקשה מוסיפים; שורת המשימות עובדת עליו.", maskH: "מסכה", maskApply: "החל", maskInvert: "הפוך", maskDelete: "מחק", hMask: "הוספת מסכה", hMaskApply: "החלת מסכה", hMaskInvert: "היפוך מסכה", hMaskDelete: "מחיקת מסכה", maskThumb: "המסכה: לבן מראה, שקוף מסתיר. הקש כדי לצייר עליה", maskHint: "מציירים עכשיו על המסכה: המכחול מראה, המחק מסתיר. הקש על התמונה הקטנה כדי לחזור לצייר על השכבה.", noBgWorking: "מסיר את הרקע… (BiRefNet במחשב)", noBgSetup: "מתקין את מסיר הרקע… (פעם אחת)", noBgLayer: "בלי רקע", hNoBg: "הסרת רקע",
     filtersH: "פילטרים (לשכבה הפעילה)", apply: "החל", layersH: "שכבות", layerOpacity: "אטימות שכבה",
     newH: "תמונה חדשה", width: "רוחב", height: "גובה", whiteBg: "רקע לבן", cancel: "ביטול", create: "צור",
@@ -253,6 +253,15 @@
     if (selection) {
       x.fillStyle = selection.inverted ? "#000" : "#fff";
       x.fill(selection.path);
+      if (selection.soft && selection.soft.length === w * h) {
+        // A feathered selection (feather in select.js): its soft 0..255 map, flipped when inverted.
+        const img = x.createImageData(w, h);
+        for (let i = 0; i < selection.soft.length; i++) {
+          const v = selection.inverted ? 255 - selection.soft[i] : selection.soft[i];
+          img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255;
+        }
+        x.putImageData(img, 0, 0);
+      }
     }
     return c;
   }
@@ -403,6 +412,7 @@
     else if (t === "picker") pick(p);
     else if (t === "tapsel") tapSelect(p, e.shiftKey);
     else if (t === "wand") wandSelect(p, e);
+    else if (t === "gradient") { if (!l) { drag = null; return msg(T("noLayer", "No active layer")); } }
   });
   view.addEventListener("pointermove", (e) => {
     if (!drag) return;
@@ -423,6 +433,13 @@
       draftPath = new Path2D();
       if (drag.t === "rect") draftPath.rect(x, y, w, h);
       else draftPath.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+      draw();
+    } else if (drag.t === "gradient") {
+      // The line you are drawing (a circle for radial) shows as the marching outline until you let go.
+      draftPath = new Path2D();
+      if ($("gradType").value === "radial") draftPath.arc(drag.start.x, drag.start.y, Math.hypot(p.x - drag.start.x, p.y - drag.start.y), 0, Math.PI * 2);
+      else { draftPath.moveTo(drag.start.x, drag.start.y); draftPath.lineTo(p.x, p.y); }
+      drag.last = p;
       draw();
     } else if (drag.t === "lasso") {
       drag.points.push(p);
@@ -451,6 +468,7 @@
       draftPath = null;
       draw();
     }
+    if (drag.t === "gradient") { draftPath = null; applyGradientDrag(drag.start, drag.last); }
     if (drag.t === "move") renderLayers();
     drag = null;
   });
@@ -1712,6 +1730,49 @@
     const bits = S.combineMasks(selectionBits(), hit, (e.shiftKey || e.altKey ? S.selectMode(e.shiftKey, e.altKey) : $("wandMode").value));
     if (!setSelectionBits(bits)) msg(T("wandNone", "Nothing selected; try a higher tolerance"), true);
   }
+  // Gradient on the layer mask (Photoshop's Gradient tool on a mask): a drag draws it, the whole drag is one undo step.
+  // A layer without a mask gets one (showing everything) in the same step; the selection, soft or hard, limits it.
+  function applyGradientDrag(a, b) {
+    const l = active();
+    if (!S || !l || (a.x === b.x && a.y === b.y)) return;
+    remember(T("hGradient", "Gradient on the mask"));
+    const fresh = !l.mask;
+    if (fresh) l.mask = makeMask(l, false);
+    onMask = true;
+    const mw = l.mask.width, mh = l.mask.height;
+    const g = l.mask.getContext("2d", { willReadFrequently: true });
+    const img = g.getImageData(0, 0, mw, mh);
+    const alpha = new Uint8ClampedArray(mw * mh);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = img.data[i * 4 + 3];
+    let cover = null;
+    if (selection) {
+      // The selection as 0..255 over the mask's pixels (the mask may be a different size from the picture).
+      const sc = document.createElement("canvas");
+      sc.width = mw; sc.height = mh;
+      sc.getContext("2d").drawImage(selectionMask(), -l.x, -l.y);
+      const sd = sc.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, mw, mh).data;
+      cover = new Uint8ClampedArray(mw * mh);
+      for (let i = 0; i < cover.length; i++) cover[i] = sd[i * 4];
+    }
+    S.applyGradient(alpha, mw, mh, { x0: a.x, y0: a.y, x1: b.x, y1: b.y, type: $("gradType").value, reverse: $("gradReverse").checked, ox: l.x, oy: l.y }, cover);
+    for (let i = 0; i < alpha.length; i++) { img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255; img.data[i * 4 + 3] = alpha[i]; }
+    g.putImageData(img, 0, 0);
+    renderLayers();
+    draw();
+    if (fresh) msg(T("gradAdded", "A mask was added and the gradient drawn on it. You can paint on it more."));
+  }
+  $("maskGradient").onclick = () => { setTool("gradient"); app.classList.remove("sheet", "sheet-layers", "sheet-ai", "sheet-top"); };
+  // Feather (soft edge, kept as a 0..255 map the selection's mask and AI repaint use) and Smooth (rounder edge).
+  $("featherPx").oninput = () => { $("featherOut").textContent = $("featherPx").value; };
+  $("selFeather").onclick = () => {
+    if (!selection || !S) return msg(T("selNeed", "Nothing is selected; select something first"), true);
+    selection.soft = S.featherMask(selectionBits(), doc.w, doc.h, +$("featherPx").value);
+    draw();
+  };
+  $("selSmooth").onclick = () => {
+    if (!selection || !S) return msg(T("selNeed", "Nothing is selected; select something first"), true);
+    setSelectionBits(S.smoothMask(selectionBits(), doc.w, doc.h, Math.max(1, Math.round(+$("featherPx").value / 4))));
+  };
   // Grow / Shrink (Photoshop's Select > Modify > Expand / Contract), 2 px a press.
   for (const [id, n] of [["selGrow", 2], ["selShrink", -2]]) {
     $(id).onclick = () => {
@@ -1783,7 +1844,7 @@
     if ((e.ctrlKey || e.metaKey) && k === "d") { e.preventDefault(); $("selNone").click(); return; }
     if (k === " ") { spaceDown = true; stage.style.cursor = "grab"; e.preventDefault(); return; }
     if (k === "delete" || k === "backspace") return clearSelection();
-    const map = { u: "shape", t: "text", c: "crop", b: "brush", e: "eraser", m: "rect", w: "wand", l: "lasso", v: "move", g: "fill", i: "picker", h: "hand" };
+    const map = { u: "shape", t: "text", c: "crop", r: "gradient", b: "brush", e: "eraser", m: "rect", w: "wand", l: "lasso", v: "move", g: "fill", i: "picker", h: "hand" };
     if (map[k]) setTool(map[k]);
     if (k === "[") $("size").value = String(Math.max(1, +$("size").value - 5));
     if (k === "]") $("size").value = String(+$("size").value + 5);
@@ -2160,12 +2221,12 @@
   document.querySelectorAll(".phonebar [data-phone]").forEach((b) => (b.onclick = () => {
     const what = b.dataset.phone;
     if (what === "fit") return fit();
-    // Select: rectangle, then lasso, then rectangle again.
-    setTool(what === "select" ? (tool === "rect" ? "lasso" : "rect") : what === "crop" || what === "text" || what === "shape" ? what : "brush");
+    // Select: rectangle, then lasso, then magic wand, then rectangle again.
+    setTool(what === "select" ? (tool === "rect" ? "lasso" : tool === "lasso" ? "wand" : "rect") : what === "crop" || what === "text" || what === "shape" ? what : "brush");
   }));
 
   // ---------- "?": the shortcuts ----------
-  const KEYS = [["U", "hShape", "Shape (Shift: square, circle, 45°)"], ["T", "hText", "Text"], ["B", "hBrush", "Brush"], ["E", "hEraser", "Eraser"], ["M", "rect", "Rectangle selection"], ["L", "lasso", "Lasso"], ["W", "hWand", "Magic wand"], ["V", "hMove2", "Move"], ["C", "crop", "Crop"], ["G", "hFill", "Fill"], ["I", "picker", "Color picker"], ["H / Space", "hand", "Pan"], ["[  ]", "size", "Size"], ["X", "swap", "Swap colors"], ["Ctrl+Z / Ctrl+Y", "undo", "Undo / redo"], ["Ctrl+A / Ctrl+D", "selAll", "Select all / deselect"], ["Ctrl+J", "duplicate", "Duplicate layer"], ["Ctrl+E", "mergeDown", "Merge down"], ["Ctrl+S", "saveProject", "Save project"], ["Ctrl+Shift+E", "export", "Export PNG"], ["Ctrl+0", "fit", "Fit"], ["Ctrl+Enter", "toChat", "Send to the chat"], ["Del", "clear", "Clear"]];
+  const KEYS = [["U", "hShape", "Shape (Shift: square, circle, 45°)"], ["T", "hText", "Text"], ["B", "hBrush", "Brush"], ["E", "hEraser", "Eraser"], ["M", "rect", "Rectangle selection"], ["L", "lasso", "Lasso"], ["W", "hWand", "Magic wand"], ["V", "hMove2", "Move"], ["C", "crop", "Crop"], ["G", "hFill", "Fill"], ["R", "hGradient", "Gradient on the layer mask"], ["I", "picker", "Color picker"], ["H / Space", "hand", "Pan"], ["[  ]", "size", "Size"], ["X", "swap", "Swap colors"], ["Ctrl+Z / Ctrl+Y", "undo", "Undo / redo"], ["Ctrl+A / Ctrl+D", "selAll", "Select all / deselect"], ["Ctrl+J", "duplicate", "Duplicate layer"], ["Ctrl+E", "mergeDown", "Merge down"], ["Ctrl+S", "saveProject", "Save project"], ["Ctrl+Shift+E", "export", "Export PNG"], ["Ctrl+0", "fit", "Fit"], ["Ctrl+Enter", "toChat", "Send to the chat"], ["Del", "clear", "Clear"]];
   function showKeys() {
     $("keysTable").replaceChildren(...KEYS.map(([k, key, en]) => {
       const tr = document.createElement("tr");

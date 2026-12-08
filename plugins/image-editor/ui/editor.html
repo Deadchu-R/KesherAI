@@ -33,12 +33,15 @@
         <label><span data-t="hardness">Hardness</span> <input type="range" id="hardness" min="0" max="100" value="80" /></label>
         <label><span data-t="flow">Opacity</span> <input type="range" id="flow" min="1" max="100" value="100" /></label>
       </div>
-      <div class="ctx" data-for="rect ellipse lasso">
+      <div class="ctx" data-for="rect ellipse lasso wand">
         <button id="selAll" data-t="selAll">Select all</button>
         <button id="selNone" data-t="selNone">Deselect</button>
         <button id="selInvert" data-t="selInvert">Invert</button>
         <button id="selGrow" data-t="selGrow">Grow</button>
         <button id="selShrink" data-t="selShrink">Shrink</button>
+        <label title="Feather radius in pixels"><span data-t="featherPx">Feather</span> <input type="range" id="featherPx" min="1" max="100" value="8" /> <output id="featherOut">8</output></label>
+        <button id="selFeather" data-t="selFeather">Feather</button>
+        <button id="selSmooth" data-t="selSmooth">Smooth</button>
         <button id="selClear" data-t="clear">Clear</button>
         <button id="selToAi" data-t="toAi">Repaint with AI…</button>
       </div>
@@ -73,6 +76,14 @@
         </select>
         <span class="muted" data-t="wandHint">Tap a colour · Shift adds · Alt removes</span>
       </div>
+      <div class="ctx" data-for="gradient">
+        <select id="gradType" title="Gradient shape">
+          <option value="linear" data-t="gradLinear">Linear</option>
+          <option value="radial" data-t="gradRadial">Radial</option>
+        </select>
+        <label><input type="checkbox" id="gradReverse" /> <span data-t="gradReverse">Reverse</span></label>
+        <span class="muted" data-t="gradHint">Drag on the picture: the mask shows at the start, hides at the end</span>
+      </div>
       <div class="ctx" data-for="move hand picker"><span class="muted" id="ctxHint"></span></div>
       <span class="grow"></span>
       <span class="muted" id="zoomInfo"></span>
@@ -95,6 +106,7 @@
       <button data-tool="brush" title="Brush (B)">🖌</button>
       <button data-tool="eraser" title="Eraser (E)">⌫</button>
       <button data-tool="fill" title="Fill (G)">🪣</button>
+      <button data-tool="gradient" title="Gradient on the layer mask (R): drag; linear or radial">◐</button>
       <button data-tool="picker" title="Color picker (I)">💧</button>
       <hr />
       <button data-tool="hand" title="Hand (H, space)">✋</button>
@@ -189,7 +201,7 @@
             <input type="range" id="layerOpacity" min="0" max="100" value="100" aria-label="Opacity" />
           </div>
           <div class="layers" id="layers"></div>
-          <div class="row" id="maskTools" hidden><span class="muted small grow" data-t="maskH">Mask</span><button id="maskApply" data-t="maskApply">Apply</button><button id="maskInvert" data-t="maskInvert">Invert</button><button id="maskDelete" data-t="maskDelete">Delete</button></div>
+          <div class="row" id="maskTools" hidden><span class="muted small grow" data-t="maskH">Mask</span><button id="maskApply" data-t="maskApply">Apply</button><button id="maskGradient" data-t="maskGradient">Gradient</button><button id="maskInvert" data-t="maskInvert">Invert</button><button id="maskDelete" data-t="maskDelete">Delete</button></div>
           <div class="row layer-actions">
             <button id="addLayer" title="New layer">＋</button>
             <button id="dupLayer" title="Duplicate">⧉</button>
