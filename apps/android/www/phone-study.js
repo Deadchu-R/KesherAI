@@ -1,11 +1,11 @@
-/* global fetch, localStorage, document, alert, confirm, crypto, Node, navigator, AudioContext, btoa, setInterval, clearInterval, setTimeout, clearTimeout, File, URL, indexedDB, MediaRecorder, Blob */
+/* global fetch, createImageBitmap, localStorage, document, alert, confirm, crypto, Node, navigator, AudioContext, btoa, setInterval, clearInterval, setTimeout, clearTimeout, File, URL, indexedDB, MediaRecorder, Blob */
 /**
  * Study on the phone itself, with no computer: courses, lectures (pasted or typed with the keyboard's voice typing),
  * summaries, flashcards on the FSRS schedule, quizzes graded by code, medication calculations and lab values. The
  * model is the one chosen on the phone (Chat tab). Everything is kept on this phone (localStorage).
  * The same shapes as the computer's Study page (packages/shared/src/study.ts), so courses can move to it later.
  */
-import { schedulerFor, courseRetention, suggestRetention, clampRetention, RETENTION_MIN_REVIEWS, RETENTION_MIN, RETENTION_MAX, DEFAULT_RETENTION, backlogOrder, calcCorrect, createEmptyCard, jsonIn, LAB_VALUES, practiceProblem, clinicalField, detectField, formatStats, weakLectures, STUDY_FIELDS, benefitsFor, mergeCourseData, examPlan, cardsToReview, findPassages, tutorMessages, explainMessages, gradeMessages, gradeLine, cleanScript, MISSED_PROMPT, TRANSLATE_PROMPT, AUDIO_PROMPT, shareCourse, openSharedCourse, parseFlow, studyStreak, studyDays, focusWeek, pastExamStyle, parseSyllabus, syllabusNow, SYLLABUS_PROMPT, dayKey, checkCalcQuestion, studyNext, cardsToTsv, cardsFromTsv, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, toolsFor, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, searchStudy, courseSummaryInput, parseCourseSummary, extractiveSummary, offlineTerms, clozeQuestions, exportDeck, parseDeck, mergeDeck } from "./vendor/study-core.js";
+import { schedulerFor, courseRetention, suggestRetention, clampRetention, RETENTION_MIN_REVIEWS, RETENTION_MIN, RETENTION_MAX, DEFAULT_RETENTION, backlogOrder, calcCorrect, createEmptyCard, jsonIn, LAB_VALUES, practiceProblem, clinicalField, detectField, formatStats, weakLectures, STUDY_FIELDS, benefitsFor, mergeCourseData, examPlan, cardsToReview, findPassages, tutorMessages, explainMessages, gradeMessages, gradeLine, cleanScript, MISSED_PROMPT, TRANSLATE_PROMPT, AUDIO_PROMPT, shareCourse, openSharedCourse, parseFlow, studyStreak, studyDays, focusWeek, pastExamStyle, parseSyllabus, syllabusNow, SYLLABUS_PROMPT, dayKey, checkCalcQuestion, studyNext, cardsToTsv, cardsFromTsv, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, toolsFor, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, openGradeMessages, openMark, parseOpenQuestions, searchStudy, courseSummaryInput, parseCourseSummary, extractiveSummary, offlineCourseSummary, offlineTerms, clozeQuestions, exportDeck, parseDeck, mergeDeck, withDeckPictures, picturesForDeck, parsePictures, withPicture, pictureKey, fitSize, placeDeckPictures, applyPlacement, TERM_PICS_KEY } from "./vendor/study-core.js";
 import { studyPlus } from "./phone-study-plus.js";
 
 const KEY = "kesherai-study";
@@ -120,9 +120,35 @@ async function ankiShare(c) {
   a.click();
 }
 
+/** Her term pictures, kept on this phone only (same key and format as the computer page). */
+function termPics() {
+  try { return parsePictures(localStorage.getItem(TERM_PICS_KEY)); } catch { return {}; }
+}
+
+/** Stores the pictures map; false when the storage is full or blocked. */
+function saveTermPics(map) {
+  try { localStorage.setItem(TERM_PICS_KEY, JSON.stringify(map)); return true; } catch { return false; }
+}
+
+/** Shrinks a picked image to a small JPEG data URL (nothing is uploaded). */
+async function shrinkPic(file) {
+  if (!file.type.startsWith("image/")) return undefined;
+  const bmp = await createImageBitmap(file);
+  const { w, h } = fitSize(bmp.width, bmp.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d")?.drawImage(bmp, 0, 0, w, h);
+  bmp.close();
+  return canvas.toDataURL("image/jpeg", 0.7);
+}
+
 /** The course's cards with their progress (schedule and reviews) as a JSON deck file, through the share sheet. */
-async function deckShare(c) {
-  const f = new File([JSON.stringify(exportDeck(c.name, c.cards ?? [], c.reviews ?? []))], `${c.name}.kesherai-deck.json`, { type: "application/json" });
+async function deckShare(c, withPictures = false) {
+  const deck = exportDeck(c.name, c.cards ?? [], c.reviews ?? []);
+  // Her term pictures only when she ticked the box (the same opt-in as on the computer).
+  const out = withPictures ? withDeckPictures(deck, picturesForDeck(termPics(), c.lectures ?? [])) : deck;
+  const f = new File([JSON.stringify(out)], `${c.name}.kesherai-deck.json`, { type: "application/json" });
   if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f], title: c.name }).catch(() => undefined);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(f);
@@ -613,6 +639,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
     const now = Date.now();
     const due = cardsToReview(toData(c), now).length;
     const plan = examPlan(toData(c), now);
+    const deckPics = el("input", { type: "checkbox", "aria-label": L("כולל תמונות של מונחים", "Include term pictures") });
     root.append(back({ at: "home" }), el("h2", { dir: "auto" }, c.name),
       el("div", { class: "ph-btns" },
         el("button", { type: "button", class: "primary", disabled: !due, onclick: () => go({ at: "review", course: c.id }) }, L(`חזרה (${due})`, `Review (${due})`)),
@@ -621,7 +648,8 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
         el("button", { type: "button", onclick: () => void shareFile(c) }, L("שיתוף הקורס", "Share the course")),
         c.cards?.length ? el("button", { type: "button", onclick: () => void ankiShare(c) }, L("ייצוא ל-Anki / Quizlet", "Export to Anki / Quizlet")) : "",
         el("button", { type: "button", onclick: () => ankiPick.click() }, L("ייבוא כרטיסיות", "Import cards")),
-        c.cards?.length ? el("button", { type: "button", onclick: () => void deckShare(c) }, L("ייצוא חפיסה עם התקדמות", "Export deck with progress")) : "",
+        c.cards?.length ? el("button", { type: "button", onclick: () => void deckShare(c, deckPics.checked) }, L("ייצוא חפיסה עם התקדמות", "Export deck with progress")) : "",
+        c.cards?.length ? el("label", { class: "ph-filter", style: "overflow-wrap: anywhere" }, deckPics, " ", L("כולל תמונות של מונחים", "Include term pictures")) : "",
         el("button", { type: "button", onclick: () => deckPick.click() }, L("ייבוא חפיסה", "Import deck")),
         el("button", { type: "button", onclick: () => go({ at: "summary", course: c.id }) }, L("סיכום הקורס", "Course summary")),
         el("button", { type: "button", onclick: () => go({ at: "tools", course: c.id }) }, L("כלים לתחום", "Field tools")),
@@ -664,7 +692,11 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
       const m = mergeDeck(c.cards ?? [], c.reviews ?? [], deck, uid);
       c.cards = m.cards;
       c.reviews = m.reviews;
-      if (commit()) { alert(L(`נוספו ${m.added} כרטיסיות עם ההתקדמות`, `${m.added} cards added with their progress`)); draw(); }
+      // Her term pictures in the file go into the lectures with the same title and term; hers are never replaced.
+      const placed = placeDeckPictures(deck.termPictures ?? [], c.lectures ?? [], termPics());
+      if (placed.place.length) saveTermPics(applyPlacement(termPics(), placed));
+      const note = deck.termPictures?.length ? L(`, ${placed.place.length} תמונות הוצבו`, `, ${placed.place.length} pictures placed`) : "";
+      if (commit()) { alert(L(`נוספו ${m.added} כרטיסיות עם ההתקדמות${note}`, `${m.added} cards added with their progress${note}`)); draw(); }
     } });
     root.append(deckPick);
     const exam = el("input", { type: "date", value: c.examDate || "", "aria-label": L("תאריך המבחן", "Exam date"), onchange: (e) => { const v = e.target.value; if (v) c.examDate = v; else delete c.examDate; if (commit()) draw(); } });
@@ -867,7 +899,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
       notesBox(l, c),
       picturesBox(l),
       flowView(l.diagram),
-      l.terms?.length && el("section", { class: "api" }, el("h2", {}, L("מונחים", "Terms")), ...termRows(l.terms, c)),
+      l.terms?.length && el("section", { class: "api" }, el("h2", {}, L("מונחים", "Terms")), ...termRows(l.terms, c, l)),
       view.more && el("section", { class: "api" }, el("h2", {}, L("סרטונים ומאמרים", "Videos and articles")), ...view.more.map((r) => el("div", { class: "ph-row" }, el("span", {}, el("a", { href: r.url, target: "_blank", rel: "noreferrer" }, r.title), el("br"), el("small", { class: "muted" }, r.snippet))))),
       el("details", {}, el("summary", {}, L("הטקסט המלא", "Full text")), fullText())].filter((k) => k != null && k !== false && k !== 0 && k !== ""));
   }
@@ -887,7 +919,28 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
           return [i > 0 ? el("span", { class: "ph-flow-arrow", "aria-hidden": "true" }, into?.label ? `${into.label} ↓` : "↓") : null, el("span", { class: "ph-flow-box", dir: "auto" }, label(id))];
         })));
   };
-  const termRows = (list, c) => list.map((t) => el("div", { class: "ph-row" }, el("span", { dir: "auto" }, el("b", {}, t.term), t.en && t.en !== t.term ? el("small", { class: "muted", dir: "ltr" }, " · " + t.en) : null, el("br"), el("small", {}, t.explain), c ? plus.whereBtn(c, t) : null)));
+  /** The terms as rows; with the lecture `l`, each row also has her own picture (add, change, remove), kept on this phone only. */
+  const termRows = (list, c, l) => list.map((t) => el("div", { class: "ph-row" }, el("span", { dir: "auto", style: "min-width: 0; overflow-wrap: anywhere" }, el("b", {}, t.term), t.en && t.en !== t.term ? el("small", { class: "muted", dir: "ltr" }, " · " + t.en) : null, el("br"), el("small", {}, t.explain), c ? plus.whereBtn(c, t) : null, l ? termPicture(l, t) : null)));
+
+  /** One term's picture with its buttons (the picker takes a gallery image or a camera photo, shrunk to about 220 px). */
+  function termPicture(l, t) {
+    const key = pictureKey(l.id, t.term);
+    const url = termPics()[key];
+    const pick = el("input", { type: "file", accept: "image/*", hidden: true, onchange: async (e) => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (!f) return;
+      const u = await shrinkPic(f).catch(() => undefined);
+      if (!u) return alert(L("אי אפשר לקרוא את התמונה.", "Could not read that picture."));
+      if (!saveTermPics(withPicture(termPics(), key, u))) return alert(L("אין מקום לשמור את התמונה.", "No room to keep the picture."));
+      draw();
+    } });
+    return el("div", { class: "ph-btns", style: "flex-wrap: wrap; align-items: center" },
+      url ? el("img", { src: url, alt: L(`התמונה שלי: ${t.term}`, `My picture: ${t.term}`), style: "max-width: 100%; max-height: 120px; border-radius: 8px" }) : null,
+      el("button", { type: "button", onclick: () => pick.click() }, url ? L("להחליף תמונה", "Change picture") : L("הוספת תמונה", "Add picture")),
+      url ? el("button", { type: "button", onclick: () => { saveTermPics(withPicture(termPics(), key, undefined)); draw(); } }, L("הסרה", "Remove")) : null,
+      pick);
+  }
 
   function drugBtn(c, l) {
     const b = el("button", { type: "button" }, L("כרטיסי תרופות", "Drug cards"));
@@ -942,8 +995,14 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
         for (let step = 0; step < 20; step++) {
           const inp = courseSummaryInput(c, 12000);
           if (!inp) break;
-          const r = await need([{ role: "system", content: `${COURSE_SUMMARY_PROMPT}${hint(c)}` }, { role: "user", content: inp.user }], btn);
+          const r = await need([{ role: "system", content: `${COURSE_SUMMARY_PROMPT}${hint(c)}` }, { role: "user", content: inp.user }], btn, true);
           if (r === undefined) return;
+          // No model on this phone: one topic per lecture by plain rules from the lecture summaries.
+          if (r === null) {
+            const off = offlineCourseSummary(c);
+            if (off) { c.courseSummary = off; commit(); }
+            break;
+          }
           const next = parseCourseSummary(r, c.courseSummary, inp.ids);
           if (!next) { alert(L("המודל לא כתב סיכום. נסי שוב.", "The model did not write a summary. Try again.")); return; }
           c.courseSummary = next;
@@ -961,7 +1020,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
         const parts = q ? s.text.split(/\n(?=## )/).filter((p) => p.toLowerCase().includes(q)) : [s.text];
         out.textContent = parts.join("\n") || L("אין נושא שמזכיר את זה.", "No topic mentions that.");
       };
-      sec.append(find, out, el("small", { class: "muted" }, L(`נבנה מ-${s.lectureIds.length} הרצאות. כל שורה מציינת מאיזו הרצאה היא באה.`, `Built from ${s.lectureIds.length} lectures. Each line says which lecture it came from.`)));
+      sec.append(find, out, s.offline ? el("small", { class: "muted", dir: "auto", style: "overflow-wrap: anywhere" }, "📴 " + L("סיכום לא מקוון (בלי מודל): נושא לכל הרצאה. בחרי מודל צ'אט כדי לאחד לפי נושאים.", "Offline summary (no model): one topic per lecture. Choose a chat model to merge by topic.")) : "", el("small", { class: "muted" }, L(`נבנה מ-${s.lectureIds.length} הרצאות. כל שורה מציינת מאיזו הרצאה היא באה.`, `Built from ${s.lectureIds.length} lectures. Each line says which lecture it came from.`)));
     }
     root.append(back({ at: "course", course: c.id }), sec);
   }
