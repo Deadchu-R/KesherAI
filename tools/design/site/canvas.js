@@ -1,23 +1,27 @@
-// The design document canvas: one zoomable, pannable canvas per category, like a design tool's artboard view.
+// The design document canvas: ONE zoomable, pannable board with every design on it (Roee, 8.12), like a design tool.
+// Each category is a horizontal row (its label at the row's start, its boards along it); the category bar on top jumps
+// to a row (a smooth pan and zoom) and marks the row in view.
 // Mouse: wheel zooms toward the cursor (Shift+wheel pans), drag pans (left or middle button, Space+drag too).
-// Touch: one finger pans, two fingers pinch-zoom. Keys: + − zoom, 0 fit all, 1 for 100%, arrows pan.
-// Each category keeps its own view (for this tab, in sessionStorage).
+// Touch: one finger pans, two fingers pinch-zoom. Keys: + − zoom, 0 fit all, 1 for 100%, arrows pan, PageUp/PageDown
+// the previous/next row. The view is kept for this tab (sessionStorage).
 //
 // index.html is only the frame. The boards come from a small index (boards-index.json: texts, picture URLs and each
 // board's box size), fetched once when the page opens (preloaded by index.html; its URL carries its hash, so the
-// browser's cache keeps it until a publish changes it). Board places are worked out from the index (canvas-math.js
-// unitLayout / flowLayout), and a board's DOM exists only while it is near the screen (culling), so hundreds of boards
-// cost a few dozen elements (2026-12-07: with ~582 boards in the page it barely opened).
+// browser's cache keeps it until a publish changes it). Places are worked out from the index (canvas-math.js
+// rowsLayout: each board centred in its slot, a too-tall one scaled down whole), and only the rows and boards near the
+// screen have DOM (visibleInRows), so hundreds of boards cost a few dozen elements; a pan or zoom only changes one
+// transform on the world layer.
 // Pictures load only when their artboard is on screen and drawn large enough: first a small WebP, and the full PNG
 // only once the board is drawn larger than that and the zoom has rested. A click on an artboard opens its picture
 // (the toolbar's ⧉ turns that off); a double click zooms to the board. No frameworks, no external files.
 /* global devicePixelRatio, document, window, sessionStorage, localStorage, requestAnimationFrame, setTimeout, clearTimeout, matchMedia, location, history, fetch, URL */
-import { clampPan, columnsFor, fitRect, fitWidth, flowLayout, overlaps, pictureFor, pinchView, stepScale, unitLayout, wheelScale, worldView, zoomAt } from "./canvas-math.js";
+import { clampPan, fitRect, overlaps, pictureFor, pinchView, rowAt, rowsLayout, rowView, stepScale, unitLayout, visibleInRows, wheelScale, worldView, zoomAt } from "./canvas-math.js";
 
 document.documentElement.classList.add("js");
 
 const stage = /** @type {HTMLElement} */ (document.getElementById("stage"));
-const worlds = /** @type {HTMLElement[]} */ ([...document.querySelectorAll(".world")]);
+const world = /** @type {HTMLElement} */ (document.getElementById("world"));
+const flow = /** @type {HTMLElement} */ (world.querySelector(".flow"));
 const tabs = /** @type {HTMLAnchorElement[]} */ ([...document.querySelectorAll(".tab")]);
 const pct = /** @type {HTMLOutputElement} */ (document.getElementById("pct"));
 const pdf = /** @type {HTMLAnchorElement} */ (document.getElementById("pdf"));
@@ -33,27 +37,29 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
  * @typedef {{vp:"desktop"|"phone", src:string, th?:string, w?:number, h?:number}} Art
  * @typedef {{id:string, t:string, te:string, r:string, iso?:string, d?:string, n?:1, f?:1, s:string, k:string, w:number, h:number, a:Art[], old?:{id:string,a:Art[]}}} Board
  * @typedef {{slug:string, group:string, pdf?:string, boards:Board[]}} Cat
- * @typedef {{b: Board, el: HTMLElement, x: number, y: number, abs: Array<{img: HTMLImageElement, r: {x:number,y:number,w:number,h:number}}>}} Mounted
+ * @typedef {{x:number,y:number,w:number,h:number,s:number}} Box
+ * @typedef {{b: Board, el: HTMLElement, box: Box, abs: Array<{img: HTMLImageElement, r: {x:number,y:number,w:number,h:number}}>}} Mounted
  */
 
-/** @type {Map<string, {x:number,y:number,s:number}>} Each category's view. */
-const views = new Map(Object.entries(readJson(sessionStorage, "kd-views") ?? {}));
+/** @type {{x:number,y:number,s:number} | undefined} The view kept for this tab. */
+const kept = readJson(sessionStorage, "kd-view");
 let lightbox = localStorage.getItem("kd-lightbox") !== "0";
 /** @type {Map<string, Cat>} The index, per category slug. */
 const cats = new Map();
 /** @type {Map<string, Board[]>} Each category's boards that pass the search and filter. */
 const shown = new Map();
-/** @type {HTMLElement | undefined} */
-let world;
-/** @type {HTMLElement | undefined} The shown world's board area. */
-let flow;
-/** @type {Array<{x:number,y:number}>} Where each shown board of the shown world sits inside `flow`. */
-let places = [];
-let flowTop = 0;
+/** @type {string[]} The categories drawn as rows, top to bottom (those with boards to show). */
+let order = [];
+/** @type {ReturnType<typeof rowsLayout>} */
+let lay = rowsLayout([]);
 let view = { x: 0, y: 0, s: 1 };
 let size = { w: 1, h: 1 };
-/** @type {Map<string, Mounted>} Boards of the shown world whose DOM is on the canvas now. */
+/** The row the category bar marks (-1: none yet). */
+let active = -1;
+/** @type {Map<string, Mounted>} Boards whose DOM is on the canvas now. */
 const mounted = new Map();
+/** @type {Map<number, HTMLElement>} Row bands (with their labels) on the canvas now, per row. */
+const labels = new Map();
 /** @type {Map<string, HTMLElement>} Boards taken off the canvas lately, kept to put back as they were (newest last). */
 const spare = new Map();
 /** How many taken-off boards are kept (their pictures stay loaded; the rest are let go). */
@@ -66,10 +72,6 @@ function readJson(store, key) {
 /** The viewport size. */
 function stageSize() {
   return { w: stage.clientWidth || 1, h: stage.clientHeight || 1 };
-}
-/** The shown category's slug. */
-function catOf(w = world) {
-  return /** @type {string} */ (w?.dataset.cat ?? "");
 }
 
 // ---- The boards index ----
@@ -160,20 +162,21 @@ function buildUnit(b) {
 }
 
 /**
- * Puts a board on the canvas (reusing its kept element when its content is the same).
+ * Puts a board on the canvas (reusing its kept element when its content is the same), centred in its slot and scaled
+ * down whole when its slot is smaller than it.
  * @param {Board} b The board.
- * @param {{x:number,y:number}} p Its place inside the board area.
+ * @param {Box} box Its place in the world (rowsLayout).
  */
-function mount(b, p) {
+function mount(b, box) {
   let u = spare.get(b.id);
   spare.delete(b.id);
   if (!u || u.dataset.k !== b.k) u = buildUnit(b);
-  u.style.left = `${p.x}px`;
-  u.style.top = `${p.y}px`;
-  /** @type {HTMLElement} */ (flow).append(u);
-  const box = unitLayout(b);
+  u.style.left = `${box.x}px`;
+  u.style.top = `${box.y}px`;
+  u.style.transform = box.s < 1 ? `scale(${box.s})` : "";
+  flow.append(u);
   const imgs = /** @type {HTMLImageElement[]} */ ([...u.querySelectorAll(".ab img")]);
-  mounted.set(b.id, { b, el: u, x: p.x, y: p.y, abs: box.abs.map((r, i) => ({ img: imgs[i], r: { x: p.x + r.x, y: flowTop + p.y + r.y, w: r.w, h: r.h } })) });
+  mounted.set(b.id, { b, el: u, box, abs: unitLayout(b).abs.map((r, i) => ({ img: imgs[i], r: { x: box.x + r.x * box.s, y: box.y + r.y * box.s, w: r.w * box.s, h: r.h * box.s } })) });
 }
 /**
  * Takes a board off the canvas, keeping its element (and loaded pictures) for a while in case it comes back.
@@ -187,54 +190,81 @@ function unmount(id) {
   spare.set(id, m.el);
   if (spare.size > SPARE_MAX) spare.delete(/** @type {string} */ (spare.keys().next().value));
 }
-/** Takes every board of the shown world off the canvas. */
-function unmountAll() {
-  for (const id of [...mounted.keys()]) unmount(id);
-}
 
+/**
+ * A row's band: a faint strip as wide as the row, with the category's name and board count at its start (they wrap
+ * inside the label box, never outside). The band is what a far zoom shows instead of boards too small to see.
+ * @param {number} i The row.
+ * @returns {HTMLElement} The band (not yet on the canvas).
+ */
+function buildRow(i) {
+  const c = /** @type {Cat} */ (cats.get(order[i]));
+  const r = lay.rows[i];
+  const e = el("div", "row");
+  Object.assign(e.style, { left: `${lay.w - r.w}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+  const lbl = el("div", "rowlbl");
+  lbl.style.width = `${r.label.w}px`;
+  const name = el("h2", "", c.group);
+  name.dir = "auto";
+  lbl.append(name, el("span", "n", `${shown.get(order[i])?.length ?? 0} לוחות · boards`));
+  e.append(lbl);
+  e.id = `row-${c.slug}`;
+  return e;
+}
+/** A row's band in world pixels (the row is RTL: it ends at the world's right edge). */
+const rowRect = (i) => ({ x: lay.w - lay.rows[i].w, y: lay.rows[i].y, w: lay.rows[i].w, h: lay.rows[i].h });
+/** Boards drawn narrower than this many screen pixels get no DOM (their row's band stands for them). */
+const MIN_BOARD_PX = 16;
+
+/** Screen room above a row for its boards' labels (three lines of 13 px text and a gap) when jumping to it. */
+const LABEL_TOP = 64;
 /** Room kept above a board for its label (world pixels at 100%, grows as the zoom shrinks it). */
 const LABEL_ROOM = 160;
 /**
- * Keeps only the boards near the screen on the canvas: those within half a screen are put on, those more than a
- * screen and a half away are taken off (the gap between the two stops a board flickering at the edge).
+ * Keeps only the rows and boards near the screen on the canvas: those within half a screen are put on, those more
+ * than a screen and a half away are taken off (the gap between the two stops a board flickering at the edge).
  */
 function cull() {
-  if (!world) return;
   const st = stageSize();
-  const near = worldView(view, st, Math.max(st.w, st.h) * 0.5);
-  const far = worldView(view, st, Math.max(st.w, st.h) * 1.5);
-  const list = shown.get(catOf()) ?? [];
   const room = LABEL_ROOM / Math.max(0.05, view.s);
-  list.forEach((b, i) => {
-    const p = places[i];
-    const r = { x: p.x, y: flowTop + p.y - room, w: b.w, h: b.h + room };
-    const m = mounted.get(b.id);
-    if (m && (m.x !== p.x || m.y !== p.y)) unmount(b.id); // moved by a new layout: put on again at its place
-    if (!mounted.has(b.id) && overlaps(r, near)) mount(b, p);
-    else if (mounted.has(b.id) && !overlaps(r, far)) unmount(b.id);
-  });
+  const grow = (r) => ({ x: r.x, y: r.y - room, w: r.w, h: r.h + room });
+  const near = visibleInRows(lay, grow(worldView(view, st, Math.max(st.w, st.h) * 0.5)));
+  const far = worldView(view, st, Math.max(st.w, st.h) * 1.5);
+  const tiny = (box) => box.w * view.s < MIN_BOARD_PX;
+  for (const [id, m] of mounted) if (tiny(m.box) || !overlaps(grow(m.box), far)) unmount(id);
+  for (const [i, e] of labels) if (!lay.rows[i] || !overlaps(rowRect(i), far)) { e.remove(); labels.delete(i); }
+  for (const i of near.rows) if (!labels.has(i)) { const e = buildRow(i); flow.prepend(e); labels.set(i, e); }
+  for (const [i, j] of near.boards) {
+    const b = /** @type {Board[]} */ (shown.get(order[i]))[j];
+    const box = lay.rows[i].boxes[j];
+    if (!mounted.has(b.id) && !tiny(box)) mount(b, box);
+  }
 }
 
-/** Lays out the shown world (column count from the screen width) from the index; no board's DOM is measured. */
+/** Lays out every shown category as a row (from the index; no board's DOM is measured) and starts the canvas afresh. */
 function measure() {
-  if (!world || !flow) return;
-  const list = shown.get(catOf()) ?? [];
-  const keep = new Set(list.map((b) => b.id));
-  for (const id of [...mounted.keys()]) if (!keep.has(id)) unmount(id);
-  const lay = flowLayout(list, columnsFor(stage.clientWidth));
-  places = lay.pos;
-  flow.style.width = `${lay.w}px`;
-  flow.style.height = `${lay.h}px`;
-  flowTop = flow.offsetTop;
-  size = { w: world.offsetWidth, h: world.offsetHeight };
+  for (const id of [...mounted.keys()]) unmount(id);
+  for (const e of labels.values()) e.remove();
+  labels.clear();
+  order = [...cats.keys()].filter((slug) => (shown.get(slug)?.length ?? 0) > 0);
+  lay = rowsLayout(order.map((slug) => /** @type {Board[]} */ (shown.get(slug)).map((b) => ({ w: b.w, h: b.h }))), { rtl: true });
+  size = { w: Math.max(1, lay.w), h: Math.max(1, lay.h) };
+  world.style.width = flow.style.width = `${size.w}px`;
+  world.style.height = flow.style.height = `${size.h}px`;
+  active = -1;
 }
 
 let frame = 0;
-/** Applies the view to the shown world (and the dot grid), then puts on the boards near and loads pictures in sight. */
+/**
+ * Applies the view to the world layer (one transform) and the dot grid; on the next frame puts on the boards near,
+ * loads pictures in sight and marks the row in view on the category bar.
+ * @param {boolean | "jump"} [animate] Animate the move ("jump": the longer glide of a category jump).
+ */
 function apply(animate = false) {
-  if (!world) return;
   view = clampPan(view, size, stageSize());
-  world.classList.toggle("anim", animate && !reduced.matches);
+  const glide = !!animate && !reduced.matches;
+  world.classList.toggle("anim", glide && animate !== "jump");
+  world.classList.toggle("jump", glide && animate === "jump");
   world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.s})`;
   world.style.setProperty("--inv", String(1 / view.s));
   const dot = 24 * view.s >= 8 ? 24 * view.s : 24 * view.s * Math.ceil(8 / (24 * view.s));
@@ -242,10 +272,26 @@ function apply(animate = false) {
   stage.style.setProperty("--dx", `${view.x % dot}px`);
   stage.style.setProperty("--dy", `${view.y % dot}px`);
   pct.value = `${Math.round(view.s * 100)}%`;
-  if (!frame) frame = requestAnimationFrame(() => { frame = 0; cull(); loadVisible(false); });
+  if (!frame) frame = requestAnimationFrame(() => { frame = 0; cull(); loadVisible(false); markRow(); });
   clearTimeout(fullTimer);
   fullTimer = setTimeout(() => loadVisible(true), SETTLE_MS);
   saveSoon();
+}
+
+/** Marks the row in view on the category bar (and its PDF link), only when it changed. */
+function markRow() {
+  const i = rowAt(lay, view, stageSize());
+  if (i === active) return;
+  active = i;
+  const slug = order[i] ?? "";
+  for (const t of tabs) {
+    const on = t.dataset.cat === slug;
+    t.classList.toggle("on", on);
+    if (on) { t.setAttribute("aria-current", "true"); t.scrollIntoView({ block: "nearest", inline: "nearest" }); } else t.removeAttribute("aria-current");
+  }
+  const c = cats.get(slug);
+  pdf.hidden = !c?.pdf;
+  if (c?.pdf) pdf.href = c.pdf;
 }
 
 /** How long the zoom must rest before full pictures load (a pinch or wheel does not start dozens of downloads). */
@@ -270,72 +316,58 @@ function loadVisible(full) {
 }
 
 let saveTimer = 0;
-/** Keeps the category's view for this browser tab (debounced). */
+/** Keeps the view for this browser tab (debounced). */
 function saveSoon() {
-  if (!world) return;
-  views.set(catOf(), view);
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => sessionStorage.setItem("kd-views", JSON.stringify(Object.fromEntries(views))), 300);
-}
-
-/** Shows one category's canvas with its kept view (the first time: its width fits the screen). */
-function show(cat) {
-  const next = worlds.find((w) => w.dataset.cat === cat) ?? worlds[0];
-  if (!next) return;
-  if (world && world !== next) { views.set(catOf(), view); unmountAll(); }
-  for (const w of worlds) w.hidden = w !== next;
-  world = next;
-  flow = /** @type {HTMLElement} */ (next.querySelector(".flow"));
-  for (const t of tabs) {
-    const on = t.dataset.cat === next.dataset.cat;
-    t.classList.toggle("on", on);
-    if (on) { t.setAttribute("aria-current", "page"); t.scrollIntoView({ block: "nearest", inline: "nearest" }); } else t.removeAttribute("aria-current");
-  }
-  pdf.hidden = !next.dataset.pdf;
-  if (next.dataset.pdf) pdf.href = next.dataset.pdf;
-  measure();
-  view = views.get(catOf()) ?? fitWidth(size, stageSize(), 24, 0.5);
-  apply();
-  updateEmpty();
+  saveTimer = setTimeout(() => sessionStorage.setItem("kd-view", JSON.stringify(view)), 300);
 }
 
 /**
- * Where a board is: its category and its index among the shown boards. An old board of a redesign is found as the
- * board that replaced it (they are shown together).
+ * Glides to a category's row: its label and first boards, its whole height (the category bar and #c-<slug> links).
+ * @param {string} slug The category.
+ */
+function jump(slug) {
+  const i = order.indexOf(slug);
+  if (i < 0) return;
+  view = rowView(lay, i, stageSize(), 24, 0.5, LABEL_TOP);
+  apply("jump");
+}
+
+/**
+ * Where a board is: its row and its index in the row. An old board of a redesign is found as the board that replaced
+ * it (they are shown together).
  * @param {string} id The board id.
- * @returns {{cat: string, i: number} | undefined} Its place, or undefined when no shown board matches.
+ * @returns {{row: number, i: number} | undefined} Its place, or undefined when no shown board matches.
  */
 function findBoard(id) {
-  for (const [cat, list] of shown) {
-    const i = list.findIndex((b) => b.id === id || b.old?.id === id);
-    if (i >= 0) return { cat, i };
+  for (let row = 0; row < order.length; row++) {
+    const i = /** @type {Board[]} */ (shown.get(order[row])).findIndex((b) => b.id === id || b.old?.id === id);
+    if (i >= 0) return { row, i };
   }
   return undefined;
 }
 
-/** Zooms to fit one board (and switches to its category; clears the search when it hides the board). */
+/** Zooms to fit one board (clears the search when it hides the board). */
 function focusBoard(id) {
   let at = findBoard(id);
-  if (!at && (q.value || onlyNew.checked)) { q.value = ""; onlyNew.checked = false; runFilter(); at = findBoard(id); }
+  if (!at && (q.value || onlyNew.checked)) { q.value = ""; onlyNew.checked = false; filter(); at = findBoard(id); }
   if (!at) return;
-  if (at.cat !== catOf()) show(at.cat);
-  const b = /** @type {Board[]} */ (shown.get(at.cat))[at.i];
-  const p = places[at.i];
+  const box = lay.rows[at.row].boxes[at.i];
   const label = 140 / Math.max(0.05, view.s); // room for the label above the board
-  view = fitRect({ x: p.x, y: flowTop + p.y - label * 0.4, w: b.w, h: b.h + label * 0.4 }, stageSize(), 32, 1);
-  apply(true);
+  view = fitRect({ x: box.x, y: box.y - label * 0.4, w: box.w, h: box.h + label * 0.4 }, stageSize(), 32, 1);
+  apply("jump");
 }
 
 /** Opens the place a link points to: #c-<category> or #b-<board>. */
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith("b-")) focusBoard(h.slice(2));
-  else show(h.startsWith("c-") ? h.slice(2) : catOf() || (worlds[0]?.dataset.cat ?? ""));
+  else if (h.startsWith("c-")) jump(h.slice(2));
 }
 
-// ---- Search and the "only newest" filter (across every category; the tabs show their match counts) ----
+// ---- Search and the "only newest" filter (across every category; the chips show their match counts) ----
 let filterTimer = 0;
-/** Works out which boards match the search and filter, and updates the tab counts. */
+/** Works out which boards match the search and filter, and updates the chip counts. */
 function runFilter() {
   const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const fresh = onlyNew.checked;
@@ -346,19 +378,19 @@ function runFilter() {
     if (tab) { /** @type {HTMLElement} */ (tab.querySelector(".n")).textContent = String(list.length); tab.classList.toggle("none", list.length === 0); }
   }
 }
-/** Applies the search and filter, then lays out and fits the shown canvas. */
+/** Applies the search and filter, then lays out the rows again and shows the first one. */
 function filter() {
   runFilter();
   measure();
-  view = fitWidth(size, stageSize(), 24, 0.5);
+  view = rowView(lay, 0, stageSize(), 24, 0.5, LABEL_TOP);
   apply(true);
   updateEmpty();
 }
-/** Shows "No boards match" when the shown canvas is empty. */
+/** Shows "No boards match" when no row is left. */
 function updateEmpty() {
   if (!cats.size) return; // the index is still loading (or failed): keep that message
   empty.textContent = empty.dataset.none ?? "";
-  empty.hidden = !world || (shown.get(catOf())?.length ?? 0) > 0;
+  empty.hidden = order.length > 0;
 }
 q.addEventListener("input", () => { clearTimeout(filterTimer); filterTimer = setTimeout(filter, 250); });
 onlyNew.addEventListener("change", filter);
@@ -471,6 +503,7 @@ document.addEventListener("keydown", (e) => {
     "+": () => step(1), "=": () => step(1), "-": () => step(-1), "_": () => step(-1), "0": fitAll, "1": actual,
     ArrowLeft: () => { view = { ...view, x: view.x + d }; apply(true); }, ArrowRight: () => { view = { ...view, x: view.x - d }; apply(true); },
     ArrowUp: () => { view = { ...view, y: view.y + d }; apply(true); }, ArrowDown: () => { view = { ...view, y: view.y - d }; apply(true); },
+    PageUp: () => jump(order[Math.max(0, active - 1)] ?? ""), PageDown: () => jump(order[Math.min(order.length - 1, active + 1)] ?? ""),
   };
   if (e.key === " " && !t.closest("button, a")) { space = true; stage.classList.add("panning"); e.preventDefault(); return; }
   const fn = keys[e.key];
@@ -496,14 +529,20 @@ lb.addEventListener("click", (e) => {
 for (const t of tabs) t.addEventListener("click", (e) => {
   e.preventDefault();
   history.replaceState(null, "", t.getAttribute("href"));
-  show(/** @type {string} */ (t.dataset.cat));
+  jump(/** @type {string} */ (t.dataset.cat));
 });
 window.addEventListener("hashchange", route);
 let resizeTimer = 0;
-window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { measure(); apply(); }, 150); });
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { cull(); apply(); }, 150); });
 loadIndex().then((index) => {
   for (const c of index.cats) cats.set(c.slug, c);
   runFilter();
+  measure();
+  // No auto-zoom on load: the kept view, else the first rows fitted to the screen (a link to a row or board glides there).
+  const k = kept && [kept.x, kept.y, kept.s].every(Number.isFinite) && kept.s > 0 ? kept : undefined;
+  view = k ?? rowView(lay, 0, stageSize(), 24, 0.5, LABEL_TOP);
+  apply();
+  updateEmpty();
   route();
 }, () => {
   empty.textContent = empty.dataset.fail ?? "";

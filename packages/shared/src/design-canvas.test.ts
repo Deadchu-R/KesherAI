@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { artboardSize, canvasActions, canvasArtboards, canvasCategories, canvasPicture, CANVAS_THUMB, proposalCategory, renderPlaceholder, safeCanvasProposals, canvasUndoSecondsLeft, type CanvasProposal } from "./design-canvas.js";
+import { artboardSize, canvasActions, canvasArtboards, canvasCategories, canvasRows, CANVAS_APPROVALS_ROW, canvasPicture, CANVAS_THUMB, proposalCategory, renderPlaceholder, safeCanvasProposals, canvasUndoSecondsLeft, type CanvasProposal } from "./design-canvas.js";
 import { nextProposalState } from "./design-tab.js";
 
 const P = (id: string, screen: string, state: CanvasProposal["state"], receivedAt: string, more: Partial<CanvasProposal> = {}): CanvasProposal => ({ id, title: id, screen, state, receivedAt, render: "done", ...more });
@@ -92,4 +92,25 @@ test("renderPlaceholder: rendering now, waiting (with or without a count), no br
   assert.equal(safeCanvasProposals([{ id: "a", render: "waiting", ahead: 0, game: true }])[0]!.game, true);
   assert.equal(safeCanvasProposals([{ id: "a", render: "waiting", game: "yes" }])[0]!.game, undefined);
   assert.equal(safeCanvasProposals([{ id: "a", render: "waiting", ahead: -1 }])[0]!.ahead, undefined);
+});
+
+test("rows of the one board: approvals on top (from every category, newest first), then each category's other designs", () => {
+  const list = [
+    P("old", "Usage", "superseded", "2026-12-01", { supersededBy: "pub" }),
+    P("pub", "Usage", "published", "2026-12-06"),
+    P("acc", "Usage", "accepted", "2026-12-02"),
+    P("w1", "Usage", "new", "2026-12-03", { updateOf: "acc" }),
+    P("other", "Agents", "new", "2026-12-07"),
+    P("gone", "Chat", "closed", "2026-12-08"),
+  ];
+  const rows = canvasRows(list);
+  assert.deepEqual(rows.map((r) => [r.key, r.approvals, r.boards.map((b) => b.p.id)]), [
+    [CANVAS_APPROVALS_ROW, true, ["other", "w1"]],
+    ["Usage", false, ["acc", "pub"]],
+  ]);
+  assert.equal(rows[0]!.boards[1]!.old?.id, "acc"); // a redesign keeps its old version beside it in the approvals row
+  assert.equal(rows[0]!.boards[0]!.newest, true); // Agents' newest
+  assert.equal(rows[1]!.boards[1]!.newest, true); // Usage's newest arrival moved to the updated board
+  // Nothing waits: the approvals row is still there (empty), so the board says so.
+  assert.deepEqual(canvasRows([P("pub", "Usage", "published", "1")]).map((r) => [r.approvals, r.boards.length]), [[true, 0], [false, 1]]);
 });

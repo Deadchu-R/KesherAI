@@ -71,6 +71,42 @@ export function findDesignRepo(candidates: Array<string | undefined>): string | 
   return [...candidates, here].find((d): d is string => !!d && existsSync(join(d, SCENARIO_DIR)));
 }
 
+/** The scenarios shipped inside the app (desktop package.json extraResources: tools/design/scenarios → design-scenarios). */
+export const BUNDLED_SCENARIOS = "design-scenarios";
+
+/** Where the Design page reads scenarios and writes boards. */
+export interface DesignSources {
+  /** The KesherAI source folder, when one has scenarios (it then also gives the build and Playwright). */
+  repo?: string;
+  /** The scenarios folder. */
+  scenarios: string;
+  /** The design-out folder. */
+  out: string;
+  /** True when the scenarios are the copy shipped in the app (no source folder has them). */
+  bundled: boolean;
+}
+
+/**
+ * The Design page's sources: a KesherAI source folder with scenarios (settings first, then the folder this server runs
+ * from), else the scenarios shipped inside the app, with the boards kept in KesherAI's own data folder (2026-12-08: the
+ * configured folder was an old checkout without tools/design, and the page only said "folder not found").
+ * @param candidates Source folders to try first (from settings).
+ * @param o The app's resources folder (Electron's `process.resourcesPath`), the data folder, and `exists` (tests).
+ * @returns The sources, or undefined when neither a folder nor the app has scenarios.
+ */
+export function findDesignSources(
+  candidates: Array<string | undefined>,
+  o: { resourcesPath?: string | undefined; dataDir: string; exists?: (p: string) => boolean },
+): DesignSources | undefined {
+  const exists = o.exists ?? existsSync;
+  const here = resolve(import.meta.dirname, "../../..");
+  const repo = [...candidates, here].find((d): d is string => !!d && exists(join(d, SCENARIO_DIR)));
+  if (repo) return { repo, scenarios: join(repo, SCENARIO_DIR), out: join(repo, OUT_DIR), bundled: false };
+  const shipped = o.resourcesPath ? join(o.resourcesPath, BUNDLED_SCENARIOS) : undefined;
+  if (shipped && exists(shipped)) return { scenarios: shipped, out: join(o.dataDir, "design-out"), bundled: true };
+  return undefined;
+}
+
 /** The width and height of a PNG, from its header. */
 function pngSize(png: Buffer): { w: number; h: number } {
   return { w: png.readUInt32BE(16), h: png.readUInt32BE(20) };
@@ -297,10 +333,14 @@ async function shoot(browser: PwBrowser, base: string, job: DesignJob, hubBase?:
 
 /** Options for {@link renderDesign}. */
 export interface RenderOptions {
-  /** The KesherAI source folder (with tools/design/scenarios and a build). */
-  repo: string;
-  /** The design-out folder (default tools/design/out/kesher in the repo). */
+  /** The KesherAI source folder (with tools/design/scenarios and a build); absent with the scenarios shipped in the app. */
+  repo?: string;
+  /** The scenarios folder (default tools/design/scenarios in the repo). */
+  scenarios?: string;
+  /** The design-out folder (default tools/design/out/kesher in the repo; required without a repo). */
   out?: string;
+  /** The built interface (default apps/web/dist in the repo; without a repo the app's own `web` resources). */
+  web?: string;
   /** Render only these board ids or names (the rest keep their last picture). */
   only?: string[];
   /** Progress lines. */
@@ -317,8 +357,9 @@ export interface RenderOptions {
 export async function renderDesign(o: RenderOptions): Promise<DesignRenderResult> {
   const started = Date.now();
   const log = o.log ?? (() => undefined);
-  const out = o.out ?? join(o.repo, OUT_DIR);
-  const sdir = join(o.repo, SCENARIO_DIR);
+  if (!o.repo && (!o.scenarios || !o.out)) throw new Error("No scenarios: no KesherAI source folder and none shipped in the app.");
+  const out = o.out ?? join(o.repo!, OUT_DIR);
+  const sdir = o.scenarios ?? join(o.repo!, SCENARIO_DIR);
   const names = (await readdir(sdir)).filter((f) => f.endsWith(".json")).sort();
   const files = await Promise.all(names.map(async (name) => ({ name, text: await readFile(join(sdir, name), "utf8") })));
   const parsed = parseScenarios(files);
@@ -327,14 +368,15 @@ export async function renderDesign(o: RenderOptions): Promise<DesignRenderResult
   const jobs = only ? parsed.jobs.filter((j) => only.includes(j.name.replace(/\.dc\.html$/, "")) || only.includes(j.name.replace(/(Phone)?\.dc\.html$/, ""))) : parsed.jobs;
   if (!jobs.length) throw new Error(errors[0] ?? "No scenarios to render (tools/design/scenarios/*.json).");
 
-  const main = join(o.repo, "packages/core/dist/main.js");
-  const web = join(o.repo, "apps/web/dist");
-  if (!existsSync(main) || !existsSync(join(web, "index.html"))) throw new Error("Build KesherAI in this folder first (pnpm build): the render shoots the built interface.");
+  // Without a source folder the render shoots this app itself: its own server (this file sits beside main.js) and UI.
+  const main = o.repo ? join(o.repo, "packages/core/dist/main.js") : join(import.meta.dirname, "main.js");
+  const web = o.web ?? (o.repo ? join(o.repo, "apps/web/dist") : join((process as { resourcesPath?: string }).resourcesPath ?? "", "web"));
+  if (!existsSync(main) || !existsSync(join(web, "index.html"))) throw new Error(o.repo ? "Build KesherAI in this folder first (pnpm build): the render shoots the built interface." : "This install has no built interface to render the boards from.");
   let pw: { chromium: { launch(o?: Record<string, unknown>): Promise<PwBrowser> } };
   try {
-    pw = createRequire(join(o.repo, "package.json"))("playwright") as typeof pw;
+    pw = createRequire(o.repo ? join(o.repo, "package.json") : import.meta.url)("playwright") as typeof pw;
   } catch {
-    throw new Error("Playwright is not installed in this folder (pnpm install).");
+    throw new Error(o.repo ? "Playwright is not installed in this folder (pnpm install)." : "Rendering the boards needs Playwright, which this install does not have: choose a KesherAI source folder with `pnpm install` in Settings > Task inbox. The boards rendered before still show.");
   }
 
   for (const d of ["project", "shots"]) await mkdir(join(out, d), { recursive: true });
@@ -345,7 +387,7 @@ export async function renderDesign(o: RenderOptions): Promise<DesignRenderResult
   const server = spawn(process.execPath, [main, "--port", String(port), "--data-dir", data, "--no-autodetect", "--web", web], { stdio: "ignore", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, windowsHide: true });
   const shots: Record<string, { png: Buffer; job: DesignJob }> = {};
   // The hub page's files, served locally, when a board is a hub board.
-  const hub = jobs.some((j) => j.target === "hub") ? await startHubServer(hubPublicDir(o.repo)) : undefined;
+  const hub = o.repo && jobs.some((j) => j.target === "hub") ? await startHubServer(hubPublicDir(o.repo)) : undefined;
   try {
     let up = false;
     for (let i = 0; i < 80 && !up; i++) {

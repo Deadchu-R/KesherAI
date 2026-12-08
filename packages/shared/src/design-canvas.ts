@@ -225,3 +225,39 @@ export function canvasPicture(vp: "phone" | "desktop", zoom: number, dpr = 1): "
   const ratio = Number.isFinite(dpr) && dpr > 0 ? Math.min(dpr, 3) : 1;
   return ARTBOARD[vp] * zoom * ratio <= CANVAS_THUMB[vp].w * 1.15 ? "thumb" : "full";
 }
+
+/** One row of the single design board (Roee, 8.12): the approvals row on top, then one row per category. */
+export interface CanvasRow<P extends CanvasProposal = CanvasProposal> {
+  /** Stable key: {@link CANVAS_APPROVALS_ROW} for the approvals row, else the category name ("" = no screen given). */
+  key: string;
+  /** True for the approvals row (designs waiting for a decision, from every category). */
+  approvals: boolean;
+  /** The category name ("" for the approvals row and for designs without a screen). */
+  name: string;
+  boards: Array<CanvasArtboard<P>>;
+}
+
+/** The approvals row's key (no category is called this: names come from screens, cut at 40 characters, never with "\u0000"). */
+export const CANVAS_APPROVALS_ROW = "\u0000approvals";
+
+/**
+ * The rows of the single design board: first the designs waiting for a decision (from every category, newest first;
+ * always there, so "nothing waits" is visible too), then one row per category with its other designs (approved,
+ * published), categories in {@link canvasCategories} order. A design is in one row only; the "newest" marker stays
+ * where {@link canvasArtboards} put it (the category's newest arrival, wherever it is shown).
+ *
+ * @param list - All the proposals.
+ * @returns The rows, top to bottom; categories left with no boards are left out.
+ */
+export function canvasRows<P extends CanvasProposal>(list: readonly P[]): Array<CanvasRow<P>> {
+  const waiting: Array<CanvasArtboard<P>> = [];
+  const rows: Array<CanvasRow<P>> = [];
+  for (const c of canvasCategories(list)) {
+    const all = canvasArtboards(list, c.name);
+    const rest = all.filter((a) => designBucket(a.p.state) !== "waiting");
+    waiting.push(...all.filter((a) => designBucket(a.p.state) === "waiting"));
+    if (rest.length) rows.push({ key: c.name, approvals: false, name: c.name, boards: rest });
+  }
+  waiting.sort((a, b) => b.p.receivedAt.localeCompare(a.p.receivedAt) || a.p.id.localeCompare(b.p.id));
+  return [{ key: CANVAS_APPROVALS_ROW, approvals: true, name: "", boards: waiting }, ...rows];
+}

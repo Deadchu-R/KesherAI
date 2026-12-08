@@ -1,12 +1,13 @@
 /**
- * index.html of the public design site: the design document as a canvas, like a design-tool artboard view. One
- * zoomable, pannable canvas per category (a tab bar on top), every board as artboards placed directly on the canvas
+ * index.html of the public design site: the design document as a canvas, like a design-tool artboard view. ONE
+ * zoomable, pannable board with every design (Roee, 8.12): each category is a row, the category bar on top jumps
+ * between the rows and marks the row in view; every board as artboards placed directly on the canvas
  * (the 1280 px desktop picture with the 390 px phone picture beside it, a small label above: titles, screen, date),
  * the newest board of each category marked, and a redesign's old board beside the new one.
  * The page is static: canvas.css and canvas.js (with canvas-math.js) next to it, no external fonts, scripts or images,
  * and a Content-Security-Policy that only allows the site's own files.
  *
- * index.html itself is only the frame (bar, tabs, one empty canvas per category, toolbar): the boards are in a small
+ * index.html itself is only the frame (bar, category chips, one empty canvas, toolbar): the boards are in a small
  * index, boards-index.json ({@link canvasIndex}), that canvas.js fetches once (and keeps for the next visit), and a
  * board's DOM is built only while it is near the screen (2026-12-07: with ~582 boards in the page it barely opened).
  */
@@ -156,13 +157,14 @@ export function renderIndexHtml(groups: SiteGroup[], assetV?: string, indexV?: s
   const indexUrl = `${CANVAS_INDEX_FILE}${indexV ? `?v=${esc(indexV)}` : ""}`;
   let top: { g: SiteGroup; b: SiteBoard } | undefined;
   let total = 0;
-  const worlds = groups.map((g) => {
+  for (const g of groups) {
     const shown = g.boards.filter((b) => !b.replacedBy);
     total += shown.length;
     const newest = shown.find((b) => b.newest);
     if (newest && (!top || (newest.date ?? "") > (top.b.date ?? ""))) top = { g, b: newest };
-    return `<section class="world" id="c-${esc(g.slug)}" data-cat="${esc(g.slug)}" aria-label="${esc(g.group)}" hidden${g.pdf ? ` data-pdf="${esc(g.pdf)}"` : ""}><h2 class="wtitle" dir="auto">${esc(g.group)}</h2><div class="flow"></div></section>`;
-  }).join("\n");
+  }
+  // One world for every category (canvas.js lays the rows out); #c-<slug> links jump to a row.
+  const worlds = `<section class="world" id="world" aria-label="כל העיצובים · All designs"><div class="flow"></div></section>`;
   const tabs = groups.map((g) => `<a class="tab" href="#c-${esc(g.slug)}" data-cat="${esc(g.slug)}"><span dir="auto">${esc(g.group)}</span> <span class="n">${g.boards.filter((b) => !b.replacedBy).length}</span></a>`).join("");
   const newestLink = top ? `<a class="top-new" href="#b-${esc(top.b.id)}"><span class="badge">החדש ביותר · Newest</span> <span dir="auto">${esc(top.b.title)}</span> <span class="muted">${esc(top.g.group)}${top.b.date ? ` · ${esc(formatDate(top.b.date))}` : ""}</span></a>` : "";
   const btn = (act: string, text: string, title: string): string => `<button type="button" data-act="${act}" title="${title}" aria-label="${title}">${text}</button>`;
@@ -184,7 +186,7 @@ export function renderIndexHtml(groups: SiteGroup[], assetV?: string, indexV?: s
 ${newestLink}
 <div class="find"><input id="q" type="search" placeholder="חיפוש · Search" aria-label="חיפוש לוחות · Search boards" autocomplete="off"><label class="chk"><input id="only-new" type="checkbox"> רק החדשים · Only newest</label></div>
 </header>
-<nav class="tabs" aria-label="קטגוריות · Categories">${tabs}</nav>
+<nav class="tabs" aria-label="קפיצה לקטגוריה · Jump to a category">${tabs}</nav>
 <main class="stage" id="stage" tabindex="0" data-index="${indexUrl}" aria-label="קנבס העיצוב: גלגלת או צביטה להגדלה, גרירה להזזה · Design canvas: wheel or pinch to zoom, drag to pan">
 ${worlds}
 <p class="empty" data-none="אין לוחות שמתאימים · No boards match" data-fail="לא ניתן לטעון את הלוחות · Could not load the boards">טוען… · Loading…</p>

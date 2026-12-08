@@ -68,17 +68,23 @@ button, input { font: inherit; color: inherit; }
 .stage.panning { cursor: grabbing; }
 .stage:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 html.js .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
-.world[hidden] { display: none; }
 .world.anim { transition: transform .22s ease-out; }
-@media (prefers-reduced-motion: reduce) { .world.anim { transition: none; } }
+/* A category jump glides a little longer, so the eye follows the move from row to row. */
+.world.jump { transition: transform .45s cubic-bezier(.3, .7, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .world.anim, .world.jump { transition: none; } }
 
 /* World units are real pixels: a desktop artboard is 1280 wide, a phone artboard 390, as rendered. canvas.js places
-   every board and artboard from the boards index (canvas-math.js unitLayout / flowLayout), so nothing here wraps. */
-.wtitle { font-size: 64px; margin: 0 0 560px; font-weight: 700; color: var(--muted); }
+   every row, board and artboard from the boards index (canvas-math.js rowsLayout / unitLayout), so nothing here wraps.
+   Each category is one row: a faint band with its name at the row's start (right, RTL). */
 .flow { position: relative; }
-.unit { position: absolute; }
+.row { position: absolute; background: rgb(255 255 255 / .025); border-radius: 48px; pointer-events: none; }
+.rowlbl { position: absolute; inset-inline-start: 0; top: 0; bottom: 0; box-sizing: border-box; padding: 60px; display: flex; flex-direction: column; justify-content: center; gap: 24px; overflow: hidden; }
+.rowlbl h2 { margin: 0; font-size: 110px; line-height: 1.1; font-weight: 700; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.rowlbl .n { font-size: 64px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A board taller than its row's slot is scaled into it whole (canvas.js sets the scale) from its top corner. */
+.unit { position: absolute; transform-origin: 0 0; }
 .ab { position: absolute; display: block; background: var(--panel); border-radius: 6px; box-shadow: 0 0 0 1px var(--border-strong), 0 12px 40px rgb(0 0 0 / .35); }
-.ab img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 6px; color: transparent; }
+.ab img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; border-radius: 6px; color: transparent; }
 .unit.newest .ab { box-shadow: 0 0 0 4px var(--accent), 0 12px 40px rgb(0 0 0 / .35); }
 .ab.old { opacity: .85; }
 

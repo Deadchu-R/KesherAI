@@ -108,7 +108,7 @@ function DesignBoards({ pills }: { pills: ReactNode }) {
         {L("הלוחות של מסמך העיצוב, מצולמים מהממשק האמיתי עם נתוני דוגמה. Claude מפרסם את אותם לוחות למסמך שלו.", "The design doc's boards, shot from the real interface with sample data. Claude publishes the same boards to his doc.")}
       </p>
       {!s.available && (
-        <div className="card small">{L("לא נמצאה תיקיית הקוד של KesherAI עם tools/design/scenarios. בחר אותה בהגדרות > תיבת משימות.", "No KesherAI source folder with tools/design/scenarios. Choose it in Settings > Task inbox.")}</div>
+        <div className="card small">{L("אין תרחישי עיצוב: גם בהתקנה הזו אין עותק מובנה, וגם תיקיית הקוד שנבחרה אין בה tools/design/scenarios. בחר תיקיית קוד עדכנית בהגדרות > תיבת משימות.", "No design scenarios: this install has no built-in copy, and the chosen code folder has no tools/design/scenarios. Choose an up-to-date code folder in Settings > Task inbox.")}</div>
       )}
       {s.running && <div className="card small design-status" role="status">⏳ {L("מצלם", "Rendering")} <bdi dir="ltr">{s.running.step}</bdi></div>}
       {s.error && <div className="card small design-error" role="alert">{s.error}</div>}
