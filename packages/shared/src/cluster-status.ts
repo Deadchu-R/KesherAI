@@ -14,6 +14,8 @@ export type NodeRole = "runs" | "part" | "idle";
 /** One row of the card. */
 export interface ClusterRow {
   id: string;
+  /** The computer's name, when it has one. */
+  name?: string;
   state: NodeState;
   role: NodeRole;
   /** Memory it can offer a model, GB (video memory when it has a GPU, else RAM), one decimal. */
@@ -49,7 +51,7 @@ export function clusterStatus(nodes: ClusterNode[], job: ClusterJob): ClusterSta
     const capacityGb = r1(n.freeVramGb > 0 ? n.freeVramGb : n.freeRamGb);
     const state: NodeState = !n.online ? "offline" : n.link;
     const role: NodeRole = !used.has(n.id) ? "idle" : placement.kind === "split" ? "part" : "runs";
-    return { id: n.id, state, role, capacityGb, light: !!n.light, ...(n.online && n.link !== "self" && typeof n.rttMs === "number" ? { rttMs: Math.round(n.rttMs) } : {}) };
+    return { id: n.id, ...(n.name ? { name: n.name } : {}), state, role, capacityGb, light: !!n.light, ...(n.online && n.link !== "self" && typeof n.rttMs === "number" ? { rttMs: Math.round(n.rttMs) } : {}) };
   });
   const rank = (r: ClusterRow) => (r.state === "self" ? 0 : r.state === "offline" ? 2 : 1);
   rows.sort((a, b) => rank(a) - rank(b) || b.capacityGb - a.capacityGb || a.id.localeCompare(b.id));

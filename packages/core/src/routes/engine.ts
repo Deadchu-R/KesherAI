@@ -15,6 +15,8 @@ import { RECOMMENDED_VIDEO_MODEL, comfyWanStatus, ensureImageModel, ensureVideoM
 import { HarnessJobs, runOnEngine } from "../harness-run.js";
 import { BENCH_SET, BENCH_SYSTEM, benchRight } from "../bench-set.js";
 import { SideEngine, sideEngineOf } from "../side-engine.js";
+import { buildClusterNodes, httpPing, LinkProbes } from "../cluster-nodes.js";
+import { RpcHost } from "../cluster-rpc.js";
 import { BUNDLED_BUILD, autoEngineDue, bundledUpgradeDue, findBundledEngine } from "../engine-auto.js";
 
 /**
@@ -664,18 +666,47 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
 
   /**
-   * Settings "My computers" card: this computer's room for a model and, when other computers are known, how each is
-   * linked and what it would do for a job of `modelGb` GB. Other computers appear once LAN discovery exists (WORK_LIST
-   * smart split); until then the card shows this computer only. Read-only, nothing is loaded. Query: `modelGb`
-   * (0..2000, default 0) and `heavy` ("1").
+   * Settings "My computers" card: this computer's room for a model and every other computer that discovery found
+   * ("My devices": Google Drive list plus the home-network beacon), each with its measured link (the 2 s probe,
+   * cached for a minute) and what it would do for a job of `modelGb` GB. Read-only, nothing is loaded. Query:
+   * `modelGb` (0..2000, default 0) and `heavy` ("1"). The probe only calls each peer's own health address with
+   * that peer's token.
    */
+  const linkProbes = new LinkProbes();
   app.get<{ Querystring: { modelGb?: string; heavy?: string } }>("/api/cluster/status", async (req) => {
     const hw = await detectHardwareCached();
     const gb = Number(req.query.modelGb);
     const modelGb = Number.isFinite(gb) ? Math.min(2000, Math.max(0, gb)) : 0;
     const freeVramGb = Math.max(0, ...hw.gpus.map((g) => g.vramFree / 1024 ** 3));
     const self = { id: "this", online: true, freeVramGb, freeRamGb: freemem() / 1024 ** 3, link: "self" as const };
-    return clusterStatus([self], { modelGb, heavy: req.query.heavy === "1" });
+    const nodes = await buildClusterNodes(self, s.devices.status().devices, (id) => {
+      const peer = s.devices.peer(id);
+      return peer ? httpPing(peer.url, peer.token) : undefined;
+    }, linkProbes);
+    return clusterStatus(nodes, { modelGb, heavy: req.query.heavy === "1" });
+  });
+
+  // The helper side of a split model: llama.cpp's rpc-server on loopback behind an authenticated gate (cluster-rpc.ts).
+  // Only for computers that share themselves with the user's other computers; the token is returned once, to the caller.
+  const rpcHost = new RpcHost();
+  app.addHook("onClose", async () => rpcHost.stop());
+  app.get("/api/cluster/rpc", async () => rpcHost.status());
+  app.post<{ Body: { peerBuild?: unknown; allowIps?: unknown } }>("/api/cluster/rpc/start", async (req, reply) => {
+    if (!s.config.devices.share) return reply.code(403).send({ error: "sharing-off" });
+    const binary = s.engine.status().binaryPath;
+    if (!binary) return reply.code(409).send({ error: "no-engine" });
+    const { peerBuild, allowIps } = req.body ?? {};
+    const ips = Array.isArray(allowIps) && allowIps.length <= 16 && allowIps.every((x) => typeof x === "string" && x.length <= 45) ? (allowIps as string[]) : undefined;
+    try {
+      return await rpcHost.start({ llamaServerPath: binary, build: s.config.engines.llamaVersion, ...(typeof peerBuild === "string" ? { peerBuild: peerBuild.slice(0, 16) } : {}), ...(ips ? { allowIps: ips } : {}) });
+    } catch (e) {
+      const why = e instanceof Error ? e.message : "failed";
+      return reply.code(why === "build-mismatch" || why === "unknown-build" || why === "rpc-server-missing" ? 409 : 500).send({ error: why });
+    }
+  });
+  app.post("/api/cluster/rpc/stop", async () => {
+    await rpcHost.stop();
+    return rpcHost.status();
   });
 
   /**
