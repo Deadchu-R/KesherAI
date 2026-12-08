@@ -268,7 +268,7 @@ interface Saved {
   /** The last lease event seen from each Gemini code chat agent (letter), for Tasks > Gemini code. */
   chatAgents?: Record<string, ChatCodeSeen>;
   /** Claude Code: tasks started today (UTC), and the end of a usage limit its CLI reported (ms since epoch). */
-  claude?: { date: string; used: number; until?: number };
+  claude?: { date: string; used: number; tokens?: number; until?: number };
   /** The free services (shared FREE_PROVIDERS), by connection id: today's requests (UTC; failed ones too), the day's limit when known, and a stop until a time (402, 429 or the limit). */
   free?: Record<string, { date: string; used: number; limit?: number; until?: number }>;
   /** Research → tasks (research-tasks.ts): reports read (path → blob id), tasks not made yet, and the ones made. */
@@ -722,7 +722,7 @@ export class TaskInbox {
   }
 
   /** Today's Claude Code count (UTC); a usage limit's end stays across the day. */
-  private claudeToday(): { date: string; used: number; until?: number } {
+  private claudeToday(): { date: string; used: number; tokens?: number; until?: number } {
     const date = new Date(this.now()).toISOString().slice(0, 10);
     if (this.saved.claude?.date !== date) this.saved.claude = { date, used: 0, ...(this.saved.claude?.until ? { until: this.saved.claude.until } : {}) };
     return this.saved.claude;
@@ -3520,7 +3520,7 @@ export class TaskInbox {
     const no = this.claudeBlocked();
     // "Another task is running" is not a block to show on the card.
     const blocked = no && !this.claudeRun ? { why: no.msg, ...(no.until ? { until: no.until } : {}) } : undefined;
-    return { ...c, used: this.claudeToday().used, ...(this.claudeCache.quota ? { quota: this.claudeCache.quota } : {}), ...(blocked ? { blocked } : {}), ...(this.claudeCache.checkedAt ? { checkedAt: this.claudeCache.checkedAt } : {}) };
+    return { ...c, used: this.claudeToday().used, ...(this.claudeToday().tokens ? { tokensToday: this.claudeToday().tokens } : {}), ...(this.claudeCache.quota ? { quota: this.claudeCache.quota } : {}), ...(blocked ? { blocked } : {}), ...(this.claudeCache.checkedAt ? { checkedAt: this.claudeCache.checkedAt } : {}) };
   }
 
   /**
@@ -3664,6 +3664,7 @@ export class TaskInbox {
       this.claudeStop = undefined;
     }
     this.paidRuns.set(t.id, false);
+    if (out.tokens) this.claudeToday().tokens = (this.claudeToday().tokens ?? 0) + out.tokens;
     t.summary = out.result?.text.trim().slice(-2000) || undefined;
     const limited = !run.why && !!out.limit;
     let why = "";

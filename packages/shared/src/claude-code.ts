@@ -61,6 +61,8 @@ export interface ClaudeState {
   blocked?: { why: string; until?: number };
   /** Tasks started today. */
   used: number;
+  /** Tokens the day's Claude Code runs reported (absent: none reported). */
+  tokensToday?: number;
   /** When the install and login were last checked (ms since epoch). */
   checkedAt?: number;
 }

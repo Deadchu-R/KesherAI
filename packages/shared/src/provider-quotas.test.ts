@@ -207,3 +207,9 @@ test("free cloud helpers carry today's reported tokens, and the cleaner keeps on
   assert.deepEqual(clean, rows);
   assert.equal(cleanProviderQuotas([{ ...rows[rows.length - 2], tokensToday: -4 }])[0]!.tokensToday, undefined);
 });
+
+test("Claude (subscription): the tokens its runs reported today show on the row; none reported, no number", () => {
+  const row = (tokensToday?: number) => buildProviderQuotas({ now: NOW, inbox: { claude: { installed: true, account: "subscription", used: 1, ...(tokensToday ? { tokensToday } : {}) } } }).find((r) => r.id === "claude")!;
+  assert.equal(row(12_345).tokensToday, 12_345);
+  assert.equal("tokensToday" in row(), false);
+});
