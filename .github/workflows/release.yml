@@ -83,6 +83,25 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item "$env:RUNNER_TEMP\softcam\LICENSE" "$out\LICENSE-softcam.txt"
           Get-ChildItem $out
+      # The CPU llama.cpp build inside the installer (llama-cpu/ + VERSION), so chat works before any download ends;
+      # the card's build still arrives in the background (packages/core/src/engine-auto.ts findBundledEngine).
+      - if: runner.os == 'Windows'
+        name: Bundle the CPU engine (llama.cpp)
+        # A problem here never stops a release: the app then downloads the engine on first run, as before.
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = Invoke-RestMethod -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } https://api.github.com/repos/ggml-org/llama.cpp/releases/latest
+          $asset = $rel.assets | Where-Object { $_.name -match '^llama-b\d+-bin-win-cpu-x64\.zip$' } | Select-Object -First 1
+          if (-not $asset -or $rel.tag_name -notmatch '^b\d+$') { throw "no Windows CPU build in the latest llama.cpp release" }
+          $zip = Join-Path $env:RUNNER_TEMP "llama-cpu.zip"
+          Invoke-WebRequest $asset.browser_download_url -OutFile $zip
+          New-Item -ItemType Directory -Force apps\desktop\llama-cpu | Out-Null
+          Expand-Archive $zip -DestinationPath apps\desktop\llama-cpu -Force
+          if (-not (Test-Path apps\desktop\llama-cpu\llama-server.exe)) { Remove-Item -Recurse -Force apps\desktop\llama-cpu; throw "llama-server.exe is not in the zip" }
+          Set-Content -NoNewline -Path apps\desktop\llama-cpu\VERSION -Value $rel.tag_name
       # The fast disk scanner (Rust, tools/kesher-disk-scan): reads the NTFS master file table, packed into disk-scan/.
       - if: runner.os == 'Windows'
         name: Build the fast disk scanner (kesher-disk-scan)

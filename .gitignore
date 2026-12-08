@@ -21,3 +21,7 @@ apps/web/public/excalidraw-assets/
 claude-chat.json
 tools/design/out/
 e2e-shots/
+
+# The CPU engine unpacked here by the release workflow (only the README is tracked)
+/apps/desktop/llama-cpu/*
+!/apps/desktop/llama-cpu/README.txt

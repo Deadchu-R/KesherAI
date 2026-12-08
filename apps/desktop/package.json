@@ -44,6 +44,10 @@
         "to": "disk-scan"
       },
       {
+        "from": "llama-cpu",
+        "to": "llama-cpu"
+      },
+      {
         "from": "native",
         "to": "native"
       },

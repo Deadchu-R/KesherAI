@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { autoEngineDue } from "./engine-auto.js";
+import { BUNDLED_BUILD, autoEngineDue, bundledUpgradeDue, findBundledEngine } from "./engine-auto.js";
 
 const base = { installed: false, autoInstall: undefined, busy: false, failedBefore: false };
 
@@ -14,4 +14,22 @@ test("nothing starts when the engine is there, switched off, busy or failed befo
   assert.equal(autoEngineDue({ ...base, autoInstall: false }), false);
   assert.equal(autoEngineDue({ ...base, busy: true }), false);
   assert.equal(autoEngineDue({ ...base, failedBefore: true }), false);
+});
+
+test("the bundled CPU engine is found by its program and a valid VERSION tag", () => {
+  const files: Record<string, string> = { "/res/llama-cpu/llama-server": "", "/res/llama-cpu/VERSION": "b12110\n" };
+  const exists = (p: string) => p.replace(/\\/g, "/") in files;
+  const read = (p: string) => files[p.replace(/\\/g, "/")];
+  assert.deepEqual(findBundledEngine("/res", "linux", exists, read)?.version, "b12110");
+  assert.equal(findBundledEngine(undefined, "linux", exists, read), undefined, "a dev run has no resources folder");
+  assert.equal(findBundledEngine("/res", "win32", exists, read), undefined, "no .exe on this fake disk");
+  assert.equal(findBundledEngine("/res", "linux", exists, () => "latest; rm -rf"), undefined, "an odd tag is not trusted");
+  assert.equal(findBundledEngine("/res", "linux", exists, () => undefined), undefined, "no VERSION file");
+});
+
+test("the bundled build is replaced only when a card can use a download", () => {
+  assert.equal(bundledUpgradeDue(BUNDLED_BUILD, true), true);
+  assert.equal(bundledUpgradeDue(BUNDLED_BUILD, false), false);
+  assert.equal(bundledUpgradeDue("CUDA 12.4", true), false);
+  assert.equal(bundledUpgradeDue(undefined, true), false);
 });

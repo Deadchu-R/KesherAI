@@ -15,7 +15,7 @@ import { RECOMMENDED_VIDEO_MODEL, comfyWanStatus, ensureImageModel, ensureVideoM
 import { HarnessJobs, runOnEngine } from "../harness-run.js";
 import { BENCH_SET, BENCH_SYSTEM, benchRight } from "../bench-set.js";
 import { SideEngine, sideEngineOf } from "../side-engine.js";
-import { autoEngineDue } from "../engine-auto.js";
+import { BUNDLED_BUILD, autoEngineDue, bundledUpgradeDue, findBundledEngine } from "../engine-auto.js";
 
 /**
  * Installs the llama.cpp engine if it is missing. Shared by the install
@@ -26,12 +26,23 @@ import { autoEngineDue } from "../engine-auto.js";
 export async function ensureEngine(s: KesherServices): Promise<void> {
   const hw = await detectHardware();
   const platform = enginePlatform(hw);
+  // Nothing installed yet: the CPU build that came with the installer works at once, the card's build follows below.
+  if (!s.engine.status().installed) {
+    const bundled = findBundledEngine((process as { resourcesPath?: string }).resourcesPath);
+    if (bundled) {
+      s.engine.useBundled(bundled.binaryPath, bundled.version);
+      s.config.engines.llamaServerPath = bundled.binaryPath;
+      s.config.engines.llamaVersion = bundled.version;
+      s.config.engines.llamaBuild = BUNDLED_BUILD;
+      await s.saveConfig();
+    }
+  }
   // Installed for the processor alone (an older KesherAI did not know AMD or Intel cards, or Vulkan was missing),
   // and now a card can be used: the right build replaces it, once.
   const bin = s.engine.status().binaryPath;
   const gpuLib = bin ? (await readdir(dirname(bin)).catch(() => [] as string[])).some((f) => /ggml-(cuda|vulkan|hip|sycl|opencl|metal)/i.test(f)) : true;
   const cpuOnly = s.config.engines.llamaBuild ? /, CPU/.test(s.config.engines.llamaBuild) : !gpuLib;
-  const upgrade = s.engine.status().installed && process.platform === "linux" && cpuOnly && !!platform.vulkan;
+  const upgrade = s.engine.status().installed && ((process.platform === "linux" && cpuOnly && !!platform.vulkan) || bundledUpgradeDue(s.config.engines.llamaBuild, platform.nvidia || !!platform.vulkan));
   if (s.engine.status().installed && !upgrade) return;
   // The last model loads by itself at start, so the engine is often already running: stop it, replace the build,
   // and load the same model again on the card (found on a CachyOS computer: the upgrade never happened).

@@ -534,6 +534,17 @@ export class LlamaEngine {
   }
 
   /**
+   * Uses a ready llama.cpp build (the CPU one inside the installer) without downloading anything.
+   *
+   * @param binaryPath - The `llama-server` program.
+   * @param version - Its build tag.
+   */
+  useBundled(binaryPath: string, version: string): void {
+    this.opts.binaryPath = binaryPath;
+    this.opts.version = version;
+  }
+
+  /**
    * Downloads and unpacks the right llama.cpp build for this computer.
    *
    * @param downloads - Where the download shows progress.
