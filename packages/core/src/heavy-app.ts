@@ -99,6 +99,8 @@ export const NOT_HEAVY = new Set([
   "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc",
   "code", "devenv", "cursor", "windowsterminal", "powershell", "pwsh", "cmd",
   "kesherai", "kesher", "electron", "llama-server", "comfyui", "python", "python3", "ollama", "node",
+  // Frame-generation helper, not a game (Roee, 8.12): never counts as a game by itself.
+  "losslessscaling",
 ]);
 
 /** The gate for the graphics rule: more than this much video memory and more than this much 3D use. */
@@ -133,7 +135,7 @@ export function heavyHits(s: HeavySnapshot, programs: Record<string, ProgramRule
   const out = new Map<string, string>();
   const add = (name: string) => {
     const k = programKey(name);
-    if (k && programs[k] !== "ignore" && !out.has(k)) out.set(k, name.replace(/\.exe$/i, ""));
+    if (k && programs[k] !== "ignore" && (programs[k] === "light" || !NOT_HEAVY.has(k)) && !out.has(k)) out.set(k, name.replace(/\.exe$/i, ""));
   };
   for (const g of s.games) add(g);
   for (const p of s.programs ?? []) if (programs[programKey(p)] === "light") add(p);

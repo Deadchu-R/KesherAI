@@ -320,3 +320,9 @@ test("settings: stop runs and the release minutes are merged and checked", () =>
   assert.deepEqual([m.stopRuns, m.releaseMinutes], [false, 30]);
   assert.equal(mergeLightSettings(LIGHT_DEFAULTS, { stopRuns: "no" }).stopRuns, true);
 });
+
+test("LosslessScaling alone is not a game, but a rule can still make it count", () => {
+  assert.deepEqual(heavyHits({ games: ["LosslessScaling.exe"] }, {}), []);
+  assert.deepEqual(heavyHits({ games: ["LosslessScaling.exe", "GTA5.exe"] }, {}), ["GTA5"]);
+  assert.deepEqual(heavyHits({ games: ["LosslessScaling.exe"] }, { losslessscaling: "light" }), ["LosslessScaling"]);
+});
