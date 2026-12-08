@@ -1,0 +1,72 @@
+{
+ "group": "סוכנים · Agents",
+ "mocks": [
+  {
+   "url": "**/api/provider-quotas",
+   "json": {
+    "items": [
+     {
+      "id": "opencode",
+      "kind": "opencode",
+      "group": "tasks",
+      "name": "OpenCode Go",
+      "state": "low",
+      "bars": [
+       {
+        "label": "week",
+        "left": 0.18,
+        "resetAt": {
+         "$inMs": "31h"
+        },
+        "outAt": {
+         "$inMs": "4h"
+        },
+        "pace": 0.04
+       }
+      ]
+     },
+     {
+      "id": "antigravity",
+      "kind": "antigravity",
+      "group": "tasks",
+      "name": "Antigravity",
+      "state": "ok",
+      "bars": [
+       {
+        "label": "Gemini Pro",
+        "left": 0.7,
+        "resetAt": {
+         "$inMs": "3h"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ProviderUsageBurn",
+   "title": "ספקים: מתחת לפס, 'בקצב הזה יאזל בעוד 4 ש׳ לפני המילוי' כשהמכסה נגמרת לפני האיפוס",
+   "titleEn": "Providers: under the bar, 'At this pace it runs out in 4h, before it fills again' when the quota ends before its reset",
+   "route": "#/task-inbox?usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "steps": [
+    {
+     "wait": ".pu-row"
+    },
+    {
+     "top": ".pu-row"
+    }
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   }
+  }
+ ]
+}

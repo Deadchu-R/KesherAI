@@ -70,3 +70,12 @@ test("provider usage surface: a provider_usage step makes the card; the phone vi
   assert.equal(findSurface("provider-usage")?.phone, "view+ask");
   assert.equal(itemFromResult(BUILT_IN, "provider_usage", true, "", resultExtra({ surface: extra.surface }))?.surface, "provider-usage");
 });
+
+test("barView says when a bar runs out at the current pace, only if that is before it fills again", () => {
+  const soon = barView({ label: "day", left: 0.3, outAt: NOW + 2 * 3_600_000, resetAt: NOW + 5 * 3_600_000 }, NOW);
+  assert.equal(soon.burn?.en, "At this pace it runs out in 2h, before it fills again");
+  assert.ok(soon.burn?.he.includes("לפני המילוי"));
+  assert.equal(barView({ label: "day", left: 0.3, outAt: NOW + 6 * 3_600_000, resetAt: NOW + 5 * 3_600_000 }, NOW).burn, undefined);
+  assert.equal(barView({ label: "day", left: 0.3, outAt: NOW - 1 }, NOW).burn, undefined);
+  assert.equal(barView({ label: "day", left: 0.3, outAt: NOW + 3_600_000 }, NOW).burn?.en, "At this pace it runs out in 1h");
+});

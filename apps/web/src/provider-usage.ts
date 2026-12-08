@@ -35,6 +35,8 @@ export interface BarView {
   left: Words;
   /** "fills again in 2h 10m", when the reset time is known. */
   reset?: Words;
+  /** "At this pace it runs out in 2h, before it fills again", only when that happens before the refill. */
+  burn?: Words;
 }
 
 /** The failure sides the page counts per provider (the user's own stops are not a provider's fault). */
@@ -134,7 +136,8 @@ export function barView(b: QuotaBar, now: number): BarView {
   else if (typeof b.used === "number") left = { he: `נוצלו ${b.used}`, en: `${b.used} used` };
   else left = { he: "לא ידוע", en: "unknown" };
   const fills = typeof b.resetAt === "number" && b.resetAt > now ? inWords(b.resetAt, now) : undefined;
-  return { label: barLabel(b.label), ...(pct !== undefined ? { pct } : {}), left, ...(fills ? { reset: { he: `מתמלא ${fills.he}`, en: `fills again ${fills.en}` } } : {}) };
+  const out = typeof b.outAt === "number" && b.outAt > now && (typeof b.resetAt !== "number" || b.outAt < b.resetAt) ? inWords(b.outAt, now) : undefined;
+  return { label: barLabel(b.label), ...(pct !== undefined ? { pct } : {}), left, ...(fills ? { reset: { he: `מתמלא ${fills.he}`, en: `fills again ${fills.en}` } } : {}), ...(out ? { burn: { he: `בקצב הזה יאזל ${out.he}${fills ? " לפני המילוי" : ""}`, en: `At this pace it runs out ${out.en}${fills ? ", before it fills again" : ""}` } } : {}) };
 }
 
 /**

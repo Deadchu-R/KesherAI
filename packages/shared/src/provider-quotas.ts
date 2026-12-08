@@ -31,6 +31,10 @@ export interface QuotaBar {
   limit?: number;
   /** When it fills again (ms since epoch), when known. */
   resetAt?: number;
+  /** Share of the window used per hour lately (0..1), when the use is clear ({@link BurnTracker}). */
+  pace?: number;
+  /** When the bar would hit zero at that pace (ms since epoch). */
+  outAt?: number;
 }
 
 /** Counts of agent runs (GhostCLI's trial report). */
@@ -320,7 +324,7 @@ function cleanBar(x: unknown): QuotaBar | null {
   const label = line(b.label, QUOTA_LIMITS.labelChars);
   if (!label) return null;
   const left = typeof b.left === "number" && Number.isFinite(b.left) ? Math.max(0, Math.min(1, b.left)) : undefined;
-  return { label, ...opt("left", left), ...opt("used", n0(b.used)), ...opt("limit", n0(b.limit) || undefined), ...opt("resetAt", n0(b.resetAt) || undefined) };
+  return { label, ...opt("left", left), ...opt("used", n0(b.used)), ...opt("limit", n0(b.limit) || undefined), ...opt("resetAt", n0(b.resetAt) || undefined), ...opt("pace", typeof b.pace === "number" && Number.isFinite(b.pace) && b.pace > 0 ? Math.min(1, b.pace) : undefined), ...opt("outAt", n0(b.outAt) || undefined) };
 }
 
 /**

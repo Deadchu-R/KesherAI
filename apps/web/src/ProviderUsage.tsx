@@ -113,6 +113,7 @@ function UsageRow({ q, sum, now }: { q: ProviderQuota; sum: FailureSummary | und
             </div>
             {v.pct !== undefined && <meter min={0} max={100} low={20} high={21} optimum={100} value={v.pct} aria-label={`${W(v.label)}: ${W(v.left)}`} />}
             {v.reset && <span className="small muted pu-text">{W(v.reset)}</span>}
+            {v.burn && <span className="small warn pu-text">{W(v.burn)}</span>}
           </div>
         );
       })}

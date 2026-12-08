@@ -26,7 +26,7 @@ import { clearCodeIntelCache } from "@kesher/agent";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
-import { ASSIGN_CHOICES, beaconSecret, branding, buildProviderQuotas, features, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
+import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, features, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
 import type { HelperRunInfo } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
 import { saveConfig } from "./config.js";
@@ -1201,15 +1201,16 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
    * What is left of each provider (provider-quotas.ts: names, numbers and times only): one snapshot for the hub page's
    * Quotas section, the connector's kesher_quotas and the Provider usage page (GET /api/provider-quotas).
    */
+  const burn = new BurnTracker();
   const providerQuotas = async () => {
     const st = await taskInbox.state(false);
     const eng = engine.status();
-    return buildProviderQuotas({
+    return burn.annotate(buildProviderQuotas({
       now: Date.now(),
       inbox: { agQuota: st.agQuota, relay: st.relay, opencode: st.opencode, opencodeDailyCap: st.settings.opencode?.dailyCap, geminiCode: st.geminiCode, geminiCodeDailyCap: st.settings.geminiCode?.dailyCap, geminiChat: st.geminiChat, geminiChatDailyCap: (st.settings.geminiChat ?? GEMINI_CHAT_DEFAULTS).dailyCap, claude: st.claude, free: st.free, quota: st.quota, moves: await taskInbox.quotaMoves() },
       freeCloud: freeCloud.status().map((p) => ({ ...p, name: freeProvider(p.id)?.name ?? p.id })),
       local: { loaded: eng.running && !!eng.modelPath, ...(eng.modelPath ? { model: eng.modelPath } : {}) },
-    });
+    }), Date.now());
   };
   const hub = new HubClient({
     activity,
