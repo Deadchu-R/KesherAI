@@ -3,6 +3,9 @@ import { api } from "../api";
 import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { desktop, toast } from "../library";
+import { categoryStyle } from "../category-hue";
+import { groupBases, type KbKind } from "../knowledge-groups";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -69,6 +72,7 @@ export function KnowledgePage() {
   const [sem, setSem] = useState<Semantic | null>(null);
   const [editing, setEditing] = useState<Base | "new" | null>(null);
   const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<KbKind | "all">("all");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const load = () => api<{ bases: Base[]; semantic: Semantic }>("/api/knowledge").then((r) => { setBases(r.bases); setSem(r.semantic); }, (e: Error) => toast(e.message));
   // Every 4 s while shown, 10 s while the tab is hidden, never two reads at once (poll.ts).
@@ -121,25 +125,38 @@ export function KnowledgePage() {
         <div className="row"><button type="button" className="primary" onClick={() => setEditing("new")}>{L("+ מאגר ידע חדש", "+ New knowledge base")}</button></div>
       )}
       {bases && !bases.length && !editing && <p className="muted">{L("עוד אין מאגרים. צרו אחד מתיקיית מסמכים — אחר כך פשוט שאלו בצ׳אט.", "No knowledge bases yet. Make one from a folder of documents, then just ask in any chat.")}</p>}
-      {bases?.map((b) => (
-        <section key={b.id} className="card kb-base">
-          <div className="row">
-            <strong>{b.name}</strong>
-            <span className="muted small">
-              {b.indexing ? L("מאנדקס…", "Indexing…") : L(`${b.files === 1 ? "קובץ אחד" : `${b.files} קבצים`} · ${b.passages} קטעים${b.embedded ? ` · ${b.embedded} לפי משמעות` : ""}${b.size ? ` · ${formatSize(b.size)}` : ""}`, `${b.files} files · ${b.passages} passages${b.embedded ? ` · ${b.embedded} by meaning` : ""}${b.size ? ` · ${formatSize(b.size)}` : ""}`)}
-              {b.indexedAt && !b.indexing ? ` · ${new Date(b.indexedAt).toLocaleTimeString(getLocale() === "he" ? "he-IL" : undefined, { hour: "2-digit", minute: "2-digit" })}` : ""}
-            </span>
-            <span className="grow" />
-            <button type="button" onClick={() => void reindex(b)} disabled={b.indexing}>{L("אנדקס מחדש", "Re-index")}</button>
-            <button type="button" onClick={() => setEditing(b)}>{L("עריכה", "Edit")}</button>
-            <button type="button" onClick={() => void remove(b)}>{L("מחיקה", "Delete")}</button>
-          </div>
-          {b.description && <p className="muted small">{b.description}</p>}
-          <ul className="kb-sources" dir="ltr">
-            {[...b.folders, ...b.urls].map((s) => <li key={s}>{s}</li>)}
-          </ul>
-          {b.error && <p className="error small">{b.error}</p>}
-        </section>
+      {!!bases && bases.length > 1 && (
+        <Segmented aria-label={L("סוג מאגר", "Kind of base")} value={kind} onChange={setKind} options={[
+          { id: "all", label: L("הכול", "All") },
+          { id: "folders", label: L("תיקיות", "Folders") },
+          { id: "web", label: L("אינטרנט", "Web") },
+          { id: "mixed", label: L("מעורב", "Both") },
+        ]} />
+      )}
+      {bases && groupBases(bases, kind).map((g) => (
+        <div key={g.kind} className="kb-group cat-coded" style={categoryStyle(g.kind, document.documentElement.dataset.light === "1")}>
+          <h2>{{ folders: L("תיקיות", "Folders"), web: L("דפי אינטרנט", "Web pages"), mixed: L("תיקיות ואינטרנט", "Folders and web") }[g.kind]}</h2>
+          {g.bases.map((b) => (
+            <section key={b.id} className="card kb-base">
+              <div className="row">
+                <strong>{b.name}</strong>
+                <span className="muted small">
+                  {b.indexing ? L("מאנדקס…", "Indexing…") : L(`${b.files === 1 ? "קובץ אחד" : `${b.files} קבצים`} · ${b.passages} קטעים${b.embedded ? ` · ${b.embedded} לפי משמעות` : ""}${b.size ? ` · ${formatSize(b.size)}` : ""}`, `${b.files} files · ${b.passages} passages${b.embedded ? ` · ${b.embedded} by meaning` : ""}${b.size ? ` · ${formatSize(b.size)}` : ""}`)}
+                  {b.indexedAt && !b.indexing ? ` · ${new Date(b.indexedAt).toLocaleTimeString(getLocale() === "he" ? "he-IL" : undefined, { hour: "2-digit", minute: "2-digit" })}` : ""}
+                </span>
+                <span className="grow" />
+                <button type="button" onClick={() => void reindex(b)} disabled={b.indexing}>{L("אנדקס מחדש", "Re-index")}</button>
+                <button type="button" onClick={() => setEditing(b)}>{L("עריכה", "Edit")}</button>
+                <button type="button" onClick={() => void remove(b)}>{L("מחיקה", "Delete")}</button>
+              </div>
+              {b.description && <p className="muted small">{b.description}</p>}
+              <ul className="kb-sources" dir="ltr">
+                {[...b.folders, ...b.urls].map((s) => <li key={s}>{s}</li>)}
+              </ul>
+              {b.error && <p className="error small">{b.error}</p>}
+            </section>
+          ))}
+        </div>
       ))}
       {!!bases?.length && (
         <section className="card">
