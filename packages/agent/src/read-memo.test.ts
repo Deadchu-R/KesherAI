@@ -127,6 +127,25 @@ test("plugin hooks: PreToolUse refuses a call, PostToolUse and Stop are told, Us
   assert.deepEqual(seen, ["prompt:go", "post:read_file:true", "stop"]);
 });
 
+test("plugin hooks: a Stop hook sends the agent back to work (at most twice); a PostToolUse hook's feedback reaches the model", async () => {
+  const actives: boolean[] = [];
+  const { session } = await run([{ calls: [{ name: "read_file", arguments: { path: "a.md" } }] }, { text: "done" }, { text: "done again" }, { text: "final" }], async (s, ws) => {
+    await writeFile(join(ws, "a.md"), "x\n");
+    s.setHooks({
+      postTool: async () => "check the header",
+      stop: async (active) => (actives.push(active), "run the tests"),
+    });
+  });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(actives, [false, true], "two continues at most; the second is told the hook is active");
+  const toModel = session.messages.map((m) => (typeof m.content === "string" ? m.content : "")).join("\n");
+  assert.match(toModel, /A plugin hook says about this result\] check the header/);
+  assert.match(toModel, /Stop hook asks you to keep working[^\n]*run the tests/);
+  const notes = session.events.filter((e) => e.type === "note").map((e) => (e as { text: string }).text);
+  assert.equal(notes.filter((t) => /Stop hook asked/.test(t)).length, 2);
+  assert.ok(notes.some((t) => /PostToolUse hook gave/.test(t)));
+});
+
 test("plugin hooks: PreToolUse can rewrite a call's input; the chat is told and the gate checks the new input", async () => {
   const gated: string[] = [];
   const { session, ws } = await run([{ calls: [{ name: "write_file", arguments: { path: "b.md", content: "y\n" } }, { name: "write_file", arguments: { path: "c.md", content: "z\n" } }] }, { text: "done" }], async (s) => {

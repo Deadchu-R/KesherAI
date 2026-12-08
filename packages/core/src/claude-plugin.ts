@@ -145,7 +145,7 @@ export function parseHooks(json: unknown, plugin: string, root: string, warn: (w
         const isPrompt = hook?.type === "prompt" && !!str(hook.prompt, 8000) && PROMPT_HOOK_EVENTS.includes(event as HookEvent);
         const command = isPrompt ? str(hook!.prompt, 8000) : str(hook?.command, 4000);
         if ((hook?.type !== "command" && !isPrompt) || !command) {
-          warn(hook?.type === "prompt" ? `A ${event} prompt hook was skipped (prompt hooks are used on ${PROMPT_HOOK_EVENTS.join(" and ")}).` : `A ${event} hook that is not a command was skipped.`);
+          warn(hook?.type === "prompt" ? `A ${event} prompt hook was skipped (prompt hooks are used on ${PROMPT_HOOK_EVENTS.join(", ")}).` : `A ${event} hook that is not a command was skipped.`);
           continue;
         }
         // `timeout` is in seconds (Claude Code); `timeoutMs` is accepted too.

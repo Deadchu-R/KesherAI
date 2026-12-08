@@ -74,15 +74,15 @@ test("a symbolic link and a huge file are skipped with a warning", async (t) => 
 
 test("parseHooks and parseMcpServers read both file shapes and skip what they cannot use", () => {
   const warns: string[] = [];
-  const hooks = parseHooks({ PostToolUse: [{ matcher: "Edit|Write", hooks: [{ type: "command", command: "fmt" }, { type: "prompt", prompt: "hi" }] }] }, "p", "/p", (w) => warns.push(w));
+  const hooks = parseHooks({ SessionStart: [{ matcher: "Edit|Write", hooks: [{ type: "command", command: "fmt" }, { type: "prompt", prompt: "hi" }] }] }, "p", "/p", (w) => warns.push(w));
   assert.equal(hooks.length, 1);
   assert.equal(hooks[0]!.timeoutMs, 60_000, "Claude Code's default");
   assert.equal(hooks[0]!.matcher, "Edit|Write");
   assert.equal(warns.length, 1);
   assert.match(warns[0]!, /prompt hook was skipped/);
-  const prompts = parseHooks({ PreToolUse: [{ hooks: [{ type: "prompt", prompt: "Block .env reads: $ARGUMENTS" }, { type: "agent", prompt: "x" }] }], Stop: [{ hooks: [{ type: "prompt", prompt: "done?" }] }] }, "p", "/p", (w) => warns.push(w));
-  assert.deepEqual(prompts.map((h) => [h.event, h.type, h.command, h.timeoutMs]), [["PreToolUse", "prompt", "Block .env reads: $ARGUMENTS", 30_000]]);
-  assert.equal(warns.length, 3, "the agent hook and the Stop prompt hook are skipped with a warning");
+  const prompts = parseHooks({ PreToolUse: [{ hooks: [{ type: "prompt", prompt: "Block .env reads: $ARGUMENTS" }, { type: "agent", prompt: "x" }] }], Stop: [{ hooks: [{ type: "prompt", prompt: "done?" }] }], Notification: [{ hooks: [{ type: "prompt", prompt: "n" }] }] }, "p", "/p", (w) => warns.push(w));
+  assert.deepEqual(prompts.map((h) => [h.event, h.type, h.command, h.timeoutMs]), [["PreToolUse", "prompt", "Block .env reads: $ARGUMENTS", 30_000], ["Stop", "prompt", "done?", 30_000]]);
+  assert.equal(warns.length, 3, "the agent hook and the Notification prompt hook are skipped with a warning");
   const servers = parseMcpServers({ a: { command: "node" }, b: { url: "ftp://x" }, c: { url: "https://x.test/mcp", headers: { A: "b" } } }, (w) => warns.push(w));
   assert.deepEqual(Object.keys(servers), ["a", "c"]);
   assert.equal(withPluginRoot("${CLAUDE_PLUGIN_ROOT}/a $CLAUDE_PLUGIN_ROOT/b", "/r"), "/r/a /r/b");

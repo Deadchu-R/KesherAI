@@ -159,10 +159,14 @@ export interface SessionHooks {
    * changed it in `by`; the call is checked again with it), or undefined to let it run as it is.
    */
   preTool?(call: { name: string; input: Record<string, unknown> }): Promise<string | { input: Record<string, unknown>; by: string } | undefined>;
-  /** A tool ran. */
-  postTool?(call: { name: string; input: Record<string, unknown> }, result: { ok: boolean; output: string }): Promise<void>;
-  /** The agent finished answering. */
-  stop?(): Promise<void>;
+  /** A tool ran. A string is a hook's feedback for the model (Claude Code's PostToolUse `decision: "block"`): it is added to the tool's result; the tool is not undone. */
+  postTool?(call: { name: string; input: Record<string, unknown> }, result: { ok: boolean; output: string }): Promise<string | void>;
+  /**
+   * The agent finished answering. A string is a hook's reason to go on working (Claude Code's Stop `decision: "block"`):
+   * the agent gets it and continues. `active` is true when the agent already continued once because of a Stop hook, so a
+   * hook can end the loop (at most two continues per message).
+   */
+  stop?(active: boolean): Promise<string | void>;
   /** The agent waits for the user (an approval card). Only tells the plugin; it cannot answer or refuse. */
   notification?(n: { message: string; kind: "permission_prompt" }): Promise<void>;
   /** The earlier part of the chat is about to be summarised (`auto` when the context is full, `manual` for "/compact"). It cannot refuse. */
@@ -1787,6 +1791,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.abort = abort;
     this.setStatus("running");
     const stats = { steps: 0, calls: 0, parallel: 0, from: Date.now() };
+    // Stop hooks: how many times a hook sent the agent back to work for this message, and whether the hook ran at all.
+    let stopContinues = 0;
+    let stopRan = false;
     try {
       // UserPromptSubmit hooks: one may refuse the message, or add text for the model to see with it.
       const typed = typedByUser(withoutNotes([...this.messages].reverse().find((m) => m.role === "user")?.content ?? ""));
@@ -2023,6 +2030,16 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
               continue;
             }
           }
+          if (!abort.signal.aborted && stopContinues < 2) {
+            stopRan = true;
+            const again = await this.hooks?.stop?.(stopContinues > 0).catch(() => undefined);
+            if (again) {
+              stopContinues++;
+              this.push({ type: "note", text: "A plugin's Stop hook asked the agent to continue." });
+              this.messages.push({ role: "user", content: `[KesherAI] A plugin's Stop hook asks you to keep working before you finish: ${again}` });
+              continue;
+            }
+          }
           this.setStatus("idle");
           return;
         }
@@ -2073,7 +2090,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       if (this.abort === abort) this.abort = undefined;
       this.debugOf?.(`turn ${this.id}: ${stats.steps} steps, ${stats.calls} tool calls (${stats.parallel} steps run side by side), ${((Date.now() - stats.from) / 1000).toFixed(1)} s`);
       await this.receipt(changedFrom).catch(() => undefined);
-      if (!abort.signal.aborted) await this.hooks?.stop?.().catch(() => undefined);
+      if (!abort.signal.aborted && !stopRan) await this.hooks?.stop?.(false).catch(() => undefined);
       this.onChange?.(this);
     }
   }
@@ -2601,7 +2618,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         ...(out.app ? { app: out.app } : {}),
         ...(out.surface ? { surface: out.surface } : {}),
       });
-      await this.hooks?.postTool?.({ name: call.name, input: call.arguments }, { ok: true, output });
+      const feedback = await this.hooks?.postTool?.({ name: call.name, input: call.arguments }, { ok: true, output }).catch(() => undefined);
+      if (feedback) {
+        this.push({ type: "note", text: "A plugin's PostToolUse hook gave the agent feedback on this result." });
+        return `${output}\n\n[A plugin hook says about this result] ${feedback}`;
+      }
       return output;
     } catch (err) {
       if (signal.aborted) throw err;

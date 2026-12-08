@@ -27,8 +27,8 @@ import type { AskJson } from "./tool-router.js";
 export const HOOK_EVENTS = ["SessionStart", "PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "Notification", "PreCompact"] as const;
 /** One of {@link HOOK_EVENTS}. */
 export type HookEvent = (typeof HOOK_EVENTS)[number];
-/** The events a prompt hook is used on (the ones where KesherAI acts on a refusal). */
-export const PROMPT_HOOK_EVENTS: readonly HookEvent[] = ["PreToolUse", "UserPromptSubmit"];
+/** The events a prompt hook is used on (where KesherAI acts on a refusal: refuse a call or message, give feedback after a tool, or send the agent back to work at Stop). */
+export const PROMPT_HOOK_EVENTS: readonly HookEvent[] = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop"];
 
 /** One command from a plugin's `hooks.json`. */
 export interface HookCommand {
@@ -321,10 +321,12 @@ export class HookRunner {
         return v.input ? { input: v.input, by: v.changedBy ?? "plugin" } : undefined;
       },
       postTool: async (call, result) => {
-        await this.fire("PostToolUse", call.name, { tool_name: claudeToolName(call.name), tool_input: call.input, tool_response: { success: result.ok, output: result.output.slice(0, 20_000) } }, base);
+        const v = await this.fire("PostToolUse", call.name, { tool_name: claudeToolName(call.name), tool_input: call.input, tool_response: { success: result.ok, output: result.output.slice(0, 20_000) } }, base);
+        return v.block;
       },
-      stop: async () => {
-        await this.fire("Stop", undefined, { stop_hook_active: false }, base);
+      stop: async (active) => {
+        const v = await this.fire("Stop", undefined, { stop_hook_active: active }, base);
+        return v.block;
       },
       notification: async (n) => {
         await this.fire("Notification", undefined, { message: n.message, notification_type: n.kind }, base);

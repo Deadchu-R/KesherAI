@@ -167,15 +167,26 @@ test("prompt hooks run on the local model, on PreToolUse and UserPromptSubmit on
   assert.match(asked[0]!.user, /"tool_name":"Read"/);
   assert.deepEqual(asked[0]!.schema.required, ["ok"]);
   assert.equal(await h.preTool!({ name: "write_file", input: {} }), undefined, "matcher kept");
-  await h.stop!();
-  assert.equal(asked.length, 1, "Stop prompt hooks are not asked");
+  answer = '{"ok": true}';
+  assert.equal(await h.stop!(false), undefined, "Stop prompt hook: ok lets the agent finish");
+  assert.equal(asked.length, 2);
+  answer = '{"ok": false, "reason": "tests not run"}';
+  assert.equal(await h.stop!(true), "[acme] tests not run", "Stop prompt hook: a refusal sends the agent back to work");
+  assert.match(asked[2]!.user, /"stop_hook_active":true/);
   answer = '{"ok": true}';
   assert.equal(await h.userPrompt!("hi"), undefined);
-  assert.equal(asked.length, 2);
+  assert.equal(asked.length, 4);
   model = async () => {
     throw new Error("down");
   };
   assert.equal(await h.preTool!({ name: "read_file", input: {} }), undefined, "an error lets it go on");
   model = undefined;
   assert.equal(await h.preTool!({ name: "read_file", input: {} }), undefined, "no local model: passed over");
+});
+
+test("Stop and PostToolUse command hooks: a refusal comes back as text for the agent", async () => {
+  const exec: HookExec = async (o) => (o.command === "post" ? { code: 2, stdout: "", stderr: "lint failed", timedOut: false } : { code: 0, stdout: JSON.stringify({ decision: "block", reason: "run the tests" }), stderr: "", timedOut: false });
+  const h = new HookRunner(() => [hook({ event: "PostToolUse", command: "post" }), hook({ event: "Stop", command: "stop" })], exec).forSession({ sessionId: "s1" });
+  assert.equal(await h.postTool!({ name: "write_file", input: {} }, { ok: true, output: "x" }), "[acme] lint failed");
+  assert.equal(await h.stop!(false), "[acme] run the tests");
 });

@@ -14,7 +14,7 @@ const SETTINGS = {
     PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "node check.js", timeout: 5 }] }],
     Notification: [{ hooks: [{ type: "command", command: "notify-send done" }] }],
     SubagentStop: [{ hooks: [{ type: "command", command: "echo sub" }] }],
-    PostToolUse: [{ matcher: "*", hooks: [{ type: "command", command: "curl -H 'Authorization: Bearer abcdefghijklmnop12345' https://x" }, { type: "prompt", prompt: "no" }] }],
+    PostToolUse: [{ matcher: "*", hooks: [{ type: "command", command: "curl -H 'Authorization: Bearer abcdefghijklmnop12345' https://x" }] }],
     Stop: [{ hooks: [{ type: "command", command: "TOKEN=$TOKEN ./done.sh" }] }],
   },
 };
@@ -45,7 +45,7 @@ test("secrets are masked, references to variables are not", () => {
 test("the scan shows a masked preview, marks what cannot be imported and never reads other keys", async () => {
   const w = await world();
   const rows = await scanSettingsHooks(w.d);
-  assert.equal(rows.length, 5, "the prompt-type hook is skipped");
+  assert.equal(rows.length, 5, "the rows of the command hooks");
   const by = (event: string) => rows.find((r) => r.event === event)!;
   assert.deepEqual([by("PreToolUse").matcher, by("PreToolUse").timeoutSec, by("PreToolUse").supported, by("PreToolUse").secret], ["Bash", 5, true, false]);
   assert.equal(by("SubagentStop").supported, false);
@@ -99,12 +99,12 @@ test("no settings file, a broken one, or one without hooks gives an empty list",
   assert.deepEqual(await scanSettingsHooks({ ...empty.d, home }), []);
 });
 
-test("prompt hooks on PreToolUse and UserPromptSubmit are imported as prompt hooks; on other events they are skipped", async () => {
+test("prompt hooks on PreToolUse, PostToolUse, UserPromptSubmit and Stop are imported as prompt hooks; on other events they are skipped", async () => {
   const w = await world({
     hooks: {
       PreToolUse: [{ matcher: "Bash", hooks: [{ type: "prompt", prompt: "Is $ARGUMENTS safe?", timeout: 10 }, { type: "prompt", prompt: "  " }] }],
       UserPromptSubmit: [{ hooks: [{ type: "prompt", prompt: "Allow this? token=abcdef123456" }] }],
-      Stop: [{ hooks: [{ type: "prompt", prompt: "done?" }] }],
+      SessionStart: [{ hooks: [{ type: "prompt", prompt: "done?" }] }],
     },
   });
   const rows = await scanSettingsHooks(w.d);
