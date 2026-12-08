@@ -199,3 +199,17 @@ test("GET /api/models/moe-catalog marks the catalog for this machine and downloa
   assert.equal(r.calls.length, 0);
   await r.cleanup();
 });
+
+test("two benchmark clicks at once start one sweep, the second is refused", async () => {
+  let calls = 0;
+  const r = await rig(128, { spawn: async () => (calls++, await new Promise((res) => setTimeout(res, 150)), '[{"n_prompt":512,"n_gen":0,"avg_ts":600},{"n_prompt":0,"n_gen":64,"avg_ts":90}]') });
+  try {
+    const go = () => r.app.inject({ method: "POST", url: "/api/models/moe-bench", payload: { modelPath: r.path, values: [10, 20] } });
+    const codes = (await Promise.all([go(), go()])).map((x) => x.statusCode).sort();
+    assert.deepEqual(codes, [200, 409]);
+    await finished(r);
+    assert.equal(calls, 2, "one sweep of two values, not two");
+  } finally {
+    await r.cleanup();
+  }
+});

@@ -85,3 +85,16 @@ test("routines that start agents are told apart", () => {
   assert.equal(startsAgent(mk({ type: "inbox-run", taskId: "x" })), true);
   assert.equal(startsAgent(mk({ type: "digest" })), false);
 });
+
+test("closing the update hours stops the drain but keeps the Install now button's code (stop and update now is never blocked)", () => {
+  const d = new UpdateDrain(() => 0);
+  d.begin();
+  const code = d.makeCode();
+  d.end(true);
+  assert.equal(d.pending, false);
+  assert.equal(d.useCode(code), true);
+  const d2 = new UpdateDrain(() => 0);
+  const c2 = d2.makeCode();
+  d2.end();
+  assert.equal(d2.useCode(c2), false, "a finished update drops the code");
+});

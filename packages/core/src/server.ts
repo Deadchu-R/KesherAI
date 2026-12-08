@@ -1364,7 +1364,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // One at a time, and the same topic within 30 minutes gives the number it already has (a call that timed out may have queued it).
     addResearch: (r) =>
       researchAdd.run(async () => {
-        const again = await geminiReader.recentResearch(r.topic, 30 * 60_000);
+        const again = await geminiReader.recentResearch(r.topic, 30 * 60_000, { deep: r.deep, ...(r.ref ? { ref: r.ref } : {}) });
         if (again) return { ...again, existing: true };
         const p = await geminiReader.makePrompt({ topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep });
         return { id: p.id, title: p.title, deep: p.deep };

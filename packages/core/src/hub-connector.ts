@@ -100,6 +100,9 @@ export interface ConnectorDeps {
 /** The connector's actions as the hub page's commands. */
 const ACTION_COMMAND: Record<"run" | "queue" | "unqueue" | "stop", HubCommandAction> = { run: "inbox-run", queue: "inbox-queue", unqueue: "inbox-unqueue", stop: "inbox-cancel" };
 
+/** How many last good answers the fast lane keeps. */
+const LANE_MEMORY_MAX = 64;
+
 /** Who pressed it, as the inbox records it (`hub:connector`). */
 const FROM = { id: "connector", kind: "connector" };
 
@@ -155,6 +158,8 @@ export class ConnectorDesk {
       return fitConnectorAnswer(mapConnectorText({ queryId: q.queryId, at, ...a }, this.scrub));
     };
     // Gemini's claim / done only mark copied items (the Gemini connector is its own setup), so the Claude opt-in does not gate them.
+    // Turned off: forget the fast lane's remembered answers, so none comes back (stale) when it is turned on again.
+    if (!optedIn) this.lastGood.clear();
     if (!optedIn && !GEMINI_CONNECTOR_OPS.includes(q.op)) return done({ ok: false, text: "This PC does not let the Claude connector in (on the PC: Settings › Kesher Cloud › Claude connector may read and run)." });
     this.calls = this.calls.filter((t) => at - t < 60_000);
     if (this.calls.length >= CONNECTOR_LIMITS.perMinute) return done({ ok: false, text: "Too many requests in a minute; try again shortly." });
@@ -195,7 +200,11 @@ export class ConnectorDesk {
         this.running.set(key, work);
         const mine = work;
         void mine.then((v) => {
-          if (v.ok) this.lastGood.set(key, { at: Date.now(), value: v });
+          if (!v.ok) return;
+          // Bounded: the oldest answer goes first (a key is made of the caller's filters, so it must not grow without end).
+          if (this.lastGood.size >= LANE_MEMORY_MAX) this.lastGood.delete(this.lastGood.keys().next().value as string);
+          this.lastGood.delete(key);
+          this.lastGood.set(key, { at: Date.now(), value: v });
         }, () => undefined).finally(() => {
           if (this.running.get(key) === mine) this.running.delete(key);
         });

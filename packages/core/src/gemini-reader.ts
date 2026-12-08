@@ -1397,16 +1397,19 @@ export class GeminiReader {
    *
    * @param topic - The topic as the caller sent it.
    * @param withinMs - How far back to look (ms).
+   * @param want - What else must match so a different request is never swallowed: `deep` (a Deep Research ask does not
+   *   reuse a plain one) and `ref` (another reference is another request).
    * @returns The newest matching prompt, or undefined.
    */
-  async recentResearch(topic: unknown, withinMs: number): Promise<{ id: number; title: string; deep: boolean } | undefined> {
+  async recentResearch(topic: unknown, withinMs: number, want: { deep?: boolean; ref?: unknown } = {}): Promise<{ id: number; title: string; deep: boolean } | undefined> {
     await this.load();
     const norm = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase();
-    const want = norm(oneLine(topic, 300));
-    if (!want) return undefined;
+    const wantTopic = norm(oneLine(topic, 300));
+    if (!wantTopic) return undefined;
+    const wantRef = oneLine(want.ref, 120);
     const removed = new Set(this.queueState().removed);
     const found = Object.values(this.saved.requests)
-      .filter((r) => r.kind === "research" && r.at >= this.now() - withinMs && !removed.has(r.id) && norm(r.topic) === want)
+      .filter((r) => r.kind === "research" && r.at >= this.now() - withinMs && !removed.has(r.id) && norm(r.topic) === wantTopic && (r.ref ?? "") === wantRef && (want.deep !== true || r.deep === true))
       .sort((a, b) => b.id - a.id)[0];
     return found ? { id: found.id, title: found.title, deep: found.deep === true } : undefined;
   }

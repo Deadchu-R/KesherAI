@@ -223,6 +223,8 @@ export async function moeTuneRoutes(app: FastifyInstance, s: KesherServices, dep
     if (!head?.ok || !isMoeHeader(head.header)) return reply.code(400).send({ error: "This is not a mixture-of-experts model, or its header could not be read." });
     const asked = Array.isArray(req.body?.values) ? req.body.values.filter((v) => Number.isInteger(v) && v >= 0 && v <= head.header.blockCount).slice(0, 8) : [];
     const values = asked.length ? [...new Set(asked)] : sweepValues(Math.floor(head.header.blockCount / 2), head.header.blockCount);
+    // Two clicks can pass the checks above together (they await): look again right before the start, with no await between.
+    if (run?.status === "running") return reply.code(409).send({ error: "A tuning run is already going." });
     return { run: startSweep(path, values, undefined) };
   });
   app.post("/api/models/moe-bench/stop", async () => {
@@ -250,6 +252,7 @@ export async function moeTuneRoutes(app: FastifyInstance, s: KesherServices, dep
     if (typeof saved === "string") return reply.code(400).send({ error: saved });
     s.config.engines.moeTunings[name] = { at: new Date().toISOString(), build: build(), nCpuMoe: plan.nCpuMoe, source: "plan", fits: plan.fits, rows: [], reason: plan.reason };
     await s.saveConfig();
+    if (sweep && run?.status === "running") return reply.code(409).send({ error: "A tuning run is already going.", settings: saved });
     const runView = sweep ? startSweep(path, sweepValues(plan.nCpuMoe, head.header.blockCount), plan.settings.kv, plan) : null;
     return { plan: { nCpuMoe: plan.nCpuMoe, flags: plan.flags, fits: plan.fits, reason: plan.reason }, settings: saved, run: runView };
   });

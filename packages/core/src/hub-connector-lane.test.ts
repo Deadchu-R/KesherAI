@@ -104,3 +104,20 @@ test("kesher_add_research on the desk: the same topic twice gives the same numbe
   assert.match(first.text!, /^Queued as research #40/);
   assert.match(second.text!, /^Already queued as research #40.*no duplicate/);
 });
+
+test("fast lane: turning the connector off forgets the remembered answers, so none comes back when it is turned on again", async () => {
+  let slow = false;
+  const d = desk({
+    inboxTasks: async () => {
+      if (slow) await wait(1_000);
+      return [row];
+    },
+  });
+  assert.equal((await d.answer({ queryId: "q1", op: "tasks" }, true)).ok, true);
+  const off = await d.answer({ queryId: "q2", op: "tasks" }, false);
+  assert.equal(off.ok, false, "refused while off");
+  slow = true;
+  const back = await d.answer({ queryId: "q3", op: "tasks" }, true);
+  assert.equal(back.ok, false, "no answer from before it was turned off");
+  assert.match(back.text!, /^busy:/);
+});

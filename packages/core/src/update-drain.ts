@@ -40,11 +40,16 @@ export class UpdateDrain {
     this.since ??= this.now();
   }
 
-  /** Stops draining (the update was installed, failed, or the choice was turned off). */
-  end(): void {
+  /**
+   * Stops draining (the update was installed, failed, or the choice was turned off).
+   *
+   * @param keepCode - Keep the notification button's code (the update hours closed: the owner's "Install now" button
+   *   must still work until its own expiry; "stop and update now" is never blocked by the hours).
+   */
+  end(keepCode = false): void {
     this.since = undefined;
     this.notified = false;
-    this.code = undefined;
+    if (!keepCode) this.code = undefined;
   }
 
   /**
@@ -70,7 +75,7 @@ export class UpdateDrain {
   /**
    * Checks and uses the button's code.
    * @param code - What the button sent.
-   * @returns True once for the right, fresh code while the drain lasts.
+   * @returns True once for the right, fresh code that was not dropped.
    */
   useCode(code: string): boolean {
     const c = this.code;
@@ -85,6 +90,7 @@ export class UpdateDrain {
     const b = Buffer.from(String(code));
     if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
     this.code = undefined;
-    return this.pending;
+    // Valid even when the update hours closed the drain (end(true)); a finished or failed update dropped the code.
+    return true;
   }
 }

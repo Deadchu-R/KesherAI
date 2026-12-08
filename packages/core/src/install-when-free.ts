@@ -306,7 +306,7 @@ export class InstallWhenFree {
       if (this.outsideHours) {
         this.wait.waitingSince = undefined;
         this.blockedBy = [];
-        drain?.end();
+        drain?.end(true);
         return false;
       }
       const freeDue = !!this.deps.onFree && this.now() - this.lastFree >= (this.deps.freeEveryMs ?? 3_600_000);

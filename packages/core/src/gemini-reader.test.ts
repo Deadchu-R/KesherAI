@@ -220,6 +220,10 @@ test("gemini reader: recentResearch finds the same topic queued lately (the conn
     assert.equal(await s.reader.recentResearch("plan only", 30 * 60_000), undefined, "a plan is not a research topic");
     assert.equal(await s.reader.recentResearch("How do others sync notes offline?", -1), undefined, "outside the window");
     assert.equal(await s.reader.recentResearch("   ", 30 * 60_000), undefined);
+    // A different request is never swallowed: another reference, or a Deep Research ask for a plain one.
+    assert.equal(await s.reader.recentResearch("How do others sync notes offline?", 30 * 60_000, { ref: "Sync" }), undefined, "another ref");
+    assert.equal(await s.reader.recentResearch("How do others sync notes offline?", 30 * 60_000, { deep: true }), undefined, "deep asked, plain queued");
+    assert.equal((await s.reader.recentResearch("How do others sync notes offline?", 30 * 60_000, { deep: false }))?.id, a.id);
   } finally {
     await rmRetry(s.root);
   }
