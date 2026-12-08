@@ -10,7 +10,7 @@
 .wsched-off { opacity: 0.6; }
 .wsched-times { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .wsched-time { display: flex; align-items: center; gap: 4px; }
-.wsched-time input { min-height: 44px; width: 7.5rem; max-width: 100%; }
+.wsched-time input { min-height: 44px; width: 9rem; max-width: 100%; } /* 9rem: the English 12-hour "08:00 AM" and the clock icon must fit */
 .wsched-actions { display: flex; gap: 4px; margin-inline-start: auto; }
 .wsched-actions button { min-width: 44px; min-height: 44px; padding: 0; }
 .wsched-switch { position: relative; width: 48px; height: 44px; display: inline-flex; align-items: center; flex: none; }

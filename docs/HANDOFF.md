@@ -105,6 +105,9 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
   base_version = BASE_VERSION; 4) write the new version to BASE_VERSION (that tells KesherAI it was published: the
   newest marks and publish.json start over at the next render). New boards: add a scenario, not a one-off script.
 
+## UI check (08.12)
+- `node scripts/ui-overflow-check.mjs [outDir]` (after the web build) opens this week's screens headless in Chrome (he/en x 390/1280), saves pictures and fails on overflow, clipping or a touch target under 40 px; run it after any screen change. Results: RESEARCH_LOG "2026-12-08 UI check". A real device check is still open for each item.
+
 ## Work order (Roee 2026-12-05)
 - ALWAYS work by the priority categories of docs/WORK_LIST.md "Order of work by whole categories" (0a Autonomy, 0b, 0c, then 1, 2, 3 …, then the backlog categories 7–14 in that order). Finish a category, release it as a set, then the next. Give every helper agent an item of the category in progress; do not spread agents over new requests unless Roee says so. Taking over a failed provider task: do it, but keep the category order for new picks.
 - Don't waste time (Roee 2026-12-05, nights and long runs): always keep 4 helper agents busy; the moment one finishes, start the next item of the category in progress (by the category order) without waiting for a timer or for Roee; set the check timer only as a safety net; send each helper one item with the files, rules and report size it needs so it doesn't re-read the chat; Rust/native/CI-heavy items go on their own `night/<name>` branch (never main); one release per set (full suite alone first); when a category runs out of agent-doable items continue to the next one; keep the PC load light (the full suite runs alone, no parallel heavy jobs); items that only Roee can do are collected in the morning report instead of blocking the work.

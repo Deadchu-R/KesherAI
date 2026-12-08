@@ -25,6 +25,7 @@
     "docs:api": "typedoc",
     "create-plugin": "node scripts/create-plugin.mjs",
     "release:check": "node --conditions=source --import tsx scripts/release-check.ts",
+    "ui:overflow": "node scripts/ui-overflow-check.mjs",
     "scan:diff": "node --conditions=source --import tsx scripts/scan-diff.ts",
     "audit:check": "node --conditions=source --import tsx scripts/audit-check.ts",
     "plugin:check": "node --conditions=source --import tsx scripts/plugin-check.ts",

@@ -69,6 +69,9 @@ body { margin: 0; min-height: 100vh; background: var(--bg); }
 .sidebar-foot { margin-top: auto; font-size: 12.5px; color: var(--muted); display: flex; flex-direction: column; gap: 8px; padding: 10px; }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* No text escapes its box (Roee, 2.12): long names and unbroken strings wrap inside pages, side panels and dialogs.
+   overflow-wrap is inherited, so this one rule covers every card below; :where keeps it easy to override. */
+:where(.page, .artifact-panel, .dialog) { overflow-wrap: anywhere; }
 .page { padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; max-width: 1100px; width: 100%; }
 h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.015em; }
 h2 { margin: 0; font-size: 17px; font-weight: 600; }
@@ -537,9 +540,10 @@ html, body { overflow-x: hidden; }
 
 /* ---------- composer model menu: grouped by provider, searchable ---------- */
 .model-menu { position: relative; min-width: 0; }
-.model-menu .model-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; }
+.model-menu .model-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; min-width: 0; overflow: hidden; }
 .model-chip > .glyph { margin: 0; }
-.model-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
+.model-chip-device { min-width: 0; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.model-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
 .where-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
 .where-dot.cloud { background: var(--accent); }
 .where-dot.server { background: var(--live); }
@@ -561,6 +565,10 @@ html, body { overflow-x: hidden; }
 .where-tag.server { color: var(--live); }
 .where-tag.local { color: var(--good); }
 .model-group button { display: flex; justify-content: space-between; align-items: center; height: auto; padding: 7px 10px; border: 0; border-radius: calc(8px * var(--r-scale, 1)); background: transparent; font-size: 13.5px; text-align: start; }
+.model-pop { overflow-wrap: anywhere; }
+/* In the column the rows must not shrink under their text (long computer names overlapped the list); the list is what scrolls. */
+.model-pop > :not(.model-pop-list) { flex-shrink: 0; }
+.model-group button > span[dir="ltr"], .model-group-head > span:first-child { min-width: 0; overflow-wrap: anywhere; text-align: start; }
 .model-group button:hover, .model-group button.on { background: var(--raised); }
 /* "Auto" (model-router.ts): first in the model menu, on the chip, and the reason line above a reply. */
 .model-pop-list .model-auto-opt { display: flex; align-items: center; gap: 8px; height: auto; padding: 8px 10px; border: 1px solid var(--border); border-radius: calc(8px * var(--r-scale, 1)); background: transparent; font-size: 13.5px; text-align: start; }
@@ -1809,7 +1817,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 
 /* Model menu: which computer runs the chat. */
 .model-where { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-.model-where button { flex: 1 1 auto; font-size: 13px; padding: 6px 10px; }
+.model-where button { height: auto; flex: 1 1 auto; font-size: 13px; padding: 6px 10px; }
 .model-where-note { margin: 0 2px 6px; }
 .model-chip-device { color: var(--accent); white-space: nowrap; margin-inline-end: 4px; }
 
@@ -5231,6 +5239,17 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
   .row:has(> strong.grow + .segmented) > strong.grow { flex: 1 1 auto; }
   details > summary.muted.small { min-height: 40px; display: flex; align-items: center; }
   .page button:not(.link):not(.chip):not(.chip-text):not(.model-chip) { min-height: 40px; }
+  /* Phone UI check (scripts/ui-overflow-check.mjs): finger-size chips in the task inbox, the composer's model menu and the study back link. */
+  .tinbox .chip-text, .tinbox-gcli-hours .chip-text, .tinbox-fo-item .chip-text { min-height: 40px; min-width: 40px; }
+  .model-where button { min-height: 40px; }
+  .model-chip, .composer .chip { min-height: 40px; }
+  .composer .chip { min-width: 40px; }
+  .study-back { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; min-width: 40px; }
+  .page label.check { min-height: 40px; align-items: center; }
+  .model-pop > input { height: 40px; }
+  .model-pop .model-think .segmented button { min-height: 40px; min-width: 40px; }
+  .model-pop .model-pop-foot { min-height: 40px; display: flex; align-items: center; }
+  .study-head select, .study-field select { min-height: 40px; }
 }
 
 /* Run with a 5-second undo (RunUndoButton.tsx): every state keeps the same size, so nothing jumps under the finger. */

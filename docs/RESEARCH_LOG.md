@@ -5803,3 +5803,22 @@ Built from gemini-2026-12-01 smart-split plan step 3 and the earlier planner: th
 
 ## 2026-12-08 mod-n: smart split, the runners honour the chat's choice (build note, no new research)
 Finished the last step of mod-m: `Devices.target(job, runOn)` now returns `pickWithChoice` (pure, over `planWithChoice`), so every heavy runner (chat tools, the editors' 3D routes, the Images route) follows `Conversation.runOn`. A refused pin falls back to the automatic pick and says so (`choiceNote`); a running game blocks heavy work in the automatic pick too. Language and weight: pure TypeScript on profiles already published by My devices; no model is started to plan, nothing loads at start. Stopped at: the check on two real computers with a game running.
+
+## 2026-12-08 UI check: screens built this week, opened in a browser (build note, no new research)
+`scripts/ui-overflow-check.mjs` (no new dependency: Playwright from the repo with the system Chrome, `CHROME_PATH` or `/usr/bin/google-chrome`) starts the real server on a temp data folder, answers a few API calls with long Hebrew and English names, and for each screen x Hebrew/English x 390/1280 px saves a picture and lists sideways page scroll, elements past their parent or the screen, cut text, and (phone) buttons/fields under 40 px. Headless only; a real device check is still open.
+
+| Screen | First run | After fixes |
+|---|---|---|
+| Settings > Task inbox: weekly schedule editor | fixed (time field cut "AM"; hour chips and arrows 28-36 px) | ok |
+| Updates > Update hours card | ok | ok |
+| Settings > Notifications > Quiet hours | fixed (switch rows 26 px) | ok |
+| Chat: schedule card and panel | fixed (time field, as above) | ok |
+| Chat: model menu, "Heavy work" row | fixed (long computer name overlapped the list, overflowed the composer chip; buttons 30-36 px) | ok |
+| My computers, Game running pill | ok | ok |
+| Device-target card and panel | ok | ok |
+| Settings > Watch install (5 steps, injected plugin) | ok | ok |
+| Study: open/case quiz, graded view | fixed (long course name, question and rubric lines left the box; back link 20 px) | ok |
+| MoE tune (Models > gear) | fixed (file name left its box) | ok |
+
+Fixes are shared: one inherited `overflow-wrap: anywhere` on `.page`, side panels and dialogs (styles.css), the model menu rows no longer shrink under their text, and phone rules that lift chips, switch rows and menu buttons to 40 px.
+- **Stopped at**: done; next is the same check on the screens of the next week and a real phone.

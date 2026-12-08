@@ -1,0 +1,217 @@
+/* global window, document, localStorage, getComputedStyle, innerWidth -- the functions passed to page.evaluate run in the browser */
+// UI check of the screens that were built before anyone opened them in a browser (Roee's rule: no text may escape its
+// box, 390 px phone and 1280 px computer, Hebrew (RTL) and English, touch targets of at least 40 px on the phone).
+//
+// The real server starts on an empty temp data folder (nothing personal, no model starts) and a headless Chrome opens
+// each screen with a few made-up API answers (long Hebrew and English names, a game running, a watch in each step).
+// For every screen x language x width it saves a picture, then lists: sideways scrolling of the page, an element that
+// is wider than its parent or leaves the screen, text cut off in its own box, and (on the phone) buttons, links and
+// fields under 40 px. Exit code 1 on any finding.
+//
+// Usage: node scripts/ui-overflow-check.mjs [outDir] [--only <screen id>]
+//   needs `pnpm build:packages` and the web build (`pnpm --filter @kesher/web build`).
+//   Browser: CHROME_PATH, else /usr/bin/google-chrome when it exists, else Playwright's own Chromium.
+//   Playwright: found as a dependency, or set PLAYWRIGHT_MODULE to its index.js.
+
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const root = resolve(import.meta.dirname, "..");
+const args = process.argv.slice(2);
+const onlyAt = args.indexOf("--only");
+const only = onlyAt >= 0 ? args[onlyAt + 1] : undefined;
+const outDir = resolve(args.find((a, i) => !a.startsWith("--") && (onlyAt < 0 || i !== onlyAt + 1)) ?? join(tmpdir(), "kesher-ui-overflow"));
+const port = 7992;
+const base = `http://127.0.0.1:${port}`;
+const pw = process.env.PLAYWRIGHT_MODULE ? (await import(process.env.PLAYWRIGHT_MODULE)).default : createRequire(join(root, "package.json"))("playwright");
+const executablePath = process.env.CHROME_PATH ?? (existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
+
+const LONG_EN = "averyveryverylongunbrokenidentifier_".repeat(4) + " and a long sentence that must wrap inside its box on a phone";
+const LONG_HE = "שם ארוך מאוד של מחשב בעברית שחייב לעטוף בתוך הקופסה שלו ".repeat(3) + "ו".repeat(60);
+const now = Date.now();
+
+/** A made-up chat: its summary, session and events (the check's KesherAI has no model, so it cannot make a real one). */
+const CHAT = { id: "ui-overflow", title: "UI check", kind: "chat", projectId: null, modelId: "device-pc2/big-model", mode: "auto-edit", createdAt: new Date(now).toISOString(), updatedAt: new Date(now).toISOString() };
+const SESSION = { id: CHAT.id, status: "idle", modelId: CHAT.modelId, mode: CHAT.mode, pendingApprovals: [], pendingQuestions: [], canUndo: false, grants: [] };
+const at = new Date(now).toISOString();
+
+/** A chat with one status-tool step (its card shows in the message). */
+const chatWith = (tool, kind, data) => ({
+  ...CHAT,
+  session: SESSION,
+  events: [
+    { seq: 1, at, type: "user", text: "Where does heavy work run?" },
+    { seq: 2, at, type: "tool_call", callId: "c1", name: tool, input: {} },
+    { seq: 3, at, type: "tool_result", callId: "c1", name: tool, ok: true, output: "ok", surface: { kind, data } },
+    { seq: 4, at, type: "assistant", turn: 1, text: "Here it is." },
+  ],
+});
+
+const STUDY_QUESTIONS = [0, 1].map((n) => ({ q: `${n ? LONG_HE : LONG_EN}?`, options: [], answer: -1, explain: n ? LONG_HE : LONG_EN }));
+const STUDY_GRADES = [
+  { score: 80, covered: [LONG_EN, "short point"], missing: [LONG_HE], feedback: LONG_HE, source: "model" },
+  { score: 30, covered: [], missing: [LONG_EN, LONG_HE], feedback: LONG_EN, source: "rules" },
+];
+const QUIZ = { id: "q1", t: now, questions: STUDY_QUESTIONS, kind: "case" };
+const QUIZ_DONE = { ...QUIZ, score: 1, answers: [], texts: [LONG_EN, LONG_HE], marks: [1, 0], feedback: ["a", "b"], grades: STUDY_GRADES };
+const COURSE = { course: { id: "c1", name: LONG_HE, createdAt: now }, lectures: [{ id: "l1", title: LONG_EN, t: now, chars: 5000, status: "ready" }], cards: 3, due: 1, drugs: [], quizzes: [], plan: null };
+
+/** Made-up API answers (first match wins; GET only unless the entry says `any`). */
+const MOCKS = [
+  [/\/api\/cluster\/status/, () => ({ rows: [
+    { id: "me", name: LONG_EN, state: "self", role: "runs", capacityGb: 24, light: false, busy: false },
+    { id: "d2", name: LONG_HE, state: "wired", role: "part", capacityGb: 48.5, rttMs: 2, light: false, busy: true },
+    { id: "d3", name: "Laptop", state: "wifi", role: "idle", capacityGb: 8, rttMs: 18, light: true, busy: true },
+    { id: "d4", state: "offline", role: "idle", capacityGb: 16, light: false, busy: false },
+  ], placement: { kind: "none", why: "game-running" }, choice: "device-d2", refused: "game-running", multi: true })],
+  [/\/api\/devices\/target/, () => ({ target: "peer", reason: "game", heavy: true, id: "device-d2", name: LONG_EN, runOn: "device-d2", refused: "game", note: LONG_HE, me: LONG_EN, here: { ramMb: 65536, vramMb: 24576, power: "ac", game: true } })],
+  [/\/api\/devices$/, () => ({ devices: [
+    { id: "device-d2", name: LONG_EN, me: false, online: true, profile: { ramMb: 32768, vramMb: 12288, power: "battery", battery: true } },
+    { id: "device-d3", name: LONG_HE, me: false, online: false, asleepSince: at, profile: { ramMb: 8192, game: true } },
+    { id: "me", name: "PC", me: true, online: true, profile: { ramMb: 65536, vramMb: 24576, power: "ac", game: true } },
+  ] })],
+  [/\/api\/providers$/, () => [{ id: "device-pc2", name: `${LONG_EN} (your computer)` }, { id: "device-pc3", name: LONG_HE }, { id: "llamacpp", name: "llama.cpp" }]],
+  [/\/api\/models$/, () => ({ errors: [], models: [
+    { id: "device-pc2/big-model", providerId: "device-pc2", providerModelId: "big-model", name: LONG_EN, category: "chat", location: "server" },
+    { id: "device-pc3/x", providerId: "device-pc3", providerModelId: "x", name: "x", category: "chat", location: "server" },
+    { id: "llamacpp/local", providerId: "llamacpp", providerModelId: "local", name: "local", category: "chat", location: "local" },
+  ] })],
+  [/\/api\/models\/local$/, () => [{ name: `${LONG_EN}.gguf`, path: `/models/${LONG_EN}.gguf`, sizeBytes: 3e10, gguf: true, category: "chat" }]],
+  [/\/api\/models\/load-settings\?/, () => ({ settings: { ctx: 32768, cpuMoe: 12 } })],
+  [/\/api\/models\/moe-tune$/, () => ({ saved: { [`${LONG_EN}.gguf`]: { cpuMoe: 12, source: "plan", at: now, tokensPerSecond: 31.5 } }, build: "b9999", run: { model: `${LONG_EN}.gguf`, status: "failed", step: 2, steps: 6, gameStopped: true, error: "A game is running: tuning refused." } })],
+  [/\/api\/study\/courses\/c1$/, () => COURSE],
+  [/\/api\/study\/courses$/, () => [COURSE.course]],
+  [new RegExp(`/api/conversations/${CHAT.id}-(sched|device)$`), null], // placeholder, replaced below per screen
+];
+
+/** The weekly editor's real server answers need no mock; these are the POSTs the study quiz makes. */
+const POSTS = [
+  [/\/api\/study\/courses\/c1\/quiz$/, () => QUIZ],
+  [/\/api\/study\/courses\/c1\/quiz\/q1\/open-answers$/, () => QUIZ_DONE],
+];
+
+/** A watch app in `step`, as the phone's own plugin would report it (injected before the page loads). */
+const wearPlugin = (step) => {
+  const state = { step, status: "IDLE", percent: 0, askOnWatch: true, canNext: true, canBack: true, revision: 1, watchName: "Galaxy Watch with a very long name 7 Pro", watchChecked: true, phoneOnWifi: true, paired: false, installed: false, pairAddress: "192.168.100.250:37123", connectAddress: "192.168.100.250:41235", watchAppFound: true, watchVersion: 3, phoneSupported: true, bundled: { available: true, versionCode: 4, versionName: "0.6.611" }, detail: "x".repeat(120) };
+  const ok = () => Promise.resolve(state);
+  window.Capacitor = { Plugins: { KesherWearInstall: { state: ok, check: ok, next: ok, back: ok, retry: ok, restart: ok, skipPairing: ok, discover: ok, pair: ok, install: ok, addListener: () => ({ remove() {} }) } } };
+};
+
+/** Finds the problems in the page; run in the browser. `phone` also checks touch targets under `focus`. */
+const measure = ({ phone, focus }) => {
+  const W = innerWidth;
+  const out = new Set();
+  const name = (el) => `${el.tagName.toLowerCase()}${typeof el.className === "string" && el.className ? `.${el.className.trim().split(/\s+/)[0]}` : ""}${(el.closest("label") ?? el).textContent && (el.children.length < 3 || el.closest("label")) ? ` "${(el.closest("label") ?? el).textContent.trim().slice(0, 28)}"` : ""}`;
+  const sideways = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  if (sideways > 1) out.add(`page scrolls sideways by ${sideways}px`);
+  for (const el of document.querySelectorAll("#root *")) {
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || cs.display === "none" || cs.display === "contents" || cs.visibility === "hidden") continue;
+    let scrolls = false;
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) { scrolls = true; break; }
+    const inFocus = (!focus || !!el.closest(focus)) && !el.closest(".bar-btn, .bar-status, .appbar, header");
+    // Touch targets: a button, link or field of the screen under test that is under 40 px (inline links in a sentence are exempt).
+    if (phone && inFocus && cs.display !== "inline" && el.matches("button, a[href], select, textarea, summary, [role=button], [role=switch], [role=radio], [role=tab], input:not([type=hidden])")) {
+      const box = el.matches("input[type=checkbox], input[type=radio]") && el.closest("label") ? el.closest("label").getBoundingClientRect() : r;
+      if (Math.min(box.height, 9999) < 39.5 || (box.width < 39.5 && !el.matches("input[type=checkbox], input[type=radio]"))) out.add(`small-target ${name(el)} (${Math.round(box.width)}x${Math.round(box.height)})`);
+    }
+    if (scrolls || /auto|scroll/.test(cs.overflowX)) continue;
+    const parent = el.parentElement?.getBoundingClientRect();
+    const ownText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
+    const cut = ownText && cs.overflowX === "visible" && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && cs.display !== "inline";
+    const outOfParent = cs.position !== "fixed" && parent && parent.width > 0 && (r.right > parent.right + 2 || r.left < parent.left - 2) && getComputedStyle(el.parentElement).display !== "contents";
+    const offScreen = r.right > W + 2 || r.left < -2;
+    if (cut || outOfParent || offScreen) out.add(`${cut ? "text-cut " : ""}${outOfParent ? "past-parent " : ""}${offScreen ? "off-screen " : ""}${name(el)} (${Math.round(r.left)}-${Math.round(r.right)})`);
+  }
+  return [...out].slice(0, 12);
+};
+
+const click = (page, re) => page.getByText(re).first().click({ timeout: 2500 }).catch(() => undefined);
+const clickRole = (page, role, re) => page.getByRole(role, { name: re }).first().click({ timeout: 2500 }).catch(() => undefined);
+
+/**
+ * The screens. `hash`: where to go; `chat`: the made-up chat to open; `wear`: the watch step; `steps`: what to click to
+ * open the part under test; `focus`: the box whose buttons are checked for 40 px (the whole page when missing).
+ */
+const SCREENS = [
+  { id: "inbox-weekly", scroll: /(שעות עבודה אוטונומית|Autonomous work hours)/i, expect: /(שעות עבודה אוטונומית|Autonomous work hours)/i, label: "Settings > Task inbox: weekly schedule editor", hash: "#/settings/inbox", steps: async (p) => { await click(p, /(שעות עבודה|Autonomous work hours|Work hours)/i); }, focus: "#root" },
+  { id: "update-hours", expect: /(00–03|שעות עדכון|Update hours)/, label: "Updates > Update hours card", hash: "#/updates", steps: async (p) => { await click(p, /(שעות עדכון|Update hours)/i); }, focus: "#root" },
+  { id: "quiet-hours", scroll: /(שעות שקט|Quiet hours)/, expect: /(שעות שקט|Quiet hours)/, label: "Settings > Notifications > Quiet hours", hash: "#/settings/notifications", focus: "#root" },
+  { id: "chat-schedule-card", expect: /(שעות שקט|Quiet hours)/, label: "Chat: schedule card", chat: () => chatWith("schedule_status", "schedule", { at: now, which: "quiet" }), focus: ".item-card, .status-card" },
+  { id: "chat-schedule-panel", expect: /(שעות עדכון|Update hours)/, label: "Chat: schedule panel", chat: () => chatWith("schedule_status", "schedule", { at: now, which: "updates" }), steps: async (p) => { await clickRole(p, "button", /(פתיחה|Open)/); await p.waitForTimeout(800); }, focus: ".artifact-panel" },
+  { id: "model-menu-heavy", expect: /(עבודה כבדה|Heavy work)/, label: "Chat: model menu, Heavy work row", chat: () => ({ ...CHAT, session: SESSION, events: [{ seq: 1, at, type: "user", text: "hi" }] }), steps: async (p) => { await p.locator("button.model-chip").last().click({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(500); }, focus: ".model-menu, .model-pop, [role=listbox]" },
+  { id: "my-computers", expect: /(Game running|משחק פעיל)/, label: "Settings > Computer: My computers + Game running", hash: "#/settings/computer", focus: ".cluster-status" },
+  { id: "device-target-card", expect: /(איפה רצה עבודה כבדה|Where heavy work runs)/, label: "Chat: device-target card", chat: () => chatWith("device_target_status", "device-target", { at: now }), focus: ".item-card, .status-card" },
+  { id: "device-target-panel", expect: /(איפה רצה עבודה כבדה|Where heavy work runs)/, label: "Chat: device-target panel", chat: () => chatWith("device_target_status", "device-target", { at: now }), steps: async (p) => { await clickRole(p, "button", /(פתיחה|Open)/); await p.waitForTimeout(800); }, focus: ".artifact-panel" },
+  ...["WATCH", "NETWORK", "PAIR", "INSTALL", "FINISH"].map((step) => ({ id: `watch-${step.toLowerCase()}`, expect: /(שלב|Step) \d/, label: `Settings > Watch install (${step})`, hash: "#/settings/watch", wear: step, focus: ".wear-install" })),
+  { id: "study-case-grading", expect: /\/100/, label: "Study: open/case quiz, graded view", hash: "#/study/c1/quiz", steps: async (p) => {
+    await click(p, /^(מקרה|Case)$/); await click(p, /(התחל בוחן|Start quiz)/); await p.waitForTimeout(500);
+    for (let i = 0; i < 2; i++) { await p.locator("textarea").first().fill(i ? LONG_HE : LONG_EN).catch(() => undefined); await click(p, /(הבא|Next)/); }
+    await click(p, /(סיום ובדיקת|Finish and grade)/); await p.waitForTimeout(800);
+  }, focus: ".study-quiz-done, .study-page" },
+  { id: "moe-tune", expect: /(כוונון|Tune)/, label: "Models > gear: Tune for this PC (MoE)", hash: "#/models", steps: async (p) => { await click(p, /^(מקומי|Local|On this computer)/i); await p.waitForTimeout(500); await p.locator("button[title*='Load settings'], button[title*='הגדרות טעינה']").first().click({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(800); }, focus: "[data-testid=moe-tune]" },
+];
+
+await mkdir(outDir, { recursive: true });
+const data = await mkdtemp(join(tmpdir(), "kesher-uiov-"));
+const server = spawn(process.execPath, [join(root, "packages/core/dist/main.js"), "--port", String(port), "--data-dir", data, "--no-autodetect"], { stdio: "ignore", env: { ...process.env, KESHER_NO_BEACON: "1" } });
+const rows = [];
+const problems = [];
+try {
+  let up = false;
+  for (let i = 0; i < 60 && !up; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    up = await fetch(`${base}/api/health`).then((r) => r.ok, () => false);
+  }
+  if (!up) throw new Error("The server did not start.");
+  const browser = await pw.chromium.launch({ ...(executablePath ? { executablePath } : {}), args: ["--no-sandbox"] });
+  for (const screen of SCREENS.filter((s) => !only || s.id === only)) {
+    const cells = [];
+    for (const lang of ["he", "en"]) {
+      for (const w of [390, 1280]) {
+        const page = await browser.newPage({ viewport: { width: w, height: 844 } });
+        await page.addInitScript((l) => { try { localStorage.setItem("kesher-token", "uiov"); localStorage.setItem("locale", l); } catch { /* private mode */ } }, lang);
+        if (screen.wear) await page.addInitScript(wearPlugin, screen.wear);
+        await page.route("**/api/**", (route) => {
+          const req = route.request();
+          const url = req.url();
+          if (screen.chat && req.method() === "GET" && url.endsWith(`/api/conversations/${CHAT.id}`)) return route.fulfill({ json: screen.chat() });
+          const list = req.method() === "GET" ? MOCKS : req.method() === "POST" ? POSTS : [];
+          const hit = list.find(([re, fn]) => fn && re.test(url));
+          return hit ? route.fulfill({ json: hit[1]() }) : route.continue();
+        });
+        await page.goto(`${base}/#/`);
+        await page.waitForTimeout(700);
+        await click(page, /^(דלג|Skip)/);
+        await page.goto(`${base}/${screen.chat ? `#/c/${CHAT.id}` : screen.hash}`);
+        await page.waitForTimeout(1500);
+        await screen.steps?.(page);
+        if (screen.scroll) await page.getByText(screen.scroll).first().scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => undefined);
+        await page.waitForTimeout(400);
+        const found = await page.evaluate(measure, { phone: w === 390, focus: screen.focus ?? "" });
+        await page.screenshot({ path: join(outDir, `${screen.id}-${lang}-${w}.png`) }).catch(() => undefined);
+        if (screen.expect && !screen.expect.test(await page.evaluate(() => document.body.innerText))) found.unshift("the screen did not show the part under test (check the clicks or mocks)");
+        cells.push(found.length ? `FOUND ${found.length}` : "ok");
+        for (const line of found) problems.push(`${screen.id} ${lang} ${w}px: ${line}`);
+        await page.close();
+      }
+    }
+    rows.push(`| ${screen.label} | ${cells.join(" | ")} |`);
+  }
+  await browser.close();
+} finally {
+  server.kill();
+  await rm(data, { recursive: true, force: true }).catch(() => undefined);
+}
+console.log("| Screen | he 390 | he 1280 | en 390 | en 1280 |\n|---|---|---|---|---|\n" + rows.join("\n"));
+console.log(`Pictures: ${outDir}`);
+if (problems.length) {
+  console.error(`\n${problems.length} finding(s):\n${problems.join("\n")}`);
+  process.exit(1);
+}
+console.log("No overflow, clipping or small touch target found.");
