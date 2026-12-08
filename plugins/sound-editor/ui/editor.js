@@ -8,7 +8,7 @@
   const $ = (id) => document.getElementById(id);
 
   const HE = {
-    musicWords: "מוזיקה ממילים", musicWordsHint: "דרך הצ׳אט", musicAsk: "איזו מוזיקה? (למשל: פופ שמח עם גיטרה, 40 שניות)", musicSent: "ביקשתי מהצ׳אט. כשהשיר מוכן (כמה דקות), הוסף אותו מ״מבנק היצירות״.", trackHere: "לערוץ משלו", trackVol: "עוצמה", trackHint: "אפשר להזיז ולהשתיק", trackN: (n) => `ערוץ ${n}`, mute: "השתק", unmute: "בטל השתקה", mergeT: "מזג לצליל", removeT: "הסר את הערוץ", dragT: "גרירה: מתי הוא מתחיל",
+    musicWords: "מוזיקה ממילים", musicWordsHint: "דרך הצ׳אט", musicAsk: "איזו מוזיקה? (למשל: פופ שמח עם גיטרה, 40 שניות)", musicSent: "ביקשתי מהצ׳אט. כשהשיר מוכן (כמה דקות), הוסף אותו מ״מבנק היצירות״.", trackHere: "לערוץ משלו", trackVol: "עוצמה", trackPan: "מיקום", solo: "סולו", unsolo: "בטל סולו", trackHint: "אפשר להזיז ולהשתיק", trackN: (n) => `ערוץ ${n}`, mute: "השתק", unmute: "בטל השתקה", mergeT: "מזג לצליל", removeT: "הסר את הערוץ", dragT: "גרירה: מתי הוא מתחיל",
     addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", recHere: "הקלטה כאן", micToo: "מהמיקרופון", voiceWords: "קול ממילים", howH: "איך להכניס?", insertHere: "להכניס במקום הסמן", insertHint: "השאר זז קדימה", mixHere: "לערבב מעל, מהסמן", mixHint: "האורך לא משתנה", addedSound: (n) => `נוסף: ${n}`,
     kHomeEnd: "התחלה / סוף",
     export: "ייצוא WAV", toChat: "שלח לצ'אט", empty: "פתח צליל מצ'אט: \"עריכה בעורך הסאונד\" בתצוגה שלו.",
@@ -47,22 +47,11 @@
   const fmt = (n) => { const s = secs(n); return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`; };
 
   // More tracks (Audacity's and Descript's lanes): a sound added "on a track of its own" stays apart, moved and
-  // muted freely, and is mixed in only when played, exported or merged. [{ id, name, samples, at, muted }]
+  // muted freely, and is mixed in only when played, exported or merged. [{ id, name, samples, at, muted, solo, gain, pan }]
   let layers = [];
   let nextLayer = 1;
-  /** The sound with its tracks mixed in (what is played and exported). */
-  function mixed() {
-    const live = layers.filter((l) => !l.muted);
-    if (!live.length) return chans;
-    const n = Math.max(length(), ...live.map((l) => l.at + l.samples[0].length));
-    return chans.map((c, i) => {
-      const out = new Float32Array(n);
-      out.set(c);
-      for (const l of live) { const x = l.samples[Math.min(i, l.samples.length - 1)], g = l.gain ?? 1; for (let j = 0; j < x.length; j++) out[l.at + j] += x[j] * g; }
-      for (let j = 0; j < n; j++) out[j] = Math.max(-1, Math.min(1, out[j]));
-      return out;
-    });
-  }
+  /** The sound with its tracks mixed in (what is played and exported); the maths is in mixer.js. */
+  const mixed = () => window.KMixer.mixTracks(chans, layers);
   function remember() {
     undoStack.push(chans.map((c) => c.slice()));
     if (undoStack.length > 20) undoStack.shift();
@@ -898,7 +887,7 @@
     box.hidden = !layers.length;
     box.replaceChildren(...layers.map((l, k) => {
       const row = document.createElement("div");
-      row.className = `layer${l.muted ? " muted" : ""}`;
+      row.className = `layer${l.muted ? " muted" : ""}${l.solo ? " solo" : ""}`;
       const bar = document.createElement("div");
       bar.className = "layer-bar";
       bar.textContent = `☰ ${he ? HE.trackN(k + 2) : `Track ${k + 2}`} · ${l.name}`;
@@ -922,10 +911,22 @@
       vol.setAttribute("aria-label", TT("trackVol", "Volume"));
       vol.oninput = () => { l.gain = Number(vol.value) / 100; vol.title = `${TT("trackVol", "Volume")} ${vol.value}%`; };
       vol.onpointerdown = (e) => e.stopPropagation();
+      // Its place between left and right (-100 … 100), as a balance knob; double-tap puts it back in the middle.
+      const pan = document.createElement("input");
+      pan.type = "range"; pan.min = "-100"; pan.max = "100"; pan.value = String(Math.round((l.pan ?? 0) * 100));
+      pan.className = "layer-pan";
+      const panTitle = () => `${TT("trackPan", "Pan")} ${pan.value}`;
+      pan.title = panTitle();
+      pan.setAttribute("aria-label", TT("trackPan", "Pan"));
+      pan.oninput = () => { l.pan = Number(pan.value) / 100; pan.title = panTitle(); };
+      pan.ondblclick = () => { pan.value = "0"; pan.oninput(); };
+      pan.onpointerdown = (e) => e.stopPropagation();
       tools.append(
         vol,
+        pan,
+        b("S", l.solo ? TT("unsolo", "Stop solo") : TT("solo", "Solo"), () => { l.solo = !l.solo; renderLayers(); }),
         b(l.muted ? "🔇" : "🔊", l.muted ? TT("unmute", "Unmute") : TT("mute", "Mute"), () => { l.muted = !l.muted; renderLayers(); }),
-        b("⤓", TT("mergeT", "Merge into the sound"), () => { putAt(l.samples.map((c) => c.map((v) => v * (l.gain ?? 1))), Math.min(l.at, length()), true); layers = layers.filter((x) => x !== l); after(); }),
+        b("⤓", TT("mergeT", "Merge into the sound"), () => { putAt(window.KMixer.mixRange(chans.map(() => new Float32Array(l.samples[0].length)), [{ ...l, at: 0, muted: false, solo: false }], 0, l.samples[0].length), Math.min(l.at, length()), true); layers = layers.filter((x) => x !== l); after(); }),
         b("✕", TT("removeT", "Remove the track"), () => { layers = layers.filter((x) => x !== l); after(); }),
       );
       row.append(bar, tools);

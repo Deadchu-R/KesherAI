@@ -89,3 +89,5 @@ select { background: var(--well); border: 1px solid var(--line); border-radius: 
 .layer-tools { position: absolute; inset-inline-end: 4px; top: 3px; display: flex; gap: 3px; }
 .layer-tools button { height: 24px; min-width: 24px; padding: 0 5px; font-size: 12px; }
 .layer-vol { width: 80px; height: 24px; margin: 0; }
+.layer-pan { width: 56px; height: 24px; margin: 0; }
+.layer.solo .layer-tools button:first-of-type { background: var(--accent, #b9a6ff); color: #121213; }

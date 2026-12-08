@@ -600,6 +600,27 @@
      "click": "iframe.plugin-frame >> internal:control=enter-frame >> #curveChans [data-ch=\"r\"]"
     }
    ]
+  },
+  {
+   "id": "SoundTrackMixer",
+   "title": "עורך הסאונד: ערוץ משלו עם עוצמה, מיקום שמאל-ימין וסולו (S) ליד השתקה; הערבוב נעשה בלב טהור אחד לנגינה, לייצוא ולמיזוג",
+   "titleEn": "Sound editor: a track of its own gets volume, left-right pan and Solo (S) beside Mute; one tested mixer core serves play, export and merge",
+   "route": "#/p/sound-editor/editor?c=c1",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu"
+    }
+   ]
   }
  ]
 }
