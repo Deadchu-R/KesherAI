@@ -14,7 +14,7 @@
  */
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIndex, type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
@@ -90,6 +90,30 @@ export interface MftOptions {
   elevate?: Elevate;
 }
 
+/**
+ * Why the helper's output folder must not be used for an elevated write, or undefined when it is fine. The helper runs
+ * with the highest rights, so a link (symlink or junction) that a program of the user planted at the folder or at one
+ * of its files would turn the helper's write into a write anywhere. A missing file is fine (the helper creates it).
+ *
+ * @param dir - The helper's folder.
+ * @param files - The files the helper writes there.
+ * @param stat - `lstat` (tests replace it): must not follow links.
+ */
+export async function unsafeOutputReason(dir: string, files: string[], stat: (p: string) => Promise<{ isSymbolicLink(): boolean; isDirectory(): boolean; isFile(): boolean }> = lstat): Promise<string | undefined> {
+  const look = (p: string) => stat(p).catch((e: NodeJS.ErrnoException) => (e.code === "ENOENT" ? undefined : Promise.reject(e)));
+  try {
+    const d = await look(dir);
+    if (!d || d.isSymbolicLink() || !d.isDirectory()) return "folder is not a plain folder";
+    for (const f of files) {
+      const s = await look(f);
+      if (s && (s.isSymbolicLink() || !s.isFile())) return "output is not a plain file";
+    }
+  } catch {
+    return "output could not be checked";
+  }
+  return undefined;
+}
+
 /** Reads a JSON file; undefined when it is missing or not (yet) valid JSON. */
 const readJson = (p: string): Promise<unknown> =>
   readFile(p, "utf8").then(
@@ -119,6 +143,9 @@ export async function buildIndexMft(root: string, o: MftOptions): Promise<DiskIn
   }
   await Promise.all([f.out, f.error, f.growth].map((p) => rm(p, { force: true })));
   await rm(f.stop, { force: true });
+  // The helper writes with the highest rights: never through a link planted in its folder (checked again below).
+  const outputs = [f.out, f.error, f.growth, f.stop];
+  if (await unsafeOutputReason(o.dir, outputs)) return undefined;
   const started = Date.now();
   try {
     await (o.elevate ?? elevateWithPowerShell)(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
@@ -127,6 +154,7 @@ export async function buildIndexMft(root: string, o: MftOptions): Promise<DiskIn
   }
   const deadline = started + (o.maxWaitMs ?? 5 * 60_000);
   while (Date.now() < deadline) {
+    if (await unsafeOutputReason(o.dir, outputs)) return undefined;
     const idx = await readJson(f.out);
     if (isDiskIndex(idx)) return idx;
     if (existsSync(f.error)) return undefined;
