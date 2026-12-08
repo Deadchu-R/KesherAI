@@ -11,7 +11,7 @@ export interface AutonomousHours {
   enabled: boolean;
   from?: string;
   to?: string;
-  rows?: { id: string; enabled: boolean; days: number[]; from: string; to: string }[];
+  rows?: { id: string; enabled: boolean; days: number[]; from: string; to: string; label?: string }[];
 }
 
 /** The default: off, and the nightly row the owner uses when it is turned on. */

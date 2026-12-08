@@ -315,3 +315,23 @@ test("linuxHwmonCpuTemp: k10temp Tctl first, coretemp package next, nothing when
   await put("hwmon2", { name: "k10temp\n", temp1_input: "67500\n", temp1_label: "Tctl\n", temp3_input: "50000\n", temp3_label: "Tccd1\n" });
   assert.equal(await linuxHwmonCpuTemp(root), 68, "AMD Tctl wins");
 });
+
+test("unload hours: inside them an idle engine is due after a minute; outside or off, only its usual time; nothing is ever loaded", async (t) => {
+  let now = new Date(2026, 11, 7, 2, 0, 0).getTime(); // 02:00, inside a nightly window
+  t.mock.method(Date, "now", () => now);
+  const night = { enabled: true, rows: [{ id: "r1", enabled: true, days: [0, 1, 2, 3, 4, 5, 6], from: "23:00", to: "08:00" }] };
+  const cfg: GuardConfig = { ...NO_CPU, enabled: false, unloadAfterMinutes: 30 };
+  const guard = new GpuGuard(() => cfg, async () => { throw new Error("no nvidia-smi"); });
+  let loads = 0;
+  guard.add({ name: "chat model", providers: ["llamacpp"], loaded: () => true, unload: async () => undefined, reload: async () => void loads++, pids: () => [] });
+  guard.touch("llamacpp");
+  now += 2 * 60_000;
+  assert.deepEqual(guard.idleDue(now), [], "off: the usual 30 minutes");
+  cfg.unloadHours = night;
+  assert.deepEqual(guard.idleDue(now).map((i) => i.name), ["chat model"]);
+  now = new Date(2026, 11, 7, 12, 0, 0).getTime();
+  guard.touch("llamacpp");
+  now += 2 * 60_000;
+  assert.deepEqual(guard.idleDue(now), [], "outside the hours");
+  assert.equal(loads, 0);
+});

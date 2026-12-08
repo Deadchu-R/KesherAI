@@ -542,6 +542,92 @@
      "waitMs": 400
     }
    ]
+  },
+  {
+   "id": "WeekSchedRowLabels",
+   "title": "הגדרות › תיבת משימות: שם לכל שורה בלוז השבועי — שדה \"שם לשורה (לא חובה)\" מעל המתג והשעות, עד 40 תווים, מנוקה בשמירה",
+   "titleEn": "Settings › Task inbox: a name for each weekly schedule row — an optional \"Row name\" field above the switch and times, up to 40 characters, cleaned on save",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": ".wsched"
+    },
+    {
+     "fill": ".wsched-label",
+     "value": "בניות לילה"
+    },
+    {
+     "top": ".wsched"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "WeekSchedRowLabelsEn",
+   "title": "הגדרות › תיבת משימות באנגלית: שם לכל שורה בלוז — \"Row name (optional)\" ושם ארוך שנעטף בתוך השורה",
+   "titleEn": "Settings › Task inbox in English: a name for each schedule row — \"Row name (optional)\" and a long name that wraps inside its row",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": ".wsched"
+    },
+    {
+     "fill": ".wsched-label",
+     "value": "Night builds and the long research loop"
+    },
+    {
+     "top": ".wsched"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "UnloadHoursSettings",
+   "title": "הגדרות › כרטיסי מסך › טעינה לפי צורך: שעות פריקת מודלים — אותו עורך לוז; בשעות האלה מודל לא בשימוש יורד אחרי דקה, אף פעם לא נטען",
+   "titleEn": "Settings › Computer › Load on demand: model unload hours — the same schedule editor; in these hours an idle model unloads after a minute, none is ever loaded",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".guard-on-demand .wsched"
+    },
+    {
+     "top": ".guard-on-demand .wsched"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
   }
  ]
 }

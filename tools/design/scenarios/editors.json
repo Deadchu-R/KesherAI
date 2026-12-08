@@ -969,6 +969,11 @@
   "title": "עורך הווידאו: תיבת \"ניקוי קול\" בהגדרות הקליפ – רעש רקע (כבוי, קל, חזק), חיתוך רעש נמוך ואיזון עוצמה; נשמע בייצוא, לא בנגן",
   "titleEn": "Video editor: the Voice clean-up box in the clip settings – noise (off, light, strong), low rumble and level; heard in the export, not the player",
   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+
+  "id": "ImageDenoiseLive",
+  "title": "עורך התמונות: ניקוי רעש בעובד רקע — תצוגה חיה של חלק בגודל מלא (לפני / אחרי), התקדמות וכפתור ביטול, העורך לא נתקע על תמונה גדולה",
+  "titleEn": "Picture editor: denoise in a background worker — live before/after of a full-size piece, progress and Cancel, so a big picture never freezes the editor",
+  "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
   "height": {
    "desktop": 760,
    "phone": 844
@@ -1004,6 +1009,20 @@
    },
    {
     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #subdBtn"
+
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-pop [data-cmd=\"filter-denoise-median\"]"
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #dnBox"
+   },
+   {
+    "waitMs": 600
    }
   ]
  }

@@ -102,13 +102,13 @@ const wearPlugin = (step) => {
 };
 
 /** Finds the problems in the page; run in the browser. `phone` also checks touch targets under `focus`. */
-const measure = ({ phone, focus }) => {
+const measure = ({ phone, focus, rootSel }) => {
   const W = innerWidth;
   const out = new Set();
   const name = (el) => `${el.tagName.toLowerCase()}${typeof el.className === "string" && el.className ? `.${el.className.trim().split(/\s+/)[0]}` : ""}${(el.closest("label") ?? el).textContent && (el.children.length < 3 || el.closest("label")) ? ` "${(el.closest("label") ?? el).textContent.trim().slice(0, 28)}"` : ""}`;
   const sideways = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   if (sideways > 1) out.add(`page scrolls sideways by ${sideways}px`);
-  for (const el of document.querySelectorAll("#root *")) {
+  for (const el of document.querySelectorAll(`${rootSel || "#root"} *`)) {
     const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || cs.display === "none" || cs.display === "contents" || cs.visibility === "hidden") continue;
@@ -139,7 +139,7 @@ const clickRole = (page, role, re) => page.getByRole(role, { name: re }).first()
  * open the part under test; `focus`: the box whose buttons are checked for 40 px (the whole page when missing).
  */
 const SCREENS = [
-  { id: "inbox-weekly", scroll: /(שעות עבודה אוטונומית|Autonomous work hours)/i, expect: /(שעות עבודה אוטונומית|Autonomous work hours)/i, label: "Settings > Task inbox: weekly schedule editor", hash: "#/settings/inbox", steps: async (p) => { await click(p, /(שעות עבודה|Autonomous work hours|Work hours)/i); }, focus: "#root" },
+  { id: "inbox-weekly", scroll: /(שעות עבודה אוטונומית|Autonomous work hours)/i, expect: /(שעות עבודה אוטונומית|Autonomous work hours)/i, label: "Settings > Task inbox: weekly schedule editor", hash: "#/settings/inbox", steps: async (p) => { await click(p, /(שעות עבודה|Autonomous work hours|Work hours)/i); await p.locator(".wsched-label").first().fill("W".repeat(40)).catch(() => undefined); await p.locator(".wsched-label").last().fill("ש".repeat(40)).catch(() => undefined); }, focus: "#root" },
   { id: "update-hours", expect: /(00–03|שעות עדכון|Update hours)/, label: "Updates > Update hours card", hash: "#/updates", steps: async (p) => { await click(p, /(שעות עדכון|Update hours)/i); }, focus: "#root" },
   { id: "quiet-hours", scroll: /(שעות שקט|Quiet hours)/, expect: /(שעות שקט|Quiet hours)/, label: "Settings > Notifications > Quiet hours", hash: "#/settings/notifications", focus: "#root" },
   { id: "chat-schedule-card", expect: /(שעות שקט|Quiet hours)/, label: "Chat: schedule card", chat: () => chatWith("schedule_status", "schedule", { at: now, which: "quiet" }), focus: ".item-card, .status-card" },
@@ -154,6 +154,16 @@ const SCREENS = [
     for (let i = 0; i < 2; i++) { await p.locator("textarea").first().fill(i ? LONG_HE : LONG_EN).catch(() => undefined); await click(p, /(הבא|Next)/); }
     await click(p, /(סיום ובדיקת|Finish and grade)/); await p.waitForTimeout(800);
   }, focus: ".study-quiz-done, .study-page" },
+  // The picture editor's denoise panel (live before/after piece, progress, Cancel). A plugin page runs in an iframe of the
+  // app; here it is opened on its own at the same width (plugin-files key from /api/plugins/ui), on a made-up picture.
+  { id: "image-denoise", plugin: "image-editor/ui/editor.html", rootSel: ".tabpage[data-page=adjust]", expect: /(Before|לפני)/, label: "Picture editor > Adjustments: denoise preview", steps: async (p) => {
+    // The same way a person gets there (Filter menu), which also opens the phone's sheet.
+    await p.locator(".menu-btn[data-menu=mFilter]").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".menu-pop [data-cmd=filter-denoise-median]").click({ timeout: 3000 }).catch(() => undefined);
+    // Shown as while a denoise runs, so the progress bar and Cancel are measured too.
+    await p.evaluate(() => { for (const id of ["dnProg", "dnCancel"]) document.getElementById(id).hidden = false; });
+    await p.waitForTimeout(900);
+  }, focus: ".tabpage[data-page=adjust]" },
   { id: "moe-tune", expect: /(כוונון|Tune)/, label: "Models > gear: Tune for this PC (MoE)", hash: "#/models", steps: async (p) => { await click(p, /^(מקומי|Local|On this computer)/i); await p.waitForTimeout(500); await p.locator("button[title*='Load settings'], button[title*='הגדרות טעינה']").first().click({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(800); }, focus: "[data-testid=moe-tune]" },
 ];
 
@@ -169,6 +179,7 @@ try {
     up = await fetch(`${base}/api/health`).then((r) => r.ok, () => false);
   }
   if (!up) throw new Error("The server did not start.");
+  const filesKey = (await fetch(`${base}/api/plugins/ui`).then((r) => r.json(), () => ({}))).filesKey ?? "";
   const browser = await pw.chromium.launch({ ...(executablePath ? { executablePath } : {}), args: ["--no-sandbox"] });
   for (const screen of SCREENS.filter((s) => !only || s.id === only)) {
     const cells = [];
@@ -188,12 +199,12 @@ try {
         await page.goto(`${base}/#/`);
         await page.waitForTimeout(700);
         await click(page, /^(דלג|Skip)/);
-        await page.goto(`${base}/${screen.chat ? `#/c/${CHAT.id}` : screen.hash}`);
+        await page.goto(screen.plugin ? `${base}/api/plugin-files/${filesKey}/${screen.plugin}` : `${base}/${screen.chat ? `#/c/${CHAT.id}` : screen.hash}`);
         await page.waitForTimeout(1500);
         await screen.steps?.(page);
         if (screen.scroll) await page.getByText(screen.scroll).first().scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => undefined);
         await page.waitForTimeout(400);
-        const found = await page.evaluate(measure, { phone: w === 390, focus: screen.focus ?? "" });
+        const found = await page.evaluate(measure, { phone: w === 390, focus: screen.focus ?? "", rootSel: screen.rootSel ?? "" });
         await page.screenshot({ path: join(outDir, `${screen.id}-${lang}-${w}.png`) }).catch(() => undefined);
         if (screen.expect && !screen.expect.test(await page.evaluate(() => document.body.innerText))) found.unshift("the screen did not show the part under test (check the clicks or mocks)");
         cells.push(found.length ? `FOUND ${found.length}` : "ok");

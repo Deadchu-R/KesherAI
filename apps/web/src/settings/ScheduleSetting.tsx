@@ -11,8 +11,8 @@ import { USE_WORDS } from "../schedule-view";
 import { WeeklyScheduleEditor } from "../WeeklyScheduleEditor";
 import type { WeeklySchedule } from "@kesher/shared";
 
-/** The two uses this component serves (the autonomous hours save with the task inbox's settings). */
-export type SettableUse = "updates" | "quiet";
+/** The uses this component serves (the autonomous hours save with the task inbox's settings). */
+export type SettableUse = "updates" | "quiet" | "unload";
 
 /** What `GET /api/schedules/:use` answers. */
 export interface ScheduleAnswer {
