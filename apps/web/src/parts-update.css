@@ -3,3 +3,5 @@
 .parts-update-text { margin: 0; overflow-wrap: anywhere; min-width: 0; }
 .parts-update .parts-update-buttons { flex-wrap: wrap; gap: var(--sp-2); }
 .parts-update .parts-update-buttons button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.parts-update .parts-update-buttons button { min-height: 44px; }
+.parts-update-text bdi.mono { font-size: var(--fs-2); }

@@ -900,8 +900,8 @@ B. Per screen (each ~30-60k)
 9. M (done 9.12, branch designb2; shared `WarnBox` in ui/Rows.tsx used by Processor, app memory rows and disk head on StatusRow/CardHead), Health (Processor, App memory, Disk): row stacking at 390 px (Stop on its own 44 px row), warning box with icon; boards ProcessorModelsInMemory, AppMemoryOpen, PcHealthDiskDriveChips.
 10. S (done 9.12, branch designb2; running and failed rows on StatusRow), Downloads: state filter chips and stripes already built (DownloadsStateFilter); move its running/error rows to StatusRow; boards DownloadsRunning, DownloadsErrors.
 11. M (done 9.12, branch designb2; canvas load error on ErrorRetry, no-match on EmptyState, duplicate cards on CardHead; scenario selector dcv-retry is now error-retry), Designs page: category canvas states and the duplicate card on the shared card head; boards DesignCanvasCategory, DesignsDuplicateCard.
-12. L, Updates page (update in parts, "waiting for" row): rebuild to UpdateInParts and UpdateWaitsFor frames; boards UpdateInParts, UpdateWaitsFor.
-13. L, Home and Tools tiles: type and radius scale pass; boards ToolsCategories, AllToolsColourCoded.
+12. L (done 9.12, branch designb3; version card and Update in parts on CardHead, failed/rollback/outside-hours lines on WarnBox with line icons (no emoji), "waiting for" row on StatusRow, wait list items with a state word and 44 px phone buttons, folded sections 44 px): rebuild to UpdateInParts and UpdateWaitsFor frames; boards UpdateInParts, UpdateWaitsFor.
+13. L (done 9.12, branch designb3; All tools tiles, group titles, pin buttons and Home pins/recent moved to --sp-*/--fs-*/--r-* tokens, pin target 44 px; overflow scenarios updates-waiting, health, tools-all added, all 4 sizes clean): type and radius scale pass; boards ToolsCategories, AllToolsColourCoded.
 Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 
 ## Backlog: Chat and UI

@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./api";
 import { L } from "./StatusSurfaceShell";
+import { CardHead, WarnBox, type Tone } from "./ui/Rows";
 import { partsBusy, partsLine, partsPercent, type PartsView } from "./parts-update-view";
 import "./parts-update.css";
 import { UpdateWaitChoice } from "./UpdateWaitList";
@@ -70,14 +71,22 @@ export function PartsUpdateBox({ compact = false }: { compact?: boolean }) {
   const line = partsLine(v, L);
   const pct = partsPercent(v);
   const working = busy || partsBusy(v);
+  const failed = v.phase === "failed";
+  // The head's state is a word AND a colour (never colour alone): working, an offer, failed, or nothing to do.
+  const head: { word: string; tone: Tone } = failed ? { word: L("נכשל", "Failed"), tone: "bad" }
+    : working ? { word: L("עובד…", "Working…"), tone: "warn" }
+    : v.phase === "ready" ? { word: L("יש עדכון", "Update ready"), tone: "good" }
+    : { word: L("עדכני", "Up to date"), tone: "muted" };
   return (
-    <div className={compact ? "parts-update stack small" : "card stack parts-update"}>
-      {!compact && <h2>{L("עדכון בחלקים", "Update in parts")}</h2>}
+    <div className={compact ? "parts-update stack small" : "card stack parts-update has-head"}>
+      {!compact && <CardHead icon="puzzle" title={L("עדכון בחלקים", "Update in parts")} state={head.word} tone={head.tone} />}
       <p className="small muted parts-update-text">{L("כשרק חלק מ-KesherAI השתנה, מורידים רק אותו (כמה MB במקום ההתקנה המלאה) ומפעילים מחדש רק את השרת.", "When only part of KesherAI changed, only that part is downloaded (a few MB instead of the full installer) and only the server restarts.")}</p>
       {v.running && <p className="small parts-update-text"><bdi className="mono">{v.running.version}</bdi>{v.running.fromParts ? L(" · מחלקים מעודכנים", " · from updated parts") : ""}</p>}
-      {line && <p className={`small parts-update-text${v.phase === "failed" ? " error" : ""}`} dir="auto" role="status">{line}</p>}
+      {line && (failed
+        ? <WarnBox tone="bad">{line}</WarnBox>
+        : <p className="small parts-update-text" dir="auto" role="status">{line}</p>)}
       {pct !== undefined && <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><div style={{ width: `${pct}%` }} /></div>}
-      {note && <p className="small error parts-update-text" dir="auto">{note}</p>}
+      {note && <WarnBox tone="bad">{note}</WarnBox>}
       {asking && (
         <UpdateWaitChoice
           first={asking.waits}

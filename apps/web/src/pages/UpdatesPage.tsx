@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, isRemote } from "../api";
+import { LineIcon } from "../ui/Glyph";
 import { desktop } from "../library";
 import { reconnect } from "../Reconnect";
 import { getLocale, t } from "../i18n";
 import { startPolling } from "../poll";
+import { CardHead, StatusRow, WarnBox } from "../ui/Rows";
 import { PartsUpdateBox } from "../PartsUpdateBox";
 import { ScheduleSetting } from "../settings/ScheduleSetting";
 import { USE_TITLE } from "../schedule-view";
@@ -157,8 +159,8 @@ function Updates() {
   const showReady = !!ready && !progress?.running && (ready.whenFree || (check?.newCommits.length ?? 0) > 0);
 
   return (
-    <section className="card stack">
-      <h2>{t("version")}</h2>
+    <section className="card stack has-head">
+      <CardHead icon="refresh" title={t("version")} state={version ? <bdi className="mono">v{version.version}</bdi> : undefined} />
       {showReady && ready && (
         <div className="update-ready stack">
           <div className="ready-checks">
@@ -171,18 +173,18 @@ function Updates() {
           </div>
           {!!ready.waits?.items.length && <UpdateWaitList waits={ready.waits} onStarted={loadReady} />}
           {ready.wait?.outsideHours ? (
-            <p className="small" role="status" dir="auto" style={{ overflowWrap: "anywhere" }}>🕘 {he ? "מחוץ לשעות העדכון: העדכון לא יותקן לבד עכשיו. \"עדכן עכשיו\" מתקין מיד." : "Outside the update hours: nothing installs by itself now. \"Update now\" installs at once."}</p>
+            <WarnBox icon="moon">{he ? "מחוץ לשעות העדכון: העדכון לא יותקן לבד עכשיו. \"עדכן עכשיו\" מתקין מיד." : "Outside the update hours: nothing installs by itself now. \"Update now\" installs at once."}</WarnBox>
           ) : ready.wait?.gaveUpUntil && ready.wait.lastError ? (
-            <p className="small" style={{ color: "var(--warn)", overflowWrap: "anywhere" }} role="status" dir="auto">
+            <WarnBox>
               {he ? `ההתקנה האוטומטית נכשלה, ניסיון נוסף ב-${clock(ready.wait.gaveUpUntil)}. הסיבה: ` : `The automatic install failed; it tries again at ${clock(ready.wait.gaveUpUntil)}. The reason: `}
               <bdi>{ready.wait.lastError}</bdi>
-            </p>
+            </WarnBox>
           ) : ready.wait?.gaveUpUntil ? (
-            <p className="small" style={{ color: "var(--warn)" }} role="status">{he ? `לא נמצא רגע פנוי במשך 6 שעות: העדכון האוטומטי ינסה שוב מחר (${clock(ready.wait.gaveUpUntil)}). "עדכן עכשיו" מתקין מיד.` : `No free moment for 6 hours: the automatic update tries again tomorrow (${clock(ready.wait.gaveUpUntil)}). "Update now" installs at once.`}</p>
+            <WarnBox>{he ? `לא נמצא רגע פנוי במשך 6 שעות: העדכון האוטומטי ינסה שוב מחר (${clock(ready.wait.gaveUpUntil)}). "עדכן עכשיו" מתקין מיד.` : `No free moment for 6 hours: the automatic update tries again tomorrow (${clock(ready.wait.gaveUpUntil)}). "Update now" installs at once.`}</WarnBox>
           ) : ready.wait?.waitingSince ? (
-            <p className="small" role="status" dir="auto" style={{ overflowWrap: "anywhere" }}>
-              {version && <bdi className="mono">v{version.version}</bdi>}{version && " · "}⏳ {he ? `ממתין לרגע פנוי (מאז ${clock(ready.wait.waitingSince)})` : `Waiting for a free moment (since ${clock(ready.wait.waitingSince)})`}
-            </p>
+            // The "waiting for" row (board UpdateWaitsFor): what the update waits for, the word for the state, since when.
+            <StatusRow icon="refresh" name={he ? "ממתין לרגע פנוי" : "Waiting for a free moment"} state={he ? "ממתין" : "Waiting"} tone="warn"
+              detail={he ? `מאז ${clock(ready.wait.waitingSince)}` : `Since ${clock(ready.wait.waitingSince)}`} />
           ) : null}
           {ready.whenFree ? (
             <div className="row">
@@ -190,7 +192,7 @@ function Updates() {
               <button type="button" onClick={() => void setWhenFree(false)}>{he ? "בטל המתנה" : "Stop waiting"}</button>
             </div>
           ) : (
-            <button type="button" className="primary" style={{ alignSelf: "flex-start" }} onClick={() => void setWhenFree(true)}>{he ? "התקן כשהמחשב פנוי" : "Install when the computer is free"}</button>
+            <button type="button" className="primary update-when-free" onClick={() => void setWhenFree(true)}>{he ? "התקן כשהמחשב פנוי" : "Install when the computer is free"}</button>
           )}
         </div>
       )}
@@ -200,8 +202,8 @@ function Updates() {
       </p>
       <p className="mono">{version ? `KesherAI v${version.version}${version.commit ? ` (${version.commit})` : ""}` : "…"}</p>
       {jobs.length > 0 && (
-        <p className="small" dir="auto">
-          🔨 {getLocale() === "he"
+        <p className="small update-builds" dir="auto">
+          <LineIcon name="wrench" size={16} /> {getLocale() === "he"
             ? `${jobs.length === 1 ? "בנייה אחת רצה" : `${jobs.length} בניות רצות`} עכשיו (${jobs.map((j) => j.key.split(":")[0]).join(", ")}). הן ממשיכות לרוץ בזמן העדכון; אחריו כתוב "המשך" בצ'אט והוא יתחבר אליהן שוב.`
             : `${jobs.length === 1 ? "A build is" : `${jobs.length} builds are`} running now (${jobs.map((j) => j.key.split(":")[0]).join(", ")}). They keep going during the update; afterwards say "continue" in the chat and it picks them up again.`}
         </p>
@@ -226,26 +228,26 @@ function Updates() {
       {others > 0 && (
         <div className="stack">
           <div className="row">
-            <button type="button" className="primary" disabled={allBusy || !!progress?.running} onClick={() => void updateAll()}>⟳ {getLocale() === "he" ? `עדכן את כל המחשבים שלי (${others + 1})` : `Update all my computers (${others + 1})`}</button>
+            <button type="button" className="primary" disabled={allBusy || !!progress?.running} onClick={() => void updateAll()}>{getLocale() === "he" ? `עדכן את כל המחשבים שלי (${others + 1})` : `Update all my computers (${others + 1})`}</button>
             <span className="muted small">{getLocale() === "he" ? "המחשבים ב\"המכשירים שלי\" (אותו חשבון Google) מתעדכנים ונפתחים מחדש לבד, וגם המחשב הזה." : "The computers in My devices (same Google account) update and restart by themselves, and this one too."}</span>
           </div>
           {allResult && (
             <ul className="small">
-              {allResult.map((c) => <li key={c.name}>{c.started ? "⟳" : "⚠"} <b>{c.name}</b>: {c.started ? (getLocale() === "he" ? "מתעדכן" : "updating") : c.message}</li>)}
+              {allResult.map((c) => <li key={c.name}><b>{c.name}</b>: {c.started ? (getLocale() === "he" ? "מתעדכן" : "updating") : c.message}</li>)}
             </ul>
           )}
         </div>
       )}
-      {check && check.newCommits.length === 0 && <p className="pill good" style={{ alignSelf: "flex-start" }}>{t("upToDate")}</p>}
+      {check && check.newCommits.length === 0 && <p className="pill good update-uptodate"><LineIcon name="check" size={16} /> {t("upToDate")}</p>}
       {check?.building && (
         <p className="muted small">{getLocale() === "he" ? `גרסה ${check.building} עדיין נבנית למחשב הזה ב-GitHub. היא תופיע כאן כשתהיה מוכנה (בדרך כלל תוך כמה דקות).` : `Version ${check.building} is still being built for this computer on GitHub. It appears here when it is ready (usually within minutes).`}</p>
       )}
       {ready?.guard?.lastRollback && Date.now() - ready.guard.lastRollback.at < 14 * 86_400_000 && (
-        <p className="error small" role="status" dir="auto">
-          ↩ {he
+        <WarnBox tone="bad" icon="swap">
+          {he
             ? `העדכון ${ready.guard.lastRollback.from} בוטל (${clock(ready.guard.lastRollback.at)}): ${ready.guard.lastRollback.reason}. ${ready.guard.lastRollback.reinstalled ? `חזרה ל-${ready.guard.lastRollback.to}.` : "ההתקנה הקודמת לא נמצאה."} העדכון האוטומטי ידלג עליו.`
             : `Update ${ready.guard.lastRollback.from} was rolled back (${clock(ready.guard.lastRollback.at)}): ${ready.guard.lastRollback.reason}. ${ready.guard.lastRollback.reinstalled ? `Back on ${ready.guard.lastRollback.to}.` : "The previous installer was not found."} The automatic update skips it.`}
-        </p>
+        </WarnBox>
       )}
       {/* The last rollback's technical details, folded (the board's "last rollback" card); wraps on a 390 px phone. */}
       {ready?.guard?.lastRollback && Date.now() - ready.guard.lastRollback.at < 14 * 86_400_000 && (
@@ -262,15 +264,15 @@ function Updates() {
         </details>
       )}
       {ready?.guard?.lastNotInstalled && Date.now() - ready.guard.lastNotInstalled.at < 14 * 86_400_000 && (
-        <p className="error small" role="status" dir="auto" style={{ overflowWrap: "anywhere" }}>
-          ✕ {he
+        <WarnBox tone="bad" icon="close">
+          {he
             ? `העדכון ל-${ready.guard.lastNotInstalled.to} לא הותקן (${clock(ready.guard.lastNotInstalled.at)}): ההתקנה הסתיימה בלי להחליף את הגרסה, ו-KesherAI נשאר בגרסה ${ready.guard.lastNotInstalled.from}. אפשר לנסות שוב.`
             : `The update to ${ready.guard.lastNotInstalled.to} did not install (${clock(ready.guard.lastNotInstalled.at)}): the installer ended without replacing the version, so KesherAI stayed on ${ready.guard.lastNotInstalled.from}. You can try again.`}
-        </p>
+        </WarnBox>
       )}
       {ready?.guard?.checking === "running" && <p className="small muted" role="status">{he ? "בודק שהגרסה החדשה עובדת…" : "Checking that the new version works…"}</p>}
       {check?.lastAttempts?.[0] && !check.lastAttempts[0].ok && (
-        <p className="error small" role="status">{getLocale() === "he" ? "ניסיון העדכון האחרון נכשל" : "Last update attempt failed"}: {check.lastAttempts[0].reason}</p>
+        <WarnBox tone="bad">{getLocale() === "he" ? "ניסיון העדכון האחרון נכשל" : "Last update attempt failed"}: <bdi>{check.lastAttempts[0].reason}</bdi></WarnBox>
       )}
       {check && check.newCommits.length > 0 && (
         <>
