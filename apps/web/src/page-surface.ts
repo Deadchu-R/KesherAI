@@ -48,7 +48,7 @@ const SETTINGS_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
 /** The sections of Settings that may be named after `#/settings/` (the ids in pages/Settings.tsx; a test keeps them equal). */
 export const SETTINGS_SECTIONS: readonly string[] = [
   "general", "chats", "agents", "approvals", "inbox", "study", "scheduled", "travel", "notifications", "appearance",
-  "keyboard", "computer", "privacy", "phone", "watch", "accounts", "business", "developers",
+  "keyboard", "computer", "connector", "privacy", "phone", "watch", "accounts", "business", "developers",
 ];
 
 // --- Group 5: PC-only or platform pages. `PC_ONLY_ON_PHONE` says which of them become a card on the phone. ---

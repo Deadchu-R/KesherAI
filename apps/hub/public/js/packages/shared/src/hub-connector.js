@@ -13,14 +13,15 @@ import { parseBatchClaim } from "./gemini-batch-claim.js";
 import { BATCH_REMOTE, parseBatchGet } from "./gemini-batch-remote.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo } from "./task-assign.js";
+import { AGENT_STATES, ATTENTION_REASONS } from "./agent-board.js";
 /**
  * The ops the hub may send a second time after a try without an answer: reads (nothing changes) and the ones that
  * ignore a repeat (`research` returns the number it already made, `research-move` and `cancel` set a state). `add`,
  * `action`, `approve` and `job-action` are never repeated by the hub: the first may have been done.
  */
-export const CONNECTOR_RETRY_OPS = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "research", "research-move", "cancel"];
+export const CONNECTOR_RETRY_OPS = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel"];
 /** The ops that change something on the PC (the rest only read). A timeout on one of these leaves the outcome unknown. */
-export const CONNECTOR_WRITE_OPS = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "batch-claim", "batch-done"];
+export const CONNECTOR_WRITE_OPS = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done"];
 /**
  * The "accepted but not yet received" state of a write that timed out after the hub sent it: not a failure and not a
  * success, so Claude neither says "done" nor queues it twice. Reads are never in this state (they are simply retried).
@@ -43,7 +44,7 @@ export function sentUnconfirmed(op, why = "") {
 }
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
 export const CONNECTOR_LANE_OPS = ["tasks", "task", "quotas", "agents", "jobs"];
-export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action"];
+export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job"];
 /**
  * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
  * `kesher_batch_get` / the batch link, gemini-batch-remote.ts), not the Claude connector: they only mark copied items
@@ -143,6 +144,8 @@ export const CONNECTOR_JOB_ACTIONS = ["cancel", "retry"];
 export const CONNECTOR_JOB_KINDS = ["image", "audio", "video", "model3d", "other"];
 export const CONNECTOR_JOB_STATES = ["waiting", "running", "done", "failed", "cancelled"];
 const ID = /^[\w-]{1,64}$/;
+/** A tool's name (letters, digits, underscore). */
+const TOOL_NAME = /^[a-z][a-z0-9_]{0,59}$/;
 /** A string, on one line (newlines, tabs and other control characters become spaces), cut to `max`. */
 const str = (v, max) => (typeof v === "string" ? v : "").replace(/[\p{Cc}]+/gu, " ").slice(0, max);
 const num = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
@@ -248,6 +251,32 @@ export function parseConnectorQuery(x) {
                 return null;
             return { ...base, jobId: q.jobId, jobAction: q.jobAction };
         }
+        case "tool-list": {
+            const area = typeof q.area === "string" && /^[a-z0-9]{1,16}$/.test(q.area) ? q.area : undefined;
+            const word = typeof q.word === "string" ? str(q.word, 60).trim() : "";
+            const tool = typeof q.tool === "string" && TOOL_NAME.test(q.tool) ? q.tool : undefined;
+            return { ...base, ...(area ? { area } : {}), ...(word ? { word } : {}), ...(tool ? { tool } : {}) };
+        }
+        case "tool-call": {
+            if (typeof q.tool !== "string" || !TOOL_NAME.test(q.tool))
+                return null;
+            const args = q.toolArgs ?? {};
+            if (!args || typeof args !== "object" || Array.isArray(args))
+                return null;
+            let size = 0;
+            try {
+                size = JSON.stringify(args).length;
+            }
+            catch {
+                return null;
+            }
+            return size > 20_000 ? null : { ...base, tool: q.tool, toolArgs: args };
+        }
+        case "tool-job": {
+            if (typeof q.jobId !== "string" || !ID.test(q.jobId))
+                return null;
+            return { ...base, jobId: q.jobId, toolAction: q.toolAction === "cancel" ? "cancel" : "status" };
+        }
         case "approve": {
             if (typeof q.conversationId !== "string" || !ID.test(q.conversationId) || typeof q.requestId !== "string" || !ID.test(q.requestId))
                 return null;
@@ -279,7 +308,10 @@ function cleanRow(x) {
     const state = /^[a-z-]{1,16}$/.test(String(r.state)) ? String(r.state) : "waiting";
     const executor = /^[a-z][a-z-]{0,23}$/.test(String(r.executor)) ? String(r.executor) : "claude";
     const kind = CONNECTOR_KINDS.find((k) => k === r.kind);
-    return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
+    const attention = AGENT_STATES.find((a) => a === r.attention);
+    const reason = ATTENTION_REASONS.find((a) => a === r.attentionReason);
+    const overlaps = Array.isArray(r.overlaps) ? r.overlaps.filter((o) => typeof o === "string" && ID.test(o)).slice(0, 5) : [];
+    return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(attention === "needs-you" && reason ? { attentionReason: reason } : {}), ...(overlaps.length ? { overlaps } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
 }
 /** A model job from untrusted input (ids and words checked, texts one line and short, a file name without folders). */
 function cleanJob(x) {

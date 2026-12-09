@@ -174,6 +174,13 @@ export function buildProviderQuotas(input) {
         const bar = { label: "day", used: p.day.used, ...(p.day.limit ? { limit: p.day.limit } : {}), ...(until ? { resetAt: until } : p.day.limit && p.day.used >= p.day.limit ? { resetAt: nextUtcDay(now) } : {}) };
         out.push({ id: `cloud-${p.id}`.slice(0, 64), kind: "free", group: "chat", name: (p.name ?? p.id).slice(0, QUOTA_LIMITS.nameChars), state: !p.enabled || p.state === "off" ? "off" : until ? "out" : p.day.limit ? stateOf([bar]) : "ok", bars: [bar], ...(p.tokensToday ? { tokensToday: p.tokensToday } : {}), ...(until ? { until } : {}), readAt: now });
     }
+    // A usage limit seen mid-run keeps its provider out until the reset, whatever its counters say.
+    for (const l of inbox.limits ?? []) {
+        const row = out.find((r) => r.id === l.provider && r.group === "tasks");
+        const until = later(l.until);
+        if (row && until && row.state !== "off")
+            Object.assign(row, { state: "out", until: Math.max(until, row.until ?? 0) });
+    }
     // Where the work of each task agent went while it was out (the row ids are the executors' ids).
     for (const row of out) {
         const to = new Map();
