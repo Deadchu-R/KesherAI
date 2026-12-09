@@ -54,10 +54,19 @@ test("connector desk: lists tasks by filter with short fields, never the goal; h
   const all = await d.answer({ queryId: "q", op: "tasks", filter: "all" }, true);
   assert.deepEqual(all.tasks!.map((t) => `${t.taskId}:${t.state}`), ["r-1:waiting-run", "r-2:running", "r-3:done"]);
   assert.equal(all.tasks![0]!.queuePos, 1);
+  assert.deepEqual(all.tasks!.map((t) => t.attention), ["queued", "working", "done"], "one status per task (agent-board.ts)");
+  assert.ok(all.tasks!.every((t) => !t.overlaps), "tasks without allowed paths never collide");
   assert.ok(!JSON.stringify(all).includes("SECRET GOAL"), "no goal text");
   assert.deepEqual((await d.answer({ queryId: "q", op: "tasks", filter: "open" }, true)).tasks!.map((t) => t.taskId), ["r-1"]);
   assert.deepEqual((await d.answer({ queryId: "q", op: "tasks", filter: "ended" }, true)).tasks!.map((t) => t.taskId), ["r-3"]);
   assert.deepEqual((await d.answer({ queryId: "q", op: "tasks", executor: "local" }, true)).tasks!.map((t) => t.taskId), ["r-2"]);
+});
+
+test("connector desk: a row says when it needs the person and which active tasks share its files", async () => {
+  const mk = (id: string, status: string, allowedPaths: string[]) => ({ ...sampleTasks()[1]!, id, status, allowedPaths }) as unknown as InboxTaskView;
+  const { d } = desk({ inboxTasks: async () => [mk("r-1", "needs-approval", ["apps/web/**"]), mk("r-2", "running", ["apps/web/src/a.ts"]), mk("r-3", "running", ["docs/**"])] });
+  const rows = (await d.answer({ queryId: "q", op: "tasks", filter: "all" }, true)).tasks!;
+  assert.deepEqual(rows.map((t) => [t.taskId, t.attention, t.attentionReason ?? "", (t.overlaps ?? []).join()]), [["r-1", "needs-you", "approval", "r-2"], ["r-2", "working", "", "r-1"], ["r-3", "working", "", ""]]);
 });
 
 test("connector desk: one task with steps, scrubbed of the home folder and keys", async () => {

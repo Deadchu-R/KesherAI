@@ -15,6 +15,7 @@ import type { ProviderQuota } from "./provider-quotas.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo, type AssignTo } from "./task-assign.js";
 import type { StepNote } from "./task-steps.js";
+import { AGENT_STATES, ATTENTION_REASONS, type AgentState, type AttentionReason } from "./agent-board.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
 export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job";
@@ -279,6 +280,12 @@ export interface ConnectorTaskRow {
   model?: string;
   /** What it is (research, deep-research, design, code or task). */
   kind?: ConnectorKind;
+  /** The one status of an agent task (agent-board.ts): working, needs-you, done, failed, queued or idle. */
+  attention?: AgentState;
+  /** Why it needs the person (only with `attention: "needs-you"`). */
+  attentionReason?: AttentionReason;
+  /** Ids of other active tasks whose allowed paths overlap this task's (at most 5). */
+  overlaps?: string[];
 }
 
 /** One task in full, for `kesher_task` and the task view: the short fields, its branch, result, cause and newest steps. */
@@ -494,7 +501,10 @@ function cleanRow(x: unknown): ConnectorTaskRow | undefined {
   const state = /^[a-z-]{1,16}$/.test(String(r.state)) ? String(r.state) : "waiting";
   const executor = /^[a-z][a-z-]{0,23}$/.test(String(r.executor)) ? String(r.executor) : "claude";
   const kind = CONNECTOR_KINDS.find((k) => k === r.kind);
-  return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
+  const attention = AGENT_STATES.find((a) => a === r.attention);
+  const reason = ATTENTION_REASONS.find((a) => a === r.attentionReason);
+  const overlaps = Array.isArray(r.overlaps) ? r.overlaps.filter((o): o is string => typeof o === "string" && ID.test(o)).slice(0, 5) : [];
+  return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(attention === "needs-you" && reason ? { attentionReason: reason } : {}), ...(overlaps.length ? { overlaps } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
 }
 
 /** A model job from untrusted input (ids and words checked, texts one line and short, a file name without folders). */

@@ -8,6 +8,7 @@
  * pages/DispatcherSurface.tsx) read the live state and act through the pages' own API routes, without a model turn.
  */
 import type { AgentTool } from "@kesher/agent";
+import { agentBoardOf, type AgentBoard, type AgentTaskLike } from "@kesher/shared";
 import { JOB_KINDS, type DeviceProfile, type JobKind, type JobNeed, type JobTarget } from "./device-profile.js";
 import { cleanRunChoice, dispatchConfigOf, FAILOVER_DEFAULTS, isScheduleUse, nextScheduleChange, normalizeSchedule, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings, type RunChoice, type ScheduleUse } from "@kesher/shared";
 
@@ -18,6 +19,8 @@ export interface StatusSurfaceDeps {
   guard: () => { bad: string[]; lastRollback?: { from: string; to: string; at: number; reason: string; reinstalled: boolean } } | undefined;
   /** The autonomy loop's view (autonomy.ts); undefined while the loop is not built. */
   autonomy: () => Promise<AutonomyView> | undefined;
+  /** The inbox's tasks, for `agent_board_status` (undefined while the inbox is not built). */
+  tasks?: () => Promise<readonly AgentTaskLike[]>;
   /** The task inbox settings (config.taskInbox). */
   inbox: () => Partial<InboxSettings>;
   /** The phone and watch quiet hours (config.notifications.quietHours; either stored shape). */
@@ -141,10 +144,23 @@ export function dispatcherText(s: Partial<InboxSettings>): string {
 }
 
 /**
+ * The agent board as text for the model (agent-board.ts): the counts, what waits for the person, and the collisions.
+ *
+ * @param b - The board.
+ */
+export function agentBoardText(b: AgentBoard): string {
+  const c = b.counts;
+  const lines = [`Agents: ${c.working} working, ${c["needs-you"]} waiting for you, ${c.queued} queued, ${c.failed} failed, ${c.done} done.`];
+  for (const r of b.rows.filter((x) => x.state === "needs-you")) lines.push(`- ${r.id} ${r.title}: waits for you (${r.reasonText?.en ?? r.reason})`);
+  for (const o of b.overlaps) lines.push(`- ${o.a} and ${o.b} may change the same files: ${o.where.join("; ")}`);
+  return lines.join("\n");
+}
+
+/**
  * The tools.
  *
  * @param d - Where the state comes from.
- * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `dispatcher_status`, `logs_status`, `own_network_status`, `processor_status`, `device_target_status` and `schedule_status` (all read only).
+ * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `dispatcher_status`, `agent_board_status`, `logs_status`, `own_network_status`, `processor_status`, `device_target_status` and `schedule_status` (all read only).
  */
 export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
   const now = () => (d.now ?? Date.now)();
@@ -180,6 +196,15 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
       async run() {
         const at = now();
         return { output: dispatcherText(d.inbox()), surface: { kind: "dispatcher", data: { at } } };
+      },
+    },
+    {
+      risk: "read",
+      spec: { name: "agent_board_status", description: "Shows all agent tasks in one place: one status each (working, waiting for you, done, failed, queued), which ones wait for the person and why, and a warning when two active tasks may change the same files. The card opens a task; nothing is changed from it.", inputSchema: { type: "object", properties: {} } },
+      async run() {
+        const at = now();
+        const tasks = (await d.tasks?.().catch(() => undefined)) ?? [];
+        return { output: agentBoardText(agentBoardOf(tasks, at)), surface: { kind: "agent-board", data: { at } } };
       },
     },
     {

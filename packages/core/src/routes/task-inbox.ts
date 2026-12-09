@@ -15,7 +15,7 @@ import { validBranchName } from "../task-inbox.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { agentBoardOf, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -116,6 +116,13 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
 
   /** Why tasks fail (task-failure.ts): counts by side, code and executor for the last `days` days (7 by default, 1 to 90). */
   app.get<{ Querystring: { days?: string } }>("/api/task-inbox/failures", async (req) => inbox.failures(Math.min(90, Math.max(1, Math.round(Number(req.query.days)) || 7))));
+
+  /**
+   * "All agents in one place" (agent-board.ts): one status per task (working / waiting for you / done / failed / queued),
+   * the counts, and the warnings for active tasks whose allowed paths overlap. Computed here because the summary list
+   * leaves the paths out. Read only; the Tasks page strip and the chat card read it and act through the task's own routes.
+   */
+  app.get("/api/task-inbox/agent-board", async () => agentBoardOf(await inbox.list()));
 
   /** The dispatcher's run results (dispatch-runs.ts), summed per executor, model and task class. */
   app.get("/api/task-inbox/dispatch/stats", async () => ({ stats: await inbox.dispatchStats() }));

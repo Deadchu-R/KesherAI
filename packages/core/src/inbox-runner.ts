@@ -10,7 +10,7 @@ import { FailureWatch, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAu
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
-import { inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
+import { attentionNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
@@ -4553,7 +4553,9 @@ export class TaskInbox {
     t.pending = pending;
     t.status = "needs-approval";
     await this.save();
-    this.d.notify("🔔 Antigravity asks", `${t.id}: ${v.what}`, { kind: "run-approval", phone: true, category: "approvals" });
+    // One wording for the phone and the watch (shared agent-board.ts): the task, then why it waits for the person.
+    const note = attentionNote(t, true);
+    this.d.notify(note ? `🔔 ${note.title}` : "🔔 Antigravity asks", note ? note.body : `${t.id}: ${v.what}`, { path: `#/task-inbox/${t.id}`, kind: "run-approval", phone: true, category: "approvals" });
     const answer = await new Promise<"allow" | "deny" | "timeout">((resolve) => {
       const timer = setTimeout(() => resolve("timeout"), ms);
       a.answer = (d) => {

@@ -42,7 +42,7 @@ import {
   type InboxTaskView,
   type ProviderQuota,
 } from "@kesher/shared";
-import { EXPOSURE_LIMITS, exposureJobData, type ExposureJobView } from "@kesher/shared";
+import { agentAttentionOf, findOverlaps, EXPOSURE_LIMITS, exposureJobData, type ExposureJobView } from "@kesher/shared";
 import { HELPER_ASKS, INBOX_APPROVALS } from "./agent-activity.js";
 import { hubInboxTask, type PendingApproval } from "./hub-client.js";
 import { geminiNote, planCodeTask, type CodeLimits } from "./connector-code.js";
@@ -249,7 +249,8 @@ export class ConnectorDesk {
         const reports = await this.reports(at);
         const states = q.filter && q.filter !== "all" ? CONNECTOR_FILTER_STATES[q.filter] : undefined;
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
-        const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => rowOf(r, kindOf(t, modes))).filter((row) => !q.taskKind || row.kind === q.taskKind);
+        const overlaps = findOverlaps(reports.map(({ t }) => t));
+        const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => rowOf(r, kindOf(t, modes), attentionOf(t, overlaps))).filter((row) => !q.taskKind || row.kind === q.taskKind);
         return { ok: true, tasks: rows.slice(-CONNECTOR_LIMITS.tasks) };
       }
       case "task": {
@@ -494,9 +495,16 @@ export function kindOf(t: Pick<InboxTaskView, "id" | "kind" | "title">, modes: R
   return "task";
 }
 
+/** The one status of a task and the active tasks whose files overlap its own (agent-board.ts), for its list row. */
+function attentionOf(t: InboxTaskView, overlaps: ReturnType<typeof findOverlaps>): Pick<ConnectorTaskRow, "attention" | "attentionReason" | "overlaps"> {
+  const a = agentAttentionOf(t);
+  const with_ = overlaps.filter((o) => o.a === t.id || o.b === t.id).map((o) => (o.a === t.id ? o.b : o.a)).slice(0, 5);
+  return { attention: a.state, ...(a.reason ? { attentionReason: a.reason } : {}), ...(with_.length ? { overlaps: with_ } : {}) };
+}
+
 /** A list row: short fields only. */
-function rowOf(r: HubInboxTask, kind?: ConnectorKind): ConnectorTaskRow {
-  return { taskId: r.taskId, title: r.title.slice(0, CONNECTOR_LIMITS.titleChars), state: r.state, executor: r.executor, ...(kind ? { kind } : {}), ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.steps ? { steps: r.steps } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}), ...(r.model ? { model: r.model } : {}) };
+function rowOf(r: HubInboxTask, kind?: ConnectorKind, extra: Pick<ConnectorTaskRow, "attention" | "attentionReason" | "overlaps"> = {}): ConnectorTaskRow {
+  return { ...extra, taskId: r.taskId, title: r.title.slice(0, CONNECTOR_LIMITS.titleChars), state: r.state, executor: r.executor, ...(kind ? { kind } : {}), ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.steps ? { steps: r.steps } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}), ...(r.model ? { model: r.model } : {}) };
 }
 
 /** One task in full: the row, branch, result, cause, times and the newest steps. */

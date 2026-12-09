@@ -14,7 +14,7 @@ import type { ProviderQuota } from "./provider-quotas.js";
  * @returns The lines, or "No tasks match."
  */
 export function tasksText(tasks: readonly ConnectorTaskRow[]): string {
-  return tasks.length ? tasks.map((t) => `${t.taskId} [${t.state}] ${t.title} (${t.kind ? `${t.kind}, ` : ""}${t.executor}${t.queuePos ? `, #${t.queuePos} in line` : ""}${t.steps ? `, step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""})`).join("\n") : "No tasks match.";
+  return tasks.length ? tasks.map((t) => `${t.taskId} [${t.state}] ${t.title}${t.attention === "needs-you" ? ` ⚠ waits for you${t.attentionReason ? ` (${t.attentionReason})` : ""}` : ""}${t.overlaps?.length ? ` ⚠ may collide with ${t.overlaps.join(", ")}` : ""} (${t.kind ? `${t.kind}, ` : ""}${t.executor}${t.queuePos ? `, #${t.queuePos} in line` : ""}${t.steps ? `, step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""})`).join("\n") : "No tasks match.";
 }
 
 /**

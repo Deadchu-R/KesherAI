@@ -54,6 +54,7 @@ const BUDGET_KB: Record<string, number> = {
   "app-updates": 11.3, // 2026-12-08 (perf scan after 0.6.608): measured 10.2 KB once the Updates page (PartsUpdateBox, UpdateWaitList) left the first paint (first paint 391.4 -> 381.0 KB); 2026-12-07: measured 4.1 KB (4185 B), budget ~10% above; 2026-12-06: AppUpdatesSurface.tsx + the shared StatusSurfaceShell.tsx and status-surfaces-view.ts; measured 4.0 KB (4125 B, just over 4)
   autonomy: 5, // 2026-12-06: pages/AutonomySurface.tsx + PrRow.tsx + the shared shell; measured 4.5 KB (6.1 before PrRow left CodeTab.tsx)
   "stale-move": 5, // 2026-12-06: settings/StaleMoveSurface.tsx + the shared shell + the backup chain list; measured 4.5 KB
+  "agent-board": 4.5, // 2026-12-09: pages/AgentBoardSurface.tsx + AgentBoard.tsx + agent-board-view + css, budget guessed (measure after a web build)
   dispatcher: 10.7, // 2026-12-07: measured 9.7 KB (9902 B), budget ~10% above; 2026-12-06: pages/DispatcherSurface.tsx + Dispatcher.tsx (bar, why?, its chat) + dispatch-view + css; measured 9.7 KB
   "own-network": 4.4, // 2026-12-07: settings/OwnNetwork.tsx (card + panel + the Settings section, one form) + the shared shell; measured 4.0 KB, budget ~10% above
   "device-target": 4.5, // 2026-12-07: new (DeviceTarget.tsx card + panel, device-target-view.ts, the shared shell): estimate until `pnpm measure:surfaces` runs

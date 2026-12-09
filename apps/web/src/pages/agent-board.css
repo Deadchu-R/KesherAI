@@ -1,0 +1,6 @@
+/* The "all agents" strip and chat surface (AgentBoard.tsx). Nothing escapes its box at 390 and 1280 px. */
+.agent-board { min-width: 0; gap: var(--sp-2); }
+.agent-board-rows { gap: var(--sp-1); min-width: 0; }
+.agent-board-name { min-width: 0; overflow-wrap: anywhere; }
+.agent-board .warn-box-text { min-width: 0; overflow-wrap: anywhere; }
+.agent-board .chip-row { flex-wrap: wrap; }

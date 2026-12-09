@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AUTONOMY_DEFAULTS, type AutonomyPr, type AutonomyView } from "@kesher/shared";
-import { autonomyText, deviceTargetText, dispatcherText, scheduleText, staleMoveText, statusSurfaceTools, updatesText } from "./status-surface-tools.js";
+import { agentBoardText, autonomyText, deviceTargetText, dispatcherText, scheduleText, staleMoveText, statusSurfaceTools, updatesText } from "./status-surface-tools.js";
 
 const DAY = 86_400_000;
 
@@ -42,11 +42,24 @@ test("the dispatcher text: off, on with defaults, the small model and the game r
 
 test("each tool opens its own surface and is read only", async () => {
   const tools = statusSurfaceTools({ version: async () => ({ version: "1.0.0" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({ moveStaleHours: 3 }), ownTailnet: () => "tail1234.ts.net", now: () => 42 });
-  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["dispatcher_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"], ["device_target_status", "read"], ["schedule_status", "read"]]);
+  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["dispatcher_status", "read"], ["agent_board_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"], ["device_target_status", "read"], ["schedule_status", "read"]]);
   const out = await Promise.all(tools.map((t) => t.run({}, {} as never)));
-  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }, { kind: "device-target", data: { at: 42, job: "image" } }, { kind: "schedule", data: { at: 42 } }]);
-  assert.match(out[5]!.output, /tail1234\.ts\.net/);
+  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "agent-board", data: { at: 42 } }, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }, { kind: "device-target", data: { at: 42, job: "image" } }, { kind: "schedule", data: { at: 42 } }]);
+  assert.match(out[6]!.output, /tail1234\.ts\.net/);
   assert.equal(out[1]!.output, "The autonomy loop is not running.");
+});
+
+test("agent_board_status reads the tasks: counts, who waits for the person, and the files two tasks share", async () => {
+  const task = (id: string, status: string, allowedPaths: string[]) => ({ id, title: `T ${id}`, status, allowedPaths });
+  const tools = statusSurfaceTools({ version: async () => ({ version: "1" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({}), now: () => 5, tasks: async () => [task("a", "needs-approval", ["apps/**"]), task("b", "running", ["apps/web/**"]), task("c", "done", [])] });
+  const out = await tools.find((x) => x.spec.name === "agent_board_status")!.run({}, {} as never);
+  assert.deepEqual(out.surface, { kind: "agent-board", data: { at: 5 } });
+  assert.match(out.output, /1 working, 1 waiting for you, 0 queued, 0 failed, 1 done/);
+  assert.match(out.output, /- a T a: waits for you \(asks you to approve a step\)/);
+  assert.match(out.output, /- a and b may change the same files: apps\/\*\* ~ apps\/web\/\*\*/);
+  const none = statusSurfaceTools({ version: async () => ({ version: "1" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({}) });
+  assert.match((await none.find((x) => x.spec.name === "agent_board_status")!.run({}, {} as never)).output, /0 working, 0 waiting for you/);
+  assert.equal(agentBoardText({ counts: { working: 0, "needs-you": 0, done: 0, failed: 0, queued: 0, idle: 0 }, rows: [], overlaps: [] }).split("\n").length, 1);
 });
 
 test("device_target_status says where heavy work goes and why", async () => {

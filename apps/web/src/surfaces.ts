@@ -540,6 +540,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./pages/DispatcherSurface").then((m) => ({ default: m.DispatcherPanel })),
     tools: ["dispatcher_status"],
   }),
+  // The Tasks page's "all agents in one place" strip (agent_board_status): one status per agent task, who waits for you, files two tasks share (pages/AgentBoardSurface.tsx).
+  viewSurface({
+    id: "agent-board",
+    title: { he: "כל הסוכנים", en: "All agents" },
+    kinds: ["agent-board"],
+    card: () => import("./pages/AgentBoardSurface").then((m) => ({ default: m.AgentBoardCard })),
+    panel: () => import("./pages/AgentBoardSurface").then((m) => ({ default: m.AgentBoardPanel })),
+    tools: ["agent_board_status"],
+  }),
   // The Logs page (logs_status): ignored-but-surging patterns and the top patterns of a log, with Keep ignoring / Stop ignoring / Show lines (pages/LogsSurface.tsx).
   viewSurface({
     id: "logs",

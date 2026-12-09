@@ -25,6 +25,7 @@ import { CategoryChip } from "../CategoryChip";
 import { ChipRow } from "../ui/ChipRow";
 import { statusTone } from "../task-status-tone";
 import { RunUndoButton } from "./RunUndoButton";
+import { AgentBoardStrip } from "./AgentBoardStrip";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
 import { orderLine, rankSlots } from "../dispatch-view";
 import { ClaudeQuotaLine } from "../ClaudeCodeCard";
@@ -410,6 +411,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       </div>
       {tabs}
       {toApprove.length > 0 && <PageBoundary page="task-inbox:approve" compact><ApproveSection tasks={toApprove} state={s} act={act} busy={busy} /></PageBoundary>}
+      <AgentBoardStrip />
       <DispatchBar s={s} put={put} onChat={() => setChat(true)} />
       <PausedStrip s={s} put={put} />
       {s.tasks.some((x) => x.failure) && <WhyTasksFail />}

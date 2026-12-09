@@ -14,11 +14,12 @@ test("each tool's result opens only its own surface", () => {
   assert.equal(statusFromResult("autonomy", "autonomy_status", true, { surface: { kind: "autonomy", data: { at: "x" } } }), undefined);
   assert.equal(statusFromResult("stale-move", "stale_move_status", true, { surface: { kind: "stale-move", data: { at: 1.4 } } })?.id, "stale-move-1");
   assert.equal(statusFromResult("dispatcher", "dispatcher_status", true, { surface: { kind: "dispatcher", data: { at: 9 } } })?.title, "Task dispatcher");
+  assert.equal(statusFromResult("agent-board", "agent_board_status", true, { surface: { kind: "agent-board", data: { at: 3 } } })?.title, "All agents");
   assert.equal(statusFromResult("dispatcher", "stale_move_status", true, { surface: { kind: "dispatcher", data: { at: 9 } } }), undefined);
   assert.deepEqual(statusFromResult("schedule", "schedule_status", true, { surface: { kind: "schedule", data: { at: 5 } } }), { kind: "schedule", id: "schedule-5", title: "Autonomous work hours", data: JSON.stringify({ at: 5 }) });
   assert.deepEqual(statusFromResult("schedule", "schedule_status", true, { surface: { kind: "schedule", data: { at: 5, which: "quiet" } } }), { kind: "schedule", id: "schedule-quiet-5", title: "Quiet hours", data: JSON.stringify({ at: 5, which: "quiet" }) });
   assert.equal(statusFromResult("schedule", "schedule_status", true, { surface: { kind: "schedule", data: { at: 5, which: "bogus" } } })?.data, JSON.stringify({ at: 5 }));
-  for (const [id, tool] of [["app-updates", "app_update_status"], ["autonomy", "autonomy_status"], ["stale-move", "stale_move_status"], ["dispatcher", "dispatcher_status"], ["logs", "logs_status"], ["schedule", "schedule_status"]]) {
+  for (const [id, tool] of [["app-updates", "app_update_status"], ["autonomy", "autonomy_status"], ["stale-move", "stale_move_status"], ["dispatcher", "dispatcher_status"], ["agent-board", "agent_board_status"], ["logs", "logs_status"], ["schedule", "schedule_status"]]) {
     const s = BUILT_IN.find((x) => x.id === id)!;
     assert.deepEqual([s.kinds, s.tools, s.phone, typeof s.card], [[id], [tool], "view+ask", "function"]);
   }
