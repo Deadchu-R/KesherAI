@@ -175,7 +175,9 @@
           <label class="row"><span data-t="capColor">Colour</span> <select id="capColor"><option value="" selected data-t="capWhite">White</option><option value="yellow" data-t="capYellow">Yellow</option><option value="cyan" data-t="capCyan">Cyan</option><option value="green" data-t="capGreen">Green</option></select></label>
           <label class="row"><span data-t="capPos">Place</span> <select id="capPos"><option value="" selected data-t="capBottom">Bottom</option><option value="middle" data-t="capMiddle">Middle</option><option value="top" data-t="capTop">Top</option></select></label>
           <label class="row"><input type="checkbox" id="capBox" /> <span data-t="capBox">Dark box behind</span></label>
+          <label class="row"><input type="checkbox" id="capKaraoke" /> <span data-t="capKaraoke">Highlight each word as it is said</span></label>
         </div>
+        <div class="muted small" id="capKaraokeInfo" hidden style="overflow-wrap:anywhere"></div>
         <div class="capPreview" id="capPreview" aria-hidden="true"><span id="capSample" dir="auto" data-t="capSample">This is how the captions look</span></div>
       </div>
       <label class="field"><span data-t="toChatMsg">A message with it (optional)</span><textarea id="chatText" rows="3" maxlength="4000" dir="auto"></textarea></label>

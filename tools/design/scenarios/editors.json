@@ -1082,6 +1082,58 @@
     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addMod"
    }
   ]
+ },
+ {
+  "id": "ModelBevelEdges",
+  "title": "עורך התלת ממד: שיפוע לקצוות – מקישים על קצה (או 'כל החדים'), קובעים רוחב ומקטעים והקצוות נחתכים או מעוגלים; ביטול מחזיר; חלק עם עצמות נדחה",
+  "titleEn": "3D editor: Bevel – tap edges (or 'All sharp'), set width and segments, and the edges are chamfered or rounded; undo brings it back; a part with bones is refused",
+  "route": "#/p/model-editor/editor",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"inspector\"]",
+    "optional": true
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #bevelSharp"
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #bevelGo"
+   }
+  ]
+ },
+ {
+  "id": "VideoCaptionKaraoke",
+  "title": "עורך הווידאו: כתוביות צרובות – הדגשת כל מילה כשאומרים אותה (קריוקי), עם תצוגה מקדימה; בלי זמני מילים הכתוביות נצרבות רגילות",
+  "titleEn": "Video editor: burned captions – highlight each word as it is said (karaoke style), with a preview; without word times the captions are burned normally",
+  "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+  "height": {
+   "desktop": 760,
+   "phone": 844
+  },
+  "steps": [
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #toChat"
+   },
+   {
+    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #toChat"
+   },
+   {
+    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #chatDialog"
+   }
+  ]
  }
 ]
 }

@@ -18,7 +18,7 @@
     splitS: "פיצול", trimS: "התחלה", trimE: "סוף", deleteS: "מחיקה", playS: "נגן",
     toChatH: "שליחה לצ'אט", toChatMsg: "הודעה איתו (לא חובה)", cancel: "ביטול", send: "שלח", keysH: "קיצורים (כמו ב-Premiere וב-CapCut)", close: "סגור",
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
-    transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", capSize: "גודל כתוביות", capS: "קטן", capM: "בינוני", capL: "גדול", capColor: "צבע", capWhite: "לבן", capYellow: "צהוב", capCyan: "תכלת", capGreen: "ירוק", capPos: "מיקום", capBottom: "למטה", capMiddle: "באמצע", capTop: "למעלה", capBox: "תיבה כהה מאחור", capSample: "ככה ייראו הכתוביות", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `סמן ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
+    transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", capSize: "גודל כתוביות", capS: "קטן", capM: "בינוני", capL: "גדול", capColor: "צבע", capWhite: "לבן", capYellow: "צהוב", capCyan: "תכלת", capGreen: "ירוק", capPos: "מיקום", capBottom: "למטה", capMiddle: "באמצע", capTop: "למעלה", capBox: "תיבה כהה מאחור", capKaraoke: "הדגשת כל מילה כשאומרים אותה", capKaraokeNo: "בתמלול הזה אין זמנים למילים, ולכן הכתוביות ייצרבו רגילות.", capKaraokeYes: "יש זמני מילים: המילה שנאמרת תודגש בצהוב (בלבן על קו צהוב).", capSample: "ככה ייראו הכתוביות", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `סמן ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
     voiceH: "ניקוי קול", voiceNoise: "רעש רקע", vOff: "כבוי", vLight: "קל", vStrong: "חזק", voiceRumble: "חיתוך רעש נמוך (המהום)", voiceLevel: "איזון עוצמת הקול", voiceDeess: "ריכוך צלילי ס' חדים", voiceNote: "נשמע בייצוא, לא בנגן.",
     opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
@@ -1715,7 +1715,12 @@
     for (const c of clips) {
       for (const p of mOf(c) ? [] : parts) {
         const a = Math.max(p.start, c.from), b = Math.min(p.end, c.to);
-        if (b - a > 0.2) out.push({ start: at + (a - c.from) / spd(c), end: at + (b - c.from) / spd(c), text: p.text });
+        if (b - a > 0.2) {
+          const at2 = (x) => at + (x - c.from) / spd(c);
+          // Word times, when the transcript has them, only the words inside what is still in; the export uses them for the word-by-word look.
+          const words = (Array.isArray(p.words) ? p.words : []).filter((w) => w.end > a && w.start < b).map((w) => ({ start: at2(Math.max(a, w.start)), end: at2(Math.min(b, w.end)), text: String(w.text ?? "") }));
+          out.push({ start: at2(a), end: at2(b), text: p.text, ...(words.length ? { words } : {}) });
+        }
       }
       at += len(c);
     }
@@ -1725,8 +1730,11 @@
   function captionLook() {
     let st;
     for (const [id, name] of [["capSize", "size"], ["capColor", "color"], ["capPos", "pos"]]) st = window.KCapStyle.set(st, name, $(id).value);
-    return window.KCapStyle.set(st, "box", $("capBox").checked);
+    st = window.KCapStyle.set(st, "box", $("capBox").checked);
+    return window.KCapStyle.set(st, "karaoke", $("capKaraoke").checked);
   }
+  /** Whether the transcript has word times (a part with `words`: the word-by-word look needs them). */
+  const hasWordTimes = () => parts.some((p) => Array.isArray(p.words) && p.words.length);
   /** Shows the look in the dialog's small frame (the same colours and place as the export). */
   function showCaptionLook() {
     const p = window.KCapStyle.preview(captionLook());
@@ -1737,8 +1745,15 @@
     t.style.background = p.box;
     t.style.padding = p.box ? "2px 8px" : "0";
     t.style.alignSelf = "center";
+    const note = $("capKaraokeInfo");
+    note.hidden = !$("capKaraoke").checked;
+    note.textContent = hasWordTimes() ? T("capKaraokeYes", "Word times found: the word being said is highlighted (yellow, white on a yellow line).") : T("capKaraokeNo", "This transcript has no word times, so the captions are burned normally.");
+    // Word by word: the first half of the sample's words is already "said" (the highlight colour), as in the export.
+    if (!t.children.length) t.dataset.text = t.textContent;
+    const words = (t.dataset.text ?? "").split(/\s+/).filter(Boolean), said = p.highlight ? Math.ceil(words.length / 2) : 0;
+    t.replaceChildren(...(said ? words.map((w, i) => Object.assign(document.createElement("span"), { textContent: i < words.length - 1 ? `${w} ` : w, style: `display:inline;${i < said ? `color:${p.highlight}` : ""}` })) : [document.createTextNode(t.dataset.text ?? "")]));
   }
-  for (const id of ["capSize", "capColor", "capPos", "capBox"]) $(id).addEventListener("change", showCaptionLook);
+  for (const id of ["capSize", "capColor", "capPos", "capBox", "capKaraoke"]) $(id).addEventListener("change", showCaptionLook);
   $("burnCaptions").addEventListener("change", () => { $("capStyleBox").hidden = !$("burnCaptions").checked; showCaptionLook(); });
   /** The stretches and the added files for the export: each added file once, numbered in the order it is first used. */
   function cutPlan() {

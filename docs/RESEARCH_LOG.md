@@ -5875,3 +5875,16 @@ Short check before two small editor items (no web search; from what the tools ar
 - **Language and weight**: the modifier runs the page's own `subdivide.js` (plain JS, typed arrays; 200 000-triangle cap, already tested) only when the stack changes, from the kept first shape; the caption look is a fixed `force_style` text in the FFmpeg `subtitles` filter that already runs, so no new process and no model. Measure first: the modifier on a 50 000-triangle part x 2 on a phone.
 - **Tasks**: bevel with edge selection; per-modifier viewport level; word-by-word caption highlight (needs word times from whisper); caption fonts.
 - **Stopped at**: both built (code, tests, overflow check at 390 and 1280 px); needs a look in the editors on a phone and in remote.
+
+## 2026-12-09 Competitor check from knowledge (build note, branch ed-k): edge bevel and word-by-word caption highlight
+
+| Product | What it does | Take | Leave |
+|---|---|---|---|
+| Blender | Bevel (Ctrl+B) on selected edges: width, segments, profile shape, clamp overlap, miter at corners; edge select, select sharp edges by angle | Tap-to-select edges, "All sharp" by the Angle slider, width, segments, a rounded profile (quadratic, control at the old corner), clamp so triangles never fold | Bevel modifier (non-destructive), per-edge weights, miter types, vertex bevel |
+| 3ds Max / Maya | Chamfer / Bevel on edges with segments and tension | Same two numbers, the result is one undo step | Tension control, chamfer by distance on one side |
+| CapCut / Captions / Submagic | Word-by-word highlight (karaoke) in burned captions, colour per active word | The word being said takes a second colour (yellow, white on a yellow line) while the line stays; libass `\kf` sweep | Per-word animation (pop, scale), custom highlight colours, emoji |
+| Premiere (Text-based editing captions) | Highlight "karaoke" option on caption tracks | One checkbox in the same group as size, colour, place, box | Per-word style |
+
+- **Language and weight**: bevel is plain JavaScript on typed arrays in the page (topology kept per positions array, so a tap costs one nearest-edge test; the bevel itself is one pass, 200 000-triangle cap); the highlight is a text file for the FFmpeg `subtitles` filter that already runs (libass), so no new process and no model. Measure first: bevel of all sharp edges of a 50 000-triangle part on a phone.
+- **Tasks**: word times from whisper (token timestamps) so the highlight has data; bevel of edge loops (select ring / loop); bevel as a live modifier; per-edge width.
+- **Stopped at**: both built (code, tests, an ffmpeg render of the .ass checked, overflow check at 390 and 1280 px); needs a look in the editors on a phone and in remote.

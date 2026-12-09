@@ -12,7 +12,7 @@ import { paintModel, pictureTo3d } from "../chat-tools-media.js";
 import { cleanRunChoice } from "@kesher/shared";
 import { choiceNote, heavyRefusal, mayRunHere, readSendFile, runOnPeer, whyNotHere, type HeavyRouteDeps } from "../heavy-route.js";
 import { cubeText, parseCube } from "../video-lut.js";
-import { checkSegments, cutVideo, MAX_LUTS, EXPORT_HEIGHTS, TRANSITIONS, extractSound, findScenes, findSilences, SHAPES, srtOf, type MusicTrack, type TextOverlay } from "../video-cut.js";
+import { checkSegments, cutVideo, MAX_LUTS, EXPORT_HEIGHTS, TRANSITIONS, extractSound, findScenes, findSilences, SHAPES, srtOf, assOf, type MusicTrack, type TextOverlay } from "../video-cut.js";
 import { cleanCaptionStyle } from "../video-capstyle.js";
 import { pickLanguage, toWav } from "../speech-tools.js";
 import { folderOutline, zipOutline } from "../attach-outline.js";
@@ -148,7 +148,10 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
     // Captions (from the transcript, in the cut's times) as an .srt of the same name, which players read beside it;
     // with `burn`, also burned into the picture (from a plainly named copy, removed after).
     const srt = srtOf(req.body?.captions);
-    const burn = srt && req.body?.burn ? `.kesher-burn-${randomUUID()}.srt` : undefined;
+    const look = cleanCaptionStyle(req.body?.captionStyle);
+    // The word-by-word look burns an .ass made from the words' times; with no word times it stays the plain .srt.
+    const ass = srt && req.body?.burn && look?.karaoke ? assOf(req.body?.captions, look) : undefined;
+    const burn = srt && req.body?.burn ? `.kesher-burn-${randomUUID()}.${ass ? "ass" : "srt"}` : undefined;
     // LUTs (.cube texts from the page): each is parsed and rewritten as clean numbers in a plainly named file beside the output, removed after.
     const lutFiles: string[] = [];
     try {
@@ -159,13 +162,13 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
         lutFiles.push(name);
       }
       if (srt) await writeFile(out.replace(/\.mp4$/, ".srt"), srt, "utf8");
-      if (burn && srt) await writeFile(join(dir, burn), srt, "utf8");
+      if (burn && srt) await writeFile(join(dir, burn), ass ?? srt, "utf8");
       await cutVideo(await ensureFfmpeg({ dir: s.paths.engines, downloads: s.downloads }), full, out, segments, sound, burn, SHAPES.includes(String(req.body?.shape)) ? String(req.body?.shape) : undefined, music, extras, Math.min(1, Math.max(0, Number(req.body?.fade) || 0)), texts, {
         // The export's size and quality: only the listed values (anything else keeps the size and the normal quality).
         height: EXPORT_HEIGHTS.includes(Number(req.body?.size)) ? Number(req.body?.size) : undefined,
         quality: (["high", "normal", "small"] as const).find((q) => q === req.body?.quality),
         luts: lutFiles,
-        captionStyle: cleanCaptionStyle(req.body?.captionStyle),
+        captionStyle: look,
       }, TRANSITIONS.includes(String(req.body?.transition?.kind)) ? { kind: String(req.body!.transition!.kind), seconds: Math.min(1.5, Math.max(0.1, Number(req.body?.transition?.seconds) || 0.5)) } : undefined);
     } catch (err) {
       return reply.code(500).send({ error: `The video could not be cut: ${(err as Error).message}` });

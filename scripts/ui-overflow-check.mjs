@@ -172,6 +172,8 @@ const SCREENS = [
       const b = document.getElementById("burnCaptions"); b.checked = true; b.dispatchEvent(new Event("change"));
       const box = document.getElementById("capBox"); box.checked = true; box.dispatchEvent(new Event("change"));
       document.getElementById("capSample").textContent = long;
+      // The word-by-word look too: its tick, the note under it and the preview with highlighted words.
+      const k = document.getElementById("capKaraoke"); k.checked = true; k.dispatchEvent(new Event("change"));
       document.getElementById("chatDialog").showModal();
     }, LONG_EN);
     await p.waitForTimeout(300);
@@ -184,6 +186,14 @@ const SCREENS = [
     await p.locator("#addMod").selectOption("subdiv", { timeout: 3000 }).catch(() => undefined);
     await p.waitForTimeout(500);
   }, focus: "#mods" },
+  // The 3D editor's Bevel rows (choose edges, all sharp, width, segments, the count) on a cube, with all its sharp edges chosen the way a person does.
+  { id: "model-bevel-edges", plugin: "model-editor/ui/editor.html", expect: /(Choose edges|בחירת קצוות)/, label: "3D editor > Bevel: choose edges, width, segments", steps: async (p) => {
+    await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".am-menu button").first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".phonebar [data-do=inspector]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.locator("#bevelSharp").click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(500);
+  }, focus: "#bevelRow" },
   { id: "moe-tune", expect: /(כוונון|Tune)/, label: "Models > gear: Tune for this PC (MoE)", hash: "#/models", steps: async (p) => { await click(p, /^(מקומי|Local|On this computer)/i); await p.waitForTimeout(500); await p.locator("button[title*='Load settings'], button[title*='הגדרות טעינה']").first().click({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(800); }, focus: "[data-testid=moe-tune]" },
 ];
 
