@@ -5,7 +5,7 @@
  * and no symbolic links. Only then are the approved files inflated, and only into memory: the caller decides what to
  * write and where.
  */
-import { unzipSync } from "fflate";
+import { unzipSync } from "./fflate-lazy.js";
 
 /** Limits for one archive. */
 export interface ZipLimits {

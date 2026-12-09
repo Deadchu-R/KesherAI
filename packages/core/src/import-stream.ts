@@ -8,7 +8,7 @@
 
 import { createReadStream } from "node:fs";
 import { open } from "node:fs/promises";
-import { Unzip, UnzipInflate } from "fflate";
+import { fflate } from "./fflate-lazy.js";
 import { GeminiHtmlCards, type ExportReader } from "./chat-import.js";
 
 /** The biggest single element of a JSON list (one chat) read; a bigger one is skipped as broken. */
@@ -240,6 +240,7 @@ export async function scanImportFile(path: string, reader: ExportReader, opts: S
     return result;
   }
   let failure: Error | undefined;
+  const { Unzip, UnzipInflate } = fflate();
   const unzip = new Unzip((file) => {
     if (file.name.endsWith("/")) return;
     if (isChatEntry(file.name)) {

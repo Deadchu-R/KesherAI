@@ -6,7 +6,7 @@
  * tables as text, right to left for Hebrew). A PDF needs a page renderer, which only the desktop app has
  * (Electron prints the page); without one `exportDoc` says so and nothing is claimed.
  */
-import { strToU8, zipSync } from "fflate";
+import { strToU8, zipSync } from "./fflate-lazy.js";
 import type { Conversation } from "@kesher/shared";
 import { conversationHtml, exportFileName } from "./chat-export.js";
 

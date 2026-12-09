@@ -25,7 +25,6 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "@agentclientprotocol/sdk": "2.5.0",
     "@fastify/compress": "9.3.0",
     "@fastify/cors": "^10.0.0",
     "@fastify/http-proxy": "11.6.6",
@@ -37,19 +36,22 @@
     "@kesher/providers": "workspace:*",
     "@kesher/shared": "workspace:*",
     "@kesher/skills": "workspace:*",
-    "@lydell/node-pty": "1.2.0-beta.18",
-    "docx": "^9.16.1",
     "fastify": "^5.2.0",
-    "fflate": "^0.8.3",
     "ignore": "7.0.14",
-    "mammoth": "^1.13.0",
-    "sharp": "^0.35.5",
-    "tesseract.js": "^6.0.1",
-    "ts-fsrs": "^6.0.0",
     "ws": "8.22.2",
     "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/ws": "8.18.1"
+  },
+  "optionalDependencies": {
+    "@agentclientprotocol/sdk": "2.5.0",
+    "@lydell/node-pty": "1.2.0-beta.18",
+    "docx": "^9.16.1",
+    "fflate": "^0.8.3",
+    "mammoth": "^1.13.0",
+    "sharp": "^0.35.5",
+    "tesseract.js": "^6.0.1",
+    "ts-fsrs": "^6.0.0"
   }
 }

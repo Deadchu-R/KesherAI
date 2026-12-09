@@ -6,6 +6,7 @@ import type { ModelTurn } from "@kesher/agent";
 import { screenBackend } from "./computer.js";
 import { pruneRecordings } from "./meeting-recording.js";
 import { dayKey, dayStats, meetingTranscript, parseInsights, parseMeeting, skipReason } from "./journal-parse.js";
+import { lazyImport } from "./lazy-deps.js";
 
 export { dayKey, dayStats, meetingTranscript, parseInsights, parseMeeting, skipReason } from "./journal-parse.js";
 
@@ -194,7 +195,7 @@ class TextReader {
   async read(png: Buffer): Promise<string | undefined> {
     try {
       this.worker ??= (async () => {
-        const { createWorker } = await import("tesseract.js");
+        const { createWorker } = await lazyImport<typeof import("tesseract.js")>("tesseract.js", "Reading text from pictures (OCR)", "קריאת טקסט מתמונות (OCR)");
         await mkdir(this.cache, { recursive: true });
         // errorHandler: without it tesseract.js throws a failed read outside any promise (an uncaught error in the app).
         return (await createWorker(["eng", "heb"], 1, { cachePath: this.cache, errorHandler: () => undefined })) as never;

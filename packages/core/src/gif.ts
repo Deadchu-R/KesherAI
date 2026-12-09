@@ -4,7 +4,7 @@
  * one size, mapped to a fixed 252-color palette with light ordered dithering, and written as an endlessly looping GIF.
  * A fixed palette keeps it fast and every frame consistent; it is meant for showing steps, not for photos.
  */
-import { unzlibSync } from "fflate";
+import { unzlibSync } from "./fflate-lazy.js";
 
 /** A decoded picture: width × height pixels, four bytes (RGBA) each. */
 export interface Rgba {

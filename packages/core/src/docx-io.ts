@@ -12,6 +12,7 @@ import { copyFile, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, extname, isAbsolute } from "node:path";
 import { resolveInWorkspace } from "@kesher/agent";
 import { replaceFile } from "./replace-file.js";
+import { lazyImport } from "./lazy-deps.js";
 
 /** The biggest Word file brought in. */
 export const MAX_DOCX_BYTES = 30 * 1024 * 1024;
@@ -213,7 +214,7 @@ function blocksMd(kids: Array<Node | string>): string[] {
 export async function docxToMarkdown(data: Uint8Array, saveImage: SaveImage): Promise<string> {
   if (data.length < 4 || data[0] !== 0x50 || data[1] !== 0x4b) throw httpError(400, "This is not a Word (.docx) file.");
   if (data.length > MAX_DOCX_BYTES) throw httpError(400, "The file is larger than 30 MB.");
-  const mammoth = await import("mammoth");
+  const mammoth = await lazyImport<typeof import("mammoth")>("mammoth", "Word import", "ייבוא Word");
   let html: string;
   try {
     html = (
@@ -258,7 +259,7 @@ export async function docxLossyFeatures(data: Uint8Array): Promise<string[]> {
   if (data.length < 4 || data[0] !== 0x50 || data[1] !== 0x4b) return [];
   let xml: string;
   try {
-    const { unzipSync, strFromU8 } = await import("fflate");
+    const { unzipSync, strFromU8 } = await import("./fflate-lazy.js");
     // The size the zip declares is capped, so a small file that unpacks to gigabytes is not unpacked at all.
     const entry = unzipSync(data, { filter: (f) => f.name === "word/document.xml" && f.originalSize <= MAX_DOCUMENT_XML })["word/document.xml"];
     if (!entry) return [];
@@ -380,7 +381,7 @@ const plainText = (md: string): string => md.replace(/!\[[^\]]*\]\([^)]*\)/g, ""
  * @returns The .docx bytes.
  */
 export async function markdownToDocx(title: string, md: string, load: LoadImage): Promise<Uint8Array> {
-  const D = await import("docx");
+  const D = await lazyImport<typeof import("docx")>("docx", "Word export", "ייצוא Word");
   const body: Array<import("docx").Paragraph | import("docx").Table> = [];
   const lines = md.replace(/\r/g, "").split("\n");
   const HEADINGS = [D.HeadingLevel.HEADING_1, D.HeadingLevel.HEADING_2, D.HeadingLevel.HEADING_3, D.HeadingLevel.HEADING_4, D.HeadingLevel.HEADING_5, D.HeadingLevel.HEADING_6];

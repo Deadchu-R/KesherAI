@@ -17,7 +17,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
-import { unzipSync } from "fflate";
+import { unzipSync } from "./fflate-lazy.js";
 import { z } from "zod";
 import { PluginManifestSchema, type PluginManifest } from "@kesher/plugin-sdk";
 
