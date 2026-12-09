@@ -13,6 +13,7 @@ import { StaleChainList } from "./StaleChain";
 import { inboxSummaryPath } from "../inbox-delta";
 import { keepIfSame } from "../poll";
 import { WeeklyScheduleEditor } from "../WeeklyScheduleEditor";
+import { StuckStopRow } from "./StuckStopRow";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -543,6 +544,7 @@ export function TaskInboxSection() {
       <h3>{L("שעות עבודה אוטונומית", "Autonomous work hours")}</h3>
       <p className="small muted">{L("משימות שרצות לבד (OpenCode, GhostCLI, Gemini, מודל מקומי, לולאת המחקר, שחרור עצמי) מתחילות רק בחלון הזה, לפי שעון המחשב. משימה שאתה מריץ ידנית תמיד מותרת.", "Tasks that run by themselves (OpenCode, GhostCLI, Gemini, the local model, the research loop, self-release) start only in this window, by the PC's clock. A task you run by hand is always allowed.")}</p>
       <WeeklyScheduleEditor value={c.autonomousHours} masterLabel={L("רק בשעות האלה", "Only in these hours")} onChange={(next) => put({ autonomousHours: next })} />
+      <StuckStopRow value={c.stuckStop} save={put} />
       <p className={`small ${s.busy.free ? "" : "tinbox-err"}`}>● {s.busy.free ? L("עכשיו: פנוי.", "Now: free.") : L("עכשיו: עסוק.", "Now: busy.")} {s.busy.reasons.join(", ")}{s.busy.gpu !== undefined ? ` GPU ${s.busy.gpu}%` : ""}</p>
     </section>
   );

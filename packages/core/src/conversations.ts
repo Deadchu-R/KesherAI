@@ -19,7 +19,9 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { AgentSession, CODE_TOOLS, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
-import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
+import { stuckMinutes, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
+import { heavyGate } from "./heavy-gate.js";
+import { localRuns } from "./local-runs.js";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
 import { UNREAL_TOOL_NAMES } from "./unreal-tools.js";
 import { fanoutTool } from "./fanout-tool.js";
@@ -1229,6 +1231,12 @@ export class ConversationManager {
         return chatGuardOn({ unattended: session.isUnattended, group: this.groupCache.get(id) ?? [], ...(this.deps.config.chat?.runGuardAdvise === false ? { setting: false } : {}), ...(personaId ? { personaId } : {}) });
       },
       limits: () => this.deps.config.taskInbox ?? {},
+      // "Stop what is stuck" (stuck-stop.ts): only a chat nobody watches as its own run (those have their own guard).
+      autoStop: () => {
+        const ti = this.deps.config.taskInbox;
+        return session.isUnattended || !stuckStopActive({ settings: ti?.stuckStop, autonomousHours: ti?.autonomousHours, now: Date.now() }) ? undefined : stuckMinutes(ti?.stuckStop);
+      },
+      hold: () => !!heavyGate.runningLabel() || localRuns.active().length > 0,
     });
     // When the agent is free again, the next queued message goes; with a goal, it is checked first.
     session.on("event", (e: { type: string; status?: string }) => {

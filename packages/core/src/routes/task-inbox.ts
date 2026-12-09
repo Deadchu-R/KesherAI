@@ -15,7 +15,7 @@ import { validBranchName } from "../task-inbox.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { cleanAutonomousHours, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -393,6 +393,22 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       int("maxMinutes", 1, 480);
       int("stallMinutes", 1, 120);
       int("maxRequests", 1, 1000);
+      // "Stop what is stuck": the switch, the minutes (1-120) and "on for today" (true = the local day, false clears it).
+      if (b.stuckStop && typeof b.stuckStop === "object") {
+        const v = b.stuckStop as Record<string, unknown>;
+        const next = { ...cur.stuckStop };
+        if (typeof v.enabled === "boolean") next.enabled = v.enabled;
+        if (v.minutes !== undefined) {
+          const n = Number(v.minutes);
+          if (!Number.isInteger(n) || n < 1 || n > 120) throw new Error("stuckStop.minutes must be 1–120.");
+          next.minutes = n;
+        }
+        if (v.today !== undefined) {
+          if (v.today === true) next.ownerDay = localDayOf(Date.now());
+          else delete next.ownerDay;
+        }
+        cur.stuckStop = next;
+      }
       int("gpuBusyPercent", 0, 100);
       list("allowedPaths", 40);
       list("forbiddenPaths", 60);

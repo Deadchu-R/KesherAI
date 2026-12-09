@@ -8,9 +8,14 @@
  * Progress is any event from the chat (a step, its output, words of the answer); a turn waiting for the user's
  * approval or answer is never "stuck". The caller decides which chats it watches (`on`): not persona or group chats,
  * not unattended runs (self-work and the task inbox have their own guard), and only while the setting is on.
+ *
+ * "Stop what is stuck" (stuck-stop.ts, Roee 9.12): while `autoStop` gives a number of minutes (autonomous mode, inside the
+ * autonomous hours or on for the day) a turn with no progress for that long is stopped by itself with a grey note, in
+ * any chat that is not an unattended run, and `hold` (a model load, an engine job) pauses the clock like an approval.
  */
 import type { AgentEvent, RunGuardReason } from "@kesher/shared";
 import { limitsFor, RunGuard, RunWatch } from "./agent-watch.js";
+import { stuckNote } from "@kesher/shared";
 
 /** What the chat guard needs from a chat's session (an AgentSession fits). */
 export interface GuardedChat {
@@ -18,6 +23,10 @@ export interface GuardedChat {
   off(event: "event", f: (e: AgentEvent) => void): unknown;
   /** Shows the "may be stuck" line to the user (not to the model). */
   runGuardAdvice(reason: RunGuardReason): void;
+  /** Adds a grey note to the chat (the reason of an automatic stop). */
+  note?(text: string): void;
+  /** The chat's own Stop (aborts the model and the running tool). */
+  stop?(): void;
 }
 
 /**
@@ -41,9 +50,11 @@ export const CHAT_GUARD_EVERY_MS = 30_000;
  * @param o.limits - The numbers (the task inbox's settings: `stallMinutes`, `maxRequests`, `maxMinutes`).
  * @param o.now - The clock (tests replace it).
  * @param o.everyMs - How often the guard looks (tests make it short).
+ * @param o.autoStop - Minutes without progress after which a turn is stopped by itself; undefined while it does not apply.
+ * @param o.hold - True while the turn legitimately waits for a model load or an engine job.
  * @returns A function that stops watching.
  */
-export function watchChatTurns(chat: GuardedChat, o: { on: () => boolean; limits: () => { maxMinutes?: number; stallMinutes?: number; maxRequests?: number }; now?: () => number; everyMs?: number }): () => void {
+export function watchChatTurns(chat: GuardedChat, o: { on: () => boolean; limits: () => { maxMinutes?: number; stallMinutes?: number; maxRequests?: number }; now?: () => number; everyMs?: number; autoStop?: () => number | undefined; hold?: () => boolean }): () => void {
   const now = o.now ?? Date.now;
   let turn: { guard: RunGuard; timer: ReturnType<typeof setInterval> } | undefined;
   // Every event of the turn is progress; while it waits for the user, the clock does not count.
@@ -57,7 +68,17 @@ export function watchChatTurns(chat: GuardedChat, o: { on: () => boolean; limits
     seen = 0;
     waiting = false;
     const probe = async () => ({ fp: waiting ? `w${now()}` : String(seen), files: [] });
-    const guard = new RunGuard(new RunWatch(limitsFor(0, o.limits()), now, probe), { log: () => undefined, advise: ({ reason }) => chat.runGuardAdvice(reason === "danger" ? "stuck" : reason) }, now);
+    const auto = o.autoStop?.();
+    const lim = limitsFor(0, auto ? { ...o.limits(), stallMinutes: auto } : o.limits());
+    const watch = new RunWatch(lim, now, probe, o.hold);
+    const stop = auto && chat.stop
+      ? (reason: string) => {
+          if (reason !== "stall") return;
+          chat.note?.(stuckNote(auto, "fail"));
+          chat.stop?.();
+        }
+      : undefined;
+    const guard = new RunGuard(watch, { log: () => undefined, ...(stop ? { stop } : { advise: ({ reason }) => chat.runGuardAdvice(reason === "danger" ? "stuck" : reason) }) }, now);
     const timer = setInterval(() => void guard.tick().catch(() => undefined), o.everyMs ?? CHAT_GUARD_EVERY_MS);
     timer.unref?.();
     turn = { guard, timer };
@@ -66,7 +87,7 @@ export function watchChatTurns(chat: GuardedChat, o: { on: () => boolean; limits
     if (e.type === "run_guard") return;
     if (e.type === "status") {
       if (e.status === "running" || e.status === "waiting") {
-        if (!turn && e.status === "running" && o.on()) start();
+        if (!turn && e.status === "running" && (o.on() || o.autoStop?.() !== undefined)) start();
         waiting = e.status === "waiting";
       } else end();
     }
