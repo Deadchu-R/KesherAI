@@ -6,7 +6,6 @@ import { GRID, cleanNotes } from "./synth.js";
 import { ROLL, noteRect } from "./pianoroll.js";
 
 /** The pitch range the roll shows; moves and transposes stay inside it so a selection never leaves the rows on screen. */
-const LOW = ROLL.low, HIGH = ROLL.high;
 
 /**
  * The indexes of the notes whose rectangle touches a rubber band.
@@ -65,7 +64,7 @@ export function clampShift(notes, sel, dBeats, dNotes) {
   const minNote = Math.min(...s.map((n) => n.note)), maxNote = Math.max(...s.map((n) => n.note));
   return {
     dBeats: Math.min(GRID.maxBeats - maxEnd, Math.max(-minAt, dBeats)) || 0, // `|| 0` turns -0 into 0
-    dNotes: Math.min(HIGH - maxNote, Math.max(LOW - minNote, dNotes)),
+    dNotes: Math.min(ROLL.high - maxNote, Math.max(ROLL.low - minNote, dNotes)),
   };
 }
 

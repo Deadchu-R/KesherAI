@@ -13,8 +13,8 @@ import type { AgentTool } from "@kesher/agent";
 /** The grid's limits (same numbers as plugins/sound-editor/ui/synth.js GRID). */
 export const ROLL_LIMITS = { minNote: 12, maxNote: 120, maxBeats: 512, maxNotes: 4000, step: 0.25 } as const;
 
-/** The synth waves the roll offers. */
-export const ROLL_WAVES = ["saw", "triangle", "square", "sine"] as const;
+/** The sounds the roll offers: four synth waves and the drum kit. */
+export const ROLL_WAVES = ["saw", "triangle", "square", "sine", "drums"] as const;
 
 /** One note of a roll: start and length in beats, MIDI pitch, velocity 0-1. */
 export interface RollNote { at: number; len: number; note: number; vel: number }
@@ -96,7 +96,7 @@ export function rollTools(pluginDataRoot: string): AgentTool[] {
       spec: {
         name: "piano_roll",
         description:
-          "Makes a piano roll the user sees and edits in the chat (tap, drag, select several notes, play with the built-in synth; no model and no file needed) and returns its address; then call open_in_chat with that address. Give the notes either as `pattern` (short text: note names with a length in beats after a colon, spaces between, - is a rest, + makes a chord: \"C4:1 E4 G4:2 -:1 C4+E4+G4:4\"; C4 is middle C) or as `notes` ([{note: \"C4\" or 60, at: beat, len: beats, vel: 0-1}]). Pitches C0-C9, at most 512 beats and 4000 notes. title: a short name in the user's language. bpm 20-300, wave saw/triangle/square/sine.",
+          "Makes a piano roll the user sees and edits in the chat (tap, drag, select several notes, play with the built-in synth; no model and no file needed) and returns its address; then call open_in_chat with that address. Give the notes either as `pattern` (short text: note names with a length in beats after a colon, spaces between, - is a rest, + makes a chord: \"C4:1 E4 G4:2 -:1 C4+E4+G4:4\"; C4 is middle C) or as `notes` ([{note: \"C4\" or 60, at: beat, len: beats, vel: 0-1}]). Pitches C0-C9, at most 512 beats and 4000 notes. title: a short name in the user's language. bpm 20-300, wave saw/triangle/square/sine, or drums (a built-in drum kit on the General MIDI notes: 36 kick, 38 snare, 39 clap, 42 closed hat, 46 open hat, 41/43/45/47/48/50 toms, 49 crash, 51 ride; note length is ignored).",
         inputSchema: {
           type: "object",
           properties: {
