@@ -11,7 +11,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "dev": "tsc -p tsconfig.json && cross-env KESHER_DEV_URL=http://localhost:5173 electron .",
     "start": "electron .",
-    "dist": "pnpm build && electron-builder"
+    "dist": "pnpm build && electron-builder --config electron-builder.config.cjs",
+    "dist:full": "pnpm build && cross-env KESHER_FULL_INSTALLER=1 electron-builder --config electron-builder.config.cjs"
   },
   "dependencies": {
     "@kesher/core": "workspace:*",

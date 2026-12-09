@@ -2639,7 +2639,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       return output;
     } catch (err) {
       if (signal.aborted) throw err;
-      return fail(err instanceof Error ? err.message : String(err));
+      // A package that is not installed yet: the chat shows its one-tap Install card (the id is the installable's).
+      const need = (err as { installId?: unknown } | undefined)?.installId;
+      const hint = typeof need === "string" && /^[\w-]+$/.test(need) ? ` [offer_install:${need}]` : "";
+      return fail((err instanceof Error ? err.message : String(err)) + hint);
     }
   }
 }

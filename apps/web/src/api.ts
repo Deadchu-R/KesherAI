@@ -6,6 +6,7 @@
  * in localStorage and sent with every request.
  */
 import { getCache } from "./api-cache";
+import { DEP_MISSING_CODE, reportMissingDep } from "./dep-missing";
 import { inboxDeltas, isDeltaPath } from "./inbox-delta";
 import { netFailure, netFailureText, shouldRetry } from "./net-errors";
 import { reportReach, watchRead } from "./server-busy";
@@ -192,6 +193,7 @@ async function send<T>(path: string, init: Omit<RequestInit, "body"> & { body?: 
     readDone?.();
   }
   const json = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string; category?: string };
+  if (!res.ok && res.status === 424 && json.code === DEP_MISSING_CODE) reportMissingDep((json as { installId?: unknown }).installId);
   if (!res.ok) throw new ApiError(json.error ?? `${res.status} ${res.statusText}`, res.status, json.code, json.category, json as Record<string, unknown>);
   return json;
 }

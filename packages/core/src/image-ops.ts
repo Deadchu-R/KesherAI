@@ -5,6 +5,7 @@
  * and the panel resizes on its own canvas instead, so nothing breaks.
  */
 import { deflateSync } from "node:zlib";
+import { lazyImport } from "./lazy-deps.js";
 
 /** The little of `sharp` used here (the real module fits; tests pass a fake). */
 export interface SharpLike {
@@ -21,7 +22,7 @@ export type SharpLoader = () => Promise<SharpLike | undefined>;
 /** Loads the real `sharp` the first time it is asked for (a failed load is not tried again). */
 let loaded: Promise<SharpLike | undefined> | undefined;
 const loadSharp: SharpLoader = () => {
-  loaded ??= import("sharp").then((m) => m.default as unknown as SharpLike).catch(() => undefined);
+  loaded ??= lazyImport<typeof import("sharp")>("sharp", "Fast picture processing", "עיבוד תמונות מהיר").then((m) => m.default as unknown as SharpLike).catch(() => undefined);
   return loaded;
 };
 

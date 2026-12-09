@@ -19,6 +19,10 @@ export interface InstallView {
   changeHref: string;
   ready: boolean;
   busy: boolean;
+  /** Optional npm packages: the size in MB, the progress (0 to 1) while installing, and why the last try failed. */
+  sizeMb?: number;
+  progress?: number;
+  error?: string;
 }
 
 /**
@@ -93,6 +97,7 @@ export function InstallOffer({ id, why, convId }: { id: string; why?: string; co
  * @returns "~1.2 GB", "120 MB", "nothing to download" (editors), or "shown in Downloads" when the installer does not say.
  */
 export function installSize(info: InstallView | null): string {
+  if (info?.sizeMb !== undefined) return `${info.sizeMb < 0.1 ? "<0.1" : info.sizeMb} MB`;
   if (info?.sizeGb === undefined) return L("יוצג בהורדות", "shown in Downloads");
   if (info.sizeGb === 0) return L("בלי הורדה", "nothing to download");
   return `${info.approx ? "~" : ""}${info.sizeGb < 1 ? `${Math.max(1, Math.round(info.sizeGb * 1024))} MB` : `${info.sizeGb} GB`}`;

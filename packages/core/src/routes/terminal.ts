@@ -1,11 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import "@fastify/websocket";
 import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
 import { stat, writeFile, mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { resolveInWorkspace } from "@kesher/agent";
 import { agyPath } from "../agy-path.js";
+import { lazyRequire } from "../lazy-deps.js";
 import type { KesherServices } from "../services.js";
 
 /**
@@ -27,13 +27,13 @@ interface Pty {
 
 type PtyModule = { spawn(file: string, args: string[], opts: Record<string, unknown>): Pty };
 
-const require = createRequire(import.meta.url);
 let ptyModule: PtyModule | null | undefined;
 function loadPty(): PtyModule | null {
   if (ptyModule === undefined) {
     try {
-      ptyModule = require("@lydell/node-pty") as PtyModule;
+      ptyModule = lazyRequire<PtyModule>("@lydell/node-pty", "Full terminal", "מסוף מלא")();
     } catch {
+      // Not installed (or not built for this system): the plain shell over pipes below still works.
       ptyModule = null;
     }
   }

@@ -3,6 +3,7 @@
  * is a zip of XML. A small zip reader on Node's zlib, with limits so a crafted file (a "zip bomb") cannot fill memory.
  */
 import { inflateRawSync } from "node:zlib";
+import { optionalImport } from "./optional.js";
 
 /** The most a file may unpack to, in total. */
 const MAX_TOTAL = 64 * 1024 * 1024;
@@ -172,7 +173,7 @@ export function sheetText(s: Sheet): string {
  * @param data - The .docx bytes.
  */
 export async function docxHtml(data: Uint8Array): Promise<string> {
-  const mammoth = await import("mammoth");
+  const mammoth = await optionalImport<typeof import("mammoth")>("mammoth", "Word preview", "תצוגת Word");
   const { value } = await mammoth.convertToHtml({ buffer: Buffer.from(data) });
   return value;
 }

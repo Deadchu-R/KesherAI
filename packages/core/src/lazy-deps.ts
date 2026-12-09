@@ -8,6 +8,9 @@
  * `pnpm scan:core-deps` fails when a heavy package is imported at the top level again.
  */
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+import { depIdOf } from "./optional-deps.js";
+import { installedEntry, requireInstalled } from "./dep-store.js";
 
 const require = createRequire(import.meta.url);
 
@@ -26,13 +29,18 @@ export class MissingDependencyError extends Error {
     readonly feature: string,
     readonly featureHe: string = feature,
   ) {
-    super(`${feature} needs an optional part that is not installed yet (${pkg}). Install it from Settings › Parts, then try again.`);
+    super(`${feature} needs an optional part that is not installed yet (${pkg}). Install it with the Install button (or in Settings › Parts), then try again.`);
     this.name = "MissingDependencyError";
+  }
+
+  /** The installable that installs the package (installables.ts), so the interface can show the one-tap card. */
+  get installId(): string | undefined {
+    return depIdOf(this.pkg);
   }
 
   /** The same message in Hebrew, for screens in Hebrew. */
   get messageHe(): string {
-    return `${this.featureHe} צריך רכיב אופציונלי שעדיין לא הותקן (${this.pkg}). אפשר להתקין אותו בהגדרות › רכיבים ולנסות שוב.`;
+    return `${this.featureHe} צריך רכיב אופציונלי שעדיין לא הותקן (${this.pkg}). אפשר להתקין אותו בלחיצה על התקנה (או בהגדרות › רכיבים) ולנסות שוב.`;
   }
 }
 
@@ -58,8 +66,11 @@ export function lazyRequire<T>(pkg: string, feature: string, featureHe?: string)
     try {
       return (mod = require(pkg) as T);
     } catch (e) {
-      if (isNotFound(e, pkg)) throw new MissingDependencyError(pkg, feature, featureHe);
-      throw e;
+      if (!isNotFound(e, pkg)) throw e;
+      // Not in the core's own folder: maybe the one-tap install put it in the deps folder.
+      const installed = requireInstalled(pkg) as T | undefined;
+      if (installed) return (mod = installed);
+      throw new MissingDependencyError(pkg, feature, featureHe);
     }
   };
 }
@@ -76,7 +87,9 @@ export async function lazyImport<T>(pkg: string, feature: string, featureHe?: st
   try {
     return (await import(pkg)) as T; // flake-scan-ok: bare package name
   } catch (e) {
-    if (isNotFound(e, pkg)) throw new MissingDependencyError(pkg, feature, featureHe);
-    throw e;
+    if (!isNotFound(e, pkg)) throw e;
+    const entry = installedEntry(pkg);
+    if (entry) return (await import(pathToFileURL(entry).href)) as T; // flake-scan-ok: installed file URL
+    throw new MissingDependencyError(pkg, feature, featureHe);
   }
 }

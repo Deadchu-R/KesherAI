@@ -11,6 +11,7 @@
 import { decodePng } from "./gif.js";
 import { encodeJpeg } from "./jpeg.js";
 import { shrinkRgba } from "./shot-store.js";
+import { lazyImport } from "./lazy-deps.js";
 
 /** The width a remote client gets when it asks for none (fits a phone's viewport at its pixel ratio). */
 export const PHONE_FRAME_W = 960;
@@ -38,7 +39,7 @@ export type SharpFrameLoader = () => Promise<SharpFrameLike | undefined>;
 
 let loaded: Promise<SharpFrameLike | undefined> | undefined;
 const loadSharp: SharpFrameLoader = () => {
-  loaded ??= import("sharp").then((m) => m.default as unknown as SharpFrameLike).catch(() => undefined);
+  loaded ??= lazyImport<typeof import("sharp")>("sharp", "Fast picture processing", "עיבוד תמונות מהיר").then((m) => m.default as unknown as SharpFrameLike).catch(() => undefined);
   return loaded;
 };
 
