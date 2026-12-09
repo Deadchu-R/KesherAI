@@ -5896,3 +5896,18 @@ Short check before two small editor items (no web search; from what the tools ar
 - **Language and weight**: all TypeScript, pure functions in shared (`auto-setup.ts`, `unreal-bp.ts`); one disk-free read and the existing hardware cache per request; no process, no model. Measure first: nothing (no loop added).
 - **Tasks**: consent switch in the welcome (needs its own board); a notification when the quiet download starts or finishes; check each new function name and pin name against a real UE 5.x project.
 - **Stopped at**: both built (code, tests, board `auto-setup.json`, overflow check at 390 and 1280 px); needs a look on the phone and the PC, and the node names on a real Unreal.
+
+## 2026-12-09 Competitor check from knowledge (build note, branch chat2): persona "Refresh web research" and the Downloads state filter
+
+| Product | What it does | Take | Leave |
+|---|---|---|---|
+| ChatGPT custom GPTs | Knowledge files can be replaced by hand; no web refresh of the builder's facts | A button that redoes the research on demand, never by itself | Silent background updates |
+| Character.AI / Poe bots | Descriptions are static text the creator edits | Facts kept as a small, dated, replaceable block at the end of the instructions, so the creator's own text is never rewritten | Letting the model rewrite the whole prompt |
+| LobeHub agent builder | Generate from a description; no re-research | The same research code, run again on press; the result is shown in the form and saved only on Save | Auto-save |
+| Perplexity Spaces | Per-space instructions plus live web answers | Sources kept with the persona (already) and merged, new first, at most 8 | Always-live search per message |
+| Steam / Chrome / Android downloads | One list; Chrome has All/In progress/Done filters, Android groups by state | Filter chips with counts; the summary and "Pause all" always count everything | Per-file-type filters |
+
+- **Language and weight**: both are plain TypeScript. The refresh runs the existing search and read code once plus one short model call (a few seconds on a small chat model; nothing loads until the button is pressed); the filter is a pure array split in the page, no polling added.
+- **Tasks**: none new; the "refresh research" left item of the personas line is done. Maybe later: a "refresh all" for personas older than 90 days (needs a choice from Roee).
+- **Stopped at**: both built (code, tests, overflow check at 390 and 1280 px, boards personas-refresh-research and downloads-state-filter not rendered); needs a look on the phone and in remote, and one real refresh with a chat model.
+

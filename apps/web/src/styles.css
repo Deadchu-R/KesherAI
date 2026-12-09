@@ -1095,6 +1095,9 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .persona-mark { width: 44px; height: 44px; flex: none; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 18px; font-weight: 700; }
 .persona-text { margin: 0; white-space: pre-wrap; }
 .persona-icon input { width: 64px; text-align: center; }
+.persona-refresh { gap: 6px; min-width: 0; }
+.persona-refresh input, .persona-refresh button { width: 100%; min-width: 0; }
+.persona-refresh span { overflow-wrap: anywhere; }
 .persona-templates { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
 /* Branches */

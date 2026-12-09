@@ -59,6 +59,11 @@ const HUES: Record<string, number> = {
   online: 140,
   asleep: 45,
   offline: 0,
+  // The Downloads page's states (download-filter.ts; `finished` is the green of `installed`, `failed` a red apart from `waiting`).
+  running: 205,
+  waiting: 45,
+  finished: 140,
+  failed: 5,
 };
 
 /**

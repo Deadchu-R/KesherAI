@@ -1,0 +1,87 @@
+{
+ "group": "הורדות · Downloads",
+ "now": "2026-12-09T09:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "DownloadsStateFilter",
+   "title": "הורדות: סינון לפי מצב (הכול, רצות, בתור, הסתיימו, נכשלו) עם מספרים, וכל קבוצה עם פס צבע משלה; הסיכום ולחצני \"השהה הכול\" תמיד סופרים הכול; אותו עמוד בצ'אט ובטלפון",
+   "titleEn": "Downloads: a state filter with counts and a colour stripe per group; the summary and Pause all still count everything",
+   "route": "#/downloads",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 800,
+    "phone": 1100
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/downloads",
+     "method": "GET",
+     "json": [
+      {
+       "id": "d1",
+       "label": "bartowski/gemma-3-27b-it-GGUF · gemma-3-27b-it-Q4_K_M.gguf",
+       "url": "https://huggingface.co/x/resolve/main/a.gguf",
+       "dest": "models/a.gguf",
+       "status": "downloading",
+       "received": 6200000000,
+       "total": 16500000000,
+       "speed": 42000000,
+       "startedAt": "2026-12-09T09:00:00Z"
+      },
+      {
+       "id": "d2",
+       "label": "unsloth/Qwen3-30B-A3B-GGUF · Qwen3-30B-A3B-Q4_K_M.gguf",
+       "url": "https://huggingface.co/x/resolve/main/b.gguf",
+       "dest": "models/b.gguf",
+       "status": "queued",
+       "received": 0,
+       "total": 18600000000,
+       "speed": 0,
+       "position": 1,
+       "startedAt": "2026-12-09T09:00:00Z"
+      },
+      {
+       "id": "d3",
+       "label": "black-forest-labs/FLUX.1-schnell · flux1-schnell.safetensors",
+       "url": "https://huggingface.co/x/resolve/main/c.safetensors",
+       "dest": "models/c.safetensors",
+       "status": "done",
+       "received": 23800000000,
+       "total": 23800000000,
+       "speed": 0,
+       "startedAt": "2026-12-09T09:00:00Z"
+      },
+      {
+       "id": "d4",
+       "label": "example/broken-model.gguf",
+       "url": "https://huggingface.co/x/resolve/main/d.gguf",
+       "dest": "models/d.gguf",
+       "status": "failed",
+       "received": 100,
+       "total": 9000000000,
+       "speed": 0,
+       "error": "network",
+       "startedAt": "2026-12-09T09:00:00Z"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dl-page"
+    },
+    {
+     "click": "[role=tab]:has-text(\"בתור\")"
+    },
+    {
+     "wait": ".dl-group"
+    }
+   ]
+  }
+ ]
+}

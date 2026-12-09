@@ -26,6 +26,8 @@ export function PersonasPage() {
   const [describe, setDescribe] = useState("");
   const [building, setBuilding] = useState(false);
   const [web, setWeb] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [topic, setTopic] = useState("");
   const [kind, setKind] = useState<PersonaKind | "all">("all");
   const light = document.documentElement.dataset.light === "1";
   // Agent Builder: the chat model writes the assistant from a description; you review it before saving.
@@ -45,6 +47,23 @@ export function PersonasPage() {
     void api<{ templates: Draft[] }>("/api/personas").then((r) => setTemplates(r.templates), () => undefined);
     void api<{ bases: Array<{ name: string }> }>("/api/knowledge").then((r) => setBases(r.bases.map((b) => b.name)), () => undefined);
   }, []);
+  // Refresh research: new web facts and pages for this assistant; shown in the form, saved only when you press Save.
+  const refreshResearch = async () => {
+    if (!draft) return;
+    setRefreshing(true);
+    try {
+      const r = await api<{ instructions: string; facts: string[]; sources: Array<{ title: string; url: string }>; added: number; found: boolean }>("/api/personas/refresh-research", { method: "POST", body: { name: draft.name, instructions: draft.instructions, topic: topic.trim() || undefined, sources: draft.sources ?? [] } });
+      if (!r.found) toast(L("לא נמצא מידע חדש ברשת", "Nothing new found on the web"));
+      else {
+        setDraft({ ...draft, instructions: r.instructions, sources: r.sources });
+        toast(L(`עודכנו ${r.facts.length} עובדות, ${r.added} מקורות חדשים. בדקו ושמרו.`, `Updated ${r.facts.length} facts, ${r.added} new sources. Review and save.`));
+      }
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const save = async () => {
     if (!draft) return;
     try {
@@ -83,6 +102,13 @@ export function PersonasPage() {
             <label className="persona-icon">{L("סמל", "Icon")}<input value={draft.icon ?? ""} onChange={(e) => setDraft({ ...draft, icon: e.target.value })} maxLength={4} /></label>
             <label className="grow">{L("שם", "Name")}<input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} autoFocus /></label>
           </div>
+          {draft.sources?.length || draft.id ? (
+            <div className="persona-refresh stack">
+              <input dir="auto" value={topic} maxLength={300} onChange={(e) => setTopic(e.target.value)} placeholder={L("מה לחפש מחדש (לא חובה)", "What to look up again (optional)")} aria-label={L("נושא לרענון", "Topic to refresh")} />
+              <button type="button" disabled={refreshing || !draft.name.trim() || !draft.instructions.trim()} onClick={() => void refreshResearch()}>{refreshing ? L("קורא ברשת…", "Reading the web…") : L("🔄 רענון מחקר מהרשת", "🔄 Refresh web research")}</button>
+              <span className="muted small">{L("מוסיף בסוף ההוראות בלוק \"Web notes\" חדש במקום הישן, ומוסיף מקורות. שום דבר לא נשמר עד ששומרים.", "Puts a new \"Web notes\" block at the end of the instructions in place of the old one, and adds sources. Nothing is saved until you press Save.")}</span>
+            </div>
+          ) : null}
           <label>{L("הוראות — מי היא, איך היא עונה, מה חשוב לה", "Instructions — who it is, how it answers, what matters")}<textarea rows={7} dir="auto" value={draft.instructions} onChange={(e) => setDraft({ ...draft, instructions: e.target.value })} /></label>
           <div className="row">
             <span className="muted small">{L("מודל:", "Model:")}</span>
