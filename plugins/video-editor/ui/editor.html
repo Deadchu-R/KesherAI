@@ -47,6 +47,16 @@
           <label class="row"><input type="checkbox" id="voiceL" /> <span data-t="voiceLevel">Even out the voice</span></label>
           <div class="muted" data-t="voiceNote">Heard in the export, not in the player.</div>
         </div>
+        <!-- Turn and flip (Premiere's Rotate and Flip, CapCut's Rotate and Mirror): one setting per clip, shown in the player and applied in the export -->
+        <div id="orientBox" class="stack">
+          <div class="row"><b data-t="orientH">Turn and flip</b><button id="orientReset" data-t="colorReset" class="grow">Reset</button></div>
+          <div class="row orient-row">
+            <button id="orL" data-t="orL" title="Turn left" class="grow">⟲ Left</button>
+            <button id="orR" data-t="orR" title="Turn right" class="grow">⟳ Right</button>
+            <button id="orFH" data-t="orFH" title="Mirror left and right" class="grow">⇋ Mirror</button>
+            <button id="orFV" data-t="orFV" title="Flip top and bottom" class="grow">⇅ Flip</button>
+          </div>
+        </div>
         <!-- Colour correction (Resolve's primary controls, CapCut's Adjust): one setting per clip, shown in the player and applied in the export -->
         <div id="colorBox" class="stack">
           <div class="row"><b data-t="colorH">Colour</b><button id="colorReset" data-t="colorReset" class="grow">Reset</button></div>
@@ -221,6 +231,7 @@
   <script src="textkeys.js"></script>
   <script src="quiet.js"></script>
   <script src="color.js"></script>
+  <script src="orient.js"></script>
   <script src="grade.js"></script>
   <script src="glgrade.js"></script>
   <script src="duck.js"></script>

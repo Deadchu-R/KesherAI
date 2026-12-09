@@ -1,6 +1,6 @@
 /**
  * Chat tools for the video editor's pro features, so what the editor does on a timeline the chat can do on a file in its
- * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch) `video_ripple_delete` (cut ranges out, the gap closes) and `video_duck_music` (music under the voice). Each reads a video in
+ * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch) `video_ripple_delete` (cut ranges out, the gap closes) `video_duck_music` (music under the voice) and `video_orient` (turn and flip). Each reads a video in
  * the chat's folder, never changes it, and writes a new .mp4 under `shared/` with the same export the editor uses
  * (video-cut.ts). No model is loaded; FFmpeg is found or fetched at the first call.
  */
@@ -15,6 +15,7 @@ import { parseDuration } from "./storage.js";
 import { cutVideo, type MusicTrack, type Segment } from "./video-cut.js";
 import { cleanRamp, RAMP_PRESETS, rampPieces, piecesDuration } from "./video-ramp.js";
 import { keepAround } from "./video-timeline.js";
+import { cleanOrient } from "./video-orient.js";
 import { cleanDuck, cleanDuckTiming, DUCK_RANGE, DUCK_TIMING } from "./video-duck.js";
 
 /** What the tools need (tests give fakes). */
@@ -231,6 +232,36 @@ export function videoEditTools(d: VideoEditDeps): AgentTool[] {
         const track = duckTrack(music, input);
         const path = await runCut(d, o, await newOutput(o.root, o.file, "-music", input.out), [{ from: 0, to: Math.round(o.seconds * 1000) / 1000 }], track);
         return { output: `Wrote ${path}: the music plays under the video and goes down ${track.duckDepth} dB while someone speaks (voice over ${track.duckThreshold} dB, down in ${track.duckAttack} ms, back in ${track.duckRelease} ms).` };
+      },
+    },
+    {
+      risk: "write",
+      spec: {
+        name: "video_orient",
+        description: "Turn and/or flip a whole video (Premiere's Rotate and Flip, CapCut's Rotate and Mirror): `turn` 90, 180 or 270 degrees clockwise (a phone video shot on its side: 90 or 270), `flip_h` mirrors left and right, `flip_v` upside down. The flip is done first, then the turn. Turned by a quarter, the picture becomes a tall (or wide) video. Writes a new .mp4 under shared/ and leaves the original as it is.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            video: { type: "string", description: "A video file in this chat's folder." },
+            turn: { type: "number", description: "Degrees clockwise: 90, 180 or 270 (-90 also works). Default 0." },
+            flip_h: { type: "boolean", description: "Mirror left and right." },
+            flip_v: { type: "boolean", description: "Turn upside down (mirror top and bottom)." },
+            out: { type: "string", description: "Name of the new file (default: the name with -turned)." },
+          },
+          required: ["video"],
+        },
+      },
+      preview: async (input) => `Turn or flip ${String(input.video ?? "a video")} into a new file.`,
+      async run(input, ctx) {
+        const o = await openVideo(d, input, ctx.workspace, "video_orient");
+        if (typeof o === "string") return { output: o };
+        const deg = num(input.turn) ?? 0;
+        if (deg % 90 !== 0) return { output: "`turn` must be 90, 180 or 270 degrees (clockwise)." };
+        const orient = cleanOrient({ turn: deg, flipH: input.flip_h === true, flipV: input.flip_v === true });
+        if (!orient) return { output: "Nothing to do: give a `turn` of 90, 180 or 270, or `flip_h` / `flip_v`." };
+        const path = await runCut(d, o, await newOutput(o.root, o.file, "-turned", input.out), [{ from: 0, to: Math.round(o.seconds * 1000) / 1000, orient }]);
+        const what = [orient.flipH ? "mirrored left and right" : "", orient.flipV ? "turned upside down by a flip" : "", orient.turn ? `turned ${orient.turn * 90} degrees clockwise` : ""].filter(Boolean).join(", ");
+        return { output: `Wrote ${path}: the video is ${what}.` };
       },
     },
   ];

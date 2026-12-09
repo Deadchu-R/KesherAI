@@ -7,6 +7,7 @@ import { cleanKeys, keyExpr, type Keyframe } from "./keyframes.js";
 import { cleanColour, colourFilter, type Colour } from "./video-color.js";
 import { CAPTION_COLORS, captionForceStyle, type CaptionStyle } from "./video-capstyle.js";
 import { cleanVoice, voiceFilter, type Voice } from "./video-voice.js";
+import { cleanOrient, isSideways, orientedFrame, orientFilter, type Orient } from "./video-orient.js";
 import { cleanGrade, gradeFilter, lutFilter, type Grade } from "./video-lut.js";
 import { cleanTextAnim, isTyped, pieceGraph, textAnimFilter, type Piece, type TextAnim } from "./video-textanim.js";
 import { textKeysExpr, type TextKeys } from "./video-textkeys.js";
@@ -39,6 +40,8 @@ export interface Segment {
   scale?: Keyframe[];
   x?: Keyframe[];
   y?: Keyframe[];
+  /** Turned and flipped (quarter turns clockwise, flips first); see video-orient.ts. */
+  orient?: Orient;
   /** How it comes in after the stretch before it, instead of the edit's transition: "cut" or one of TRANSITIONS. */
   into?: { kind: string; seconds: number };
 }
@@ -110,8 +113,9 @@ export function checkSegments(given: unknown, extras = 0): Segment[] {
     const voice = cleanVoice((g as Segment)?.voice);
     const grade = cleanGrade((g as Segment)?.grade);
     const lut = Number((g as Segment)?.lut);
+    const orient = cleanOrient((g as Segment)?.orient);
     const cb = cleanKeys((g as Segment)?.cb, -0.5, 0.5), cc = cleanKeys((g as Segment)?.cc, 0.5, 1.5), cs = cleanKeys((g as Segment)?.cs, 0, 2);
-    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(color ? { color } : {}), ...(voice ? { voice } : {}), ...(grade ? { grade } : {}), ...(Number.isInteger(lut) && lut >= 0 && lut < MAX_LUTS ? { lut } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(scale.some((k) => k.v !== 1) ? { scale } : {}), ...(x.some((k) => k.v !== 0) ? { x } : {}), ...(y.some((k) => k.v !== 0) ? { y } : {}), ...(cb.some((k) => k.v !== 0) ? { cb } : {}), ...(cc.some((k) => k.v !== 1) ? { cc } : {}), ...(cs.some((k) => k.v !== 1) ? { cs } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}) };
+    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(color ? { color } : {}), ...(voice ? { voice } : {}), ...(grade ? { grade } : {}), ...(Number.isInteger(lut) && lut >= 0 && lut < MAX_LUTS ? { lut } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(scale.some((k) => k.v !== 1) ? { scale } : {}), ...(x.some((k) => k.v !== 0) ? { x } : {}), ...(y.some((k) => k.v !== 0) ? { y } : {}), ...(cb.some((k) => k.v !== 0) ? { cb } : {}), ...(cc.some((k) => k.v !== 1) ? { cc } : {}), ...(cs.some((k) => k.v !== 1) ? { cs } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}), ...(orient ? { orient } : {}) };
   });
 }
 
@@ -270,7 +274,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
   const ways = segments.map((g, i) => (i === 0 ? undefined : g.into ? (g.into.kind === "cut" ? undefined : { kind: g.into.kind, d: g.into.seconds }) : all));
   const tr = segments.length > 1 && more && ways.some(Boolean) ? { frame: more.frame } : undefined;
   const first = 1 + (sound ? 1 : 0) + (music ? 1 : 0);
-  const frame = extra?.frame ?? tr?.frame ?? (segments.some(hasTransform) ? more?.frame : undefined);
+  const frame = extra?.frame ?? tr?.frame ?? (segments.some((g) => hasTransform(g) || isSideways(g.orient)) ? more?.frame : undefined);
   const fit = frame ? `,scale=${frame.w}:${frame.h}:force_original_aspect_ratio=decrease,pad=${frame.w}:${frame.h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${frame.fps},format=yuv420p${tr ? ",settb=AVTB" : ""}` : "";
   const af = ",aformat=sample_rates=48000:channel_layouts=stereo";
   // A dip to black between clips (CapCut's simplest transition): each stretch fades in and out, its sound too; never
@@ -291,7 +295,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
     const dp = dip((s.to - s.from) / k, i);
     const vin = c ? `${first + s.src! - 1}:v` : "0:v";
     const move = frame && hasTransform(s) ? transformFilter(s, frame, i) : "";
-    const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${fit}${move}${opacityFilter(s.opacity)}${colourFilter(s.color, { b: s.cb, c: s.cc, s: s.cs })}${gradeFilter(s.grade)}${s.lut !== undefined && look.luts?.[s.lut] ? lutFilter(look.luts[s.lut]!) : ""}${dp.v}[v${i}]`;
+    const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${orientFilter(s.orient)}${fit}${move}${opacityFilter(s.opacity)}${colourFilter(s.color, { b: s.cb, c: s.cc, s: s.cs })}${gradeFilter(s.grade)}${s.lut !== undefined && look.luts?.[s.lut] ? lutFilter(look.luts[s.lut]!) : ""}${dp.v}[v${i}]`;
     if (!extra) return audio || sound ? `${v};[${a}]atrim=start=${s.from}:end=${s.to},asetpts=PTS-STARTPTS${tempo(k, s.volume)}${voiceFilter(s.voice)}${dp.a}[a${i}]` : v;
     const hasSound = c ? c.audio : audio || !!sound;
     const ain = c ? `${first + s.src! - 1}:a` : a;
@@ -382,10 +386,10 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
 export async function cutVideo(ffmpeg: string, input: string, output: string, segments: readonly Segment[], sound?: string, burn?: string, shape?: string, music?: MusicTrack, extras: ReadonlyArray<{ file: string; kind: "video" | "image" }> = [], fade = 0, texts: readonly TextOverlay[] = [], look: ExportLook = {}, transition?: Transition): Promise<void> {
   // With added clips: the opened video's frame, and which added videos have sound (FFmpeg reads their headers).
   let more: { clips: ExtraClip[]; frame: Frame } | undefined;
-  if (extras.length || transition || segments.some((g) => (g.into && g.into.kind !== "cut") || hasTransform(g))) {
+  if (extras.length || transition || segments.some((g) => (g.into && g.into.kind !== "cut") || hasTransform(g) || isSideways(g.orient))) {
     const main = await probeMedia(ffmpeg, input);
     const clips = await Promise.all(extras.map(async (c) => ({ ...c, audio: c.kind === "video" && (await probeMedia(ffmpeg, c.file)).audio })));
-    more = { clips, frame: { w: main.w || 1920, h: main.h || 1080, fps: main.fps || 30 } };
+    more = { clips, frame: { ...orientedFrame(main.w || 1920, main.h || 1080, segments, extras.length), fps: main.fps || 30 } };
   }
   const run = (audio: boolean) =>
     new Promise<void>((resolve, reject) => {

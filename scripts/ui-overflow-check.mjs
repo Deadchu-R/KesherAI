@@ -236,6 +236,12 @@ const SCREENS = [
     await p.evaluate((long) => { document.getElementById("rangeInfo").textContent = long; }, LONG_EN);
     await p.waitForTimeout(300);
   }, focus: ".inspector" },
+  // The video editor's Turn and flip box (four buttons and Reset), with the mirror button shown as switched on.
+  { id: "video-orient", plugin: "video-editor/ui/editor.html", expect: /(Turn and flip|סיבוב והיפוך)/, label: "Video editor > Clip: turn and flip", steps: async (p) => {
+    await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.evaluate(() => { document.getElementById("orFH")?.classList.add("on"); });
+    await p.waitForTimeout(300);
+  }, focus: "#orientBox" },
   // The video editor's music ducking rows (depth, voice level, goes down in, comes back in), shown as with music chosen.
   { id: "video-duck-timing", plugin: "video-editor/ui/editor.html", expect: /(Comes back in|חוזרת תוך)/, label: "Video editor > Music: ducking attack and release", steps: async (p) => {
     await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
