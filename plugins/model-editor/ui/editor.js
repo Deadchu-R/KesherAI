@@ -22,6 +22,7 @@ import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin,
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { SubdivideError, maxLevels, subdivide } from "./subdivide.js";
+import { BevelError, bevel, bevelFromWords, cleanBevelPlan, edgeAt, edgeLines, sharpEdges, toggleEdge, widthFor } from "./bevel.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, subdivStep, toggleModifier, updateModifier } from "./modifier-stack.js";
 
 const $ = (id) => document.getElementById(id);
@@ -40,6 +41,7 @@ const HE = {
   kMove: "הזזה / סיבוב / שינוי גודל", kAxis: "נעילה לציר (אחרי מקש הכלי)", kDup: "שכפול", kDel: "מחיקה", kViews: "חזית / ימין / עליון", kShade: "תיל / מוצק / חומר", kSnap: "הצמדה", kEsc: "ביטול בחירה",
   texH: "טקסטורה", toUnity: "שמור ל-Unity", standInUnity: "תחליף של סצנת Unity: מזיזים, ואז \"שמור ל-Unity\"; Unity מכניס את זה כשהסצנה פתוחה", unityQueued: "מחכה ל-Unity", unityHow: "Unity מכניס את זה כשהסצנה פתוחה (Ctrl+Z אחד)", toGodot: "שמור לסצנה", standIn: "תחליף של סצנת Godot: מזיזים, ואז \"שמור לסצנה\" (כש-Godot סגור)", noMoves: "עוד לא זז כלום", savingScene: "שומר לסצנה…", clash: "אלה זזו גם ב-Godot:", keepMine: "לשמור את ההזזות שלך?", sceneSaved: "נשמר לסצנה", notFound: "לא נמצאו", quadT: "ארבעה מבטים (Alt+W)", blender: "פתח ב-Blender", fromBlender: "⟲ להביא מ-Blender", toBlender: "פותח ב-Blender…", noBlender: "Blender לא מותקן במחשב (blender.org, חינם).", inBlender: "נפתח ב-Blender. שמור שם (Ctrl+S) והוא חוזר לכאן.", fromBlenderDone: "המודל חזר מ-Blender", taskPh: "מה לעשות עם החלק? (עץ אלון ישן, אדום מבריק, פצל אותו…)", taskThinking: "מבין מה לעשות…", tColour: "המראה", tTexture: "טקסטורה", tHide: "הוסתר", tDup: "עותק", tSplit: "פיצול", tDone: "בוצע", tNone: "לא ברור מה לעשות; נסה צבע, חומר או \"פצל אותו\"", stop: "עצור", paint: "🖌 ציור על המודל", paintColorL: "צבע המכחול", paintSizeL: "גודל", paintHint: "צייר על המודל; גרירה מחוץ לו מסובבת את המבט", madeUv: "לחלק הזה לא היו UV: נוצרו (הטלת קופסה)", texKindL: "סוג הטקסטורה", kMap: "צבע", kRough: "חספוס", kNormal: "נורמל (בליטות)", texDerive: "◐ ליצור מטקסטורת הצבע", noColorTex: "אין לחלק טקסטורת צבע ליצור ממנה", derived: "נוצר מטקסטורת הצבע", noTex: "אין טקסטורה", texEdit: "✎ עריכה בעורך התמונות", texNew: "＋ טקסטורה חדשה", texRemove: "✕", texSent: "פותח את הטקסטורה בעורך התמונות…", texBack: "הטקסטורה חזרה מעורך התמונות", needMesh: "בחר חלק עם צורה", noUv: "לחלק הזה אין UV, אז אין קווים מנחים",
   subd1: "החלקה ×1 (פי 4 משולשים)", subd2: "החלקה ×2 (פי 16)", subd3: "החלקה ×3 (פי 64)", subdLevelsL: "רמות החלקה", subdBtn: "◠ חלוקה והחלקה", subdDone: (n) => `החלק: ${n} משולשים`, subdNeed: "בחרו חלק", subdSkin: "לחלק יש עצמות; אי אפשר להחליק אותו", subdBig: "יותר מדי משולשים; בחרו רמה נמוכה יותר", subdBad: "אי אפשר להחליק את החלק הזה",
+  bevelEdges: "◢ בחירת קצוות", bevelSharp: "כל החדים", bevelClear: "נקה", bevelBtn: "◢ שיפוע לקצוות", bevelWidthL: "רוחב (% מהחלק)", bevelSegL: "מקטעים", bevelInfo: (n) => `${n} קצוות נבחרו`, bevelHint: "הקש על קצה של החלק כדי לבחור או לבטל; 'כל החדים' בוחר לפי הזווית.", bevelNeed: "בחרו חלק וקצוות", bevelNone: "בחרו קודם קצוות (הקשה על קצה, או 'כל החדים')", bevelOpen: "אי אפשר לשפע קצה פתוח", bevelSkin: "לחלק יש עצמות; אי אפשר לשפע אותו", bevelBig: "יותר מדי משולשים; בחרו פחות קצוות או פחות מקטעים", bevelBad: "אי אפשר לשפע את החלק הזה", bevelDone: (n, t) => `שופעו ${n} קצוות · ${t} משולשים`, bevelNarrow: "הרוחב הוקטן כדי שלא יקפל את המשולשים", tBevel: "שיפוע לקצוות",
   boolWith: "🧊 בוליאני עם…", bUnion: "איחוד", bSubtract: "חיסור", bIntersect: "חיתוך", boolBusy: "מחשב איחוד/חיסור/חיתוך…", boolDone: "הפעולה הושלמה", boolNeed: "בחרו חלק, ואז חלק שני לפעולה", boolNoLib: "ספריית הבוליאני לא נטענה, אפשר לנסות שוב", boolOpen: "אחד החלקים אינו גוף סגור (בלי חורים)", boolEmpty: "התוצאה ריקה: החלקים לא נוגעים", boolBig: "לחלק יש יותר מדי משולשים",
   splitH: "✂ חלוקה לחלקים…", sLoose: "לפי חלקים נפרדים", sMaterial: "לפי חומר", sAi: "לפי משמעות (AI)…", splitDone: (n) => `חולק ל-${n} חלקים`, splitNone: "החלק הזה הוא כבר חתיכה אחת",
   piece: "חתיכה",
@@ -1285,10 +1287,11 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   const bone = pickBone(e);
   if (bone >= 0) { boneAt = bone; boneUpdate(); showTime(); return; } // a bone drawn in the view is chosen by a tap on it
   const ray = rayAt(e);
-  const hits = ray.intersectObjects(meshes.filter((p) => p.mesh.visible && (!picking || !isGenerated(p.mesh))).map((p) => p.mesh), false);
+  const hits = ray.intersectObjects(meshes.filter((p) => p.mesh.visible && (!(picking || edging) || !isGenerated(p.mesh))).map((p) => p.mesh), false);
   // UI draws over the scene in its own order: the topmost drawn UI rect under the pointer wins.
   const ui = hits.filter((h) => h.object.userData.uiOrder !== undefined && h.object.material?.visible !== false);
-  const hit = picking || !ui.length ? hits[0] : ui.reduce((a, b) => (b.object.userData.uiOrder > a.object.userData.uiOrder ? b : a));
+  const hit = picking || edging || !ui.length ? hits[0] : ui.reduce((a, b) => (b.object.userData.uiOrder > a.object.userData.uiOrder ? b : a));
+  if (edging) { if (hit && hit.faceIndex !== undefined) pickEdgeAt(hit.object, hit); return; }
   if (picking) { if (hit && hit.faceIndex !== undefined) pickAt(hit.object, hit.faceIndex, e.shiftKey); else { picked = null; showPicked(); } return; }
   let o = hit?.object ?? null;
   while (o && o.parent && (o.userData.generated || o.parent.userData.generated)) o = o.parent;
@@ -1924,6 +1927,7 @@ $("paint").onclick = () => {
   $("paint").classList.toggle("on", painting);
   $("paintTools").hidden = !painting;
   if (painting && picking) $("pickFaces").click();
+  if (painting && edging) $("bevelEdges").click();
   if (painting) msg(T("paintHint", "Paint on the model; drag off it to turn the view"));
 };
 $("texEdit").onclick = () => editTexture(false);
@@ -2086,6 +2090,105 @@ function subdivideChosen() {
   }
 }
 $("subdBtn").onclick = subdivideChosen;
+// ---------- bevel: choose edges by a tap (or all the sharp ones), then chamfer or round them (bevel.js; Blender's Bevel) ----------
+let edging = false;
+let edgePick = null; // { mesh, keys: Set of edge names }
+let edgeOverlay = null;
+const bevelData = new WeakMap();
+/** A geometry as bevel.js reads it ({ positions, index, uv, skinned }), kept until its positions change. */
+function dataOf(geo) {
+  const pos = geo.getAttribute("position"), uv = geo.getAttribute("uv"), hit = bevelData.get(geo);
+  if (hit && hit.version === pos.version && hit.data.index === (geo.index ? geo.index.array : null)) return hit.data;
+  if (pos.isInterleavedBufferAttribute) return null;
+  const data = { positions: pos.array.slice(0, pos.count * 3), index: geo.index ? geo.index.array : null, uv: uv && !uv.isInterleavedBufferAttribute ? uv.array.slice(0, uv.count * 2) : undefined, skinned: !!geo.getAttribute("skinIndex") };
+  bevelData.set(geo, { version: pos.version, data });
+  return data;
+}
+/** Draws the chosen edges over the part (orange lines) and the count in the row. */
+function showEdges() {
+  edgeOverlay?.removeFromParent();
+  edgeOverlay = null;
+  $("bevelRow").hidden = !edging;
+  const n = edgePick?.keys.size ?? 0;
+  $("bevelInfo").textContent = n ? (he ? HE.bevelInfo(n) : `${n} edges chosen`) : T("bevelHint", "Tap an edge of the part to choose or un-choose it; 'All sharp' chooses by the angle.");
+  $("bevelGo").disabled = !n;
+  if (!n) return;
+  const data = dataOf(edgePick.mesh.geometry);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(edgeLines(data, edgePick.keys), 3));
+  edgeOverlay = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffa040, depthTest: false }));
+  edgeOverlay.renderOrder = 999;
+  edgeOverlay.userData.generated = true;
+  edgePick.mesh.add(edgeOverlay);
+}
+/** A tap on the part while choosing edges: the edge of that triangle nearest to the tap goes in or out of the choice. */
+function pickEdgeAt(mesh, hit) {
+  const data = dataOf(mesh.geometry);
+  if (!data) return;
+  const key = edgeAt(data, hit.faceIndex, mesh.worldToLocal(hit.point.clone()).toArray());
+  if (!key) return msg(T("bevelOpen", "An open edge cannot be bevelled"), true);
+  edgePick = { mesh, keys: toggleEdge(edgePick?.mesh === mesh ? edgePick.keys : new Set(), key) };
+  showEdges();
+}
+$("bevelEdges").onclick = () => {
+  edging = !edging;
+  $("bevelEdges").classList.toggle("on", edging);
+  if (edging && picking) $("pickFaces").click();
+  if (edging && painting) $("paint").click();
+  if (!edging) edgePick = null;
+  showEdges();
+};
+$("bevelSharp").onclick = () => {
+  const mesh = meshOfChosen(), data = mesh && dataOf(mesh.geometry);
+  if (!data) return msg(T("bevelNeed", "Choose a part, then its edges"), true);
+  if (!edging) $("bevelEdges").click();
+  edgePick = { mesh, keys: new Set(sharpEdges(data, Number($("pickAngle").value))) };
+  showEdges();
+};
+$("bevelClear").onclick = () => { edgePick = null; showEdges(); };
+/**
+ * Bevels the chosen edges of the chosen part: the part is replaced by a new one with the same place, material, children
+ * and keys; one undo step brings the first back. A part with bones is refused. `plan` (from the chat words) bevels all
+ * sharp edges at that width and segments instead of the tapped ones.
+ */
+function bevelChosen(plan) {
+  const a = plan ? meshOfChosen() : edgePick?.mesh;
+  if (!a || !a.parent || isGenerated(a)) return msg(T("bevelNeed", "Choose a part, then its edges"), true);
+  const data = dataOf(a.geometry);
+  if (!data) return msg(T("bevelBad", "This part cannot be bevelled"), true);
+  if (data.skinned) return msg(T("bevelSkin", "This part has bones; it cannot be bevelled"), true);
+  const keys = plan ? sharpEdges(data, plan.angle) : [...(edgePick?.keys ?? [])];
+  if (!keys.length) return msg(T("bevelNone", "Choose edges first (tap an edge, or 'All sharp')"), true);
+  a.geometry.computeBoundingBox();
+  const size = Math.max(...a.geometry.boundingBox.getSize(new THREE.Vector3()).toArray());
+  const pct = plan ? plan.width : Number($("bevelWidth").value), segments = plan ? plan.segments : Number($("bevelSeg").value);
+  try {
+    const r = bevel(data, keys, { width: widthFor(size, pct), segments });
+    remember();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
+    if (r.uv) geo.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(r.index, 1));
+    geo.computeVertexNormals();
+    const out = new THREE.Mesh(geo, matOf(a).clone());
+    out.name = a.name;
+    out.position.copy(a.position); out.quaternion.copy(a.quaternion); out.scale.copy(a.scale); out.visible = a.visible;
+    out.userData = { ...a.userData };
+    for (const child of [...a.children]) if (!child.userData.generated) out.add(child);
+    a.parent.add(out);
+    a.removeFromParent();
+    edgePick = null;
+    if (edging) $("bevelEdges").click(); else showEdges();
+    rebuild();
+    choose(out);
+    stats();
+    msg(r.clamped ? T("bevelNarrow", "The width was lowered so the triangles do not fold over") : (he ? HE.bevelDone(r.beveled, r.index.length / 3) : `Bevelled ${r.beveled} edges · ${r.index.length / 3} triangles`));
+  } catch (e) {
+    const code = e instanceof BevelError ? e.code : "input";
+    msg(code === "big" ? T("bevelBig", "Too many triangles; choose fewer edges or fewer segments") : code === "none" ? T("bevelOpen", "An open edge cannot be bevelled") : code === "bones" ? T("bevelSkin", "This part has bones; it cannot be bevelled") : T("bevelBad", "This part cannot be bevelled"), true);
+  }
+}
+$("bevelGo").onclick = () => bevelChosen();
 /** Split by meaning with P3-SAM on the computer: the mesh goes in world space, each triangle's part comes back. */
 async function splitByMeaning(mesh) {
   const st = await kesher.call("model.parts.status").catch(() => null);
@@ -2143,7 +2246,7 @@ function watchSetup() {
 /** The words' plan, from the chat model, else from simple rules (colour words, shiny / matte, split, wood…). */
 async function planOf(words) {
   const ask = [
-    { role: "system", content: 'You turn a request about one part of a 3D model into JSON only, no other text: {"color":"#rrggbb" or null,"roughness":0..1 or null,"metalness":0..1 or null,"texture":"a short English description of a seamless material texture" or null,"split":"meaning"|"loose"|null,"hide":true|false,"duplicate":true|false}. Shiny/glossy: roughness 0.15; matte: 0.9; metal/chrome/gold: metalness 1. A material (wood, marble, fabric, rust…) is a texture. The request may be in Hebrew.' },
+    { role: "system", content: 'You turn a request about one part of a 3D model into JSON only, no other text: {"color":"#rrggbb" or null,"roughness":0..1 or null,"metalness":0..1 or null,"texture":"a short English description of a seamless material texture" or null,"split":"meaning"|"loose"|null,"hide":true|false,"duplicate":true|false,"bevel":{"width":0.2..25 (percent of the part size),"segments":1..8} or null}. Bevel/chamfer/round the edges: bevel with width 3 and segments 2 (chamfer: 1; smooth round: 3-4). Shiny/glossy: roughness 0.15; matte: 0.9; metal/chrome/gold: metalness 1. A material (wood, marble, fabric, rust…) is a texture. The request may be in Hebrew.' },
     { role: "user", content: words },
   ];
   try {
@@ -2161,6 +2264,8 @@ async function planOf(words) {
   if (/split|פצל|חלק(ים)?/.test(w)) plan.split = "meaning";
   if (/hide|הסתר/.test(w)) plan.hide = true;
   if (/duplicate|copy|שכפל/.test(w)) plan.duplicate = true;
+  const bw = bevelFromWords(words);
+  if (bw) plan.bevel = bw;
   if (!Object.keys(plan).length) plan.texture = words;
   return plan;
 }
@@ -2189,6 +2294,8 @@ $("taskbar").onsubmit = async (e) => {
   if (plan.hide) { $("hidePart").click(); did.push(T("tHide", "hidden")); }
   if (plan.duplicate) { duplicate(); did.push(T("tDup", "a copy")); }
   if (plan.split === "meaning" || plan.split === "loose") { splitChosen(plan.split === "meaning" ? "ai" : "loose"); did.push(T("tSplit", "split")); }
+  const bp = cleanBevelPlan(plan.bevel);
+  if (bp) { bevelChosen(bp); did.push(T("tBevel", "bevelled edges")); }
   msg(did.length ? `${T("tDone", "Done")}: ${did.join(", ")}` : T("tNone", "Not sure what to do; try a colour, a material or \"split it\""), !did.length);
   if (did.length) $("taskIn").value = "";
 };

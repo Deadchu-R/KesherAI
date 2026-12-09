@@ -17,7 +17,7 @@ export class SubdivideError extends Error {
 export const trisAfter = (tris, levels) => tris * 4 ** levels;
 
 /** The corner numbers of the triangles as one list, whether or not the mesh has an index. */
-function corners(count, index) {
+export function corners(count, index) {
   if (index) return Uint32Array.from(index);
   const out = new Uint32Array(count);
   for (let i = 0; i < count; i++) out[i] = i;
@@ -28,7 +28,7 @@ function corners(count, index) {
  * Welds corners that sit at the same place: the id of each corner's place (the first corner there). Places are
  * compared at one part in a million of the mesh's size, so two exporters' tiny differences still weld.
  */
-function weld(pos, n) {
+export function weld(pos, n) {
   let lo = Infinity, hi = -Infinity;
   for (let i = 0; i < n * 3; i++) { if (pos[i] < lo) lo = pos[i]; if (pos[i] > hi) hi = pos[i]; }
   const q = 1e6 / (hi - lo || 1);

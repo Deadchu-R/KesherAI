@@ -5,7 +5,7 @@ import { ffInput } from "./ffmpeg-input.js";
 import { cleanDuckKeys, duckParams, duckRatioCommands, duckStartRatio } from "./video-duck.js";
 import { cleanKeys, keyExpr, type Keyframe } from "./keyframes.js";
 import { cleanColour, colourFilter, type Colour } from "./video-color.js";
-import { captionForceStyle, type CaptionStyle } from "./video-capstyle.js";
+import { CAPTION_COLORS, captionForceStyle, type CaptionStyle } from "./video-capstyle.js";
 import { cleanVoice, voiceFilter, type Voice } from "./video-voice.js";
 import { cleanGrade, gradeFilter, lutFilter, type Grade } from "./video-lut.js";
 import { cleanTextAnim, isTyped, pieceGraph, textAnimFilter, type Piece, type TextAnim } from "./video-textanim.js";
@@ -253,7 +253,7 @@ export function musicGraph(m: MusicTrack, input: number, total: number, voice?: 
  */
 export function cutArgs(input: string, output: string, segments: readonly Segment[], audio: boolean, sound?: string, burn?: string, shape?: string, music?: MusicTrack, more?: { clips: readonly ExtraClip[]; frame: Frame }, fade = 0, texts: readonly TextOverlay[] = [], look: ExportLook = {}, transition?: Transition): string[] {
   if (shape && !SHAPES.includes(shape)) throw new Error("Unknown shape.");
-  if (burn && !/^[\w.-]+\.srt$/.test(burn)) throw new Error("The captions file name must be plain.");
+  if (burn && !/^[\w.-]+\.(srt|ass)$/.test(burn)) throw new Error("The captions file name must be plain.");
   // With `sound` (a new sound for the video, from the sound editor), the sound comes from that second file instead.
   const a = sound ? "1:a" : "0:a";
   // Added clips (other videos, pictures): each stretch is fitted into the opened video's frame (letterboxed), at its
@@ -304,7 +304,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
   const h = EXPORT_HEIGHTS.includes(look.height ?? 0) ? look.height! : 0;
   const sized = h ? `;${shape ? "[vc]" : "[v]"}scale=-2:'min(ih,${h})'[vh]` : "";
   const pic = h ? "[vh]" : shape ? "[vc]" : "[v]";
-  const subs = burn ? `;${pic}subtitles=filename=${burn}:force_style='${captionForceStyle(look.captionStyle)}'[vs]` : "";
+  const subs = burn ? `;${pic}subtitles=filename=${burn}:force_style='${captionForceStyle(look.captionStyle, !!burn.endsWith(".ass"))}'[vs]` : "";
   // Text over the picture: each its own still input, laid over the whole frame while it shows (before the new shape,
   // so it is cut with the picture).
   const firstText = 1 + (sound ? 1 : 0) + (music ? 1 : 0) + (extra?.clips.length ?? 0);
@@ -424,11 +424,12 @@ export function probeText(text: string): { w: number; h: number; fps: number; au
   return { w: size ? even(Number(size[1])) : 0, h: size ? even(Number(size[2])) : 0, fps: fps ? Math.min(120, Math.max(1, Math.round(Number(fps[1])))) : 0, audio: /Stream #[^\n]*Audio:/.test(text) };
 }
 
-/** A caption line, in seconds of the cut video. */
+/** A caption line, in seconds of the cut video; `words` are its words with their own times when the transcript has them (for the word-by-word look). */
 export interface Caption {
   start: number;
   end: number;
   text: string;
+  words?: Array<{ start: number; end: number; text: string }>;
 }
 
 /** Hebrew or Arabic letters: a caption line that holds them is read right to left. */
@@ -585,4 +586,57 @@ export function findSilences(ffmpeg: string, input: string, noiseDb = -30, minSe
       resolve(silenceRanges(log, dur ? Number(dur[1]) * 3600 + Number(dur[2]) * 60 + Number(dur[3]) : undefined));
     });
   });
+}
+
+/** Text for an ASS dialogue line: no override braces, no backslashes, no control characters (nothing sent can add a tag). */
+// eslint-disable-next-line no-control-regex -- control characters are exactly what is removed
+const assText = (t: string): string => t.replace(/[{}\\\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+/** Seconds as ASS time, H:MM:SS.cc. */
+const assTime = (s: number): string => {
+  const cs = Math.max(0, Math.round(s * 100));
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${Math.floor(cs / 360_000)}:${p(Math.floor(cs / 6000) % 60)}:${p(Math.floor(cs / 100) % 60)}.${p(cs % 100)}`;
+};
+
+/**
+ * The captions as an ASS file for the word-by-word look: each caption that has word times gets `\kf` tags, so libass fills
+ * the word being said in the style's primary colour (see `captionForceStyle`) while the rest stays in the base colour;
+ * a caption without word times is a plain line in the base colour. The size grid is libass's own 384x288, as for an .srt,
+ * so the look's sizes and places are the same.
+ *
+ * @param given - What the page sent (see `srtOf`), each line maybe with `words: [{ start, end, text }]` in the cut's seconds.
+ * @param style - The look (only its base colour is used here).
+ * @returns The ASS text, or undefined when no caption has usable word times (the captions then stay normal .srt ones).
+ */
+export function assOf(given: unknown, style?: CaptionStyle): string | undefined {
+  if (!Array.isArray(given) || !given.length) return undefined;
+  const base = CAPTION_COLORS[style?.color && Object.prototype.hasOwnProperty.call(CAPTION_COLORS, style.color) ? style.color : "white"];
+  let timed = 0;
+  const lines = given.slice(0, 5000).flatMap((g) => {
+    const start = Number((g as Caption)?.start), end = Number((g as Caption)?.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
+    const raw = Array.isArray((g as Caption)?.words) ? (g as Caption).words!.slice(0, 200) : [];
+    const words = raw
+      .map((w) => ({ start: Math.max(start, Number(w?.start)), end: Math.min(end, Number(w?.end)), text: assText(String(w?.text ?? "")).slice(0, 40) }))
+      .filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end > w.start && w.text)
+      .sort((a, b) => a.start - b.start);
+    const rtl = RTL.test(words.length ? words.map((w) => w.text).join(" ") : String((g as Caption)?.text ?? ""));
+    const mark = rtl ? RLM : "";
+    if (words.length) {
+      timed++;
+      const lead = Math.round((words[0]!.start - start) * 100);
+      const body = words.map((w, i) => `{\\kf${Math.max(1, Math.round(((words[i + 1]?.start ?? w.end) - w.start) * 100))}}${w.text}${i < words.length - 1 ? " " : ""}`).join("");
+      return [`Dialogue: 0,${assTime(start)},${assTime(end)},Default,,0,0,0,,${mark}${lead > 0 ? `{\\k${lead}}` : ""}${body}${mark}`];
+    }
+    const text = String((g as Caption)?.text ?? "").slice(0, 500).split(/\r?\n/).map(assText).filter(Boolean).join("\\N");
+    return text ? [`Dialogue: 0,${assTime(start)},${assTime(end)},Default,,0,0,0,,{\\1c&H00${base}&}${mark}${text}${mark}`] : [];
+  });
+  if (!timed) return undefined;
+  return [
+    "[Script Info]", "ScriptType: v4.00+", "PlayResX: 384", "PlayResY: 288", "WrapStyle: 0", "ScaledBorderAndShadow: yes", "",
+    "[V4+ Styles]",
+    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+    `Style: Default,Arial,20,&H00${base},&H00${base},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,28,1`, "",
+    "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text", ...lines, "",
+  ].join("\n");
 }
