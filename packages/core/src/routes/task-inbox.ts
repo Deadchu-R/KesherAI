@@ -10,6 +10,7 @@ import type { TaskInbox } from "../inbox-runner.js";
 import type { KesherServices } from "../services.js";
 import { etagMatches, lightTask, pageOf, searchGoalIds, summaryTask } from "../inbox-light.js";
 import { InboxDeltas } from "../inbox-delta.js";
+import { cachedReading, SingleFlight } from "../single-flight.js";
 import { validBranchName } from "../task-inbox.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
@@ -35,6 +36,14 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   const deltas = new InboxDeltas();
   /** The same for the summary list (`?fields=summary`): its own states, never mixed with the light ones. */
   const summaryDeltas = new InboxDeltas();
+  /**
+   * The inbox state, shared by the polls that overlap: the page, the phone, the lead bar and the connector each ask every
+   * few seconds, and a slow state used to be redone for each of them while the last one still ran.
+   */
+  const stateFlight = new SingleFlight();
+  const sharedState = (here: boolean, tz: number | undefined) => stateFlight.run(`${here}:${tz ?? ""}`, () => inbox.state(here, tz));
+  /** The research prompts only feed the tab counts (a full prompt list is rebuilt on each read): at most every 5 s. */
+  const countPrompts = researchPrompts ? cachedReading(() => researchPrompts().catch(() => [] as CountPrompt[]), 5000) : undefined;
   /** Who answered, as verified: this computer, or the paired device whose key the request carried. */
   const verifiedBy = (req: FastifyRequest): string | undefined => (isLocalRequest(req) ? "pc" : pairedDeviceIdOf(req) ?? pairedDeviceOf(req));
 
@@ -57,12 +66,12 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
    * `?since=<rev>` gets only the tasks changed since then (inbox-delta.ts).
    */
   app.get<{ Querystring: { full?: string; since?: string; fields?: string; limit?: string; offset?: string } }>("/api/task-inbox", async (req, reply) => {
-    const st = await inbox.state(isLocalRequest(req), tzOf(req));
+    const st = await sharedState(isLocalRequest(req), tzOf(req));
     const full = req.query.full === "1";
     // `?fields=summary` (2026-12-06): each task as small as a row needs (inbox-light.ts summaryTask); its own delta
     // states, so a summary `rev` changes exactly when a summary field does. Without it the answer is as before.
     const summary = !full && req.query.fields === "summary";
-    const prompts = researchPrompts ? await researchPrompts().catch(() => [] as CountPrompt[]) : [];
+    const prompts = countPrompts ? await countPrompts() : [];
     const { tasks, ...rest } = st;
     // `?limit=&offset=`: one page of the list, with `total`; a page is always whole (no `since`).
     const page = pageOf(tasks, req.query.offset, req.query.limit);

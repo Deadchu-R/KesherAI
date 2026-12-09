@@ -8,7 +8,7 @@
 import { getCache } from "./api-cache";
 import { inboxDeltas, isDeltaPath } from "./inbox-delta";
 import { netFailure, netFailureText, shouldRetry } from "./net-errors";
-import { reportReach } from "./server-busy";
+import { reportReach, watchRead } from "./server-busy";
 import type { ChatMessage, ChatStreamEvent, ModelInfo, Asset } from "@kesher/shared";
 
 const TOKEN_KEY = "kesher-token";
@@ -177,6 +177,8 @@ async function send<T>(path: string, init: Omit<RequestInit, "body"> & { body?: 
   const method = (init.method ?? "GET").toUpperCase();
   const timed = () => (method === "GET" && typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(GET_TIMEOUT_MS) : undefined);
   let res: Response;
+  // A read that waits more than a few seconds tells the page the computer is busy (server-busy.ts watchRead).
+  const readDone = method === "GET" && !init.signal ? watchRead() : undefined;
   try {
     res = await fetchOnce(path, { ...init, headers, body }, init.signal, timed, method);
     reportReach(undefined);
@@ -186,6 +188,8 @@ async function send<T>(path: string, init: Omit<RequestInit, "body"> & { body?: 
     // The browser's raw text ("signal timed out", "Failed to fetch") becomes a friendly one (net-errors.ts); a stop
     // the caller asked for keeps its AbortError so the caller can ignore it.
     rethrowFriendly(e);
+  } finally {
+    readDone?.();
   }
   const json = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string; category?: string };
   if (!res.ok) throw new ApiError(json.error ?? `${res.status} ${res.statusText}`, res.status, json.code, json.category, json as Record<string, unknown>);

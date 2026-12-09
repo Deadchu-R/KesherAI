@@ -38,6 +38,9 @@ import { WindowedRows } from "../ShowMoreRows";
 import { ProviderUsage } from "../ProviderUsage";
 import { matchesQuery, taskSearchText, waitingForRun } from "../task-search";
 import { INBOX_SUMMARY_PATH } from "../inbox-delta";
+
+/** How many of the newest tasks the first request asks for, so the page shows rows at once on a slow computer. */
+const FIRST_SCREEN_TASKS = 40;
 import { PageBoundary } from "../PageBoundary";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -291,6 +294,14 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
   // Every answer is made safe once (shared inbox-summary.ts): an older PC, the relay or a hand-written task file may
   // leave out or null any field, and a row must never throw on it.
   const load = useCallback(() => void api<unknown>(INBOX_SUMMARY_PATH).then((raw) => { const r = safeInboxSummary(raw); setS((old) => take(old, r)); setLoadFailed(false); }, () => setLoadFailed(true)), []);
+  // The first screenful at once: a short page of the newest tasks is asked beside the whole list and shown if it
+  // comes first (the server shapes only these; the rest follows by itself). A whole list that came first stays.
+  useEffect(() => {
+    if (s) return;
+    let stale = false;
+    void api<unknown>(`${INBOX_SUMMARY_PATH}&limit=${FIRST_SCREEN_TASKS}&offset=0`).then((raw) => { if (!stale) setS((old) => old ?? safeInboxSummary(raw)); }, () => undefined);
+    return () => { stale = true; };
+  }, []);
   // Every 3 s while the tab is open, every 10 s while it is hidden (poll.ts); the answer is a light list with an ETag.
   useEffect(() => {
     return startPolling(load, 3000, { whenHidden: "pause" });
@@ -419,6 +430,9 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
             ? L("Git לא מותקן במחשב (או שלא נמצא): התקן את Git for Windows מ-git-scm.com (או winget install Git.Git) והפעל מחדש את KesherAI.", "Git for Windows is not installed / not found: install it from git-scm.com (or winget install Git.Git) and restart KesherAI.")
             : s.lastError}
         </p>
+      )}
+      {typeof (s as { total?: number }).total === "number" && s.tasks.length < (s as { total?: number }).total! && (
+        <p className="small muted" role="status" aria-busy="true" dir="auto" style={{ overflowWrap: "anywhere" }}>⏳ {L(`מוצגות ${s.tasks.length} המשימות החדשות מתוך ${(s as { total?: number }).total}. השאר נטענות ברקע.`, `Showing the newest ${s.tasks.length} of ${(s as { total?: number }).total} tasks. The rest are loading in the background.`)}</p>
       )}
       {!s.settings.repo && <p className="muted">{L("עוד לא נבחר פרויקט. ", "No project yet. ")}<a href="#/settings/inbox">{L("הגדרות › תיבת משימות", "Settings › Task inbox")}</a></p>}
 

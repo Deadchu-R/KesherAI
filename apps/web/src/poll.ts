@@ -3,6 +3,8 @@
  * also from a hidden tab or a phone in the pocket, and in remote every answer crosses the relay.
  */
 
+import { serverReach } from "./server-busy";
+
 /** The slowest a hidden tab polls (ms). */
 export const HIDDEN_POLL_MS = 10_000;
 
@@ -14,6 +16,25 @@ export const HIDDEN_POLL_MS = 10_000;
  */
 export function pollDelay(baseMs: number, hidden: boolean): number {
   return hidden ? Math.max(baseMs, HIDDEN_POLL_MS) : baseMs;
+}
+
+/** The slowest a poll is stretched to while the server is slow (ms); a poll that is slower by its own choice stays as asked. */
+export const SLOW_POLL_CAP_MS = 30_000;
+
+/**
+ * The wait after a poll when the server is slow: the asked wait stretched by how bad things are (busy x3, no answer x5),
+ * and never shorter than twice what the last poll took, so polls do not pile on a server that is already struggling
+ * (after an in-app update the server was busy for minutes while the page kept asking every few seconds).
+ *
+ * @param waitMs - The wait the caller asked for (already adjusted for a hidden tab).
+ * @param lastMs - How long the last poll took.
+ * @param reach - The server's state as the page sees it (server-busy.ts).
+ * @returns The wait to use.
+ */
+export function backoffWait(waitMs: number, lastMs: number, reach: "ok" | "slow" | "timeout" | "offline"): number {
+  const stretch = reach === "ok" ? 1 : reach === "slow" ? 3 : 5;
+  const cap = Math.max(waitMs, SLOW_POLL_CAP_MS);
+  return Math.min(cap, Math.max(waitMs * stretch, lastMs * 2));
 }
 
 /** How a poll behaves while the tab is hidden: "slow" polls every 10 s at most, "pause" does not poll at all. */
@@ -57,6 +78,7 @@ export function startPolling(fn: () => unknown, baseMs: number, opts: { whenHidd
     // A poll already in flight (the tab came back during a slow answer) schedules the next one itself.
     if (running) return;
     running = true;
+    const began = Date.now();
     try {
       await fn();
     } catch {
@@ -64,7 +86,8 @@ export function startPolling(fn: () => unknown, baseMs: number, opts: { whenHidd
     } finally {
       running = false;
     }
-    const wait = nextPollDelay(baseMs, hidden(), opts.whenHidden, opts.hiddenMs);
+    const asked = nextPollDelay(baseMs, hidden(), opts.whenHidden, opts.hiddenMs);
+    const wait = asked === undefined ? undefined : backoffWait(asked, Date.now() - began, serverReach().state);
     if (!stopped && wait !== undefined) timer = setTimeout(() => void run(), wait);
   };
   const onShow = () => !hidden() && !stopped && void run();

@@ -4,6 +4,7 @@ import { INBOX_SUMMARY_PATH, InboxDeltaClient, isDeltaPath, mergeInbox, type Inb
 
 test("isDeltaPath: only the plain list path", () => {
   assert.ok(isDeltaPath("/api/task-inbox"));
+  assert.ok(!isDeltaPath("/api/task-inbox?fields=summary&limit=40&offset=0"), "a page is always whole");
   assert.ok(isDeltaPath(INBOX_SUMMARY_PATH), "the summary list is asked for changes only too");
   assert.ok(isDeltaPath("/api/task-inbox?tz=-120"));
   assert.ok(!isDeltaPath("/api/task-inbox?full=1"));

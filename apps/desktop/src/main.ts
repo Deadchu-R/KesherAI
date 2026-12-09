@@ -38,6 +38,7 @@ import { wantSeparateProcess, type HostInit, type HostStatus } from "./server-pr
 import { hybridBox, SERVER_KEY_FILE } from "./server-secrets.js";
 import { startAutoUpdate, type AutoUpdateState } from "./auto-update.js";
 import { showWhenReady } from "./first-show.js";
+import { isBackgroundStart, isRelaunchStart, relaunchArgs, takeLock } from "./single-instance.js";
 import { confirmParts, startParts, type ActiveParts } from "./parts-active.js";
 import { PARTS_PUBLIC_KEYS } from "./update-keys.js";
 import { updateConfirmBox } from "./update-confirm.js";
@@ -399,7 +400,7 @@ async function linuxUpdate(file: string): Promise<void> {
   const restart = (execPath?: string) => {
     core?.setRestarting();
     updatingTo = upd.latestSeen;
-    app.relaunch(execPath ? { execPath, args: process.argv.slice(1).filter((a) => !a.startsWith("--updated")) } : undefined);
+    app.relaunch({ ...(execPath ? { execPath } : {}), args: relaunchArgs(process.argv) });
     quitting = true;
     app.quit();
   };
@@ -456,7 +457,7 @@ function restartApp(): void {
     void runInstaller(file);
     return;
   }
-  app.relaunch();
+  app.relaunch({ args: relaunchArgs(process.argv) });
   quitting = true;
   app.quit();
 }
@@ -584,12 +585,12 @@ let mainLog: ((line: string) => void) | undefined;
 // Windows names a notification by the app's model id; without it the toast said "electron.app.KesherAI" (NVDA
 // pass, t50). The installer's shortcut carries the same id (package.json build.appId), so toasts say "KesherAI".
 if (process.platform === "win32") app.setAppUserModelId("dev.kesherai.app");
-// One window: opening KesherAI again focuses the existing window.
-// (This `if` must stay right above its `else`: when the line above sat between them, the log below never started
-// on Windows.)
-if (!app.requestSingleInstanceLock()) app.quit();
-// Why the app ended, the next time it does (only the copy that runs writes it).
-else {
+// One window: opening KesherAI again focuses the existing window. A copy that does not get the lock quits in
+// whenReady below, before it starts a server (single-instance.ts; a start after a relaunch waits for the lock).
+/** Whether this copy holds the single-instance lock (a relaunch start may still win it in whenReady below). */
+let lockHeld = app.requestSingleInstanceLock();
+/** Starts the app's own log, once this copy is the one that runs (only that copy writes it). */
+function startLogs(): void {
   mainLog = startMainLog(app, join(process.env.KESHER_DATA_DIR ?? join(app.getPath("home"), `.${branding.appId}`), "logs", "main.log"));
   watchChildren(mainLog);
   void watchHeap(mainLog);
@@ -603,10 +604,14 @@ else {
   else delete process.env.KESHER_NATIVE_ADDON;
   if (nativeOn) mainLog(`remote capture: ${capturePath.path === "native" ? `native (${capturePath.capture} + ${capturePath.encoder})` : `JPEG (${capturePath.reason})`}`);
 }
+if (lockHeld) startLogs();
 /** `--headless` (or `--server`): run KesherAI without a window, as a server for the phone and other computers (the tray icon opens the window). */
 const headless = process.argv.includes("--headless") || process.argv.includes("--server");
 
-app.on("second-instance", () => showWindow());
+// A background start (Windows autostart, --headless) while a copy runs must not pop its window up.
+app.on("second-instance", (_event, argv) => {
+  if (!isBackgroundStart(argv)) showWindow();
+});
 
 /** Where the window was last time (it opens there again, maximized if it was). */
 const windowFile = () => join(app.getPath("userData"), "window.json");
@@ -1383,7 +1388,7 @@ ipcMain.handle("kesher:computer-forget", async (event, origin: unknown) => {
 
 ipcMain.handle("kesher:restart", (event) => {
   if (!fromApp(event)) return;
-  app.relaunch();
+  app.relaunch({ args: relaunchArgs(process.argv) });
   app.quit();
 });
 
@@ -1415,6 +1420,15 @@ setInterval(() => {
 }, 5000);
 
 app.whenReady().then(async () => {
+  if (!lockHeld) {
+    // Another copy runs. After a relaunch or an install the old copy may still be closing: wait for its lock.
+    lockHeld = await takeLock({ tryLock: () => app.requestSingleInstanceLock(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) }, isRelaunchStart(process.argv));
+    if (!lockHeld) {
+      app.quit();
+      return;
+    }
+    startLogs();
+  }
   if (workerMode) {
     // The worker: only the server, for self-work; its models are the main app's.
     try {
@@ -1507,7 +1521,7 @@ async function rescue(err: unknown): Promise<void> {
     const backups = join(dataDir, "backups");
     await mkdir(backups, { recursive: true }).catch(() => undefined);
     await rename(join(dataDir, "config.json"), join(backups, `config-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.json`)).catch(() => undefined);
-    app.relaunch();
+    app.relaunch({ args: relaunchArgs(process.argv) });
   }
   if (response === 2) await shell.openPath(dataDir);
   quitting = true;

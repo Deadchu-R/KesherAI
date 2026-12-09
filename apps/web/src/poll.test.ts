@@ -71,3 +71,13 @@ test("keepIfSame keeps the old object for an equal answer, takes a changed one",
   const next = { rev: "r2", tasks: [1] };
   assert.equal(keepIfSame(tagged, next), next);
 });
+
+test("backoffWait stretches the wait while the server is slow, never below twice the last poll, and caps it", async () => {
+  const { backoffWait, SLOW_POLL_CAP_MS } = await import("./poll");
+  assert.equal(backoffWait(3000, 100, "ok"), 3000);
+  assert.equal(backoffWait(3000, 100, "slow"), 9000);
+  assert.equal(backoffWait(3000, 100, "timeout"), 15000);
+  assert.equal(backoffWait(3000, 5000, "ok"), 10000);
+  assert.equal(backoffWait(3000, 60_000, "offline"), SLOW_POLL_CAP_MS);
+  assert.equal(backoffWait(120_000, 100, "slow"), 120_000);
+});

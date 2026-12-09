@@ -36,12 +36,12 @@ export function inboxSummaryPath(tz: number = new Date().getTimezoneOffset()): s
 }
 
 /**
- * Whether a path is the task list that can be asked for changes only (not `?full=1`, not already `since`).
+ * Whether a path is the task list that can be asked for changes only (not `?full=1`, not already `since`, not a `limit`/`offset` page: a page is always whole).
  *
  * @param path - The request path with its query.
  */
 export function isDeltaPath(path: string): boolean {
-  return /^\/api\/task-inbox(\?|$)/.test(path) && !/[?&](full|since)=/.test(path);
+  return /^\/api\/task-inbox(\?|$)/.test(path) && !/[?&](full|since|limit|offset)=/.test(path);
 }
 
 /**

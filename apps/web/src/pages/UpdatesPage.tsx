@@ -49,7 +49,7 @@ function Updates() {
     // After "Done" an installed copy keeps looking: if the installer ends and the app does not restart, the PC says so (installFailed).
     if (!progress?.running && !(progress?.step === "Done" && !progress.error && !progress.installFailed)) return;
     // The server may restart during the update; keep polling through the gap.
-    const timer = startPolling(() => void api<UpdateProgress>("/api/updates/progress").then(setProgress).catch(() => undefined), 1000, { whenHidden: "pause", skipFirst: true });
+    const timer = startPolling(() => api<UpdateProgress>("/api/updates/progress").then(setProgress).catch(() => undefined), 1000, { whenHidden: "pause", skipFirst: true });
     return timer;
   }, [progress?.running, progress?.step, progress?.error, progress?.installFailed]);
 
@@ -136,8 +136,9 @@ function Updates() {
 
   // Is the computer free for the restart, and is the install waiting for that.
   const [ready, setReady] = useState<ReadyState | null>(null);
-  const loadReady = () => void api<NonNullable<typeof ready>>("/api/updates/ready").then(setReady, () => undefined);
-  useEffect(loadReady, []);
+  /** Returns the read, so the poll below waits for it (an overlapping poll piled up on a slow server). */
+  const loadReady = () => api<NonNullable<typeof ready>>("/api/updates/ready").then(setReady, () => undefined);
+  useEffect(() => void loadReady(), []);
   useEffect(() => {
     if (!ready?.whenFree) return;
     const timer = startPolling(loadReady, 10_000, { whenHidden: "pause", skipFirst: true });

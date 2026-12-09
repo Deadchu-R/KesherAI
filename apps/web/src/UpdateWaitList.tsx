@@ -31,7 +31,7 @@ export function useUpdateWaits(first: UpdateWaits | null | undefined, on = true)
   const [w, setW] = useState<UpdateWaits | null>(first ?? null);
   useEffect(() => {
     if (!on) return;
-    return startPolling(() => void api<UpdateWaits>("/api/updates/waiting").then(setW, () => undefined), 5_000, { whenHidden: "pause" });
+    return startPolling(() => api<UpdateWaits>("/api/updates/waiting").then(setW, () => undefined), 5_000, { whenHidden: "pause" });
   }, [on]);
   return w;
 }
