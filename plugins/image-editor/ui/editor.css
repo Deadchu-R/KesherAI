@@ -211,3 +211,25 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 /* A clipped layer is indented with an arrow, like Photoshop's clipping mask. */
 .layer.clipped { margin-inline-start: 14px; }
 .layer.clipped::before { content: "\21B3"; color: var(--muted, #888); margin-inline-end: 2px; }
+/* Layer groups: a folder row, members indented, a grip to drag by, drop marks while dragging. Wraps inside its box at 390 px. */
+.layer.group { background: #26323f; font-weight: 600; }
+.layer.group.active { background: #2f4a6b; }
+.layer .gicon { flex: none; opacity: .8; }
+.layer .gcount { flex: none; min-width: 1.4em; text-align: center; }
+.layer.ingroup { margin-inline-start: 18px; }
+.layer .grip { flex: none; cursor: grab; touch-action: none; color: var(--muted, #888); padding: 6px 4px; user-select: none; line-height: 1; letter-spacing: -2px; }
+.layer.dropabove { box-shadow: 0 -2px 0 var(--accent, #8ab4ff); }
+.layer.dropbelow { box-shadow: 0 2px 0 var(--accent, #8ab4ff); }
+.layer.dropin { outline: 2px dashed var(--accent, #8ab4ff); outline-offset: -2px; }
+#groupRow { display: flex; gap: 8px; align-items: center; min-width: 0; }
+#groupRow[hidden] { display: none; }
+#groupRow select { min-width: 0; max-width: 100%; }
+.layer-actions { flex-wrap: wrap; }
+@media (max-width: 700px) { .layer .grip { padding: 10px 6px; } .layer button { min-width: 32px; min-height: 32px; } }
+/* Effect layers: the picker row and the sliders wrap inside the panel at 390 px. */
+#fxRow { min-width: 0; flex-wrap: nowrap; }
+#fxRow select { min-width: 0; max-width: 100%; }
+#fxRow button { flex: none; white-space: nowrap; }
+#effectBox select { min-width: 0; max-width: 100%; }
+#effectBox .stylegrid { padding-inline-start: 0; }
+#effectBox input[type="range"] { margin: 0; box-sizing: border-box; max-width: 100%; }

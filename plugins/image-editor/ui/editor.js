@@ -20,6 +20,8 @@
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
+    fxUnsharp: "חידוד (Unsharp mask)", fxVignette: "וינייטה", fxGrain: "גרעין פילם", fxLens: "טשטוש עדשה (לפי מסכה)", fxTilt: "טילט-שיפט", fxKindL: "אפקט", fAmount: "כמות", fRadius: "רדיוס", fThreshold: "סף", fSize: "גודל", fFeather: "ריכוך", fRound: "עגלגלות", fColour: "צבע", fCenter: "מיקום", fBand: "רצועה חדה", fAngle: "זווית", fxLensNote: "מסכת השכבה קובעת איפה מטשטשים: לבן = הכי הרבה טשטוש, שחור = חד. הוסף מסכה עם ◐ וצייר עליה. בלי מסכה הכול מטשטש באופן שווה.", fxTiltNote: "רצועה חדה לרוחב התמונה; ככל שמתרחקים ממנה הטשטוש גדל.", fxGrainNote: "אותו גרעין בכל פעם עבור דגם אחד; \"דגם חדש\" משנה אותו.", fxNewGrain: "דגם חדש", fxReset: "אפס", hFx: "שכבת אפקט", fxHint: "המחוונים משנים את השכבה הזו בזמן אמת. אפשר להסתיר, למסך או להגביל אותה בכל רגע.", fxAddT: "הוסף שכבת אפקט", fxAddB: "＋ אפקט",
+    gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
     layerClip: "הגבל לשכבה שמתחת", hLayerClip: "הגבלה לשכבה שמתחת (מסכת חיתוך)",
     tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", curveHint: "הקש להוספת נקודה וגרור אותה; גרור החוצה כדי להסיר.", curveReset: "קו ישר", curveChan: "ערוץ", curveAria: "עקומה: הקש להוספת נקודה, גרור להזזה, גרור החוצה או הקש פעמיים להסרה", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
     affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjClip: "הגבל לשכבה שמתחת", hAdjClip: "הגבלת התאמה לשכבה שמתחת", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", hCurve: "נקודת עקומה", curveFull: "עקומה שומרת עד 16 נקודות.", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", reWork: "מעבד…", dnBefore: "לפני", dnAfter: "אחרי", dnCancel: "ביטול", dnNote: "תצוגה של חלק בגודל מלא; 'החל' עובד על כל התמונה.", dnProgress: "מעבד… {pct}%", dnTexture: "מצב טקסטורה", dnOn: "פעיל", dnOff: "כבוי (ברירת מחדל)", dnMap: "סוג מפה", dnMapAlbedo: "אלבדו (צבע)", dnMapNormal: "נורמל", dnMapRough: "חספוס", dnMapHeight: "גובה", dnMapAo: "הצללה סביבתית (AO)", dnMapPacked: "ארוז (ORM, כל ערוץ לחוד)", dnTile: "בטוח לתפרים (טקסטורה חוזרת)", dnTexNote: "שומר שהקצוות ימשיכו זה את זה כשהטקסטורה חוזרת, ושומר על הפרטים.", dnStopped: "בוטל; התמונה לא שונתה.", dnFail: "ניקוי הרעש נכשל; התמונה לא שונתה.", dnGone: "השכבה השתנתה בזמן העיבוד; התוצאה נזרקה.", reDone: "ניקוי הרעש הוחל.", stDone: "התמונה יושרה ב-{deg}°.", stNone: "לא נמצאו קווים ברורים ליישור; התמונה לא שונתה.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
@@ -37,7 +39,7 @@
   const T = (k, en) => (he && HE[k]) || en;
 
   // ---------- document ----------
-  const doc = { w: 1024, h: 1024, layers: [], active: 0 };
+  const doc = { w: 1024, h: 1024, layers: [], active: 0, groups: [] }; // groups: layer-groups.js (a layer's `gid` names its group)
   let selection = null; // { path: Path2D, inverted: boolean } or null
   let nextId = 1;
   let docName = "picture";
@@ -51,6 +53,7 @@
   const active = () => doc.layers[doc.active];
   // ---------- layer masks (Photoshop's): where the mask is clear, the layer is hidden; painting on it hides or shows ----------
   // The mask is a canvas of the layer's size whose alpha is how much shows (opaque white: all of it).
+  let activeGroup = null; // the id of the picked group (its row), or null when a layer is picked
   let onMask = false; // the brush paints on the active layer's mask instead of its pixels
   function makeMask(l, fromSelection) {
     const m = document.createElement("canvas");
@@ -122,7 +125,8 @@
   function snapshot() {
     return {
       w: doc.w, h: doc.h, active: doc.active,
-      layers: doc.layers.map((l) => ({ ...l, data: l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask ? copyCanvas(l.mask) : undefined, text: l.text ? { ...l.text } : undefined, adj: l.adj ? { ...l.adj } : undefined, styles: l.styles ? structuredClone(l.styles) : undefined, clip: l.clip })),
+      groups: doc.groups.map((g) => ({ ...g, mask: g.mask ? copyCanvas(g.mask) : undefined })),
+      layers: doc.layers.map((l) => ({ ...l, data: l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask ? copyCanvas(l.mask) : undefined, text: l.text ? { ...l.text } : undefined, adj: l.adj ? structuredClone(l.adj) : undefined, styles: l.styles ? structuredClone(l.styles) : undefined, clip: l.clip })),
     };
   }
   function restore(s) {
@@ -131,13 +135,14 @@
     doc.w = s.w;
     doc.h = s.h;
     doc.active = s.active;
+    doc.groups = (s.groups ?? []).map((g) => ({ ...g, ...(g.mask ? { mask: copyCanvas(g.mask) } : {}) }));
     doc.layers = s.layers.map((l) => {
       const c = document.createElement("canvas");
       c.width = l.data.width;
       c.height = l.data.height;
       const ctx = c.getContext("2d", { willReadFrequently: true });
       ctx.putImageData(l.data, 0, 0);
-      return { id: l.id, name: l.name, canvas: c, ctx, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.adj ? { adj: { ...l.adj } } : {}), ...(l.guide ? { guide: true } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.text ? { text: { ...l.text } } : {}), ...(l.styles ? { styles: structuredClone(l.styles) } : {}), ...(l.clip ? { clip: true } : {}) };
+      return { id: l.id, name: l.name, canvas: c, ctx, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.adj ? { adj: structuredClone(l.adj) } : {}), ...(l.guide ? { guide: true } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.text ? { text: { ...l.text } } : {}), ...(l.styles ? { styles: structuredClone(l.styles) } : {}), ...(l.clip ? { clip: true } : {}), ...(l.gid !== undefined ? { gid: l.gid } : {}) };
     });
     renderLayers();
     if (resized) fit(); else draw();
@@ -233,7 +238,7 @@
     vctx.fillStyle = checker;
     vctx.fillRect(0, 0, doc.w, doc.h);
     vctx.imageSmoothingEnabled = cam.scale < 2;
-    if (doc.layers.some((l) => (l.adj || l.clip) && l.visible)) {
+    if (doc.groups.length || doc.layers.some((l) => (l.adj || l.clip) && l.visible)) {
       // Adjustment layers change what is under them, a clipped layer needs its base's shape, so the stack is composed first and drawn once.
       vctx.drawImage(compose(true), 0, 0);
     } else {
@@ -460,7 +465,7 @@
     draw();
   }
   function commitStroke() {
-    const l = active();
+    const l = onMask ? maskHost() : active();
     if (!l || !strokePreview) return;
     remember(tool === "eraser" ? T("hEraser", "Eraser") : T("hBrush", "Brush"));
     if (onMask && l.mask) {
@@ -637,6 +642,7 @@
       Object.assign(l, { canvas: c, ctx, x: 0, y: 0 });
       delete l.text;
     }
+    for (const g of doc.groups) if (g.mask) { const m = document.createElement("canvas"); m.width = w; m.height = h; m.getContext("2d", { willReadFrequently: true }).drawImage(g.mask, -x, -y); g.mask = m; }
     doc.w = w;
     doc.h = h;
     cropBox = null;
@@ -827,6 +833,7 @@
       // A text layer keeps its words, at the new size.
       if (l.text) { Object.assign(l.text, { x: Math.round(l.text.x * kx), y: Math.round(l.text.y * ky), size: Math.max(4, Math.round(l.text.size * Math.min(kx, ky))) }); drawText(l); }
     }
+    for (const g of doc.groups) if (g.mask) g.mask = scaled(g.mask).c;
     doc.w = w;
     doc.h = h;
     selection = null;
@@ -864,6 +871,7 @@
       Object.assign(l, { canvas: c, ctx: g, x: 0, y: 0 });
       delete l.text;
     }
+    for (const g of doc.groups) if (g.mask) g.mask = through(g.mask, 0, 0).c;
     doc.w = w;
     doc.h = h;
     selection = null;
@@ -920,17 +928,44 @@
   }
 
   // ---------- layers ----------
+  /** Keeps the groups tidy (members side by side, no empty group) and the picked layer picked. */
+  function fixGroups() {
+    if (!LG) return;
+    const cur = doc.layers[doc.active];
+    const t = LG.tidy(doc.layers, doc.groups);
+    doc.layers = t.layers;
+    doc.groups = t.groups;
+    const k = doc.layers.indexOf(cur);
+    doc.active = k >= 0 ? k : Math.max(0, Math.min(doc.active, doc.layers.length - 1));
+    if (activeGroup !== null && !doc.groups.some((g) => g.id === activeGroup)) activeGroup = null;
+  }
+  const groupById = (id) => doc.groups.find((g) => g.id === id);
+  /** The picked group (its row was tapped), or undefined. */
+  const activeGrp = () => (activeGroup === null ? undefined : groupById(activeGroup));
+  /** What the opacity and blend controls change: the picked group, else the active layer. */
+  const propsTarget = () => activeGrp() ?? active();
+  /** What the mask buttons and the brush on a mask work on: the picked group, else the active layer. A group's mask is as big as the picture. */
+  const maskHost = () => activeGrp() ?? active();
+  /** A stand-in for makeMask: a group has no pixels, its mask is picture-sized. */
+  const hostBox = (h) => (h.canvas ? h : { canvas: { width: doc.w, height: doc.h }, x: 0, y: 0 });
+  /** Whether the layer at `i` has a layer under it in its own list (inside its group, or among the loose layers), which a clip needs. */
+  const canClipAt = (i) => (LG ? LG.hasBelowInList(doc.layers, i) : i >= 1);
   function renderLayers() {
+    fixGroups();
     styleStamp++;
     queueMicrotask(() => $("styleBox") && renderStyleBox());
+    queueMicrotask(() => $("effectBox") && !fxDirty && renderEffectBox());
     syncAdjControls();
     onLayersShown?.(); // the denoise preview follows the picked layer (set further down; var: hoisted, null until then)
     const box = $("layers");
     box.textContent = "";
-    [...doc.layers].reverse().forEach((l) => {
-      const i = doc.layers.indexOf(l);
+    const rows = LG ? LG.rowsOf(doc.layers, doc.groups) : [...doc.layers].reverse().map((x) => ({ kind: "layer", index: doc.layers.indexOf(x), gid: null }));
+    rows.forEach((r) => {
+      if (r.kind === "group") { box.append(groupRow(r.group, r.count)); return; }
+      const i = r.index, l = doc.layers[i];
       const row = document.createElement("div");
-      row.className = `layer${i === doc.active ? " active" : ""}${A?.isClipped(l) ? " clipped" : ""}`;
+      row.className = `layer${i === doc.active && activeGroup === null ? " active" : ""}${A?.isClipped(l) ? " clipped" : ""}${r.gid !== null ? " ingroup" : ""}`;
+      row.dataset.i = String(i);
       const thumb = document.createElement("canvas");
       thumb.width = 80;
       thumb.height = 60;
@@ -972,16 +1007,26 @@
         if (i === doc.active && !onMask) thumb.classList.add("target");
         parts.push(mt);
       }
-      row.append(...parts, name, eye, up, down, del);
-      row.onclick = () => { if (doc.active !== i) onMask = false; doc.active = i; renderLayers(); };
+      const grip = document.createElement("span");
+      grip.className = "grip";
+      grip.textContent = "⋮⋮";
+      grip.title = T("gGrip", "Drag into or out of a group");
+      grip.onpointerdown = (e) => startRowDrag(e, i);
+      row.append(grip, ...parts, name, eye, up, down, del);
+      row.onclick = () => { if (doc.active !== i || activeGroup !== null) onMask = false; activeGroup = null; doc.active = i; renderLayers(); };
       box.append(row);
     });
-    const l = active();
+    const l = propsTarget();
     if (l) {
+      const isG = !!activeGrp();
+      $("blendPass").hidden = $("blendPass").disabled = !isG;
       $("blend").value = l.blend;
       $("layerOpacity").value = String(Math.round(l.opacity * 100));
     }
-    $("maskTools").hidden = !l?.mask;
+    const mh = maskHost();
+    $("maskTools").hidden = !mh?.mask;
+    $("maskApply").hidden = !!activeGrp();
+    syncGroupControls();
     $("docInfo").textContent = `${doc.w} × ${doc.h}`;
   }
   function move(i, dir) {
@@ -1002,11 +1047,11 @@
   $("addLayer").onclick = () => { remember(T("newLayer", "New layer")); addLayer(makeLayer(`${T("layer", "Layer")} ${doc.layers.length + 1}`)); };
   // Add a mask: from the selection when there is one (only it shows), else showing all; a second press removes it.
   $("maskLayer").onclick = () => {
-    const l = active();
+    const l = maskHost();
     if (!l) return;
     if (l.mask) { onMask = true; renderLayers(); return; }
     remember(T("hMask", "Add mask"));
-    l.mask = makeMask(l, !!selection);
+    l.mask = makeMask(hostBox(l), !!selection);
     onMask = true;
     renderLayers();
     draw();
@@ -1014,8 +1059,9 @@
   };
   /** The active layer's mask tools: apply it into the pixels, invert it, or delete it. */
   function maskDo(what) {
-    const l = active();
+    const l = maskHost();
     if (!l?.mask) return;
+    if (what === "apply" && !l.canvas) return;
     if (what === "apply") {
       remember(T("hMaskApply", "Apply mask"));
       const c = shown(l);
@@ -1036,6 +1082,239 @@
     renderLayers();
     draw();
   }
+  // ---------- layer groups (folders): collapse, opacity and blend for the whole group, a mask on the group, drag in and out ----------
+  /** The Layers panel's row for a group: fold arrow, name, count, mask thumbnail, eye and the two move buttons. */
+  function groupRow(g, count) {
+    const row = document.createElement("div");
+    row.className = `layer group${activeGroup === g.id ? " active" : ""}`;
+    row.dataset.g = String(g.id);
+    const mk = (text, title, on) => { const b = document.createElement("button"); b.textContent = text; if (title) { b.title = title; b.setAttribute("aria-label", title); } b.onclick = (e) => { e.stopPropagation(); on(); }; return b; };
+    const fold = mk(g.collapsed ? "▸" : "▾", g.collapsed ? T("gOpen", "Open the group") : T("gClose", "Close the group"), () => { g.collapsed = !g.collapsed; renderLayers(); });
+    fold.setAttribute("aria-expanded", String(!g.collapsed));
+    const icon = document.createElement("span");
+    icon.className = "gicon";
+    icon.textContent = "▣";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = g.name;
+    name.title = g.name;
+    name.ondblclick = () => { const n = window.prompt(T("gGroup", "Group"), g.name); if (n) { g.name = n.slice(0, 80); renderLayers(); } };
+    const chip = document.createElement("span");
+    chip.className = "muted small gcount";
+    chip.textContent = String(count);
+    const parts = [fold, icon, name, chip];
+    if (g.mask) {
+      const mt = document.createElement("canvas");
+      mt.width = 80;
+      mt.height = 60;
+      const c = mt.getContext("2d");
+      c.fillStyle = "#000";
+      c.fillRect(0, 0, 80, 60);
+      c.drawImage(g.mask, 0, 0, 80, 60);
+      mt.className = `mask${activeGroup === g.id && onMask ? " target" : ""}`;
+      mt.title = T("maskThumb", "The mask: white shows, clear hides. Tap to paint on it");
+      mt.onclick = (e) => { e.stopPropagation(); activeGroup = g.id; onMask = true; renderLayers(); };
+      parts.push(mt);
+    }
+    parts.push(
+      mk(g.visible ? "👁" : "–", T("gEye", "Show or hide the group"), () => { g.visible = !g.visible; renderLayers(); draw(); }),
+      mk("▲", "", () => moveGroup(g, 1)),
+      mk("▼", "", () => moveGroup(g, -1)),
+    );
+    row.append(...parts);
+    row.onclick = () => { activeGroup = g.id; onMask = false; renderLayers(); };
+    return row;
+  }
+  function moveGroup(g, dir) {
+    const r = LG.moveBlock(doc.layers, doc.groups, g.id, dir);
+    if (!r.moved) return;
+    remember(T("gMove", "Move group"));
+    const cur = active();
+    doc.layers = r.layers;
+    doc.groups = r.groups;
+    doc.active = Math.max(0, doc.layers.indexOf(cur));
+    renderLayers();
+    draw();
+  }
+  /** Puts the layer at `from` where `target` says (the one move behind a drag, the "Move to" list and Group). */
+  function dropRow(from, target) {
+    const { to, gid } = LG.dropPlace(doc.layers, from, target);
+    remember(T("gMove", "Move layer"));
+    const r = LG.moveLayer(doc.layers, doc.groups, from, to, gid);
+    doc.layers = r.layers;
+    doc.groups = r.groups;
+    doc.active = r.index;
+    activeGroup = null;
+    const g = gid === null ? null : groupById(gid);
+    if (g) g.collapsed = false;
+    renderLayers();
+    draw();
+  }
+  /** Dragging a row by its grip: over a layer row = above or below it (and into its group), over a group row = into that group. Touch, pen and mouse. */
+  function startRowDrag(e, from) {
+    if (!LG) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const box = $("layers"), handle = e.currentTarget;
+    handle.setPointerCapture?.(e.pointerId);
+    let target = null;
+    const clear = () => box.querySelectorAll(".dropabove, .dropbelow, .dropin").forEach((el) => el.classList.remove("dropabove", "dropbelow", "dropin"));
+    const track = (ev) => {
+      clear();
+      target = null;
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.(".layer");
+      if (!el || !box.contains(el)) return;
+      if (el.dataset.g) { target = { kind: "group", gid: Number(el.dataset.g) }; el.classList.add("dropin"); return; }
+      const idx = Number(el.dataset.i);
+      if (idx === from) return;
+      const r = el.getBoundingClientRect(), above = ev.clientY < r.top + r.height / 2;
+      target = { kind: "layer", index: idx, above };
+      el.classList.add(above ? "dropabove" : "dropbelow");
+    };
+    handle.onpointermove = track;
+    handle.onpointerup = handle.onpointercancel = (ev) => {
+      handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
+      if (ev.type === "pointerup") track(ev);
+      const t = target;
+      clear();
+      if (t) dropRow(from, t);
+    };
+  }
+  /** The "Move to group" list and the Group / Ungroup buttons follow what is picked. */
+  function syncGroupControls() {
+    const l = active();
+    const sel = $("moveTo");
+    sel.textContent = "";
+    sel.append(new Option(T("gNone", "No group"), ""));
+    for (const g of doc.groups) sel.append(new Option(g.name, String(g.id)));
+    sel.value = l?.gid !== undefined ? String(l.gid) : "";
+    $("groupRow").hidden = !doc.groups.length;
+    $("groupBtn").disabled = !l || activeGroup !== null || l.gid !== undefined;
+    $("ungroupBtn").disabled = !(activeGrp() || l?.gid !== undefined);
+  }
+  $("groupBtn").onclick = () => {
+    if (!LG || !active() || active().gid !== undefined) return;
+    remember(T("hGroup", "New group"));
+    const r = LG.groupLayers(doc.layers, doc.groups, [doc.active], `${T("gGroup", "Group")} ${doc.groups.length + 1}`);
+    if (!r.group) return;
+    Object.assign(r.group, { x: 0, y: 0 });
+    const cur = active();
+    doc.layers = r.layers;
+    doc.groups = r.groups;
+    doc.active = doc.layers.indexOf(cur);
+    activeGroup = r.group.id;
+    renderLayers();
+    draw();
+    msg(T("gMade", "Group made. Drag a layer by its ⋮⋮ grip, or use \"Move to group\", to add more."));
+  };
+  $("ungroupBtn").onclick = () => {
+    const g = activeGrp() ?? groupById(active()?.gid);
+    if (!LG || !g) return;
+    remember(T("hUngroup", "Ungroup"));
+    const cur = active();
+    const r = LG.ungroup(doc.layers, doc.groups, g.id);
+    doc.layers = r.layers;
+    doc.groups = r.groups;
+    doc.active = Math.max(0, doc.layers.indexOf(cur));
+    activeGroup = null;
+    renderLayers();
+    draw();
+  };
+  $("moveTo").onchange = () => {
+    if (!LG || !active()) return;
+    const v = $("moveTo").value;
+    if (v === "") dropRow(doc.active, { kind: "layer", index: doc.active, above: false });
+    else dropRow(doc.active, { kind: "group", gid: Number(v) });
+  };
+  // ---------- effect layers: the effect picker, the sliders of the picked effect layer ----------
+  // Fields come from effects.js FX_PARAMS; every change is live (the picture under it is worked on at a smaller size while a big
+  // picture's slider is dragged) and one history step per drag.
+  const FX_LABEL = { unsharp: ["fxUnsharp", "Unsharp mask"], vignette: ["fxVignette", "Vignette"], grain: ["fxGrain", "Film grain"], lensblur: ["fxLens", "Lens blur (by mask)"], tiltshift: ["fxTilt", "Tilt-shift"] };
+  const FX_FIELD = { amount: ["fAmount", "Amount"], radius: ["fRadius", "Radius"], threshold: ["fThreshold", "Threshold"], size: ["fSize", "Size"], feather: ["fFeather", "Softness"], roundness: ["fRound", "Roundness"], colour: ["fColour", "Colour"], center: ["fCenter", "Position"], band: ["fBand", "Sharp band"], angle: ["fAngle", "Angle"] };
+  const FX_NOTE = { lensblur: ["fxLensNote", "The layer's mask sets where it blurs: white = most blur, black = sharp. Add a mask with ◐ and paint it. With no mask everything blurs evenly."], tiltshift: ["fxTiltNote", "A sharp band across the picture; the rest blurs more the farther it is."], grain: ["fxGrainNote", "The same grain every time for one pattern; \"New pattern\" changes it."] };
+  const fxLayer = () => (active()?.adj?.kind === "fx" ? active() : null);
+  let fxDirty = false;
+  /** Fills the "add an effect layer" list (also again when the words change language). */
+  function buildFxKinds() {
+    const sel = $("fxKind");
+    if (!sel || !E) return;
+    const keep = sel.value;
+    sel.textContent = "";
+    for (const k of E.FX_KINDS) sel.append(new Option(T(FX_LABEL[k][0], FX_LABEL[k][1]), k));
+    if (keep) sel.value = keep;
+  }
+  $("fxAdd").onclick = () => {
+    if (!E) return;
+    const kind = $("fxKind").value;
+    remember(T("hFx", "Effect layer"));
+    const l = makeLayer(`✦ ${T(FX_LABEL[kind][0], FX_LABEL[kind][1])}`);
+    l.adj = { kind: "fx", fx: E.defaultFx(kind) };
+    addLayer(l);
+    $("effectBox").hidden = false;
+    renderEffectBox();
+    msg(T("fxHint", "The sliders change this layer live. Hide, mask or clip it any time."));
+  };
+  /** The sliders of the picked effect layer (the box is shown only while one is picked). */
+  function renderEffectBox() {
+    const box = $("effectBox"), l = fxLayer();
+    box.hidden = !l || !E;
+    box.textContent = "";
+    if (box.hidden) return;
+    const touch = () => { if (!fxDirty) { remember(T("hFx", "Effect layer")); fxDirty = true; } fxLive = true; };
+    const done = () => { fxDirty = false; fxLive = false; draw(); };
+    const kind = document.createElement("select");
+    kind.setAttribute("aria-label", T("fxKindL", "Effect"));
+    for (const k of E.FX_KINDS) kind.append(new Option(T(FX_LABEL[k][0], FX_LABEL[k][1]), k));
+    kind.value = l.adj.fx.kind;
+    kind.onchange = () => {
+      remember(T("hFx", "Effect layer"));
+      l.adj.fx = E.defaultFx(kind.value);
+      l.name = `✦ ${T(FX_LABEL[kind.value][0], FX_LABEL[kind.value][1])}`;
+      renderLayers();
+      draw();
+    };
+    box.append(kind);
+    const grid = document.createElement("div");
+    grid.className = "stylegrid fxgrid";
+    for (const [key, min, max, step] of E.FX_PARAMS[l.adj.fx.kind]) {
+      if (key === "seed") continue;
+      const [tk, en] = FX_FIELD[key];
+      const f = document.createElement("label");
+      f.className = "sfield";
+      const cap = document.createElement("span");
+      cap.className = "muted small";
+      const show = () => { cap.textContent = `${T(tk, en)} ${l.adj.fx[key]}`; };
+      show();
+      const r = document.createElement("input");
+      r.type = "range";
+      Object.assign(r, { min, max, step, value: l.adj.fx[key] });
+      r.oninput = () => { touch(); l.adj.fx = { ...l.adj.fx, [key]: Number(r.value) }; show(); draw(); };
+      r.onchange = done;
+      f.append(cap, r);
+      grid.append(f);
+    }
+    box.append(grid);
+    const row = document.createElement("div");
+    row.className = "row";
+    if (l.adj.fx.kind === "grain") {
+      const nb = document.createElement("button");
+      nb.textContent = T("fxNewGrain", "New pattern");
+      nb.onclick = () => { remember(T("hFx", "Effect layer")); l.adj.fx = { ...l.adj.fx, seed: 1 + Math.floor(Math.random() * 999) }; draw(); };
+      row.append(nb);
+    }
+    const rs = document.createElement("button");
+    rs.textContent = T("fxReset", "Reset");
+    rs.onclick = () => { remember(T("hFx", "Effect layer")); l.adj.fx = E.defaultFx(l.adj.fx.kind); renderEffectBox(); draw(); };
+    row.append(rs);
+    box.append(row);
+    const note = FX_NOTE[l.adj.fx.kind];
+    if (note) {
+      const n = document.createElement("div");
+      n.className = "muted small";
+      n.textContent = T(note[0], note[1]);
+      box.append(n);
+    }
+  }
   $("maskApply").onclick = () => maskDo("apply");
   $("maskInvert").onclick = () => maskDo("invert");
   $("maskDelete").onclick = () => maskDo("delete");
@@ -1046,7 +1325,7 @@
     remember(T("duplicate", "Duplicate layer"));
     const c = makeLayer(`${l.name} copy`, l.canvas.width, l.canvas.height);
     c.ctx.drawImage(l.canvas, 0, 0);
-    Object.assign(c, { opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.styles ? { styles: structuredClone(l.styles) } : {}), ...(l.clip ? { clip: true } : {}) });
+    Object.assign(c, { opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.adj ? { adj: structuredClone(l.adj) } : {}), ...(l.gid !== undefined ? { gid: l.gid } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.styles ? { styles: structuredClone(l.styles) } : {}), ...(l.clip ? { clip: true } : {}) });
     addLayer(c);
   };
   // ---------- layer styles panel: drop shadow, glow, stroke, colour overlay, per layer, non-destructive ----------
@@ -1134,12 +1413,13 @@
     const i = doc.active;
     if (i < 1) return;
     if (doc.layers[i].adj) return msg(T("adjMerge", "An adjustment layer stays a layer. Flatten the picture to bake it in."), true);
+    if (doc.layers[i].gid !== doc.layers[i - 1].gid) return msg(T("gMerge", "These two layers are not in the same group. Move one into the other's group first."), true);
     remember(T("mergeDown", "Merge down"));
     const top = doc.layers[i], below = doc.layers[i - 1];
     below.ctx.save();
     below.ctx.globalAlpha = top.opacity;
     below.ctx.globalCompositeOperation = top.blend;
-    const st = top.clip ? { canvas: clippedBitmap(top, doc.layers[A.clipBase(doc.layers, i)]), x: 0, y: 0 } : rendered(top);
+    const st = top.clip ? { canvas: clippedBitmap(top, doc.layers[LG ? LG.clipBaseIn(doc.layers, i) : A.clipBase(doc.layers, i)]), x: 0, y: 0 } : rendered(top);
     if (st) below.ctx.drawImage(st.canvas, st.x - below.x, st.y - below.y);
     else below.ctx.drawImage(shown(top), top.x - below.x, top.y - below.y);
     below.ctx.restore();
@@ -1148,8 +1428,8 @@
     renderLayers();
     draw();
   };
-  $("blend").onchange = () => { const l = active(); if (l) { remember(T("hLayerProps", "Layer properties")); l.blend = $("blend").value; draw(); } };
-  $("layerOpacity").oninput = () => { const l = active(); if (l) { l.opacity = +$("layerOpacity").value / 100; draw(); } };
+  $("blend").onchange = () => { const l = propsTarget(); if (l) { remember(T("hLayerProps", "Layer properties")); l.blend = $("blend").value; draw(); } };
+  $("layerOpacity").oninput = () => { const l = propsTarget(); if (l) { l.opacity = +$("layerOpacity").value / 100; draw(); } };
   $("layerOpacity").onpointerdown = () => remember(T("hLayerProps", "Layer properties"));
 
   // ---------- selection buttons ----------
@@ -1159,6 +1439,18 @@
   $("selClear").onclick = clearSelection;
   $("selToAi").onclick = () => { setPersona("ai"); $("prompt").focus(); };
   $("delLayer").onclick = () => {
+    const grp = activeGrp();
+    if (grp) { // the picked group goes with its layers (at least one layer must stay)
+      if (doc.layers.every((l) => l.gid === grp.id)) return msg(T("gLast", "A picture needs at least one layer outside this group."), true);
+      remember(T("gDelete", "Delete group"));
+      doc.layers = doc.layers.filter((l) => l.gid !== grp.id);
+      doc.groups = doc.groups.filter((g) => g !== grp);
+      activeGroup = null;
+      doc.active = Math.min(doc.active, doc.layers.length - 1);
+      renderLayers();
+      draw();
+      return;
+    }
     if (doc.layers.length < 2) return;
     remember(T("deleteLayer", "Delete layer"));
     doc.layers.splice(doc.active, 1);
@@ -1254,7 +1546,7 @@
   /** Photoshop's Create Clipping Mask (Alt+Ctrl+G) for a picture layer: it shows only where the layer under it has picture. */
   function toggleLayerClip() {
     const l = active();
-    if (!l || l.adj || doc.active < 1) return;
+    if (!l || l.adj || !canClipAt(doc.active)) return;
     remember(T("hLayerClip", "Clip to the layer below"));
     if (l.clip) delete l.clip; else l.clip = true;
     renderLayers();
@@ -1263,10 +1555,10 @@
   $("layerClip").onchange = toggleLayerClip;
   function syncAdjControls() {
     const l = active();
-    $("layerClip").disabled = !l || !!l.adj || doc.active < 1;
+    $("layerClip").disabled = !l || !!l.adj || !canClipAt(doc.active);
     $("layerClip").checked = !!l?.clip;
     // "Clip to the layer below" is for an adjustment layer that has a layer under it.
-    $("adjClip").disabled = !l?.adj || doc.active < 1;
+    $("adjClip").disabled = !l?.adj || !canClipAt(doc.active);
     $("adjClip").checked = !!l?.adj?.clip;
     if (!l?.adj || l.adj.amount === undefined) return;
     $("filter").value = l.adj.kind;
@@ -1583,12 +1875,16 @@
 
   // ---------- files ----------
   /** An adjustment layer's effect on `base` (a canvas of what is under it): a new canvas, cut by the layer's mask. */
-  function adjusted(l, base) {
+  function adjusted(l, base, nodes = [], at = 0) {
     const out = document.createElement("canvas");
     out.width = base.width;
     out.height = base.height;
     const g = out.getContext("2d", { willReadFrequently: true });
-    if (l.adj.kind === "levels" || A.TONE_KINDS.includes(l.adj.kind)) {
+    if (l.adj.kind === "fx") {
+      // Live effects (effects.js): the effect is worked out once for these settings and what is under it, then kept.
+      const fxc = fxCanvas(l, base, nodes, at);
+      if (fxc) g.drawImage(fxc, 0, 0); else g.drawImage(base, 0, 0);
+    } else if (l.adj.kind === "levels" || A.TONE_KINDS.includes(l.adj.kind)) {
       // Lookup tables: on the graphics card (WebGL2) when it can, else the same tables over the canvas bytes.
       const lut = l.adj.kind === "levels" ? A.levelsLut(l.adj.black, l.adj.white, l.adj.gamma) : A.adjToneLuts(l.adj);
       const gpu = GL?.apply(base, lut);
@@ -1622,10 +1918,54 @@
         g.filter = "none";
       }
     }
-    if (l.mask) {
+    // (A lens blur uses the mask as its strength map, so it is not cut by it a second time.)
+    if (l.mask && !(l.adj.kind === "fx" && E?.MASK_AS_MAP.includes(l.adj.fx.kind))) {
       g.globalCompositeOperation = "destination-in";
       g.drawImage(l.mask, 0, 0);
     }
+    return out;
+  }
+  // ---------- live effects: unsharp mask, vignette, film grain, lens blur, tilt-shift (effects.js), as effect layers ----------
+  let fxLive = false; // a slider is being dragged: big pictures are worked on at a smaller size until it is let go
+  const fxCache = new WeakMap();
+  const FX_PREVIEW_PIXELS = 1.5e6;
+  /** The picture under an effect layer with the effect on, as a canvas (cached while nothing it depends on changes), or null while effects.js loads. */
+  function fxCanvas(l, base, nodes, at) {
+    if (!E) return null;
+    const px = base.width * base.height;
+    const k = fxLive && px > FX_PREVIEW_PIXELS ? Math.sqrt(FX_PREVIEW_PIXELS / px) : 1;
+    const under = nodes.slice(0, at).map((n) => `${n.visible ? 1 : 0}${n.opacity}${n.blend}${n.x},${n.y}${n.clip ? 1 : 0}${n.adj ? JSON.stringify(n.adj) : ""}`).join(";");
+    const key = `${styleStamp}|${k}|${JSON.stringify(l.adj.fx)}|${l.mask ? 1 : 0}|${base.width}x${base.height}|${under}`;
+    const hit = fxCache.get(l);
+    if (hit?.key === key) return hit.canvas;
+    const w = Math.max(1, Math.round(base.width * k)), h = Math.max(1, Math.round(base.height * k));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(base, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h);
+    let map;
+    if (l.mask && E.MASK_AS_MAP.includes(l.adj.fx.kind)) {
+      const m = document.createElement("canvas");
+      m.width = w;
+      m.height = h;
+      const mg = m.getContext("2d", { willReadFrequently: true });
+      mg.drawImage(l.mask, 0, 0, w, h);
+      const md = mg.getImageData(0, 0, w, h).data;
+      map = new Uint8Array(w * h);
+      for (let i = 0; i < map.length; i++) map[i] = md[i * 4 + 3];
+    }
+    E.applyFx(d.data, w, h, l.adj.fx, { mask: map, scale: k });
+    x.putImageData(d, 0, 0);
+    let out = c;
+    if (k < 1) {
+      out = document.createElement("canvas");
+      out.width = base.width;
+      out.height = base.height;
+      out.getContext("2d").drawImage(c, 0, 0, base.width, base.height);
+    }
+    fxCache.set(l, { key, canvas: out });
     return out;
   }
   /** One layer as an item for the graphics-card stack (gl-blend.js), or null when only the canvas path can do it. */
@@ -1649,30 +1989,52 @@
     }
     return adj ? { adj, opacity: l.opacity, mask: l.mask } : null;
   }
+  /**
+   * The drawing steps of {@link LG.plan} as layer-like nodes, bottom first: a plain layer is itself; an isolated group and a
+   * clipped run (a base with its clipped layers, when the base has its own opacity or blend) become one picture-sized node
+   * that takes the group's or base's opacity, blend and mask.
+   */
+  function nodesOf(steps, guides) {
+    return steps.map((s) => {
+      if (s.t === "layer") return doc.layers[s.i];
+      if (s.t === "run") {
+        const base = doc.layers[s.i];
+        // The base and what is clipped to it are drawn together at full strength, then blended once with the base's setting.
+        const parts = [{ ...base, opacity: 1, blend: "source-over" }, ...s.clipped.map((i) => doc.layers[i])];
+        return { canvas: composeNodes(parts, guides), x: 0, y: 0, visible: true, opacity: base.opacity, blend: base.blend };
+      }
+      const g = s.group;
+      return { canvas: composeNodes(nodesOf(s.items, guides), guides), x: 0, y: 0, visible: true, opacity: g.opacity, blend: g.blend === "pass" ? "source-over" : g.blend, ...(g.mask ? { mask: g.mask } : {}) };
+    });
+  }
   /** The whole stack as one canvas, adjustment layers applied to what is under them. `guides` keeps a model's UV layout. */
   function compose(guides) {
+    return composeNodes(nodesOf(LG ? LG.plan(doc.layers, doc.groups, guides) : doc.layers.filter((l) => l.visible && (!l.guide || guides)).map((l) => ({ t: "layer", i: doc.layers.indexOf(l) })), guides), guides);
+  }
+  /** Layer-like nodes (bottom first) as one canvas: the old stack loop. A node is a layer, or a picture made by `nodesOf`. */
+  function composeNodes(nodes, guides) {
     const c = document.createElement("canvas");
     c.width = doc.w;
     c.height = doc.h;
     const x = c.getContext("2d", { willReadFrequently: true });
     // The whole stack (blend modes, masks, opacity, lookup-table and matrix adjustment layers) is composed on the graphics
     // card when it can; blur and colour ranges (`glItem` answers null) keep the canvas path.
-    const plain = doc.layers.filter((l) => l.visible && (!l.guide || guides));
+    const plain = nodes.filter((l) => l.visible && (!l.guide || guides));
     const items = GLS && plain.length ? plain.map(glItem) : null;
     const gpu = items && !items.includes(null) ? GLS.compose(doc.w, doc.h, items) : null;
     if (gpu) { x.drawImage(gpu, 0, 0); return c; }
-    for (let i = 0; i < doc.layers.length; i++) {
-      const l = doc.layers[i];
+    for (let i = 0; i < nodes.length; i++) {
+      const l = nodes[i];
       // A guide (a model's UV layout) is shown while painting and never goes into the picture.
       if (!l.visible || (l.guide && !guides)) continue;
       x.globalAlpha = l.opacity;
       x.globalCompositeOperation = l.adj ? "source-over" : l.blend;
       let effect = null;
       if (l.adj) {
-        effect = adjusted(l, c);
+        effect = adjusted(l, c, nodes, i);
         // Clipped: the change shows only where the base layer (under the clipped ones) has picture; a hidden base hides it.
         if (l.adj.clip) {
-          const base = doc.layers[A.clipBase(doc.layers, i)];
+          const base = nodes[A.clipBase(nodes, i)];
           if (!base || !base.visible || (base.guide && !guides)) continue;
           if (!base.adj) { // (an adjustment base has no pixels of its own: the whole picture is its reach)
             const m = document.createElement("canvas");
@@ -1687,7 +2049,7 @@
       }
       if (!effect && l.clip) {
         // A clipped picture layer shows only where its base (the nearest unclipped layer below) has picture; a hidden base hides it.
-        const base = doc.layers[A.clipBase(doc.layers, i)];
+        const base = nodes[A.clipBase(nodes, i)];
         if (!base || !base.visible || (base.guide && !guides)) continue;
         x.drawImage(clippedBitmap(l, base), 0, 0);
         continue;
@@ -1711,6 +2073,8 @@
     doc.w = w;
     doc.h = h;
     doc.layers = [];
+    doc.groups = [];
+    activeGroup = null;
     const bg = makeLayer(T("background", "Background"));
     if (white) { bg.ctx.fillStyle = "#fff"; bg.ctx.fillRect(0, 0, w, h); }
     doc.layers.push(bg);
@@ -1831,7 +2195,7 @@
   }
   const exportPng = () => flatten().toBlob((b) => download(`${docName}.png`, b), "image/png");
   const saveProject = () => {
-    const project = { kesherImage: 1, w: doc.w, h: doc.h, active: doc.active, layers: doc.layers.map((l) => ({ name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.text ? { text: l.text } : {}), ...(l.adj ? { adj: l.adj } : {}), ...(l.styles ? { styles: l.styles } : {}), ...(l.clip ? { clip: true } : {}), ...(l.mask ? { mask: l.mask.toDataURL("image/png") } : {}), png: l.canvas.toDataURL("image/png") })) };
+    const project = { kesherImage: 1, w: doc.w, h: doc.h, active: doc.active, ...(doc.groups.length ? { groups: doc.groups.map((g) => ({ id: g.id, name: g.name, collapsed: g.collapsed, visible: g.visible, opacity: g.opacity, blend: g.blend, ...(g.mask ? { mask: g.mask.toDataURL("image/png") } : {}) })) } : {}), layers: doc.layers.map((l) => ({ name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.text ? { text: l.text } : {}), ...(l.adj ? { adj: l.adj } : {}), ...(l.styles ? { styles: l.styles } : {}), ...(l.clip ? { clip: true } : {}), ...(l.gid !== undefined ? { gid: l.gid } : {}), ...(l.mask ? { mask: l.mask.toDataURL("image/png") } : {}), png: l.canvas.toDataURL("image/png") })) };
     download(`${docName}.kesherimg`, new Blob([JSON.stringify(project)], { type: "application/json" }));
     msg(T("saved", "Saved"));
   };
@@ -1844,6 +2208,21 @@
       doc.w = p.w;
       doc.h = p.h;
       doc.layers = [];
+      doc.groups = [];
+      activeGroup = null;
+      // A project file is not trusted: groups are cleaned, a mask must be an image, a `gid` must name a group.
+      LG ||= await import("./layer-groups.js");
+      const rawGroups = Array.isArray(p.groups) ? p.groups : [];
+      doc.groups = LG.cleanGroups(rawGroups).map((g) => ({ ...g, x: 0, y: 0 }));
+      for (const g of doc.groups) {
+        const ms = rawGroups.find((r) => r && Number(r.id) === g.id)?.mask;
+        if (typeof ms === "string" && ms.startsWith("data:image/png")) {
+          const m = makeMask({ canvas: { width: p.w, height: p.h }, x: 0, y: 0 }, false);
+          m.getContext("2d").clearRect(0, 0, m.width, m.height);
+          m.getContext("2d").drawImage(await loadImage(ms), 0, 0, m.width, m.height);
+          g.mask = m;
+        }
+      }
       for (const s of p.layers) {
         const img = await loadImage(s.png);
         const l = makeLayer(s.name, img.naturalWidth, img.naturalHeight);
@@ -1851,10 +2230,16 @@
         Object.assign(l, { visible: s.visible, opacity: s.opacity, blend: s.blend, x: s.x, y: s.y });
         if (s.text && typeof s.text.value === "string") l.text = { ...s.text };
         // A project file is not trusted: only known kinds and plain numbers come in.
-        if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1, ...(A.adjRange(s.adj) ? { range: s.adj.range } : {}), ...(s.adj.clip === true ? { clip: true } : {}), ...(s.adj.kind === "curves" && A.cleanCurve(s.adj.points) ? { points: A.cleanCurve(s.adj.points) } : {}), ...(s.adj.kind === "curves" && A.cleanChannels(s.adj.channels) ? { channels: A.cleanChannels(s.adj.channels) } : {}) };
+        if (s.adj?.kind === "fx") {
+          // An effect layer: the settings are cleaned (known kind, every slider a number inside its range).
+          E ||= await import("./effects.js");
+          const fx = E.cleanFx(s.adj.fx);
+          if (fx) l.adj = { kind: "fx", fx, ...(s.adj.clip === true ? { clip: true } : {}) };
+        } else if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1, ...(A.adjRange(s.adj) ? { range: s.adj.range } : {}), ...(s.adj.clip === true ? { clip: true } : {}), ...(s.adj.kind === "curves" && A.cleanCurve(s.adj.points) ? { points: A.cleanCurve(s.adj.points) } : {}), ...(s.adj.kind === "curves" && A.cleanChannels(s.adj.channels) ? { channels: A.cleanChannels(s.adj.channels) } : {}) };
         // A project file is not trusted: styles are cleaned, the mask must be an image of the layer's size.
         LS ||= await import("./layer-styles.js");
         if (s.clip === true && !s.adj) l.clip = true;
+        if (Number.isInteger(s.gid) && doc.groups.some((g) => g.id === s.gid)) l.gid = s.gid;
         const cs = LS.cleanStyles(s.styles);
         if (cs) l.styles = cs;
         if (typeof s.mask === "string" && s.mask.startsWith("data:image/png")) {
@@ -1891,6 +2276,8 @@
     } catch (e) {
       msg(e.message, true);
     } finally {
+      styleStamp++; // a result that landed from the model changed pixels: the styled bitmaps are worked out again
+      draw();
       busy("");
     }
   }
@@ -1941,6 +2328,10 @@
   let LS = null; // layer-styles.js: drop shadow, glow, stroke, overlay (loaded at start; a layer with styles needs it at once)
   import("./layer-styles.js").then((m) => { LS = m; draw(); });
   import("./adjust.js").then((m) => { A = m; draw(); });
+  let E = null; // effects.js: unsharp mask, vignette, film grain, lens blur, tilt-shift (an effect layer needs it at once)
+  import("./effects.js").then((m) => { E = m; buildFxKinds(); draw(); });
+  let LG = null; // layer-groups.js: folders in the Layers panel (a project with groups loads it first)
+  import("./layer-groups.js").then((m) => { LG = m; renderLayers(); draw(); });
   let GL = null; // gl-adjust.js: lookup-table layers on the graphics card; null (or its null answers) = the canvas path
   import("./gl-adjust.js").then((m) => { GL = m.createGlLut(); draw(); }).catch(() => undefined);
   let GLS = null; // gl-blend.js: the layer stack composed on the graphics card; null (or its null answers) = the canvas path
@@ -2454,6 +2845,7 @@
     const l = makeLayer(T("background", "Background"));
     l.ctx.drawImage(flat, 0, 0);
     doc.layers = [l];
+    doc.groups = [];
     doc.active = 0;
     renderLayers();
     draw();
@@ -2732,6 +3124,8 @@
     document.documentElement.dir = "rtl";
     document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent)));
     document.querySelectorAll("[data-tp]").forEach((el) => (el.placeholder = T(el.dataset.tp, el.placeholder)));
+    buildFxKinds();
+    document.querySelectorAll("[data-tt]").forEach((el) => { el.title = T(el.dataset.tt, el.title); el.setAttribute("aria-label", el.title); });
     const OPT = { brightness: "בהירות", contrast: "ניגודיות", saturate: "רוויה", "hue-rotate": "גוון", blur: "טשטוש", grayscale: "שחור-לבן", sepia: "ספיה", invert: "היפוך", sharpen: "חידוד", curves: "עקומות", shadows: "צללים (הארה)", highlights: "אורות (שחזור)", vibrance: "חיוניות צבע", warmth: "חום (חם / קר)", autotone: "טון אוטומטי", autocolor: "צבע אוטומטי", autowhite: "איזון לבן אוטומטי", "denoise-median": "הפחתת רעש (חציון, כתמים)", "denoise-bilateral": "הפחתת רעש (שומר קצוות)", autostraighten: "יישור אוטומטי", "source-over": "רגיל", multiply: "הכפלה", screen: "מסך", overlay: "שכבת-על", darken: "הכהיה", lighten: "הבהרה", "color-dodge": "הבהרת צבע", "color-burn": "צריבת צבע", "soft-light": "אור רך", difference: "הפרש", color: "צבע", luminosity: "בהירות אור" };
     document.querySelectorAll("#filter option, #blend option").forEach((o) => (o.textContent = OPT[o.value] ?? o.textContent));
     const RANGE_HE = { reds: "אדומים", yellows: "צהובים", greens: "ירוקים", cyans: "טורקיזים", blues: "כחולים", magentas: "מג׳נטה" };
