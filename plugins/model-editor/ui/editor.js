@@ -22,6 +22,7 @@ import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin,
 import { cleanMode, isAtOrigin, originFromWords, originPoint, recentre } from "./origin.js";
 import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, projectUV, uvFromWords, uvStats } from "./uv-project.js";
 import { drawUv } from "./uv-view.js";
+import { CollisionError, collisionFromWords, collisionName, collisionShape, shapeMesh } from "./collision.js";
 import { LodError, decimate, lodFromWords } from "./lod.js";
 import { CleanError, analyze as analyzeMesh, cleanMesh, flipWinding, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
@@ -48,6 +49,7 @@ const HE = {
   originL: "📍 ציר החלק אל…", oCenter: "מרכז", oBottom: "תחתית (על הרצפה)", oTop: "חלק עליון", oMass: "ממוצע הפינות", oWorld: "אפס העולם",
   originNeed: "בחרו חלק", originSkin: "בחלק יש עצמות, אי אפשר להזיז את הציר", originKeys: "לחלק יש מפתחות אנימציה; מחקו אותם לפני הזזת הציר", originBad: "אי אפשר להזיז את הציר של החלק הזה",
   originSame: "הציר כבר שם", originDone: "הציר הועבר; החלק נשאר במקומו", tOrigin: "ציר הועבר",
+  colL: "צורת התנגשות", colAuto: "אוטומטי (הפשוטה שמתאימה)", colBox: "קופסה", colSphere: "כדור", colCapsule: "קפסולה", colHull: "מעטפת קמורה", colEngL: "שמות למנוע", colGeneric: "כללי", colBtn: "🧱 הוספת התנגשות", colNeed: "בחרו חלק", colAlready: "זה כבר חלק התנגשות", colSkin: "בחלק יש עצמות; לא מוסיפים לו התנגשות", colBad: "אי אפשר להוסיף התנגשות לחלק הזה", colFlat: "החלק שטוח, אין לו נפח למעטפת קמורה; נסו קופסה", colBig: "יותר מדי קודקודים להתנגשות", colDone: (n, k) => `נוסף ${n} (${k})`, tCol: "נוספה התנגשות",
   lodL: "הפחתת משולשים", lod75: "75% מהמשולשים", lod50: "50% (חצי)", lod25: "25% (רבע)", lod10: "10% (עשירית)", lodBtn: "📉 הפחתה", lodBusy: "מפחית משולשים…", lodNeed: "בחרו חלק", lodSkin: "בחלק יש עצמות; הפחיתו משולשים לפני שמוסיפים עצמות", lodGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", lodBad: "אי אפשר להפחית את החלק הזה", lodBig: "יותר מדי משולשים להפחתה", lodSame: "אין מה להפחית: החלק כבר קל", lodDone: (a, b) => `הופחת: ${a} ← ${b} משולשים`, tLod: "הופחתו משולשים",
   cleanL: "ניקוי רשת", cleanMerge: "איחוד קודקודים כפולים וניקוי", cleanRecalc: "חישוב נורמלים מחדש (החוצה)", cleanFlip: "היפוך נורמלים", cleanBtn: "🧹 ניקוי", cleanDistL: "מרחק איחוד (% מהחלק)", cleanNeed: "בחרו חלק", cleanSkin: "בחלק יש עצמות; נקו אותו לפני שמוסיפים עצמות", cleanGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", cleanBad: "אי אפשר לנקות את החלק הזה", cleanBig: "יותר מדי משולשים לניקוי", cleanNone: "אין מה לנקות: החלק כבר נקי", cleanDone: (m, d) => `נוקה: ${m} קודקודים אוחדו, ${d} משולשים ריקים הוסרו`, cleanRecalcDone: (n) => `${n} משולשים הופנו לכיוון אחיד`, cleanFlipDone: (n) => `${n} משולשים הופכו`, cleanInfo: (d, z, f) => `${d} כפולים · ${z} ריקים · ${f} הפוכים`, tClean: "נוקה",
   uvModeL: "סוג ההקרנה", uvAxisL: "ציר", uvBox: "קובייה (תיבה)", uvPlanar: "מישורית", uvCyl: "גלילית", uvAuto: "ציר אוטומטי", uvTileL: "אריח (יחידות, 0 = התאמה)", uvGo: "🗺 הקרנת UV", uvShow: "פריסת UV", uvChecker: "▦ משבצות", uvNeed: "בחרו חלק עם צורה", uvSkin: "בחלק יש עצמות; הקרינו UV לפני העצמות", uvMorph: "בחלק יש צורות מורף; אי אפשר להקרין UV", uvBad: "אי אפשר להקרין UV לחלק הזה", uvBig: "יותר מדי משולשים להקרנה", uvDone: (m, t, mir) => `הוקרנו UV (${m}) · ${t} משולשים${mir ? ` · ${mir} הפוכים (נורמלי במישורית)` : ""}`, uvNone: "לחלק אין UV. הקרינו אותם כדי לראות פריסה.", uvStat: (t, mir, out) => `${t} משולשים${mir ? ` · ${mir} הפוכים (באדום)` : ""}${out ? ` · ${out} מחוץ לתמונה (אריחים)` : ""}`, uvMade: "לחלק לא היו UV: נוצרו (הקרנת קובייה)", tUv: "UV הוקרנו",
@@ -2237,6 +2239,44 @@ async function reduceChosen(ratio) {
 }
 $("lodBtn").onclick = () => reduceChosen(Number($("lodRatio").value) || 0.5);
 /**
+ * Adds a collision part for the chosen part (collision.js; Unreal's UBX / UCX, Unity's colliders, Godot's -convcolonly): a
+ * box, sphere, capsule or convex hull around it (or the simplest that fits, "auto"), as a new translucent green part in the
+ * same place, named the way the chosen engine reads it on import and exported with the model. One undo step.
+ * @param {string} shape one of collision.js SHAPES
+ * @param {string} engine one of collision.js ENGINES
+ */
+function collisionChosen(shape, engine) {
+  const a = meshOfChosen();
+  if (!a || !a.parent || isGenerated(a)) return msg(T("colNeed", "Choose a part"), true);
+  if (a.userData.kesherCollision) return msg(T("colAlready", "This is already a collision part"), true);
+  const g = a.geometry, pos = g.getAttribute("position");
+  if (g.getAttribute("skinIndex")) return msg(T("colSkin", "This part has bones; it gets no collision shape"), true);
+  if (!pos || pos.isInterleavedBufferAttribute) return msg(T("colBad", "A collision shape cannot be made for this part"), true);
+  try {
+    const sh = collisionShape(pos.array.slice(0, pos.count * 3), shape);
+    const m = shapeMesh(sh);
+    remember();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(m.positions, 3));
+    geo.setIndex(new THREE.BufferAttribute(m.index, 1));
+    geo.computeVertexNormals();
+    const same = a.parent.children.filter((c) => c.userData.kesherCollision && c.userData.collisionOf === a.uuid).length;
+    const out = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x33cc66, transparent: true, opacity: 0.3, depthWrite: false }));
+    out.name = collisionName(engine, sh.type, a.name || "Mesh", same);
+    out.position.copy(a.position); out.quaternion.copy(a.quaternion); out.scale.copy(a.scale);
+    out.userData = { kesherCollision: sh.type, collisionOf: a.uuid };
+    a.parent.add(out);
+    rebuild();
+    choose(out);
+    stats();
+    msg(T("colDone", (n, k) => `Added ${n} (${k})`)(out.name, sh.type));
+  } catch (e) {
+    const code = e instanceof CollisionError ? e.code : "input";
+    msg(code === "flat" ? T("colFlat", "This part is flat (no volume for a convex hull); try a box") : code === "big" ? T("colBig", "Too many corners for a collision shape") : T("colBad", "A collision shape cannot be made for this part"), true);
+  }
+}
+$("colBtn").onclick = () => collisionChosen($("colShape").value, $("colEngine").value);
+/**
  * Moves the chosen part's origin (pivot) without moving the shape (origin.js; Blender's Set Origin): the corners are
  * shifted and the part's position moves by the same amount through its own matrix, so it looks the same and now turns,
  * scales and is placed from the new point. The part is replaced by a copy (so Undo brings the old one back); its
@@ -2534,6 +2574,8 @@ async function planOf(words) {
       if (cw && !j.clean) j.clean = cw;
       const lw = lodFromWords(words);
       if (lw && !j.lod) j.lod = lw.ratio;
+      const kw = collisionFromWords(words);
+      if (kw && !j.collision) j.collision = kw;
       return j;
     }
   } catch { /* no chat model, or it did not answer JSON: the rules below */ }
@@ -2557,6 +2599,8 @@ async function planOf(words) {
   if (cw) plan.clean = cw;
   const lw = lodFromWords(words);
   if (lw) plan.lod = lw.ratio;
+  const kw = collisionFromWords(words);
+  if (kw) plan.collision = kw;
   if (!Object.keys(plan).length) plan.texture = words;
   return plan;
 }
@@ -2592,6 +2636,7 @@ $("taskbar").onsubmit = async (e) => {
   const up = cleanUvPlan(plan.uv);
   if (up) { uvChosen(up); did.push(T("tUv", "UVs projected")); }
   if (["clean", "recalc", "flip"].includes(plan.clean)) { cleanChosen(plan.clean); did.push(T("tClean", "cleaned")); }
+  if (plan.collision && typeof plan.collision === "object") { collisionChosen(plan.collision.shape, plan.collision.engine); did.push(T("tCol", "collision added")); }
   if (plan.lod > 0 && plan.lod < 1) { await reduceChosen(plan.lod); did.push(T("tLod", "triangles reduced")); }
   msg(did.length ? `${T("tDone", "Done")}: ${did.join(", ")}` : T("tNone", "Not sure what to do; try a colour, a material or \"split it\""), !did.length);
   if (did.length) $("taskIn").value = "";
