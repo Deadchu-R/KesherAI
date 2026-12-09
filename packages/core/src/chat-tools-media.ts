@@ -148,7 +148,7 @@ export function mediaTools(deps: ConversationDeps, quick: () => QuickServices = 
     notes.push("edit_image changes a picture already made or attached (crop, rotate, resize, repaint an area) and saves a new version; use it instead of generate_image when the user wants the same picture changed.");
     tools.push(editImageTool(deps, () => (usable(active) ? active : undefined)));
     // The picture editor's Texture mode denoise (only while that plugin is active; its module loads at the first call).
-    const texMod = deps.plugins.fileOf("image-editor", "ui/texture-denoise.js");
+    const texMod = deps.plugins?.fileOf("image-editor", "ui/texture-denoise.js");
     if (texMod) {
       tools.push(textureDenoiseTool(deps, { load: async () => (await import((await import("node:url")).pathToFileURL(texMod).href)) as never }));
       notes.push(TEXTURE_DENOISE_NOTE);
