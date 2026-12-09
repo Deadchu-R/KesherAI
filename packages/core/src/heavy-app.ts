@@ -113,6 +113,8 @@ export const NOT_HEAVY = new Set([
   "kesherai", "kesher", "electron", "llama-server", "comfyui", "python", "python3", "ollama", "node",
   // Frame-generation helper, not a game (Roee, 8.12): never counts as a game by itself.
   "losslessscaling",
+  // Live wallpaper (Wallpaper Engine) works the graphics card all day and is not a game (Roee, 9.12).
+  "wallpaper32", "wallpaper64", "wallpaperservice32", "wallpaperservice64",
   // System and background services (the processor and memory rules would otherwise see them).
   "system", "idle", "registry", "memcompression", "svchost", "msmpeng", "searchindexer", "tiworker", "xorg", "gnome-shell", "systemd",
 ]);
