@@ -876,8 +876,8 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 0. M, Platform: after a Windows update restart (9.12 01:29 and 01:32, planned, KB5135566) the PC sat at the sign-in screen until Roee came back (KesherAI started 08:47), so the night's PC work (research loop, task inbox, connector) did not run. Options to research and build: (a) tell Roee in the morning report when the PC was down and why (read Event Log ids 1074/41/6008 from the app), (b) Windows active hours / update-restart window set from KesherAI's weekly schedule, (c) an optional startup helper that runs before sign-in (service, no autologon, no password stored), (d) cloud agents keep working and queue PC work until it is back.
 1. 🟨 S, Editors: piano roll multi-select + a chat tool that makes a roll item itself (built 9.12 on branch snd; see Backlog: Editors and media).
 2. 🟨 S, Editors: sound editor LUFS readout and one-tap "Fit to -14 / -16 LUFS" (built 9.12 on branch snd; Backlog: Editors and media).
-3. S, Editors: denoise / median in a Web Worker with a live preview for big pictures (Backlog: Editors and media).
-4. S, Study: the phone's own progress page; M, Study: term pictures travel in the deck file (Backlog: Study and personal tools).
+3. 🟨 S, Editors: denoise / median in a Web Worker with a live preview for big pictures (verified 9.12 night: already on main, `restore-run.js` + `texture-denoise.js`, waiting for a check on a phone/remote with a 12 MP photo).
+4. 🟨 S, Study: the phone's own progress page (already on main, waiting for a check on the phone); ✅ M, Study: term pictures travel in the deck file (verified 9.12 night: built, round-trip test passes; waiting for a check on a real export/import).
 5. S, Settings: per-row labels in the weekly schedule editor, then model-unload hours on the same editor (Backlog: Platform, security and tests).
 
 1. S, Editors: piano roll multi-select + a chat tool that makes a roll item itself (see Backlog: Editors and media).
