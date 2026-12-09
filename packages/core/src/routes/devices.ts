@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
-import { cleanAwayNote, cleanRunChoice, type AwayNote } from "@kesher/shared";
+import { cleanAwayNote, cleanRunChoice, downtimeHelpful, type AwayNote } from "@kesher/shared";
 import { JOB_KINDS, type JobKind } from "../device-profile.js";
 import { createReadStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
@@ -120,6 +120,15 @@ export async function deviceRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (!/^[\w-]{8,64}$/.test(id) || (state !== "asleep" && state !== "awake")) return reply.code(400).send({ error: "id and state (asleep or awake) are needed." });
     if (!s.devices.presence(id, state, cleanAwayNote(req.body?.note))) return reply.code(404).send({ error: "Not one of your computers." });
     return { ok: true };
+  });
+
+  /**
+   * "Was this PC down?": the newest record (when it was down, why) and the last two days' records, for the Computer help
+   * card, the phone and the chat. Read only; nothing here touches Windows or its settings.
+   */
+  app.get("/api/computer/downtime", async () => {
+    const latest = s.pcAlive?.latest();
+    return { latest: latest ?? null, recent: s.pcAlive?.recent(7) ?? [], helpful: downtimeHelpful(latest), platform: process.platform };
   });
 
   /** This computer is going to sleep or shutting down (from the desktop app), or woke up: tell the others. Local only. */

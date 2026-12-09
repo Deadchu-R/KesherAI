@@ -267,6 +267,10 @@ export interface HubClientDeps {
    * directly when the hub is down (direct-path.ts). Undefined without Tailscale.
    */
   direct?: () => TailscaleDirect | undefined;
+  /** The PC's last downtime (pc-alive.ts), told in the hello so the phone and the hub page show "the PC was down". */
+  downtime?: () => import("@kesher/shared").DowntimeRecord | undefined;
+  /** The quiet hours (and the clock's offset), told in the hello so the hub never sends its "PC offline" note inside them. */
+  quiet?: () => import("@kesher/shared").QuietHint | undefined;
   /** Opens a backup relay's WebSocket (relay-transport.ts); by default the `ws` package. A fake in tests. */
   openRelaySocket?: (url: string) => RelaySocket;
   /** The clock for the relay failover (a fake in tests). */
@@ -702,7 +706,9 @@ export class HubClient {
 
   private helloFrame(): DeviceFrame {
     const direct = this.deps.direct?.();
-    return { t: "hello", version: this.deps.version, platform: process.platform, busy: this.deps.busy?.() ?? false, optIn: cleanOptIn(this.s.optIn), agents: this.agents(), ...(direct ? { direct } : {}) };
+    const down = this.deps.downtime?.();
+    const quiet = this.deps.quiet?.();
+    return { t: "hello", version: this.deps.version, platform: process.platform, busy: this.deps.busy?.() ?? false, optIn: cleanOptIn(this.s.optIn), agents: this.agents(), ...(direct ? { direct } : {}), ...(down ? { down } : {}), ...(quiet ? { quiet } : {}) };
   }
 
   /** @returns What the settings card shows (no secrets). */

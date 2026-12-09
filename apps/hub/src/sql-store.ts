@@ -4,6 +4,7 @@
  */
 import { cleanAgents, cleanDeviceKind, cleanOptIn, type SealedKind } from "../../../packages/shared/src/hub.js";
 import { cleanAwayNote } from "../../../packages/shared/src/device-status.js";
+import { cleanDowntime, cleanQuietHint } from "../../../packages/shared/src/pc-downtime.js";
 import type { AgentEventRow, AuditRow, DeviceRow, HubStore, OauthClientRow, OauthCodeRow, OauthGrantRow, PairingRow, QueuedRow, SessionRow, TicketRow } from "./store.js";
 import type { SqlCursor, SqlStorage } from "./cf.js";
 import type { UsageMeter } from "./usage.js";
@@ -66,6 +67,8 @@ function toDevice(r: Row): DeviceRow {
     agents: cleanAgents(st.agents, optIn.reportLinks),
     ...(typeof st.version === "string" ? { version: st.version } : {}),
     ...(st.away && typeof st.away === "object" && Number.isFinite(Number((st.away as { at?: unknown }).at)) ? { away: { at: Number((st.away as { at: unknown }).at), note: cleanAwayNote((st.away as { note?: unknown }).note) } } : {}),
+    ...(cleanDowntime(st.down) ? { down: cleanDowntime(st.down)! } : {}),
+    ...(cleanQuietHint(st.quiet) ? { quiet: cleanQuietHint(st.quiet)! } : {}),
   };
 }
 
@@ -161,7 +164,7 @@ export class SqlStore implements HubStore {
   }
   /** @inheritdoc */
   putDevice(d: DeviceRow): void {
-    const state = JSON.stringify({ busy: d.busy, optIn: d.optIn, agents: d.agents, ...(d.version ? { version: d.version } : {}), ...(d.away ? { away: d.away } : {}) });
+    const state = JSON.stringify({ busy: d.busy, optIn: d.optIn, agents: d.agents, ...(d.version ? { version: d.version } : {}), ...(d.away ? { away: d.away } : {}), ...(d.down ? { down: d.down } : {}), ...(d.quiet ? { quiet: d.quiet } : {}) });
     this.exec("putDevice", 
       `INSERT INTO devices (id, name, kind, public_key, token_hash, token_issued_at, created_at, last_seen, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET name = excluded.name, public_key = excluded.public_key, token_hash = excluded.token_hash,

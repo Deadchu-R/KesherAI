@@ -317,3 +317,49 @@ test("/api/answer and notes: only a phone's own approval_answer; a note never re
   assert.equal(calls.length, 1);
   assert.deepEqual(JSON.parse(decrypt(calls[0]!.init.body as Uint8Array, b)), { title: "KesherAI", body: "1 waiting for you", n: 1, tag: PUSH.tag, url: PUSH.url, lang: "en" });
 });
+
+// ---- "the PC has been offline for N hours" ----
+
+test("offline note: one push per outage when work waits, never inside quiet hours, and the PC's downtime reaches the presence list", async () => {
+  const { hub, store, sockets, calls, pair, tick } = await setup();
+  const pc = await pair("pc");
+  const phone = await pair("phone");
+  const b = browser();
+  assert.deepEqual(await hub.pushSubscribe(phone.token, { endpoint: FCM, keys: { p256dh: b.p256dh, auth: b.auth }, lang: "en" }), { ok: true });
+  const down = { from: "2026-12-09T01:28:00.000Z", to: "2026-12-09T08:47:00.000Z", kind: "signin-wait", bootAt: "2026-12-09T01:31:00.000Z", waitedMin: 436 };
+  const allDay = { schedule: { enabled: true, rows: [{ id: "r1", enabled: true, days: [0, 1, 2, 3, 4, 5, 6], from: "00:00", to: "23:59" }] }, tz: 0 };
+  const hello = (quiet?: unknown) => JSON.stringify({ t: "hello", version: "0.6.500", busy: false, optIn: { appear: true, acceptTasks: true }, agents: [], down, ...(quiet ? { quiet } : {}) });
+  sockets.on.add(pc.id);
+  await hub.onOpen(pc.id);
+  await hub.onFrame(pc.id, hello(allDay));
+  assert.equal(store.device(pc.id)?.down?.kind, "signin-wait", "the downtime is kept");
+  assert.ok(store.device(pc.id)?.quiet, "and the quiet hours");
+  assert.equal((hub.presence().find((d) => d.id === pc.id) as { down?: { kind: string } }).down?.kind, "signin-wait", "shown to the phone and the hub page");
+  sockets.on.delete(pc.id);
+  hub.onClose(pc.id);
+
+  assert.equal(await hub.offlineNotices(), 0, "nothing waits for it yet");
+  const task = await sealMessage({ from: phone.id, to: pc.id, kind: "task" }, { type: "task", taskId: "t1", title: "x", spec: "y", executor: "auto", ifOffline: "wait", createdAt: "" }, phone.keys.privateKey, pc.keys.publicKey);
+  sockets.on.add(phone.id);
+  await hub.onFrame(phone.id, JSON.stringify({ t: "send", env: task }));
+  tick(2 * 3_600_000);
+  assert.equal(await hub.offlineNotices(), 0, "only 2 hours");
+  tick(2 * 3_600_000);
+  assert.equal(await hub.offlineNotices(), 0, "quiet hours: held");
+  assert.equal(calls.length, 0);
+
+  // The PC reconnects without quiet hours (the owner switched them off), then goes off again with work still waiting.
+  sockets.on.add(pc.id);
+  await hub.onOpen(pc.id);
+  await hub.onFrame(pc.id, hello());
+  assert.equal(store.device(pc.id)?.quiet, undefined, "a hello without quiet hours clears them");
+  sockets.on.delete(pc.id);
+  hub.onClose(pc.id);
+  tick(5 * 3_600_000);
+  assert.equal(await hub.offlineNotices(), 1);
+  const h = calls[0]!.init.headers as Record<string, string>;
+  assert.equal(h.topic, PUSH.offlineTag);
+  assert.deepEqual(JSON.parse(decrypt(calls[0]!.init.body as Uint8Array, b)), { title: "KesherAI", body: "pc has been offline for 5 hours · 1 task waiting", tag: PUSH.offlineTag, url: "/", lang: "en" });
+  tick(3_600_000);
+  assert.equal(await hub.offlineNotices(), 0, "once per outage");
+});

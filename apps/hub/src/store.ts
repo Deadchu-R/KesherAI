@@ -5,6 +5,7 @@
  */
 import type { HubAgent, HubDeviceKind, HubOptIn, SealedKind } from "../../../packages/shared/src/hub.js";
 import type { AwayNote } from "../../../packages/shared/src/device-status.js";
+import type { DowntimeRecord, QuietHint } from "../../../packages/shared/src/pc-downtime.js";
 
 /** A paired device. Times are ms since 1970. */
 export interface DeviceRow {
@@ -25,6 +26,10 @@ export interface DeviceRow {
   version?: string;
   /** It said it is going to sleep or shut down (ms) and what was running; cleared when it is back. */
   away?: { at: number; note: AwayNote };
+  /** The PC's last downtime, as it told in its hello (shown on the phone and hub page, and the morning data). */
+  down?: DowntimeRecord;
+  /** Its quiet hours, so the hub never sends the "PC offline" note inside them. */
+  quiet?: QuietHint;
 }
 
 /** A signed-in browser session (hash of the cookie value). */

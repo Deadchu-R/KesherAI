@@ -71,6 +71,22 @@ test("the hello carries this PC's tailnet addresses (the phone's backup path), a
   assert.deepEqual(r.sent.filter((f) => f.t === "hello").at(-1)?.direct, direct);
 });
 
+test("the hello carries the PC's last downtime and its quiet hours (for the phone's line and the hub's offline note)", async (t) => {
+  const down = { from: "2026-12-09T01:28:00.000Z", to: "2026-12-09T08:47:00.000Z", kind: "signin-wait" as const, waitedMin: 436 };
+  const quiet = { schedule: { enabled: true, rows: [{ id: "r1", enabled: true, days: [0, 1, 2, 3, 4, 5, 6] as Array<0 | 1 | 2 | 3 | 4 | 5 | 6>, from: "23:00", to: "08:00" }] }, tz: -120 };
+  const r = await rig({ downtime: () => down, quiet: () => quiet });
+  t.after(() => {
+    r.client.stop();
+    return r.done();
+  });
+  Object.assign(r.s, { token: "kh_secret_token", deviceId: "dpc" });
+  r.client.start();
+  for (let i = 0; i < 50 && !r.client.status().connected; i++) await wait(20);
+  const hello = r.sent.find((f) => f.t === "hello");
+  assert.deepEqual(hello && "down" in hello ? hello.down : undefined, down);
+  assert.deepEqual(hello && "quiet" in hello ? hello.quiet : undefined, quiet);
+});
+
 test("hub address: https only (http just for this computer)", () => {
   assert.equal(cleanHubUrl("https://hub.example.test/"), "https://hub.example.test");
   assert.equal(cleanHubUrl("http://hub.example.test"), undefined);

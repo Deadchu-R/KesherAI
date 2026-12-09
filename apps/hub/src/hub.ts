@@ -63,6 +63,7 @@ import {
   type SealedEnvelope,
   type SealedKind,
 } from "../../../packages/shared/src/hub.js";
+import { offlineNoticeDue, offlineNoticeText } from "../../../packages/shared/src/pc-downtime.js";
 import type { TailscaleDirect } from "../../../packages/shared/src/direct-path.js";
 import { CachedStore } from "./cached-store.js";
 import { claudeTrigger, fireText, type ClaudeTrigger, type FireResult } from "./claude-cloud.js";
@@ -73,7 +74,7 @@ import { LIMITS, RateLimiter } from "./rate-limit.js";
 import { GeminiTrace, type GeminiTraceEntry } from "./gemini-trace.js";
 import { HubStorageError, storageCode } from "./storage-guard.js";
 import { MemoryStore, type AuditRow, type DeviceRow, type HubStore, type QueuedRow } from "./store.js";
-import { cleanPushSub, PUSH, sendPush, type StoredPushSub, type VapidKeys } from "./web-push.js";
+import { cleanPushSub, PUSH, sendNotice, sendPush, type StoredPushSub, type VapidKeys } from "./web-push.js";
 
 /** A device's name when pairing gave none. */
 const DEFAULT_NAME: Record<HubDeviceKind, string> = { pc: "PC", phone: "Phone", "claude-chat": "Claude chat", companion: "Kesher Companion" };
@@ -988,6 +989,7 @@ export class Hub {
         agents: d.agents,
         ...(d.version ? { version: d.version } : {}),
         ...this.awayOf(d),
+        ...(d.kind === "pc" && d.down ? { down: d.down } : {}),
         ...(d.kind === "pc" && this.directs.has(d.id) ? { direct: this.directs.get(d.id) } : {}),
       }));
   }
@@ -1010,7 +1012,7 @@ export class Hub {
   async state(): Promise<{ devices: Array<HubPresence & { fingerprint: string }>; paused: boolean; cloudOff: boolean; cloudReady: boolean; queued: number; agents: { kept: number; writtenToday: number; freeWrites: number }; connections: ReturnType<ConnectorAuth["list"]>; audit: AuditRow[] }> {
     const all = this.store.devices().filter(Hub.reachable).map((d) => this.withLive(d));
     const devices = await Promise.all(
-      all.map(async (d) => ({ id: d.id, name: d.name, kind: d.kind, publicKey: d.publicKey, online: this.sockets.isOnline(d.id), ...(d.lastSeen ? { lastSeen: new Date(d.lastSeen).toISOString() } : {}), busy: d.busy, optIn: d.optIn, agents: d.agents, ...(d.version ? { version: d.version } : {}), ...this.awayOf(d), fingerprint: await keyFingerprint(d.publicKey) })),
+      all.map(async (d) => ({ id: d.id, name: d.name, kind: d.kind, publicKey: d.publicKey, online: this.sockets.isOnline(d.id), ...(d.lastSeen ? { lastSeen: new Date(d.lastSeen).toISOString() } : {}), busy: d.busy, optIn: d.optIn, agents: d.agents, ...(d.version ? { version: d.version } : {}), ...this.awayOf(d), ...(d.kind === "pc" && d.down ? { down: d.down } : {}), fingerprint: await keyFingerprint(d.publicKey) })),
     );
     // Live activity is kept in memory now and writes no rows: written today is 0 (the field stays for older pages).
     const agents = { kept: this.agentRing.agentEventCount(), writtenToday: 0, freeWrites: FREE_ROWS_PER_DAY };
@@ -1092,6 +1094,13 @@ export class Hub {
         const prev = this.withLive(d);
         const { away: _wasAway, ...rest } = prev;
         const next: DeviceRow = { ...rest, busy: f.busy, agents: f.agents, ...(f.t === "hello" || f.optIn ? { optIn: f.optIn ?? d.optIn } : {}), ...(f.t === "hello" && f.version ? { version: f.version } : {}) };
+        // A hello carries the PC's last downtime and its quiet hours (for the "PC offline" note); a missing quiet hint
+        // means "off now", a missing downtime means an older PC (the old record stays).
+        if (f.t === "hello" && next.kind === "pc") {
+          delete next.quiet;
+          if (f.quiet) next.quiet = f.quiet;
+          if (f.down) next.down = f.down;
+        }
         // A phone's opt-in has no meaning (it is not a worker); the Claude chat only reports activity, nothing else.
         if (next.kind === "phone") next.optIn = { ...DEFAULT_OPT_IN };
         if (next.kind === "claude-chat") Object.assign(next, { optIn: CLAUDE_CHAT_OPT_IN, agents: [] });
@@ -1099,7 +1108,7 @@ export class Hub {
         // Busy and agents change with every agent step: kept in memory and broadcast. What must survive (opt-in,
         // version, the away mark) is written when it changes; last seen at most every 15 minutes (rows written count).
         const changedLive = JSON.stringify([prev.busy, prev.agents]) !== JSON.stringify([next.busy, next.agents]);
-        const changedSaved = JSON.stringify([d.optIn, d.version, d.away]) !== JSON.stringify([next.optIn, next.version, next.away]);
+        const changedSaved = JSON.stringify([d.optIn, d.version, d.away, d.down, d.quiet]) !== JSON.stringify([next.optIn, next.version, next.away, next.down, next.quiet]);
         this.live.set(deviceId, { busy: next.busy, agents: next.agents, lastSeen: t });
         let changedDirect = false;
         if (f.t === "hello") {
@@ -2077,6 +2086,56 @@ export class Hub {
   }
 
   // ---- upkeep ----
+
+  /**
+   * The hourly look for a PC that has been off for hours while work waits for it: one plain note to the owner's phones
+   * ("Home PC has been offline for 7 hours, 3 tasks waiting"), once per outage, never inside the PC's quiet hours
+   * (the hub looks again an hour later, so the note comes right after they end). Counts only; sent only to phones
+   * that turned notifications on. Best effort: a refused write or push never stops the cleanup.
+   *
+   * @returns How many notes were sent.
+   */
+  async offlineNotices(): Promise<number> {
+    const vapid = this.deps.config.vapid;
+    if (!vapid || this.paused) return 0;
+    const t = this.now();
+    const devices = this.store.devices();
+    const phones = devices.filter((d) => d.kind === "phone" && Hub.reachable(d) && this.pushSub(d.id));
+    if (!phones.length) return 0;
+    let sent = 0;
+    for (const pc of devices.filter((d) => d.kind === "pc" && Hub.reachable(d))) {
+      const lastSeen = this.withLive(pc).lastSeen;
+      const key = `offnote:${pc.id}`;
+      const told = Number(this.store.getSetting(key));
+      const due = offlineNoticeDue({
+        now: t,
+        online: this.sockets.isOnline(pc.id),
+        ...(lastSeen !== undefined ? { lastSeen } : {}),
+        queuedTasks: this.store.queued(pc.id).filter((q) => q.kind === "task" && q.expiresAt > t).length,
+        ...(pc.quiet ? { quiet: pc.quiet } : {}),
+        ...(Number.isFinite(told) && told > 0 ? { toldFor: told } : {}),
+      });
+      if (!due || lastSeen === undefined) continue;
+      try {
+        this.store.setSetting(key, String(lastSeen));
+      } catch (e) {
+        if (!storageCode(e)) throw e;
+        continue;
+      }
+      for (const ph of phones) {
+        const sub = this.pushSub(ph.id);
+        if (!sub) continue;
+        try {
+          const status = await sendNotice(sub, offlineNoticeText(due, pc.name, sub.lang === "he"), vapid, { fetch: this.deps.fetchPush ?? fetch.bind(globalThis), now: t });
+          if (status === 404 || status === 410) this.store.setSetting(pushKey(ph.id), undefined);
+          else if (status < 400) sent++;
+        } catch {
+          this.audit("push-failed", { deviceId: ph.id });
+        }
+      }
+    }
+    return sent;
+  }
 
   /**
    * The cron's cleanup (hourly): old sessions, pairings, tickets, expired messages and audit lines. Skipped (nothing

@@ -76,6 +76,7 @@ export * from "./office-out.js";
 export * from "./hub.js";
 export * from "./hub-sync.js";
 export * from "./device-status.js";
+export * from "./pc-downtime.js";
 export * from "./cluster-placement.js";
 export * from "./cluster-choice.js";
 export * from "./cluster-probe.js";

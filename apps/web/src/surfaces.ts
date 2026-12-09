@@ -616,6 +616,16 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./settings/ScheduleSurface").then((m) => ({ default: m.SchedulePanel })),
     tools: ["schedule_status"],
   }),
+  // Settings › Computer's "After a Windows update" (computer_help_status): when the PC was down lately and why, and the
+  // owner's own steps so Windows finishes updates and signs in by itself (settings/ComputerHelp.tsx; words only).
+  viewSurface({
+    id: "computer-help",
+    title: { he: "אחרי עדכון של Windows", en: "After a Windows update" },
+    kinds: ["computer-help"],
+    card: () => import("./settings/ComputerHelp").then((m) => ({ default: m.ComputerHelpCard })),
+    panel: () => import("./settings/ComputerHelp").then((m) => ({ default: m.ComputerHelpPanel })),
+    tools: ["computer_help_status"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

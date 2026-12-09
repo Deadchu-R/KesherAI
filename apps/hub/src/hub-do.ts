@@ -179,7 +179,10 @@ export class HubObject {
 
     if (path === "/internal/cleanup" && req.method === "POST") {
       try {
-        return json({ expired: this.hub.cleanup() });
+        const expired = this.hub.cleanup();
+        // The "PC offline for hours" note (best effort: it never fails the cleanup).
+        await this.hub.offlineNotices().catch((e: unknown) => this.diag.error("offline-notice", e));
+        return json({ expired });
       } catch (e) {
         this.diag.error("cleanup", e);
         throw e;

@@ -10,6 +10,7 @@
 import { cleanAgentLabel, type AgentLabel } from "./agent-label.js";
 import { parseAssignTo, type AssignTo } from "./task-assign.js";
 import { cleanAwayNote, type AwayNote } from "./device-status.js";
+import { cleanDowntime, cleanQuietHint, type DowntimeRecord, type QuietHint } from "./pc-downtime.js";
 import { cleanTailscaleDirect, type TailscaleDirect } from "./direct-path.js";
 import { cleanRelayKeys, type RelayKeys } from "./relay-keys.js";
 import { cleanProviderQuotas, type ProviderQuota } from "./provider-quotas.js";
@@ -197,13 +198,15 @@ export interface HubPresence {
   version?: string;
   /** It said it is going to sleep or shut down (ISO time) and what was running; gone when it is back. */
   away?: { at: string; note: AwayNote };
+  /** The PC's last downtime (it was down, and why), told in its hello: "down 01:29 to 08:47, waited at sign-in". */
+  down?: DowntimeRecord;
   /** A PC's tailnet-only addresses (direct-path.ts): the phone's backup path when the hub is down. Older hubs and PCs leave it out. */
   direct?: TailscaleDirect;
 }
 
 /** A frame a device sends the hub over its socket. */
 export type DeviceFrame =
-  | { t: "hello"; version: string; platform?: string; busy: boolean; optIn: HubOptIn; agents: HubAgent[]; direct?: TailscaleDirect }
+  | { t: "hello"; version: string; platform?: string; busy: boolean; optIn: HubOptIn; agents: HubAgent[]; direct?: TailscaleDirect; down?: DowntimeRecord; quiet?: QuietHint }
   | { t: "beat"; busy: boolean; optIn?: HubOptIn; agents: HubAgent[] }
   /** "Going to sleep or shutting down" (with what was running), or "back". An older hub refuses it (`bad-frame`) and nothing breaks. */
   | { t: "away"; state: "asleep" | "awake"; note: AwayNote }
@@ -729,7 +732,9 @@ export function parseDeviceFrame(raw: unknown): DeviceFrame | null {
     case "hello": {
       const optIn = cleanOptIn(x.optIn);
       const direct = cleanTailscaleDirect(x.direct);
-      return { t: "hello", version: str(x.version, 40), ...(typeof x.platform === "string" ? { platform: str(x.platform, 40) } : {}), busy: x.busy === true, optIn, agents: cleanAgents(x.agents, optIn.reportLinks), ...(direct ? { direct } : {}) };
+      const down = cleanDowntime(x.down);
+      const quiet = cleanQuietHint(x.quiet);
+      return { t: "hello", version: str(x.version, 40), ...(typeof x.platform === "string" ? { platform: str(x.platform, 40) } : {}), busy: x.busy === true, optIn, agents: cleanAgents(x.agents, optIn.reportLinks), ...(direct ? { direct } : {}), ...(down ? { down } : {}), ...(quiet ? { quiet } : {}) };
     }
     case "beat": {
       const optIn = x.optIn === undefined ? undefined : cleanOptIn(x.optIn);

@@ -30,6 +30,11 @@ test("device frames: known shapes only, agents and links cleaned", () => {
   if (hello?.t !== "hello") return;
   assert.deepEqual(hello.optIn, DEFAULT_OPT_IN, "missing opt-in: the defaults (no tasks)");
   assert.equal(hello.agents[0]?.link, undefined, "no link unless the PC opted in to report links");
+  // The downtime record and quiet hours ride the hello cleaned; bad ones are dropped, the frame stays valid.
+  const dq = parseDeviceFrame(JSON.stringify({ t: "hello", version: "1", busy: false, agents: [], down: { from: "2026-12-09T01:00:00Z", to: "2026-12-09T05:00:00Z", kind: "restart", junk: 1 }, quiet: { schedule: { enabled: true, rows: [] }, tz: -120 } }));
+  assert.ok(dq?.t === "hello" && dq.down?.kind === "restart" && !("junk" in dq.down) && dq.quiet?.tz === -120);
+  const bad = parseDeviceFrame(JSON.stringify({ t: "hello", version: "1", busy: false, agents: [], down: { kind: "nope" }, quiet: "x" }));
+  assert.ok(bad?.t === "hello" && bad.down === undefined && bad.quiet === undefined);
   const agents = cleanAgents([{ kind: "claude-remote-control", state: "on", link: "https://claude.ai/code/s" }, { kind: "BAD KIND", state: "on" }, { kind: "codex", state: "weird", link: "javascript:alert(1)" }], true);
   assert.deepEqual(agents, [{ kind: "claude-remote-control", state: "on", link: "https://claude.ai/code/s" }, { kind: "codex", state: "off" }]);
   assert.ok(!isSafeLink("http://claude.ai") && !isSafeLink("https://user:pw@x.com") && isSafeLink("https://claude.ai/code/x"));

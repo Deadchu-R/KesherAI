@@ -16,6 +16,7 @@ test("each tool's result opens only its own surface", () => {
   assert.equal(statusFromResult("dispatcher", "dispatcher_status", true, { surface: { kind: "dispatcher", data: { at: 9 } } })?.title, "Task dispatcher");
   assert.equal(statusFromResult("agent-board", "agent_board_status", true, { surface: { kind: "agent-board", data: { at: 3 } } })?.title, "All agents");
   assert.equal(statusFromResult("dispatcher", "stale_move_status", true, { surface: { kind: "dispatcher", data: { at: 9 } } }), undefined);
+  assert.deepEqual(statusFromResult("computer-help", "computer_help_status", true, { surface: { kind: "computer-help", data: { at: 9 } } }), { kind: "computer-help", id: "computer-help-9", title: "After a Windows update", data: JSON.stringify({ at: 9 }) });
   assert.deepEqual(statusFromResult("schedule", "schedule_status", true, { surface: { kind: "schedule", data: { at: 5 } } }), { kind: "schedule", id: "schedule-5", title: "Autonomous work hours", data: JSON.stringify({ at: 5 }) });
   assert.deepEqual(statusFromResult("schedule", "schedule_status", true, { surface: { kind: "schedule", data: { at: 5, which: "quiet" } } }), { kind: "schedule", id: "schedule-quiet-5", title: "Quiet hours", data: JSON.stringify({ at: 5, which: "quiet" }) });
   assert.equal(statusFromResult("schedule", "schedule_status", true, { surface: { kind: "schedule", data: { at: 5, which: "bogus" } } })?.data, JSON.stringify({ at: 5 }));
