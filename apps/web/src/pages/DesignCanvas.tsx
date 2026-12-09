@@ -168,7 +168,7 @@ function ArtLabel({ p, newest, side }: { p: CanvasProposal; newest: boolean; sid
   const [he, en, tone] = PROPOSAL_STATE_WORDS[p.state] ?? ["", "", ""];
   return (
     <div className="dcv-label" dir="auto">
-      {side && <span className={`dcv-side ${side}`}>{side === "old" ? L("גרסה קודמת", "Previous") : L("חדש", "New")}</span>}
+      {side && <span className={`dcv-sidetag ${side}`}>{side === "old" ? L("גרסה קודמת", "Previous") : L("חדש", "New")}</span>}
       <strong className="dcv-title">{p.title}</strong>
       {p.screen && <bdi className="dcv-route" dir="auto">{p.screen}</bdi>}
       {p.receivedAt && <span className="dcv-date">{when(p.receivedAt)}</span>}

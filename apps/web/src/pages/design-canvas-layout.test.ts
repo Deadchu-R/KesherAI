@@ -18,5 +18,7 @@ test("the bar's room is under the pictures, never between the label and them", (
 test("the category sidebar turns into a drawer on a narrow canvas and no text may leave its box", () => {
   assert.match(css, /@container \(max-width: 760px\)[\s\S]*\.dcv-side\.open/);
   assert.match(css, /\.dcv-side \.dcv-chip-name\s*\{[^}]*text-overflow: ellipsis/);
+  // The category rail must never share the pill style of the small Previous/New tag (it made the rail an oval with cut-off text).
+  assert.doesNotMatch(css, /\.dcv-side\s*,|,\s*\.dcv-side\s*\{/);
   assert.match(css, /\.dcv-menu-name\s*\{[^}]*text-overflow: ellipsis/);
 });
