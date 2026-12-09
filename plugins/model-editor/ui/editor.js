@@ -20,7 +20,7 @@ import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
 import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
 import { cleanMode, isAtOrigin, originFromWords, originPoint, recentre } from "./origin.js";
-import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, projectUV, uvFromWords, uvStats } from "./uv-project.js";
+import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, packUV, projectUV, uvFromWords, uvStats } from "./uv-project.js";
 import { drawUv } from "./uv-view.js";
 import { CollisionError, collisionFromWords, collisionName, collisionShape, shapeMesh } from "./collision.js";
 import { LodError, decimate, lodFromWords } from "./lod.js";
@@ -54,7 +54,7 @@ const HE = {
   solidL: "עובי הקיר", solid1: "עובי 1% מהחלק", solid2: "עובי 2%", solid5: "עובי 5%", solid10: "עובי 10%", solidOut: "החוצה", solidBtn: "🧱 עובי", solidNeed: "בחרו חלק", solidSkin: "בחלק יש עצמות; הוסיפו עובי לפני שמוסיפים עצמות", solidGroups: "בחלק יש כמה חומרים; פצלו אותו לפי חומר קודם", solidBad: "אי אפשר להוסיף עובי לחלק הזה", solidBig: "יותר מדי משולשים כאן; השתמשו בצ'אט", solidBusy: "מוסיף עובי…", solidDone: (x, y) => `נוסף עובי: ${x} ← ${y} משולשים`,
   lodL: "הפחתת משולשים", lod75: "75% מהמשולשים", lod50: "50% (חצי)", lod25: "25% (רבע)", lod10: "10% (עשירית)", lodBtn: "📉 הפחתה", lodBusy: "מפחית משולשים…", lodNeed: "בחרו חלק", lodSkin: "בחלק יש עצמות; הפחיתו משולשים לפני שמוסיפים עצמות", lodGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", lodBad: "אי אפשר להפחית את החלק הזה", lodBig: "יותר מדי משולשים להפחתה", lodSame: "אין מה להפחית: החלק כבר קל", lodDone: (a, b) => `הופחת: ${a} ← ${b} משולשים`, tLod: "הופחתו משולשים",
   cleanL: "ניקוי רשת", cleanMerge: "איחוד קודקודים כפולים וניקוי", cleanRecalc: "חישוב נורמלים מחדש (החוצה)", cleanFlip: "היפוך נורמלים", cleanBtn: "🧹 ניקוי", cleanDistL: "מרחק איחוד (% מהחלק)", cleanNeed: "בחרו חלק", cleanSkin: "בחלק יש עצמות; נקו אותו לפני שמוסיפים עצמות", cleanGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", cleanBad: "אי אפשר לנקות את החלק הזה", cleanBig: "יותר מדי משולשים לניקוי", cleanNone: "אין מה לנקות: החלק כבר נקי", cleanDone: (m, d) => `נוקה: ${m} קודקודים אוחדו, ${d} משולשים ריקים הוסרו`, cleanRecalcDone: (n) => `${n} משולשים הופנו לכיוון אחיד`, cleanFlipDone: (n) => `${n} משולשים הופכו`, cleanInfo: (d, z, f) => `${d} כפולים · ${z} ריקים · ${f} הפוכים`, tClean: "נוקה",
-  uvModeL: "סוג ההקרנה", uvAxisL: "ציר", uvBox: "קובייה (תיבה)", uvPlanar: "מישורית", uvCyl: "גלילית", uvAuto: "ציר אוטומטי", uvTileL: "אריח (יחידות, 0 = התאמה)", uvGo: "🗺 הקרנת UV", uvShow: "פריסת UV", uvChecker: "▦ משבצות", uvNeed: "בחרו חלק עם צורה", uvSkin: "בחלק יש עצמות; הקרינו UV לפני העצמות", uvMorph: "בחלק יש צורות מורף; אי אפשר להקרין UV", uvBad: "אי אפשר להקרין UV לחלק הזה", uvBig: "יותר מדי משולשים להקרנה", uvDone: (m, t, mir) => `הוקרנו UV (${m}) · ${t} משולשים${mir ? ` · ${mir} הפוכים (נורמלי במישורית)` : ""}`, uvNone: "לחלק אין UV. הקרינו אותם כדי לראות פריסה.", uvStat: (t, mir, out) => `${t} משולשים${mir ? ` · ${mir} הפוכים (באדום)` : ""}${out ? ` · ${out} מחוץ לתמונה (אריחים)` : ""}`, uvMade: "לחלק לא היו UV: נוצרו (הקרנת קובייה)", tUv: "UV הוקרנו",
+  uvModeL: "סוג ההקרנה", uvAxisL: "ציר", uvBox: "קובייה (תיבה)", uvPlanar: "מישורית", uvCyl: "גלילית", uvAuto: "ציר אוטומטי", uvTileL: "אריח (יחידות, 0 = התאמה)", uvGo: "🗺 הקרנת UV", uvShow: "פריסת UV", uvChecker: "▦ משבצות", uvPack: "▤ סידור האיים", uvPackNone: "לחלק אין UV לסדר; הקרינו אותם קודם", uvPackDone: (n, pct) => `סודרו ${n} איי UV בתוך התמונה · ${pct}% מכוסה`, uvNeed: "בחרו חלק עם צורה", uvSkin: "בחלק יש עצמות; הקרינו UV לפני העצמות", uvMorph: "בחלק יש צורות מורף; אי אפשר להקרין UV", uvBad: "אי אפשר להקרין UV לחלק הזה", uvBig: "יותר מדי משולשים להקרנה", uvDone: (m, t, mir) => `הוקרנו UV (${m}) · ${t} משולשים${mir ? ` · ${mir} הפוכים (נורמלי במישורית)` : ""}`, uvNone: "לחלק אין UV. הקרינו אותם כדי לראות פריסה.", uvStat: (t, mir, out) => `${t} משולשים${mir ? ` · ${mir} הפוכים (באדום)` : ""}${out ? ` · ${out} מחוץ לתמונה (אריחים)` : ""}`, uvMade: "לחלק לא היו UV: נוצרו (הקרנת קובייה)", tUv: "UV הוקרנו",
   subd1: "החלקה ×1 (פי 4 משולשים)", subd2: "החלקה ×2 (פי 16)", subd3: "החלקה ×3 (פי 64)", subdLevelsL: "רמות החלקה", subdBtn: "◠ חלוקה והחלקה", subdDone: (n) => `החלק: ${n} משולשים`, subdNeed: "בחרו חלק", subdSkin: "לחלק יש עצמות; אי אפשר להחליק אותו", subdBig: "יותר מדי משולשים; בחרו רמה נמוכה יותר", subdBad: "אי אפשר להחליק את החלק הזה",
   bevelEdges: "◢ בחירת קצוות", bevelSharp: "כל החדים", bevelClear: "נקה", bevelBtn: "◢ שיפוע לקצוות", bevelWidthL: "רוחב (% מהחלק)", bevelSegL: "מקטעים", bevelInfo: (n) => `${n} קצוות נבחרו`, bevelHint: "הקש על קצה של החלק כדי לבחור או לבטל; 'כל החדים' בוחר לפי הזווית.", bevelNeed: "בחרו חלק וקצוות", bevelNone: "בחרו קודם קצוות (הקשה על קצה, או 'כל החדים')", bevelOpen: "אי אפשר לשפע קצה פתוח", bevelSkin: "לחלק יש עצמות; אי אפשר לשפע אותו", bevelBig: "יותר מדי משולשים; בחרו פחות קצוות או פחות מקטעים", bevelBad: "אי אפשר לשפע את החלק הזה", bevelDone: (n, t) => `שופעו ${n} קצוות · ${t} משולשים`, bevelNarrow: "הרוחב הוקטן כדי שלא יקפל את המשולשים", tBevel: "שיפוע לקצוות",
   boolWith: "🧊 בוליאני עם…", bUnion: "איחוד", bSubtract: "חיסור", bIntersect: "חיתוך", boolBusy: "מחשב איחוד/חיסור/חיתוך…", boolDone: "הפעולה הושלמה", boolNeed: "בחרו חלק, ואז חלק שני לפעולה", boolNoLib: "ספריית הבוליאני לא נטענה, אפשר לנסות שוב", boolOpen: "אחד החלקים אינו גוף סגור (בלי חורים)", boolEmpty: "התוצאה ריקה: החלקים לא נוגעים", boolBig: "לחלק יש יותר מדי משולשים",
@@ -1743,6 +1743,22 @@ function projectedGeometry(g, mode, o) {
   return out;
 }
 /**
+ * A copy of a part's geometry with its UV islands packed into the 0-1 square (uv-project.js packUV): only the picture
+ * coordinates change, the shape and every other attribute stay (a tangent goes, it depends on the uv).
+ * @param {THREE.BufferGeometry} g
+ * @returns {{geometry: THREE.BufferGeometry, islands: number, used: number}}
+ * @throws {UvError} when the part has no UVs or they cannot be packed
+ */
+function packedGeometry(g) {
+  const uv = g.getAttribute("uv");
+  if (!uv || uv.isInterleavedBufferAttribute || uv.itemSize !== 2) throw new UvError("none", "This part has no UVs to pack");
+  const r = packUV(uv.array.slice(0, uv.count * 2), g.index ? g.index.array : null);
+  const out = g.clone();
+  out.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
+  out.deleteAttribute("tangent");
+  return { geometry: out, islands: r.islands, used: r.used };
+}
+/**
  * UVs for a part that has none, so it can be textured and painted: the box projection (uv-project.js, the same one the UV row
  * offers) laid out as six sides on one sheet. The shape is unchanged; only its corners are split where sides meet.
  *
@@ -2360,7 +2376,8 @@ function uvChosen(plan) {
   if (Object.keys(g.morphAttributes ?? {}).length) return msg(T("uvMorph", "This part has morph shapes; its UVs cannot be projected"), true);
   const tile = Number.isFinite(plan.tile) && plan.tile > 0 ? plan.tile : 0;
   try {
-    const next = projectedGeometry(g, plan.mode, { axis: plan.axis ?? "auto", tile });
+    const packing = plan.mode === "pack", packed = packing ? packedGeometry(g) : null;
+    const next = packed ? packed.geometry : projectedGeometry(g, plan.mode, { axis: plan.axis ?? "auto", tile });
     remember();
     // The part is replaced by a copy with the new geometry (as the origin tool does), so Undo brings the old part back whole.
     const out = new THREE.Mesh(next, a.material);
@@ -2376,12 +2393,13 @@ function uvChosen(plan) {
     rebuild();
     choose(out);
     stats();
-    const st = uvStats(next.getAttribute("uv").array, next.index.array);
+    const st = uvStats(next.getAttribute("uv").array, next.index ? next.index.array : null);
     $("uvBox").hidden = false;
     showUv();
-    msg(he ? HE.uvDone(plan.mode, st.triangles, st.mirrored) : `Projected UVs (${plan.mode}) · ${st.triangles} triangles${st.mirrored ? ` · ${st.mirrored} mirrored (normal for planar)` : ""}`);
+    if (packed) msg(he ? HE.uvPackDone(packed.islands, Math.round(packed.used * 100)) : `Packed ${packed.islands} UV island${packed.islands === 1 ? "" : "s"} into the picture · ${Math.round(packed.used * 100)}% covered`);
+    else msg(he ? HE.uvDone(plan.mode, st.triangles, st.mirrored) : `Projected UVs (${plan.mode}) · ${st.triangles} triangles${st.mirrored ? ` · ${st.mirrored} mirrored (normal for planar)` : ""}`);
   } catch (e) {
-    msg(e instanceof UvError && e.code === "big" ? T("uvBig", "Too many triangles to project") : T("uvBad", "UVs cannot be projected on this part"), true);
+    msg(e instanceof UvError && e.code === "none" ? T("uvPackNone", "This part has no UVs to pack; project them first") : e instanceof UvError && e.code === "big" ? T("uvBig", "Too many triangles to project") : T("uvBad", "UVs cannot be projected on this part"), true);
   }
 }
 /** The UV row's choices as a plan. */
@@ -2392,6 +2410,7 @@ function cleanUvPlan(p) {
   return { mode: p.mode, axis: UV_AXES.includes(p.axis) ? p.axis : "auto", tile: Number(p.tile) > 0 ? Number(p.tile) : 0 };
 }
 $("uvGo").onclick = () => uvChosen(uvPlanOfRow());
+$("uvPack").onclick = () => uvChosen({ mode: "pack" });
 // Axis and tile do nothing for some modes: say so by switching them off instead of letting them be ignored in silence.
 $("uvMode").onchange = () => { $("uvAxis").disabled = $("uvMode").value === "box"; };
 $("uvMode").onchange();

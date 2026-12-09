@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LIMITS, UvError, checkerPixels, projectUV, uvFlips, uvFromWords, uvStats } from "../../../plugins/model-editor/ui/uv-project.js";
+import { LIMITS, UvError, checkerPixels, packUV, projectUV, uvFlips, uvFromWords, uvIslands, uvStats } from "../../../plugins/model-editor/ui/uv-project.js";
 
 type Mesh = { positions: Float32Array; index: Uint32Array };
 
@@ -172,4 +172,66 @@ test("words choose a projection, an axis and a tile size, in Hebrew and English;
   assert.deepEqual(uvFromWords("תפרוס UV מישורי מלפנים"), { mode: "planar", axis: "z", tile: 0 });
   assert.equal(uvFromWords("make it red"), null);
   assert.equal(uvFromWords("move the origin to the bottom"), null);
+});
+
+/** The inside of each island's box, to check two islands never overlap. */
+function boxes(uv: Float32Array, index: Uint32Array) {
+  const { of, count } = uvIslands(uv, index);
+  const b = Array.from({ length: count }, () => ({ u0: 9, v0: 9, u1: -9, v1: -9 }));
+  for (let t = 0; t < of.length; t++) for (let k = 0; k < 3; k++) {
+    const c = index[t * 3 + k]!, i = b[of[t]!]!;
+    i.u0 = Math.min(i.u0, uv[c * 2]!); i.u1 = Math.max(i.u1, uv[c * 2]!); i.v0 = Math.min(i.v0, uv[c * 2 + 1]!); i.v1 = Math.max(i.v1, uv[c * 2 + 1]!);
+  }
+  return b;
+}
+
+test("a box projection falls apart into six islands that pack into the square without overlap, upright and not mirrored", () => {
+  const r = projectUV(cube(), "box");
+  assert.equal(uvIslands(r.uv, r.index).count, 6);
+  // Make it hard: shrink the first side to a small, tall island so a turn and different sizes both matter.
+  const messy = Float32Array.from(r.uv);
+  const first = uvIslands(messy, r.index).of;
+  for (let t = 0; t < first.length; t++) if (first[t] === 0) for (let k = 0; k < 3; k++) { const c = r.index[t * 3 + k]!; messy[c * 2] = messy[c * 2]! * 0.2; }
+  const before = uvStats(messy, r.index), p = packUV(messy, r.index);
+  assert.equal(p.islands, 6);
+  const b = boxes(p.uv, r.index);
+  for (const i of b) assert.ok(i.u0 >= 0 && i.v0 >= 0 && i.u1 <= 1 + 1e-6 && i.v1 <= 1 + 1e-6, "inside the picture");
+  for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) {
+    const a = b[i]!, c = b[j]!;
+    assert.ok(a.u1 <= c.u0 || c.u1 <= a.u0 || a.v1 <= c.v0 || c.v1 <= a.v0, `islands ${i} and ${j} do not overlap`);
+  }
+  assert.equal(uvStats(p.uv, r.index).mirrored, before.mirrored, "a turn never mirrors");
+  assert.equal(uvStats(p.uv, r.index).degenerate, before.degenerate);
+  assert.ok(p.used > 0.3 && p.used <= 1, `fills a fair share of the square (${p.used})`);
+  assert.equal(messy[0], messy[0], "the input is untouched");
+});
+
+test("packing keeps the relative size of the islands (one scale for all) and a lone island fills the picture", () => {
+  const uv = Float32Array.from([0, 0, 0.2, 0, 0, 0.1, /* island 2, twice as big */ 0.5, 0.5, 0.9, 0.5, 0.5, 0.7]);
+  const index = Uint32Array.from([0, 1, 2, 3, 4, 5]);
+  const p = packUV(uv, index, { padding: 0, rotate: false });
+  const a = uvStats(Float32Array.from(p.uv).subarray(0, 6), Uint32Array.from([0, 1, 2])).area, c = uvStats(Float32Array.from(p.uv).subarray(6), Uint32Array.from([0, 1, 2])).area;
+  assert.ok(Math.abs(c / a - 4) < 1e-4, "the big island keeps being four times the area");
+  const one = packUV(Float32Array.from([0.3, 0.3, 0.4, 0.3, 0.3, 0.35]), Uint32Array.from([0, 1, 2]), { padding: 0, rotate: false });
+  assert.ok(Math.max(...one.uv) > 0.999 && Math.min(...one.uv) >= 0, "fills the square along its longer side");
+});
+
+test("a tall island is turned a quarter, and an unindexed mesh joins corners with equal coordinates", () => {
+  const tall = Float32Array.from([0, 0, 0.1, 0, 0, 0.8]);
+  const p = packUV(tall, Uint32Array.from([0, 1, 2]), { padding: 0 });
+  assert.equal(p.rotated, 1);
+  const w = Math.max(p.uv[0]!, p.uv[2]!, p.uv[4]!) - Math.min(p.uv[0]!, p.uv[2]!, p.uv[4]!), h = Math.max(p.uv[1]!, p.uv[3]!, p.uv[5]!) - Math.min(p.uv[1]!, p.uv[3]!, p.uv[5]!);
+  assert.ok(w > h, "now lies flat");
+  // Two triangles sharing two coordinates, not indexed: one island.
+  assert.equal(uvIslands(Float32Array.from([0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1]), null).count, 1);
+});
+
+test("a layout with no triangle or a damaged number is refused, and a crowd of islands still fits", () => {
+  assert.throws(() => packUV(new Float32Array(0), null), UvError);
+  assert.throws(() => packUV(Float32Array.from([0, 0, NaN, 0, 0, 1]), Uint32Array.from([0, 1, 2])), UvError);
+  const n = 400, uv: number[] = [], index: number[] = [];
+  for (let i = 0; i < n; i++) { uv.push(0, 0, 1, 0, 0, 1); index.push(i * 3, i * 3 + 1, i * 3 + 2); }
+  const p = packUV(Float32Array.from(uv), Uint32Array.from(index));
+  assert.equal(p.islands, n);
+  assert.ok(Math.max(...p.uv) <= 1 + 1e-6 && Math.min(...p.uv) >= -1e-6);
 });

@@ -84,6 +84,26 @@ export function cycleStep(notes, note, step, rowVel, steps = 32, rows = rowsFor(
   return setStep(notes, note, step, nextVel(now, rowVel));
 }
 
+/** What a drag that starts on a cell now at `now` does to every cell it crosses: an empty start paints, a lit start erases. */
+export const paintMode = (now) => (now > 0 ? "erase" : "paint");
+
+/**
+ * A drag from step `from` to step `to` (either order, clamped to the grid) on one row. "paint" lights every EMPTY cell
+ * of the range at `vel` and leaves cells already lit alone (an accent stays an accent); "erase" takes the hits of the
+ * range away. Pure: returns a new clean list, so a drag that goes back shrinks the painted range again when the view
+ * calls it with the start of the drag each time.
+ */
+export function paintSteps(notes, note, from, to, mode, vel, steps = 32) {
+  const lo = Math.max(0, Math.min(from, to)), hi = Math.min(steps - 1, Math.max(from, to));
+  let out = notes || [];
+  for (let s = lo; s <= hi; s++) {
+    const lit = out.some((n) => n.note === note && stepOf(n) === s);
+    if (mode === "erase" && lit) out = setStep(out, note, s, 0);
+    else if (mode === "paint" && !lit) out = setStep(out, note, s, vel);
+  }
+  return cleanNotes(out);
+}
+
 /** The level a row plays at: the average velocity of its hits (0.05-1), or the normal level when it has none. */
 export function rowVelocity(notes, note) {
   const own = (notes || []).filter((n) => n.note === note);

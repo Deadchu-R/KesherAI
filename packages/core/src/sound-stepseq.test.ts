@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_ROWS, STEP, clearRow, cycleStep, gridOf, nextVel, offGrid, rowVelocity, rowsFor, setRowVelocity, setStep, stepsFor } from "../../../plugins/sound-editor/ui/stepseq.js";
+import { DEFAULT_ROWS, STEP, clearRow, cycleStep, gridOf, nextVel, offGrid, paintMode, paintSteps, rowVelocity, rowsFor, setRowVelocity, setStep, stepsFor } from "../../../plugins/sound-editor/ui/stepseq.js";
 import { parseSteps } from "./roll-tools.js";
 import { cleanNotes } from "../../../plugins/sound-editor/ui/synth.js";
 
@@ -94,4 +94,27 @@ test("a pattern written in the chat (piano_roll steps) lands on the same cells t
   assert.equal(g[DEFAULT_ROWS.indexOf(38)]![4], 1);
   assert.equal(g[DEFAULT_ROWS.indexOf(42)]![2], 0.45);
   assert.equal(stepsFor(notes), 16);
+});
+
+test("paint by dragging: an empty start lights the empty cells of the range and keeps a lit accent as it is", () => {
+  const start = [hit(2, 36, 1)];
+  assert.equal(paintMode(0), "paint");
+  const out = paintSteps(start, 36, 0, 4, "paint", 0.6, 16);
+  const row = gridOf(out, 16, DEFAULT_ROWS)[DEFAULT_ROWS.indexOf(36)]!;
+  assert.deepEqual(row.slice(0, 6), [0.6, 0.6, 1, 0.6, 0.6, 0]);
+  assert.equal(start.length, 1, "the old list is untouched");
+});
+
+test("paint by dragging: a lit start erases the range, in either direction, and only the dragged row", () => {
+  const notes = [hit(0, 36), hit(1, 36), hit(2, 36), hit(3, 36), hit(1, 38)];
+  assert.equal(paintMode(0.8), "erase");
+  const out = paintSteps(notes, 36, 2, 0, "erase", 0.8, 16);
+  assert.deepEqual(out.map((n: N) => [n.note, n.at / STEP]).sort(), [[36, 3], [38, 1]]);
+});
+
+test("paint by dragging: the range is clamped to the grid and a drag back from the start gives a shorter range", () => {
+  const long = paintSteps([], 42, 14, 40, "paint", 0.8, 16);
+  assert.deepEqual(long.map((n: N) => n.at / STEP), [14, 15]);
+  const back = paintSteps([], 42, 3, 1, "paint", 0.8, 16);
+  assert.deepEqual(back.map((n: N) => n.at / STEP), [1, 2, 3]);
 });
