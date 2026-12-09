@@ -1,10 +1,10 @@
-/* global document, Option */
+/* global document, Option, setTimeout */
 // The drum step sequencer's picture and fingers (design SoundDrumSteps), shared by the editor's roll panel (editor.js) and
 // the chat surface (roll.html). Rows of big square cells, one per sixteenth, a level slider per row; it edits the same
 // notes as the piano roll through the maths in stepseq.js. Built from plain buttons and sliders (not a canvas) so a
 // finger or a screen reader gets a real control for every step, the grid scrolls sideways inside its own box instead of
 // pushing the page wider, and nothing can leave its box at 390 px.
-import { STEP_COUNTS, VEL, cycleStep, gridOf, offGrid, rowVelocity, rowsFor, setRowVelocity, clearRow, stepsFor } from "./stepseq.js";
+import { STEP_COUNTS, VEL, cycleStep, gridOf, paintMode, paintSteps, offGrid, rowVelocity, rowsFor, setRowVelocity, clearRow, stepsFor } from "./stepseq.js";
 import { drumLabel } from "./drums.js";
 
 /**
@@ -28,7 +28,13 @@ export function mountSteps(host, h, L) {
   count.onchange = () => { steps = +count.value; hand = true; refresh(); };
   const info = document.createElement("span");
   info.className = "grow muted small"; info.setAttribute("role", "status");
-  bar.append(count, info);
+  // Touch: a sideways drag normally scrolls the grid, so painting with a finger is a switch; a mouse or pen always paints.
+  const paint = document.createElement("button");
+  paint.type = "button"; paint.className = "stepPaint"; paint.setAttribute("aria-pressed", "false");
+  paint.textContent = L("✏ צביעה", "✏ Paint");
+  paint.title = L("גרור על הצעדים כדי להדליק או לכבות כמה בבת אחת", "Drag across the steps to switch several on or off at once");
+  paint.onclick = () => { const on = paint.getAttribute("aria-pressed") !== "true"; paint.setAttribute("aria-pressed", String(on)); host.classList.toggle("painting", on); };
+  bar.append(count, paint, info);
   const grid = document.createElement("div");
   grid.className = "stepGrid";
   grid.setAttribute("role", "grid");
@@ -36,6 +42,49 @@ export function mountSteps(host, h, L) {
 
   /** Applies one change of the notes, then repaints. */
   const put = (notes) => { h.set(notes, true); h.changed?.(); refresh(); };
+
+  let painted = false; // a drag just changed several cells (see the cell click)
+
+  /**
+   * Paint by dragging on one row's cells: the first cell decides (empty = paint, lit = erase), every cell between it and
+   * the finger follows, shown at once on the buttons and saved as one edit when the finger lifts. A press that never
+   * leaves its cell stays a plain tap (the click cycles the cell).
+   */
+  function drag(strip, note, r, rows, rowVel) {
+    let st = null;
+    const cellAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.(".stepCell");
+    const show = (notes) => {
+      const row = gridOf(notes, steps, rows)[r];
+      strip.querySelectorAll(".stepCell").forEach((b, s) => {
+        b.classList.toggle("on", row[s] > 0); b.classList.toggle("accent", row[s] >= VEL.accent - 0.01);
+        b.style.setProperty("--v", String(row[s])); b.setAttribute("aria-pressed", String(row[s] > 0));
+      });
+    };
+    strip.onpointerdown = (e) => {
+      const b = e.target.closest?.(".stepCell");
+      if (!b || e.button > 0 || (e.pointerType === "touch" && !host.classList.contains("painting"))) return;
+      const base = h.notes(), s = +b.dataset.step;
+      st = { base, from: s, mode: paintMode(gridOf(base, steps, rows)[r][s]), last: s, moved: false, notes: base };
+    }; // no pointer capture yet: it would turn the click of a plain tap into a click on the strip, not the cell
+    strip.onpointermove = (e) => {
+      if (!st) return;
+      const b = cellAt(e);
+      if (!b || !strip.contains(b) || +b.dataset.step === st.last) return;
+      if (!st.moved) strip.setPointerCapture?.(e.pointerId); // from the first move on, the finger may leave the strip
+      st.last = +b.dataset.step; st.moved = true;
+      st.notes = paintSteps(st.base, note, st.from, st.last, st.mode, rowVel(), steps);
+      show(st.notes);
+    };
+    const end = (e) => {
+      const d = st; st = null;
+      strip.releasePointerCapture?.(e.pointerId);
+      if (!d?.moved) return;
+      painted = true; setTimeout(() => { painted = false; }, 0); // the click that follows this release is not a tap
+      put(d.notes);
+    };
+    strip.onpointerup = end;
+    strip.onpointercancel = (e) => { if (st) { show(st.base); st = null; strip.releasePointerCapture?.(e.pointerId); } };
+  }
 
   function refresh() {
     const notes = h.notes(), need = stepsFor(notes);
@@ -66,9 +115,12 @@ export function mountSteps(host, h, L) {
         b.setAttribute("role", "gridcell");
         b.setAttribute("aria-pressed", String(v > 0));
         b.setAttribute("aria-label", `${name.textContent} ${s + 1}${v > 0 ? ` (${Math.round(v * 100)}%)` : ""}`);
-        b.onclick = () => put(cycleStep(h.notes(), note, s, +vel.value / 100, steps, rows));
+        b.dataset.step = String(s);
+        // A drag that painted more than one cell ends in a click on the last cell: `painted` swallows that one click.
+        b.onclick = () => { if (painted) { painted = false; return; } put(cycleStep(h.notes(), note, s, +vel.value / 100, steps, rows)); };
         strip.append(b);
       });
+      drag(strip, note, r, rows, () => +vel.value / 100);
       const del = document.createElement("button");
       del.type = "button"; del.className = "stepClear"; del.textContent = "✕";
       del.title = del.ariaLabel = `${L("נקה שורה", "Clear row")}: ${name.textContent}`;
