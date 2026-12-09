@@ -214,6 +214,8 @@ export interface KesherServices {
   leadMorning?: import("./lead-morning.js").LeadMorning;
   /** The link to the Kesher Cloud hub (off until the user turns it on). */
   hub?: HubClient;
+  /** The "was the PC down?" record (pc-alive.ts): when it was down, why, and the last few. */
+  pcAlive?: import("./pc-alive.js").PcAlive;
   /** Tasks on all your devices: the inbox in the user's Google Drive (tasks-sync.ts; off until turned on). */
   tasksSync?: import("./tasks-sync.js").TasksSync;
   /** "Who does it": gives a task or a work-list item to another executor (task-assign.ts). */

@@ -47,6 +47,8 @@ export const PUSH = {
   topic: "kesher-waiting",
   /** The notification's tag on the phone: a new one replaces the old one. */
   tag: "kesher-waiting",
+  /** The tag of the "PC offline" notice (its own, so the two never replace each other). */
+  offlineTag: "kesher-offline",
   /** What a tap opens. */
   url: "/#waiting",
 } as const;
@@ -207,11 +209,28 @@ export function pushText(n: number, lang: "he" | "en"): { title: string; body: s
 export async function sendPush(sub: PushSub, n: number, v: VapidKeys, o: { fetch: typeof fetch; now: number }, note?: SealedEnvelope): Promise<number> {
   // `note`: the newest ask sealed by the PC to this phone (the hub cannot open it); the service worker opens it and
   // shows the ask with two buttons. `lang` picks the service worker's words. Without a note: the count only.
-  const payload = JSON.stringify({ ...pushText(n, sub.lang), n, tag: PUSH.tag, url: PUSH.url, lang: sub.lang, ...(note ? { note } : {}) });
+  return deliver(sub, JSON.stringify({ ...pushText(n, sub.lang), n, tag: PUSH.tag, url: PUSH.url, lang: sub.lang, ...(note ? { note } : {}) }), v, o);
+}
+
+/**
+ * Sends a plain text notice ("the PC has been offline for 7 hours, 3 tasks waiting"): counts only, its own tag so it
+ * never replaces the "waiting for you" notification, a tap opens the hub page.
+ *
+ * @param sub - The browser's subscription.
+ * @param text - The words (the page's service worker cuts them at 80 and 200 characters).
+ * @param v - The hub's VAPID keys.
+ * @param o - The fetch to use and the time.
+ * @returns The push service's status.
+ */
+export async function sendNotice(sub: PushSub, text: { title: string; body: string }, v: VapidKeys, o: { fetch: typeof fetch; now: number }): Promise<number> {
+  return deliver(sub, JSON.stringify({ ...text, tag: PUSH.offlineTag, url: "/", lang: sub.lang }), v, o, PUSH.offlineTag);
+}
+
+async function deliver(sub: PushSub, payload: string, v: VapidKeys, o: { fetch: typeof fetch; now: number }, topic: string = PUSH.topic): Promise<number> {
   const body = await encryptPush(enc.encode(payload), sub.p256dh, sub.auth);
   const r = await o.fetch(sub.endpoint, {
     method: "POST",
-    headers: { authorization: await vapidAuth(sub.endpoint, v, o.now), "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: String(PUSH.ttlSec), urgency: "high", topic: PUSH.topic },
+    headers: { authorization: await vapidAuth(sub.endpoint, v, o.now), "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: String(topic === PUSH.topic ? PUSH.ttlSec : 6 * 3600), urgency: topic === PUSH.topic ? "high" : "normal", topic },
     body,
     redirect: "manual",
   });

@@ -5959,6 +5959,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .status-card-title { min-width: 0; }
 .status-card .item-card-open { min-height: 44px; flex-shrink: 0; }
 .status-lines, .status-lines > *, .status-note, .status-counts, .status-panel .fl-body, .status-panel .fl-body > * { min-width: 0; overflow-wrap: anywhere; }
+.computer-help, .computer-help-steps, .computer-help-option, .computer-help-panel .fl-body { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.computer-help-option { padding-inline-start: 10px; border-inline-start: 2px solid var(--border, #8884); gap: 4px; }
 .status-lines bdi, .status-panel .update-rollback-list dd { overflow-wrap: anywhere; word-break: break-word; }
 .status-counts .chip-text { white-space: nowrap; }
 .status-panel .code-release-msg { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }

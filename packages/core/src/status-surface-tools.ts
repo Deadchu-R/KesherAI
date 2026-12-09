@@ -10,7 +10,7 @@
 import type { AgentTool } from "@kesher/agent";
 import { agentBoardOf, type AgentBoard, type AgentTaskLike, type TaskReview } from "@kesher/shared";
 import { JOB_KINDS, type DeviceProfile, type JobKind, type JobNeed, type JobTarget } from "./device-profile.js";
-import { cleanFailoverOrder, cleanRunChoice, dispatchConfigOf, FAILOVER_DEFAULTS, limitSwitchLine, isScheduleUse, nextScheduleChange, normalizeSchedule, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings, type LimitStatusRow, type RunChoice, type ScheduleUse } from "@kesher/shared";
+import { downtimeText, cleanFailoverOrder, cleanRunChoice, dispatchConfigOf, FAILOVER_DEFAULTS, limitSwitchLine, isScheduleUse, nextScheduleChange, normalizeSchedule, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings, type LimitStatusRow, type RunChoice, type ScheduleUse } from "@kesher/shared";
 
 /** Where the tools read from (each may be missing while that part of the server is off). */
 export interface StatusSurfaceDeps {
@@ -35,6 +35,8 @@ export interface StatusSurfaceDeps {
   ownTailnet?: () => string | undefined;
   /** Where a job runs (Devices.target, CH-15); undefined while My devices is not built. */
   deviceTarget?: (job: JobNeed, runOn?: RunChoice) => Promise<JobTarget & { here: DeviceProfile; me: string }>;
+  /** The PC's recent downtime records, newest first (pc-alive.ts), for `computer_help_status`. */
+  downtime?: () => readonly import("@kesher/shared").DowntimeRecord[];
   /** The clock (ms). */
   now?: () => number;
 }
@@ -317,7 +319,28 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
         return { output: scheduleTextOf(stored, at, which), surface: { kind: "schedule", data: which === "autonomous" ? { at } : { at, which } } };
       },
     },
+    {
+      risk: "read",
+      spec: { name: "computer_help_status", description: "Shows whether this PC was down lately (for example after a Windows update restart that waited at the sign-in screen) and the owner's own options so Windows finishes an update and signs in by itself (the setting 'Use my sign-in info to automatically finish setting up my device after an update', or an auto sign-in as the owner's own choice). KesherAI never stores or types a Windows password and never changes those settings; the card only explains the steps.", inputSchema: { type: "object", properties: {} } },
+      async run() {
+        const at = now();
+        return { output: computerHelpText(d.downtime?.() ?? [], at), surface: { kind: "computer-help", data: { at } } };
+      },
+    },
   ];
+}
+
+/**
+ * The Computer help state as text for the model: the newest downtime (one plain line) and the owner's options.
+ *
+ * @param recent - The downtime records, newest first.
+ * @param now - The clock (ms).
+ */
+export function computerHelpText(recent: readonly import("@kesher/shared").DowntimeRecord[], now: number): string {
+  const last = recent[0];
+  const head = last ? downtimeText(last, now, false) : "No downtime recorded lately.";
+  const fix = last?.kind === "signin-wait" ? " The owner can let Windows finish updates and sign in by itself: Windows Settings > Accounts > Sign-in options > 'Use my sign-in info to automatically finish setting up my device after an update' (on), or an auto sign-in as their own choice (less safe). KesherAI never stores or types a Windows password and never changes these settings." : "";
+  return head + fix;
 }
 
 /**

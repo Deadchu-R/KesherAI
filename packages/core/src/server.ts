@@ -30,7 +30,7 @@ import { clearCodeIntelCache } from "@kesher/agent";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
-import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, features, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
+import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
 import type { HelperRunInfo } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
 import { saveConfig } from "./config.js";
@@ -182,6 +182,7 @@ import { CanvasStore } from "./canvas.js";
 import { GitHubAuth } from "./github.js";
 import { Runtimes } from "./runtimes.js";
 import { Devices } from "./devices.js";
+import { PcAlive } from "./pc-alive.js";
 import { McpManager, type McpServerConfig } from "./mcp.js";
 import { ExtensionStore } from "./mcpb.js";
 import { ClaudePluginStore } from "./claude-plugin-store.js";
@@ -770,7 +771,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     engine,
     library,
     projectFacts,
-    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => [...usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), ...geminiCodeTools({ view: () => taskInbox.chatCodeView() }), ...leadStatusTools({ tasks: () => taskInbox.list(), approvals: () => services.conversations.pendingApprovals().length }), ...companionStatusTools({ status: () => readCompanionStatus(paths.root) }), ...pluginSandboxTools({ plugins: () => claudePlugins.list(), extensions: () => extensions.list(), status: () => pluginSandbox.status() }), ...pluginUpdateTools({ settings: () => config.claudePlugins, last: () => pluginUpdater.lastResult(), marketplaces: () => claudePlugins.marketplaces() }), ...notifyCategoriesTools({ switches: () => config.notifications.categories, recent: () => notifier.sent }), ...watchNotifyTools(), ...connectorToolsTools(), ...statusSurfaceTools({ limits: () => taskInbox.limitsView(), quietHours: () => config.notifications.quietHours, unloadHours: () => config.guard.unloadHours, version: () => updater.version(), guard: () => services.updateGuard?.view(), autonomy: () => services.autonomy?.view(), inbox: () => config.taskInbox, tasks: () => taskInbox.list(), review: (id) => taskInbox.review(id), ownTailnet: () => config.privacy.ownTailnet, deviceTarget: (job, runOn) => devices.target(job, runOn) }), ...stuckStopTools({ inbox: () => config.taskInbox, putInbox: (body) => localCall(config.port, "PUT", "/api/task-inbox/settings", body) }), ...remoteControlTools({ settings: () => ({ enabled: !!config.remoteDesktop.enabled, hasPin: !!config.remoteDesktop.pinHash }), monitors: () => services.displays?.list() ?? [], capture: () => (services.nativeCapture?.status().state === "on" ? "native" : "jpeg") }), ...remoteCaptureTools({ view: async () => (await localCall<NativeView>(config.port, "GET", "/api/remote-desktop/native")).json, set: async (enabled) => (await localCall<NativeView>(config.port, "PUT", "/api/remote-desktop/native", { enabled })).json, measure: async (seconds) => { const r = await localCall<NativeView & { error?: string }>(config.port, "POST", "/api/remote-desktop/native/measure", seconds !== undefined ? { seconds } : {}); if (r.status >= 400) throw new Error(r.json.error ?? `error ${r.status}`); return r.json; } }), ...designPublishTools({ store: () => services.designProposals }), ...designCanvasTools({ store: () => services.designProposals }), ...geminiBatchTools({ list: () => services.geminiBatches?.list() }), ...tuneTools({ models: localGgufs, post: (body) => localCall<Record<string, unknown>>(config.port, "POST", "/api/models/moe-tune", body) })], diskTools: () => diskTools({ index: (drive) => loadIndexFor(paths.root, drive, diskEnv()), extra: () => loadImportedSource(paths.root, diskEnv()), env: diskEnv(), growth: () => diskGrowth(paths.root), dupes: () => readFile(join(paths.root, "disk-dupes.json"), "utf8").then((t) => JSON.parse(t) as DupeResult, () => undefined) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}), heavyRoute: { target: (job, runOn) => devices.target(job, runOn), peer: (id) => devices.peer(id), saveAsset: async (data, mimeType, from) => (await assets.save(data, mimeType, { sourceModelId: `device:${from}` })).id } }),
+    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => [...usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), ...geminiCodeTools({ view: () => taskInbox.chatCodeView() }), ...leadStatusTools({ tasks: () => taskInbox.list(), approvals: () => services.conversations.pendingApprovals().length }), ...companionStatusTools({ status: () => readCompanionStatus(paths.root) }), ...pluginSandboxTools({ plugins: () => claudePlugins.list(), extensions: () => extensions.list(), status: () => pluginSandbox.status() }), ...pluginUpdateTools({ settings: () => config.claudePlugins, last: () => pluginUpdater.lastResult(), marketplaces: () => claudePlugins.marketplaces() }), ...notifyCategoriesTools({ switches: () => config.notifications.categories, recent: () => notifier.sent }), ...watchNotifyTools(), ...connectorToolsTools(), ...statusSurfaceTools({ downtime: () => pcAlive.recent(7), limits: () => taskInbox.limitsView(), quietHours: () => config.notifications.quietHours, unloadHours: () => config.guard.unloadHours, version: () => updater.version(), guard: () => services.updateGuard?.view(), autonomy: () => services.autonomy?.view(), inbox: () => config.taskInbox, tasks: () => taskInbox.list(), review: (id) => taskInbox.review(id), ownTailnet: () => config.privacy.ownTailnet, deviceTarget: (job, runOn) => devices.target(job, runOn) }), ...stuckStopTools({ inbox: () => config.taskInbox, putInbox: (body) => localCall(config.port, "PUT", "/api/task-inbox/settings", body) }), ...remoteControlTools({ settings: () => ({ enabled: !!config.remoteDesktop.enabled, hasPin: !!config.remoteDesktop.pinHash }), monitors: () => services.displays?.list() ?? [], capture: () => (services.nativeCapture?.status().state === "on" ? "native" : "jpeg") }), ...remoteCaptureTools({ view: async () => (await localCall<NativeView>(config.port, "GET", "/api/remote-desktop/native")).json, set: async (enabled) => (await localCall<NativeView>(config.port, "PUT", "/api/remote-desktop/native", { enabled })).json, measure: async (seconds) => { const r = await localCall<NativeView & { error?: string }>(config.port, "POST", "/api/remote-desktop/native/measure", seconds !== undefined ? { seconds } : {}); if (r.status >= 400) throw new Error(r.json.error ?? `error ${r.status}`); return r.json; } }), ...designPublishTools({ store: () => services.designProposals }), ...designCanvasTools({ store: () => services.designProposals }), ...geminiBatchTools({ list: () => services.geminiBatches?.list() }), ...tuneTools({ models: localGgufs, post: (body) => localCall<Record<string, unknown>>(config.port, "POST", "/api/models/moe-tune", body) })], diskTools: () => diskTools({ index: (drive) => loadIndexFor(paths.root, drive, diskEnv()), extra: () => loadImportedSource(paths.root, diskEnv()), env: diskEnv(), growth: () => diskGrowth(paths.root), dupes: () => readFile(join(paths.root, "disk-dupes.json"), "utf8").then((t) => JSON.parse(t) as DupeResult, () => undefined) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}), heavyRoute: { target: (job, runOn) => devices.target(job, runOn), peer: (id) => devices.peer(id), saveAsset: async (data, mimeType, from) => (await assets.save(data, mimeType, { sourceModelId: `device:${from}` })).id } }),
     coach,
     memory,
     computer,
@@ -1270,9 +1271,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       local: { loaded: eng.running && !!eng.modelPath, ...(eng.modelPath ? { model: eng.modelPath } : {}) },
     }), Date.now());
   };
+  // "Was the PC down?": the last-alive time is written every minute; the start compares it with the system's boot time.
+  const pcAlive = new PcAlive(paths.root);
+  if (!options.worker) await pcAlive.start().catch(() => undefined);
   const hub = new HubClient({
     activity,
     direct: () => tailscaleWatch.current(),
+    downtime: () => pcAlive.latest(),
+    quiet: () => cleanQuietHint({ schedule: config.notifications.quietHours, tz: new Date().getTimezoneOffset() }),
     settings: () => config.hub,
     persist,
     board: taskBoard,
@@ -1489,6 +1495,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.hub = hub;
   // The `manage_tasks` tool of every chat talks to the same task chat desk as the hub page and the Tasks page.
   services.taskChat = (ask) => hub.taskChat(ask);
+  services.pcAlive = pcAlive;
   hubRef.client = hub;
   // Autonomy loop 4/5: the self-check and rollback after an update, and the engine plugins updated at free moments.
   if (!options.worker) {
@@ -1669,6 +1676,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // so nothing touches the data folder after close (tests remove it right after; Windows refused while it was open).
   app.addHook("onClose", async () => { services.geminiReader?.stop(); await gateRestore; });
   app.addHook("onClose", async () => claudeUsage.stop());
+  app.addHook("onClose", async () => pcAlive.stop());
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());
   app.addHook("onClose", async () => taskInbox.flushCommits().catch(() => undefined));
