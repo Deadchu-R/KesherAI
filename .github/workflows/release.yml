@@ -195,11 +195,11 @@ jobs:
           # Windows: the packaged app itself starts and its server runs in its own process (scripts/smoke-desktop.mjs),
           # before anything is uploaded to the release.
           if [ "$RUNNER_OS" = "Windows" ]; then
-            pnpm --filter @kesher/desktop exec electron-builder --win --dir --publish never
+            pnpm --filter @kesher/desktop exec electron-builder --config electron-builder.config.cjs --win --dir --publish never
             node scripts/smoke-desktop.mjs apps/desktop/out/win-unpacked/KesherAI.exe
           fi
           for attempt in 1 2 3 4; do
-            pnpm --filter @kesher/desktop exec electron-builder --publish always && exit 0
+            pnpm --filter @kesher/desktop exec electron-builder --config electron-builder.config.cjs --publish always && exit 0
             echo "Build attempt $attempt failed; trying again in $((attempt * 60)) seconds."
             sleep $((attempt * 60))
           done
@@ -223,7 +223,7 @@ jobs:
       # Signed Windows build (docs/CODE_SIGNING.md): the app's files are signed by SignPath, then
       # packed into the installer, which is signed too, then published. Each signing waits for an approver.
       - if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
-        run: pnpm --filter @kesher/desktop exec electron-builder --win --dir --publish never
+        run: pnpm --filter @kesher/desktop exec electron-builder --config electron-builder.config.cjs --win --dir --publish never
       # The packaged app starts and its server runs in its own process (scripts/smoke-desktop.mjs), before signing.
       - if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
         run: node scripts/smoke-desktop.mjs apps/desktop/out/win-unpacked/KesherAI.exe

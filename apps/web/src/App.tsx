@@ -47,6 +47,7 @@ import { PageBoundary, SlowLoading } from "./PageBoundary";
 import { safeDecode } from "./stale-shell";
 import { Reconnecting } from "./Reconnect";
 import { ServerBusy } from "./ServerBusy";
+import { DepMissingHost } from "./DepMissingHost";
 import { PcDrop } from "./PcDrop";
 import { UpdatedCard } from "./UpdatedCard";
 import { ResumeCard } from "./ResumeCard";
@@ -460,6 +461,7 @@ export function App() {
       <PairPrompt />
       <Reconnecting />
       <ServerBusy />
+      <DepMissingHost />
       <PcDrop />
       <VersionWatch />
       <main className="main" id="main-content">

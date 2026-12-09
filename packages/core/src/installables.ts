@@ -8,12 +8,13 @@
  * downloads by itself, and no path comes from the chat or the model: things are saved in the folders set in Settings.
  */
 import type { AgentTool } from "@kesher/agent";
+import { OPTIONAL_DEPS } from "./optional-deps.js";
 
 /**
  * Where an installable is saved: the models folder, the engines folder (which moves to the heavy-data drive), or the
  * vision models' folder (on the heavy-data drive too, vision-service.ts).
  */
-export type InstallFolder = "models" | "engines" | "vision" | "plugins";
+export type InstallFolder = "models" | "engines" | "vision" | "plugins" | "deps";
 
 /** What the Install window shows about one thing, before any live state. */
 export interface InstallableInfo {
@@ -42,6 +43,8 @@ export const INSTALLABLES: readonly InstallableInfo[] = [
   { id: "sound-editor", he: "עורך סאונד", en: "Sound editor", aboutHe: "גל קול בסגנון Audition: חיתוך, דהייה, עוצמה ותמלול.", aboutEn: "A waveform after Audition: cut, fade, volume and the transcript.", folder: "plugins" },
   { id: "model-editor", he: "עורך תלת ממד", en: "3D editor", aboutHe: "חלקים, חומרים ומידות של מודל תלת ממד בסגנון Blender.", aboutEn: "Parts, materials and measurements of a 3D model, after Blender.", folder: "plugins" },
   { id: "ffmpeg", he: "FFmpeg", en: "FFmpeg", aboutHe: "קורא וממיר קבצי שמע ווידאו.", aboutEn: "Reads and converts audio and video files.", folder: "engines" },
+  // The optional npm packages the lean installer leaves out (optional-deps.ts): downloaded at first use, one tap.
+  ...OPTIONAL_DEPS.map((d): InstallableInfo => ({ id: d.id, he: d.he, en: d.en, aboutHe: d.aboutHe, aboutEn: d.aboutEn, folder: "deps" })),
 ];
 
 /** The tool's name; its call shows the Install button in the chat (ChatCards/InstallOffer). */

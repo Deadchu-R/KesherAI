@@ -67,3 +67,19 @@ test("the editors are installables: installed means the part is on, installing t
   assert.notEqual(config.plugins["sound-editor"]?.enabled, false, "its plugin is not disabled");
   assert.equal(((await app.inject({ method: "GET", url: "/api/installables/sound-editor" })).json() as { ready: boolean }).ready, true);
 });
+
+test("an optional part shows its size in MB and where one-tap installs go, and lists with ?folder=deps", async () => {
+  const s = { config: { activeModels: {} }, paths: { models: "/data/models", engines: "/data/engines", plugins: "/data/plugins" }, library: { summary: () => undefined }, conversations: {} } as unknown as KesherServices;
+  const app = Fastify();
+  await installableRoutes(app, s);
+  const v = (await app.inject({ method: "GET", url: "/api/installables/dep-fsrs" })).json() as { sizeMb: number; where: string; folder: string; busy: boolean; error?: string };
+  assert.equal(v.folder, "deps");
+  assert.match(v.where.replace(/\\/g, "/"), /\/deps$/);
+  assert.ok(v.sizeMb > 0 && v.sizeMb < 10);
+  assert.equal(v.busy, false);
+  assert.equal(v.error, undefined);
+  const all = (await app.inject({ method: "GET", url: "/api/installables?folder=deps" })).json() as Array<{ id: string }>;
+  assert.equal(all.length, 8);
+  assert.ok(all.every((i) => i.id.startsWith("dep-")));
+  assert.equal((await app.inject({ method: "GET", url: "/api/installables" })).statusCode, 400);
+});

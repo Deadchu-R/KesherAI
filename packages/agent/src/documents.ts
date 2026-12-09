@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import type { AgentTool } from "./tools.js";
+import { optionalImport } from "./optional.js";
 import { resolveForTool } from "./workspace.js";
 
 /**
@@ -31,7 +32,7 @@ export async function documentText(data: Uint8Array, name: string): Promise<Docu
     return { name, kind: "pdf", pages: (text as string[]).map((p) => p.replace(/[ \t]+\n/g, "\n").trim()) };
   }
   if (ext === ".docx") {
-    const mammoth = await import("mammoth");
+    const mammoth = await optionalImport<typeof import("mammoth")>("mammoth", "Reading Word files", "קריאת קובצי Word");
     const { value } = await mammoth.extractRawText({ buffer: Buffer.from(data) });
     return { name, kind: "docx", pages: chunk(value.replace(/\n{3,}/g, "\n\n").trim(), 3000) };
   }

@@ -3,6 +3,7 @@ import { FileChips, MadeMedia, MediaView, fileUrl } from "./MediaView";
 import { SentFileCard } from "./chat/SentFileCard";
 import { MemoryChip } from "./chat/MemoryChip";
 import { InstallOffer } from "./chat/InstallOffer";
+import { DepInstallCard } from "./DepInstallCard";
 import { mediaKindOf } from "./chat/chat-inline";
 import { JobProgressView, MEDIA_JOB, RunInBackground, useChatLive } from "./chat/ChatLive";
 import { ResultActions, useQuickNames } from "./chat/ResultActions";
@@ -164,7 +165,8 @@ export function ActivityGroup({ steps, live, renderStep, convId, liveOutput, aft
     const input = (s.call.input ?? {}) as { id?: unknown; why?: unknown };
     if (s.call.name === "offer_install") return s.result?.ok && /Install button/.test(s.result.output) && typeof input.id === "string" ? [{ key: s.call.callId, id: input.id, why: typeof input.why === "string" ? input.why : undefined }] : [];
     // computer_find / browser_find_visual without a vision model: the tool itself asks for the button (vision-find-tools.ts).
-    const mark = /^(computer_find|browser_find_visual)$/.test(s.call.name) ? /\[offer_install:([\w-]+)\]/.exec(s.result?.output ?? "") : null;
+    // Any tool that needs an optional part which is not installed ends its error with the same mark (the part's one-tap card).
+    const mark = /^(computer_find|browser_find_visual)$/.test(s.call.name) || s.result?.ok === false ? /\[offer_install:([\w-]+)\]\s*$/.exec(s.result?.output ?? "") : null;
     return mark ? [{ key: s.call.callId, id: mark[1]!, why: undefined }] : [];
   });
   // Older builds only said "Built dist/x.exe." in their output.
@@ -258,7 +260,7 @@ export function ActivityGroup({ steps, live, renderStep, convId, liveOutput, aft
       {stepButtons.map((b) => <ResultActions key={b.key} actions={b.list} label={t("actionsStep")} />)}
       {cards.length > 0 && convId && <div className="made">{cards.map((c) => <SentFileCard key={`${c.path}`} convId={convId} card={c} />)}</div>}
       {made.length > 0 && convId && <div className="made">{made.map((f) => <FileCard key={f} convId={convId} path={f} />)}</div>}
-      {offers.length > 0 && <div className="memory-chips">{offers.map((o) => <InstallOffer key={o.key} id={o.id} {...(o.why ? { why: o.why } : {})} {...(convId ? { convId } : {})} />)}</div>}
+      {offers.length > 0 && <div className="memory-chips">{offers.map((o) => o.id.startsWith("dep-") ? <DepInstallCard key={o.key} id={o.id} {...(convId ? { convId } : {})} /> : <InstallOffer key={o.key} id={o.id} {...(o.why ? { why: o.why } : {})} {...(convId ? { convId } : {})} />)}</div>}
       {kept.length > 0 && <div className="memory-chips">{kept.map((k) => <MemoryChip key={k.key} note={k.note} {...(k.topic ? { topic: k.topic } : {})} />)}</div>}
       {sounds.length > 0 && (
         <div className="activity-audio">

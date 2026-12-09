@@ -1,8 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getLocale, he$ } from "../i18n";
 import { setParts, useParts, setSimple } from "../parts";
 import { refreshPluginUi } from "../plugins";
 import { toast } from "../library";
+import { api } from "../api";
+import { DepInstallCard } from "../DepInstallCard";
+import type { InstallView } from "../chat/InstallOffer";
+import "../dep-install.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -15,6 +19,9 @@ export function PartsPage() {
   const { parts, simple } = useParts();
   const [busy, setBusy] = useState("");
   const he = getLocale() === "he";
+  // The optional tools the lean installer leaves out: each has its own one-tap card (DepInstallCard).
+  const [tools, setTools] = useState<InstallView[]>([]);
+  useEffect(() => void api<InstallView[]>("/api/installables?folder=deps").then(setTools, () => undefined), []);
   const change = async (body: Parameters<typeof setParts>[0], key: string) => {
     setBusy(key);
     try {
@@ -78,6 +85,13 @@ export function PartsPage() {
           </label>
         ))}
       </div>
+      {tools.length > 0 && (
+        <>
+          <h2>{L("כלים אופציונליים", "Optional tools")}</h2>
+          <p className="muted">{L("חלקים קטנים שלא נכללים בהתקנה כדי שהיא תישאר קטנה ומהירה. כל אחד יורד פעם אחת, כשצריך אותו או מכאן.", "Small parts that are not in the installer, so it stays small and fast. Each downloads once, when something needs it or from here.")}</p>
+          <div className="dep-list">{tools.map((t) => <DepInstallCard key={t.id} id={t.id} view={t} />)}</div>
+        </>
+      )}
     </div>
   );
 }

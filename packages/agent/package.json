@@ -19,7 +19,9 @@
   "dependencies": {
     "@kesher/shared": "workspace:*",
     "diff": "^9.0.0",
-    "mammoth": "^1.13.0",
     "unpdf": "^1.9.1"
+  },
+  "optionalDependencies": {
+    "mammoth": "^1.13.0"
   }
 }

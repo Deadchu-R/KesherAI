@@ -5,6 +5,7 @@
  * and the UI. The desktop app and `pnpm dev` both start here. See docs/CODE_GUIDE.md (Hebrew) and
  * docs/ARCHITECTURE.md for the walk-through.
  */
+import { MissingDependencyError } from "./lazy-deps.js";
 import { LeadMorning } from "./lead-morning.js";
 import { LeadInbox } from "./lead-inbox.js";
 import { ClaudeUsageWatch } from "./claude-usage.js";
@@ -1494,6 +1495,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // a Unity project without the Bridge package filled the log).
     if ((err.statusCode ?? 500) < 500) return;
     services.faults.add({ kind: "server", where: `${req.method} ${req.routeOptions?.url ?? req.url.split("?")[0]}`, message: `${err.message}\n${(err.stack ?? "").split("\n").slice(1, 7).join("\n")}`.trim() });
+  });
+  // A feature that needs an optional package that is not installed: 424 with what the page needs for its Install card
+  // (the id, both languages). Every other error goes on the way it always did.
+  app.setErrorHandler((err, _req, reply) => {
+    if (err instanceof MissingDependencyError) {
+      return reply.code(424).send({ error: err.message, errorHe: err.messageHe, code: err.code, installId: err.installId, pkg: err.pkg });
+    }
+    return reply.send(err);
   });
   // `[perf] slow route=… ms=…` for any answer over a second (the route pattern, never ids or query strings).
   logSlowRoutes(app);

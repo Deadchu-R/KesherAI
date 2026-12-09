@@ -10,6 +10,21 @@ import { ensureEngine } from "./engine.js";
 import { PARTS, VISION_MODELS, partOn } from "@kesher/shared";
 import { apply as applyParts } from "./parts.js";
 import { visionServiceOf } from "../vision-service.js";
+import { OPTIONAL_DEPS } from "../optional-deps.js";
+import { availableDep, getDepsDir, setDepsDir } from "../dep-store.js";
+import { DepInstaller, planOf } from "../dep-install.js";
+import { lazyImport } from "../lazy-deps.js";
+import { setOptionalLoader } from "@kesher/agent";
+
+/** One package installer per app (it remembers what is running and what failed). */
+const installers = new WeakMap<KesherServices, DepInstaller>();
+
+/** @param s - Services. @returns The app's installer for optional npm packages. */
+function depInstallerFor(s: KesherServices): DepInstaller {
+  let d = installers.get(s);
+  if (!d) installers.set(s, (d = new DepInstaller(s.downloads)));
+  return d;
+}
 
 /** One installable's live side: is it here, is it installing, how big, and how to install it with the app's own installer. */
 interface Live {
@@ -39,7 +54,20 @@ const WAIT_MS = 4 * 60 * 60_000;
 function liveOf(s: KesherServices): Record<string, Live> {
   const media = { sd: s.sd, downloads: s.downloads, config: s.config, modelsDir: () => s.paths.models, save: () => s.saveConfig() };
   let ffmpegBusy = false;
+  const deps = (): DepInstaller => depInstallerFor(s);
   return {
+    // The optional npm packages: ready when loadable, installing runs the lock's tarballs through the downloads.
+    ...Object.fromEntries(
+      OPTIONAL_DEPS.map((d): [string, Live] => [
+        d.id,
+        {
+          ready: async () => availableDep(d.pkg),
+          busy: async () => deps().state(d.pkg)?.phase === "running",
+          sizeGb: async () => planOf(d.pkg).bytes / 1024 ** 3,
+          start: async () => void deps().install(d.pkg).catch(() => undefined),
+        },
+      ]),
+    ),
     "image-model": {
       ready: async () => {
         const id = s.config.activeModels.image;
@@ -142,6 +170,12 @@ export interface InstallView extends InstallableInfo {
   changeHref: string;
   ready: boolean;
   busy: boolean;
+  /** The size in MB (the packages are small, so GB would round to nothing). */
+  sizeMb?: number;
+  /** While it installs: 0 to 1. */
+  progress?: number;
+  /** Why the last install failed. */
+  error?: string;
 }
 
 /**
@@ -152,11 +186,20 @@ export interface InstallView extends InstallableInfo {
  *   `continueText` is sent to the chat so it goes on with the request (the user's text, at most 300 characters).
  */
 export async function installableRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
+  // Optional npm packages: where one-tap installs go, and the loader the agent package uses for its own (mammoth).
+  setDepsDir(join(s.paths.engines, "deps"));
+  setOptionalLoader(lazyImport);
   const live = liveOf(s);
   /** Chats waiting for an install, by installable id, with the text that continues each. */
   const waiting = new Map<string, Map<string, string>>();
   s.conversations.installReady = (id) => live[id]?.ready() ?? Promise.resolve(false);
 
+  /** Progress and the last failure of a package install (the installer's own state). */
+  const depProgress = (id: string): { progress?: number; error?: string } => {
+    const pkg = OPTIONAL_DEPS.find((d) => d.id === id)?.pkg;
+    const st = pkg ? depInstallerFor(s).state(pkg) : undefined;
+    return st ? { progress: Math.round(st.progress * 100) / 100, ...(st.error ? { error: st.error } : {}) } : {};
+  };
   const view = async (info: InstallableInfo): Promise<InstallView> => {
     const l = live[info.id]!;
     const [ready, busy, sizeGb] = await Promise.all([l.ready().catch(() => false), l.busy().catch(() => false), l.sizeGb().catch(() => undefined)]);
@@ -164,10 +207,12 @@ export async function installableRoutes(app: FastifyInstance, s: KesherServices)
       ...info,
       ...(sizeGb !== undefined ? { sizeGb: Math.round(sizeGb * 10) / 10 } : {}),
       ...(l.approx ? { approx: true } : {}),
-      where: info.folder === "plugins" ? s.paths.plugins : info.folder === "vision" ? (visionServiceOf(s.config)?.dir() ?? s.paths.models) : info.folder === "models" ? s.paths.models : s.paths.engines,
+      where: info.folder === "deps" ? (getDepsDir() ?? join(s.paths.engines, "deps")) : info.folder === "plugins" ? s.paths.plugins : info.folder === "vision" ? (visionServiceOf(s.config)?.dir() ?? s.paths.models) : info.folder === "models" ? s.paths.models : s.paths.engines,
       changeHref: info.folder === "models" ? "#/models" : info.folder === "plugins" ? "#/parts" : "#/settings/computer",
       ready,
       busy: busy && !ready,
+      ...(info.folder === "deps" && sizeGb !== undefined ? { sizeMb: Math.round((sizeGb * 1024) * 10) / 10 } : {}),
+      ...(info.folder === "deps" ? depProgress(info.id) : {}),
     };
   };
 
@@ -177,12 +222,19 @@ export async function installableRoutes(app: FastifyInstance, s: KesherServices)
     while (Date.now() < until) {
       await new Promise((r) => setTimeout(r, 3000));
       if (await live[id]!.ready().catch(() => false)) break;
+      if (depProgress(id).error) break; // a failed package install: stop waiting, the card offers Try again
     }
     const chats = waiting.get(id);
     waiting.delete(id);
     if (!chats || !(await live[id]!.ready().catch(() => false))) return;
     for (const [chatId, text] of chats) await s.conversations.send(chatId, text).catch(() => undefined);
   };
+
+  // The optional packages, all at once (Settings › Parts shows them as a list of one-tap cards).
+  app.get<{ Querystring: { folder?: string } }>("/api/installables", async (req, reply) => {
+    if (req.query.folder !== "deps") return reply.code(400).send({ error: "Use ?folder=deps" });
+    return Promise.all(INSTALLABLES.filter((i) => i.folder === "deps").map(view));
+  });
 
   app.get<{ Params: { id: string } }>("/api/installables/:id", async (req, reply) => {
     const info = INSTALLABLES.find((i) => i.id === req.params.id);
@@ -199,7 +251,7 @@ export async function installableRoutes(app: FastifyInstance, s: KesherServices)
       if (chatId && text) await s.conversations.send(chatId, text).catch(() => undefined);
       return view(info);
     }
-    const first = !waiting.has(info.id);
+    const first = !waiting.has(info.id) || !!depProgress(info.id).error;
     const chats = waiting.get(info.id) ?? new Map<string, string>();
     if (chatId && text) chats.set(chatId, text);
     waiting.set(info.id, chats);

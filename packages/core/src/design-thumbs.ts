@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { CANVAS_THUMB } from "@kesher/shared";
 import { replaceFile } from "./replace-file.js";
+import { lazyImport } from "./lazy-deps.js";
 
 /** The little of `sharp` used here (the real module fits; tests pass a fake). */
 export interface SharpThumbLike {
@@ -23,7 +24,7 @@ export type SharpThumbLoader = () => Promise<SharpThumbLike | undefined>;
 let loaded: Promise<SharpThumbLike | undefined> | undefined;
 /** Loads the real `sharp` the first time a thumbnail is made (a failed load is not tried again). */
 const loadSharp: SharpThumbLoader = () => {
-  loaded ??= import("sharp").then((m) => m.default as unknown as SharpThumbLike).catch(() => undefined);
+  loaded ??= lazyImport<typeof import("sharp")>("sharp", "Fast picture processing", "עיבוד תמונות מהיר").then((m) => m.default as unknown as SharpThumbLike).catch(() => undefined);
   return loaded;
 };
 
