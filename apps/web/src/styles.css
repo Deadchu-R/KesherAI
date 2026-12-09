@@ -6109,3 +6109,14 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
   .guard-on-demand .wsched-day { min-width: 40px; }
 }
 .guard-banner > .grow { overflow-wrap: anywhere; }
+
+/* Faster capture (experimental): the measurement table fits 390 px (fixed columns, text wraps inside its cell) */
+.native-capture { min-width: 0; }
+.nc-hint { min-width: 12ch; overflow-wrap: anywhere; }
+.nc-result { min-width: 0; }
+.nc-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.nc-table th, .nc-table td { padding: var(--sp-1) var(--sp-2); text-align: start; overflow-wrap: anywhere; vertical-align: top; border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.25)); }
+.nc-table thead th { font-weight: 600; }
+.nc-table tbody th { font-weight: 400; width: 44%; }
+.nc-table td { font-variant-numeric: tabular-nums; }
+.native-capture progress { width: 100%; }

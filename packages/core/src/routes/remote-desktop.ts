@@ -10,7 +10,9 @@ import { CaptureMeter } from "../capture-meter.js";
 import { ffmpegExec } from "../media-prep.js";
 import { EncoderPicker, type VideoEncoder } from "../video-encoder.js";
 import { createRequire } from "node:module";
-import { NativeLive, loadNativeAddon } from "../native-live.js";
+import { NativeCaptureSwitch } from "../native-capture-switch.js";
+import { MEASURE_DEFAULT_SECONDS, MEASURE_MAX_SECONDS, MeasureJob, loadMeasures, readGpuEncodePct, runMeasure, saveMeasure } from "../capture-measure.js";
+import { join } from "node:path";
 import { BITRATE_STEPS, LiveVideo, spawnFfmpeg, stepBitrate, streamArgs, type RateState } from "../remote-video.js";
 
 /** The input kinds the phone may send. */
@@ -312,11 +314,62 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       return reply.code(403).send({ error: (err as Error).message });
     }
   });
-  // The native addon, when the desktop app found one that works (native-live.ts); one session at a time owns it.
-  const nativeLive = (() => {
-    const addon = loadNativeAddon(process.env.KESHER_NATIVE_ADDON, createRequire(import.meta.url));
-    return addon ? new NativeLive(addon) : undefined;
-  })();
+  // The native capture (native-live.ts): switched on in Settings (or by KESHER_NATIVE_CAPTURE=1), loaded at its first
+  // use, JPEG after three failures; one session at a time owns it.
+  const native = new NativeCaptureSwitch({ enabled: () => !!s.config.remoteDesktop.nativeCapture, env: process.env, load: createRequire(import.meta.url) });
+  s.nativeCapture = native;
+  const measureFile = join(s.paths.root, "native-capture-measure.json");
+  const measureJob = new MeasureJob();
+  /** The switch, what it is doing, the last measurement and how a running one is going (the page, the phone and the chat tools read this). */
+  const nativeView = async () => ({ ...native.status(), job: measureJob.get(), measures: await loadMeasures(measureFile) });
+  app.get("/api/remote-desktop/native", async () => nativeView());
+  // Any signed-in device (the phone included) may change this: it is a speed setting, it opens no access to the computer.
+  // Saving it (even with the same value) makes native try again after it fell back to JPEG.
+  app.put<{ Body: { enabled?: boolean } }>("/api/remote-desktop/native", { bodyLimit: 1024 }, async (req, reply) => {
+    const b = req.body ?? {};
+    if (typeof b.enabled !== "boolean") return reply.code(400).send({ error: "enabled must be true or false." });
+    s.config.remoteDesktop = { ...s.config.remoteDesktop, nativeCapture: b.enabled };
+    native.reset();
+    await s.saveConfig();
+    return nativeView();
+  });
+  // Measure: native, then JPEG, a few seconds each, the same capture code as the live view; not while a phone is watching.
+  app.post<{ Body: { seconds?: number } }>("/api/remote-desktop/native/measure", { bodyLimit: 1024 }, async (req, reply) => {
+    if (measureJob.running) return reply.code(409).send({ error: "A measurement is already running." });
+    if (rd.status().active || nativeOwner !== undefined) return reply.code(409).send({ error: "Disconnect the phone's live view first: the measurement needs the screen capture to itself." });
+    const src = rd.measureSource();
+    if (!src) return reply.code(409).send({ error: "No screen to capture (the desktop app gives the monitors)." });
+    const seconds = Math.max(1, Math.min(MEASURE_MAX_SECONDS, Math.round(Number(req.body?.seconds ?? MEASURE_DEFAULT_SECONDS)) || MEASURE_DEFAULT_SECONDS));
+    const mon = src.list.find((d) => d.primary) ?? src.list[0]!;
+    // Native is tried even with the switch off (the test is how the owner decides to turn it on); when it cannot run, only
+    // JPEG is measured and the result says why.
+    const t = native.trial();
+    const nl = "live" in t ? t.live : undefined;
+    const st = native.status();
+    measureJob.start(
+      seconds,
+      async (onPhase) => {
+        try {
+          return await runMeasure({
+            seconds,
+            platform: process.platform,
+            ...(nl ? { nativeStep: () => { const u = nl.next(src.list, mon.id, 60); return u === undefined ? undefined : u === null ? null : u.data.length; } } : {}),
+            ...(!nl && "reason" in t ? { nativeReason: t.reason } : {}),
+            info: { ...(st.capture ? { capture: st.capture } : {}), ...(st.encoder ? { encoder: st.encoder } : {}) },
+            jpegStep: () => src.shot(mon.id, 1280),
+            gpuEncodePct: () => readGpuEncodePct(),
+            onPhase,
+          });
+        } finally {
+          nl?.close(); // frees the GPU for the next viewer
+        }
+      },
+      async (r) => {
+        await saveMeasure(measureFile, r);
+      },
+    );
+    return reply.code(202).send(await nativeView());
+  });
   let nativeOwner: unknown;
   /** FFmpeg and the encoder for the live H.264 stream, found once (undefined: no FFmpeg here, the viewer gets JPEG). */
   let setup: Promise<{ ff: string; enc: VideoEncoder } | undefined> | undefined;
@@ -376,7 +429,10 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     };
     // Native capture (docs/REMOTE_CAPTURE.md part 2): when the desktop app found a working addon, one monitor at a time
     // comes as H.264 from the GPU; any trouble gives that picture (and, after three, the session) to the path above.
-    const useNative = () => (nativeLive && nativeLive.active && (nativeOwner === undefined || nativeOwner === socket) ? nativeLive : undefined);
+    const useNative = () => {
+      const nl = measureJob.running ? undefined : native.current();
+      return nl && (nativeOwner === undefined || nativeOwner === socket) ? nl : undefined;
+    };
     /** Sends one native picture when native can serve this view; returns whether a picture or "unchanged" was handled. */
     const nativeStep = (): boolean => {
       const nl = useNative();
@@ -469,7 +525,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       lastTouch = Date.now();
       // stats: the JPEG path's frame time, fps, bandwidth and CPU (the baseline for native capture, docs/REMOTE_CAPTURE.md).
       if (m.t === "ping") return void say({ t: "pong", n: m.n, stats: meter.summary() });
-      if (m.t === "keyframe") return nativeOwner === socket ? nativeLive?.keyframe() : live?.keyframe();
+      if (m.t === "keyframe") return nativeOwner === socket ? native.peek()?.keyframe() : live?.keyframe();
       if (m.t === "retry") return retryNow?.();
       if (m.t === "view") {
         view = { w: Math.min(1920, Math.max(320, Math.round(m.w ?? view.w))), d: m.d ?? view.d, active: m.active === true, video: m.video ?? view.video };
@@ -486,7 +542,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       live?.close();
       if (nativeOwner === socket) {
         nativeOwner = undefined;
-        nativeLive?.close();
+        native.peek()?.close();
       }
       void rd.release();
     });

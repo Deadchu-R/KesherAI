@@ -29,6 +29,7 @@ export const EXPOSURE_AREAS: readonly ExposureArea[] = [
   { id: "pictures", he: "תמונות", en: "Pictures", about: "make, edit, upscale or animate a picture; tileable PBR textures (and cleaning noise from them) and 2D game sprites", tools: /^(generate_image|edit_image|upscale_image|animate_picture|make_pbr_texture|make_ui_sprite|texture_denoise)$/, changesFiles: true },
   { id: "video", he: "וידאו", en: "Video", about: "make a video clip from a prompt or a picture", tools: /^generate_video$/, changesFiles: true },
   { id: "engines", he: "מנועי משחק", en: "Game engines", about: "Unity, Unreal and Godot projects: create, inspect, build, blockout levels, import assets, check a project", tools: /^(unity_|unreal_|godot_|uefn_|game_(find|workspace)$|mod_(new|build)$)/, changesFiles: true },
+  { id: "remote", he: "שליטה מהטלפון", en: "Remote control", about: "the phone's live view of this computer: switch 'Faster capture' (GPU H.264) on or off and measure it (frame time, fps, CPU, GPU encode, kbps)", tools: /^remote_capture_/, changesFiles: false },
   { id: "study", he: "לימוד", en: "Study", about: "flashcards, quizzes and study decks (read what is due, add a card)", tools: /^(study_|flashcards?_|quiz_|deck_)/, changesFiles: false },
 ];
 

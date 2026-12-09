@@ -1,9 +1,11 @@
 /**
  * The native capture path for the phone's remote viewer, on the server side: the Rust addon (native/remote-capture)
  * captures one monitor on the GPU and hands over H.264 access units, which the live WebSocket sends exactly like the
- * FFmpeg path's. JPEG (remote-desktop.ts) stays the default and the fallback: this is used only when the desktop app
- * found a working addon and said so (the `KESHER_NATIVE_ADDON` variable, set by apps/desktop/src/main.ts for the server
- * process), and three failures in a row drop it until restart. Plan and measurements: docs/REMOTE_CAPTURE.md.
+ * FFmpeg path's. JPEG (remote-desktop.ts) stays the default and the fallback: this is used only when the owner switched
+ * it on (Settings > Computer > Remote control, or `KESHER_NATIVE_CAPTURE=1`; native-capture-switch.ts) and the desktop
+ * app found the addon file (the `KESHER_NATIVE_ADDON` variable, set by apps/desktop/src/main.ts for the server
+ * process), and three failures in a row drop it until the switch is turned off and on. Plan and measurements:
+ * docs/REMOTE_CAPTURE.md.
  *
  * Everything here is pure or takes the addon as an argument, so it is tested with a fake addon on any platform.
  */
@@ -41,6 +43,8 @@ export interface NativeAddon {
   keyframe(): void;
   setBitrate(kbps: number): void;
   close(): void;
+  /** JSON `{ ok: true, capture, encoder }` or `{ ok: false, reason }`; only enumerates, opens nothing. */
+  probe?(): string;
 }
 
 /** The only file names the server loads (the desktop app puts the file in its own resources; never a free path). */
@@ -49,18 +53,50 @@ const ADDON_NAME = /^kesher-remote-capture-(win32|darwin|linux)-(x64|arm64)\.nod
 /**
  * Loads the addon the desktop app named, or says why not. Never throws.
  *
+ * @param file - The value of `KESHER_NATIVE_ADDON` (empty: no addon file here).
+ * @param load - Node's `require` (a test gives its own).
+ */
+export function loadNativeAddonChecked(file: string | undefined, load: (f: string) => unknown): { addon: NativeAddon } | { error: string } {
+  if (!file || !ADDON_NAME.test(basename(file.replace(/\\/g, "/")))) return { error: "the native addon is not installed" };
+  try {
+    const m = load(file) as Partial<NativeAddon> | undefined;
+    const fns: Array<keyof NativeAddon> = ["apiVersion", "outputs", "open", "nextFrame", "keyframe", "setBitrate", "close"];
+    if (!m || fns.some((f) => typeof m[f] !== "function")) return { error: "the native addon is not KesherAI's" };
+    const v = m.apiVersion!();
+    return v === NATIVE_LIVE_API_VERSION ? { addon: m as NativeAddon } : { error: `the native addon speaks version ${v}, the app ${NATIVE_LIVE_API_VERSION}` };
+  } catch (err) {
+    return { error: `the native addon did not load (${String((err as Error)?.message ?? err).slice(0, 120)})` };
+  }
+}
+
+/**
+ * Like {@link loadNativeAddonChecked} without the reason.
+ *
  * @param file - The value of `KESHER_NATIVE_ADDON` (empty: native is off).
  * @param load - Node's `require` (a test gives its own).
  */
 export function loadNativeAddon(file: string | undefined, load: (f: string) => unknown): NativeAddon | undefined {
-  if (!file || !ADDON_NAME.test(basename(file.replace(/\\/g, "/")))) return undefined;
+  const r = loadNativeAddonChecked(file, load);
+  return "addon" in r ? r.addon : undefined;
+}
+
+/** What the addon's probe found: a working backend, or why there is none. */
+export type NativeProbe = { ok: true; capture: string; encoder: string } | { ok: false; reason: string };
+
+/**
+ * Asks the addon whether this machine can capture and encode in hardware (it only enumerates). An addon without a
+ * probe is taken as working (its first picture tells); an answer that is not understood is "not ok".
+ *
+ * @param addon - From {@link loadNativeAddonChecked}.
+ */
+export function probeNativeAddon(addon: NativeAddon): NativeProbe {
+  if (typeof addon.probe !== "function") return { ok: true, capture: "native", encoder: "hardware" };
   try {
-    const m = load(file) as Partial<NativeAddon> | undefined;
-    const fns: Array<keyof NativeAddon> = ["apiVersion", "outputs", "open", "nextFrame", "keyframe", "setBitrate", "close"];
-    if (!m || fns.some((f) => typeof m[f] !== "function")) return undefined;
-    return m.apiVersion!() === NATIVE_LIVE_API_VERSION ? (m as NativeAddon) : undefined;
+    const p = JSON.parse(addon.probe()) as { ok?: unknown; capture?: unknown; encoder?: unknown; reason?: unknown };
+    if (p.ok === true && typeof p.capture === "string" && typeof p.encoder === "string") return { ok: true, capture: p.capture.slice(0, 40), encoder: p.encoder.slice(0, 80) };
+    return { ok: false, reason: typeof p.reason === "string" ? p.reason.slice(0, 120) : "no native backend" };
   } catch {
-    return undefined;
+    return { ok: false, reason: "the native probe failed" };
   }
 }
 
@@ -192,14 +228,4 @@ export class NativeLive {
       /* already closed */
     }
   }
-}
-
-/**
- * Which capture path the desktop app switched on for this server process (it sets `KESHER_NATIVE_ADDON` only when the
- * addon works). Shown in the chat's remote-control card; the live view still falls back to JPEG per picture.
- *
- * @param env - `process.env`.
- */
-export function capturePathLabel(env: Record<string, string | undefined>): "native" | "jpeg" {
-  return env.KESHER_NATIVE_ADDON ? "native" : "jpeg";
 }

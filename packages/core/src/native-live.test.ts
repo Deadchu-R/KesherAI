@@ -97,9 +97,16 @@ test("NativeLive: three failures in a row drop native for good; a success in bet
   assert.equal(live.next(ds, "a", 10), undefined);
 });
 
-test("capturePathLabel: native only when the desktop app named a working addon", async () => {
-  const { capturePathLabel } = await import("./native-live.js");
-  assert.equal(capturePathLabel({}), "jpeg");
-  assert.equal(capturePathLabel({ KESHER_NATIVE_ADDON: "" }), "jpeg");
-  assert.equal(capturePathLabel({ KESHER_NATIVE_ADDON: "/r/native/kesher-remote-capture-win32-x64.node" }), "native");
+test("loadNativeAddonChecked says why; probeNativeAddon reads the addon's own answer", async () => {
+  const { loadNativeAddonChecked, probeNativeAddon } = await import("./native-live.js");
+  const ok = fakeAddon([]).addon;
+  const file = "/r/native/kesher-remote-capture-win32-x64.node";
+  assert.deepEqual(loadNativeAddonChecked(undefined, () => ok), { error: "the native addon is not installed" });
+  assert.match((loadNativeAddonChecked(file, () => ({ ...ok, apiVersion: () => 2 })) as { error: string }).error, /version 2/);
+  assert.match((loadNativeAddonChecked(file, () => { throw new Error("bad dll"); }) as { error: string }).error, /did not load \(bad dll\)/);
+  assert.equal((loadNativeAddonChecked(file, () => ok) as { addon: NativeAddon }).addon, ok);
+  assert.deepEqual(probeNativeAddon(ok), { ok: true, capture: "native", encoder: "hardware" }, "no probe function: taken as working");
+  assert.deepEqual(probeNativeAddon({ ...ok, probe: () => JSON.stringify({ ok: true, capture: "Dxgi", encoder: "MediaFoundation (X)" }) }), { ok: true, capture: "Dxgi", encoder: "MediaFoundation (X)" });
+  assert.deepEqual(probeNativeAddon({ ...ok, probe: () => JSON.stringify({ ok: false, reason: "no hardware H.264 encoder" }) }), { ok: false, reason: "no hardware H.264 encoder" });
+  assert.deepEqual(probeNativeAddon({ ...ok, probe: () => "not json" }), { ok: false, reason: "the native probe failed" });
 });

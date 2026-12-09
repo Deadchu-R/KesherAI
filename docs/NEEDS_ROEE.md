@@ -13,8 +13,8 @@ Checks on his devices
 - Phone: translate/digest blocks in the Voice tab (Hebrew quality on Nano; permission flow for other apps' notifications; the Android build with the new OtherNotes.java compiled only on CI, never locally); task inbox; Wear OS on a real watch; number-match on a real phone; Gemini connector mode (12 tasks).
 
 - Native remote capture on Windows (code done, waiting for a measurement on the PC; branch win-capture until merged):
-  start KesherAI with `KESHER_NATIVE_CAPTURE=1`, check main.log says "native (Dxgi + MediaFoundation ...)", then the
-  runs in docs/REMOTE_CAPTURE.md "How Roee measures" (latency, CPU/GPU use, quality; native vs JPEG). Never run yet.
+  switch on "Faster capture (experimental)" in Settings > Computer > Remote control and press Measure (no commands; see
+  docs/DEVICE_CHECKS.md), then the phone runs in docs/REMOTE_CAPTURE.md "How Roee measures" (latency, quality). Never run yet.
 
 - Watch app from the phone (code done, waiting for a check on device; branch wear-install): phone app > Settings > Watch > "Install on watch", follow the 7 steps with a Wear OS 3+ watch on the same Wi-Fi. Check: the watch is found, the address fills in by itself, a right code pairs, a wrong code is explained, install shows progress and opens the app on the watch, "Install again / update" updates in place. If anything fails, the screen's "Details" line is what Claude needs.
 

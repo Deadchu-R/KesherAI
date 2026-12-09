@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentTool } from "@kesher/agent";
+import { EXPOSURE_AREAS, exposureAreaOf } from "@kesher/shared";
 import { ToolExposure, needsOwnerYes } from "./tool-exposure.js";
 import { exposureMcpTools } from "./mcp-exposure-tools.js";
 
@@ -21,6 +22,11 @@ function rig(over: { tools?: AgentTool[]; on?: boolean; switches?: Record<string
   const x = new ToolExposure({ catalog: () => state.tools, switches: () => state.switches, allowed: () => state.on, now: () => t.v, id: () => `xj-${++n}`, scrub: (s) => s.replaceAll("/home/someone", "~") });
   return { x, state, t };
 }
+
+test("the remote capture tools (status, set, measure) are in the Remote control area, which does not change files", () => {
+  for (const n of ["remote_capture_status", "remote_capture_set", "remote_capture_measure"]) assert.equal(exposureAreaOf(n), "remote", n);
+  assert.equal(EXPOSURE_AREAS.find((a) => a.id === "remote")!.changesFiles, false);
+});
 
 test("registry: only tools of an area that is on are listed; areas that change files start off; unknown names are not exposed", () => {
   const { x } = rig();
@@ -168,7 +174,7 @@ test("MCP tools: kesher_tools lists areas, then tools; kesher_call returns the j
   const [find, call] = exposureMcpTools(r.x);
   const sig = new AbortController().signal;
   const dir = JSON.parse((await find!.run({}, sig))[0]!.text) as { areas: Array<{ id: string; on: boolean }>; tools: unknown[]; note?: string };
-  assert.equal(dir.areas.length, 7);
+  assert.equal(dir.areas.length, 8);
   assert.equal(dir.tools.length, 0);
   assert.ok(dir.note);
   const pics = JSON.parse((await find!.run({ area: "pictures" }, sig))[0]!.text) as { tools: Array<{ name: string }> };

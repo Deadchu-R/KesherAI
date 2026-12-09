@@ -7,11 +7,14 @@
  */
 import type { ResultExtra } from "./surfaces";
 
+/** The chat tools whose result opens the remote-control card: the status, and the "Faster capture" status, switch and measurement. */
+export const REMOTE_TOOLS: readonly string[] = ["remote_control_status", "remote_capture_status", "remote_capture_set", "remote_capture_measure"];
+
 /** The surface data kind (and item kind) the `remote_control_status` chat tool sets. */
 export const REMOTE_DATA_KIND = "remote-control";
 
 /**
- * The item a `remote_control_status` step opens.
+ * The item a `remote_control_status` or `remote_capture_*` step opens.
  *
  * @param tool - The tool's name.
  * @param ok - Whether the step succeeded.
@@ -19,7 +22,7 @@ export const REMOTE_DATA_KIND = "remote-control";
  * @returns The item, or undefined when the step is not one.
  */
 export function remoteFromResult(tool: string, ok: boolean, extra?: ResultExtra): { kind: string; id: string; title: string; data: string } | undefined {
-  if (tool !== "remote_control_status" || !ok || extra?.surface?.kind !== REMOTE_DATA_KIND) return undefined;
+  if (!REMOTE_TOOLS.includes(tool) || !ok || extra?.surface?.kind !== REMOTE_DATA_KIND) return undefined;
   const raw = extra.surface.data as { at?: unknown; monitors?: unknown } | undefined;
   const at = typeof raw?.at === "number" && Number.isFinite(raw.at) ? Math.round(raw.at) : undefined;
   if (at === undefined) return undefined;

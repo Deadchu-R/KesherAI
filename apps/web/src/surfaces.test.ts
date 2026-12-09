@@ -173,6 +173,7 @@ test("remote_control_status opens the remote-control surface (only its own succe
   const ok = remoteFromResult("remote_control_status", true, { surface: { kind: REMOTE_DATA_KIND, data: { at: 1764878400000, monitors: 3 } } });
   assert.deepEqual(ok, { kind: "remote-control", id: "remote-control-1764878400000", title: "Remote control", data: "{\"at\":1764878400000,\"monitors\":3}" });
   assert.equal(remoteFromResult("remote_control_status", false, { surface: { kind: REMOTE_DATA_KIND, data: { at: 1 } } }), undefined);
+  for (const tool of ["remote_capture_status", "remote_capture_set", "remote_capture_measure"]) assert.ok(remoteFromResult(tool, true, { surface: { kind: REMOTE_DATA_KIND, data: { at: 1, monitors: 0 } } }), tool);
   assert.equal(remoteFromResult("companion_status", true, { surface: { kind: REMOTE_DATA_KIND, data: { at: 1 } } }), undefined);
   assert.equal(remoteFromResult("remote_control_status", true, { surface: { kind: "other", data: { at: 1 } } }), undefined);
   assert.equal(JSON.parse(remoteFromResult("remote_control_status", true, { surface: { kind: REMOTE_DATA_KIND, data: { at: 1, monitors: 9999 } } })!.data).monitors, 16, "a wild count is capped");
