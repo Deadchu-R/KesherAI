@@ -860,6 +860,7 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
 Every area below is its own `## Backlog:` section (one line per feature; ✅ = already in the code, with where).
 
 ### Next buildable (9.12; code only, no device, no research, no approval waiting; hand these out first)
+0. M, Platform: after a Windows update restart (9.12 01:29 and 01:32, planned, KB5135566) the PC sat at the sign-in screen until Roee came back (KesherAI started 08:47), so the night's PC work (research loop, task inbox, connector) did not run. Options to research and build: (a) tell Roee in the morning report when the PC was down and why (read Event Log ids 1074/41/6008 from the app), (b) Windows active hours / update-restart window set from KesherAI's weekly schedule, (c) an optional startup helper that runs before sign-in (service, no autologon, no password stored), (d) cloud agents keep working and queue PC work until it is back.
 1. 🟨 S, Editors: piano roll multi-select + a chat tool that makes a roll item itself (built 9.12 on branch snd; see Backlog: Editors and media).
 2. 🟨 S, Editors: sound editor LUFS readout and one-tap "Fit to -14 / -16 LUFS" (built 9.12 on branch snd; Backlog: Editors and media).
 3. S, Editors: denoise / median in a Web Worker with a live preview for big pictures (Backlog: Editors and media).
