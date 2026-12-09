@@ -1,3 +1,4 @@
+import { CardHead, StatusRow } from "./ui/Rows";
 import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
@@ -149,11 +150,8 @@ export function ProcessorCard() {
     void api<GuardView>("/api/guard", { method: "PUT", body: patch }).then((v) => { setG(v); setEdit(false); }, (e: Error) => toast(e.message));
   };
   return (
-    <section className="card stack processor-card">
-      <div className="row wrap">
-        <h2 className="grow">{L("מעבד", "Processor")}</h2>
-        {temp !== undefined && <b dir="ltr">{temp}°C</b>}
-      </div>
+    <section className="card has-head stack processor-card">
+      <CardHead icon="chart" title={L("מעבד", "Processor")} state={temp !== undefined ? <b dir="ltr">{temp}°C</b> : undefined} />
       <div className="row small wrap">
         <span>{L("עמוס", "Busy")} <b><bdi>{g.system.cpu}%</bdi></b></span>
         <span className={`guard-temp ${level(g.system.cpu, c.maxCpuPercent || 101)}`} title={`${g.system.cpu}%`}><span style={{ width: `${Math.min(100, g.system.cpu)}%` }} /></span>
@@ -179,11 +177,14 @@ export function ProcessorCard() {
       {t?.supported && noReader && (steps || remote) && !t.running && <InstallSteps t={t} remote={remote} onGo={() => act(t.installed ? "start" : "install")} />}
       {t?.busy && !steps && <p className="small" role="status" dir="auto">{BUSY[t.busy]!()}</p>}
       {t?.error && <p className="small error" dir="auto">{t.error}</p>}
+      {t?.supported && !remote && t.running && (
+        <StatusRow icon="pulse" name={L("קורא הטמפרטורה", "Temperature reader")} state={L("פועל", "Running")} tone="good"
+          action={{ label: L("עצירה", "Stop"), busy: !!t.busy, ariaLabel: L("עצירת קורא הטמפרטורה", "Stop the temperature reader"), onClick: () => act("stop") }} />
+      )}
       {t?.supported && !remote && (
         <div className="row wrap">
           {!t.installed && !steps && <button type="button" className="primary" disabled={!!t.busy} onClick={() => setSteps(true)}>{L("התקנת קורא טמפרטורת מעבד", "Install processor temperature reader")}</button>}
           {t.installed && !t.running && !steps && <button type="button" className="primary" disabled={!!t.busy} onClick={() => setSteps(true)}>{L("הפעלת הקורא", "Start the reader")}</button>}
-          {t.running && <button type="button" disabled={!!t.busy} onClick={() => act("stop")}>{L("עצירה", "Stop")}</button>}
           {t.installed && <button type="button" disabled={!!t.busy} onClick={() => act("remove")}>{L("הסרה", "Remove")}</button>}
         </div>
       )}
