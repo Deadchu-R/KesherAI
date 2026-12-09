@@ -25,3 +25,23 @@ export function autonomySettingsOf(s) {
         releaseHours: clamp(v.releaseHours, 1, 168, AUTONOMY_DEFAULTS.releaseHours),
     };
 }
+/** Re-review passes per PR while no model answers (then it stays for Roee with "no review"). */
+export const REVIEW_MAX_TRIES = 3;
+/** Waits between re-review passes of one PR, by tries so far (ms): 10 minutes, 30 minutes, 90 minutes. */
+export const REVIEW_BACKOFF_MS = [10 * 60_000, 30 * 60_000, 90 * 60_000];
+/** A PR whose CI failed is stale after this many days open. */
+export const STALE_DAYS = 14;
+/**
+ * Whether a PR is stale: still open and waiting for Roee, CI failed, and open for more than {@link STALE_DAYS} days.
+ * Stale PRs are only ever closed by Roee's tap (never automatically).
+ *
+ * @param p - The PR (stage, CI and when it opened).
+ * @param now - Now (ms).
+ */
+export function isStalePr(p, now) {
+    return p.stage === "needs-roee" && p.ci === "failure" && now - p.openedAt > STALE_DAYS * 86_400_000;
+}
+/** Whole days a PR has been open. */
+export function prAgeDays(openedAt, now) {
+    return Math.max(0, Math.floor((now - openedAt) / 86_400_000));
+}
