@@ -19,4 +19,8 @@ object WearPaths {
     const val ANSWERED = "/kesher/answered"
     /** Watch -> phone: whether this app may show notifications ({notif}). */
     const val STATE = "/kesher/state"
+    /** Watch -> phone: streaming mic audio chunks (raw PCM 16 kHz mono 16-bit bytes). */
+    const val VOICE_AUDIO = "/kesher/voice/audio"
+    /** Watch -> phone: the voice result ({text} local-STT / recognizer transcript, or {err}). */
+    const val VOICE_RESULT = "/kesher/voice/result"
 }

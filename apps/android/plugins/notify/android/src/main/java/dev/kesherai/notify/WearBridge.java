@@ -31,6 +31,10 @@ final class WearBridge {
     static final String STATUS = "/kesher/status";
     /** The watch app's notification state ({notif}); watch -> phone. */
     static final String STATE = "/kesher/state";
+    /** Streaming mic audio from the watch (raw PCM 16 kHz mono 16-bit); watch -> phone. */
+    static final String VOICE_AUDIO = "/kesher/voice/audio";
+    /** The watch's voice transcript ({text} or {err}); watch -> phone. */
+    static final String VOICE_RESULT = "/kesher/voice/result";
 
     /** The answer paths each open card (by ask id) allows. */
     private static final Map<String, Set<String>> open = new ConcurrentHashMap<>();

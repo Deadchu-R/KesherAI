@@ -32,7 +32,11 @@ export const WATCH_PATHS = {
   answered: "/kesher/answered",
   /** Watch -> phone: whether the watch app may show notifications ({notif}); a blocked watch must not get its cards withheld from the bridge. */
   state: "/kesher/state",
-} as const;
+  /** Watch -> phone: streaming mic audio (raw PCM 16 kHz mono 16-bit chunks). */
+  voiceAudio: "/kesher/voice/audio",
+  /** Watch -> phone: the voice transcript ({text} or {err}). */
+  voiceResult: "/kesher/voice/result",
+  } as const;
 
 /** One button on the watch. */
 export interface WatchButton {
