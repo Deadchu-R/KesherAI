@@ -122,4 +122,6 @@ test("cardReplacesBridge: bridges unless the watch app acknowledged a card in th
   assert.equal(cardReplacesBridge(true, now - WATCH_ACK_TTL_MS - 1, now), false, "ack older than 24 h: bridge");
   assert.equal(cardReplacesBridge(false, now - 1000, now), false, "no card (done, research, code): always bridge");
   assert.equal(cardReplacesBridge(true, now + 5000, now), false, "clock skew: bridge");
+  assert.equal(cardReplacesBridge(true, now - 1000, now, false), false, "the watch cannot show notifications: bridge (the 24 h hold was the lost-notification bug)");
+  assert.equal(cardReplacesBridge(true, now - 1000, now, true), true);
 });

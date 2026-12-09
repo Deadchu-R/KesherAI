@@ -3,6 +3,8 @@ import type { KesherServices } from "../services.js";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { Notifier } from "../notify.js";
 import { checkEndpoint } from "../phone-push.js";
+import { randomBytes } from "node:crypto";
+import { TEST_DELAYS, WATCH_TEST_PREFIX, WatchTestTracker, cleanReport } from "../watch-notify-test.js";
 import { categorySwitches, cleanCategorySwitches } from "@kesher/shared";
 
 /**
@@ -66,6 +68,51 @@ export async function notificationRoutes(app: FastifyInstance, s: KesherServices
     } catch (e) {
       return reply.code(502).send({ error: `The phone notification did not go out: ${(e as Error).message}` });
     }
+  });
+
+  // "Send test notification" for the watch: a real ask (Settings > Watch and the chat's card); the phone app reports
+  // each step back (POST /api/phone-push/report) and the screen polls the three steps.
+  const watchTests = new WatchTestTracker();
+  app.post<{ Body: { delay?: number } }>("/api/notifications/watch-test", { preHandler: local }, async (req, reply) => {
+    const asked = Math.round(Number(req.body?.delay) || 0);
+    const delay = (TEST_DELAYS as readonly number[]).includes(asked) ? asked : 0;
+    const id = `${WATCH_TEST_PREFIX}${randomBytes(6).toString("hex")}`;
+    watchTests.start(id, delay);
+    const he = s.notifier.lang() === "he";
+    const send = async () => {
+      try {
+        const channels = await s.notifier.ask({
+          kind: "run",
+          ref: id,
+          title: he ? "בדיקת שעון של KesherAI" : "KesherAI watch test",
+          body: he ? "זו בדיקה. אם ההתראה הגיעה לשעון, לחצו על \"הבנתי\"." : "This is a test. If it reached the watch, tap \"Got it\".",
+          question: he ? "ההתראה הגיעה לשעון?" : "Did this reach your watch?",
+          path: "#/settings/watch",
+          buttons: [{ label: he ? "הבנתי" : "Got it", action: { route: "quick-cancel", requestId: id } }],
+          ms: 5 * 60_000,
+          probe: id,
+        });
+        watchTests.sent(id, channels);
+      } catch (e) {
+        watchTests.sent(id, [], (e as Error).message);
+      }
+    };
+    if (delay) setTimeout(() => void send(), delay * 1000).unref?.();
+    else await send();
+    return reply.send({ id, delay });
+  });
+  app.get<{ Params: { id: string } }>("/api/notifications/watch-test/:id", { preHandler: local }, async (req, reply) => {
+    const v = watchTests.view(req.params.id);
+    return v ?? reply.code(404).send({ error: "Unknown test: send a new one." });
+  });
+  // The phone app's report on its test (what it posted, which route, how many watches). Only a paired phone with its key.
+  app.post<{ Body: unknown }>("/api/phone-push/report", { preHandler: async (req, reply) => {
+    if (!pairedDeviceIdOf(req)) return reply.code(403).send({ error: "Only the paired phone app reports." });
+  } }, async (req, reply) => {
+    const r = cleanReport(req.body);
+    const id = typeof (req.body as { id?: unknown } | undefined)?.id === "string" ? (req.body as { id: string }).id : "";
+    if (!r || !id.startsWith(WATCH_TEST_PREFIX) || !watchTests.report(id, r)) return reply.code(404).send({ error: "Unknown test." });
+    return { ok: true };
   });
 
   // The phone app's own notifications: only a paired device with its own key (so removing the device stops them).

@@ -17,4 +17,6 @@ object WearPaths {
     const val STATUS = "/kesher/status"
     /** Phone -> watch: how an answer went ({id, status}). */
     const val ANSWERED = "/kesher/answered"
+    /** Watch -> phone: whether this app may show notifications ({notif}). */
+    const val STATE = "/kesher/state"
 }

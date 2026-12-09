@@ -30,6 +30,8 @@ export const WATCH_PATHS = {
   status: "/kesher/status",
   /** Phone -> watch: how an answer went ({id, status}: 2xx sent, 410 already answered, else failed). */
   answered: "/kesher/answered",
+  /** Watch -> phone: whether the watch app may show notifications ({notif}); a blocked watch must not get its cards withheld from the bridge. */
+  state: "/kesher/state",
 } as const;
 
 /** One button on the watch. */
@@ -144,8 +146,10 @@ export const WATCH_ACK_TTL_MS = 24 * 60 * 60 * 1000;
  * @param hasCard - The notification carries a watch card (an ask with buttons).
  * @param lastAckAt - When the watch app last acknowledged a card (ms since 1970); 0 or less: never.
  * @param now - The time (ms).
+ * @param watchNotif - What the watch app last said about its notification permission (`/kesher/state`); false means the
+ *   watch cannot show the card, so the bridged note is never held back. Unknown (undefined) counts as allowed.
  * @returns True to keep the bridged notification off the watch (`setLocalOnly`); false to let it bridge.
  */
-export function cardReplacesBridge(hasCard: boolean, lastAckAt: number, now = Date.now()): boolean {
-  return hasCard && lastAckAt > 0 && now - lastAckAt >= 0 && now - lastAckAt <= WATCH_ACK_TTL_MS;
+export function cardReplacesBridge(hasCard: boolean, lastAckAt: number, now = Date.now(), watchNotif?: boolean): boolean {
+  return hasCard && watchNotif !== false && lastAckAt > 0 && now - lastAckAt >= 0 && now - lastAckAt <= WATCH_ACK_TTL_MS;
 }

@@ -6,7 +6,8 @@
     "answer": "/kesher/answer",
     "seen": "/kesher/answer/seen",
     "answered": "/kesher/answered",
-    "status": "/kesher/status"
+    "status": "/kesher/status",
+    "state": "/kesher/state"
   },
   "openUrl": {
     "path": "#/chat/c1",

@@ -20,7 +20,9 @@ class CardService : WearableListenerService() {
     override fun onMessageReceived(event: MessageEvent) {
         val text = String(event.data, Charsets.UTF_8)
         when (event.path) {
-            PATH_CARD -> Card.parse(text)?.let { show(it); acknowledge(event.sourceNodeId, it.id) }
+            // The phone is told "shown" only when the notification really could be posted: a watch with notifications
+            // blocked used to say "shown" anyway, so the phone held its own copy back for 24 h and nothing arrived.
+            PATH_CARD -> Card.parse(text)?.let { val shown = show(it); reportState(event.sourceNodeId, shown); if (shown) acknowledge(event.sourceNodeId, it.id) }
             PATH_STATUS -> Status.parse(text, System.currentTimeMillis())?.let { StatusStore.put(this, it) }
             PATH_CLEAR -> JSONObject(text).optString("id").takeIf { it.isNotEmpty() }?.let { CardStore.remove(this, it); NotificationManagerCompat.from(this).cancel(it, 0) }
             PATH_ANSWERED -> {
@@ -37,10 +39,17 @@ class CardService : WearableListenerService() {
         Wearable.getMessageClient(this).sendMessage(node, PATH_SEEN, JSONObject().put("id", id).toString().toByteArray(Charsets.UTF_8))
     }
 
-    private fun show(c: Card) {
+    /** Tells the phone whether this app may show notifications now ([Notices.allowed]); the phone keeps it for its checks. */
+    private fun reportState(node: String, allowed: Boolean) {
+        Wearable.getMessageClient(this).sendMessage(node, PATH_STATE, JSONObject().put("notif", allowed).toString().toByteArray(Charsets.UTF_8))
+    }
+
+    /** @return true when the heads-up notification was posted (the card itself is stored either way, for the app screen). */
+    private fun show(c: Card): Boolean {
         CardStore.put(this, c)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.notif_title), NotificationManager.IMPORTANCE_HIGH))
+        if (!Notices.allowed(this, CHANNEL)) return false
         val open = PendingIntent.getActivity(this, c.id.hashCode(), Intent(this, MainActivity::class.java).putExtra("id", c.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -52,7 +61,7 @@ class CardService : WearableListenerService() {
             .setContentIntent(open)
             .apply { c.expiresAt?.let { setTimeoutAfter(maxOf(1L, it - System.currentTimeMillis())) } }
             .build()
-        try { NotificationManagerCompat.from(this).notify(c.id, 0, n) } catch (_: SecurityException) { /* notifications off: the app still shows the card */ }
+        return try { NotificationManagerCompat.from(this).notify(c.id, 0, n); true } catch (_: SecurityException) { false /* notifications off: the app still shows the card */ }
     }
 
     companion object {
@@ -62,6 +71,7 @@ class CardService : WearableListenerService() {
         const val PATH_STATUS = WearPaths.STATUS
         const val PATH_ANSWER = WearPaths.ANSWER
         const val PATH_SEEN = WearPaths.SEEN
+        const val PATH_STATE = WearPaths.STATE
         const val CAPABILITY_PHONE = "kesher_phone"
         private const val CHANNEL = "approvals"
     }

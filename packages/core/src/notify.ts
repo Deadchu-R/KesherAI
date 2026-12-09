@@ -8,6 +8,7 @@ import { phoneMessage } from "./phone-push.js";
 import { controlNoteDelay } from "./control-live.js";
 import { resultExcerpt } from "./result-excerpt.js";
 import type { AskAction, AskKind, AskLang, AskRoute } from "./ask-note.js";
+import { WATCH_TEST_PREFIX } from "./watch-notify-test.js";
 import { ASK_CODE_MS, AskCodes, MAX_ASK_BUTTONS, askButtonPath, askLabel, askLine, askQuestionLine } from "./ask-note.js";
 import { userOnlyApproval } from "./hub-approvals.js";
 
@@ -51,6 +52,8 @@ export interface Note {
   resolved?: string;
   /** "Send a test": the phone shows it even while its app is open on screen (a finished-work note stays quiet then). */
   test?: boolean;
+  /** The watch test's id (watch-notify-test.ts): the phone app reports what it did with this note under it. */
+  probe?: string;
   /** Only on this computer: not to the phone (the app or ntfy), e.g. a study reminder with phone reminders off. */
   computerOnly?: boolean;
   /**
@@ -99,6 +102,8 @@ export interface AskSpec {
   ms?: number;
   /** "high": Approve only on the phone (see {@link askRisk}); a watch gets Deny and "Open on phone". */
   risk?: "high";
+  /** The watch test (watch-notify-test.ts): always sent, and the phone app reports under this id what it did with it. */
+  probe?: string;
 }
 
 /** What a button's code did: answered now, already answered (or answered elsewhere), or unknown / too old. */
@@ -662,7 +667,8 @@ export class Notifier {
       ...(question ? { question } : {}),
       ...(actions ? { actions, ntfyButtons: s.approveButtons, ttl: Math.max(0, Math.min(a.ms ?? ASK_CODE_MS, ASK_CODE_MS)) } : {}),
       ...(a.risk ? { risk: a.risk } : {}),
-    });
+      ...(a.probe ? { test: true, probe: a.probe } : {}),
+    }, !!a.probe);
   }
 
   /**
@@ -689,6 +695,8 @@ export class Notifier {
     if (a.route === "quick-approve") return !!this.opts.decide;
     if (a.route === "quick-answer") return !!this.opts.answer;
     if (a.route === "quick-stop") return !!this.stopTask;
+    // The watch test's own button ("Got it") needs no inbox: it only proves the answer path works.
+    if (a.route === "quick-cancel" && a.requestId.startsWith(WATCH_TEST_PREFIX)) return true;
     return !!this.runAnswer;
   }
 
@@ -705,6 +713,10 @@ export class Notifier {
     const t = this.codes.take(code, route, decision);
     if (typeof t === "string") return t;
     const a = t.action;
+    if (a.route === "quick-cancel" && a.requestId.startsWith(WATCH_TEST_PREFIX)) {
+      this.askAnswered(a.requestId);
+      return "ok";
+    }
     let ok = false;
     if (a.route === "quick-approve") ok = !!(await this.opts.decide?.(a.convId, a.requestId, a.decision).catch(() => false));
     else if (a.route === "quick-answer") ok = !!(await this.opts.answer?.(a.convId, a.questionId, a.text).catch(() => false));

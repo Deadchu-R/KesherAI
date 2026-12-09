@@ -1,0 +1,125 @@
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { api } from "./api";
+import { getLocale, he$ } from "./i18n";
+import { closePanel, openSurface } from "./ArtifactPanel";
+import { shouldPoll, stepRows, type TestView } from "./watch-notify-test-view";
+import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/** Long words wrap inside their box instead of escaping it (390 px and 1280 px). */
+const fit: CSSProperties = { minWidth: 0, overflowWrap: "anywhere" };
+
+/** The mark of a step: waiting, worked, stopped here. */
+const MARK = { wait: "…", ok: "✓", fail: "✕" } as const;
+
+/**
+ * "Send test notification" for the watch: sends a real test ask to the phone (and on to the watch) and shows the three
+ * steps as they happen. Works on the PC and from the paired phone (same API, no chat message). The delay option gives
+ * time to lock the phone, because a watch stays quiet while the phone is in use.
+ *
+ * @param props - `compact`: the chat card's shorter header.
+ */
+export function WatchNotifyTest({ compact = false }: { compact?: boolean }) {
+  const he = getLocale() === "he";
+  const [view, setView] = useState<TestView | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const id = useRef("");
+  const alive = useRef(true);
+  useEffect(() => () => void (alive.current = false), []);
+
+  const read = useCallback(async () => {
+    if (!id.current) return;
+    try {
+      const v = await api<TestView>(`/api/notifications/watch-test/${id.current}`);
+      if (alive.current) setView(v);
+    } catch (e) {
+      if (alive.current) setError((e as Error).message);
+    }
+  }, []);
+  // While a step is waiting, ask again every 2 s (the phone and the watch answer on their own time).
+  useEffect(() => {
+    if (!shouldPoll(view)) return;
+    const t = setInterval(() => void read(), 2000);
+    return () => clearInterval(t);
+  }, [view, read]);
+
+  const send = async (delay: number) => {
+    setBusy(true);
+    setError("");
+    setView(undefined);
+    try {
+      const r = await api<{ id: string }>("/api/notifications/watch-test", { method: "POST", body: { delay } });
+      id.current = r.id;
+      await read();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  };
+  const rows = view ? stepRows(view, he) : [];
+  return (
+    <div className="stack watch-notify-test" style={{ gap: 6, minWidth: 0 }}>
+      {!compact && <h3 dir="auto" style={{ ...fit, margin: 0 }}>{L("בדיקת התראה לשעון", "Watch notification test")}</h3>}
+      <p className="muted small" dir="auto" style={fit}>
+        {L("שולח התראת בקשה אמיתית לטלפון ומראה איפה היא עצרה. כדי שהשעון יציג אותה, נעלו את מסך הטלפון אחרי הלחיצה.", "Sends a real ask notification to the phone and shows where it stops. For the watch to show it, lock the phone screen after pressing.")}
+      </p>
+      <div className="row" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
+        <button type="button" className="primary watch-test-send" style={{ minHeight: 44 }} disabled={busy || shouldPoll(view)} onClick={() => void send(0)}>{L("שליחת התראת בדיקה", "Send test notification")}</button>
+        <button type="button" className="watch-test-delay" style={{ minHeight: 44 }} disabled={busy || shouldPoll(view)} onClick={() => void send(10)}>{L("שליחה בעוד 10 שניות", "Send in 10 seconds")}</button>
+      </div>
+      {rows.length > 0 && (
+        <ol className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 6 }} aria-live="polite">
+          {rows.map((r) => (
+            <li key={r.title} className="row" style={{ gap: 8, alignItems: "flex-start", flexWrap: "nowrap" }}>
+              <span aria-hidden="true" style={{ flexShrink: 0, width: 20, textAlign: "center" }} className={r.state === "fail" ? "error" : r.state === "ok" ? "ok" : "muted"}>{MARK[r.state]}</span>
+              <span className="stack" style={{ ...fit, flex: 1, gap: 2 }}>
+                <strong dir="auto" style={fit}>{r.title}</strong>
+                <span className={r.state === "fail" ? "error small" : "muted small"} dir="auto" style={fit}>{r.text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {error && <p className="error small" dir="auto" style={fit}>{L("הבדיקה לא רצה", "The test did not run")}: {error}</p>}
+    </div>
+  );
+}
+
+/**
+ * The chat's card for the `watch_notification_test` tool: the button and the steps inside the message (at most 560 px
+ * wide), acting directly without a model turn. "Open" shows the same in the side panel (full screen on the phone).
+ *
+ * @param props - The item the tool made.
+ */
+export function WatchNotifyTestCard({ item }: SurfaceCardProps) {
+  return (
+    <section className="card watch-notify-test-card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("בדיקת התראה לשעון", "Watch notification test")}>
+      <div className="row" style={{ gap: "var(--sp-2)", alignItems: "center", flexWrap: "nowrap" }}>
+        <strong className="grow" dir="auto" style={fit}>⌚ {L("בדיקת התראה לשעון", "Watch notification test")}</strong>
+        <button type="button" className="ghost small" style={{ flexShrink: 0, minHeight: 44 }} onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</button>
+      </div>
+      <WatchNotifyTest compact />
+    </section>
+  );
+}
+
+/**
+ * The side panel (full screen on the phone): the same test.
+ *
+ * @param props - `full` / `onFull`: full screen.
+ */
+export function WatchNotifyTestPanel({ full, onFull }: SurfacePanelProps) {
+  return (
+    <div className="fl-sf watch-notify-test-panel">
+      <div className="artifact-bar">
+        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <strong className="grow" dir="auto" style={fit}>⌚ {L("בדיקת התראה לשעון", "Watch notification test")}</strong>
+        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
+        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+      </div>
+      <div className="fl-body"><WatchNotifyTest compact /></div>
+    </div>
+  );
+}

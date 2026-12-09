@@ -66,3 +66,30 @@ test("What reaches the phone: nine category switches with defaults, saved from t
   assert.equal(saves, 2);
   await app.close();
 });
+
+test("watch test: the PC starts it, only the paired phone reports, and the steps follow the report", async () => {
+  const key = `kd_test-phone-${"c".repeat(32)}`;
+  const devices: DeviceKey[] = [{ id: "phone-1", name: "Test phone", hash: "h", createdAt: "2026-01-01T00:00:00.000Z" }];
+  const asked: Array<{ ref: string; probe?: string }> = [];
+  const app = Fastify();
+  registerRemoteAuth(app, () => "the-token-123", {}, undefined, { find: (k) => (k === key ? { id: "phone-1", name: "Test phone" } : undefined), seen: () => undefined, devicesOnly: () => false, idleDays: () => 0 });
+  const notifier = { sent: [], lang: () => "en", ask: async (a: { ref: string; probe?: string }) => (asked.push(a), ["app"]) };
+  await notificationRoutes(app, { config: { notifications: {}, remote: { devices } }, notifier, saveConfig: async () => undefined } as unknown as KesherServices);
+  await app.ready();
+  const local = { host: "127.0.0.1:7420" };
+  const started = (await app.inject({ method: "POST", url: "/api/notifications/watch-test", headers: local, payload: { delay: 0 } })).json() as { id: string };
+  assert.match(started.id, /^watchtest-[0-9a-f]{12}$/);
+  assert.equal(asked[0]!.probe, started.id, "the ask carries the id the phone reports under");
+  const step = async () => (await app.inject({ url: `/api/notifications/watch-test/${started.id}`, headers: local })).json() as { phone: { code: string }; bridged: { code: string } };
+  assert.equal((await step()).phone.code, "app");
+  assert.equal((await step()).bridged.code, "waiting");
+  const phone = { host: "x.trycloudflare.com", "cf-connecting-ip": "203.0.113.7", authorization: `Bearer ${key}` };
+  const report = (headers: Record<string, string>, id: string) => app.inject({ method: "POST", url: "/api/phone-push/report", remoteAddress: headers.authorization ? "203.0.113.7" : "127.0.0.1", headers, payload: { id, shown: true, permission: true, route: "bridge", watches: 1 } });
+  assert.equal((await report({ host: "127.0.0.1:7420" }, started.id)).statusCode, 403, "the computer itself is not the phone");
+  assert.equal((await report(phone, "watchtest-unknown")).statusCode, 404);
+  assert.equal((await report(phone, "chat-1")).statusCode, 404, "only test ids");
+  assert.equal((await report(phone, started.id)).statusCode, 200);
+  assert.equal((await step()).bridged.code, "bridged");
+  assert.equal((await app.inject({ url: "/api/notifications/watch-test/watchtest-nope", headers: local })).statusCode, 404);
+  await app.close();
+});

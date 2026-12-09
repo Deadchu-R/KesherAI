@@ -122,7 +122,12 @@ public final class Notes {
         }
         String ch = m.optString("ch", "done");
         if (foreground && !"waiting".equals(ch)) return;
-        if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return;
+        String probe = m.optString("probe", "");
+        if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) {
+            // "Send test notification": the computer asks what happened to its test, so say it was not shown and why.
+            if (!probe.isEmpty()) WearBridge.probe(c, probe, false, false, "none");
+            return;
+        }
         channels(c);
         boolean research = "research".equals(ch);
         String channel = "waiting".equals(ch) ? WAITING : "downloads".equals(ch) ? DOWNLOADS : research ? RESEARCH : "code".equals(ch) ? CODE : DONE;
@@ -191,7 +196,8 @@ public final class Notes {
         }
         // Bridged to the watch, unless the watch app showed a card in the last 24 h: then its card replaces this
         // note there (for this ask only). Every other note (finished, research, code) always bridges.
-        if (WearBridge.cardReplacesBridge(c, m.optJSONObject("wear") != null)) b.setLocalOnly(true);
+        boolean cardRoute = WearBridge.cardReplacesBridge(c, m.optJSONObject("wear") != null);
+        if (cardRoute) b.setLocalOnly(true);
         else b.extend(wear);
         NotificationManagerCompat nm = NotificationManagerCompat.from(c);
         try {
@@ -210,9 +216,19 @@ public final class Notes {
                 nm.notify("n:" + id, 0, b.build());
             }
         } catch (SecurityException e) {
+            if (!probe.isEmpty()) WearBridge.probe(c, probe, false, false, "none");
             return;
         }
+        // The computer's "Send test notification": report what this phone did (posted or not, bridged or card route).
+        if (!probe.isEmpty()) WearBridge.probe(c, probe, channelOn(c, channel), true, cardRoute ? "card" : "bridge");
         summary(c);
+    }
+
+    /** Whether the user left a channel on (a channel muted in Android's settings shows nothing, on the phone or a watch). */
+    static boolean channelOn(Context c, String channel) {
+        if (Build.VERSION.SDK_INT < 26) return true;
+        NotificationChannel ch = c.getSystemService(NotificationManager.class).getNotificationChannel(channel);
+        return ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
     /**

@@ -480,6 +480,18 @@ export const BUILT_IN: readonly ChatSurface[] = [
     phone: "edit",
     versions: "none",
   },
+  // Settings > Watch's "Send test notification" (watch_notification_test): the button and the three steps, in the card
+  // itself; acts through its own API call, and the phone runs it too, so "edit" (WatchNotifyTest.tsx).
+  {
+    id: "watch-notify-test",
+    title: { he: "בדיקת התראה לשעון", en: "Watch notification test" },
+    kinds: ["watch-notify-test"],
+    card: () => import("./WatchNotifyTest").then((m) => ({ default: m.WatchNotifyTestCard })),
+    panel: () => import("./WatchNotifyTest").then((m) => ({ default: m.WatchNotifyTestPanel })),
+    tools: ["watch_notification_test"],
+    phone: "edit",
+    versions: "none",
+  },
   // The Updates page (app_update_status): installed version, the wait for a free moment, the last rollback (AppUpdatesSurface.tsx).
   viewSurface({
     id: "app-updates",

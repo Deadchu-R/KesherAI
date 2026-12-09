@@ -1,20 +1,28 @@
 package dev.kesherai.wear
 
+import android.Manifest
 import android.app.KeyguardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.wear.remote.interactions.RemoteActivityHelper
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 
 /** The one screen: the open approval cards (ApprovalScreen). Answers go to the phone over the Data Layer. */
 class MainActivity : ComponentActivity() {
+    /** Wear OS 4+ shows no notification of an app that was never allowed to: ask once, then tell the phone the answer. */
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { Notices.report(this, it) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CardStore.attach(this)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else Notices.report(this, Notices.allowed(this, "approvals"))
         val keyguard = getSystemService(KeyguardManager::class.java)
         setContent {
             ApprovalScreen(

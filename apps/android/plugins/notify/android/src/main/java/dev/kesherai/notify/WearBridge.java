@@ -29,6 +29,8 @@ final class WearBridge {
     static final String ANSWERED = "/kesher/answered";
     /** The status line for the watch's Tile and complication (phone -> watch, one JSON object; CONTRACT.md). */
     static final String STATUS = "/kesher/status";
+    /** The watch app's notification state ({notif}); watch -> phone. */
+    static final String STATE = "/kesher/state";
 
     /** The answer paths each open card (by ask id) allows. */
     private static final Map<String, Set<String>> open = new ConcurrentHashMap<>();
@@ -50,7 +52,54 @@ final class WearBridge {
      */
     static boolean cardReplacesBridge(Context c, boolean hasCard) {
         long age = System.currentTimeMillis() - Prefs.of(c).getLong("wearAck", 0);
-        return hasCard && Prefs.of(c).getLong("wearAck", 0) > 0 && age >= 0 && age <= ACK_TTL_MS;
+        // A watch that said its notifications are blocked cannot show the card: never hold the bridged note back then.
+        boolean watchBlocked = Prefs.of(c).contains("wearNotif") && !Prefs.of(c).getBoolean("wearNotif", true);
+        return hasCard && !watchBlocked && Prefs.of(c).getLong("wearAck", 0) > 0 && age >= 0 && age <= ACK_TTL_MS;
+    }
+
+    /**
+     * Remembers what the watch app said about its notification permission. Blocked: the 24 h hold is dropped too.
+     *
+     * @param c - The app context.
+     * @param allowed - Whether the watch app may show notifications.
+     */
+    static void state(Context c, boolean allowed) {
+        android.content.SharedPreferences.Editor e = Prefs.of(c).edit().putBoolean("wearNotif", allowed);
+        if (!allowed) e.remove("wearAck");
+        e.apply();
+    }
+
+    /** The test notification's id still waiting for the watch's "card shown" (so the computer's check can finish). */
+    private static volatile String probeId = "";
+
+    /**
+     * Tells the computer what this phone did with its "Send test notification" (POST api/phone-push/report): shown or
+     * not, bridged or sent as a card, how many watches are connected and what the watch said about its permission.
+     * Only numbers and short words, nothing from the notification's text.
+     *
+     * @param c - The app context.
+     * @param probe - The test's id (from the message).
+     * @param shown - The phone posted the note (permission on, channel on).
+     * @param permission - The app may post notifications at all.
+     * @param route - "bridge" (the note itself goes to the watch), "card" (the watch app's card), or "none".
+     */
+    static void probe(Context c, String probe, boolean shown, boolean permission, String route) {
+        if (!probe.matches("^[\\w-]{1,64}$")) return;
+        if ("card".equals(route)) probeId = probe;
+        Context app = c.getApplicationContext();
+        Wearable.getNodeClient(app).getConnectedNodes().addOnCompleteListener(t -> {
+            int watches = t.isSuccessful() && t.getResult() != null ? t.getResult().size() : 0;
+            String notif = Prefs.of(app).contains("wearNotif") ? String.valueOf(Prefs.of(app).getBoolean("wearNotif", true)) : "null";
+            Http.later(app, "POST", "api/phone-push/report", "{\"id\":" + JSONObject.quote(probe) + ",\"shown\":" + shown + ",\"permission\":" + permission
+                + ",\"route\":\"" + route + "\",\"watches\":" + watches + ",\"watchNotif\":" + notif + "}");
+        });
+    }
+
+    /** The watch showed a card: if it is the test's, the computer is told (the last step of its check). */
+    static void seen(Context c, String id) {
+        if (id.isEmpty() || !id.equals(probeId)) return;
+        probeId = "";
+        Http.later(c, "POST", "api/phone-push/report", "{\"id\":" + JSONObject.quote(id) + ",\"seen\":true}");
     }
 
     /**

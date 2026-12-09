@@ -23,6 +23,19 @@ public class WearAnswerService extends WearableListenerService {
         Context app = getApplicationContext();
         if (WearBridge.SEEN.equals(event.getPath())) {
             WearBridge.ack(app);
+            try {
+                WearBridge.seen(app, new JSONObject(new String(event.getData(), StandardCharsets.UTF_8)).optString("id"));
+            } catch (Exception ignored) {
+                // an old watch app sends no id: the hold above is all it needs
+            }
+            return;
+        }
+        if (WearBridge.STATE.equals(event.getPath())) {
+            try {
+                WearBridge.state(app, new JSONObject(new String(event.getData(), StandardCharsets.UTF_8)).optBoolean("notif", true));
+            } catch (Exception ignored) {
+                // not a state message
+            }
             return;
         }
         if (!WearBridge.ANSWER.equals(event.getPath())) return;

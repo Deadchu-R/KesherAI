@@ -21,6 +21,7 @@ class CardContractTest {
         assertEquals(p.getString("seen"), WearPaths.SEEN)
         assertEquals(p.getString("answered"), WearPaths.ANSWERED)
         assertEquals(p.getString("status"), WearPaths.STATUS)
+        assertEquals(p.getString("state"), WearPaths.STATE)
     }
 
     @Test fun answerAndOpenLinkMatch() {

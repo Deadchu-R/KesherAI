@@ -8,9 +8,10 @@ is polled. The same paths live in `WearPaths.kt`, `WearBridge.java` and `WATCH_P
 | --- | --- | --- | --- |
 | `/kesher/approval` | phone -> watch | a card (below) | Show this ask; one card per `id` (a newer one replaces it). |
 | `/kesher/approval/clear` | phone -> watch | `{id}` | The ask was answered or ended elsewhere: take the card away. |
-| `/kesher/answer/seen` | watch -> phone | `{id}` | The card was shown (the phone then keeps its own bridged note off the watch for 24 h). |
+| `/kesher/answer/seen` | watch -> phone | `{id}` | The card was really posted (notifications allowed on the watch); only then does the phone keep its own bridged note off the watch for 24 h. |
 | `/kesher/answer` | watch -> phone | `{id, path}` | An answer: `path` must be one of that open card's button paths; the phone posts it once to the computer. |
 | `/kesher/answered` | phone -> watch | `{id, status}` | How it went: 2xx sent, 410 already answered (or not an open card), anything else failed. |
+| `/kesher/state` | watch -> phone | `{notif}` | Whether the watch app may show notifications now (permission and channel). While `notif` is false the phone does not hold its bridged note back, and the "Send test notification" check says so. |
 | `/kesher/status` | phone -> watch | a status (below) | The status line for the Tile: counts and the next schedule change, words already written. Silent. |
 
 ## The card (`v: 1`, built by the computer: `watchCardOf` in packages/core/src/watch-card.ts)
