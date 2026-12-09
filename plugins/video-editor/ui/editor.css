@@ -64,6 +64,11 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .transcript button { padding: 0 6px; flex: none; }
 /* Marked quiet parts: a band over the video track (tap to tick / untick) and the list in the inspector. */
 .lane:has(#quietBands) { position: relative; }
+/* Markers (a thin line with a diamond on top) and the In-Out range (a tinted band) over the video lane. */
+.mbands { position: absolute; left: 56px; top: 0; bottom: 0; height: auto; width: 0; z-index: 2; pointer-events: none; }
+.mbands .mk { position: absolute; top: 0; bottom: 0; width: 2px; background: #f5b942; }
+.mbands .mk b { position: absolute; top: -2px; left: -6px; width: 14px; height: 14px; line-height: 14px; font-size: 12px; text-align: center; color: #f5b942; pointer-events: auto; cursor: pointer; }
+.mbands .rng { position: absolute; top: 0; bottom: 0; background: rgba(88, 166, 255, .25); border-inline: 2px solid #58a6ff; }
 .qbands { position: absolute; left: 56px; top: 4px; width: 0; z-index: 2; pointer-events: none; }
 .qband { position: absolute; top: 0; height: 100%; border-radius: 6px; border: 2px dashed #ffd27a; background: rgba(255, 210, 122, 0.12); pointer-events: auto; cursor: pointer; box-sizing: border-box; }
 .qband.on { background: rgba(255, 107, 107, 0.45); border-style: solid; border-color: var(--cut); }

@@ -104,6 +104,13 @@
           <button id="quietSel"></button>
         </div>
         <hr />
+        <!-- Markers, snapping and deleting a range with the gap closed (Premiere's markers, snap and Ripple Delete; CapCut's magnet) -->
+        <div class="row"><b class="grow" data-t="markH">Markers and range</b></div>
+        <div class="row wrap small"><button id="markAdd" data-t="markAdd" title="Marker at the playhead (B)">◆ Marker</button><button id="markPrev" title="Previous marker (,)" aria-label="Previous marker">‹</button><button id="markNext" title="Next marker (.)" aria-label="Next marker">›</button><button id="markDel" title="Remove the marker here" aria-label="Remove the marker here">✕</button></div>
+        <div class="row wrap small"><button id="rangeIn" data-t="rangeIn" title="Range starts here (I)">⟦ In</button><button id="rangeOut" data-t="rangeOut" title="Range ends here (O)">Out ⟧</button><button id="rangeDel" class="primary" data-t="rangeDel" title="Cut the range out and close the gap (Shift+Delete)">Delete range</button><button id="rangeClear" title="Clear the range" aria-label="Clear the range">✕</button></div>
+        <span id="rangeInfo" class="muted small"></span>
+        <label class="row small"><input type="checkbox" id="snapOn" checked /> <span data-t="snapL">🧲 Stick to edges and markers</span></label>
+        <hr />
         <!-- Between clips (CapCut's transitions, Apply all): seen in the player at each cut, and in the export -->
       <label class="row" id="transRow"><span data-t="between">Between clips</span> <select id="trans"><option value="" data-t="tCut">A cut</option><option value="dip" data-t="tDip">Fade to black</option><option value="dissolve" data-t="tDissolve">Dissolve</option><option value="fade" data-t="tFade">Cross-fade</option><option value="fadewhite" data-t="tWhite">Through white</option><option value="slideleft" data-t="tSlide">Slide</option><option value="wipeleft" data-t="tWipe">Wipe</option><option value="circleopen" data-t="tCircle">Circle</option><option value="zoomin" data-t="tZoom">Zoom in</option><option value="pixelize" data-t="tPixel">Pixels</option></select>
         <select id="transSec"><option value="0.3">0.3s</option><option value="0.5" selected>0.5s</option><option value="0.8">0.8s</option><option value="1.2">1.2s</option></select></label>
@@ -139,7 +146,7 @@
       </div>
       <div class="overview" id="overview"><div class="window" id="window"></div></div>
       <div class="tracks" id="tracks">
-        <div class="lane"><span class="lab" data-t="videoTrack">Video</span><div class="clips" id="clips"></div><div class="clips qbands" id="quietBands"></div></div>
+        <div class="lane"><span class="lab" data-t="videoTrack">Video</span><div class="clips" id="clips"></div><div class="clips qbands" id="quietBands"></div><div class="clips mbands" id="markBands"></div></div>
         <div class="lane"><span class="lab" id="soundLab" data-t="soundTrack">Sound</span><div class="clips" id="sounds" title="Double-click: edit in the sound editor"></div></div>
         <!-- The music lane (CapCut's music, Premiere's Essential Sound "Music"): drag it to where it starts -->
         <div class="lane"><span class="lab" data-t="musicTrack">🎵 Music</span><div class="clips" id="musicLane"></div></div>
@@ -216,6 +223,7 @@
   <script src="glgrade.js"></script>
   <script src="duck.js"></script>
   <script src="ramp.js"></script>
+  <script src="timeline.js"></script>
   <script src="voice.js"></script>
   <script src="capstyle.js"></script>
   <script src="textstyle.js"></script>

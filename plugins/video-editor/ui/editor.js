@@ -10,6 +10,9 @@
   // ---------- words (English / Hebrew) ----------
   const HE = {
     editIn: "✎ ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", editAudio: "ערוך סאונד בעורך הסאונד", editAudioHint: "חוזר אל ציר הזמן",
+    kMark: "סמן כאן / הסמן הקודם / הבא", kRange: "התחלת / סוף הטווח כאן", kRangeDel: "חיתוך הטווח, הרווח נסגר",
+    markH: "סמנים וטווח", markAdd: "◆ סמן", rangeIn: "⟦ התחלה", rangeOut: "סוף ⟧", rangeDel: "מחק טווח", snapL: "🧲 להידבק לקצוות ולסמנים",
+    markNone: "אין סמן כאן", markNoMore: "אין עוד סמנים", rangeNone: "סמן התחלה וסוף של טווח (I, O)", rangeInfo: (a, b) => `טווח ${a} עד ${b} (${(b - a).toFixed(1)} שנ׳)`, rangeGone: (n) => `נמחקו ${n} שניות והרווח נסגר (Ctrl+Z מבטל)`, rangeMiss: "הטווח לא נוגע בעריכה",
     rampL: "עקומת מהירות", rampNone: "בחירה…", rampDone: (n) => `עקומת מהירות הוחלה: ${n} חלקים (Ctrl+Z מבטל)`,
     addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", picClip: "תמונה כקליפ", speedL: "מהירות", clipVol: "עוצמה", picWords: "תמונה ממילים", picWordsHint: "מודל התמונות, 5 שנ׳", picWordsAsk: "מה לצייר? (למשל: שקיעה מעל הים, בסגנון קולנועי)", picMaking: "מצייר… (דקה-שתיים)", textOver: "טקסט על הסרטון", textHint: "מהסמן, 3 שנ׳", textAsk: "מה לכתוב?", textLane: "🔤 טקסט", textDrag: "גרירה: מתי הוא מופיע · לחיצה כפולה: עריכה", textStyle: "סגנון", sBox: "רקע כהה", sPlain: "קו מתאר", sBig: "גדול", pBottom: "למטה", pCenter: "באמצע", pTop: "למעלה", textDel: "מחיקת הטקסט", textPos: "מיקום", textFont: "גופן", fSans: "נקי", fSerif: "קלאסי", fMono: "מכונת כתיבה", textSize: "גודל", zAuto: "לפי הסגנון", zS: "קטן", zM: "בינוני", zL: "גדול", textStart: "מ- (שנ׳)", textEnd: "עד (שנ׳)", noMusicYet: "קודם בוחרים מוזיקה (מוזיקה בצד)", musicHere: "המוזיקה מתחילה כאן", kMusic: "מוזיקה מכאן", dip: "דהייה לשחור בין הקליפים", titleCard: "כרטיס כותרת", freeze: "הקפאת פריים", aiClip: "✦ עם AI…", aiH: "הקליפ הזה, עם AI", aiPicture: "תמונה ממילים במקומו (מודל התמונות, דקה-שתיים)", aiRestyle: "השוט הזה בסגנון אחר (הפריים שלו, מצויר מחדש)", aiContinue: "המשך את השוט הזה (הפריים האחרון שלו בתנועה, דרך הצ׳אט; נכנס אחריו)", aiVideo: "קליפ וידאו ממילים במקומו (דרך הצ׳אט, כמה דקות; נכנס לבד)", aiWhat: "מה זה צריך להיות?", aiGo: "צור", aiNoWords: "כתוב מה זה צריך להיות", aiWaiting: "ביקשתי מהצ׳אט; הקליפ ייכנס לבד כשיהיה מוכן (כמה דקות)", aiLate: "הקליפ לא הגיע תוך 20 דקות; הוסף אותו מקבצי הצ׳אט כשיגיע", saveFrame: "שמירת הפריים כתמונה", saveFrameHint: "לצ׳אט ולבנק", frameSaved: "הפריים נשמר בקבצי הצ׳אט (ובבנק)", freezeHint: "הפריים כאן, 2 שנ׳", freezeNone: "קודם שמים את הסמן על קליפ וידאו", titleHint: "טקסט על רקע, 3 שנ׳", titleAsk: "מה לכתוב בכרטיס?", picHint: "5 שנ׳, מקצרים בקיצוץ", addedClip: (n) => `נוסף: ${n}`, needChat: "כדי להוסיף קליפים, פתח את עורך הווידאו מצ׳אט", startVideo: "התחל מסרטון: תמונה נכנסת אחרי שיש וידאו", cantPlay: "את הסרטון הזה אי אפשר לנגן כאן",
     export: "ייצוא", toChat: "שלח לצ'אט", empty: "פתח וידאו מצ'אט: \"עריכה בעורך הווידאו\" בתצוגה שלו.", clipH: "הקליפ הנבחר",
@@ -374,7 +377,7 @@
         e.stopPropagation();
         d.setPointerCapture(e.pointerId);
         const x0 = e.clientX, s0 = music.start;
-        d.onpointermove = (ev) => { music.start = Math.max(0, Math.min(total() - 0.5, s0 + (ev.clientX - x0) / zoom)); d.style.left = `${music.start * zoom}px`; };
+        d.onpointermove = (ev) => { music.start = Math.max(0, Math.min(total() - 0.5, snapT(s0 + (ev.clientX - x0) / zoom, [music.start]))); d.style.left = `${music.start * zoom}px`; };
         d.onpointerup = () => { d.onpointermove = null; render(); };
       };
       ml.replaceChildren(d);
@@ -404,8 +407,8 @@
         const r = d.getBoundingClientRect();
         const atEnd = e.target === grip || e.clientX > r.right - 10;
         d.onpointermove = atEnd
-          ? (ev) => { t.end = Math.max(t.start + 0.3, Math.min(total(), e0 + (ev.clientX - x0) / zoom)); d.style.width = `${Math.max(4, (t.end - t.start) * zoom - 2)}px`; }
-          : (ev) => { t.start = Math.max(0, Math.min(total() - 0.1, s0 + (ev.clientX - x0) / zoom)); t.end = Math.min(total(), t.start + l0); d.style.left = `${t.start * zoom}px`; };
+          ? (ev) => { t.end = Math.max(t.start + 0.3, Math.min(total(), snapT(e0 + (ev.clientX - x0) / zoom, [t.start, t.end]))); d.style.width = `${Math.max(4, (t.end - t.start) * zoom - 2)}px`; }
+          : (ev) => { const raw = s0 + (ev.clientX - x0) / zoom, a = snapT(raw, [t.start, t.end]), b = snapT(raw + l0, [t.start, t.end]); t.start = Math.max(0, Math.min(total() - 0.1, Math.abs(a - raw) <= Math.abs(b - raw - l0) ? a : b - l0)); t.end = Math.min(total(), t.start + l0); d.style.left = `${t.start * zoom}px`; };
         d.onpointerup = () => { d.onpointermove = null; void saveEdit(); render(); };
       };
       d.ondblclick = (e) => { e.stopPropagation(); const v = window.prompt(T("textAsk", "What should it say?"), t.text); if (v?.trim()) { t.text = v.trim(); textPics.delete(t.id); void saveEdit(); render(); } };
@@ -428,6 +431,7 @@
     $("clipInfo").textContent = c ? `${T("clip", "Clip")} ${chosen + 1} ${T("of", "of")} ${clips.length} · ${T("length", "length")} ${fmt(len(c))} · ${T("from", "from ")}${fmt(c.from)}` : "";
     if (parts.length) renderTranscript();
     renderQuiet();
+    drawMarks();
     drawCurve();
     $("undo").disabled = !undoStack.length;
     $("redo").disabled = !redoStack.length;
@@ -449,7 +453,7 @@
   }
   tracks.addEventListener("pointerdown", (e) => {
     const r = tracks.getBoundingClientRect();
-    seek((e.clientX - r.left + tracks.scrollLeft - LAB) / zoom);
+    seek(snapT((e.clientX - r.left + tracks.scrollLeft - LAB) / zoom));
   });
   tracks.addEventListener("scroll", () => drawHead());
   $("overview").addEventListener("pointerdown", (e) => {
@@ -628,6 +632,10 @@
   // "center" | "top" }] in seconds of the edit. Each is drawn on a canvas (Hebrew and the font come out right), shown
   // over the player while it is on, and sent as a PNG of the frame's size to be laid over the exported video.
   let texts = [];
+  // Markers (seconds of the edit; they stay where they are when a range is cut out), the In-Out range, and the magnet (timeline.js).
+  let markers = [];
+  let rangeA = null;
+  let rangeB = null;
   let nextText = 1;
   let chosenText = null;
   const textPics = new Map();
@@ -798,7 +806,7 @@
   $("duckDepth").addEventListener("change", () => { if (duckKeys.length) { duckKeys = window.KDuck.setKey(duckKeys, now, Number($("duckDepth").value)); syncDuckKeys(); render(); } });
   const editKey = () => `edit:${source?.path ?? ""}`;
   /** The edit is kept while she is in the sound editor, so coming back finds it as it was. */
-  const saveEdit = () => kesher.call("storage.set", { key: editKey(), value: { clips, media: media.slice(1).map(({ path, kind, duration, name }) => ({ path, kind, duration, name })), texts, luts, at: Date.now() } }).catch(() => undefined);
+  const saveEdit = () => kesher.call("storage.set", { key: editKey(), value: { clips, media: media.slice(1).map(({ path, kind, duration, name }) => ({ path, kind, duration, name })), texts, luts, markers, at: Date.now() } }).catch(() => undefined);
   /** "Edit in…" (editor-handoff.ts): the video's audio goes to the sound editor (installed first when it is missing). */
   async function editInMenu(anchor) {
     const am = await import("./add-media.js");
@@ -1388,6 +1396,89 @@
     after();
     void saveEdit();
   };
+  // ---------- markers, snapping and deleting a range (timeline.js) ----------
+  /** Where a drag may stick: the clips' edges, the markers, the text and music edges, the range's ends, and the playhead (minus `skip`). */
+  function snapPoints(skip = []) {
+    const pts = [...window.KTimeline.edgeTimes(clips), ...markers.map((m) => m.t), now, total()];
+    for (const t of texts) pts.push(t.start, t.end);
+    if (music) pts.push(music.start);
+    if (rangeA !== null) pts.push(rangeA);
+    if (rangeB !== null) pts.push(rangeB);
+    return pts.filter((p) => !skip.some((s) => Math.abs(s - p) < 1e-6));
+  }
+  /** `t` stuck to the nearest edge or marker within about 8 px of the timeline (when the magnet is on). */
+  const snapT = (t, skip) => ($("snapOn").checked ? window.KTimeline.snap(t, snapPoints(skip), 8 / zoom).t : t);
+  /** The markers and the range over the video lane (the lane scrolls with the timeline, so these do too). */
+  function drawMarks() {
+    const box = $("markBands");
+    const kids = markers.map((m) => {
+      const d = document.createElement("div");
+      d.className = "mk";
+      d.style.left = `${m.t * zoom}px`;
+      const b = document.createElement("b");
+      b.textContent = "◆";
+      b.title = m.label || fmt(m.t);
+      b.onpointerdown = (e) => { e.stopPropagation(); seek(m.t); };
+      d.append(b);
+      return d;
+    });
+    if (rangeA !== null || rangeB !== null) {
+      const r = document.createElement("div");
+      r.className = "rng";
+      const a = rangeA ?? rangeB, b = rangeB ?? rangeA;
+      r.style.left = `${Math.min(a, b) * zoom}px`;
+      r.style.width = `${Math.max(2, Math.abs(b - a) * zoom)}px`;
+      kids.push(r);
+    }
+    box.replaceChildren(...kids);
+    const ok = rangeA !== null && rangeB !== null && Math.abs(rangeB - rangeA) > 0.05;
+    $("rangeDel").disabled = !ok;
+    $("rangeInfo").textContent = ok ? (he ? HE.rangeInfo(fmt(Math.min(rangeA, rangeB)), fmt(Math.max(rangeA, rangeB))) : `Range ${fmt(Math.min(rangeA, rangeB))} to ${fmt(Math.max(rangeA, rangeB))} (${Math.abs(rangeB - rangeA).toFixed(1)} s)`) : T("rangeNone", "Mark the range's start and end (I, O)");
+  }
+  function addMark() {
+    markers = window.KTimeline.addMarker(markers, now);
+    void saveEdit();
+    render();
+  }
+  function stepMark(dir) {
+    const t = window.KTimeline.stepMarker(markers, now, dir);
+    if (t === undefined) return msg(T("markNoMore", "No more markers"));
+    seek(t);
+  }
+  function removeMark() {
+    const near = markers.find((m) => Math.abs(m.t - now) < 0.1);
+    if (!near) return msg(T("markNone", "No marker here"));
+    markers = markers.filter((m) => m !== near);
+    void saveEdit();
+    render();
+  }
+  function setRange(end) {
+    if (end === "in") rangeA = now; else rangeB = now;
+    render();
+  }
+  /** Cuts the In-Out range out of every clip and closes the gap; one undo step (texts, music and markers stay where they are, as when a clip is deleted). */
+  function deleteRange() {
+    if (rangeA === null || rangeB === null) return msg(T("rangeNone", "Mark the range's start and end (I, O)"), true);
+    const r = window.KTimeline.rippleDelete(clips, rangeA, rangeB, () => nextId++, window.KRamp.slice);
+    if (!r.removed) return msg(T("rangeMiss", "The range does not touch the edit"), true);
+    remember();
+    clips = r.clips;
+    for (const c of clips) for (const [n, p] of Object.entries(window.KKeyframes.PROPS)) if (c[n]?.length) c[n] = window.KKeyframes.clean(c[n], p.min, p.max);
+    now = Math.min(Math.min(rangeA, rangeB), Math.max(0, total() - 0.01));
+    rangeA = rangeB = null;
+    chosen = Math.min(chosen, clips.length - 1);
+    after();
+    msg(he ? HE.rangeGone(r.removed.toFixed(1)) : `Removed ${r.removed.toFixed(1)} s and closed the gap (Ctrl+Z undoes it)`);
+    void saveEdit();
+  }
+  $("markAdd").onclick = addMark;
+  $("markPrev").onclick = () => stepMark(-1);
+  $("markNext").onclick = () => stepMark(1);
+  $("markDel").onclick = removeMark;
+  $("rangeIn").onclick = () => setRange("in");
+  $("rangeOut").onclick = () => setRange("out");
+  $("rangeDel").onclick = deleteRange;
+  $("rangeClear").onclick = () => { rangeA = rangeB = null; render(); };
   // The chosen clip's speed ramp (CapCut's Curve speed): the clip becomes a few pieces that each play at one speed
   // (ramp.js), so the timeline, the player and the export need nothing new; one undo step takes it back.
   for (const p of window.KRamp.PRESETS) {
@@ -1719,6 +1810,7 @@
         luts = Array.isArray(kept.luts) ? kept.luts.filter((l) => typeof l?.cube === "string" && typeof l.name === "string").slice(0, window.KGrade.MAX_LUTS) : [];
         texts = Array.isArray(kept.texts) ? kept.texts.filter((t) => typeof t?.text === "string") : [];
         nextText = Math.max(0, ...texts.map((t) => t.id)) + 1;
+        markers = window.KTimeline.cleanMarkers(kept.markers);
         if (!clips.length) clips = [{ id: 1, from: 0, to: video.duration }];
         nextId = Math.max(...clips.map((c) => c.id)) + 1;
       }
@@ -1846,7 +1938,7 @@
   $("zoomOut").onclick = () => zoomBy(1 / 1.4);
   document.querySelectorAll(".phonebar [data-do]").forEach((b) => (b.onclick = () => ({ split, delete: remove, trimStart: () => trim("start"), trimEnd: () => trim("end"), play: () => play(), add: () => addMenu(b), words: () => $("app").classList.toggle("sheet") })[b.dataset.do]()));
 
-  const KEYS = [["Space", "kPlay", "Play / pause"], ["J / K / L", "kJkl", "Back 5 s / stop / forward (twice = faster)"], ["← / →", "kFrame", "A frame"], ["Home / End", "kHomeEnd", "The start / the end"], ["Shift+← / →", "kSec", "A second"], ["S", "kSplit", "Split at the playhead"], ["Q / W", "kTrim", "Trim the start / end to the playhead"], ["Delete", "kDel", "Delete the clip (the gap closes)"], ["Ctrl+D", "kDup", "Duplicate the clip"], ["Alt+← / →", "kMove", "Move the clip left / right"], ["Ctrl+Z / Ctrl+Y", "kUndo", "Undo / redo"], ["M", "kMusic", "The music starts at the playhead"], ["+ / −", "kZoom", "Zoom the timeline"]];
+  const KEYS = [["Space", "kPlay", "Play / pause"], ["J / K / L", "kJkl", "Back 5 s / stop / forward (twice = faster)"], ["← / →", "kFrame", "A frame"], ["Home / End", "kHomeEnd", "The start / the end"], ["Shift+← / →", "kSec", "A second"], ["S", "kSplit", "Split at the playhead"], ["Q / W", "kTrim", "Trim the start / end to the playhead"], ["Delete", "kDel", "Delete the clip (the gap closes)"], ["Ctrl+D", "kDup", "Duplicate the clip"], ["Alt+← / →", "kMove", "Move the clip left / right"], ["Ctrl+Z / Ctrl+Y", "kUndo", "Undo / redo"], ["M", "kMusic", "The music starts at the playhead"], ["B / , / .", "kMark", "A marker here / the previous / the next marker"], ["I / O", "kRange", "The range starts / ends here"], ["Shift+Delete", "kRangeDel", "Cut the range out, the gap closes"], ["+ / −", "kZoom", "Zoom the timeline"]];
   function showKeys() {
     $("keysTable").replaceChildren(...KEYS.map(([k, key, en]) => {
       const tr = document.createElement("tr");
@@ -1881,11 +1973,16 @@
       arrowleft: () => seek(now - (e.shiftKey ? 1 : frame)),
       arrowright: () => seek(now + (e.shiftKey ? 1 : frame)),
       s: split,
+      b: addMark,
+      ",": () => stepMark(-1),
+      ".": () => stepMark(1),
+      i: () => setRange("in"),
+      o: () => setRange("out"),
       q: () => trim("start"),
       w: () => trim("end"),
       // The music starts at the playhead (CapCut's "align to playhead").
       m: () => { if (!music) return msg(T("noMusicYet", "Choose music first (Music in the inspector)"), true); music.start = Math.max(0, Math.min(now, total() - 0.5)); render(); msg(T("musicHere", "The music starts here")); },
-      delete: remove,
+      delete: () => (e.shiftKey ? deleteRange() : remove()),
       backspace: remove,
       "+": () => zoomBy(1.4),
       "=": () => zoomBy(1.4),

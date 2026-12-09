@@ -229,6 +229,13 @@ const SCREENS = [
     await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
     await p.waitForTimeout(300);
   }, focus: ".inspector" },
+  // The video editor's Markers and range box (marker buttons, In / Out / Delete range, the magnet, the range line) with a long range line.
+  { id: "video-markers-range", plugin: "video-editor/ui/editor.html", expect: /(Markers and range|סמנים וטווח)/, label: "Video editor > Clip: markers, range, magnet", steps: async (p) => {
+    await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.locator("#markAdd").click({ timeout: 3000 }).catch(() => undefined);
+    await p.evaluate((long) => { document.getElementById("rangeInfo").textContent = long; }, LONG_EN);
+    await p.waitForTimeout(300);
+  }, focus: ".inspector" },
   // The 3D editor's Subdivision modifier row (Levels) in the modifier stack, on a cube added the way a person adds one.
   { id: "model-subdiv-modifier", plugin: "model-editor/ui/editor.html", expect: /(Subdivision|חלוקה והחלקה)/, label: "3D editor > Modifiers: Subdivision", steps: async (p) => {
     await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);

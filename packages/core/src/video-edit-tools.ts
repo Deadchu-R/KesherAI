@@ -1,6 +1,6 @@
 /**
  * Chat tools for the video editor's pro features, so what the editor does on a timeline the chat can do on a file in its
- * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch). Each reads a video in
+ * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch) and `video_ripple_delete` (cut ranges out, the gap closes). Each reads a video in
  * the chat's folder, never changes it, and writes a new .mp4 under `shared/` with the same export the editor uses
  * (video-cut.ts). No model is loaded; FFmpeg is found or fetched at the first call.
  */
@@ -14,6 +14,7 @@ import { ffInput } from "./ffmpeg-input.js";
 import { parseDuration } from "./storage.js";
 import { cutVideo, type Segment } from "./video-cut.js";
 import { cleanRamp, RAMP_PRESETS, rampPieces, piecesDuration } from "./video-ramp.js";
+import { keepAround } from "./video-timeline.js";
 
 /** What the tools need (tests give fakes). */
 export interface VideoEditDeps {
@@ -98,6 +99,31 @@ export function rampPlan(seconds: number, start: number, end: number, ramp: unkn
   return { segments, length: a + piecesDuration(pieces) + (seconds - b >= 0.1 ? seconds - b : 0) };
 }
 
+/** At most this many ranges in one call. */
+const MAX_RANGES = 100;
+
+/**
+ * The stretches to keep when ranges are cut out of a video and the gaps closed (Ripple Delete).
+ *
+ * @param seconds - The video's length.
+ * @param ranges - What the model sent (`start`, `end` in seconds).
+ * @returns The stretches and the removed and new lengths, or a reason.
+ */
+export function rippleDeletePlan(seconds: number, ranges: unknown): { segments: Segment[]; removed: number; length: number } | { error: string } {
+  if (!Array.isArray(ranges) || !ranges.length || ranges.length > MAX_RANGES) return { error: `Give "ranges" as 1 to ${MAX_RANGES} items {start, end} in seconds.` };
+  const cuts: Array<{ start: number; end: number }> = [];
+  for (const r of ranges as Array<Record<string, unknown> | null>) {
+    const start = num(r?.start), end = num(r?.end);
+    if (start === undefined || end === undefined || start < 0 || end < 0) return { error: "Each range needs a start and an end in seconds (not negative)." };
+    cuts.push({ start, end });
+  }
+  const keep = keepAround(seconds, cuts);
+  if (!keep.length) return { error: "That would remove the whole video (or leave less than 0.1 s)." };
+  const length = keep.reduce((t, k) => t + (k.to - k.from), 0);
+  if (seconds - length < 0.05) return { error: "The ranges do not touch the video." };
+  return { segments: keep, removed: seconds - length, length };
+}
+
 /**
  * The video-editing chat tools.
  *
@@ -131,6 +157,31 @@ export function videoEditTools(d: VideoEditDeps): AgentTool[] {
         if ("error" in plan) return { output: plan.error };
         const path = await runCut(d, o, await newOutput(o.root, o.file, "-ramp", input.out), plan.segments);
         return { output: `Wrote ${path}: the speed ramp is applied; the video is now ${plan.length.toFixed(1)} s (was ${o.seconds.toFixed(1)} s).` };
+      },
+    },
+    {
+      risk: "write",
+      spec: {
+        name: "video_ripple_delete",
+        description: "Cut one or more ranges out of a video and close the gaps (Ripple Delete: the later parts move up). For taking out a mistake, a pause or a part the user marked. Ranges are in seconds of the video, in any order; overlapping ones are joined. Writes a new .mp4 under shared/ and leaves the original as it is.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            video: { type: "string", description: "A video file in this chat's folder." },
+            ranges: { type: "array", description: "What to remove: [{start, end}] in seconds.", items: { type: "object", properties: { start: { type: "number" }, end: { type: "number" } }, required: ["start", "end"] } },
+            out: { type: "string", description: "Name of the new file (default: the name with -cut)." },
+          },
+          required: ["video", "ranges"],
+        },
+      },
+      preview: async (input) => `Cut ranges out of ${String(input.video ?? "a video")} into a new file.`,
+      async run(input, ctx) {
+        const o = await openVideo(d, input, ctx.workspace, "video_ripple_delete");
+        if (typeof o === "string") return { output: o };
+        const plan = rippleDeletePlan(o.seconds, input.ranges);
+        if ("error" in plan) return { output: plan.error };
+        const path = await runCut(d, o, await newOutput(o.root, o.file, "-cut", input.out), plan.segments);
+        return { output: `Wrote ${path}: removed ${plan.removed.toFixed(1)} s and closed the gaps; the video is now ${plan.length.toFixed(1)} s (was ${o.seconds.toFixed(1)} s).` };
       },
     },
   ];
