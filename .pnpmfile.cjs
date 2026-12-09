@@ -1,3 +1,4 @@
+/* global module */
 /**
  * ts-fsrs 6 declares `engines.node >= 24`. It is an optional dependency now (installed when the user downloads the
  * study tool), and pnpm skips an optional package whose engines do not fit the Node running the install, so CI on Node
