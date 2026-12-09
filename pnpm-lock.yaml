@@ -15,7 +15,7 @@ overrides:
   minimatch@>=10.0.0 <11.0.7: ^11.0.7
   typedoc>minimatch: 10.2.6
 
-pnpmfileChecksum: sha256-L53OF64twCdKXZ5RMkNDSYnA3sNyHlRn0Xi8lio0AQE=
+pnpmfileChecksum: sha256-sZQraMh/SIVqqOZVnWPkhtse9Sxx8gR7tdb6Byn7JXk=
 
 importers:
 
