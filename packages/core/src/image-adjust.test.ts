@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { autoLuts, AUTO_KINDS, adjFilter, clipBase, adjRange, adjToneLut, adjToneLuts, applyLut, cleanChannels, cleanCurve, colorPixels, curveIsIdentity, curvePointsLut, levelsLut, makeAdj, rangePixels, rangeWeight, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
+import { autoLuts, AUTO_KINDS, adjFilter, clipBase, clippedAbove, isClipped, adjRange, adjToneLut, adjToneLuts, applyLut, cleanChannels, cleanCurve, colorPixels, curveIsIdentity, curvePointsLut, levelsLut, makeAdj, rangePixels, rangeWeight, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
 
 test("adjFilter maps kinds and clamps the amount", () => {
   assert.equal(adjFilter({ kind: "brightness", amount: 120 }), "brightness(120%)");
@@ -226,4 +226,22 @@ test("auto fixes: strength 0 changes nothing, transparent or unknown input is le
 
 test("auto fixes are applied only: they cannot be adjustment layers", () => {
   for (const k of AUTO_KINDS) assert.equal(makeAdj(k, 100), null);
+});
+
+test("clipping masks work for picture layers too: base search, runs and who carries whom", () => {
+  // bottom first: 0 plain, 1 plain (base), 2 clipped picture, 3 clipped adjustment, 4 plain, 5 clipped picture
+  const stack = [{}, {}, { clip: true }, { adj: { clip: true } }, {}, { clip: true }];
+  assert.equal(isClipped(stack[2]), true);
+  assert.equal(isClipped(stack[3]), true);
+  assert.equal(isClipped(stack[1]), false);
+  assert.equal(isClipped(undefined), false);
+  assert.equal(clipBase(stack, 2), 1);
+  assert.equal(clipBase(stack, 3), 1, "a picture and an adjustment layer share one base");
+  assert.equal(clipBase(stack, 5), 4);
+  assert.equal(clipBase(stack, 1), -1, "an unclipped layer has no base");
+  assert.equal(clipBase([{ clip: true }], 0), -1, "nothing under it");
+  assert.deepEqual(clippedAbove(stack, 1), [2, 3]);
+  assert.deepEqual(clippedAbove(stack, 4), [5]);
+  assert.deepEqual(clippedAbove(stack, 0), []);
+  assert.deepEqual(clippedAbove(stack, 2), [], "a clipped layer carries nobody");
 });

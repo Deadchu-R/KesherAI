@@ -208,3 +208,6 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 #rtSource.on { background: var(--accent); color: #fff; }
 #rtModeOnly { display: inline-flex; gap: 8px; align-items: center; }
 #rtModeOnly[hidden] { display: none; }
+/* A clipped layer is indented with an arrow, like Photoshop's clipping mask. */
+.layer.clipped { margin-inline-start: 14px; }
+.layer.clipped::before { content: "\21B3"; color: var(--muted, #888); margin-inline-end: 2px; }

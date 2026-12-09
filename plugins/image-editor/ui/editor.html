@@ -236,6 +236,7 @@
             </select>
             <input type="range" id="layerOpacity" min="0" max="100" value="100" aria-label="Opacity" />
           </div>
+          <label class="row small"><input type="checkbox" id="layerClip" disabled /> <span data-t="layerClip" title="Shows only where the layer under it has picture (Alt+Ctrl+G)">Clip to the layer below</span></label>
           <div class="layers" id="layers"></div>
           <div class="row" id="maskTools" hidden><span class="muted small grow" data-t="maskH">Mask</span><button id="maskApply" data-t="maskApply">Apply</button><button id="maskGradient" data-t="maskGradient">Gradient</button><button id="maskInvert" data-t="maskInvert">Invert</button><button id="maskDelete" data-t="maskDelete">Delete</button></div>
           <div class="stylebox" id="styleBox" hidden></div>

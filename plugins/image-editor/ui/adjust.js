@@ -357,17 +357,39 @@ export function makeAdj(kind, amount, range, points, channels) {
 }
 
 /**
- * The layer that an adjustment layer is clipped to (Photoshop's "Create Clipping Mask", Affinity's "Clip to layer
- * below"): the nearest layer under it that is not itself a clipped adjustment layer, so several clipped adjustments in
- * a row all act on the same base. An adjustment is clipped when its `adj.clip` is true.
- * @param {{adj?: {clip?: boolean}}[]} layers the stack, bottom first
- * @param {number} i the adjustment layer's place
- * @returns {number} the base layer's place, or -1 when the layer is not a clipped adjustment or has nothing under it
+ * The layer that a clipped layer is clipped to (Photoshop's "Create Clipping Mask", Affinity's "Clip to layer below"):
+ * the nearest layer under it that is not itself clipped, so several clipped layers in a row all act on the same base.
+ * An adjustment layer is clipped when its `adj.clip` is true, a picture layer when its `clip` is true.
+ * @param {{clip?: boolean, adj?: {clip?: boolean}}[]} layers the stack, bottom first
+ * @param {number} i the clipped layer's place
+ * @returns {number} the base layer's place, or -1 when the layer is not clipped or has nothing under it
  */
 export function clipBase(layers, i) {
-  if (!layers[i]?.adj?.clip) return -1;
-  for (let j = i - 1; j >= 0; j--) if (!layers[j].adj?.clip) return j;
+  if (!isClipped(layers[i])) return -1;
+  for (let j = i - 1; j >= 0; j--) if (!isClipped(layers[j])) return j;
   return -1;
+}
+
+/**
+ * Whether a layer is clipped to the one under it.
+ * @param {{clip?: boolean, adj?: {clip?: boolean}} | undefined} layer a layer
+ * @returns {boolean} true for a clipped picture layer or a clipped adjustment layer
+ */
+export function isClipped(layer) {
+  return !!(layer?.adj ? layer.adj.clip : layer?.clip);
+}
+
+/**
+ * The layers a base carries: the run of clipped layers right above it (what moves, hides or shows with it).
+ * @param {{clip?: boolean, adj?: {clip?: boolean}}[]} layers the stack, bottom first
+ * @param {number} base the base layer's place
+ * @returns {number[]} the places of the clipped layers above it, bottom first (empty for a layer that is itself clipped)
+ */
+export function clippedAbove(layers, base) {
+  const out = [];
+  if (isClipped(layers[base])) return out;
+  for (let j = base + 1; j < layers.length && isClipped(layers[j]); j++) out.push(j);
+  return out;
 }
 
 /** The share of pixels at each end that the automatic levels let clip (so one stray pixel does not stop the stretch). */
