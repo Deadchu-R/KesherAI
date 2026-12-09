@@ -357,7 +357,7 @@ test("send_task: sealed by the hub to the PC that opted in, opened by the PC wit
   const deliver = (sockets.got.get(pc.id) ?? []).find((f): f is Extract<HubFrame, { t: "deliver" }> => f.t === "deliver")!;
   const envOut: SealedEnvelope = deliver.env;
   assert.equal(envOut.from, "hub");
-  assert.ok(!envOut.ct.includes("Fix"), "sealed");
+  assert.ok(!envOut.ct.includes("Fix the build") && !Buffer.from(envOut.ct, "base64").toString("latin1").includes("Fix the build"), "sealed");
   const body = await openEnvelope(envOut, pc.keys.privateKey, pc.hubKey);
   assert.ok(body.type === "task" && body.title === "Fix the build" && body.executor === "pc-antigravity" && body.spec.startsWith("pnpm"));
   await hub.onFrame(pc.id, JSON.stringify({ t: "ack", id: envOut.id }));
@@ -435,7 +435,7 @@ test("kesher_* tools: refused until the PC opts in; then asked sealed, answered 
   // The query was sent to the open socket only, sealed; nothing was queued or kept (KV/D1 stand-in unchanged).
   const q = (sockets.got.get(pc.id) ?? []).find((f): f is Extract<HubFrame, { t: "deliver" }> => f.t === "deliver" && f.env.kind === "connector_query")!;
   assert.equal(q.env.from, "hub");
-  assert.ok(!q.env.ct.includes("r-1"), "sealed");
+  assert.ok(!Buffer.from(q.env.ct, "base64").toString("latin1").includes("\"r-1\"") && !q.env.ct.includes("\"r-1\""), "sealed");
   assert.equal(storeDump(store), before, "nothing stored");
   assert.equal(store.queueCount(), 0);
   assert.ok(!JSON.stringify(store.auditList(200)).includes("Fix the hub page"), "no task text in the log");
