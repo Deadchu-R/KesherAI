@@ -642,6 +642,8 @@ export interface InboxTaskView extends InboxTaskSpec {
   modelFallback?: string;
   plan?: Array<{ content: string; status: string }>;
   steps?: number;
+  /** How many times this task was stopped for no progress and put back (stuck-stop.ts; the second stop marks it failed). */
+  stuckStops?: number;
   /** The executors whose runs of this task failed (not by the user), for "failed on most providers"; cleared once it is done. */
   failedOn?: string[];
   /** Times a failure sent it back to the queue by itself (at most 2). */
@@ -838,6 +840,8 @@ export interface InboxSettings {
   stallMinutes?: number;
   /** Most agent requests (steps) one task may use (default 80). */
   maxRequests?: number;
+  /** "Stop what is stuck" (stuck-stop.ts): in autonomous mode a run with no progress is stopped, requeued once, then failed. */
+  stuckStop?: import("./stuck-stop.js").StuckStopSettings;
   /** The model inside Antigravity (empty: Gemini's default). */
   model: string;
   /**

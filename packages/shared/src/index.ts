@@ -85,6 +85,7 @@ export * from "./auto-setup.js";
 export * from "./drive-sync.js";
 export * from "./work-list.js";
 export * from "./autonomous-hours.js";
+export * from "./stuck-stop.js";
 export * from "./schedule.js";
 export * from "./schedule-uses.js";
 export * from "./watch-status.js";

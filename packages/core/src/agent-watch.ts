@@ -134,8 +134,10 @@ export class RunWatch {
    * @param limits - The numbers.
    * @param now - The clock.
    * @param probe - Reads the worktree (a changed file counts as progress); absent: only steps count.
+   * @param holdWhile - True while the run legitimately waits (for the owner's approval, a model load, an engine job): the
+   *   stall clock does not run then and starts again when it turns false.
    */
-  constructor(readonly limits: WatchLimits, private readonly now: () => number, private readonly probe?: () => Promise<WorkProbe>) {
+  constructor(readonly limits: WatchLimits, private readonly now: () => number, private readonly probe?: () => Promise<WorkProbe>, private readonly holdWhile?: () => boolean) {
     this.start = now();
     this.lastProgress = this.start;
   }
@@ -181,6 +183,10 @@ export class RunWatch {
   async check(): Promise<StopReason | undefined> {
     const now = this.now();
     if (now - this.start >= this.limits.ceilingMs) return "ceiling";
+    if (this.holdWhile?.()) {
+      this.lastProgress = now;
+      return undefined;
+    }
     if (this.probe) {
       const p = await this.probe().catch(() => undefined);
       if (p) {

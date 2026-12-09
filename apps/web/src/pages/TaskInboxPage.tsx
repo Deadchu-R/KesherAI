@@ -14,7 +14,7 @@ import { CodeTab } from "./CodeTab";
 import { GeminiCodeTab } from "./GeminiCodeTab";
 import { GeminiBatchTabCard } from "./GeminiBatch";
 import { DesignsTab, useDesignProposals } from "./DesignsTab";
-import { TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
+import { isStuckNote, TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -153,6 +153,10 @@ function statusChip(t: InboxTaskSummary): { text: string; cls: string } {
     "deferred-quota": ["⏸ נדחה: מכסה", "⏸ Deferred: quota", "warn"],
     skipped: ["דולג", "Skipped", ""],
   };
+  // Stopped by itself for no progress (stuck-stop.ts): back in the queue once ("waiting"), the second time "failed".
+  if (isStuckNote(t.note) && (t.status === "waiting" || t.status === "failed")) {
+    return t.status === "waiting" ? { text: L("⏸ נעצר: אין התקדמות · חוזר לתור", "⏸ Stopped for no progress · back in the queue"), cls: "warn" } : { text: L("✕ נעצר: אין התקדמות · לבדיקה", "✕ Stopped for no progress · needs review"), cls: "bad" };
+  }
   // A status this page does not know (a newer PC through the relay) is shown as it came, never a crash.
   const [he, en, cls] = m[t.status] ?? [String(t.status), String(t.status), ""];
   // A free-Gemini task deferred by its quota tries once more by itself at the reset: show when.

@@ -10,7 +10,7 @@ import { FailureWatch, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAu
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
-import { inAutonomousWindow, nextScheduleChange, normalizeSchedule, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
+import { inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
@@ -24,6 +24,7 @@ import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees,
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
 import { heavyGate } from "./heavy-gate.js";
+import { localRuns } from "./local-runs.js";
 import { UsageLog, baselineOf, overBaseline, type UsageEntry } from "./usage-log.js";
 import { findSavings } from "./savings.js";
 import type { ClaudeEvent, ClaudeRunEnd } from "./claude-exec.js";
@@ -3700,7 +3701,7 @@ export class TaskInbox {
    * @returns The guard and `end`, which stops its timer.
    */
   private startGuard(t: InboxTaskView, worktree: string, o: { stop: (r: StopReason) => void; inject?: () => ((hint: string) => Promise<void>) | undefined; canTrain: boolean; signal: AbortSignal }): { guard: RunGuard; end: () => void } {
-    const lim = limitsFor(t.maxMinutes, { ...this.s, maxRequests: requestBudget({ size: taskSize(t) }, this.s.maxRequests) });
+    const lim = this.limitsOf(t);
     const probe = async () => {
       const status = (await this.d.git(worktree, ["status", "--porcelain"])).out;
       const diff = (await this.d.git(worktree, ["diff", "HEAD"])).out;
@@ -3753,7 +3754,7 @@ export class TaskInbox {
       },
     };
     if (!o.inject) delete hooks.rescue;
-    const guard = new RunGuard(new RunWatch(lim, () => this.now(), probe), hooks, () => this.now(), this.d.lookEveryMs, (requests) => overBaseline({ requests }, base), worktree);
+    const guard = new RunGuard(new RunWatch(lim, () => this.now(), probe, () => this.waitingNow(t)), hooks, () => this.now(), this.d.lookEveryMs, (requests) => overBaseline({ requests }, base), worktree);
     const timer = setInterval(() => void guard.tick().catch(() => undefined), this.d.watchEveryMs ?? 30_000);
     return {
       guard,
@@ -3815,9 +3816,32 @@ export class TaskInbox {
     return out;
   }
 
+  /** Whether "stop what is stuck" applies to this task now (shared stuck-stop.ts: autonomous run, inside the hours or on for today). */
+  private stuckOn(t: InboxTaskView): boolean {
+    return stuckStopActive({ settings: this.s.stuckStop, autonomousHours: this.s.autonomousHours, byHand: this.byHand.has(t.id), now: this.now() });
+  }
+
+  /** The limits of one task: the stall window is the stuck-stop minutes while that applies, else the older setting. */
+  private limitsOf(t: InboxTaskView): ReturnType<typeof limitsFor> {
+    const stall = this.stuckOn(t) ? { stallMinutes: stuckMinutes(this.s.stuckStop) } : {};
+    return limitsFor(t.maxMinutes, { ...this.s, ...stall, maxRequests: requestBudget({ size: taskSize(t) }, this.s.maxRequests) });
+  }
+
+  /** Whether a run legitimately waits now (the owner's approval, a model load or an engine job): the stall clock stops. */
+  private waitingNow(t: InboxTaskView): boolean {
+    return t.status === "needs-approval" || !!this.heavyJob() || localRuns.active().length > 0;
+  }
+
+  /** Tasks whose current stop was a stall that "stop what is stuck" handles (see {@link finish}). */
+  private stuckRuns = new Set<string>();
+
   /** The note of a guard stop, with this task's numbers. */
   private stopText(t: InboxTaskView, r: StopReason): string {
-    const l = limitsFor(t.maxMinutes, { ...this.s, maxRequests: requestBudget({ size: taskSize(t) }, this.s.maxRequests) });
+    const l = this.limitsOf(t);
+    if (r === "stall" && this.stuckOn(t)) {
+      this.stuckRuns.add(t.id);
+      return stuckNote(l.stallMinutes, stuckOutcome(t.stuckStops));
+    }
     return stopNote(r, { stallMinutes: l.stallMinutes, maxRequests: l.maxRequests, ceilingMinutes: l.ceilingMinutes });
   }
 
@@ -5522,9 +5546,13 @@ export class TaskInbox {
         }
       }
     }
+    // Stopped for no progress (stuck-stop.ts): counted here; put back in the queue below, after the run is logged.
+    const stuck = this.stuckRuns.delete(t.id) && (status === "failed" || status === "partial");
+    const requeue = stuck && stuckOutcome(t.stuckStops) === "requeue";
+    if (stuck) t.stuckStops = (t.stuckStops ?? 0) + 1;
     t.status = status;
     t.endedAt = this.now();
-    stampFailure(t, t.endedAt);
+    if (!requeue) stampFailure(t, t.endedAt);
     // The chain of runs (the task page shows it once there was a handoff); the last handoff's note is used up.
     const free = t.runBy === "opencode" && this.paidRuns.get(t.id) === false;
     if (status === "done" || status === "partial" || status === "failed") t.chain = [...(t.chain ?? []), { by: t.runBy, ...(free ? { free: true } : {}), status, files: files.length, at: t.endedAt }].slice(-8);
@@ -5532,6 +5560,14 @@ export class TaskInbox {
     const next = handOn && handoffWorth({ status, files: files.length, pushed: t.pushed, summary: t.summary, blocked }) ? this.nextForHandoff(t, files.length) : undefined;
     // A run handed on counts as "handed off" in the usage log, not as failed.
     this.log(t, "run-end", next ? "warning" : status === "failed" ? "error" : status === "done" ? "info" : "warning", { requests: t.steps ?? 0, minutes: Math.round(((t.endedAt - (t.startedAt ?? t.endedAt)) / 60_000) * 10) / 10, files: files.length, ok: status === "done" ? 1 : 0, paid: this.paidRuns.get(t.id) === false ? 0 : 1 }, `${next ? `handed-off (${status})` : status}${t.note ? `: ${t.note}` : ""}`);
+    // The first stop for no progress: back to the queue with the note (a partial branch keeps the work for the next run).
+    if (requeue) {
+      status = "waiting";
+      t.status = "waiting";
+      delete t.endedAt;
+      t.resultWritten = false;
+      this.userNext.delete(t.id);
+    }
     this.paidRuns.delete(t.id);
     delete t.pending;
     // The branch keeps the work; the folder goes once the work is pushed or there is nothing to keep. It stays when the
@@ -5549,9 +5585,9 @@ export class TaskInbox {
     await this.save();
     if (t.boardId && this.d.board) {
       const line = `${status}${t.pushed ? `: branch ${t.branch} (${(t.headSha ?? "").slice(0, 7)})` : ""}${t.note ? ` — ${t.note}` : ""}`.slice(0, 1000);
-      await this.d.board.change("kesher", [status === "done" ? { op: "done", id: t.boardId, result: line } : status === "deferred-quota" ? { op: "note", text: line, task: t.boardId } : { op: "block", id: t.boardId, result: line }]).catch(() => undefined);
+      await this.d.board.change("kesher", [status === "done" ? { op: "done", id: t.boardId, result: line } : status === "deferred-quota" || status === "waiting" ? { op: "note", text: line, task: t.boardId } : { op: "block", id: t.boardId, result: line }]).catch(() => undefined);
     }
-    if (t.from !== "hub") await this.writeResult(t, tail).catch((e) => {
+    if (t.from !== "hub" && status !== "waiting") await this.writeResult(t, tail).catch((e) => {
       this.saved.lastError = `Could not write the result: ${(e as Error).message.slice(0, 160)}`;
     });
     // A pushed change to a screen opens its design task (Roee: every screen change goes into the design doc first).
