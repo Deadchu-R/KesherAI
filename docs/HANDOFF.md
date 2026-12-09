@@ -185,6 +185,12 @@ Three releases failed one CI test each (Windows file import, racy queue test, Ub
 6. Paths: build expected paths with `join` / `resolve`, never a hand-written `/` or `\\`; compare case-sensitively only what you created; do not assume `/tmp` (use `tmpdir()`), and use `lf()` from test-util.ts for text read back from disk.
 7. Run a changed test file 5 times (`for i in 1 2 3 4 5`) before committing; one red run in five is a flake, not luck.
 
+## Core stays light (Roee 9.12)
+No dependency is mandatory in the core: each loads only when its tool is used, and nothing heavy loads at app start.
+- Heavy, feature-specific packages (`HEAVY` in scripts/scan-core-deps.mjs: docx, mammoth, sharp, tesseract.js, ts-fsrs, node-pty, ACP sdk, fflate) are listed under `optionalDependencies` of packages/core and are never imported at the top of a file. Use `lazyImport` (async) or `lazyRequire` (sync, CommonJS build) from packages/core/src/lazy-deps.ts; zip code imports from `fflate-lazy.ts`, the study scheduler from `fsrs-lazy.ts`. Types: `import type` is free.
+- A missing package throws `MissingDependencyError` (code KESHER_DEP_MISSING, status 424, Hebrew `messageHe`), so the screen shows a calm message and an install button instead of a crash. Still open: the one-tap install itself (an `INSTALLABLES` entry with a parts download) for the optional packages; today they are still shipped with the app.
+- `pnpm scan:core-deps` fails on a new top-level import of a heavy package (a deliberate exception: `// core-deps-ok: why`); `pnpm scan:core-deps --measure` (after `pnpm build:packages`) prints the boot import time, the packages the boot really loads and each heavy package's own load time. Run it when adding a dependency; a new dependency goes in `optionalDependencies` unless the server cannot start without it (fastify, ws, zod, ignore).
+
 ## Release recipe
 - Version in the six package.json files (root, apps/desktop, apps/web, packages/agent, packages/core, packages/companion); commit `0.6.NN: …`
   with the Desktop-he / Phone-he lines (AGENTS.md "Commits").

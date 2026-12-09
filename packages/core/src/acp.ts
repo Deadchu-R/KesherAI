@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { Readable, Writable } from "node:stream";
-import { AgentApp, client, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk";
+import type { AgentApp } from "@agentclientprotocol/sdk";
+import { lazyImport } from "./lazy-deps.js";
 import type { ClientContext, ContentBlock, PermissionOption, SessionConfigOption, SessionUpdate, Stream, ToolCallContent } from "@agentclientprotocol/sdk";
 
 /**
@@ -12,6 +13,9 @@ import type { ClientContext, ContentBlock, PermissionOption, SessionConfigOption
  *
  * KesherAI advertises no file-system or terminal capability: the agent works on the folder with its own tools.
  */
+
+/** The agent-protocol SDK, loaded when the first coding agent connects (never at start-up; lazy-deps.ts). */
+const acpSdk = (): Promise<typeof import("@agentclientprotocol/sdk")> => lazyImport("@agentclientprotocol/sdk", "Coding agents (ACP)", "סוכני קוד (ACP)");
 
 /** What the agent sent, flattened for KesherAI's chat. */
 export type AcpUpdate =
@@ -195,6 +199,7 @@ export class AcpAgent {
   static async connect(target: Stream | AgentApp, h: AcpHandlers, child?: ChildProcess): Promise<AcpAgent> {
     // Set below; updates that come later (new options) are written to it.
     const ref: { agent?: AcpAgent } = {};
+    const { AgentApp, client, PROTOCOL_VERSION } = await acpSdk();
     const app = client()
       .onNotification("session/update", ({ params }) => {
         const u = mapUpdate(params.update);
@@ -247,6 +252,7 @@ export class AcpAgent {
       child.once("spawn", () => resolve());
       child.once("error", reject);
     });
+    const { ndJsonStream } = await acpSdk();
     const stream = ndJsonStream(Writable.toWeb(child.stdin!) as WritableStream<Uint8Array>, Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>);
     try {
       return await AcpAgent.connect(stream, h, child);

@@ -3,7 +3,7 @@ import { mergeControlLog } from "../control-live.js";
 import "@fastify/websocket";
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
-import { zipSync } from "fflate";
+import { zipSync } from "../fflate-lazy.js";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { timingSafeEqual } from "node:crypto";

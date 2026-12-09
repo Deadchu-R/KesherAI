@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, normalize, sep } from "node:path";
-import { unzipSync } from "fflate";
+import { unzipSync } from "./fflate-lazy.js";
 import type { Knowledge } from "./knowledge.js";
 
 /**
