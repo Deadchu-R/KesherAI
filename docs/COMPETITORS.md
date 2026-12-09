@@ -340,3 +340,8 @@ What they added since the third review, and what KesherAI already has:
 
 Sources: lmstudio.ai/changelog; openwebui.com/blog/v0-11-0-the-interface-reorganized; msty.ai/blog/msty-studio-2.9.0;
 newreleases.io AnythingLLM v1.15.0; theneuron.ai GPT-5.6 desktop guide.
+
+
+## Padius (found 9.12, from a Hebrew community post; no public site found)
+Claims: one workspace for Claude Code and OpenAI Codex agents, split roles and tasks, several Claude subscriptions with switch when one hits its limit, parallel projects, Git, an agent browser, Remote Control, a local Rust engine; free, uses the user's own subscriptions.
+We have: multi agents with worktrees and a shared board, Git/GitHub, phone remote control, many providers with quota tracking. Missing or partial: per-agent review pane, same-provider account fallback (terms), agent browser (planned), Rust engine (ours is Node/TS), Codex as a working agent. See WORK_LIST 04-08.
