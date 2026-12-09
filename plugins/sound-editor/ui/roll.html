@@ -22,6 +22,9 @@
       <button id="play" class="primary"></button>
       <button id="quant"></button>
       <button id="clear"></button>
+      <button id="midiOut"></button>
+      <button id="midiIn"></button>
+      <input type="file" id="midiFile" accept=".mid,.midi,audio/midi" hidden />
       <span class="grow muted small" id="info"></span>
       <button id="ask"></button>
     </div>
@@ -31,15 +34,17 @@
     import { rollBeats, rollSize, drawRoll } from "./pianoroll.js";
     import { attachRollPointer, mountSelectionBar } from "./roll-view.js";
     import { cleanNotes, lengthBeats, quantize, renderSynth } from "./synth.js";
+    import { midiToNotes, notesToMidi } from "./midi.js";
     const $ = (id) => document.getElementById(id);
     const he = /^he\b/i.test(navigator.language || "");
     const L = (a, b) => (he ? a : b);
     const TEXT = {
       lLen: L("תו", "Note"), lWave: L("צליל", "Sound"), play: L("▶ נגן", "▶ Play"), stop: L("■ עצור", "■ Stop"), quant: L("יישור", "Align"), clear: L("ניקוי", "Clear"),
-      ask: L("שאל את הצ׳אט", "Ask the chat"), saved: L("נשמר", "Saved"), hint: L("הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize"),
+      ask: L("שאל את הצ׳אט", "Ask the chat"), midiOut: L("⬇ MIDI", "⬇ MIDI"), midiIn: L("⬆ MIDI", "⬆ MIDI"),
+      midiBad: (why) => L(`קובץ ה-MIDI לא נקרא (${why})`, `Could not read that MIDI file (${why})`), midiLoaded: (n, d) => L(`נטענו ${n} תווים${d ? `, ${d} מחוץ לטווח הושמטו` : ""}`, `Loaded ${n} notes${d ? `, ${d} outside the range left out` : ""}`), saved: L("נשמר", "Saved"), hint: L("הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize"),
       count: (n) => L(`${n} תווים`, `${n} notes`), sent: L("נשלח לצ׳אט", "Sent to the chat"),
     };
-    ["lLen", "lWave", "play", "quant", "clear", "ask"].forEach((id) => ($(id).textContent = TEXT[id]));
+    ["lLen", "lWave", "play", "quant", "clear", "ask", "midiOut", "midiIn"].forEach((id) => ($(id).textContent = TEXT[id]));
     [...$("wave").options].forEach((o, i) => (o.textContent = [L("משונן", "Saw"), L("משולש", "Triangle"), L("מרובע", "Square"), L("סינוס", "Sine")][i]));
     let item = null, heldTitle = "", notes = [], timer = 0, src = null, ctx = null;
     const len = () => +$("len").value || 0.5;
@@ -80,6 +85,28 @@
     $("quant").onclick = () => { selection.list = []; refreshBar(); notes = quantize(notes, Math.min(len(), 1)); draw(); save(); };
     $("clear").onclick = () => { stop(); selection.list = []; refreshBar(); notes = []; draw(); save(); };
     $("bpm").onchange = $("wave").onchange = save;
+    // MIDI file out (a download) and in (a chosen file); the notes keep their beats whatever the file's tempo does.
+    $("midiOut").onclick = () => {
+      if (!notes.length) { $("status").textContent = TEXT.hint; return; }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([notesToMidi(notes, { bpm: +$("bpm").value || 100, name: heldTitle || item?.title || "", drums: $("wave").value === "drums" })], { type: "audio/midi" }));
+      a.download = `${(heldTitle || item?.title || "roll").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 60) || "roll"}.mid`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    };
+    $("midiIn").onclick = () => $("midiFile").click();
+    $("midiFile").onchange = async () => {
+      const f = $("midiFile").files[0];
+      $("midiFile").value = "";
+      if (!f) return;
+      const r = midiToNotes(await f.arrayBuffer());
+      if (r.error) { $("status").textContent = TEXT.midiBad(r.error); return; }
+      stop(); selection.list = []; refreshBar();
+      notes = r.notes; $("bpm").value = String(r.bpm);
+      if (r.drums && [...$("wave").options].some((o) => o.value === "drums")) $("wave").value = "drums";
+      draw(); save();
+      $("status").textContent = TEXT.midiLoaded(r.notes.length, r.dropped);
+    };
     // surface.ask: a message in the chat this roll was opened from, with the notes, so the model can suggest changes.
     $("ask").onclick = () => kesher.call("surface.ask", { selection: notes.map((n) => `${n.note}@${n.at}x${n.len}`).join(" "), instruction: L("מה כדאי לשנות בתווים האלה?", "What should I change in these notes?") })
       .then(() => ($("status").textContent = TEXT.sent), (e) => ($("status").textContent = String(e.message ?? e)));

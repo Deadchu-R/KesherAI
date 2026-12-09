@@ -775,6 +775,28 @@
   }
   $("prQuant").onclick = () => { if (roll) { rollSel.list = []; rollBarRefresh(); roll.notes = roll.syn.quantize(roll.notes, Math.min(+$("prLen").value || 0.5, 1)); rollDraw(); } };
   $("prClear").onclick = () => { if (roll) { rollStop(); rollSel.list = []; rollBarRefresh(); roll.notes = []; rollDraw(); } };
+  // MIDI file out (a download) and in: the notes keep their beats (midi.js, pure and tested).
+  $("prMidiOut").onclick = async () => {
+    if (!roll?.notes.length) return;
+    const { notesToMidi } = await import("./midi.js");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([notesToMidi(roll.notes, { bpm: +$("prBpm").value || 100, name: base(), drums: $("prWave").value === "drums" })], { type: "audio/midi" }));
+    a.download = `${base()}.mid`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  $("prMidiIn").onclick = () => $("prMidiFile").click();
+  $("prMidiFile").onchange = async () => {
+    const f = $("prMidiFile").files[0];
+    $("prMidiFile").value = "";
+    if (!f) return;
+    const { midiToNotes } = await import("./midi.js");
+    const r = midiToNotes(await f.arrayBuffer());
+    if (r.error) { msg(he ? `קובץ ה-MIDI לא נקרא (${r.error})` : `Could not read that MIDI file (${r.error})`, true); return; }
+    await rollOpen(r.notes, r.bpm);
+    if (r.drums && [...$("prWave").options].some((o) => o.value === "drums")) $("prWave").value = "drums";
+    msg(he ? `נטענו ${r.notes.length} תווים${r.dropped ? `, ${r.dropped} מחוץ לטווח הושמטו` : ""}` : `Loaded ${r.notes.length} notes${r.dropped ? `, ${r.dropped} outside the range left out` : ""}`);
+  };
   $("prPlay").onclick = async () => {
     if (rollSrc) return rollStop();
     if (!roll?.notes.length) return msg(T("prEmpty", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize"), true);
