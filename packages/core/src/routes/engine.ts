@@ -5,7 +5,7 @@ import { advise, parseBench, type CalAdvice, type CalRow } from "../calibrate.js
 import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { cleanRunChoice, RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, PICK_TASKS, clusterStatus, mergePickModels, parseCuratedUpdate, planPick, rankForTask, recommendPerTask, type PickTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
+import { autoSetupView, normalizeConsentGb, cleanRunChoice, RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, PICK_TASKS, clusterStatus, mergePickModels, parseCuratedUpdate, planPick, rankForTask, recommendPerTask, type PickTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
 import { budgetOf, detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
@@ -336,22 +336,56 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
   // Models without a tap: when the user consented to a size (`engines.autoModelGb`), the starter model for this
   // computer's hardware downloads by itself once the engine is there and no chat model is set up. Checked every
   // few minutes (the engine may still be installing); one failure stops it for this run.
+  /** The starter model for this computer's hardware and the free disk space where models go. */
+  const starterNow = async () => {
+    const hw = await detectHardwareCached().catch(() => undefined);
+    const pick = hw ? pickStarterModels(RECOMMENDED_MODELS, budgetOf(hw), { roles: [], hebrew: false })[0] : undefined;
+    const model = pick && RECOMMENDED_MODELS.find((m) => m.id === pick.id);
+    const freeGb = await statfs(s.paths.models).then((st) => (st.bavail * st.bsize) / 1024 ** 3, () => undefined);
+    return { model, freeGb };
+  };
   const quietModel = setInterval(() => {
     void (async () => {
       if (quietModelFailed || !(s.config.engines.autoModelGb && s.config.engines.autoModelGb > 0)) return;
-      const hw = await detectHardwareCached().catch(() => undefined);
-      const pick = hw ? pickStarterModels(RECOMMENDED_MODELS, budgetOf(hw), { roles: [], hebrew: false })[0] : undefined;
-      const model = pick && RECOMMENDED_MODELS.find((m) => m.id === pick.id);
+      const { model, freeGb } = await starterNow();
       if (!model) return;
-      const freeGb = await statfs(s.paths.models).then((st) => (st.bavail * st.bsize) / 1024 ** 3, () => undefined);
       const due = autoModelDue({
         consentGb: s.config.engines.autoModelGb, hasChatModel: !!s.config.activeModels.chat, engineInstalled: !!s.engine.status().binaryPath,
-        busy: engineBusy(s), failedBefore: quietModelFailed, modelGb: model.sizeGb, freeGb,
+        busy: engineBusy(s), failedBefore: quietModelFailed, modelGb: model.sizeGb, freeGb, gameRunning: s.gameSignal?.blocksLocal() ?? false,
       });
       if (due) void setUp(s, [model]).catch((err) => { quietModelFailed = true; s.engine.fail(err); });
     })().catch(() => undefined);
   }, 5 * 60_000);
   quietModel.unref?.();
+
+  /**
+   * Settings → Computer → "Set up by itself": what the quiet engine install and the quiet starter-model download will
+   * do now (view model `autoSetupView`), and the two switches. Nothing here loads a model.
+   */
+  const autoSetupNow = async () => {
+    const { model, freeGb } = await starterNow();
+    return autoSetupView({
+      autoInstall: s.config.engines.autoInstall, autoModelGb: s.config.engines.autoModelGb,
+      ...(model ? { starter: { name: model.name, sizeGb: model.sizeGb } } : {}),
+      engineInstalled: !!s.engine.status().binaryPath, hasChatModel: !!s.config.activeModels.chat,
+      ...(freeGb !== undefined ? { freeGb } : {}), gameRunning: s.gameSignal?.blocksLocal() ?? false,
+    });
+  };
+  app.get("/api/engines/auto-setup", async () => autoSetupNow());
+  app.put<{ Body: { autoInstall?: boolean; autoModelGb?: number } }>("/api/engines/auto-setup", async (req, reply) => {
+    const b = req.body ?? {};
+    if (b.autoInstall !== undefined && typeof b.autoInstall !== "boolean") return reply.code(400).send({ error: "Install the engine by itself: on or off." });
+    const gb = b.autoModelGb === undefined ? undefined : normalizeConsentGb(b.autoModelGb);
+    if (b.autoModelGb !== undefined && gb === null) return reply.code(400).send({ error: "Starter model size: a number from 0 to 200 GB." });
+    if (b.autoInstall !== undefined) s.config.engines.autoInstall = b.autoInstall;
+    if (gb !== undefined && gb !== null) {
+      if (gb === 0) delete s.config.engines.autoModelGb;
+      else s.config.engines.autoModelGb = gb;
+      quietModelFailed = false; // a new choice is a new try
+    }
+    await s.saveConfig();
+    return autoSetupNow();
+  });
 
   // On Linux, an engine installed for the processor alone is replaced once a graphics card can be used (AMD and
   // Intel were not detected before 0.6.126). A little after start, so the server answers first.

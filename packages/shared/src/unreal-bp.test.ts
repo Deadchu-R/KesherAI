@@ -276,3 +276,20 @@ test("offline palette: the new nodes can be added to a graph with Unreal closed"
   const { results } = applyBpOps(fixture(), "EventGraph", ops);
   assert.ok(results.every((r) => r.ok), JSON.stringify(results));
 });
+
+test("offline palette: vector, rotator, actor, damage and array nodes (second batch) are found, wired and addable", () => {
+  for (const q of ["dot product", "cross product", "normalize", "break vector", "make rotator", "actor scale", "apply damage", "all actors of class", "shuffle", "map range", "modulo", "life span"]) {
+    assert.ok(searchBpActions(COMMON_BP_ACTIONS, q).length > 0, q);
+  }
+  const fromVec = searchBpActions(COMMON_BP_ACTIONS, "", { type: "struct:Vector", dir: "out" }).map((a) => a.title);
+  for (const t of ["Dot Product", "Cross Product", "Normalize", "Break Vector", "Subtract (vector)"]) assert.ok(fromVec.includes(t), t);
+  const brk = COMMON_BP_ACTIONS.find((a) => a.title === "Break Vector")!;
+  assert.deepEqual((actionPins(brk) ?? []).filter((p) => p.dir === "out").map((p) => p.name), ["X", "Y", "Z"]);
+  // Impure nodes carry the exec pair, pure ones none.
+  const dmg = actionPins(COMMON_BP_ACTIONS.find((a) => a.title === "Apply Damage")!) ?? [];
+  assert.equal(dmg.filter((p) => p.type === "exec").length, 2);
+  assert.equal((actionPins(COMMON_BP_ACTIONS.find((a) => a.title === "Dot Product")!) ?? []).some((p) => p.type === "exec"), false);
+  const ops = ["KismetMathLibrary:Dot_VectorVector", "Actor:SetActorScale3D", "KismetArrayLibrary:Array_Shuffle", "GameplayStatics:ApplyDamage"].map((fn, i) => ({ op: "add", type: "call", function: fn, ref: `$n${i}` }));
+  const { results } = applyBpOps(fixture(), "EventGraph", ops);
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+});

@@ -6,6 +6,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { AUTO_MODEL_KEEP_FREE_GB } from "@kesher/shared";
 
 /** The marker `llamaBuild` carries while the CPU build that ships inside the installer is the one in use. */
 export const BUNDLED_BUILD = "Bundled, CPU";
@@ -94,10 +95,12 @@ export interface AutoModelState {
   modelGb: number;
   /** Free disk space where models go, in GB (unknown: undefined, then nothing starts). */
   freeGb: number | undefined;
+  /** Whether a game is running: the download also loads the model, and no local model runs during a game. */
+  gameRunning?: boolean;
 }
 
 /** Disk space that must stay free after the download, in GB. */
-const KEEP_FREE_GB = 5;
+const KEEP_FREE_GB = AUTO_MODEL_KEEP_FREE_GB;
 
 /**
  * Whether the starter model for this hardware should be downloaded now without a tap: the user consented to a size
@@ -109,7 +112,7 @@ const KEEP_FREE_GB = 5;
  */
 export function autoModelDue(s: AutoModelState): boolean {
   const consent = s.consentGb ?? 0;
-  if (consent <= 0 || s.hasChatModel || !s.engineInstalled || s.busy || s.failedBefore) return false;
+  if (consent <= 0 || s.hasChatModel || !s.engineInstalled || s.busy || s.failedBefore || s.gameRunning) return false;
   if (s.freeGb === undefined || s.freeGb < s.modelGb + KEEP_FREE_GB) return false;
   return s.modelGb <= consent;
 }
