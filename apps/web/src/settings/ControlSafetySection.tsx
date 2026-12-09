@@ -13,6 +13,8 @@ interface ControlSettings {
   js: "ask" | "local" | "off";
   sensitive: string[];
   blocked: string[];
+  suggestEnabled: boolean;
+  suggestDisabledApps: string[];
 }
 
 interface Decision { at: string; helper?: string; kind: string; tool: string; site?: string; app?: string; target?: string; decision: string; by: string }
@@ -142,7 +144,33 @@ export function ControlSafetySection() {
         <textarea dir="ltr" rows={3} value={blk} placeholder="example.com" onChange={(e) => setBlk(e.target.value)} onBlur={() => save({ blocked: sitesOf(blk) })} />
       </label>
 
-      <h3>{L("החלטות אחרונות", "Recent decisions")}</h3>
+      <h3>{L("הצעות יזומות", "Proactive suggestions")}</h3>
+        <p className="muted small" dir="auto">{L(
+          "כשהמסך משתנה ואתה לא מקליד במשך 1.5 שניות, KesherAI יכול להציע פעולה אחת בבועה (Tab לקבלה, Esc לביטול). כבוי בתוכנות גרפיקה כברירת מחדל.",
+          "When the screen changes and you are not typing for 1.5 s, KesherAI can offer one action in a bubble (Tab to accept, Esc to dismiss). Off by default in art tools.",
+        )}</p>
+        <label className="row">
+          <input type="checkbox" checked={s.suggestEnabled} onChange={(e) => save({ suggestEnabled: e.target.checked })} />
+          <span dir="auto">{L("הפעל הצעות יזומות", "Enable proactive suggestions")}</span>
+        </label>
+        <label className="stack">
+          <span dir="auto">{L("אפליקציות שבהן ההצעות כבויות (שם התהליך, אחד בשורה)", "Apps where suggestions are off (process name, one per line)")}</span>
+          <textarea
+            dir="ltr"
+            rows={3}
+            value={s.suggestDisabledApps.join("\n")}
+            placeholder="photoshop"
+            onChange={(e) => {
+              const v = e.target.value;
+              void api<ControlSettings>("/api/control/settings", {
+                method: "PUT",
+                body: { suggestDisabledApps: v.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean) },
+              }).then(setS, () => undefined);
+            }}
+          />
+        </label>
+
+        <h3>{L("החלטות אחרונות", "Recent decisions")}</h3>
       {log.length ? (
         <ul className="plain-list cs-log">
           {log.map((d, i) => (
