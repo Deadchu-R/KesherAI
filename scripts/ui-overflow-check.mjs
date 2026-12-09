@@ -242,6 +242,11 @@ const SCREENS = [
     await p.evaluate(() => { document.getElementById("musicTools").hidden = false; });
     await p.waitForTimeout(300);
   }, focus: "#musicTools" },
+  // The sound editor's Effects list with its new entries (limiter, chorus, wider stereo), the select opened as wide as its longest name.
+  { id: "sound-effects-list", plugin: "sound-editor/ui/editor.html", expect: /(Wider stereo|סטריאו רחב יותר)/, label: "Sound editor > Effects: limiter, chorus, wider stereo", steps: async (p) => {
+    await p.evaluate(() => { const f = document.getElementById("fxBox"); if (f) f.scrollIntoView(); });
+    await p.waitForTimeout(300);
+  }, focus: "#fxBox" },
   // The 3D editor's Subdivision modifier row (Levels) in the modifier stack, on a cube added the way a person adds one.
   { id: "model-subdiv-modifier", plugin: "model-editor/ui/editor.html", expect: /(Subdivision|חלוקה והחלקה)/, label: "3D editor > Modifiers: Subdivision", steps: async (p) => {
     await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);

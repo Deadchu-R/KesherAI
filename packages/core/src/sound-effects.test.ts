@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { applyEffect, cleanFxOpts, EFFECTS, FX_RANGE, renderChain } from "../../../plugins/sound-editor/ui/effects.js";
+import { applyEffect, chorus, cleanFxOpts, EFFECTS, FX_RANGE, limiter, renderChain, widen } from "../../../plugins/sound-editor/ui/effects.js";
 
 const RATE = 24000;
 const sine = (hz: number, n = RATE, amp = 0.5) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / RATE));
@@ -48,7 +48,7 @@ test("only the chosen stretch changes; unknown names and empty stretches do noth
   assert.deepEqual(c[0].subarray(4000), x.subarray(4000));
   assert.equal(applyEffect("nope", c, 0, 100, RATE), false);
   assert.equal(applyEffect("reverb", c, 50, 50, RATE), false);
-  assert.equal(EFFECTS.length, 9);
+  assert.equal(EFFECTS.length, 12);
 });
 
 test("a track's effect chain works on a copy, in order, skipping unknown and repeated names", () => {
@@ -107,4 +107,56 @@ test("the threshold sliders: values are clamped, and a higher gate threshold mut
   // The de-esser: a lower threshold softens the same S more; the chain carries the setting too.
   const s = sine(8000, RATE, 0.1), soft = (th: number) => rms(renderChain([s], ["deess"], RATE, { deess: { threshold: th } })[0]);
   assert.ok(soft(-45) < soft(-15));
+});
+
+const peak = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+
+test("the limiter keeps every sample under the ceiling, also at the very start and end, and leaves quiet sound alone", () => {
+  const loud = Float32Array.from({ length: RATE }, (_, i) => 0.2 * Math.sin((2 * Math.PI * 300 * i + 1) / RATE));
+  loud[0] = 1; loud[RATE - 1] = -1; loud[5000] = 0.99;
+  const c = [loud.slice(), loud.slice().reverse()];
+  assert.equal(applyEffect("limiter", c, 0, RATE, RATE), true);
+  const ceiling = Math.pow(10, -1 / 20);
+  assert.ok(peak(c[0]!) <= ceiling + 1e-6 && peak(c[1]!) <= ceiling + 1e-6, `peak ${peak(c[0]!)}`);
+  const quiet = [sine(200, RATE, 0.3)];
+  const before = quiet[0]!.slice();
+  limiter(quiet, 0, RATE, RATE);
+  assert.deepEqual(quiet[0], before);
+});
+
+test("the limiter only touches its stretch, drives both channels from the loudest and brings the level down before a peak", () => {
+  const l = new Float32Array(RATE).fill(0.1), r = new Float32Array(RATE).fill(0.1);
+  r[12000] = 1; // a full-scale peak on the right only
+  limiter([l, r], 6000, 18000, RATE, { ceiling: -6, lookahead: 0.01 });
+  assert.equal(l[100], Math.fround(0.1), "outside the stretch");
+  assert.ok(Math.abs(r[12000]!) <= Math.pow(10, -6 / 20) + 1e-6);
+  assert.ok(l[12000]! < 0.1, "the left follows the right's gain");
+  assert.ok(l[12000 - 120]! < 0.1 && l[12000 - 120]! > 0.05, "already coming down 5 ms ahead of the peak (240 samples window)");
+  assert.ok(l[12000 + 400]! > 0.099, "back to normal after the lookahead");
+});
+
+test("chorus keeps the length, thickens a tone and moves the two channels differently", () => {
+  const x = sine(440, RATE);
+  const c = [x.slice(), x.slice()];
+  chorus(c, 0, RATE, RATE);
+  assert.equal(c[0]!.length, RATE);
+  assert.notDeepEqual(c[0], x);
+  assert.notDeepEqual(c[0], c[1]);
+  assert.ok(peak(c[0]!) <= 1);
+  assert.ok(rms(c[0]!) > rms(x) * 0.5);
+});
+
+test("widen scales only the side: mono stays the same, opposite channels get louder, other channel counts are left alone", () => {
+  const m = [sine(300), sine(300)];
+  widen(m, 0, RATE, 2);
+  assert.ok(Math.abs(rms(m[0]!) - rms(sine(300))) < 1e-6, "a centred voice stays put");
+  const w = [sine(300), sine(300).map((v) => -v)];
+  widen(w, 0, RATE, 1.5);
+  assert.ok(Math.abs(rms(w[0]!) / rms(sine(300)) - 1.5) < 1e-3);
+  widen(w, 0, RATE, 0);
+  assert.ok(peak(w[0]!) < 1e-5, "0 is mono: opposite channels cancel");
+  const one = [sine(300)], keep = one[0]!.slice();
+  widen(one, 0, RATE, 2);
+  assert.deepEqual(one[0], keep);
+  assert.ok(["limiter", "chorus", "widen"].every((n) => EFFECTS.includes(n)));
 });

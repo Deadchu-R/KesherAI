@@ -1,11 +1,11 @@
 // Track effects for the sound editor, as pure functions on sample arrays (no audio device, no clock): an equaliser
 // (RBJ "Audio EQ Cookbook" biquads: cuts, shelves and a presence bell), a compressor (a feed-forward peak compressor
 // with attack and release, one level for all channels so stereo keeps its place) and a reverb (Schroeder: four
-// parallel combs into two all-passes), a noise gate and a de-esser. They are the DAW basics of Audition, Audacity and GarageBand, with no library.
+// parallel combs into two all-passes), a noise gate, a de-esser, a look-ahead limiter, a chorus and a stereo widener. They are the DAW basics of Audition, Audacity and GarageBand, with no library.
 // Every function changes only samples [a, b) of the channels it is given and keeps them inside -1 … 1.
 
 /** The effects the editor offers, by name. */
-export const EFFECTS = ["lowCut", "highCut", "bass", "treble", "voice", "compress", "reverb", "gate", "deess"];
+export const EFFECTS = ["lowCut", "highCut", "bass", "treble", "voice", "compress", "reverb", "gate", "deess", "limiter", "chorus", "widen"];
 
 const clip = (v) => (v > 1 ? 1 : v < -1 ? -1 : v);
 
@@ -138,6 +138,96 @@ export function reverb(chans, a, b, rate, wet = 0.25) {
   });
 }
 
+/**
+ * A look-ahead brick-wall limiter (Audition's Hard Limiter, Ableton's Limiter): no sample of the stretch goes above
+ * `ceiling` dBFS. Every sample asks for the gain that would bring it down to the ceiling; the smallest ask in the next
+ * `lookahead` seconds is taken, then smoothed with a moving average of that length, so the level comes down before a
+ * peak (no clicks) and the average can never be above any of the asks it covers. The loudest channel drives all
+ * channels, so stereo keeps its place.
+ *
+ * @param chans - Float32Array per channel.
+ * @param a - First sample.
+ * @param b - End sample (not included).
+ * @param rate - Samples per second.
+ * @param o - Optional `{ ceiling: -1, lookahead: 0.005 }` (dBFS, seconds; the ceiling is kept between -12 and 0).
+ */
+export function limiter(chans, a, b, rate, o = {}) {
+  const n = b - a;
+  if (n < 1) return;
+  const ceil = Math.pow(10, Math.min(0, Math.max(-12, o.ceiling ?? -1)) / 20);
+  const L = Math.max(1, Math.round(Math.min(0.05, Math.max(0.001, o.lookahead ?? 0.005)) * rate));
+  // r[i]: the gain sample i alone needs.
+  const r = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let lvl = 0;
+    for (const c of chans) lvl = Math.max(lvl, Math.abs(c[a + i]));
+    r[i] = lvl > ceil ? ceil / lvl : 1;
+  }
+  // m[k] (k = j + L - 1, j from 1 - L to n - 1): the smallest r over the window [max(j, 0), min(j + L - 1, n - 1)], by a monotonic queue.
+  const total = n + L - 1, m = new Float32Array(total), q = new Int32Array(n);
+  let head = 0, tail = 0, nextIn = 0;
+  for (let k = 0; k < total; k++) {
+    const j = k - (L - 1), hi = Math.min(j + L - 1, n - 1);
+    for (; nextIn <= hi; nextIn++) { while (tail > head && r[q[tail - 1]] >= r[nextIn]) tail--; q[tail++] = nextIn; }
+    while (q[head] < Math.max(j, 0)) head++;
+    m[k] = r[q[head]];
+  }
+  // Gain at i: the mean of the L windows that all contain i (j from i - L + 1 to i), a running sum.
+  let sum = 0;
+  for (let k = 0; k < L - 1; k++) sum += m[k];
+  for (let i = 0; i < n; i++) {
+    sum += m[i + L - 1];
+    const g = Math.min(r[i], sum / L);
+    for (const c of chans) c[a + i] *= g;
+    sum -= m[i];
+  }
+}
+
+/**
+ * A chorus: each channel is mixed with a copy of itself that is delayed by about 20 ms, the delay swaying slowly
+ * (a sine LFO) so the copy drifts in pitch and the sound thickens. The second channel sways a quarter turn later, so
+ * a stereo sound also widens. The sound keeps its length.
+ *
+ * @param chans - Float32Array per channel.
+ * @param a - First sample.
+ * @param b - End sample (not included).
+ * @param rate - Samples per second.
+ * @param o - Optional `{ rate: 0.8, depth: 0.004, delay: 0.02, mix: 0.5 }` (Hz, seconds, seconds, 0 to 1).
+ */
+export function chorus(chans, a, b, rate, o = {}) {
+  const hz = Math.min(5, Math.max(0.1, o.rate ?? 0.8)), depth = Math.min(0.01, Math.max(0, o.depth ?? 0.004));
+  const base = Math.min(0.04, Math.max(depth + 0.001, o.delay ?? 0.02)), mix = Math.min(1, Math.max(0, o.mix ?? 0.5));
+  const n = b - a;
+  chans.forEach((c, ch) => {
+    const dry = c.slice(a, b), phase = (ch % 4) * (Math.PI / 2);
+    for (let i = 0; i < n; i++) {
+      const d = (base + depth * Math.sin((2 * Math.PI * hz * i) / rate + phase)) * rate;
+      const p = i - d, k = Math.floor(p), f = p - k;
+      const x0 = k >= 0 && k < n ? dry[k] : 0, x1 = k + 1 >= 0 && k + 1 < n ? dry[k + 1] : 0;
+      c[a + i] = clip(dry[i] * (1 - mix * 0.5) + (x0 + (x1 - x0) * f) * mix * 0.7);
+    }
+  });
+}
+
+/**
+ * Stereo width by mid and side: the side (left minus right) is multiplied by `amount`, the middle is left alone, so
+ * a centred voice stays put while the room gets wider (more than 1) or narrower (under 1; 0 is mono). Only a two
+ * channel sound changes; any other is left as it is.
+ *
+ * @param chans - Float32Array per channel.
+ * @param a - First sample.
+ * @param b - End sample (not included).
+ * @param amount - The side's gain, 0 to 3 (default 1.6).
+ */
+export function widen(chans, a, b, amount = 1.6) {
+  if (chans.length !== 2) return;
+  const k = Math.min(3, Math.max(0, Number.isFinite(amount) ? amount : 1.6)), [l, r] = chans;
+  for (let i = a; i < b; i++) {
+    const mid = (l[i] + r[i]) / 2, side = ((l[i] - r[i]) / 2) * k;
+    l[i] = clip(mid + side); r[i] = clip(mid - side);
+  }
+}
+
 /** The slider ranges (dB) and defaults of the gate's and the de-esser's threshold: `{ min, max, def }`. */
 export const FX_RANGE = { gate: { min: -70, max: -20, def: -45 }, deess: { min: -50, max: -10, def: -30 } };
 
@@ -228,6 +318,9 @@ export function applyEffect(name, chans, a, b, rate, opts) {
   else if (name === "reverb") reverb(chans, a, b, rate);
   else if (name === "gate") gate(chans, a, b, rate, cleanFxOpts(opts).gate);
   else if (name === "deess") deess(chans, a, b, rate, cleanFxOpts(opts).deess);
+  else if (name === "limiter") limiter(chans, a, b, rate);
+  else if (name === "chorus") chorus(chans, a, b, rate);
+  else if (name === "widen") widen(chans, a, b);
   else for (const [t, f, q, g] of EQ[name]) { const k = biquad(t, f, q, g, rate); for (const c of chans) runBiquad(c, a, b, k); }
   return true;
 }
