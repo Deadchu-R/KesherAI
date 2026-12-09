@@ -104,7 +104,7 @@ export function GitHubCard() {
               : L("עם קוד שאישרת ב-GitHub: הטוקן שמור מוצפן במחשב הזה.", "With a code you approved on GitHub: the token is kept encrypted on this PC.")}
           </p>
           {scopes.length > 0 && (
-            <div className="stack" style={{ gap: 4 }}>
+            <div className="stack" style={{ gap: "var(--sp-1)" }}>
               <span className="small"><b>{L("מה KesherAI יכול לעשות", "What KesherAI may do")}</b></span>
               <ul className="small gh-scopes">
                 {scopes.map((s) => <li key={s} dir="auto"><code dir="ltr">{s}</code> {SCOPES[s] ? L(SCOPES[s][0], SCOPES[s][1]) : ""}</li>)}

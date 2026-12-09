@@ -31,7 +31,7 @@ export function HuggingFaceTokenSection() {
       <p className="muted small">{L("טוקן גישה להורדת מודלים שדורשים התחברות, ולמגבלת הורדה גבוהה יותר. אפשר ליצור אחד חינם באתר של Hugging Face (Settings › Access Tokens, הרשאת קריאה). הוא נשמר מוצפן במחשב ולא מוצג שוב.", "An access token for models that need a login, and for a higher download limit. You can make one free on the Hugging Face site (Settings › Access Tokens, read access). It is kept encrypted on this computer and never shown again.")}</p>
       <span className="small">{set ? L("נשמר ✓", "saved ✓") : L("לא מוגדר", "not set")}</span>
       {!remote && (
-        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+        <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
           <input dir="ltr" type="password" autoComplete="off" style={{ flex: "1 1 180px", minWidth: 0 }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="hf_…" aria-label={L("טוקן של Hugging Face", "Hugging Face token")} />
           <button type="button" disabled={!draft.trim()} onClick={() => save(draft)}>{L("שמור", "Save")}</button>
           {set && <button type="button" onClick={() => save(null)}>{L("הסר", "Remove")}</button>}

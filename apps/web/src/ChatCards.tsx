@@ -155,7 +155,7 @@ export function ToolCard({ call, result, convId, pinned, acted }: { call: Ev<"to
             </table>
           </div>
           {trip.foot.map((f, i) => <p key={i} className="travel-foot muted small" dir="auto">{f}</p>)}
-          <div className="row" style={{ gap: 8 }}>
+          <div className="row" style={{ gap: "var(--sp-2)" }}>
             <button type="button" onClick={() => composeText(L("תעקוב אחרי המחיר של האפשרות הראשונה ותתריע לי בטלפון כשהוא יורד", "Watch the price of the first option and alert my phone when it drops"))}>{L("עקוב אחרי המחיר", "Watch this price")}</button>
           </div>
         </div>

@@ -8,19 +8,19 @@
 .ft-time { margin-inline-start: auto; }
 .ft-q { margin: 0; font-size: 0.92em; overflow-wrap: anywhere; }
 .ft-workers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.ft-workers li { display: flex; gap: 8px; align-items: flex-start; font-size: 0.86em; min-width: 0; }
+.ft-workers li { display: flex; gap: var(--sp-2); align-items: flex-start; font-size: 0.86em; min-width: 0; }
 .ft-mark { width: 1.2em; flex: none; text-align: center; font-weight: 700; }
 .ft-workers li.ok .ft-mark { color: var(--good, #3fb950); }
 .ft-workers li.bad .ft-mark { color: var(--bad, #f85149); }
 .ft-sub { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .ft-foot { display: flex; justify-content: flex-end; }
 .ft-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.ft-body { flex: 1; min-height: 0; padding: 12px; overflow: auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.ft-hops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.ft-hop { border: 1px solid var(--border-strong); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ft-body { flex: 1; min-height: 0; padding: var(--sp-3); overflow: auto; display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.ft-hops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.ft-hop { border: 1px solid var(--border-strong); border-radius: 8px; padding: var(--sp-2) 10px; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .ft-hop.bad { border-color: var(--bad, #f85149); }
 .ft-hop-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.ft-chip { font-size: 0.78em; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--muted); }
+.ft-chip { font-size: 0.78em; padding: 1px var(--sp-2); border-radius: 999px; border: 1px solid var(--border-strong); color: var(--muted); }
 .ft-model { overflow-wrap: anywhere; }
 .ft-list { margin: 0; padding-inline-start: 20px; font-size: 0.86em; }
 .ft-list li { overflow-wrap: anywhere; }

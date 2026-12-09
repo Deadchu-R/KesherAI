@@ -20,6 +20,7 @@ import { DiskManager } from "../DiskManager";
 import { EngineDiagnosticsCard } from "../EngineDiagnosticsCard";
 import type { HealthSnapshot } from "../health-glance";
 import { Segmented } from "../ui/Segmented";
+import { EmptyState, ErrorRetry, LoadingRows } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PHONE_VERSION_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/android-version.json";
@@ -157,16 +158,14 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
         </nav>
       )}
       {device === "pc" && loadError && (
-        <section className="card" role="alert">
-          <strong dir="auto">{L("לא הצלחתי לקרוא את בריאות המחשב", "Could not read the PC's health")}</strong>
-          <p className="muted small" dir="auto">{loadError}</p>
-          <button type="button" disabled={busy} onClick={() => load(true)}>{L("נסה שוב", "Try again")}</button>
+        <section className="card">
+          <ErrorRetry what={L("לא הצלחתי לקרוא את בריאות המחשב", "Could not read the PC's health")} why={loadError} busy={busy} onRetry={() => load(true)} />
         </section>
       )}
       {device === "pc" && !!(data as { unavailable?: string[] } | null)?.unavailable?.length && (
         <p className="muted small" role="status" dir="auto">{L("חלק מהנתונים לא זמינים כרגע (", "Some parts are not available right now (")}{(data as { unavailable?: string[] }).unavailable!.join(", ")}{L("); השאר מוצג.", "); the rest is shown.")}</p>
       )}
-      {device === "pc" && tab === "overview" && !data && !loadError && <p className="muted">{L("בודק את המחשב…", "Checking the computer…")}</p>}
+      {device === "pc" && tab === "overview" && !data && !loadError && <section className="card"><LoadingRows what={L("את המחשב", "the computer")} /></section>}
       {/* At a glance first (built for the phone): temperatures, memory, every drive, models loaded, what runs now. */}
       {device === "pc" && tab === "overview" && data && <HealthGlance data={data} onFix={() => setFixing(true)} />}
       {/* What's big on the system drive, and what grew fast (big-folders.ts on the PC). */}
@@ -325,7 +324,7 @@ function PhoneNumbers({ p, appVersion }: { p: PhoneReading; appVersion: string }
 /** The charging habits from the readings kept on this phone (as AccuBattery's), once there are a few. */
 function PhoneHabits({ list }: { list: PhoneSample[] }) {
   const h = chargingHabits(list);
-  if (h.samples < 4) return <p className="muted small">{L("הרגלי הטעינה יופיעו אחרי כמה פתיחות של הדף בימים שונים.", "Charging habits appear after a few visits to this page on different days.")}</p>;
+  if (h.samples < 4) return <EmptyState icon="chart" text={L("הרגלי הטעינה יופיעו אחרי כמה פתיחות של הדף בימים שונים.", "Charging habits appear after a few visits to this page on different days.")} />;
   const pct = (n: number) => (h.chargingSamples ? Math.round((n / h.chargingSamples) * 100) : 0);
   return (
     <div className="stack small">

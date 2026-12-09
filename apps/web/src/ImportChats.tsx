@@ -163,7 +163,7 @@ function ImportPreviewPanel({ preview, onPreview, onDone, onCancel }: { preview:
       </p>
       <p className="muted small" dir="auto"><bdi>{preview.fileName}</bdi>{preview.broken > 0 && L(` · ${preview.broken} פריטים לא נקראו (הקובץ אולי חתוך)`, ` · ${preview.broken} items could not be read (the file may be cut off)`)}</p>
       {preview.source === "gemini" && (
-        <label className="row wrap" style={{ gap: 8 }}>
+        <label className="row wrap" style={{ gap: "var(--sp-2)" }}>
           <span>{L("צ'אטים בלי מזהה: איך לחלק", "Prompts with no chat id: how to group")}</span>
           <Select value={preview.geminiSplit} disabled={busy} onChange={(e) => void regroup(e.target.value)}>
             <option value="day">{L("שיחה לכל יום", "One chat per day")}</option>

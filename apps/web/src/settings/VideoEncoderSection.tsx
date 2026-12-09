@@ -52,7 +52,7 @@ export function VideoEncoderSection() {
     <section className="card stack video-encoder">
       <h2>{L("קידוד וידאו", "Video encoding")}</h2>
       <p className="muted">{L("מה מכין את עותקי התצוגה והייצוא של עורך הווידאו (גם בטלפון). כרטיס המסך מהיר יותר ומשאיר את המעבד פנוי בזמן משחק; המעבד עובד בכל מחשב. אם הכרטיס נכשל, הקידוד חוזר למעבד לבד.", "What makes the video editor's preview copies and exports (the phone's too). The graphics card is faster and leaves the processor free while a game runs; the processor works on every computer. If the card fails, the encode goes back to the processor by itself.")}</p>
-      <label className="stack" style={{ gap: 4 }}>
+      <label className="stack" style={{ gap: "var(--sp-1)" }}>
         <span className="small">{L("מקודד", "Encoder")}</span>
         <select value={r.setting} disabled={busy} onChange={(e) => choose(e.target.value)} style={{ maxWidth: "100%" }}>
           {options.map((id) => (

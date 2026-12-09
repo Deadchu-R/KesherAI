@@ -1177,7 +1177,7 @@ export function BlueprintCanvas({ nodes, path, graph, editable, unity = false, o
       {wireMenu && (
         <div className="bp-menu bp-wire-menu" role="dialog" aria-label={L("צורת החוטים", "Wire style")} onPointerDown={(e) => e.stopPropagation()}>
           {(["style", "exec"] as const).map((key) => (
-            <div key={key} className="stack" style={{ gap: 4 }}>
+            <div key={key} className="stack" style={{ gap: "var(--sp-1)" }}>
               <strong className="small">{key === "style" ? L("חוטים", "Wires") : L("חוטי ביצוע (לבנים)", "Execution wires (white)")}</strong>
               <div className="seg" role="radiogroup">
                 {([["curve", L("עקומות", "Curves")], ["manhattan", L("ישרים", "Right angles")], ["subway", "45°"]] as Array<[WireStyle, string]>).map(([v, label]) => (
@@ -1187,7 +1187,7 @@ export function BlueprintCanvas({ nodes, path, graph, editable, unity = false, o
             </div>
           ))}
           {wl.style !== "curve" || wl.exec !== "curve" ? (
-            <label className="row small" style={{ gap: 8 }}>
+            <label className="row small" style={{ gap: "var(--sp-2)" }}>
               {L("עיגול פינות", "Round corners")}
               <input type="range" min={0} max={30} value={wl.radius} onChange={(e) => setWires2({ radius: Number(e.target.value) })} aria-label={L("עיגול פינות", "Round corners")} />
             </label>

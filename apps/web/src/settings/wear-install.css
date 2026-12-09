@@ -4,26 +4,26 @@
 .wear-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; }
 .wear-steps li {
   width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none;
-  border: 1px solid var(--border); color: var(--muted); font-size: 14px;
+  border: 1px solid var(--border); color: var(--muted); font-size: var(--fs-3);
 }
 .wear-steps li.past { color: var(--text); border-color: var(--accent); }
 .wear-steps li.current { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
-.wear-title { font-size: 18px; }
+.wear-title { font-size: var(--fs-5); }
 .wear-how, .wear-warn { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; min-width: 0; }
 .wear-warn { list-style: none; padding-inline-start: 0; color: var(--muted); font-size: 13px; }
-.wear-check { padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--border); }
+.wear-check { padding: var(--sp-2) 10px; border-radius: var(--radius); border: 1px solid var(--border); }
 .wear-check.ok { border-color: var(--accent); }
 .wear-check.ok::before { content: "✓ "; }
 .wear-check.ask { border-color: var(--accent); font-weight: 600; }
-.wear-problem { padding: 8px 10px; border-radius: var(--radius); border: 1px solid #d9534f; display: grid; gap: 6px; min-width: 0; }
+.wear-problem { padding: var(--sp-2) 10px; border-radius: var(--radius); border: 1px solid #d9534f; display: grid; gap: 6px; min-width: 0; }
 .wear-detail { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; margin: 0; max-width: 100%; }
-.wear-form { display: grid; gap: 8px; min-width: 0; }
-.wear-form label { display: grid; gap: 4px; min-width: 0; }
+.wear-form { display: grid; gap: var(--sp-2); min-width: 0; }
+.wear-form label { display: grid; gap: var(--sp-1); min-width: 0; }
 .wear-form input { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; }
 .wear-code { letter-spacing: 0.3em; text-align: center; font-size: 22px !important; }
 .wear-big { height: auto; min-height: 48px; padding-inline: 18px; font-size: 16px; }
-.wear-link { height: auto; min-height: 36px; background: none; border: none; text-decoration: underline; color: var(--muted); padding: 4px 0; text-align: start; white-space: normal; }
-.wear-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.wear-link { height: auto; min-height: 36px; background: none; border: none; text-decoration: underline; color: var(--muted); padding: var(--sp-1) 0; text-align: start; white-space: normal; }
+.wear-nav { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .wear-nav > button { flex: 1 1 120px; }
 .wear-progress { height: 10px; border-radius: 5px; border: 1px solid var(--border); overflow: hidden; }
 .wear-progress > span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }

@@ -95,7 +95,7 @@ export function FreeCloudSection() {
       <h3 className="small">{L("סדר הניסיון", "Order tried")}</h3>
       <ol className="free-order">
         {ordered.map((p, i) => (
-          <li key={p.id} className="row" style={{ gap: 8 }}>
+          <li key={p.id} className="row" style={{ gap: "var(--sp-2)" }}>
             <span className="grow">{p.name}</span>
             <span className={stateOf(p).cls}>{stateOf(p).text}</span>
             {!remote && (
@@ -140,11 +140,11 @@ function ProviderCard({ p, s, remote, onToggle, onView, put }: { p: FreeProvider
   const chosen = s.models[p.id] ?? "";
   return (
     <div className="stack free-card" style={{ borderTop: "1px solid var(--border, #8884)", paddingTop: 10 }}>
-      <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+      <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
         <strong className="grow">{p.name}</strong>
         <span className={stateOf(p).cls}>{stateOf(p).text}</span>
         {!remote && have && (
-          <label className="row small" style={{ gap: 4 }}>
+          <label className="row small" style={{ gap: "var(--sp-1)" }}>
             <input type="checkbox" checked={st?.enabled ?? true} onChange={(e) => onToggle(p.id, e.target.checked)} />
             {L("פעיל", "On")}
           </label>
@@ -161,13 +161,13 @@ function ProviderCard({ p, s, remote, onToggle, onView, put }: { p: FreeProvider
       {!remote && (
         <>
           {p.needsAccountId && (
-            <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
               <input dir="ltr" style={{ flex: "1 1 180px", minWidth: 0 }} value={account} onChange={(e) => setAccount(e.target.value)} placeholder="Account ID" aria-label={L("מזהה חשבון Cloudflare", "Cloudflare account id")} />
               <button type="button" disabled={account === s.cloudflareAccountId} onClick={() => put({ cloudflareAccountId: account })}>{L("שמור", "Save")}</button>
             </div>
           )}
           {p.id === "fc-zhipu" && (
-            <label className="row small" style={{ gap: 8 }}>
+            <label className="row small" style={{ gap: "var(--sp-2)" }}>
               <span>{L("פורטל", "Portal")}</span>
               <select value={s.zhipuRegion} onChange={(e) => put({ zhipuRegion: e.target.value })}>
                 <option value="cn">open.bigmodel.cn</option>
@@ -175,14 +175,14 @@ function ProviderCard({ p, s, remote, onToggle, onView, put }: { p: FreeProvider
               </select>
             </label>
           )}
-          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+          <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
             <input dir="ltr" type="password" autoComplete="off" style={{ flex: "1 1 180px", minWidth: 0 }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={have ? "••••••••" : L("מפתח API", "API key")} aria-label={`${p.name} ${L("מפתח", "key")}`} />
             <button type="button" disabled={!draft.trim()} onClick={() => saveKey(draft)}>{L("שמור", "Save")}</button>
             {have && <button type="button" onClick={() => saveKey(null)}>{L("הסר", "Remove")}</button>}
           </div>
           <p className="muted small"><a href={p.keyLink} target="_blank" rel="noreferrer noopener">{L("יוצרים מפתח חינם כאן", "Make a free key here")}</a> · {L("נשמר מוצפן במחשב ולא מוצג שוב", "kept encrypted on this computer, never shown again")}</p>
           {have && (
-            <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
               <button type="button" disabled={busy} onClick={test}>{L("בדיקה", "Test")}</button>
               <button type="button" disabled={busy} onClick={loadModels}>{L("הצג מודלים חינמיים", "Show free models")}</button>
               <span className="muted small" dir="ltr">{chosen || st?.model}</span>

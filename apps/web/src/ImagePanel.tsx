@@ -250,7 +250,7 @@ export function ImagePanel({ item, full, onFull }: SurfacePanelProps) {
             )}
           </div>
         ) : mode === "size" ? (
-          <div className="img-sf-edit stack" style={{ gap: 8 }}>
+          <div className="img-sf-edit stack" style={{ gap: "var(--sp-2)" }}>
             <div className="row wrap" dir="ltr">
               <label className="row">{L("רוחב", "W")} <input type="number" inputMode="numeric" min={1} max={8192} value={dims.w} onChange={(e) => setDims(resizeDims(size, { side: "w", value: Number(e.target.value) }, lock))} /></label>
               <label className="row">{L("גובה", "H")} <input type="number" inputMode="numeric" min={1} max={8192} value={dims.h} onChange={(e) => setDims(resizeDims(size, { side: "h", value: Number(e.target.value) }, lock))} /></label>
@@ -260,7 +260,7 @@ export function ImagePanel({ item, full, onFull }: SurfacePanelProps) {
             <button type="button" className="primary" disabled={!!busy || !dims.w || !dims.h || (dims.w === size.w && dims.h === size.h)} onClick={() => void resize()}>{busy === "resize" ? "…" : L("שינוי גודל ושמירה כגרסה", "Resize and save as a version")}</button>
           </div>
         ) : (
-          <div className="img-sf-edit stack" style={{ gap: 8 }}>
+          <div className="img-sf-edit stack" style={{ gap: "var(--sp-2)" }}>
             <MaskEditor from={asset(head)} max={1024} onChange={setStart} />
             <input dir="auto" value={change} onChange={(e) => setChange(e.target.value)} placeholder={L("מה לצייר באזור שסימנתם?", "What to paint in the marked area?")} aria-label={L("מה לצייר באזור", "What to paint in the area")} />
             <button type="button" className="primary" disabled={!start?.mask || !change.trim() || !!busy} onClick={() => void inpaint()}>{busy === "inpaint" ? "…" : L("שינוי האזור ושמירה כגרסה", "Change the area and save as a version")}</button>

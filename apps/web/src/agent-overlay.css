@@ -6,19 +6,19 @@
 .ao-top .ao-head { flex: 1; min-width: 0; width: auto; }
 .ao-bar .ao-shrink { flex: none; min-width: 36px; min-height: var(--ao-row); padding: 0 10px; background: none; border: 0; border-radius: 0; color: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; }
 /* The dot: a small round button at the bottom corner (same spot as the bar, under windows and sheets). */
-.ao-pip { position: fixed; z-index: 15; inset-inline-end: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; min-width: 44px; min-height: 36px; padding: 4px 12px; border-radius: 18px; background: #1d2a22; color: var(--fg, #fff); border: 1px solid var(--border); box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; justify-content: center; }
+.ao-pip { position: fixed; z-index: 15; inset-inline-end: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; min-width: 44px; min-height: 36px; padding: var(--sp-1) var(--sp-3); border-radius: 18px; background: #1d2a22; color: var(--fg, #fff); border: 1px solid var(--border); box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; justify-content: center; }
 .ao-auto select { max-width: 50%; }
-.ao-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--ao-row); padding: 2px 12px; background: none; border: 0; border-radius: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; flex: none; }
+.ao-head { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--ao-row); padding: 2px var(--sp-3); background: none; border: 0; border-radius: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; flex: none; }
 .ao-count { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ao-chev { flex: none; opacity: 0.8; }
 .ao-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; flex: none; }
-.ao-list { display: flex; flex-direction: column; gap: 6px; padding: 0 12px 8px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
-.ao-run { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ao-list { display: flex; flex-direction: column; gap: 6px; padding: 0 var(--sp-3) var(--sp-2); overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.ao-run { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ao-txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .ao-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; }
 .ao-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ao-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.ao-bar .ao-stop { flex: none; min-height: 28px; padding: 2px 8px; font-size: 0.8rem; white-space: nowrap; }
+.ao-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
+.ao-bar .ao-stop { flex: none; min-height: 28px; padding: 2px var(--sp-2); font-size: 0.8rem; white-space: nowrap; }
 /* Room under the page for the bar so it covers nothing at the end of a page. */
 .app:has(.ao-bar) .main { padding-bottom: var(--ao-row, 30px); }
 

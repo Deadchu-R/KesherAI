@@ -104,7 +104,7 @@ export function TravelSection() {
         <div key={p.k} className="stack small travel-key">
           <span><b>{p.title}</b> · {p.set ? L("מוגדר ✓", "set ✓") : L("לא מוגדר", "not set")} <span className="muted">({p.note})</span></span>
           {!remote && (
-            <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
               {p.fields.map((f) => (
                 <input key={f} dir="ltr" type="password" autoComplete="off" style={{ flex: "1 1 160px", minWidth: 0 }} value={draft[f]} onChange={(e) => setDraft({ ...draft, [f]: e.target.value })} placeholder={f === "amadeusKey" ? "API key" : f === "amadeusSecret" ? "API secret" : "Access token"} />
               ))}
@@ -120,7 +120,7 @@ export function TravelSection() {
         {remote ? (
           <span className="muted">{L("את המפתח מגדירים במחשב.", "Set it on the PC.")}</span>
         ) : (
-          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+          <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
             <input dir="ltr" type="password" autoComplete="off" style={{ flex: "1 1 160px", minWidth: 0 }} value={tpKey} onChange={(e) => setTpKey(e.target.value)} placeholder="API token" aria-label={L("מפתח Travelpayouts", "Travelpayouts token")} />
             <button type="button" disabled={!tpKey.trim()} onClick={() => putTp(tpKey.trim())}>{L("שמור", "Save")}</button>
             {st.keys.travelpayouts && <button type="button" onClick={() => putTp(null)}>{L("הסר", "Remove")}</button>}
@@ -128,7 +128,7 @@ export function TravelSection() {
         )}
       </div>
       {!st.keys.amadeus && !st.keys.duffel && !st.keys.travelpayouts && <p className="small travel-nokey">{L("אין עדיין מפתח: הוסף מפתח חינמי כדי לחפש טיסות.", "No key yet: add a free key to search flights.")}</p>}
-      <label className="row small" style={{ gap: 8, alignItems: "center" }}>
+      <label className="row small" style={{ gap: "var(--sp-2)", alignItems: "center" }}>
         {L("שרת Amadeus", "Amadeus host")}
         <select disabled={remote} value={st.amadeusHost} onChange={(e) => put({ amadeusHost: e.target.value })}>
           <option value="test">{L("מבחן (נתוני דוגמה)", "Test (sample data)")}</option>
@@ -144,7 +144,7 @@ export function TravelSection() {
       </p>
 
       <h4>{L("ברירות מחדל", "Defaults")}</h4>
-      <div className="row small" style={{ flexWrap: "wrap", gap: 12 }}>
+      <div className="row small" style={{ flexWrap: "wrap", gap: "var(--sp-3)" }}>
         <label>{L("שדה תעופה מוצא", "Home airport")} <input dir="ltr" style={{ width: 70 }} maxLength={3} disabled={remote} defaultValue={st.origin} onBlur={(e) => e.target.value.toUpperCase() !== st.origin && put({ origin: e.target.value })} /></label>
         <label>{L("בדיקה כל", "Look every")} <input type="number" min={1} max={24} style={{ width: 64 }} disabled={remote} defaultValue={st.everyHours} onBlur={(e) => Number(e.target.value) !== st.everyHours && put({ everyHours: Number(e.target.value) })} /> {L("שעות", "h")}</label>
         <label>{L("התראה בירידה של", "Alert on a drop of")} <input type="number" min={1} max={90} style={{ width: 64 }} disabled={remote} defaultValue={st.dropPercent} onBlur={(e) => Number(e.target.value) !== st.dropPercent && put({ dropPercent: Number(e.target.value) })} /> %</label>

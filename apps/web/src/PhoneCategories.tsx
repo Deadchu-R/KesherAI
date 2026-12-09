@@ -91,7 +91,7 @@ export function PhoneCategories({ compact = false }: { compact?: boolean }) {
       </p>
       {status.kind === "loading" && !rows && <p className="muted small" dir="auto" role="status">{L("טוען…", "Loading…")}</p>}
       {status.kind === "error" && (
-        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <div className="row" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
           <p className="error small" dir="auto" style={{ ...fit, margin: 0 }}>{L("לא הצלחתי לקרוא את ההגדרות", "Could not read the settings")}: {status.message}</p>
           <button type="button" onClick={() => void load()}>{L("לנסות שוב", "Try again")}</button>
         </div>
@@ -119,7 +119,7 @@ export function PhoneCategories({ compact = false }: { compact?: boolean }) {
 export function PhoneCategoriesCard({ item }: SurfaceCardProps) {
   return (
     <section className="card phone-categories-card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("מה מגיע לטלפון", "What reaches the phone")}>
-      <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "nowrap" }}>
+      <div className="row" style={{ gap: "var(--sp-2)", alignItems: "center", flexWrap: "nowrap" }}>
         <strong className="grow" dir="auto" style={fit}>🔔 {L("מה מגיע לטלפון", "What reaches the phone")}</strong>
         <button type="button" className="ghost small phone-categories-open" style={{ flexShrink: 0, minHeight: 44 }} onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</button>
       </div>

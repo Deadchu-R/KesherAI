@@ -3,20 +3,20 @@
 .travel-page { max-width: 900px; }
 .travel-page .artifact-bar { display: none; }
 .travel-page .fl-sf { display: block; flex: none; }
-.travel-page .fl-body { overflow: visible; padding: 4px 0 8px; }
-.travel-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.travel-page .fl-body { overflow: visible; padding: var(--sp-1) 0 var(--sp-2); }
+.travel-form { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .travel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.travel-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; color: var(--text-2); }
+.travel-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: 13px; color: var(--text-2); }
 .travel-field.wide { grid-column: 1 / -1; }
 .travel-field input, .travel-field select { width: 100%; min-width: 0; box-sizing: border-box; }
-.travel-check { flex-direction: row; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+.travel-check { flex-direction: row; align-items: center; gap: var(--sp-2); font-size: var(--fs-3); color: var(--text); }
 .travel-check input { width: auto; flex: none; }
 .travel-go { align-self: flex-start; min-height: 44px; }
-.travel-chat { align-self: flex-start; margin-top: 8px; }
+.travel-chat { align-self: flex-start; margin-top: var(--sp-2); }
 .travel-results, .travel-result { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.travel-plain { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 10px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; font-size: 13.5px; }
+.travel-plain { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 10px var(--sp-3); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; font-size: 13.5px; }
 .travel-watch-add { align-items: flex-end; }
-.travel-watches { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.travel-watches { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
 .travel-watches h2 { font-size: 16px; margin: 0; }
 @media (max-width: 700px) {
   .travel-go { align-self: stretch; }

@@ -1,3 +1,4 @@
+import { SwitchRow } from "./ui/Rows";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { startPolling } from "./poll";
@@ -30,10 +31,7 @@ export function ComputerSection() {
     <section className="card stack computer">
       <h2>{t("ccTitle")}</h2>
       <p className="muted small">{t("ccIntro")}</p>
-      <label className="row cc-switch">
-        <input type="checkbox" checked={s.enabled} onChange={(e) => void api<Status>("/api/computer", { method: "PUT", body: { enabled: e.target.checked } }).then(setS)} />
-        <span>{t("ccEnable")}</span>
-      </label>
+      <SwitchRow checked={s.enabled} defaultChecked={false} onChange={(v) => void api<Status>("/api/computer", { method: "PUT", body: { enabled: v } }).then(setS)} label={t("ccEnable")} />
       <ul className="cc-rules small">
         <li>{t("ccRuleApps")}</li>
         <li>{t("ccRuleBrowsers")}</li>

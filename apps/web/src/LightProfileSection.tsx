@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SwitchRow } from "./ui/Rows";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { modelsBackLine, whyGameLine, type ModelsBack, type WhyGame } from "./models-back";
@@ -66,7 +67,7 @@ export function LightProfileSection() {
     api<Info>("/api/light-profile", { method: "PUT", body: patch }).then(setInfo, (e: Error) => setError(e.message));
   };
   const flag = (key: Exclude<keyof Settings, "programs" | "releaseMinutes" | "thresholds">, he: string, en: string) => (
-    <label className="row small"><input type="checkbox" disabled={remote} checked={s[key] !== false} onChange={(e) => save({ [key]: e.target.checked })} /> {L(he, en)}</label>
+    <SwitchRow disabled={remote} checked={s[key] !== false} defaultChecked onChange={(v) => save({ [key]: v })} label={L(he, en)} />
   );
   const setRule = (k: string, rule?: Rule) => {
     const next = { ...s.programs };
@@ -114,9 +115,9 @@ export function LightProfileSection() {
       {num("gpuPct", "כרטיס מסך (3D), מעל", "Graphics card (3D), over", "%", 1, 100)}
       {num("vramMb", "זיכרון וידאו, מעל", "Video memory, over", "MB", 0, 262144)}
       {num("gpuPctAlone", "כרטיס מסך לבד כשהזיכרון לא מדווח (Windows), מעל", "Graphics card alone when memory is not reported (Windows), over", "%", 1, 100)}
-      <label className="row small"><input type="checkbox" disabled={remote} checked={lim.cpuOn === true} onChange={(e) => setLimit({ cpuOn: e.target.checked })} /> {L("גם לפי המעבד (כבוי כברירת מחדל)", "Also by the processor (off by default)")}</label>
+      <SwitchRow disabled={remote} checked={lim.cpuOn === true} defaultChecked={false} onChange={(v) => setLimit({ cpuOn: v })} label={L("גם לפי המעבד", "Also by the processor")} />
       {lim.cpuOn === true && <>{num("cpuPct", "מעבד (כל הליבות), לפחות", "Processor (all cores), at least", "%", 1, 100)}{num("cpuSeconds", "ברצף של", "for", L("שניות", "seconds"), 10, 3600)}</>}
-      <label className="row small"><input type="checkbox" disabled={remote} checked={lim.ramOn === true} onChange={(e) => setLimit({ ramOn: e.target.checked })} /> {L("גם לפי הזיכרון (כבוי כברירת מחדל)", "Also by memory (off by default)")}</label>
+      <SwitchRow disabled={remote} checked={lim.ramOn === true} defaultChecked={false} onChange={(v) => setLimit({ ramOn: v })} label={L("גם לפי הזיכרון", "Also by memory")} />
       {lim.ramOn === true && num("ramGb", "זיכרון, לפחות", "Memory, at least", "GB", 1, 1024)}
       <h3>{L("תוכנות", "Programs")}</h3>
       {entries.length === 0 && <p className="muted small">{L("אין תוכנות ברשימה.", "No programs in the list.")}</p>}

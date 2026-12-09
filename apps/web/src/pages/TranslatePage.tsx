@@ -88,7 +88,7 @@ export function TranslatePage() {
         </div>
       )}
 
-      <div className="row wrap" style={{ gap: 8, alignItems: "center" }}>
+      <div className="row wrap" style={{ gap: "var(--sp-2)", alignItems: "center" }}>
         <select value={dir} onChange={(e) => setDir(e.target.value as Direction)} aria-label={L("כיוון", "Direction")}>
           <option value="auto">{L("זיהוי אוטומטי", "Detect")}</option>
           <option value="en">{L("לאנגלית", "To English")}</option>
@@ -98,7 +98,7 @@ export function TranslatePage() {
         {state?.which && <span className="muted small">{L("מתרגם עם", "Translating with")} {viaText(state.which.via)}</span>}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 12, marginTop: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: "var(--sp-3)", marginTop: "var(--sp-3)" }}>
         <label className="stack">
           <span className="small muted">{L("הטקסט", "Text")}</span>
           <textarea
@@ -119,7 +119,7 @@ export function TranslatePage() {
           <span className="small muted">{L("התרגום", "Translation")}</span>
           <textarea dir={out?.to === "he" ? "rtl" : "ltr"} rows={8} readOnly value={out?.text ?? ""} aria-label={L("התרגום", "Translation")} style={{ width: "100%", resize: "vertical" }} />
           {out && (
-            <div className="row wrap" style={{ gap: 8, alignItems: "center" }}>
+            <div className="row wrap" style={{ gap: "var(--sp-2)", alignItems: "center" }}>
               <button type="button" className="small" onClick={copy}>{L("העתקה", "Copy")}</button>
               <button type="button" className="small" onClick={swap}>⇄ {L("להחליף כיוון", "Swap")}</button>
               {out.via !== "none" && <span className="muted small">{L("תורגם עם", "Translated with")} {viaText(out.via)}</span>}

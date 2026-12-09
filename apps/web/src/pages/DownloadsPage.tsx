@@ -1,6 +1,8 @@
 import "../downloads-page.css";
 import { useCallback, useEffect, useState } from "react";
 import { api, isRemote } from "../api";
+import { EmptyState } from "../ui/StateViews";
+import { StatusRow } from "../ui/Rows";
 import { DontSlowToggle, ErrorCard, JobMeters, PhaseTrack, VerifyActions, eta, gb, mbps, refreshDownloads, useDownloads, type Job } from "../Downloads";
 import { getLocale, t, he$, type StringKey } from "../i18n";
 import { Select } from "../ui/Select";
@@ -183,7 +185,7 @@ export function DownloadsPage() {
           ...DOWNLOAD_STATES.filter((k) => counts[k] > 0 || state === k).map((k) => ({ id: k, label: `${L(...STATE_NAME[k])} ${counts[k]}` })),
         ]} />
       )}
-      {all.length === 0 && <p className="muted">{L("אין הורדות כרגע. הורדה שתתחיל תופיע כאן.", "No downloads yet. One you start shows up here.")}</p>}
+      {all.length === 0 && <section className="card"><EmptyState icon="download" text={L("אין הורדות כרגע. הורדה שתתחיל תופיע כאן.", "No downloads yet. One you start shows up here.")} /></section>}
 
       {running.length > 0 && (
         <section className="stack dl-group cat-coded" style={categoryStyle("running", light)} aria-label={L("רצות עכשיו", "Running")}>
@@ -275,8 +277,12 @@ export function DownloadsPage() {
           <h2>{L("נכשלו", "Failed")} <span className="muted small">{failed.length}</span></h2>
           {failed.map((j) => (
             <article key={j.id} className="card dl-item">
-              <Name j={j} />
-              {j.status === "failed" ? <ErrorCard j={j} /> : <span className="muted small">{L("נעצרה. מה שירד נשמר.", "Stopped. What was downloaded is kept.")}</span>}
+              {j.status === "failed" ? (
+                <>
+                  <Name j={j} />
+                  <ErrorCard j={j} />
+                </>
+              ) : <StatusRow name={<span className="mono" dir="ltr" title={j.label}>{j.label}</span>} state={t(`dl-${j.status}` as StringKey)} tone="warn" detail={L("נעצרה. מה שירד נשמר.", "Stopped. What was downloaded is kept.")} />}
               <div className="row dl-actions">
                 {j.status === "cancelled" && <button type="button" className="primary" onClick={() => void act(`${j.id}/retry`)}>{t("retry")}</button>}
                 <button type="button" onClick={() => void act(j.id, undefined, "DELETE")} aria-label={t("remove")}>✕</button>

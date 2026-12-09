@@ -45,7 +45,7 @@ export function ServerBusy() {
       className="card row small server-busy" data-reach={reach}
       role="status"
       aria-live="polite"
-      style={{ position: "fixed", top: "max(8px, env(safe-area-inset-top))", left: "50%", transform: "translateX(-50%)", zIndex: 30, maxWidth: "calc(100vw - 24px)", gap: 8, padding: "6px 12px", overflowWrap: "anywhere", boxShadow: "0 2px 10px rgba(0,0,0,0.35)" }}
+      style={{ position: "fixed", top: "max(8px, env(safe-area-inset-top))", left: "50%", transform: "translateX(-50%)", zIndex: 30, maxWidth: "calc(100vw - 24px)", gap: "var(--sp-2)", padding: "6px 12px", overflowWrap: "anywhere", boxShadow: "0 2px 10px rgba(0,0,0,0.35)" }}
     >
       <span className="spinner" aria-hidden style={{ width: 14, height: 14, flex: "none" }} />
       <span style={{ minWidth: 0 }}>{text}</span>

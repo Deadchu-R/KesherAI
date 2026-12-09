@@ -15,6 +15,7 @@
  * Research agents and the research queue (30.11, ResearchAgents.tsx): recurring Gemini chats pull the queue's prompts.
  */
 import { LoadState } from "../ui/LoadState";
+import { EmptyState } from "../ui/StateViews";
 import { WindowedRows } from "../ShowMoreRows";
 import { useEffect, useState } from "react";
 import { api } from "../api";
@@ -113,7 +114,7 @@ function DesignSection({ filter }: { filter: "all" | "not-sent" | "sent" | "done
   return (
     <section className="stack research-design" aria-label={L("עיצוב", "Design")}>
       <h2>🎨 {L("עיצוב", "Design")} ({rows.length})</h2>
-      {!rows.length && <p className="muted small">{L("אין משימות עיצוב במצב הזה.", "No design tasks in this state.")}</p>}
+      {!rows.length && <EmptyState icon="palette" text={L("אין משימות עיצוב במצב הזה.", "No design tasks in this state.")} />}
       {rows.map((d) => (
         <div key={`${d.st}-${d.id}`} className="card row wrap research-design-row">
           <b className="grow" dir="auto">{d.title}</b>
@@ -330,13 +331,13 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
       {filter !== "all" && (
         <div className="stack">
           <PromptSections list={list.filter(inFilter)} {...(prompts?.next !== undefined ? { nextId: prompts.next } : {})} onLoad={load} />
-          {!list.some(inFilter) && <p className="muted">{L("אין בקשות במצב הזה.", "No prompts in this state.")}</p>}
+          {!list.some(inFilter) && <EmptyState icon="flow" text={L("אין בקשות במצב הזה.", "No prompts in this state.")} />}
         </div>
       )}
       {filter === "all" && <>
       <h2>{deepMode ? L("מחקרים מעמיקים ממתינים", "Deep Research waiting") : L("ממתינים למחקר", "Waiting for research")} ({waiting.length})</h2>
       {!prompts && <LoadState failed={loadFailed} what={L("המחקרים", "the research list")} onRetry={load} />}
-      {prompts && !waiting.length && <p className="muted">{deepMode ? L("אין מחקרים מעמיקים ממתינים — הוסף מחקר חדש", "No Deep Research waiting — add a new research") : L("אין בקשות שממתינות. כתבו נושא למעלה.", "Nothing waiting. Write a topic above.")}</p>}
+      {prompts && !waiting.length && <EmptyState icon="microscope" text={deepMode ? L("אין מחקרים מעמיקים ממתינים — הוסף מחקר חדש", "No Deep Research waiting — add a new research") : L("אין בקשות שממתינות. כתבו נושא למעלה.", "Nothing waiting. Write a topic above.")} />}
       {picked.length > 0 && <BatchBar ids={picked} done={() => { setPicked([]); load(); }} />}
       <PromptSections list={waiting} picked={picked} setPicked={setPicked} {...(prompts?.next !== undefined ? { nextId: prompts.next } : {})} onLoad={load} />
 

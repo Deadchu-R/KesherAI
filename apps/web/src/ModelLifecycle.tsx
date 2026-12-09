@@ -9,6 +9,8 @@
  * One component for the Processor card (Settings › Computer and PC Health, the phone through remote too) and the chat (`processor_status` →
  * the `processor` surface). Everything acts through its own API call, never through the chat.
  */
+import { StatusRow, SwitchRow } from "./ui/Rows";
+import { EmptyState } from "./ui/StateViews";
 import { api } from "./api";
 import { toast } from "./library";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "./StatusSurfaceShell";
@@ -77,15 +79,15 @@ export function ModelLifecycle({ v, onView, short = false }: { v: LifecycleView;
   const foreign = procs.filter((p) => p.owner === "other" || p.owner === "orphan");
   return (
     <div className="stack model-life">
-      <label className="row small">
-        <input type="checkbox" role="switch" checked={!!s.keepLoaded} onChange={(e) => put({ keepLoaded: e.target.checked })} />
-        <span className="grow" dir="auto">{L("להשאיר מודלים טעונים", "Keep models loaded")}: <b>{s.keepLoaded ? L("פועל", "on") : L("כבוי (ברירת מחדל)", "off (default)")}</b></span>
-      </label>
-      <p className="muted small" dir="auto">
-        {s.keepLoaded
+      <SwitchRow
+        checked={!!s.keepLoaded}
+        defaultChecked={false}
+        onChange={(v) => put({ keepLoaded: v })}
+        label={L("להשאיר מודלים טעונים", "Keep models loaded")}
+        hint={s.keepLoaded
           ? L("מודל השער נטען בהפעלה ונשאר טעון כל עוד השער פועל.", "The gate's model loads at start and stays loaded while the gate is on.")
           : L("מודל נטען רק כשמשימה או צ'אט צריכים אותו, ונפרק אחרי הדקות שלו בלי שימוש. כל שימוש מתחיל את הספירה מחדש.", "A model loads only when a task or chat needs it, and unloads after its minutes without use. Every use starts the count again.")}
-      </p>
+      />
       {!short && (
         <details>
           <summary className="small">{L("דקות עד פריקה", "Minutes until unload")}</summary>
@@ -109,21 +111,17 @@ export function ModelLifecycle({ v, onView, short = false }: { v: LifecycleView;
         </p>
       )}
       {procs.length === 0 ? (
-        <p className="muted small">{L("אין llama-server פועל.", "No llama-server is running.")}</p>
+        <EmptyState icon="stack" text={L("אין llama-server פועל.", "No llama-server is running.")} />
       ) : (
         <ul className="model-life-procs">
           {procs.map((p) => (
             <li key={p.pid} className={`model-life-proc ${p.owner}`}>
-              <div className="stack grow">
-                <strong dir="auto">{ownerText(p)}</strong>
-                <span className="muted small" dir="auto">
-                  {[p.model, p.why, p.since ? sinceText(p.since) : "", `pid ${p.pid}`].filter(Boolean).join(" · ")}
-                </span>
-              </div>
-              <span className="small" dir="ltr"><bdi>{sizeText(p.rssMb)}</bdi></span>
-              {(p.owner === "other" || p.owner === "orphan") && (
-                <button type="button" className="small danger" onClick={() => stop(p.pid)} aria-label={L(`עצור תהליך ${p.pid}`, `Stop process ${p.pid}`)}>{L("עצור", "Stop")}</button>
-              )}
+              <StatusRow
+                name={ownerText(p)}
+                detail={[p.model, p.why, p.since ? sinceText(p.since) : "", `pid ${p.pid}`].filter(Boolean).join(" · ")}
+                value={sizeText(p.rssMb)}
+                action={p.owner === "other" || p.owner === "orphan" ? { label: L("עצור", "Stop"), danger: true, ariaLabel: L(`עצור תהליך ${p.pid}`, `Stop process ${p.pid}`), onClick: () => stop(p.pid) } : undefined}
+              />
             </li>
           ))}
         </ul>

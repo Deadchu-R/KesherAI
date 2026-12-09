@@ -64,7 +64,7 @@ export function ShareDialog({ convId, onClose }: { convId: string; onClose: () =
         {share === undefined && <p className="muted small">{L("טוען…", "Loading…")}</p>}
         {share && (
           <>
-            <div className="row" style={{ gap: 8 }}>
+            <div className="row" style={{ gap: "var(--sp-2)" }}>
               <input className="grow" readOnly value={link} dir="ltr" aria-label={L("הקישור", "The link")} onFocus={(e) => e.currentTarget.select()} />
               <button type="button" className="primary" onClick={copy}>{L("העתק", "Copy")}</button>
             </div>
@@ -73,7 +73,7 @@ export function ShareDialog({ convId, onClose }: { convId: string; onClose: () =
           </>
         )}
         {share !== undefined && (
-          <label className="row small" style={{ gap: 8 }}>
+          <label className="row small" style={{ gap: "var(--sp-2)" }}>
             {L("תוקף:", "Works for:")}
             <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
               <option value={1}>{L("יום", "1 day")}</option>
@@ -83,7 +83,7 @@ export function ShareDialog({ convId, onClose }: { convId: string; onClose: () =
             </select>
           </label>
         )}
-        <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
+        <div className="row" style={{ gap: "var(--sp-2)", justifyContent: "flex-end" }}>
           {share && <button type="button" className="danger-btn" onClick={stop}>{L("הפסק לשתף", "Stop sharing")}</button>}
           {share !== undefined && <button type="button" className={share ? "" : "primary"} disabled={busy} onClick={make}>{share ? L("עדכן לשיחה של עכשיו", "Update to the chat now") : L("צור קישור", "Create link")}</button>}
           <button type="button" className="ghost" onClick={onClose}>{L("סגור", "Close")}</button>

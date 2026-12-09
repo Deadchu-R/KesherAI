@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { getLocale, he$ } from "./i18n";
 import { closePanel, openSurface } from "./ArtifactPanel";
+import { EmptyState, ErrorRetry, LoadingRows } from "./ui/StateViews";
 import type { LoadState } from "./status-surfaces-view";
 import type { SurfaceItem } from "./surfaces";
 
@@ -42,16 +43,9 @@ export function useLive<T>(load: () => Promise<T>, everyMs: number): { data: T |
  * @param props - `state`, the `empty` words, the `error` text and `retry`.
  */
 export function StateNote({ state, empty, error, retry }: { state: LoadState; empty: string; error: string; retry: () => void }) {
-  if (state === "loading") return <p className="muted small status-note" role="status">{L("טוען…", "Loading…")}</p>;
-  if (state === "empty") return <p className="muted small status-note" dir="auto">{empty}</p>;
-  if (state === "error") {
-    return (
-      <div className="row wrap status-note" role="alert">
-        <span className="grow error small" dir="auto">{L("לא נטען", "Could not load")}: {error}</span>
-        <button type="button" onClick={retry}>{L("נסה שוב", "Retry")}</button>
-      </div>
-    );
-  }
+  if (state === "loading") return <div className="status-note"><LoadingRows what={L("את הכרטיס", "this card")} rows={2} /></div>;
+  if (state === "empty") return <div className="status-note"><EmptyState text={empty} /></div>;
+  if (state === "error") return <div className="status-note"><ErrorRetry what={L("לא נטען", "Could not load")} why={error} onRetry={retry} /></div>;
   return null;
 }
 
@@ -62,10 +56,10 @@ export function StateNote({ state, empty, error, retry }: { state: LoadState; em
  */
 export function StatusCard({ item, icon, title, state, error, retry, empty, children }: { item: SurfaceItem; icon: ReactNode; title: string; state: LoadState; error: string; retry: () => void; empty: string; children?: ReactNode }) {
   return (
-    <div className={`card stack status-card status-${state}`} data-surface={item.surface}>
-      <div className="row status-card-head">
-        <span className="item-card-icon" aria-hidden="true">{icon}</span>
-        <strong className="grow status-card-title" dir="auto">{title}</strong>
+    <div className={`card has-head stack status-card status-${state}`} data-surface={item.surface}>
+      <div className="card-head status-card-head">
+        <span className="item-card-icon card-head-icon" aria-hidden="true">{icon}</span>
+        <strong className="card-head-title status-card-title" dir="auto">{title}</strong>
         <button type="button" className="ghost item-card-open" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${title}`}>{L("פתיחה", "Open")} ›</button>
       </div>
       {state === "done" ? children : <StateNote state={state} empty={empty} error={error} retry={retry} />}

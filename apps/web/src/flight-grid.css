@@ -5,10 +5,10 @@
 .fg-head { gap: 10px; }
 .fg-near { gap: 6px; }
 .fg-near .fl-chip { font-size: 12px; }
-.fg-busy { margin-inline-start: 4px; }
+.fg-busy { margin-inline-start: var(--sp-1); }
 .fg-step { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .fg-step-l { color: var(--muted); }
-.fg-step button { min-width: 32px; min-height: 32px; padding: 0 8px; }
+.fg-step button { min-width: 32px; min-height: 32px; padding: 0 var(--sp-2); }
 .fg-wrap { min-width: 0; }
 .fg-wrap.busy { opacity: 0.55; transition: opacity 0.12s; }
 .fg-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--border); border-radius: 10px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
@@ -19,18 +19,18 @@
 .fg-colh, .fg-cell { width: var(--fg-cell, 64px); min-width: var(--fg-cell, 64px); }
 .fg-colh small, .fg-rowh small { display: block; font-size: 10px; color: var(--muted); font-weight: 400; }
 .fg-colh { position: sticky; top: 0; z-index: 2; padding: 5px 2px; }
-.fg-rowh { position: sticky; inset-inline-start: 0; z-index: 1; width: 76px; min-width: 76px; padding: 4px 4px; }
-.fg-corner { position: sticky; top: 0; inset-inline-start: 0; z-index: 3; width: 76px; min-width: 76px; padding: 4px; }
+.fg-rowh { position: sticky; inset-inline-start: 0; z-index: 1; width: 76px; min-width: 76px; padding: var(--sp-1) var(--sp-1); }
+.fg-corner { position: sticky; top: 0; inset-inline-start: 0; z-index: 3; width: 76px; min-width: 76px; padding: var(--sp-1); }
 .fg-cell { height: 40px; }
 .fg-cell.none { color: var(--muted); background: var(--panel-2); border-radius: 8px; font-size: 13px; }
-.fg-b { width: 100%; height: 40px; min-height: 40px; padding: 0 2px; border-radius: 8px; border: 1px solid transparent; color: #f4f4f5; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; position: relative; white-space: nowrap; }
+.fg-b { width: 100%; height: 40px; min-height: 40px; padding: 0 2px; border-radius: 8px; border: 1px solid transparent; color: #f4f4f5; font: inherit; font-size: var(--fs-2); font-weight: 600; cursor: pointer; position: relative; white-space: nowrap; }
 .fg-b:hover { border-color: rgb(255 255 255 / 0.35); }
 .fg-b.chosen { outline: 2px dashed rgb(255 255 255 / 0.55); outline-offset: -3px; }
 .fg-b.min { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fg-b.min::after { content: "★"; position: absolute; top: 0; inset-inline-end: 3px; font-size: 9px; color: var(--accent); }
 .fg-b.on { border-color: #fff; }
-.fg-detail { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+.fg-detail { display: flex; flex-direction: column; gap: 6px; padding: 10px var(--sp-3); background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
 @media (max-width: 700px) {
   .fg-scroll { max-height: 62vh; }
-  .fg-colh, .fg-rowh, .fg-corner { font-size: 11px; }
+  .fg-colh, .fg-rowh, .fg-corner { font-size: var(--fs-1); }
 }

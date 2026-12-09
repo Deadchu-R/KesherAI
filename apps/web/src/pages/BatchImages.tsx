@@ -164,7 +164,7 @@ export function BatchImagesPage() {
       <ImageTabs at="#/batch" />
       <p className="muted">{t("batchIntro", { n: MAX })}</p>
       <div className="card stack">
-        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+        <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
           <button type="button" onClick={() => fileInput.current?.click()} disabled={running || items.length >= MAX}>{t("batchAdd")}</button>
           <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
           <Select value={action} onChange={(e) => setAction(e.target.value as Action)} disabled={running} aria-label={t("batchAction")}>

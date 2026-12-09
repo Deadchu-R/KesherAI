@@ -29,7 +29,7 @@ export function GroupButton({ group, onChange }: { group: string[]; onChange: (g
           <p className="muted small">{he ? "המודל של הצ'אט מוביל את הקבוצה: הוא מחלק את הבקשה בין החברים, כל אחד עונה עם ההוראות והמודל שלו, והוא מאחד את התשובות." : "The chat's model leads the group: it splits the request between the members, each answers with its own instructions and model, and it puts their work together."}</p>
           {personas.length === 0 && <p className="small">{he ? "אין עדיין פרסונות. " : "No personas yet. "}<a href="#/personas">{he ? "צור פרסונה" : "Make one"}</a></p>}
           {personas.map((p) => (
-            <label key={p.id} className="row" style={{ gap: 8 }}>
+            <label key={p.id} className="row" style={{ gap: "var(--sp-2)" }}>
               <input type="checkbox" checked={group.includes(p.id)} onChange={() => toggle(p.id)} />
               <span>{p.icon ?? "👤"} {p.name}</span>
               {p.modelId && <span className="muted small" dir="ltr">{p.modelId.split("/").pop()}</span>}

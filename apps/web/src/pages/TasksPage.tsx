@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast, useLibrary } from "../library";
 import { LoadState } from "../ui/LoadState";
+import { EmptyState } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -85,7 +86,7 @@ export function TasksPage() {
     <div className="page tasks-page">
       <h1>{L("משימות", "Tasks")}</h1>
       <p className="muted small">{L("מה שרץ עכשיו במחשב. מתעדכן לבד.", "What runs on the computer now. Updates by itself.")}</p>
-      {count === 0 && <p className="muted tasks-empty">{L("שום דבר לא רץ עכשיו. צ'אטים, הורדות, עבודה עצמית ושגרות יופיעו כאן כשהם רצים.", "Nothing runs now. Chats, downloads, self-work and routines show here while they run.")}</p>}
+      {count === 0 && <EmptyState icon="check" text={L("שום דבר לא רץ עכשיו. צ'אטים, הורדות, עבודה עצמית ושגרות יופיעו כאן כשהם רצים.", "Nothing runs now. Chats, downloads, self-work and routines show here while they run.")} />}
       <ul className="tasks-list">
         {now.approvals.map((a) => (
           <li key={a.requestId} className="task-item waiting">

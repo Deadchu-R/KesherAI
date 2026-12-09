@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { ALL_DAYS, defaultSchedule, MAX_ROW_LABEL, MAX_SCHEDULE_ROWS, minutesOfDay, newScheduleRow, normalizeSchedule, presetRows, SCHEDULE_PRESETS, type SchedulePreset, type ScheduleRow, type ScheduleUse, type WeekDay, type WeeklySchedule } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import { dayChip, dayName, scheduleSummary, type Lang } from "./schedule-view";
+import { SwitchRow } from "./ui/Rows";
 import "./weekly-schedule.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -117,10 +118,7 @@ export function WeeklyScheduleEditor({ value, onChange, masterLabel, use, now }:
   const full = draft.rows.length >= MAX_SCHEDULE_ROWS;
   return (
     <div className="wsched stack" data-tick={tick}>
-      <label className="row small wsched-master">
-        <input type="checkbox" checked={draft.enabled} onChange={(e) => commit({ ...draft, enabled: e.target.checked })} />
-        <span className="grow" dir="auto">{masterLabel}</span>
-      </label>
+      <SwitchRow checked={draft.enabled} onChange={(v) => commit({ ...draft, enabled: v })} label={masterLabel} />
       <ScheduleSummary value={draft} now={now} use={use} />
       <div className="wsched-presets" role="group" aria-label={L("תבניות מהירות", "Quick presets")}>
         {SCHEDULE_PRESETS.map((p) => (

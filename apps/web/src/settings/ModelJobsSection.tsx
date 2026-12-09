@@ -107,7 +107,7 @@ export function ModelJobsSection() {
 
   return (
     <section className="card stack model-jobs">
-      <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+      <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
         <h2 className="grow">{L("מודל לכל תפקיד", "Models per job")}</h2>
         {d.plan.ids.length > 0 && !asking && (
           <button type="button" className="primary small" disabled={!!busy} onClick={() => setAsking(true)}>{L("הגדר את כל מה שחסר", "Set up everything missing")}</button>
@@ -124,7 +124,7 @@ export function ModelJobsSection() {
             })}
           </ul>
           {d.freeGb !== undefined && <span className={lowDisk ? "error small" : "muted small"}>{L(`פנוי בכונן המודלים: ${d.freeGb} GB`, `Free on the models drive: ${d.freeGb} GB`)}{lowDisk ? L(" (לא מספיק)", " (not enough)") : ""}</span>}
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <div className="row" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
             <button type="button" className="primary" disabled={lowDisk} onClick={() => void all()}>{L("הורד והשתמש", "Download and use")}</button>
             <button type="button" onClick={() => setAsking(false)}>{L("ביטול", "Cancel")}</button>
           </div>
@@ -134,7 +134,7 @@ export function ModelJobsSection() {
         {d.jobs.map((j) => {
           const s = j.suggestion;
           return (
-            <li key={j.id} className="stack model-job" style={{ borderTop: "1px solid var(--border)", padding: "8px 0", gap: 4 }}>
+            <li key={j.id} className="stack model-job" style={{ borderTop: "1px solid var(--border)", padding: "8px 0", gap: "var(--sp-1)" }}>
               <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
                 <strong className="grow">{TEXT[j.id][he ? 0 : 1]}</strong>
                 {j.state === "ready" && <span className="pill good small">{L("מוכן", "Ready")}</span>}
