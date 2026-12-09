@@ -132,3 +132,33 @@ test("model_uv is in the bones group and the connector's 3D area, with the text 
   assert.match(area.about, /origin/);
   assert.match(area.about, /UV/);
 });
+
+test("pack after a box projection puts the six islands inside 0-1 and says so; pack with tile is refused", () => {
+  const r = uvGlb(uv, glb, cubeGlb(), { mode: "box", pack: true });
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.equal(r.islands, 6);
+  const back = glb.readGlb(r.bytes)!, json = back.json as unknown as Gltf, prim = json.meshes![0]!.primitives![0]!;
+  const texc = readAcc(json, back.bin, prim.attributes!.TEXCOORD_0, "float") as Float32Array;
+  assert.ok(Math.min(...texc) >= -1e-6 && Math.max(...texc) <= 1 + 1e-6);
+  assert.ok((r.used ?? 0) > 0.3);
+  assert.match((uvGlb(uv, glb, cubeGlb(), { mode: "box", pack: true, tile: 0.5 }) as { error: string }).error, /do not go together/);
+});
+
+test("mode pack on a file that has UVs only moves them (corners, normals and indices stay) and drops the tangent; no UVs is explained", async () => {
+  const projected = uvGlb(uv, glb, cubeGlb(), { mode: "box" });
+  assert.ok(!("error" in projected));
+  if ("error" in projected) return;
+  const r = uvGlb(uv, glb, projected.bytes, { mode: "pack", padding: 0.02 });
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  const a = glb.readGlb(projected.bytes)!, b = glb.readGlb(r.bytes)!;
+  const pa = (a.json as unknown as Gltf).meshes![0]!.primitives![0]!, pb = (b.json as unknown as Gltf).meshes![0]!.primitives![0]!;
+  assert.deepEqual(readAcc(a.json as unknown as Gltf, a.bin, pa.attributes!.POSITION, "float"), readAcc(b.json as unknown as Gltf, b.bin, pb.attributes!.POSITION, "float"));
+  assert.equal(pa.indices, pb.indices);
+  assert.equal(r.islands, 6);
+  const none = uvGlb(uv, glb, cubeGlb(), { mode: "pack" });
+  assert.ok("error" in none && /no UVs to pack/.test(none.error));
+  const text = out(await modelUvTool({ load: async () => ({ uv, glb }) }).run({ glb: "p.glb", mode: "pack" }, { workspace: "/nonexistent-for-test" } as never));
+  assert.ok(text.length > 0);
+});

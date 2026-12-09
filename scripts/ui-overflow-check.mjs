@@ -267,6 +267,15 @@ const SCREENS = [
     if (a && b) { await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 }); await p.mouse.up(); }
     await p.waitForTimeout(400);
   }, focus: "#stepBox" },
+  // The 3D editor's UV row after "Project UVs" and "Pack islands" on a cube: the layout box and the packed-islands line.
+  { id: "model-uv-pack", plugin: "model-editor/ui/editor.html", expect: /(Pack islands|סידור האיים)/, label: "3D editor > UV: Project, Pack islands, layout", steps: async (p) => {
+    await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".am-menu button", { hasText: /Cube|קובייה/ }).first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".phonebar [data-do=inspector]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.locator("#uvGo").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator("#uvPack").click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(500);
+  }, focus: "#uvBox" },
   { id: "updates-waiting", expect: /(ממתין לרגע פנוי|Waiting for a free moment)/, label: "Updates: waiting-for row, named list, failed update in parts, rollback", hash: "#/updates", focus: "#root" },
   { id: "health", expect: /(בריאות|Health)/, label: "Health page (Hebrew 390 px was never checked)", hash: "#/health", focus: "#root" },
   { id: "tools-all", expect: /(כל הכלים|All tools)/, label: "All tools: colour-coded tiles", hash: "#/apps", focus: "#root" },

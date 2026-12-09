@@ -242,3 +242,87 @@ export function uvFromWords(words) {
   const t = /(?:tile[sd]?(?:\s+(?:every|of))?|every|repeat(?:s)?(?:\s+every)?|כל)\s*(\d+(?:\.\d+)?)/.exec(w);
   return { mode, axis, tile: t ? Math.min(1000, Math.max(0.001, Number(t[1]))) : 0 };
 }
+
+/**
+ * The islands of a UV layout: groups of triangles that share corners (Blender's "UV islands"). A corner that two sides
+ * copied (a box edge, a cylinder seam) is a seam, so the sides fall apart into islands of their own. Without an index
+ * the corners are joined where their picture coordinates are exactly equal.
+ *
+ * @param {ArrayLike<number>} uv  u,v per corner.  @param {ArrayLike<number> | null} index  Triangle corners (none: every three).
+ * @returns {{of: Int32Array, count: number}} `of[t]` is the island number (0..count-1) of triangle t
+ */
+export function uvIslands(uv, index) {
+  const corners = uv.length / 2, tris = Math.floor((index && index.length ? index.length : corners) / 3);
+  const at = (t, k) => (index && index.length ? index[t * 3 + k] : t * 3 + k);
+  const parent = new Int32Array(corners).map((_, i) => i);
+  const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  const join = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); };
+  if (!(index && index.length)) { // not indexed: equal coordinates are the same corner
+    const seen = new Map();
+    for (let i = 0; i < corners; i++) { const k = `${uv[i * 2]},${uv[i * 2 + 1]}`, j = seen.get(k); if (j === undefined) seen.set(k, i); else join(i, j); }
+  }
+  for (let t = 0; t < tris; t++) { join(at(t, 0), at(t, 1)); join(at(t, 1), at(t, 2)); }
+  const ids = new Map(), of = new Int32Array(tris);
+  for (let t = 0; t < tris; t++) { const r = find(at(t, 0)); if (!ids.has(r)) ids.set(r, ids.size); of[t] = ids.get(r); }
+  return { of, count: ids.size };
+}
+
+/**
+ * Packs the islands of a UV layout into the 0-1 square without overlap (Blender's Pack Islands, Maya's Layout, RizomUV's
+ * Pack): every island keeps its shape and its size relative to the others (one scale for all, so the texture stays equally
+ * sharp), is turned a quarter turn when that makes it lie flatter (never mirrored), and the lot is grown as large as a shelf
+ * layout allows with `padding` between islands and at the edge, so a texture's neighbouring colours do not bleed. Corners
+ * that no triangle uses are left alone. Pure: the old array is untouched.
+ *
+ * @param {ArrayLike<number>} uv  u,v per corner.  @param {ArrayLike<number> | null} index  Triangle corners (none: every three).
+ * @param {{padding?: number, rotate?: boolean}} [o]  `padding` as a share of the picture (default 0.01, at most 0.05); `rotate` default true.
+ * @returns {{uv: Float32Array, islands: number, scale: number, rotated: number, used: number}} `used` is the share of the square the islands cover (0-1)
+ * @throws {UvError} when the layout has no triangle, a damaged number, or too many islands to pack with that padding
+ */
+export function packUV(uv, index, o = {}) {
+  const { of, count } = uvIslands(uv, index);
+  if (!count) throw new UvError("input", "The layout has no triangles");
+  if (count > 50000) throw new UvError("big", "More than 50000 islands");
+  const at = (t, k) => (index && index.length ? index[t * 3 + k] : t * 3 + k);
+  const pad0 = Math.min(0.05, Math.max(0, Number.isFinite(o.padding) ? o.padding : 0.01)), rotate = o.rotate !== false;
+  const box = Array.from({ length: count }, () => ({ u0: Infinity, v0: Infinity, u1: -Infinity, v1: -Infinity, corners: new Set() }));
+  for (let t = 0; t < of.length; t++) for (let k = 0; k < 3; k++) {
+    const c = at(t, k), u = uv[c * 2], v = uv[c * 2 + 1], b = box[of[t]];
+    if (!Number.isFinite(u) || !Number.isFinite(v)) throw new UvError("input", "The layout has a damaged number");
+    b.u0 = Math.min(b.u0, u); b.u1 = Math.max(b.u1, u); b.v0 = Math.min(b.v0, v); b.v1 = Math.max(b.v1, v); b.corners.add(c);
+  }
+  let turned = 0;
+  const items = box.map((b, id) => {
+    let w = b.u1 - b.u0, h = b.v1 - b.v0;
+    const turn = rotate && h > w; if (turn) { [w, h] = [h, w]; turned++; }
+    return { id, b, turn, w: Math.max(w, 1e-9), h: Math.max(h, 1e-9), x: 0, y: 0 };
+  }).sort((a, b) => b.h - a.h || b.w - a.w || a.id - b.id);
+  // Shelf layout at scale s: islands tallest first, left to right, a new shelf when the row is full; the gutter is `pad` all round.
+  const layout = (s, pad) => {
+    let x = pad, y = pad, row = 0;
+    for (const it of items) {
+      const w = it.w * s, h = it.h * s;
+      if (x + w + pad > 1 + 1e-12) { x = pad; y += row + pad; row = 0; }
+      if (x + w + pad > 1 + 1e-12) return false;
+      it.x = x; it.y = y; x += w + pad; row = Math.max(row, h);
+    }
+    return y + row + pad <= 1 + 1e-12;
+  };
+  let pad = pad0, lo = 0, hi = 1 / Math.max(...items.map((i) => Math.max(i.w, i.h)));
+  for (let tries = 0; tries < 8; tries++, pad /= 2) { if (layout(hi * 1e-9, pad)) break; if (tries === 7) throw new UvError("big", "Too many islands to pack with that padding"); }
+  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (layout(mid, pad)) lo = mid; else hi = mid; }
+  const scale = lo; layout(scale, pad);
+  const out = Float32Array.from(uv);
+  let area = 0;
+  for (const it of items) {
+    const { b } = it;
+    area += it.w * scale * it.h * scale;
+    for (const c of b.corners) {
+      const u = uv[c * 2], v = uv[c * 2 + 1];
+      // A quarter turn (x, y) -> (y, -x) keeps the picture the right way round; then it is moved to its place.
+      const nu = it.turn ? v - b.v0 : u - b.u0, nv = it.turn ? b.u1 - u : v - b.v0;
+      out[c * 2] = it.x + nu * scale; out[c * 2 + 1] = it.y + nv * scale;
+    }
+  }
+  return { uv: out, islands: count, scale, rotated: turned, used: Math.min(1, area) };
+}

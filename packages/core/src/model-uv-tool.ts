@@ -19,17 +19,18 @@ export interface UvApi {
   AXES: string[];
   projectUV(mesh: { positions: Float32Array; index?: Uint32Array | null }, mode: string, o?: { axis?: string; tile?: number }): { positions: Float32Array; index: Uint32Array; uv: Float32Array; remap: Uint32Array };
   uvStats(uv: Float32Array, index: Uint32Array | null): { triangles: number; mirrored: number; degenerate: number; outside: number; area: number };
+  packUV(uv: Float32Array, index: Uint32Array | null, o?: { padding?: number; rotate?: boolean }): { uv: Float32Array; islands: number; scale: number; rotated: number; used: number };
 }
 
 /** The one line the model gets when the tool is offered. */
-export const MODEL_UV_NOTE = "model_uv gives the meshes of a .glb in this chat's folder new UVs (picture coordinates) by box, planar (front/side/top) or cylindrical projection, fitted into the picture or repeating every `tile` units, and writes a new .glb; the user can do the same in the 3D editor's UV row, which also shows the layout and a checker.";
+export const MODEL_UV_NOTE = "model_uv gives the meshes of a .glb in this chat's folder new UVs (picture coordinates) by box, planar (front/side/top) or cylindrical projection, fitted into the picture or repeating every `tile` units, and writes a new .glb; `pack` (or mode \"pack\" for the UVs a file already has) lays the UV islands out side by side in the square without overlap, for baking and atlases; the user can do the same in the 3D editor's UV row, which also shows the layout and a checker.";
 
 const MAX_GLB_BYTES = 64 * 1024 * 1024;
 const SIZE: Record<number, number> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
 const WIDTH: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 
 /** What `uvGlb` returns. */
-export interface UvResult { bytes: Uint8Array; primitives: number; triangles: number; mirrored: number; copiedCorners: number; dropped: string[] }
+export interface UvResult { bytes: Uint8Array; primitives: number; triangles: number; mirrored: number; copiedCorners: number; dropped: string[]; islands?: number; used?: number }
 
 /**
  * Reads the elements of a vertex attribute as tight bytes (whatever its number type), or a reason it cannot.
@@ -59,9 +60,11 @@ function rawElements(json: Gltf, bin: Uint8Array, at: number): { bytes: Uint8Arr
  * @param o - `mode`, `axis`, `tile`, and `mesh` (a mesh or node name; every mesh when empty).
  * @returns The new file and counts, or a reason it could not be done.
  */
-export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb">, glb: Uint8Array, o: { mode: string; axis?: string; tile?: number; mesh?: string }): UvResult | { error: string } {
-  if (!uvApi.MODES.includes(o.mode)) return { error: `mode must be one of ${uvApi.MODES.join(", ")}.` };
+export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb">, glb: Uint8Array, o: { mode: string; axis?: string; tile?: number; mesh?: string; pack?: boolean; padding?: number }): UvResult | { error: string } {
+  const packOnly = o.mode === "pack";
+  if (!packOnly && !uvApi.MODES.includes(o.mode)) return { error: `mode must be one of ${[...uvApi.MODES, "pack"].join(", ")}.` };
   if (o.axis !== undefined && !uvApi.AXES.includes(o.axis)) return { error: `axis must be one of ${uvApi.AXES.join(", ")}.` };
+  if (o.pack && o.tile) return { error: "pack and tile do not go together (tiling repeats the picture; packing fits islands in it)." };
   const read = glbApi.readGlb(glb);
   if (!read) return { error: "That is not a GLB file." };
   const json = read.json as unknown as Gltf, bin = read.bin;
@@ -79,7 +82,8 @@ export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb"
     return json.accessors!.length - 1;
   };
   const dropped = new Set<string>(), skipped: string[] = [];
-  let primitives = 0, triangles = 0, mirrored = 0, copied = 0;
+  let primitives = 0, triangles = 0, mirrored = 0, copied = 0, islands = 0, usedSum = 0;
+  const packOpts = { ...(Number.isFinite(o.padding) ? { padding: o.padding as number } : {}) };
   for (const m of meshes) for (const prim of json.meshes?.[m]?.primitives ?? [] as Prim[]) {
     const at = prim.attributes ?? {}, label = json.meshes?.[m]?.name ?? `mesh ${m}`;
     if ((prim.mode ?? 4) !== 4) { skipped.push(`${label}: not a triangle mesh`); continue; }
@@ -87,6 +91,19 @@ export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb"
     const positions = readAcc(json, bin, at.POSITION, "float"), index = prim.indices === undefined ? null : readAcc(json, bin, prim.indices, "index");
     if (typeof positions === "string" || typeof index === "string") { skipped.push(`${label}: ${typeof positions === "string" ? positions : index}`); continue; }
     if (json.accessors[at.POSITION!]!.type !== "VEC3") { skipped.push(`${label}: unusual position shape`); continue; }
+    if (packOnly) { // only the picture coordinates change: read them, pack them, write a new TEXCOORD_0 (the corners stay)
+      if (at.TEXCOORD_0 === undefined) { skipped.push(`${label}: no UVs to pack (project them first)`); continue; }
+      const old = readAcc(json, bin, at.TEXCOORD_0, "float");
+      if (typeof old === "string" || json.accessors[at.TEXCOORD_0]!.type !== "VEC2" || old.length / 2 !== positions.length / 3) { skipped.push(`${label}: ${typeof old === "string" ? old : "unusual UVs"}`); continue; }
+      let pk;
+      try { pk = uvApi.packUV(old as Float32Array, index as Uint32Array | null, packOpts); }
+      catch (e) { skipped.push(`${label}: ${e instanceof Error ? e.message : "could not pack"}`); continue; }
+      prim.attributes = { ...at, TEXCOORD_0: push(new Uint8Array(pk.uv.buffer, pk.uv.byteOffset, pk.uv.byteLength), 34962, 5126, pk.uv.length / 2, "VEC2") };
+      if (prim.attributes.TANGENT !== undefined) { delete prim.attributes.TANGENT; dropped.add("TANGENT (made again by the viewer)"); }
+      const s = uvApi.uvStats(pk.uv, index as Uint32Array | null);
+      primitives++; triangles += s.triangles; mirrored += s.mirrored; islands += pk.islands; usedSum += pk.used;
+      continue;
+    }
     // Every other per-corner attribute is read as bytes first, so a mesh that cannot be copied whole is left untouched.
     const others: Array<{ name: string; elem: { bytes: Uint8Array; size: number; acc: Acc } }> = [];
     let bad = "";
@@ -102,6 +119,11 @@ export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb"
     let r;
     try { r = uvApi.projectUV({ positions: positions as Float32Array, index: index as Uint32Array | null }, o.mode, { ...(o.axis ? { axis: o.axis } : {}), ...(o.tile ? { tile: o.tile } : {}) }); }
     catch (e) { skipped.push(`${label}: ${e instanceof Error ? e.message : "could not project"}`); continue; }
+    let packed: { islands: number; used: number } | null = null;
+    if (o.pack) {
+      try { const pk = uvApi.packUV(r.uv, r.index, packOpts); r.uv = pk.uv; packed = pk; }
+      catch (e) { skipped.push(`${label}: not packed (${e instanceof Error ? e.message : "could not pack"})`); }
+    }
     const n = r.remap.length, attrs: Record<string, number> = {};
     const posAcc = json.accessors[at.POSITION!]! as Acc & { min?: number[]; max?: number[] };
     attrs.POSITION = push(new Uint8Array(r.positions.buffer, r.positions.byteOffset, r.positions.byteLength), 34962, 5126, n, "VEC3", { ...(posAcc.min ? { min: posAcc.min } : {}), ...(posAcc.max ? { max: posAcc.max } : {}) } as Partial<Acc>);
@@ -116,6 +138,7 @@ export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb"
     prim.indices = push(new Uint8Array(r.index.buffer, r.index.byteOffset, r.index.byteLength), 34963, 5125, r.index.length, "SCALAR");
     const s = uvApi.uvStats(r.uv, r.index);
     primitives++; triangles += s.triangles; mirrored += s.mirrored; copied += n - positions.length / 3;
+    if (packed) { islands += packed.islands; usedSum += packed.used; }
   }
   if (!primitives) return { error: skipped.length ? `Nothing to change (${skipped.slice(0, 4).join("; ")}).` : "Nothing to change." };
   const grown = new Uint8Array(size);
@@ -123,7 +146,7 @@ export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb"
   let pos = (bin.length + 3) & ~3;
   for (const c of chunks) { grown.set(c, pos); pos = (pos + c.length + 3) & ~3; }
   json.buffers[0]!.byteLength = grown.length;
-  return { bytes: new Uint8Array(glbApi.writeGlb(json, grown)), primitives, triangles, mirrored, copiedCorners: copied, dropped: [...dropped, ...skipped] };
+  return { bytes: new Uint8Array(glbApi.writeGlb(json, grown)), primitives, triangles, mirrored, copiedCorners: copied, dropped: [...dropped, ...skipped], ...(islands ? { islands, used: usedSum / primitives } : {}) };
 }
 
 /** What the tool needs. */
@@ -148,7 +171,9 @@ export function modelUvTool(d: ModelUvDeps): AgentTool {
         type: "object",
         properties: {
           glb: { type: "string", description: "A .glb file in this chat's folder." },
-          mode: { type: "string", enum: ["box", "planar", "cylindrical"] },
+          mode: { type: "string", enum: ["box", "planar", "cylindrical", "pack"], description: "pack = only lay out the UVs the file already has (islands side by side, no overlap)." },
+          pack: { type: "boolean", description: "After a box/planar/cylindrical projection, also pack the islands into the 0-1 square (not with tile)." },
+          padding: { type: "number", description: "Gap between islands as a share of the picture (default 0.01, at most 0.05)." },
           axis: { type: "string", enum: ["auto", "x", "y", "z"], description: "planar: the direction to look along; cylindrical: the cylinder's axis. Ignored by box." },
           tile: { type: "number", description: "Model units one picture covers (repeating). Omit to fit the picture to the part." },
           mesh: { type: "string", description: "The node or mesh name (every mesh when empty)." },
@@ -157,7 +182,7 @@ export function modelUvTool(d: ModelUvDeps): AgentTool {
         required: ["glb", "mode"],
       },
     },
-    preview: async (input) => `Project ${String(input.mode ?? "?")} UVs on the meshes of ${String(input.glb ?? "a .glb")} into a new file.`,
+    preview: async (input) => input.mode === "pack" ? `Pack the UV islands of ${String(input.glb ?? "a .glb")} into a new file.` : `Project ${String(input.mode ?? "?")} UVs on the meshes of ${String(input.glb ?? "a .glb")} into a new file.`,
     async run(input, ctx) {
       if (!ctx.workspace || typeof input.glb !== "string" || !/\.glb$/i.test(input.glb)) return { output: "model_uv needs a .glb file in this chat's folder." };
       const path = await resolveInWorkspace(ctx.workspace, input.glb).catch(() => undefined);
@@ -166,7 +191,7 @@ export function modelUvTool(d: ModelUvDeps): AgentTool {
       if (info.size > MAX_GLB_BYTES) return { output: "That GLB is too big to read here." };
       const { uv, glb } = await d.load();
       const tile = Number(input.tile);
-      const r = uvGlb(uv, glb, await readFile(path), { mode: String(input.mode ?? ""), ...(typeof input.axis === "string" ? { axis: input.axis } : {}), ...(Number.isFinite(tile) && tile > 0 ? { tile } : {}), ...(typeof input.mesh === "string" && input.mesh ? { mesh: input.mesh } : {}) });
+      const r = uvGlb(uv, glb, await readFile(path), { mode: String(input.mode ?? ""), ...(typeof input.axis === "string" ? { axis: input.axis } : {}), ...(Number.isFinite(tile) && tile > 0 ? { tile } : {}), ...(typeof input.mesh === "string" && input.mesh ? { mesh: input.mesh } : {}), ...(input.pack === true ? { pack: true } : {}), ...(Number.isFinite(Number(input.padding)) && input.padding !== null && input.padding !== "" ? { padding: Number(input.padding) } : {}) });
       if ("error" in r) return { output: r.error };
       const rel = typeof input.out === "string" && /\.glb$/i.test(input.out) ? input.out : `${join(dirname(input.glb), basename(input.glb, extname(input.glb)))}.uv.glb`;
       const target = await resolveInWorkspace(ctx.workspace, rel).catch(() => undefined);
@@ -174,7 +199,8 @@ export function modelUvTool(d: ModelUvDeps): AgentTool {
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, r.bytes);
       const notes = [r.mirrored ? `${r.mirrored} of ${r.triangles} triangles face away from the projection and show the picture mirrored (normal for planar)` : "", r.dropped.length ? `Not carried over / not changed: ${r.dropped.slice(0, 6).join("; ")}` : ""].filter(Boolean);
-      return { output: `Projected ${String(input.mode)} UVs on ${r.primitives} mesh part${r.primitives === 1 ? "" : "s"} (${r.triangles} triangles${r.copiedCorners ? `, ${r.copiedCorners} corners copied at the seams` : ""}). Saved as ${rel}.${notes.length ? ` ${notes.join(". ")}.` : ""}` };
+      const packNote = r.islands ? ` Packed ${r.islands} UV island${r.islands === 1 ? "" : "s"} into the square (${Math.round((r.used ?? 0) * 100)}% covered).` : "";
+      return { output: `${input.mode === "pack" ? "Packed the UVs on" : `Projected ${String(input.mode)} UVs on`} ${r.primitives} mesh part${r.primitives === 1 ? "" : "s"} (${r.triangles} triangles${r.copiedCorners ? `, ${r.copiedCorners} corners copied at the seams` : ""}). Saved as ${rel}.${packNote}${notes.length ? ` ${notes.join(". ")}.` : ""}` };
     },
   };
 }
