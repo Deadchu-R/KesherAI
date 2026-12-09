@@ -21,6 +21,7 @@ import { versionNumber } from "../versions.js";
 import { sheetStoreFor, sheetTools } from "../sheets.js";
 import { rollTools } from "../roll-tools.js";
 import { rollMidiTools } from "../roll-midi-tool.js";
+import { soundAutomateTools } from "../sound-automate-tool.js";
 import { timerTools } from "../chat-timers.js";
 import type { BackgroundCommands } from "../background-commands.js";
 import { scheduleTools } from "../chat-schedule.js";
@@ -396,7 +397,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     ...(p.diskTools ? { diskTools: p.diskTools } : {}),
     // None in an incognito chat: a timer is written to disk (scan 65).
     // The chat's canvas and its slide deck (design DeckEditor): none in an incognito chat.
-    canvasTools: (convId) => (library.summary(convId)?.incognito ? [] : [...canvasTools(canvases, convId, () => library.summary(convId)?.title ?? ""), ...deckTools(deckStoreFor(join(paths.root, "decks")), convId, () => library.summary(convId)?.title ?? ""), ...docTools(docStoreFor(join(paths.root, "docs")), convId, () => library.summary(convId)?.title ?? "", { assets, ...(renderPdf ? { renderPdf } : {}) }), ...sheetTools(sheetStoreFor(join(paths.root, "sheets")), convId, () => library.summary(convId)?.title ?? ""), ...rollTools(join(paths.root, "plugin-data")), ...rollMidiTools(plugins, join(paths.root, "plugin-data")), ...docxTools({ docs: docStoreFor(join(paths.root, "docs")), assets, roots: docxRoots })]),
+    canvasTools: (convId) => (library.summary(convId)?.incognito ? [] : [...canvasTools(canvases, convId, () => library.summary(convId)?.title ?? ""), ...deckTools(deckStoreFor(join(paths.root, "decks")), convId, () => library.summary(convId)?.title ?? ""), ...docTools(docStoreFor(join(paths.root, "docs")), convId, () => library.summary(convId)?.title ?? "", { assets, ...(renderPdf ? { renderPdf } : {}) }), ...sheetTools(sheetStoreFor(join(paths.root, "sheets")), convId, () => library.summary(convId)?.title ?? ""), ...rollTools(join(paths.root, "plugin-data")), ...rollMidiTools(plugins, join(paths.root, "plugin-data")), ...soundAutomateTools(plugins), ...docxTools({ docs: docStoreFor(join(paths.root, "docs")), assets, roots: docxRoots })]),
     // A deep research's report: a new document of the chat (none in an incognito chat).
     writeReport: async (convId, title, body) => {
       if (library.summary(convId)?.incognito) return undefined;

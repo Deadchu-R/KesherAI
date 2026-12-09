@@ -90,8 +90,10 @@
           </div>
           <div id="prSel"></div>
           <div class="rollScroll" id="rollScroll"><canvas id="prCanvas" aria-label="Piano roll"></canvas></div>
+          <div id="stepBox" hidden></div>
           <div class="row">
             <button id="prPlay" data-t="prPlay">▶ Play</button>
+            <button id="stepsBtn" data-t="stepsBtn" hidden>🥁 Steps</button>
             <button id="prQuant" data-t="prQuant">Align</button>
             <button id="prClear" data-t="prClear">Clear</button>
             <button id="prMidiOut">⬇ MIDI</button>
@@ -207,6 +209,7 @@
   <script src="instrument.js"></script>
   <script src="clean.js"></script>
   <script src="mixer.js"></script>
+  <script src="automation.js"></script>
   <script src="loudness.js"></script>
   <script src="editor.js" crossorigin="anonymous"></script>
 </body>

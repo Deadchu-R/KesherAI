@@ -10,6 +10,11 @@
 // The master limiter (Audition's Hard Limiter, Reaper's ReaLimit) sits after the master volume: where the sum would pass
 // the ceiling it turns the whole mix down just enough and lets go slowly, so loud tracks no longer clip. The player and
 // the export call the same functions on the same samples, so what you hear is what you export.
+// Automation (Audition's and Reaper's envelopes): a track may carry `auto: { vol?: Point[], pan?: Point[] }`, breakpoints
+// { t, v, e? } with `t` in samples from the START of the track (so the curve moves with the track), `v` the volume (a
+// factor, 1 = the track's own level; it multiplies `gain`) or the balance (-1 … 1; it replaces `pan` while it has points),
+// and `e` "ease" (a smooth S) or "lin" (straight, the default) for the stretch up to the next point. Before the first
+// point and after the last the value is held. The same code runs on the page, in the AudioWorklet and in the export.
 (function () {
   "use strict";
 
@@ -19,11 +24,62 @@
     return live.some((t) => t.solo) ? live.filter((t) => t.solo) : live;
   }
 
+  /** The factor of balance `p` (-1 … 1) on output channel `ch` of `chs` (stereo only): the far side is turned down. */
+  function panGain(p, ch, chs) {
+    const q = chs === 2 && Number.isFinite(p) ? Math.max(-1, Math.min(1, p)) : 0;
+    return ch === 0 ? (q > 0 ? 1 - q : 1) : (q < 0 ? 1 + q : 1);
+  }
+
   /** The gain of one track on output channel `ch` of `chs`: its volume times its balance (stereo output only). */
   function trackGain(t, ch, chs) {
     const g = Number.isFinite(t.gain) ? Math.max(0, t.gain) : 1;
-    const p = chs === 2 && Number.isFinite(t.pan) ? Math.max(-1, Math.min(1, t.pan)) : 0;
-    return g * (ch === 0 ? (p > 0 ? 1 - p : 1) : (p < 0 ? 1 + p : 1));
+    return g * panGain(t.pan, ch, chs);
+  }
+
+  /** A segment's shape: x (0 … 1) straight, or smoothed (a gentle S) when `e` is "ease". */
+  function easeT(e, x) { return e === "ease" ? x * x * (3 - 2 * x) : x; }
+
+  /**
+   * Fills `out[0 … n)` with an automation curve at samples from, from + 1 … (track time), held before the first point
+   * and after the last; `dflt` when there are no points. The points are sorted by `t`. One pass: the segment only moves
+   * forward, so a block costs n steps, not n searches.
+   */
+  function fillCurve(points, from, n, out, dflt) {
+    const m = points ? points.length : 0;
+    if (!m) { for (let i = 0; i < n; i++) out[i] = dflt; return out; }
+    let k = -1;
+    for (let i = 0; i < n; i++) {
+      const pos = from + i;
+      while (k + 1 < m && points[k + 1].t <= pos) k++;
+      if (k < 0) out[i] = points[0].v;
+      else if (k === m - 1) out[i] = points[k].v;
+      else {
+        const a = points[k], b = points[k + 1];
+        out[i] = a.v + (b.v - a.v) * easeT(a.e, (pos - a.t) / (b.t - a.t));
+      }
+    }
+    return out;
+  }
+
+  /**
+   * What a track's automation gives over the stretch [from, to) of the mix: `a`, `b` (where the track sounds inside it)
+   * and the per-sample `vol` (factor) and `pan` (balance) curves from a to b, each null when the track has none.
+   */
+  function trackLane(t, from, to) {
+    const at = Math.max(0, t.at), a = Math.max(from, at), b = Math.min(to, at + (t.samples[0] ? t.samples[0].length : 0));
+    const A = t.auto, n = Math.max(0, b - a);
+    const vol = A && A.vol && A.vol.length && n ? fillCurve(A.vol, a - at, n, new Float32Array(n), 1) : null;
+    const pan = A && A.pan && A.pan.length && n ? fillCurve(A.pan, a - at, n, new Float32Array(n), 0) : null;
+    return { a, b, vol, pan };
+  }
+
+  /** The most a track can be turned up or sideways (for the meters): its gain, its balance, and the top of its volume curve. */
+  function gainBound(t, ch, chs) {
+    const g = Number.isFinite(t.gain) ? Math.max(0, t.gain) : 1;
+    const A = t.auto;
+    let top = 1;
+    if (A && A.vol && A.vol.length) { top = 0; for (const p of A.vol) top = Math.max(top, p.v); }
+    return g * top * (A && A.pan && A.pan.length ? 1 : panGain(t.pan, ch, chs));
   }
 
   /** How many samples the mix lasts: the base sound, or the end of the furthest heard track. */
@@ -42,16 +98,22 @@
     const live = audible(tracks);
     const len = Math.max(0, to - from);
     const m = Number.isFinite(master) ? Math.max(0, master) : 1;
+    const lanes = live.map((t) => trackLane(t, from, to)); // the automation curves, once per block (not per channel)
     const outs = base.map((c, ch) => {
       const out = new Float32Array(len);
       for (let j = 0; j < len; j++) out[j] = c[from + j] ?? 0;
-      for (const t of live) {
+      live.forEach((t, ti) => {
         const x = t.samples[Math.min(ch, t.samples.length - 1)];
-        if (!x) continue;
-        const k = trackGain(t, ch, base.length), at = Math.max(0, t.at);
+        if (!x) return;
+        const k = trackGain(t, ch, base.length), at = Math.max(0, t.at), ln = lanes[ti];
         const a = Math.max(from, at), b = Math.min(to, at + x.length);
-        for (let i = a; i < b; i++) out[i - from] += x[i - at] * k;
-      }
+        if (!ln.vol && !ln.pan) { for (let i = a; i < b; i++) out[i - from] += x[i - at] * k; return; }
+        const g = Number.isFinite(t.gain) ? Math.max(0, t.gain) : 1;
+        for (let i = a; i < b; i++) {
+          const v = ln.vol ? ln.vol[i - a] : 1, p = ln.pan ? panGain(ln.pan[i - a], ch, base.length) : panGain(t.pan, ch, base.length);
+          out[i - from] += x[i - at] * g * v * p;
+        }
+      });
       for (let j = 0; j < len; j++) out[j] *= m;
       return out;
     });
@@ -157,7 +219,7 @@
         if (!x) continue;
         let top = 0;
         for (let i = 0; i < x.length; i++) { const a = x[i] < 0 ? -x[i] : x[i]; if (a > top) top = a; }
-        peak = Math.max(peak, top * trackGain(t, ch, chs) * m);
+        peak = Math.max(peak, top * gainBound(t, ch, chs) * m);
       }
       const peakDb = toDb(peak);
       return { peak, peakDb, active: true, fill: Math.max(0, Math.min(1, (peakDb + 60) / 60)), hot: peak > 1 };
@@ -216,7 +278,7 @@
    * also works inside the plugin page); if that is refused, the page plays through a buffer instead.
    */
   function workletSource() {
-    return [audible, trackGain, makeLimiter, limiterFor, mixRange, blockLevel, player].map(String).join("\n") + `
+    return [audible, panGain, trackGain, easeT, fillCurve, trackLane, makeLimiter, limiterFor, mixRange, blockLevel, player].map(String).join("\n") + `
 registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletProcessor {
   constructor(o) {
     super();
@@ -241,5 +303,5 @@ registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletPro
 });`;
   }
 
-  globalThis.KMixer = { audible, trackGain, mixLength, mixRange, mixTracks, meterMix, meterTracks, toDb, makeLimiter, limiterFor, blockLevel, meterFall, meterFill, player, workletSource, WORKLET_NAME };
+  globalThis.KMixer = { audible, panGain, trackGain, easeT, fillCurve, trackLane, gainBound, mixLength, mixRange, mixTracks, meterMix, meterTracks, toDb, makeLimiter, limiterFor, blockLevel, meterFall, meterFill, player, workletSource, WORKLET_NAME };
 })();

@@ -239,3 +239,9 @@ body.guest .animdock, body.guest #animBtn { display: none !important; }
 .curve line { stroke: #e8b84a; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .curve circle { fill: #fff; stroke: #000; stroke-width: 1; cursor: pointer; }
 .curve circle.on { fill: var(--accent, #4a9eff); }
+
+/* The UV layout panel: a square canvas that never grows past its box. */
+#uvBox { display: flex; flex-direction: column; gap: 4px; max-width: 100%; }
+#uvBox[hidden] { display: none; }
+#uvCv { display: block; width: 100%; max-width: 280px; aspect-ratio: 1; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--well); }
+#uvChecker[aria-pressed=true] { background: var(--accent); color: #000; }

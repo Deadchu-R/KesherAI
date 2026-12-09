@@ -29,6 +29,10 @@ import { MATERIAL_GRAPH_NOTE, loadMaterialDoc, materialGraphTool } from "./mater
 import { MODEL_BONES_NOTE, loadSkin, modelBonesTool } from "./model-bones-tool.js";
 import { MODEL_SUBDIVIDE_NOTE, modelSubdivideTool } from "./model-subdivide-tool.js";
 import { MODEL_ORIGIN_NOTE, modelOriginTool } from "./model-origin-tool.js";
+import { MODEL_UV_NOTE, modelUvTool } from "./model-uv-tool.js";
+import { MODEL_CLEAN_NOTE, modelCleanTool } from "./model-clean-tool.js";
+import { MODEL_LOD_NOTE, modelLodTool } from "./model-lod-tool.js";
+import { MODEL_COLLISION_NOTE, modelCollisionTool } from "./model-collision-tool.js";
 import { findGameProjects } from "./game-projects.js";
 import { homedir } from "node:os";
 import type { GameCheckpoints, GameEngine } from "./game-checkpoints.js";
@@ -134,6 +138,30 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     if (originMod) {
       tools.push(modelOriginTool({ load: async () => ({ origin: (await import((await import("node:url")).pathToFileURL(originMod).href)) as never, glb: await loadSkin(skinMod) }) }));
       notes.push(MODEL_ORIGIN_NOTE);
+    }
+    // Projecting a GLB's UVs (the editor's UV row), same guard.
+    const uvMod = deps.plugins.fileOf("model-editor", "ui/uv-project.js");
+    if (uvMod) {
+      tools.push(modelUvTool({ load: async () => ({ uv: (await import((await import("node:url")).pathToFileURL(uvMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+      notes.push(MODEL_UV_NOTE);
+    }
+    // Cleaning a GLB's meshes (the editor's Clean-up row), same guard.
+    const cleanMod = deps.plugins.fileOf("model-editor", "ui/mesh-clean.js");
+    if (cleanMod) {
+      tools.push(modelCleanTool({ load: async () => ({ clean: (await import((await import("node:url")).pathToFileURL(cleanMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+      notes.push(MODEL_CLEAN_NOTE);
+    }
+    // Lighter copies (LODs) of a GLB's meshes (the editor's Reduce row), same guard.
+    const lodMod = deps.plugins.fileOf("model-editor", "ui/lod.js");
+    if (lodMod) {
+      tools.push(modelLodTool({ load: async () => ({ lod: (await import((await import("node:url")).pathToFileURL(lodMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+      notes.push(MODEL_LOD_NOTE);
+    }
+    // Collision shapes for a GLB's meshes (the editor's Collision row), same guard.
+    const colMod = deps.plugins.fileOf("model-editor", "ui/collision.js");
+    if (colMod) {
+      tools.push(modelCollisionTool({ load: async () => ({ col: (await import((await import("node:url")).pathToFileURL(colMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+      notes.push(MODEL_COLLISION_NOTE);
     }
   }
   // Minecraft and Roblox projects (two small tools, one line).

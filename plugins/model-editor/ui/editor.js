@@ -20,6 +20,11 @@ import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
 import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
 import { cleanMode, isAtOrigin, originFromWords, originPoint, recentre } from "./origin.js";
+import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, projectUV, uvFromWords, uvStats } from "./uv-project.js";
+import { drawUv } from "./uv-view.js";
+import { CollisionError, collisionFromWords, collisionName, collisionShape, shapeMesh } from "./collision.js";
+import { LodError, decimate, lodFromWords } from "./lod.js";
+import { CleanError, analyze as analyzeMesh, cleanMesh, flipWinding, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { SubdivideError, maxLevels, subdivide } from "./subdivide.js";
@@ -44,6 +49,10 @@ const HE = {
   originL: "📍 ציר החלק אל…", oCenter: "מרכז", oBottom: "תחתית (על הרצפה)", oTop: "חלק עליון", oMass: "ממוצע הפינות", oWorld: "אפס העולם",
   originNeed: "בחרו חלק", originSkin: "בחלק יש עצמות, אי אפשר להזיז את הציר", originKeys: "לחלק יש מפתחות אנימציה; מחקו אותם לפני הזזת הציר", originBad: "אי אפשר להזיז את הציר של החלק הזה",
   originSame: "הציר כבר שם", originDone: "הציר הועבר; החלק נשאר במקומו", tOrigin: "ציר הועבר",
+  colL: "צורת התנגשות", colAuto: "אוטומטי (הפשוטה שמתאימה)", colBox: "קופסה", colSphere: "כדור", colCapsule: "קפסולה", colHull: "מעטפת קמורה", colEngL: "שמות למנוע", colGeneric: "כללי", colBtn: "🧱 הוספת התנגשות", colNeed: "בחרו חלק", colAlready: "זה כבר חלק התנגשות", colSkin: "בחלק יש עצמות; לא מוסיפים לו התנגשות", colBad: "אי אפשר להוסיף התנגשות לחלק הזה", colFlat: "החלק שטוח, אין לו נפח למעטפת קמורה; נסו קופסה", colBig: "יותר מדי קודקודים להתנגשות", colDone: (n, k) => `נוסף ${n} (${k})`, tCol: "נוספה התנגשות",
+  lodL: "הפחתת משולשים", lod75: "75% מהמשולשים", lod50: "50% (חצי)", lod25: "25% (רבע)", lod10: "10% (עשירית)", lodBtn: "📉 הפחתה", lodBusy: "מפחית משולשים…", lodNeed: "בחרו חלק", lodSkin: "בחלק יש עצמות; הפחיתו משולשים לפני שמוסיפים עצמות", lodGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", lodBad: "אי אפשר להפחית את החלק הזה", lodBig: "יותר מדי משולשים להפחתה", lodSame: "אין מה להפחית: החלק כבר קל", lodDone: (a, b) => `הופחת: ${a} ← ${b} משולשים`, tLod: "הופחתו משולשים",
+  cleanL: "ניקוי רשת", cleanMerge: "איחוד קודקודים כפולים וניקוי", cleanRecalc: "חישוב נורמלים מחדש (החוצה)", cleanFlip: "היפוך נורמלים", cleanBtn: "🧹 ניקוי", cleanDistL: "מרחק איחוד (% מהחלק)", cleanNeed: "בחרו חלק", cleanSkin: "בחלק יש עצמות; נקו אותו לפני שמוסיפים עצמות", cleanGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", cleanBad: "אי אפשר לנקות את החלק הזה", cleanBig: "יותר מדי משולשים לניקוי", cleanNone: "אין מה לנקות: החלק כבר נקי", cleanDone: (m, d) => `נוקה: ${m} קודקודים אוחדו, ${d} משולשים ריקים הוסרו`, cleanRecalcDone: (n) => `${n} משולשים הופנו לכיוון אחיד`, cleanFlipDone: (n) => `${n} משולשים הופכו`, cleanInfo: (d, z, f) => `${d} כפולים · ${z} ריקים · ${f} הפוכים`, tClean: "נוקה",
+  uvModeL: "סוג ההקרנה", uvAxisL: "ציר", uvBox: "קובייה (תיבה)", uvPlanar: "מישורית", uvCyl: "גלילית", uvAuto: "ציר אוטומטי", uvTileL: "אריח (יחידות, 0 = התאמה)", uvGo: "🗺 הקרנת UV", uvShow: "פריסת UV", uvChecker: "▦ משבצות", uvNeed: "בחרו חלק עם צורה", uvSkin: "בחלק יש עצמות; הקרינו UV לפני העצמות", uvMorph: "בחלק יש צורות מורף; אי אפשר להקרין UV", uvBad: "אי אפשר להקרין UV לחלק הזה", uvBig: "יותר מדי משולשים להקרנה", uvDone: (m, t, mir) => `הוקרנו UV (${m}) · ${t} משולשים${mir ? ` · ${mir} הפוכים (נורמלי במישורית)` : ""}`, uvNone: "לחלק אין UV. הקרינו אותם כדי לראות פריסה.", uvStat: (t, mir, out) => `${t} משולשים${mir ? ` · ${mir} הפוכים (באדום)` : ""}${out ? ` · ${out} מחוץ לתמונה (אריחים)` : ""}`, uvMade: "לחלק לא היו UV: נוצרו (הקרנת קובייה)", tUv: "UV הוקרנו",
   subd1: "החלקה ×1 (פי 4 משולשים)", subd2: "החלקה ×2 (פי 16)", subd3: "החלקה ×3 (פי 64)", subdLevelsL: "רמות החלקה", subdBtn: "◠ חלוקה והחלקה", subdDone: (n) => `החלק: ${n} משולשים`, subdNeed: "בחרו חלק", subdSkin: "לחלק יש עצמות; אי אפשר להחליק אותו", subdBig: "יותר מדי משולשים; בחרו רמה נמוכה יותר", subdBad: "אי אפשר להחליק את החלק הזה",
   bevelEdges: "◢ בחירת קצוות", bevelSharp: "כל החדים", bevelClear: "נקה", bevelBtn: "◢ שיפוע לקצוות", bevelWidthL: "רוחב (% מהחלק)", bevelSegL: "מקטעים", bevelInfo: (n) => `${n} קצוות נבחרו`, bevelHint: "הקש על קצה של החלק כדי לבחור או לבטל; 'כל החדים' בוחר לפי הזווית.", bevelNeed: "בחרו חלק וקצוות", bevelNone: "בחרו קודם קצוות (הקשה על קצה, או 'כל החדים')", bevelOpen: "אי אפשר לשפע קצה פתוח", bevelSkin: "לחלק יש עצמות; אי אפשר לשפע אותו", bevelBig: "יותר מדי משולשים; בחרו פחות קצוות או פחות מקטעים", bevelBad: "אי אפשר לשפע את החלק הזה", bevelDone: (n, t) => `שופעו ${n} קצוות · ${t} משולשים`, bevelNarrow: "הרוחב הוקטן כדי שלא יקפל את המשולשים", tBevel: "שיפוע לקצוות",
   boolWith: "🧊 בוליאני עם…", bUnion: "איחוד", bSubtract: "חיסור", bIntersect: "חיתוך", boolBusy: "מחשב איחוד/חיסור/חיתוך…", boolDone: "הפעולה הושלמה", boolNeed: "בחרו חלק, ואז חלק שני לפעולה", boolNoLib: "ספריית הבוליאני לא נטענה, אפשר לנסות שוב", boolOpen: "אחד החלקים אינו גוף סגור (בלי חורים)", boolEmpty: "התוצאה ריקה: החלקים לא נוגעים", boolBig: "לחלק יש יותר מדי משולשים",
@@ -159,9 +168,12 @@ function setQuad(on) {
   syncBoneGizmo();
   resize();
 }
+// The UV checker view (see swapChecker below): declared before the first frame is drawn.
+let checkerOn = false, checkerMat = null;
 (function loop() {
   controls.update();
   matGraph.tick(performance.now() / 1000);
+  const giveBack = swapChecker();
   if (!quad) renderer.render(scene, camera);
   else {
     aimFlat();
@@ -176,6 +188,7 @@ function setQuad(on) {
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, host.clientWidth, host.clientHeight);
   }
+  giveBack();
   requestAnimationFrame(loop);
 })();
 
@@ -1188,7 +1201,7 @@ function choose(obj) {
   gizmo.detach();
   renderParts();
   $("partName").textContent = chosen ? label(chosen) : T("noPart", "Choose a part");
-  if (!chosen) { document.querySelectorAll("[data-ch]").forEach((inp) => (inp.value = "")); $("size").textContent = ""; renderMods(); showTime(); showParent(); if (matGraph.isOpen()) matGraph.setTarget(null); return; }
+  if (!chosen) { document.querySelectorAll("[data-ch]").forEach((inp) => (inp.value = "")); $("size").textContent = ""; renderMods(); showTime(); showParent(); showUv(); cleanInfo(); if (matGraph.isOpen()) matGraph.setTarget(null); return; }
   // The chosen object is outlined by a box (Blender's orange outline, simply) and gets the gizmo.
   glow = new THREE.BoxHelper(chosen, 0xffa040);
   scene.add(glow);
@@ -1203,6 +1216,8 @@ function choose(obj) {
   showChannels();
   renderMods();
   showTexture();
+  showUv();
+  cleanInfo();
   showTime();
   showParent();
   if (matGraph.isOpen()) matGraph.setTarget(mesh);
@@ -1696,37 +1711,46 @@ function texCanvas(mesh, size, k = kind(), fresh = false) {
   return c;
 }
 /**
- * UVs for a part that has none, so it can be textured and painted (Blender's Cube Projection, simply): each triangle is
- * laid flat on the side of the box it faces most, and the six sides sit side by side in a 3×2 grid, so none overlap.
- * The shape is unchanged; only its corners are split where sides meet.
+ * A mesh's geometry with new picture coordinates (uv-project.js): a new geometry whose corners are copied where two sides need
+ * different coordinates, every other attribute (normals, colours, bone weights…) copied along, and the triangles in the same order
+ * (so material groups still fit). The old geometry is not changed.
+ *
+ * @param {THREE.BufferGeometry} g
+ * @param {string} mode  One of the UV modes.
+ * @param {{axis?: string, tile?: number}} o
+ * @returns {THREE.BufferGeometry}
+ * @throws {UvError} when the geometry cannot be projected
+ */
+function projectedGeometry(g, mode, o) {
+  const pos = g.getAttribute("position");
+  if (!pos || pos.isInterleavedBufferAttribute || pos.itemSize !== 3) throw new UvError("input", "This part's corners cannot be read");
+  const r = projectUV({ positions: pos.array.slice(0, pos.count * 3), index: g.index ? g.index.array : null }, mode, o);
+  const out = new THREE.BufferGeometry();
+  for (const [name, at] of Object.entries(g.attributes)) {
+    if (name === "uv") continue;
+    if (at.isInterleavedBufferAttribute) throw new UvError("input", "This part's attributes cannot be copied");
+    const copy = new at.array.constructor(r.remap.length * at.itemSize);
+    for (let i = 0; i < r.remap.length; i++) for (let c = 0; c < at.itemSize; c++) copy[i * at.itemSize + c] = at.array[r.remap[i] * at.itemSize + c];
+    out.setAttribute(name, new THREE.BufferAttribute(copy, at.itemSize, at.normalized));
+  }
+  out.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
+  out.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
+  out.setIndex(new THREE.BufferAttribute(r.index, 1));
+  for (const grp of g.groups) out.addGroup(grp.start, grp.count, grp.materialIndex);
+  out.computeBoundingBox(); out.computeBoundingSphere();
+  return out;
+}
+/**
+ * UVs for a part that has none, so it can be textured and painted: the box projection (uv-project.js, the same one the UV row
+ * offers) laid out as six sides on one sheet. The shape is unchanged; only its corners are split where sides meet.
  *
  * @param mesh - A mesh without UVs.
  * @returns Whether UVs were made.
  */
 function ensureUV(mesh) {
   if (mesh.geometry.attributes.uv) return false;
-  const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-  g.computeBoundingBox();
-  const b = g.boundingBox, size = b.getSize(new THREE.Vector3()), span = Math.max(size.x, size.y, size.z) || 1;
-  const pos = g.attributes.position, uv = new Float32Array(pos.count * 2);
-  const a = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), n = new THREE.Vector3();
-  for (let i = 0; i + 2 < pos.count; i += 3) {
-    a.fromBufferAttribute(pos, i); c.fromBufferAttribute(pos, i + 1); d.fromBufferAttribute(pos, i + 2);
-    n.subVectors(c, a).cross(d.clone().sub(a));
-    const ax = Math.abs(n.x) >= Math.abs(n.y) && Math.abs(n.x) >= Math.abs(n.z) ? 0 : Math.abs(n.y) >= Math.abs(n.z) ? 1 : 2;
-    const side = ax * 2 + ((ax === 0 ? n.x : ax === 1 ? n.y : n.z) < 0 ? 1 : 0);
-    const cx = (side % 3) / 3, cy = Math.floor(side / 3) / 2;
-    for (let k = 0; k < 3; k++) {
-      const v = [a, c, d][k];
-      const [p, q] = ax === 0 ? [v.z - b.min.z, v.y - b.min.y] : ax === 1 ? [v.x - b.min.x, v.z - b.min.z] : [v.x - b.min.x, v.y - b.min.y];
-      // A small margin inside each cell, so the brush and filtering do not bleed into the next side.
-      uv[(i + k) * 2] = cx + (0.02 + 0.96 * (p / span)) / 3;
-      uv[(i + k) * 2 + 1] = cy + (0.02 + 0.96 * (1 - q / span)) / 2;
-    }
-  }
-  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-  mesh.geometry = g;
-  msg(T("madeUv", "This part had no UVs: made them (box projection)"));
+  try { mesh.geometry = projectedGeometry(mesh.geometry, "box", {}); } catch { return false; }
+  msg(T("uvMade", "This part had no UVs: made them (box projection)"));
   return true;
 }
 /** The UV layout as white lines on a clear picture: the guide layer (Maya's UV snapshot). */
@@ -1740,7 +1764,7 @@ function uvGuide(mesh, w, h) {
   g.lineWidth = Math.max(1, w / 1024);
   const idx = mesh.geometry.index;
   const n = idx ? idx.count : uv.count;
-  const at = (i) => { const k = idx ? idx.getX(i) : i; return [uv.getX(k) * w, (1 - uv.getY(k)) * h]; };
+  const at = (i) => { const k = idx ? idx.getX(i) : i; return [uv.getX(k) * w, uv.getY(k) * h]; }; // v runs down the picture (glTF's, and the one the textures here use)
   g.beginPath();
   for (let i = 0; i + 2 < n; i += 3) { const [a, b, d] = [at(i), at(i + 1), at(i + 2)]; g.moveTo(...a); g.lineTo(...b); g.lineTo(...d); g.closePath(); }
   g.stroke();
@@ -2095,6 +2119,164 @@ function subdivideChosen() {
 }
 $("subdBtn").onclick = subdivideChosen;
 /**
+ * Replaces a part by a copy with new geometry (the same place, material, children and keys), so one undo step brings the
+ * old part back whole. Shared by the clean-up row and the other mesh tools below.
+ * @param {THREE.Mesh} a the part
+ * @param {THREE.BufferGeometry} geo the new shape
+ * @returns {THREE.Mesh} the new part (chosen)
+ */
+function swapGeometry(a, geo) {
+  geo.computeBoundingBox(); geo.computeBoundingSphere();
+  const out = new THREE.Mesh(geo, a.material);
+  out.name = a.name;
+  out.position.copy(a.position); out.quaternion.copy(a.quaternion); out.scale.copy(a.scale); out.visible = a.visible;
+  out.castShadow = a.castShadow; out.receiveShadow = a.receiveShadow;
+  out.userData = { ...a.userData };
+  for (const child of [...a.children]) if (!child.userData.generated) out.add(child);
+  a.parent.add(out);
+  a.removeFromParent();
+  rebuild();
+  choose(out);
+  stats();
+  return out;
+}
+/**
+ * The chosen part's corners as the pure modules take them (positions, index, uv, normals), or a reason it cannot be
+ * changed (a part with bones, morph shapes, several materials, or corners stored in a way these tools do not read).
+ * @param {THREE.Mesh} a the part
+ * @returns {{mesh: object} | {why: string}}
+ */
+function plainOf(a) {
+  const g = a.geometry, pos = g.getAttribute("position"), uv = g.getAttribute("uv"), nm = g.getAttribute("normal");
+  if (g.getAttribute("skinIndex")) return { why: "skin" };
+  if (Object.keys(g.morphAttributes ?? {}).length || g.groups.length > 1) return { why: "groups" };
+  if (!pos || pos.isInterleavedBufferAttribute || (uv && uv.isInterleavedBufferAttribute) || (nm && nm.isInterleavedBufferAttribute)) return { why: "bad" };
+  return { mesh: { positions: pos.array.slice(0, pos.count * 3), index: g.index ? Uint32Array.from(g.index.array) : null, ...(uv ? { uv: uv.array.slice(0, uv.count * 2) } : {}), ...(nm ? { normals: nm.array.slice(0, nm.count * 3) } : {}) } };
+}
+/** The part of the panel that says what a clean-up would find in the chosen part. */
+function cleanInfo() {
+  const a = meshOfChosen(), el = $("cleanInfo");
+  const p = a && !isGenerated(a) ? plainOf(a) : null;
+  if (!p?.mesh || (p.mesh.index?.length ?? p.mesh.positions.length / 3) > 150000) { el.textContent = ""; return; } // big parts: no live count (it would cost a phone every choose)
+  try {
+    const dist = Math.max(0, Number($("cleanDist").value) || 0) / 100 * meshSize(p.mesh.positions);
+    const r = analyzeMesh(p.mesh, dist);
+    el.textContent = T("cleanInfo", (d, z, f) => `${d} doubled · ${z} empty · ${f} turned`)(r.doubles, r.degenerate, r.flipped);
+  } catch { el.textContent = ""; }
+}
+/**
+ * Cleans the chosen part for a game (mesh-clean.js; Blender's Merge by Distance and Recalculate Outside): "clean" merges
+ * corners at the same place (and within the distance) and drops empty triangles and unused corners, "recalc" makes every
+ * front side agree and face outwards, "flip" turns them all around. Texture seams and hard edges stay. One undo step.
+ * @param {string} op one of mesh-clean.js OPS
+ */
+function cleanChosen(op) {
+  const a = meshOfChosen();
+  if (!a || !a.parent || isGenerated(a)) return msg(T("cleanNeed", "Choose a part"), true);
+  const p = plainOf(a);
+  if (!p.mesh) return msg(p.why === "skin" ? T("cleanSkin", "This part has bones; clean it before adding bones") : p.why === "groups" ? T("cleanGroups", "This part has several materials; split it by material first") : T("cleanBad", "This part cannot be cleaned"), true);
+  try {
+    const m = p.mesh, geo = new THREE.BufferGeometry();
+    let index, positions = m.positions, uv = m.uv, normals = m.normals, said;
+    if (op === "clean") {
+      const dist = Math.max(0, Math.min(5, Number($("cleanDist").value) || 0)) / 100 * meshSize(m.positions);
+      const r = cleanMesh(m, { distance: dist });
+      if (!r.merged && !r.degenerate && !r.unused) return msg(T("cleanNone", "Nothing to clean: the part is already tidy"));
+      ({ index, positions, uv, normals } = r);
+      said = T("cleanDone", (x, d) => `Cleaned: ${x} corners merged, ${d} empty triangles removed`)(r.merged, r.degenerate);
+    } else if (op === "flip") {
+      index = flipWinding(m.index ?? Uint32Array.from({ length: positions.length / 3 }, (_, i) => i));
+      said = T("cleanFlipDone", (n) => `${n} triangles flipped`)(index.length / 3);
+    } else {
+      const r = recalcNormals(m);
+      if (!r.flipped) return msg(T("cleanNone", "Nothing to clean: the part is already tidy"));
+      index = r.index;
+      said = T("cleanRecalcDone", (n) => `${n} triangles turned to face the same way`)(r.flipped);
+    }
+    if (normals) normals = orientNormals(normals, positions, index);
+    remember();
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    if (uv) geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(index, 1));
+    if (normals) geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3)); else geo.computeVertexNormals();
+    swapGeometry(a, geo);
+    msg(said);
+  } catch (e) {
+    msg(e instanceof CleanError && e.code === "big" ? T("cleanBig", "Too many triangles to clean") : T("cleanBad", "This part cannot be cleaned"), true);
+  }
+}
+$("cleanBtn").onclick = () => cleanChosen($("cleanOp").value);
+$("cleanDist").oninput = cleanInfo;
+$("cleanOp").onchange = () => { $("cleanDistRow").hidden = $("cleanOp").value !== "clean"; };
+/**
+ * Reduces the chosen part to a share of its triangles (lod.js; Blender's Decimate, Max's ProOptimizer): edges are
+ * collapsed where the shape changes least, borders and texture seams are held, uv and hard-edge normals are kept. The
+ * part is replaced by the lighter copy (one undo step). For a game's LOD chain use the chat tool model_lod, which makes
+ * Name_LOD1..3 beside the original.
+ * @param {number} ratio share of the triangles to keep, above 0 and below 1
+ */
+async function reduceChosen(ratio) {
+  const a = meshOfChosen();
+  if (!a || !a.parent || isGenerated(a)) return msg(T("lodNeed", "Choose a part"), true);
+  const p = plainOf(a);
+  if (!p.mesh) return msg(p.why === "skin" ? T("lodSkin", "This part has bones; reduce it before adding bones") : p.why === "groups" ? T("lodGroups", "This part has several materials; split it by material first") : T("lodBad", "This part cannot be reduced"), true);
+  busy(T("lodBusy", "Reducing triangles…"));
+  try {
+    await new Promise((r) => setTimeout(r, 30)); // let the busy text show before the work holds the page
+    const r = decimate(p.mesh, ratio);
+    if (r.trisAfter >= r.trisBefore) return msg(T("lodSame", "Nothing to reduce: the part is already light"));
+    remember();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
+    if (r.uv) geo.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(r.index, 1));
+    if (r.normals) geo.setAttribute("normal", new THREE.BufferAttribute(r.normals, 3)); else geo.computeVertexNormals();
+    swapGeometry(a, geo);
+    msg(T("lodDone", (x, y) => `Reduced: ${x} → ${y} triangles`)(r.trisBefore, r.trisAfter));
+  } catch (e) {
+    msg(e instanceof LodError && e.code === "big" ? T("lodBig", "Too many triangles to reduce here; use the chat") : T("lodBad", "This part cannot be reduced"), true);
+  } finally { busy(""); }
+}
+$("lodBtn").onclick = () => reduceChosen(Number($("lodRatio").value) || 0.5);
+/**
+ * Adds a collision part for the chosen part (collision.js; Unreal's UBX / UCX, Unity's colliders, Godot's -convcolonly): a
+ * box, sphere, capsule or convex hull around it (or the simplest that fits, "auto"), as a new translucent green part in the
+ * same place, named the way the chosen engine reads it on import and exported with the model. One undo step.
+ * @param {string} shape one of collision.js SHAPES
+ * @param {string} engine one of collision.js ENGINES
+ */
+function collisionChosen(shape, engine) {
+  const a = meshOfChosen();
+  if (!a || !a.parent || isGenerated(a)) return msg(T("colNeed", "Choose a part"), true);
+  if (a.userData.kesherCollision) return msg(T("colAlready", "This is already a collision part"), true);
+  const g = a.geometry, pos = g.getAttribute("position");
+  if (g.getAttribute("skinIndex")) return msg(T("colSkin", "This part has bones; it gets no collision shape"), true);
+  if (!pos || pos.isInterleavedBufferAttribute) return msg(T("colBad", "A collision shape cannot be made for this part"), true);
+  try {
+    const sh = collisionShape(pos.array.slice(0, pos.count * 3), shape);
+    const m = shapeMesh(sh);
+    remember();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(m.positions, 3));
+    geo.setIndex(new THREE.BufferAttribute(m.index, 1));
+    geo.computeVertexNormals();
+    const same = a.parent.children.filter((c) => c.userData.kesherCollision && c.userData.collisionOf === a.uuid).length;
+    const out = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x33cc66, transparent: true, opacity: 0.3, depthWrite: false }));
+    out.name = collisionName(engine, sh.type, a.name || "Mesh", same);
+    out.position.copy(a.position); out.quaternion.copy(a.quaternion); out.scale.copy(a.scale);
+    out.userData = { kesherCollision: sh.type, collisionOf: a.uuid };
+    a.parent.add(out);
+    rebuild();
+    choose(out);
+    stats();
+    msg(T("colDone", (n, k) => `Added ${n} (${k})`)(out.name, sh.type));
+  } catch (e) {
+    const code = e instanceof CollisionError ? e.code : "input";
+    msg(code === "flat" ? T("colFlat", "This part is flat (no volume for a convex hull); try a box") : code === "big" ? T("colBig", "Too many corners for a collision shape") : T("colBad", "A collision shape cannot be made for this part"), true);
+  }
+}
+$("colBtn").onclick = () => collisionChosen($("colShape").value, $("colEngine").value);
+/**
  * Moves the chosen part's origin (pivot) without moving the shape (origin.js; Blender's Set Origin): the corners are
  * shifted and the part's position moves by the same amount through its own matrix, so it looks the same and now turns,
  * scales and is placed from the new point. The part is replaced by a copy (so Undo brings the old one back); its
@@ -2133,6 +2315,94 @@ function originChosen(mode) {
   msg(T("originDone", "Origin moved; the part stayed in place"));
 }
 $("originTo").onchange = () => { const m = cleanMode($("originTo").value); $("originTo").value = ""; if (m) originChosen(m); };
+// ---------- UV projection: new picture coordinates for the chosen part, its layout, and a checker to see them (uv-project.js) ----------
+/**
+ * Replaces the chosen part's UVs by a projection (box, planar or cylindrical; Blender's Project from Box / Cylinder). The shape
+ * stays; corners where two sides meet are copied. One undo step. A part with bones or morph shapes is refused.
+ * @param {{mode: string, axis?: string, tile?: number}} plan  Taken from the UV row, or from the task bar's words.
+ */
+function uvChosen(plan) {
+  const a = meshOfChosen();
+  if (!a || !a.parent || isGenerated(a)) return msg(T("uvNeed", "Choose a part with a shape"), true);
+  const g = a.geometry;
+  if (g.getAttribute("skinIndex")) return msg(T("uvSkin", "This part has bones; project UVs before adding bones"), true);
+  if (Object.keys(g.morphAttributes ?? {}).length) return msg(T("uvMorph", "This part has morph shapes; its UVs cannot be projected"), true);
+  const tile = Number.isFinite(plan.tile) && plan.tile > 0 ? plan.tile : 0;
+  try {
+    const next = projectedGeometry(g, plan.mode, { axis: plan.axis ?? "auto", tile });
+    remember();
+    // The part is replaced by a copy with the new geometry (as the origin tool does), so Undo brings the old part back whole.
+    const out = new THREE.Mesh(next, a.material);
+    out.name = a.name;
+    out.position.copy(a.position); out.quaternion.copy(a.quaternion); out.scale.copy(a.scale); out.visible = a.visible;
+    out.castShadow = a.castShadow; out.receiveShadow = a.receiveShadow;
+    out.userData = { ...a.userData };
+    for (const child of [...a.children]) if (!child.userData.generated) out.add(child);
+    a.parent.add(out);
+    a.removeFromParent();
+    edgePick = null;
+    if (edging) $("bevelEdges").click(); else showEdges();
+    rebuild();
+    choose(out);
+    stats();
+    const st = uvStats(next.getAttribute("uv").array, next.index.array);
+    $("uvBox").hidden = false;
+    showUv();
+    msg(he ? HE.uvDone(plan.mode, st.triangles, st.mirrored) : `Projected UVs (${plan.mode}) · ${st.triangles} triangles${st.mirrored ? ` · ${st.mirrored} mirrored (normal for planar)` : ""}`);
+  } catch (e) {
+    msg(e instanceof UvError && e.code === "big" ? T("uvBig", "Too many triangles to project") : T("uvBad", "UVs cannot be projected on this part"), true);
+  }
+}
+/** The UV row's choices as a plan. */
+const uvPlanOfRow = () => ({ mode: $("uvMode").value, axis: $("uvAxis").value, tile: Number($("uvTile").value) });
+/** A plan from anywhere (the chat model's JSON, the words): only known modes and axes, a tile size or 0; null when not a plan. */
+function cleanUvPlan(p) {
+  if (!p || typeof p !== "object" || !UV_MODES.includes(p.mode)) return null;
+  return { mode: p.mode, axis: UV_AXES.includes(p.axis) ? p.axis : "auto", tile: Number(p.tile) > 0 ? Number(p.tile) : 0 };
+}
+$("uvGo").onclick = () => uvChosen(uvPlanOfRow());
+// Axis and tile do nothing for some modes: say so by switching them off instead of letting them be ignored in silence.
+$("uvMode").onchange = () => { $("uvAxis").disabled = $("uvMode").value === "box"; };
+$("uvMode").onchange();
+/** The chosen part's UV layout in the panel (when it is open): the picture, and one line with the numbers. */
+function showUv() {
+  if ($("uvBox").hidden) return;
+  const mesh = meshOfChosen(), uv = mesh?.geometry.getAttribute("uv");
+  const cv = $("uvCv"), dpr = window.devicePixelRatio || 1, size = Math.round(280 * Math.min(2, dpr));
+  cv.width = cv.height = size;
+  if (!uv) { cv.getContext("2d").clearRect(0, 0, size, size); $("uvInfo").textContent = T("uvNone", "This part has no UVs. Project them to see a layout."); return; }
+  const flat = new Float32Array(uv.count * 2);
+  for (let i = 0; i < uv.count; i++) { flat[i * 2] = uv.getX(i); flat[i * 2 + 1] = uv.getY(i); }
+  const index = mesh.geometry.index ? mesh.geometry.index.array : null, css = window.getComputedStyle(document.documentElement), v = (n, d) => css.getPropertyValue(n).trim() || d;
+  drawUv(cv, { uv: flat, index }, { accent: v("--accent", "#8fa2ff"), line: v("--line", "#3a3c42"), ink: v("--muted", "#9b9fa8") });
+  const st = uvStats(flat, index);
+  $("uvInfo").textContent = he ? HE.uvStat(st.triangles, st.mirrored, st.outside) : `${st.triangles} triangles${st.mirrored ? ` · ${st.mirrored} mirrored (in red)` : ""}${st.outside ? ` · ${st.outside} reach outside the picture (tiling)` : ""}`;
+}
+$("uvShow").onclick = () => { $("uvBox").hidden = !$("uvBox").hidden; showUv(); };
+// The checker is a way of drawing, never a change to the part: while it is on, every part that has UVs is drawn with a checker
+// material for the length of one render and given its own material back straight after, so nothing saved, undone or exported ever sees it.
+function checkerMaterial() {
+  if (checkerMat) return checkerMat;
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  c.getContext("2d").putImageData(new window.ImageData(checkerPixels(512, 8), 512, 512), 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.flipY = false; // the model's UVs run down the picture, like glTF's
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  checkerMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, metalness: 0 });
+  return checkerMat;
+}
+/** Puts the checker on every part with UVs for the next render; returns the function that gives the real materials back. */
+function swapChecker() {
+  if (!checkerOn || !model) return () => {};
+  const swaps = [];
+  model.traverse((o) => { if (o.isMesh && !o.userData.generated && o.geometry?.attributes.uv) { swaps.push([o, o.material]); o.material = checkerMaterial(); } });
+  return () => { for (const [o, m] of swaps) o.material = m; };
+}
+$("uvChecker").onclick = () => { checkerOn = !checkerOn; $("uvChecker").setAttribute("aria-pressed", String(checkerOn)); };
+
 // ---------- bevel: choose edges by a tap (or all the sharp ones), then chamfer or round them (bevel.js; Blender's Bevel) ----------
 let edging = false;
 let edgePick = null; // { mesh, keys: Set of edge names }
@@ -2298,13 +2568,21 @@ async function planOf(words) {
     if (j && typeof j === "object") {
       const ow = originFromWords(words); // the model's plan has no origin field: the words are read here
       if (ow && !j.origin) j.origin = ow;
+      const uw = uvFromWords(words); // likewise for UVs: the words are read here
+      if (uw && !j.uv) j.uv = uw;
+      const cw = cleanFromWords(words); // and clean-up
+      if (cw && !j.clean) j.clean = cw;
+      const lw = lodFromWords(words);
+      if (lw && !j.lod) j.lod = lw.ratio;
+      const kw = collisionFromWords(words);
+      if (kw && !j.collision) j.collision = kw;
       return j;
     }
   } catch { /* no chat model, or it did not answer JSON: the rules below */ }
   const w = words.toLowerCase();
   const plan = {};
   const COLOURS = { red: "#c0392b", אדום: "#c0392b", blue: "#2e6fd8", כחול: "#2e6fd8", green: "#2e9e57", ירוק: "#2e9e57", yellow: "#f1c40f", צהוב: "#f1c40f", black: "#111111", שחור: "#111111", white: "#f4f4f4", לבן: "#f4f4f4", orange: "#e67e22", כתום: "#e67e22", purple: "#8e44ad", סגול: "#8e44ad", pink: "#e98aa9", ורוד: "#e98aa9", grey: "#888888", gray: "#888888", אפור: "#888888", gold: "#d4af37", זהב: "#d4af37" };
-  for (const [k, v] of Object.entries(COLOURS)) if (w.includes(k)) plan.color = v;
+  for (const [k, v] of Object.entries(COLOURS)) if (/^[a-z]+$/.test(k) ? new RegExp(`\\b${k}\\b`).test(w) : w.includes(k)) plan.color = v; // whole English words only: "reduce" is not red
   if (/shiny|glossy|מבריק|polish/.test(w)) plan.roughness = 0.15;
   if (/matte|מט( |$)|rough|מחוספס/.test(w)) plan.roughness = 0.9;
   if (/metal|chrome|gold|מתכת|כרום|זהב/.test(w)) plan.metalness = 1;
@@ -2315,6 +2593,14 @@ async function planOf(words) {
   if (bw) plan.bevel = bw;
   const ow = originFromWords(words);
   if (ow) plan.origin = ow;
+  const uw = uvFromWords(words);
+  if (uw) plan.uv = uw;
+  const cw = cleanFromWords(words);
+  if (cw) plan.clean = cw;
+  const lw = lodFromWords(words);
+  if (lw) plan.lod = lw.ratio;
+  const kw = collisionFromWords(words);
+  if (kw) plan.collision = kw;
   if (!Object.keys(plan).length) plan.texture = words;
   return plan;
 }
@@ -2347,6 +2633,11 @@ $("taskbar").onsubmit = async (e) => {
   if (om) { originChosen(om); did.push(T("tOrigin", "origin moved")); }
   const bp = cleanBevelPlan(plan.bevel);
   if (bp) { bevelChosen(bp); did.push(T("tBevel", "bevelled edges")); }
+  const up = cleanUvPlan(plan.uv);
+  if (up) { uvChosen(up); did.push(T("tUv", "UVs projected")); }
+  if (["clean", "recalc", "flip"].includes(plan.clean)) { cleanChosen(plan.clean); did.push(T("tClean", "cleaned")); }
+  if (plan.collision && typeof plan.collision === "object") { collisionChosen(plan.collision.shape, plan.collision.engine); did.push(T("tCol", "collision added")); }
+  if (plan.lod > 0 && plan.lod < 1) { await reduceChosen(plan.lod); did.push(T("tLod", "triangles reduced")); }
   msg(did.length ? `${T("tDone", "Done")}: ${did.join(", ")}` : T("tNone", "Not sure what to do; try a colour, a material or \"split it\""), !did.length);
   if (did.length) $("taskIn").value = "";
 };
