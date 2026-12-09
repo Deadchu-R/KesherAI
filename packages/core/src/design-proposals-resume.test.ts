@@ -20,11 +20,12 @@ function sub(title: string): DesignSubmission {
 /** A store whose "browser" comes and goes (`pc.browser`), counting pictures. */
 async function rig() {
   const dir = await mkdtemp(join(tmpdir(), "kesher-gresume-"));
-  const pc = { browser: false, shots: 0 };
+  const pc: { browser: boolean; shots: number; hold?: Promise<void> } = { browser: false, shots: 0 };
   const store = new DesignProposals({
     dir,
     shoot: async () => {
       if (!pc.browser) throw new Error("no-browser");
+      await pc.hold;
       pc.shots++;
       return PNG;
     },
@@ -78,11 +79,15 @@ test("queueAhead: the one rendering is 0, the next 1; a repeat render request jo
   const r = await rig();
   try {
     r.pc.browser = true;
+    // The first picture waits here, so a slow disk cannot finish it before the queue is read.
+    let release!: () => void;
+    r.pc.hold = new Promise<void>((res) => { release = res; });
     const [a] = await r.store.add(sub("A"));
     const [b] = await r.store.add(sub("B"));
     assert.equal(r.store.queueAhead(a!), 0);
     assert.equal(r.store.queueAhead(b!), 1);
     assert.equal(r.store.render(b!), r.store.render(b!));
+    release();
     await r.store.idle();
     assert.equal(r.store.queueAhead(a!), undefined);
     assert.equal(r.pc.shots, 4);
