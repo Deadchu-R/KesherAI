@@ -106,6 +106,8 @@ export interface ProviderQuotaInput {
     quota?: { until: number };
     /** Tasks the quota failover moved that have not ended: from which executor to which. */
     moves?: Array<{ from: Exclude<InboxExecutor, "auto">; to: Exclude<InboxExecutor, "auto"> }>;
+    /** Usage limits remembered until their reset (limit-fallback.ts): that provider's row is `out` with `until`. */
+    limits?: Array<{ provider: string; until: number }>;
   };
   /** The free cloud helpers of chats (`/api/free-cloud`'s providers). */
   freeCloud?: Array<{ id: string; name?: string; configured: boolean; enabled: boolean; state: string; until?: number; day: { used: number; limit: number }; tokensToday?: number; lastOkAt?: number }>;
@@ -280,6 +282,12 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
     const until = later(p.until);
     const bar: QuotaBar = { label: "day", used: p.day.used, ...(p.day.limit ? { limit: p.day.limit } : {}), ...(until ? { resetAt: until } : p.day.limit && p.day.used >= p.day.limit ? { resetAt: nextUtcDay(now) } : {}) };
     out.push({ id: `cloud-${p.id}`.slice(0, 64), kind: "free", group: "chat", name: (p.name ?? p.id).slice(0, QUOTA_LIMITS.nameChars), state: !p.enabled || p.state === "off" ? "off" : until ? "out" : p.day.limit ? stateOf([bar]) : "ok", bars: [bar], ...(p.tokensToday ? { tokensToday: p.tokensToday } : {}), ...(until ? { until } : {}), readAt: now });
+  }
+  // A usage limit seen mid-run keeps its provider out until the reset, whatever its counters say.
+  for (const l of inbox.limits ?? []) {
+    const row = out.find((r) => r.id === l.provider && r.group === "tasks");
+    const until = later(l.until);
+    if (row && until && row.state !== "off") Object.assign(row, { state: "out" as QuotaState, until: Math.max(until, row.until ?? 0) });
   }
   // Where the work of each task agent went while it was out (the row ids are the executors' ids).
   for (const row of out) {

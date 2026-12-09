@@ -37,7 +37,7 @@ export function taskText(a: ConnectorAnswer): string {
  * @returns One line per provider.
  */
 export function quotasText(quotas: readonly ProviderQuota[]): string {
-  return quotas.map((q) => `${q.name}: ${q.state}${q.tokensToday ? ` · ${q.tokensToday} tokens today` : ""}${q.bars.map((b) => ` · ${b.label} ${typeof b.left === "number" ? `${Math.round(b.left * 100)}% left` : typeof b.used === "number" ? `${b.used}${b.limit ? `/${b.limit}` : ""} used` : "?"}${b.resetAt ? ` (back ${new Date(b.resetAt).toISOString().slice(0, 16)}Z)` : ""}${b.outAt && (!b.resetAt || b.outAt < b.resetAt) ? ` (at this pace empty ${new Date(b.outAt).toISOString().slice(0, 16)}Z)` : ""}`).join("")}`).join("\n") || "No quotas reported.";
+  return quotas.map((q) => `${q.name}: ${q.state}${q.tokensToday ? ` · ${q.tokensToday} tokens today` : ""}${q.state === "out" && q.until ? ` · not before ${new Date(q.until).toISOString().slice(0, 16)}Z` : ""}${q.bars.map((b) => ` · ${b.label} ${typeof b.left === "number" ? `${Math.round(b.left * 100)}% left` : typeof b.used === "number" ? `${b.used}${b.limit ? `/${b.limit}` : ""} used` : "?"}${b.resetAt ? ` (back ${new Date(b.resetAt).toISOString().slice(0, 16)}Z)` : ""}${b.outAt && (!b.resetAt || b.outAt < b.resetAt) ? ` (at this pace empty ${new Date(b.outAt).toISOString().slice(0, 16)}Z)` : ""}`).join("")}`).join("\n") || "No quotas reported.";
 }
 
 /**

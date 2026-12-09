@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AUTONOMY_DEFAULTS, type AutonomyPr, type AutonomyView } from "@kesher/shared";
-import { agentBoardText, autonomyText, deviceTargetText, dispatcherText, scheduleText, staleMoveText, statusSurfaceTools, updatesText } from "./status-surface-tools.js";
+import { AUTONOMY_DEFAULTS, FAILOVER_DEFAULTS, type AutonomyPr, type AutonomyView } from "@kesher/shared";
+import { agentBoardText, autonomyText, deviceTargetText, dispatcherText, limitFallbackText, scheduleText, staleMoveText, statusSurfaceTools, updatesText } from "./status-surface-tools.js";
 
 const DAY = 86_400_000;
 
@@ -42,10 +42,10 @@ test("the dispatcher text: off, on with defaults, the small model and the game r
 
 test("each tool opens its own surface and is read only", async () => {
   const tools = statusSurfaceTools({ version: async () => ({ version: "1.0.0" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({ moveStaleHours: 3 }), ownTailnet: () => "tail1234.ts.net", now: () => 42 });
-  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["dispatcher_status", "read"], ["agent_board_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"], ["device_target_status", "read"], ["schedule_status", "read"]]);
+  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["limit_fallback_status", "read"], ["dispatcher_status", "read"], ["agent_board_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"], ["device_target_status", "read"], ["schedule_status", "read"]]);
   const out = await Promise.all(tools.map((t) => t.run({}, {} as never)));
-  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "agent-board", data: { at: 42 } }, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }, { kind: "device-target", data: { at: 42, job: "image" } }, { kind: "schedule", data: { at: 42 } }]);
-  assert.match(out[6]!.output, /tail1234\.ts\.net/);
+  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "limit-fallback", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "agent-board", data: { at: 42 } }, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }, { kind: "device-target", data: { at: 42, job: "image" } }, { kind: "schedule", data: { at: 42 } }]);
+  assert.match(out[7]!.output, /tail1234\.ts\.net/);
   assert.equal(out[1]!.output, "The autonomy loop is not running.");
 });
 
@@ -114,4 +114,13 @@ test("schedule_status shows the update hours and the quiet hours by `which`", as
   const auto = await tool.run({ which: "nonsense" }, {} as never);
   assert.match(auto.output, /^Autonomous work hours are off/);
   assert.deepEqual(auto.surface, { kind: "schedule", data: { at: 42 } });
+});
+
+test("limit_fallback_status: the switch, the order and who waits for a reset", async () => {
+  const row = { provider: "ghostcli", name: "GhostCLI", kind: "quota" as const, until: Date.UTC(2026, 11, 9, 18, 0), estimated: false };
+  const text = limitFallbackText({}, [row]);
+  assert.match(text, /GhostCLI \(quota limit, not before 2026-12-09T18:00Z\)/);
+  assert.match(text, /no account is rotated/);
+  assert.match(limitFallbackText({ failover: { ...FAILOVER_DEFAULTS, enabled: false } }, []), /is off/);
+  assert.match(limitFallbackText({}, []), /Waiting for a reset: none/);
 });

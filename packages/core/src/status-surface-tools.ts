@@ -10,7 +10,7 @@
 import type { AgentTool } from "@kesher/agent";
 import { agentBoardOf, type AgentBoard, type AgentTaskLike } from "@kesher/shared";
 import { JOB_KINDS, type DeviceProfile, type JobKind, type JobNeed, type JobTarget } from "./device-profile.js";
-import { cleanRunChoice, dispatchConfigOf, FAILOVER_DEFAULTS, isScheduleUse, nextScheduleChange, normalizeSchedule, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings, type RunChoice, type ScheduleUse } from "@kesher/shared";
+import { cleanFailoverOrder, cleanRunChoice, dispatchConfigOf, FAILOVER_DEFAULTS, limitSwitchLine, isScheduleUse, nextScheduleChange, normalizeSchedule, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings, type LimitStatusRow, type RunChoice, type ScheduleUse } from "@kesher/shared";
 
 /** Where the tools read from (each may be missing while that part of the server is off). */
 export interface StatusSurfaceDeps {
@@ -23,6 +23,8 @@ export interface StatusSurfaceDeps {
   tasks?: () => Promise<readonly AgentTaskLike[]>;
   /** The task inbox settings (config.taskInbox). */
   inbox: () => Partial<InboxSettings>;
+  /** The providers inside a remembered usage limit (limit-fallback.ts `limitRows`), for `limit_fallback_status`. */
+  limits?: () => readonly LimitStatusRow[];
   /** The phone and watch quiet hours (config.notifications.quietHours; either stored shape). */
   quietHours?: () => unknown;
   /** The model unload hours (config.guard.unloadHours; either stored shape). */
@@ -84,6 +86,20 @@ export function staleMoveText(s: Partial<InboxSettings>): string {
   if (hours <= 0) return "Moving tasks that wait for Run too long is off.";
   const chain = staleChainOf(s.staleChain, { ...FAILOVER_DEFAULTS, ...s.failover }.code);
   return `Tasks waiting for Run over ${hours} h go, in order, to: ${chain.map(staleStepName).join(" → ")}. Private and security tasks go only to ${STALE_LEAD_NAME}. History line: "${staleMoveLine(hours, chain[0]!)}".`;
+}
+
+/**
+ * The automatic fallback on a usage limit as text: the switch, the order for code tasks, and each provider that is
+ * waiting for its reset.
+ *
+ * @param s - The task inbox settings.
+ * @param rows - The remembered limits (soonest reset first).
+ */
+export function limitFallbackText(s: Partial<InboxSettings>, rows: readonly LimitStatusRow[]): string {
+  const f = { ...FAILOVER_DEFAULTS, ...s.failover };
+  if (!f.enabled) return "Switching to the next provider when a limit is hit is off: a task waits for its provider's reset.";
+  const waits = rows.length ? rows.map((r) => `${r.name} (${r.kind} limit, not before ${new Date(r.until).toISOString().slice(0, 16)}Z${r.estimated ? ", estimated" : ""})`).join("; ") : "none";
+  return `When a provider hits its limit, its task goes to the next of your own providers that may take it, in order: ${cleanFailoverOrder("code", f.code).join(" → ")}. Private and security tasks keep their restrictions; no account is rotated. Waiting for a reset: ${waits}. Example line: "${limitSwitchLine("GhostCLI", "OpenCode Go")}".`;
 }
 
 /** What each use of the shared schedule says in the model's text. */
@@ -160,7 +176,7 @@ export function agentBoardText(b: AgentBoard): string {
  * The tools.
  *
  * @param d - Where the state comes from.
- * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `dispatcher_status`, `agent_board_status`, `logs_status`, `own_network_status`, `processor_status`, `device_target_status` and `schedule_status` (all read only).
+ * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `limit_fallback_status`, `dispatcher_status`, `agent_board_status`, `logs_status`, `own_network_status`, `processor_status`, `device_target_status` and `schedule_status` (all read only).
  */
 export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
   const now = () => (d.now ?? Date.now)();
@@ -188,6 +204,14 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
       async run() {
         const at = now();
         return { output: staleMoveText(d.inbox()), surface: { kind: "stale-move", data: { at } } };
+      },
+    },
+    {
+      risk: "read",
+      spec: { name: "limit_fallback_status", description: "Shows what happens when a provider hits its usage limit: the switch, the order tasks move in, and each provider waiting for its reset (never retried early). The card has the switch and the order.", inputSchema: { type: "object", properties: {} } },
+      async run() {
+        const at = now();
+        return { output: limitFallbackText(d.inbox(), d.limits?.() ?? []), surface: { kind: "limit-fallback", data: { at } } };
       },
     },
     {

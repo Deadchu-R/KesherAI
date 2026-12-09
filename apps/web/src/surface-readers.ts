@@ -113,6 +113,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "app-updates": { fromResult: (tool, ok, _output, extra) => statusFromResult("app-updates", tool, ok, extra) },
   autonomy: { fromResult: (tool, ok, _output, extra) => statusFromResult("autonomy", tool, ok, extra) },
   "stale-move": { fromResult: (tool, ok, _output, extra) => statusFromResult("stale-move", tool, ok, extra) },
+  "limit-fallback": { fromResult: (tool, ok, _output, extra) => statusFromResult("limit-fallback", tool, ok, extra) },
   dispatcher: { fromResult: (tool, ok, _output, extra) => statusFromResult("dispatcher", tool, ok, extra) },
   "agent-board": { fromResult: (tool, ok, _output, extra) => statusFromResult("agent-board", tool, ok, extra) },
   logs: { fromResult: (tool, ok, _output, extra) => statusFromResult("logs", tool, ok, extra) },

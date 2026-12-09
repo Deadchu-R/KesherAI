@@ -531,6 +531,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./settings/StaleMoveSurface").then((m) => ({ default: m.StaleMovePanel })),
     tools: ["stale_move_status"],
   }),
+  // Settings › Task inbox's "when a provider hits its limit" (limit_fallback_status): the switch, the order, who waits for a reset (settings/LimitFallbackSurface.tsx).
+  viewSurface({
+    id: "limit-fallback",
+    title: { he: "מעבר אוטומטי כשמגיעים למגבלה", en: "Switch when a limit is hit" },
+    kinds: ["limit-fallback"],
+    card: () => import("./settings/LimitFallbackSurface").then((m) => ({ default: m.LimitFallbackCard })),
+    panel: () => import("./settings/LimitFallbackSurface").then((m) => ({ default: m.LimitFallbackPanel })),
+    tools: ["limit_fallback_status"],
+  }),
   // The Tasks page's dispatcher (dispatcher_status): on/off, the waiting tasks in its order with the reason, "why?" and its chat (pages/DispatcherSurface.tsx).
   viewSurface({
     id: "dispatcher",

@@ -13,6 +13,7 @@ export const STATUS_TOOL_KIND = {
   app_update_status: "app-updates",
   autonomy_status: "autonomy",
   stale_move_status: "stale-move",
+  limit_fallback_status: "limit-fallback",
   dispatcher_status: "dispatcher",
   agent_board_status: "agent-board",
   logs_status: "logs",
@@ -26,7 +27,7 @@ export const STATUS_TOOL_KIND = {
 export type StatusKind = (typeof STATUS_TOOL_KIND)[keyof typeof STATUS_TOOL_KIND];
 
 /** The English titles of the items (the cards show the owner's language themselves). */
-const TITLE: Record<StatusKind, string> = { "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", dispatcher: "Task dispatcher", "agent-board": "All agents", logs: "Logs", "own-network": "My Tailscale network", processor: "Models in memory", "device-target": "Where heavy work runs", schedule: "Autonomous work hours" };
+const TITLE: Record<StatusKind, string> = { "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", "limit-fallback": "Limit fallback", dispatcher: "Task dispatcher", "agent-board": "All agents", logs: "Logs", "own-network": "My Tailscale network", processor: "Models in memory", "device-target": "Where heavy work runs", schedule: "Autonomous work hours" };
 
 /**
  * The waiting tasks the dispatcher has placed, in its order (rank 1 first), at most `max` of them.

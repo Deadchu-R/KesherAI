@@ -10,6 +10,7 @@ import { GeminiReaderCard } from "./GeminiReaderCard";
 import { GhostCliHours } from "./GhostCliHours";
 import { GhostCliTrialCard } from "./GhostCliTrialCard";
 import { StaleChainList } from "./StaleChain";
+import { LimitWaiting } from "./LimitFallback";
 import { inboxSummaryPath } from "../inbox-delta";
 import { keepIfSame } from "../poll";
 import { WeeklyScheduleEditor } from "../WeeklyScheduleEditor";
@@ -395,6 +396,9 @@ function FailoverSettingsCard({ s, put }: { s: InboxState; put: (body: Record<st
       </label>
       {order("code")}
       {order("research")}
+      {/* A limit hit in the middle of work (limit-fallback.ts): who waits for a reset, and until when. */}
+      <span className="small muted">{L("ספקים שמחכים לאיפוס אחרי שהגיעו למגבלה", "Providers waiting for a reset after hitting a limit")}</span>
+      <LimitWaiting limits={s.limits} />
       <p className="small muted">🔒 {L("תמיד: משימה עם מידע רגיש לא עוברת לריליי או לשירות שעשוי לאמן; משימת אבטחה רק ל-Antigravity; משימת L לא עוברת ל-OpenCode Go; שום מעבר לא עולה כסף מעבר למה שכבר משולם.", "Always: a task with sensitive content never moves to a relay or a service that may train; a security task only to Antigravity; an L task never to OpenCode Go; no move ever costs more than you already pay.")}</p>
       <label className="row wrap small tinbox-stale-set">
         <span className="grow">{L("להעביר משימות שמחכות ל-Run יותר מדי (שעות, 0 = כבוי)", "Move tasks that wait for Run too long (hours, 0 = off)")}</span>

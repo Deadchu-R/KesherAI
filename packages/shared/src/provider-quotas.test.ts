@@ -213,3 +213,10 @@ test("Claude (subscription): the tokens its runs reported today show on the row;
   assert.equal(row(12_345).tokensToday, 12_345);
   assert.equal("tokensToday" in row(), false);
 });
+
+test("a remembered usage limit marks the provider's row out until the reset", () => {
+  const now = 1_000_000;
+  const rows = buildProviderQuotas({ now, inbox: { limits: [{ provider: "ghostcli", until: now + 60_000 }] } }, now);
+  const g = rows.find((r) => r.id === "ghostcli");
+  assert.deepEqual([g?.state, g?.until], ["out", now + 60_000]);
+});
