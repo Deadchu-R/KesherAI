@@ -19,6 +19,7 @@ import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
 import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
+import { cleanMode, isAtOrigin, originFromWords, originPoint, recentre } from "./origin.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { SubdivideError, maxLevels, subdivide } from "./subdivide.js";
@@ -40,6 +41,9 @@ const HE = {
   sceneH: "מבנה הסצנה", cMove: "מיקום", cRotate: "סיבוב°", cScale: "גודל", dup: "שכפל", del: "מחק", vFront: "חזית", vRight: "ימין", vTop: "עליון", vPersp: "פרספקטיבה",
   kMove: "הזזה / סיבוב / שינוי גודל", kAxis: "נעילה לציר (אחרי מקש הכלי)", kDup: "שכפול", kDel: "מחיקה", kViews: "חזית / ימין / עליון", kShade: "תיל / מוצק / חומר", kSnap: "הצמדה", kEsc: "ביטול בחירה",
   texH: "טקסטורה", toUnity: "שמור ל-Unity", standInUnity: "תחליף של סצנת Unity: מזיזים, ואז \"שמור ל-Unity\"; Unity מכניס את זה כשהסצנה פתוחה", unityQueued: "מחכה ל-Unity", unityHow: "Unity מכניס את זה כשהסצנה פתוחה (Ctrl+Z אחד)", toGodot: "שמור לסצנה", standIn: "תחליף של סצנת Godot: מזיזים, ואז \"שמור לסצנה\" (כש-Godot סגור)", noMoves: "עוד לא זז כלום", savingScene: "שומר לסצנה…", clash: "אלה זזו גם ב-Godot:", keepMine: "לשמור את ההזזות שלך?", sceneSaved: "נשמר לסצנה", notFound: "לא נמצאו", quadT: "ארבעה מבטים (Alt+W)", blender: "פתח ב-Blender", fromBlender: "⟲ להביא מ-Blender", toBlender: "פותח ב-Blender…", noBlender: "Blender לא מותקן במחשב (blender.org, חינם).", inBlender: "נפתח ב-Blender. שמור שם (Ctrl+S) והוא חוזר לכאן.", fromBlenderDone: "המודל חזר מ-Blender", taskPh: "מה לעשות עם החלק? (עץ אלון ישן, אדום מבריק, פצל אותו…)", taskThinking: "מבין מה לעשות…", tColour: "המראה", tTexture: "טקסטורה", tHide: "הוסתר", tDup: "עותק", tSplit: "פיצול", tDone: "בוצע", tNone: "לא ברור מה לעשות; נסה צבע, חומר או \"פצל אותו\"", stop: "עצור", paint: "🖌 ציור על המודל", paintColorL: "צבע המכחול", paintSizeL: "גודל", paintHint: "צייר על המודל; גרירה מחוץ לו מסובבת את המבט", madeUv: "לחלק הזה לא היו UV: נוצרו (הטלת קופסה)", texKindL: "סוג הטקסטורה", kMap: "צבע", kRough: "חספוס", kNormal: "נורמל (בליטות)", texDerive: "◐ ליצור מטקסטורת הצבע", noColorTex: "אין לחלק טקסטורת צבע ליצור ממנה", derived: "נוצר מטקסטורת הצבע", noTex: "אין טקסטורה", texEdit: "✎ עריכה בעורך התמונות", texNew: "＋ טקסטורה חדשה", texRemove: "✕", texSent: "פותח את הטקסטורה בעורך התמונות…", texBack: "הטקסטורה חזרה מעורך התמונות", needMesh: "בחר חלק עם צורה", noUv: "לחלק הזה אין UV, אז אין קווים מנחים",
+  originL: "📍 ציר החלק אל…", oCenter: "מרכז", oBottom: "תחתית (על הרצפה)", oTop: "חלק עליון", oMass: "ממוצע הפינות", oWorld: "אפס העולם",
+  originNeed: "בחרו חלק", originSkin: "בחלק יש עצמות, אי אפשר להזיז את הציר", originKeys: "לחלק יש מפתחות אנימציה; מחקו אותם לפני הזזת הציר", originBad: "אי אפשר להזיז את הציר של החלק הזה",
+  originSame: "הציר כבר שם", originDone: "הציר הועבר; החלק נשאר במקומו", tOrigin: "ציר הועבר",
   subd1: "החלקה ×1 (פי 4 משולשים)", subd2: "החלקה ×2 (פי 16)", subd3: "החלקה ×3 (פי 64)", subdLevelsL: "רמות החלקה", subdBtn: "◠ חלוקה והחלקה", subdDone: (n) => `החלק: ${n} משולשים`, subdNeed: "בחרו חלק", subdSkin: "לחלק יש עצמות; אי אפשר להחליק אותו", subdBig: "יותר מדי משולשים; בחרו רמה נמוכה יותר", subdBad: "אי אפשר להחליק את החלק הזה",
   bevelEdges: "◢ בחירת קצוות", bevelSharp: "כל החדים", bevelClear: "נקה", bevelBtn: "◢ שיפוע לקצוות", bevelWidthL: "רוחב (% מהחלק)", bevelSegL: "מקטעים", bevelInfo: (n) => `${n} קצוות נבחרו`, bevelHint: "הקש על קצה של החלק כדי לבחור או לבטל; 'כל החדים' בוחר לפי הזווית.", bevelNeed: "בחרו חלק וקצוות", bevelNone: "בחרו קודם קצוות (הקשה על קצה, או 'כל החדים')", bevelOpen: "אי אפשר לשפע קצה פתוח", bevelSkin: "לחלק יש עצמות; אי אפשר לשפע אותו", bevelBig: "יותר מדי משולשים; בחרו פחות קצוות או פחות מקטעים", bevelBad: "אי אפשר לשפע את החלק הזה", bevelDone: (n, t) => `שופעו ${n} קצוות · ${t} משולשים`, bevelNarrow: "הרוחב הוקטן כדי שלא יקפל את המשולשים", tBevel: "שיפוע לקצוות",
   boolWith: "🧊 בוליאני עם…", bUnion: "איחוד", bSubtract: "חיסור", bIntersect: "חיתוך", boolBusy: "מחשב איחוד/חיסור/חיתוך…", boolDone: "הפעולה הושלמה", boolNeed: "בחרו חלק, ואז חלק שני לפעולה", boolNoLib: "ספריית הבוליאני לא נטענה, אפשר לנסות שוב", boolOpen: "אחד החלקים אינו גוף סגור (בלי חורים)", boolEmpty: "התוצאה ריקה: החלקים לא נוגעים", boolBig: "לחלק יש יותר מדי משולשים",
@@ -2090,6 +2094,45 @@ function subdivideChosen() {
   }
 }
 $("subdBtn").onclick = subdivideChosen;
+/**
+ * Moves the chosen part's origin (pivot) without moving the shape (origin.js; Blender's Set Origin): the corners are
+ * shifted and the part's position moves by the same amount through its own matrix, so it looks the same and now turns,
+ * scales and is placed from the new point. The part is replaced by a copy (so Undo brings the old one back); its
+ * children keep their world place. A part with bones or animation keys is refused (they point at the old origin).
+ * @param {string} mode one of origin.js MODES
+ */
+function originChosen(mode) {
+  const a = meshOfChosen();
+  if (!a || !a.parent || isGenerated(a)) return msg(T("originNeed", "Choose a part"), true);
+  const g = a.geometry, pos = g.getAttribute("position");
+  if (g.getAttribute("skinIndex")) return msg(T("originSkin", "This part has bones; its origin cannot be moved"), true);
+  if (a.userData.anim?.length) return msg(T("originKeys", "This part has animation keys; delete them before moving the origin"), true);
+  if (!pos || pos.isInterleavedBufferAttribute) return msg(T("originBad", "This part's origin cannot be moved"), true);
+  const raw = pos.array.slice(0, pos.count * 3);
+  a.updateMatrix();
+  const world = new THREE.Vector3().applyMatrix4(new THREE.Matrix4().copy(a.matrix).invert()); // the parent's origin, in the part's own coordinates
+  const point = originPoint(raw, mode, { world: world.toArray(), index: g.index ? g.index.array : null });
+  if (!point) return msg(T("originBad", "This part's origin cannot be moved"), true);
+  if (isAtOrigin(raw, point)) return msg(T("originSame", "The origin is already there"));
+  remember();
+  const geo = g.clone();
+  geo.setAttribute("position", new THREE.BufferAttribute(recentre(raw, point), 3));
+  geo.computeBoundingBox(); geo.computeBoundingSphere();
+  const out = new THREE.Mesh(geo, a.material);
+  const shift = new THREE.Vector3(...point);
+  out.name = a.name;
+  out.position.copy(shift).applyMatrix4(a.matrix); out.quaternion.copy(a.quaternion); out.scale.copy(a.scale); out.visible = a.visible;
+  out.castShadow = a.castShadow; out.receiveShadow = a.receiveShadow;
+  out.userData = { ...a.userData };
+  for (const child of [...a.children]) { if (!child.userData.generated) child.position.sub(shift); out.add(child); }
+  a.parent.add(out);
+  a.removeFromParent();
+  rebuild();
+  choose(out);
+  stats();
+  msg(T("originDone", "Origin moved; the part stayed in place"));
+}
+$("originTo").onchange = () => { const m = cleanMode($("originTo").value); $("originTo").value = ""; if (m) originChosen(m); };
 // ---------- bevel: choose edges by a tap (or all the sharp ones), then chamfer or round them (bevel.js; Blender's Bevel) ----------
 let edging = false;
 let edgePick = null; // { mesh, keys: Set of edge names }
@@ -2252,7 +2295,11 @@ async function planOf(words) {
   try {
     const text = await kesher.call("chat", { messages: ask, temperature: 0 });
     const j = JSON.parse(String(text).replace(/^[^{]*/, "").replace(/[^}]*$/, ""));
-    if (j && typeof j === "object") return j;
+    if (j && typeof j === "object") {
+      const ow = originFromWords(words); // the model's plan has no origin field: the words are read here
+      if (ow && !j.origin) j.origin = ow;
+      return j;
+    }
   } catch { /* no chat model, or it did not answer JSON: the rules below */ }
   const w = words.toLowerCase();
   const plan = {};
@@ -2266,6 +2313,8 @@ async function planOf(words) {
   if (/duplicate|copy|שכפל/.test(w)) plan.duplicate = true;
   const bw = bevelFromWords(words);
   if (bw) plan.bevel = bw;
+  const ow = originFromWords(words);
+  if (ow) plan.origin = ow;
   if (!Object.keys(plan).length) plan.texture = words;
   return plan;
 }
@@ -2294,6 +2343,8 @@ $("taskbar").onsubmit = async (e) => {
   if (plan.hide) { $("hidePart").click(); did.push(T("tHide", "hidden")); }
   if (plan.duplicate) { duplicate(); did.push(T("tDup", "a copy")); }
   if (plan.split === "meaning" || plan.split === "loose") { splitChosen(plan.split === "meaning" ? "ai" : "loose"); did.push(T("tSplit", "split")); }
+  const om = cleanMode(plan.origin);
+  if (om) { originChosen(om); did.push(T("tOrigin", "origin moved")); }
   const bp = cleanBevelPlan(plan.bevel);
   if (bp) { bevelChosen(bp); did.push(T("tBevel", "bevelled edges")); }
   msg(did.length ? `${T("tDone", "Done")}: ${did.join(", ")}` : T("tNone", "Not sure what to do; try a colour, a material or \"split it\""), !did.length);

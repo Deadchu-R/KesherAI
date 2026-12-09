@@ -28,6 +28,7 @@ import { WORKSPACE_NOTE, gameWorkspaceTool } from "./game-workspace-tool.js";
 import { MATERIAL_GRAPH_NOTE, loadMaterialDoc, materialGraphTool } from "./material-graph-tool.js";
 import { MODEL_BONES_NOTE, loadSkin, modelBonesTool } from "./model-bones-tool.js";
 import { MODEL_SUBDIVIDE_NOTE, modelSubdivideTool } from "./model-subdivide-tool.js";
+import { MODEL_ORIGIN_NOTE, modelOriginTool } from "./model-origin-tool.js";
 import { findGameProjects } from "./game-projects.js";
 import { homedir } from "node:os";
 import type { GameCheckpoints, GameEngine } from "./game-checkpoints.js";
@@ -127,6 +128,12 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     if (subMod) {
       tools.push(modelSubdivideTool({ load: async () => ({ sub: (await import((await import("node:url")).pathToFileURL(subMod).href)) as never, glb: await loadSkin(skinMod) }) }));
       notes.push(MODEL_SUBDIVIDE_NOTE);
+    }
+    // Moving a mesh's origin (the editor's Origin menu) on a GLB, same guard.
+    const originMod = deps.plugins.fileOf("model-editor", "ui/origin.js");
+    if (originMod) {
+      tools.push(modelOriginTool({ load: async () => ({ origin: (await import((await import("node:url")).pathToFileURL(originMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+      notes.push(MODEL_ORIGIN_NOTE);
     }
   }
   // Minecraft and Roblox projects (two small tools, one line).

@@ -22,18 +22,21 @@ export interface SubdivideApi {
 export const MODEL_SUBDIVIDE_NOTE = "model_subdivide rounds the meshes of a .glb in this chat's folder with smooth (Loop) subdivision, 1-3 levels (each makes four triangles from one), and writes a new .glb; the user can do the same in the 3D editor's Subdivide row.";
 
 const MAX_GLB_BYTES = 64 * 1024 * 1024;
-/** Every triangle of every primitive together stays within the editor's own limit (it comes from the module). */
-interface Prim { attributes?: Record<string, number>; indices?: number; mode?: number; material?: number; targets?: unknown[] }
-interface Acc { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string; normalized?: boolean }
-interface View { buffer?: number; byteOffset?: number; byteLength?: number; byteStride?: number; target?: number }
-interface Gltf { meshes?: Array<{ name?: string; primitives?: Prim[] }>; accessors?: Acc[]; bufferViews?: View[]; buffers?: Array<{ byteLength: number }>; nodes?: Array<{ name?: string; mesh?: number }> }
+/** A glTF mesh primitive (the fields these tools read). */
+export interface Prim { attributes?: Record<string, number>; indices?: number; mode?: number; material?: number; targets?: unknown[] }
+/** A glTF accessor. */
+export interface Acc { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string; normalized?: boolean }
+/** A glTF buffer view. */
+export interface View { buffer?: number; byteOffset?: number; byteLength?: number; byteStride?: number; target?: number }
+/** The glTF JSON as far as these tools read it. */
+export interface Gltf { meshes?: Array<{ name?: string; primitives?: Prim[] }>; accessors?: Acc[]; bufferViews?: View[]; buffers?: Array<{ byteLength: number }>; nodes?: Array<{ name?: string; mesh?: number; skin?: number; children?: number[]; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }>; animations?: Array<{ channels?: Array<{ target?: { node?: number } }> }> }
 
 /** The bytes per component of a glTF componentType. */
 const SIZE: Record<number, number> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
 const WIDTH: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3 };
 
 /** Reads an accessor as a plain number list (float, or an unsigned integer index); a reason when it cannot. */
-function readAcc(json: Gltf, bin: Uint8Array, at: number | undefined, want: "float" | "index"): Float32Array | Uint32Array | string {
+export function readAcc(json: Gltf, bin: Uint8Array, at: number | undefined, want: "float" | "index"): Float32Array | Uint32Array | string {
   const acc = at === undefined ? undefined : json.accessors?.[at];
   if (!acc || acc.bufferView === undefined) return "an accessor is missing";
   const view = json.bufferViews?.[acc.bufferView], w = WIDTH[acc.type], size = SIZE[acc.componentType];
