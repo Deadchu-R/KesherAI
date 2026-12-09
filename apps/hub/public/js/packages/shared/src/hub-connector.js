@@ -19,6 +19,28 @@ import { parseAssignTo } from "./task-assign.js";
  * `action`, `approve` and `job-action` are never repeated by the hub: the first may have been done.
  */
 export const CONNECTOR_RETRY_OPS = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "research", "research-move", "cancel"];
+/** The ops that change something on the PC (the rest only read). A timeout on one of these leaves the outcome unknown. */
+export const CONNECTOR_WRITE_OPS = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "batch-claim", "batch-done"];
+/**
+ * The "accepted but not yet received" state of a write that timed out after the hub sent it: not a failure and not a
+ * success, so Claude neither says "done" nor queues it twice. Reads are never in this state (they are simply retried).
+ *
+ * @param op - The op that was sent.
+ * @param why - The hub's own reason (`busy: ...` or `offline: ...`), appended so the owner sees the cause.
+ * @returns The state, or null for a read (use the plain error).
+ */
+export function sentUnconfirmed(op, why = "") {
+    if (!CONNECTOR_WRITE_OPS.includes(op))
+        return null;
+    const repeatSafe = CONNECTOR_RETRY_OPS.includes(op);
+    const next = op === "research"
+        ? "Call kesher_add_research again with the same topic: a repeat within 30 minutes returns the number already made, nothing is queued twice."
+        : repeatSafe
+            ? "Repeating it is safe (it only sets a state)."
+            : "Do not repeat it yet: look in the list (kesher_tasks) first, it may already be there.";
+    const cause = why.replace(/^(busy|offline):\s*/, "").trim().slice(0, 240);
+    return { state: "sent_unconfirmed", repeatSafe, text: `Sent to the PC, not yet confirmed as received${cause ? ` (${cause})` : ""}. ${next}` };
+}
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
 export const CONNECTOR_LANE_OPS = ["tasks", "task", "quotas", "agents", "jobs"];
 export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action"];
