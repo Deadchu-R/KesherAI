@@ -69,12 +69,16 @@ export function autonomyText(v: AutonomyView): string {
   const ci = v.prs.filter((p) => p.ci === "pending" && !ended(p.stage)).length;
   const merged = v.prs.filter((p) => p.stage === "merged").length;
   const waiting = v.prs.filter((p) => p.stage === "needs-roee").length;
+  const stale = v.prs.filter((p) => p.stale).length;
+  const noReview = v.prs.filter((p) => p.stage === "needs-roee" && p.why.length === 1 && p.why[0] === "no review").length;
   const s = v.settings;
   return [
     v.blocked ? `Blocked: ${v.blocked}.` : "",
     `PRs: ${open} open, ${ci} CI running, ${merged} merged, ${waiting} need Roee.`,
+    noReview ? `${noReview} wait only for a reviewer's pass (asked again in the autonomous hours, up to 3 tries).` : "",
+    stale ? `${stale} stale (open over 14 days, CI failed): "Close all stale" on the card closes them.` : "",
     s.autoMerge ? `Auto-merge: on for ≤${s.maxFiles} files and ≤${s.maxLines} lines with CI green and review ok.` : "Auto-merge: off.",
-    `Self-release: ${s.release}${v.releaseHold ? ` (on hold: ${v.releaseHold})` : ""}; ${v.mergedSinceRelease} merged since the last release.`,
+    `Self-release: ${s.release}${v.releaseHold ? ` (on hold: ${v.releaseHold})` : ""}; ${v.mergedSinceRelease} merged since the last release.${v.plan ? ` Plan: ${v.plan.from} → ${v.plan.version} (${v.plan.prs.length} PRs; "Plan now" on the card makes it again).` : ""}`,
   ].filter(Boolean).join("\n");
 }
 

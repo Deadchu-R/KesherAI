@@ -22,8 +22,8 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { autonomySettingsOf, failedRunAlerts, isSecurityFile, redactLeaks, type AutonomyPr, type AutonomySettings, type AutonomyView, type InboxCheck, type InboxTaskView, type ReleasePlan } from "@kesher/shared";
-import { parseReview, reviewPrompt } from "./agent-watch.js";
+import { autonomySettingsOf, failedRunAlerts, isSecurityFile, isStalePr, prAgeDays, redactLeaks, REVIEW_BACKOFF_MS, REVIEW_MAX_TRIES, type AutonomyPr, type AutonomySettings, type AutonomyView, type InboxCheck, type InboxTaskView, type ReleasePlan } from "@kesher/shared";
+import { parseReview, reviewPrompt, type ReviewVerdict } from "./agent-watch.js";
 import type { Checks, PrInfo } from "./github-pr.js";
 import { checkPaths } from "./inbox-policy.js";
 import { pushAllowed, taskSize, validBranchName } from "./task-inbox.js";
@@ -88,6 +88,68 @@ const OWNER_REVIEW_PATH = /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.
 /** Lines added + removed. */
 export function linesOf(files: ReadonlyArray<{ added: number; removed: number }>): number {
   return files.reduce((n, f) => n + f.added + f.removed, 0);
+}
+
+/** The reasons that only mean "the reviewer pass has not answered yet" (see {@link autoMergeWhy}). */
+const NO_REVIEW_WHY = /^(no review|reviewer: (none|undefined|<none>))$/i;
+
+/**
+ * Whether the ONLY thing keeping a PR from merging is that no reviewer answered (so it can be asked again later).
+ * Every other reason (size, sensitive paths, failed own checks, a real "doubtful" or "reject") returns false.
+ *
+ * @param why - The PR's reasons.
+ */
+export function onlyReviewMissing(why: readonly string[]): boolean {
+  return why.length > 0 && why.every((w) => NO_REVIEW_WHY.test(w.trim()));
+}
+
+/**
+ * Whether the reviewer pass should be tried again for a PR now: it waits in "needs-roee" with only "no review" as its
+ * blocker, is small (size S, inside the file and line limits), CI is green, auto-merge is on, it has tries left and its
+ * backoff has passed. (Owner-review and security paths are already in `why`, so such a PR never matches.)
+ *
+ * @param p - The PR.
+ * @param s - The settings.
+ * @param now - Now (ms).
+ */
+export function reReviewDue(p: Pick<AutonomyPr, "stage" | "why" | "ci" | "size" | "files" | "lines" | "reviewTries" | "nextReviewAt">, s: Pick<AutonomySettings, "autoMerge" | "maxFiles" | "maxLines">, now: number): boolean {
+  return p.stage === "needs-roee" && onlyReviewMissing(p.why) && p.ci === "success" && s.autoMerge && p.size === "S" && p.files <= s.maxFiles && p.lines <= s.maxLines
+    && (p.reviewTries ?? 0) < REVIEW_MAX_TRIES && now >= (p.nextReviewAt ?? 0);
+}
+
+/**
+ * The next time to try the reviewer again after a pass that got no answer.
+ *
+ * @param tries - Passes tried so far, this one included (1 or more).
+ * @param now - Now (ms).
+ */
+export function nextReviewAt(tries: number, now: number): number {
+  return now + (REVIEW_BACKOFF_MS[Math.min(Math.max(tries, 1), REVIEW_BACKOFF_MS.length) - 1] ?? REVIEW_BACKOFF_MS[REVIEW_BACKOFF_MS.length - 1]!);
+}
+
+/**
+ * The reviewer's verdict as the one-line reason the review list shows (instead of "no review").
+ *
+ * @param v - The verdict and its reasons.
+ */
+export function reviewWhyLine(v: Pick<ReviewVerdict, "verdict" | "reasons">): string {
+  const why = v.reasons[0]?.replace(/\s+/g, " ").trim().slice(0, 160);
+  return `reviewer: ${v.verdict}${why ? ` — ${why}` : ""}`;
+}
+
+/** Re-review passes per tick (each may load a model: a long backlog is worked through over several ticks). */
+export const REVIEWS_PER_TICK = 3;
+
+/**
+ * From when the PRs of the next release count: after the loop's own last release, or (when main's version is not the
+ * one the loop released, so a release happened some other way) after the commit that last changed package.json.
+ *
+ * @param o - `lastRelease` (the loop's), `since` (the loop's start), `mainVersion` (the repo's current version) and
+ *   `versionCommitAt` (when package.json last changed on main, ms; undefined when unknown).
+ */
+export function releaseBaseline(o: { lastRelease?: { at: number; version: string }; since: number; mainVersion: string; versionCommitAt?: number }): number {
+  const own = o.lastRelease?.at ?? o.since;
+  return o.lastRelease && o.lastRelease.version === o.mainVersion ? own : Math.max(own, o.versionCommitAt ?? 0);
 }
 
 /**
@@ -251,6 +313,8 @@ interface State {
   mergedSinceRelease: number;
   lastRelease?: { at: number; version: string };
   plan?: ReleasePlan;
+  /** When the dry-run plan was last compared with main's version (ms). */
+  planCheckedAt?: number;
   releaseWatch?: AutonomyView["releaseWatch"];
   /** Why the self-release waits (a rolled-back update), noted once per reason. */
   held?: string;
@@ -302,6 +366,16 @@ export interface AutonomyDeps {
   git: (cwd: string, args: string[], timeoutMs?: number) => Promise<{ code: number; out: string }>;
   /** A cheap model (the local one first): the review pass and the release lines. Undefined when none answered. */
   ask?: (o: { system: string; prompt: string }) => Promise<string | undefined>;
+  /**
+   * The re-review pass's own model (a small one loaded on demand and unloaded by its idle timer, watchdog-model.ts), used
+   * when `ask` has no loaded or free model. Undefined: only `ask`.
+   */
+  askOnDemand?: (o: { system: string; prompt: string }) => Promise<string | undefined>;
+  /**
+   * Whether a re-review pass may use a model now: false inside quiet hours, while a game runs or the light profile is on.
+   * Absent: allowed (tests).
+   */
+  mayReview?: () => Promise<boolean>;
   notify: (n: { title: string; body: string; path: string }) => void;
   /** This computer's user name and home folder, for the leak guard. */
   me: { username?: string; home?: string };
@@ -394,7 +468,7 @@ export class AutonomyLoop {
     return {
       settings: this.settings(),
       ...("blocked" in w ? { blocked: w.blocked } : {}),
-      prs: st.prs.slice(-60).reverse(),
+      prs: st.prs.slice(-60).reverse().map((p) => ({ ...p, ageDays: prAgeDays(p.openedAt, this.now()), ...(isStalePr(p, this.now()) ? { stale: true } : {}) })),
       mergedSinceRelease: st.mergedSinceRelease,
       ...(st.lastRelease ? { lastRelease: st.lastRelease } : {}),
       ...(st.plan ? { plan: st.plan } : {}),
@@ -417,11 +491,14 @@ export class AutonomyLoop {
       if ("blocked" in w) return;
       if (s.prs) await this.openNew(w, s, st);
       await this.follow(w, s, st);
+      // After follow, so the CI it just read is current; an "ok" is merged by the next pass's follow.
+      await this.reReview(w, s, st);
       this.dailyNote(st);
       this.realReadyNote(s, st);
       await this.watchRelease(w.slug, st);
       await this.watchRuns(w.slug);
       if (releaseDue(st.mergedSinceRelease, st.lastRelease?.at ?? st.since, s, this.now())) await this.release(w, s, st);
+      else await this.refreshPlan(w, s, st);
       await this.save();
     } finally {
       this.busy = false;
@@ -479,11 +556,56 @@ export class AutonomyLoop {
   }
 
   /** The second review pass on the diff (the cheap reviewer); undefined when no model answered. */
-  private async reviewPass(c: Candidate): Promise<Candidate["review"]> {
+  private async reviewPass(c: Candidate): Promise<ReviewVerdict | undefined> {
     if (!this.d.ask || !c.diff) return undefined;
     const p = reviewPrompt({ goal: `${c.title}\n${c.goal}`, allowedPaths: this.d.paths().allowedPaths, diff: c.diff });
     const text = await this.d.ask(p).catch(() => undefined);
-    return text ? parseReview(text)?.verdict : undefined;
+    return text ? parseReview(text) : undefined;
+  }
+
+  /**
+   * The re-review of a PR the first pass could not judge: its diff is read from its branch, then the usual cheap reviewer
+   * is asked and, when none is loaded or free, the on-demand small model.
+   *
+   * @returns The verdict, or undefined when nothing answered (or the branch moved since the PR was read).
+   */
+  private async reviewAgain(repo: string, p: AutonomyPr, goal: string): Promise<ReviewVerdict | undefined> {
+    if ((!this.d.ask && !this.d.askOnDemand) || !prPushAllowed(p.branch)) return undefined;
+    const git = (args: string[]) => this.d.git(repo, args, 2 * 60_000);
+    if ((await git(["fetch", "--quiet", "origin", `refs/heads/${p.branch}`])).code !== 0) return undefined;
+    if ((await git(["rev-parse", "FETCH_HEAD"])).out.trim() !== p.sha) return undefined;
+    await git(["fetch", "--quiet", "origin", BASE]);
+    const diff = (await git(["diff", `origin/${BASE}...${p.sha}`])).out.slice(0, 60_000);
+    if (!diff.trim()) return undefined;
+    const q = reviewPrompt({ goal: `${p.title}\n${goal}`, allowedPaths: this.d.paths().allowedPaths, diff });
+    const text = (await this.d.ask?.(q).catch(() => undefined)) ?? (await this.d.askOnDemand?.(q).catch(() => undefined));
+    return text ? parseReview(text) : undefined;
+  }
+
+  /**
+   * Asks the reviewer again for PRs that wait only because no reviewer answered (the models are closed at night, so the
+   * pass at open time often got nothing). Gated by `mayReview` (hours, games, light profile), at most
+   * {@link REVIEWS_PER_TICK} per tick, with a backoff and a cap of tries per PR. "ok" puts the PR back to "watching", so
+   * the normal path merges it (CI is read again there); anything else stays for Roee with the reviewer's one-line reason.
+   */
+  private async reReview(w: { repo: string; slug: string }, s: AutonomySettings, st: State): Promise<void> {
+    const now = this.now();
+    const due = st.prs.filter((p) => reReviewDue(p, s, now)).slice(0, REVIEWS_PER_TICK);
+    if (!due.length || !(await (this.d.mayReview?.() ?? Promise.resolve(true)).catch(() => false))) return;
+    const tasks = await this.d.inbox.list().catch(() => [] as InboxTaskView[]);
+    for (const p of due) {
+      const v = await this.reviewAgain(w.repo, p, tasks.find((t) => t.id === p.taskId)?.goal ?? "");
+      if (!v) {
+        p.reviewTries = (p.reviewTries ?? 0) + 1;
+        p.nextReviewAt = nextReviewAt(p.reviewTries, now);
+        continue;
+      }
+      p.review = { verdict: v.verdict, ...(v.reasons[0] ? { reason: v.reasons[0].slice(0, 160) } : {}), at: now };
+      if (v.verdict === "ok") {
+        p.why = [];
+        p.stage = "watching";
+      } else p.why = [reviewWhyLine(v)];
+    }
   }
 
   private async openNew(w: { repo: string; slug: string }, s: AutonomySettings, st: State): Promise<void> {
@@ -497,7 +619,13 @@ export class AutonomyLoop {
       const paths = this.d.paths();
       let why = autoMergeWhy({ ...c, ...paths, checksOk: c.checks.every((k) => k.ok), review: "ok" }, s);
       // The second review pass runs only when everything else allows an automatic merge (it costs a model turn).
-      if (!why.length) why = autoMergeWhy({ ...c, ...paths, checksOk: true, review: await this.reviewPass(c) }, s);
+      let verdict: ReviewVerdict | undefined;
+      if (!why.length) {
+        verdict = await this.reviewPass(c);
+        why = autoMergeWhy({ size: c.size, files: c.files, ...paths, checksOk: true, ...(verdict ? { review: verdict.verdict } : {}) }, s);
+        // The reviewer's one-line reason replaces the bare verdict.
+        if (verdict && verdict.verdict !== "ok") why = [reviewWhyLine(verdict)];
+      }
       if (c.push) {
         const r = await this.d.git(w.repo, ["push", "--no-verify", "origin", `refs/heads/${c.branch}:refs/heads/${c.branch}`]);
         if (r.code !== 0) continue;
@@ -510,7 +638,7 @@ export class AutonomyLoop {
         await this.d.gh.close(w.slug, old.number).catch(() => undefined);
         Object.assign(old, { stage: "closed", endedAt: this.now() });
       }
-      st.prs.push({ taskId: c.key, number: pr.number, url: pr.url, title, branch: c.branch, sha: pr.sha || c.sha, executor: c.executor, size: c.size, files: c.files.length, lines: linesOf(c.files), ci: "pending", stage: why.length ? "needs-roee" : "watching", why, fixes: old?.fixes ?? 0, openedAt: this.now() });
+      st.prs.push({ taskId: c.key, number: pr.number, url: pr.url, title, branch: c.branch, sha: pr.sha || c.sha, executor: c.executor, size: c.size, files: c.files.length, lines: linesOf(c.files), ci: "pending", stage: why.length ? "needs-roee" : "watching", why, fixes: old?.fixes ?? 0, openedAt: this.now(), ...(verdict ? { review: { verdict: verdict.verdict, ...(verdict.reasons[0] ? { reason: verdict.reasons[0].slice(0, 160) } : {}), at: this.now() } } : {}) });
       st.prs = st.prs.slice(-200);
     }
   }
@@ -639,6 +767,94 @@ export class AutonomyLoop {
   }
 
   /**
+   * What a release of the current `main` would carry: the version is read from the repo's own package.json on
+   * `origin/main` (never from a stored plan), and the PRs are those merged since the last release (the loop's own, or one
+   * made some other way: see {@link releaseBaseline}).
+   *
+   * @returns Undefined when main could not be fetched.
+   */
+  private async planFacts(w: { repo: string; slug: string }, st: State): Promise<{ sha: string; ci: ReleasePlan["mainCi"]; from: string; version: string; prs: Array<{ number: number; title: string }> } | undefined> {
+    const git = (args: string[]) => this.d.git(w.repo, args, 5 * 60_000);
+    if ((await git(["fetch", "--quiet", "origin", BASE])).code !== 0) return undefined;
+    const sha = (await git(["rev-parse", `origin/${BASE}`])).out.trim();
+    const ci = (await this.d.gh.checks(w.slug, sha).catch(() => undefined))?.state;
+    const from = (JSON.parse((await git(["show", `origin/${BASE}:package.json`])).out || "{}") as { version?: string }).version ?? "";
+    const version = bumpVersion(from);
+    const at = Number((await git(["log", "-1", "--format=%ct", `origin/${BASE}`, "--", "package.json"])).out.trim()) * 1000;
+    const since = releaseBaseline({ ...(st.lastRelease ? { lastRelease: st.lastRelease } : {}), since: st.since, mainVersion: from, ...(at > 0 ? { versionCommitAt: at } : {}) });
+    const prs = st.prs.filter((p) => p.stage === "merged" && (p.endedAt ?? 0) >= since).map((p) => ({ number: p.number, title: p.title }));
+    return { sha, ci: ci ?? "none", from, version, prs };
+  }
+
+  /** The dry-run plan for {@link planFacts} (the release lines come from the cheap model when it answers). */
+  private async buildPlan(f: { ci: ReleasePlan["mainCi"]; from: string; version: string; prs: Array<{ number: number; title: string }> }): Promise<ReleasePlan> {
+    const said = this.d.ask ? await this.d.ask(releaseNotesPrompt(f.prs.map((p) => p.title))).catch(() => undefined) : undefined;
+    const message = redactLeaks(releaseMessage(f.version, f.prs, said), this.d.me).text;
+    return { at: this.now(), from: f.from, version: f.version, message, prs: f.prs.map((p) => p.number), result: "dry-run", ...(f.ci ? { mainCi: f.ci } : {}) };
+  }
+
+  /**
+   * While the release is a dry run, keeps its shown plan current: at most every 30 minutes main is compared with the
+   * plan, and a plan made for an older version or a different set of PRs is made again (no note, nothing pushed).
+   */
+  private async refreshPlan(w: { repo: string; slug: string }, s: AutonomySettings, st: State): Promise<void> {
+    if (s.release !== "dry-run" || st.plan?.result !== "dry-run" || this.now() - (st.planCheckedAt ?? 0) < 30 * 60_000) return;
+    st.planCheckedAt = this.now();
+    const f = await this.planFacts(w, st);
+    if (!f || (st.plan.from === f.from && st.plan.prs.join() === f.prs.map((p) => p.number).join())) return;
+    st.plan = await this.buildPlan(f);
+  }
+
+  /**
+   * "Plan now": makes the release plan again for the current `main` (its version, CI and merged PRs) and keeps it as the
+   * shown plan. Whatever the release setting is, it never publishes: nothing is pushed.
+   *
+   * @throws With code 409 when a pass is running, the loop is blocked or main cannot be read.
+   */
+  async planNow(): Promise<ReleasePlan> {
+    if (this.busy) throw Object.assign(new Error("The loop is in the middle of a pass; try again in a minute."), { code: 409 });
+    this.busy = true;
+    try {
+      const st = await this.load();
+      const w = await this.where();
+      if ("blocked" in w) throw Object.assign(new Error(w.blocked), { code: 409 });
+      const f = await this.planFacts(w, st);
+      if (!f) throw Object.assign(new Error("Could not read the current main from GitHub."), { code: 409 });
+      st.plan = await this.buildPlan(f);
+      st.planCheckedAt = this.now();
+      await this.save();
+      return st.plan;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * Closes every stale PR (open more than 14 days with failed CI) in one go. Only called from Roee's tap
+   * (`POST /api/autonomy/stale/close`); the loop never closes anything by itself.
+   *
+   * @returns How many were closed, and how many GitHub refused.
+   */
+  async closeStale(): Promise<{ closed: number; failed: number }> {
+    const st = await this.load();
+    const w = await this.where();
+    if ("blocked" in w) throw Object.assign(new Error(w.blocked), { code: 409 });
+    let closed = 0;
+    let failed = 0;
+    for (const p of st.prs.filter((x) => isStalePr(x, this.now()))) {
+      try {
+        await this.d.gh.close(w.slug, p.number);
+        Object.assign(p, { stage: "closed", endedAt: this.now() });
+        closed++;
+      } catch {
+        failed++;
+      }
+    }
+    await this.save();
+    return { closed, failed };
+  }
+
+  /**
    * The self-release: CI on main must be green; bump the 6 versions, write the release commit, push main (never forced),
    * force-update `release`. In dry-run mode it only writes the plan (once per set of merged PRs).
    */
@@ -652,18 +868,11 @@ export class AutonomyLoop {
     }
     delete st.held;
     const git = (args: string[], cwd = w.repo) => this.d.git(cwd, args, 5 * 60_000);
-    if ((await git(["fetch", "--quiet", "origin", BASE])).code !== 0) return;
-    const sha = (await git(["rev-parse", `origin/${BASE}`])).out.trim();
-    const ci = await this.d.gh.checks(w.slug, sha).catch(() => undefined);
-    if (ci?.state !== "success") return;
-    const from = (JSON.parse((await git(["show", `origin/${BASE}:package.json`])).out || "{}") as { version?: string }).version ?? "";
-    const version = bumpVersion(from);
-    const since = st.lastRelease?.at ?? st.since;
-    const prs = st.prs.filter((p) => p.stage === "merged" && (p.endedAt ?? 0) >= since).map((p) => ({ number: p.number, title: p.title }));
-    if (s.release === "dry-run" && st.plan?.result === "dry-run" && st.plan.version === version && st.plan.prs.join() === prs.map((p) => p.number).join()) return;
-    const said = this.d.ask ? await this.d.ask(releaseNotesPrompt(prs.map((p) => p.title))).catch(() => undefined) : undefined;
-    const message = redactLeaks(releaseMessage(version, prs, said), this.d.me).text;
-    const plan: ReleasePlan = { at: this.now(), from, version, message, prs: prs.map((p) => p.number), result: "dry-run" };
+    const facts = await this.planFacts(w, st);
+    if (!facts || facts.ci !== "success") return;
+    const { sha, from, version, prs } = facts;
+    if (s.release === "dry-run" && st.plan?.result === "dry-run" && st.plan.from === from && st.plan.version === version && st.plan.prs.join() === prs.map((p) => p.number).join()) return;
+    const plan = await this.buildPlan(facts);
     if (s.release === "dry-run") {
       st.plan = plan;
       this.note(`גרסה ${version} מוכנה ליציאה (ניסיון) / ${version} would be released (dry run)`, `${prs.length} merged PR${prs.length === 1 ? "" : "s"}. Dry run: nothing was pushed. Turn the self-release on in Settings › Task inbox › Autonomy.`);
@@ -677,7 +886,7 @@ export class AutonomyLoop {
         await writeFile(file, setVersion(await readFile(file, "utf8"), from, version));
       }
       if ((await git(["add", "--", ...VERSION_FILES], dir)).code !== 0) throw new Error("git add failed");
-      if ((await git(["commit", "--quiet", "--no-verify", "-m", message], dir)).code !== 0) throw new Error("git commit failed");
+      if ((await git(["commit", "--quiet", "--no-verify", "-m", plan.message], dir)).code !== 0) throw new Error("git commit failed");
       const head = (await git(["rev-parse", "HEAD"], dir)).out.trim();
       // main: a plain push (refused if main moved on; the next pass tries again from the new main).
       const main = await git(["push", "--no-verify", "origin", `HEAD:refs/heads/${BASE}`], dir);

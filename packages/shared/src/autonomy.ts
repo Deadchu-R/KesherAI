@@ -83,6 +83,41 @@ export interface AutonomyPr {
   fixes: number;
   openedAt: number;
   endedAt?: number;
+  /** The reviewer's verdict from a later pass (see `reviewTries`), with its one-line reason. */
+  review?: { verdict: "ok" | "doubtful" | "reject"; reason?: string; at: number };
+  /** Re-review passes tried while no model answered (the loop stops at {@link REVIEW_MAX_TRIES}). */
+  reviewTries?: number;
+  /** Earliest time of the next re-review pass (ms; the backoff). */
+  nextReviewAt?: number;
+  /** Days since it opened (filled in by the view, not kept). */
+  ageDays?: number;
+  /** Open for more than {@link STALE_DAYS} days with failed CI (filled in by the view): Roee may close all stale ones with one tap. */
+  stale?: boolean;
+}
+
+/** Re-review passes per PR while no model answers (then it stays for Roee with "no review"). */
+export const REVIEW_MAX_TRIES = 3;
+
+/** Waits between re-review passes of one PR, by tries so far (ms): 10 minutes, 30 minutes, 90 minutes. */
+export const REVIEW_BACKOFF_MS: readonly number[] = [10 * 60_000, 30 * 60_000, 90 * 60_000];
+
+/** A PR whose CI failed is stale after this many days open. */
+export const STALE_DAYS = 14;
+
+/**
+ * Whether a PR is stale: still open and waiting for Roee, CI failed, and open for more than {@link STALE_DAYS} days.
+ * Stale PRs are only ever closed by Roee's tap (never automatically).
+ *
+ * @param p - The PR (stage, CI and when it opened).
+ * @param now - Now (ms).
+ */
+export function isStalePr(p: Pick<AutonomyPr, "stage" | "ci" | "openedAt">, now: number): boolean {
+  return p.stage === "needs-roee" && p.ci === "failure" && now - p.openedAt > STALE_DAYS * 86_400_000;
+}
+
+/** Whole days a PR has been open. */
+export function prAgeDays(openedAt: number, now: number): number {
+  return Math.max(0, Math.floor((now - openedAt) / 86_400_000));
 }
 
 /** What a release would do (the dry run writes it; the real one does it). */
@@ -97,6 +132,8 @@ export interface ReleasePlan {
   /** "dry-run": only written; "pushed": main and release were pushed; "failed": why is in {@link note}. */
   result: "dry-run" | "pushed" | "failed";
   note?: string;
+  /** CI on main when the plan was made (a plan is only released when it is green). */
+  mainCi?: "none" | "pending" | "success" | "failure";
 }
 
 /** GET /api/autonomy: the review list, the settings and the release state. */

@@ -11,7 +11,7 @@ import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { autonomyCounts } from "../status-surfaces-view";
-import { PrRow } from "./PrRow";
+import { PlanNowButton, PrRow, StaleBar } from "./PrRow";
 import { startPolling } from "../poll";
 import { LoadingRows } from "../ui/StateViews";
 
@@ -66,6 +66,7 @@ export function CodeTab() {
         <span className={`chip-text${n.waiting ? " on" : ""}`}>{L("מחכות לך", "Needs Roee")}: {n.waiting}</span>
       </div>
       <h2>{L(`מחכות לך (${waiting.length})`, `Needs Roee (${waiting.length})`)}</h2>
+      <StaleBar prs={v.prs} done={load} />
       {waiting.length ? waiting.map((p) => <PrRow key={p.number} p={p} act={(n, a) => void act(n, a)} busy={busy} />) : <p className="small muted">{L("אין בקשות מיזוג שמחכות לך.", "No pull requests wait for you.")}</p>}
       {going.length > 0 && <h2>{L("בבדיקה", "In progress")}</h2>}
       {going.map((p) => <PrRow key={p.number} p={p} act={(n, a) => void act(n, a)} busy={busy} />)}
@@ -79,9 +80,10 @@ export function CodeTab() {
           {v.lastRelease ? ` · ${L("אחרונה", "Last")}: ${v.lastRelease.version}` : ""}
           {v.releaseWatch ? ` · ${v.releaseWatch.version}: ${v.releaseWatch.state === "pending" ? L("נבנית", "building") : v.releaseWatch.state === "success" ? L("יצאה", "out") : L("נכשלה", "failed")}` : ""}
         </div>
+        <div className="row wrap"><PlanNowButton done={load} /></div>
         {v.plan && (
           <div className="stack small">
-            <div>{v.plan.result === "dry-run" ? L(`ניסיון: הייתה יוצאת ${v.plan.version}`, `Dry run: would release ${v.plan.version}`) : v.plan.result === "pushed" ? L(`יצאה ${v.plan.version}`, `Released ${v.plan.version}`) : L(`נכשלה: ${v.plan.note ?? ""}`, `Failed: ${v.plan.note ?? ""}`)}</div>
+            <div>{v.plan.result === "dry-run" ? L(`ניסיון: הייתה יוצאת ${v.plan.version} (מגרסה ${v.plan.from})`, `Dry run: would release ${v.plan.version} (from ${v.plan.from})`) : v.plan.result === "pushed" ? L(`יצאה ${v.plan.version}`, `Released ${v.plan.version}`) : L(`נכשלה: ${v.plan.note ?? ""}`, `Failed: ${v.plan.note ?? ""}`)}</div>
             <pre className="code-release-msg">{v.plan.message}</pre>
           </div>
         )}

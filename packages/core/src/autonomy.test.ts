@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AUTONOMY_DEFAULTS, type AutonomyPr, type AutonomySettings, type InboxTaskView } from "@kesher/shared";
-import { AutonomyLoop, autoMergeWhy, bumpVersion, cleanMerges, githubSlug, prPushAllowed, prText, readyForRealRelease, releaseDue, releaseMessage, setVersion, VERSION_FILES, type AutonomyGitHub } from "./autonomy.js";
+import { AUTONOMY_DEFAULTS, isStalePr, REVIEW_BACKOFF_MS, type AutonomyPr, type AutonomySettings, type InboxTaskView } from "@kesher/shared";
+import { AutonomyLoop, autoMergeWhy, nextReviewAt, onlyReviewMissing, reReviewDue, releaseBaseline, reviewWhyLine, bumpVersion, cleanMerges, githubSlug, prPushAllowed, prText, readyForRealRelease, releaseDue, releaseMessage, setVersion, VERSION_FILES, type AutonomyGitHub } from "./autonomy.js";
 import type { Checks, PrInfo } from "./github-pr.js";
 
 const S = { autoMerge: true, maxFiles: 8, maxLines: 300 };
@@ -107,7 +107,7 @@ function task(over: Partial<InboxTaskView> = {}): InboxTaskView {
   } as InboxTaskView;
 }
 
-async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySettings>; review?: string; alerts?: { on: () => boolean; send: (kind: string, text: string) => void } }) {
+async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySettings>; review?: string; askFn?: (p: { system: string; prompt: string }) => Promise<string | undefined>; onDemand?: (p: { system: string; prompt: string }) => Promise<string | undefined>; mayReview?: () => Promise<boolean>; gitOut?: (args: string[]) => { code: number; out: string } | undefined; alerts?: { on: () => boolean; send: (kind: string, text: string) => void } }) {
   const dir = await mkdtemp(join(tmpdir(), "autonomy-"));
   const f = fakeGitHub();
   const git: string[][] = [];
@@ -123,6 +123,8 @@ async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySet
     gh: f.gh,
     git: async (cwd, args) => {
       git.push(args);
+      const custom = o.gitOut?.(args);
+      if (custom) return custom;
       if (args[0] === "remote") return { code: 0, out: "https://github.com/o/r.git\n" };
       if (args[0] === "rev-parse") return { code: 0, out: "b".repeat(40) };
       if (args[0] === "show") return { code: 0, out: '{"version":"0.6.538"}' };
@@ -138,7 +140,9 @@ async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySet
       }
       return { code: 0, out: "" };
     },
-    ask: async (p) => (/Hebrew/.test(p.system) ? "Desktop-he: שיפורים\nPhone-he: שיפורים בטלפון" : o.review ?? '{"verdict":"ok","reasons":[]}'),
+    ask: async (p) => (/Hebrew/.test(p.system) ? "Desktop-he: שיפורים\nPhone-he: שיפורים בטלפון" : o.askFn ? o.askFn(p) : o.review ?? '{"verdict":"ok","reasons":[]}'),
+    ...(o.onDemand ? { askOnDemand: o.onDemand } : {}),
+    ...(o.mayReview ? { mayReview: o.mayReview } : {}),
     notify: (n) => void notes.push(n.title),
     me: { username: "someuser" },
     now: () => now,
@@ -303,4 +307,174 @@ test("after 3 clean merges in dry run: one note to the phone and one alert to Cl
   await env.loop.tick();
   assert.equal(env.notes.filter((n) => /ready to go real/.test(n)).length, 1, "told once");
   assert.ok(!env.git.some((a) => a[0] === "push"));
+});
+
+const DAY = 86_400_000;
+
+test("onlyReviewMissing / reReviewDue: only a bare 'no review' on a small, green PR with tries left and its backoff past", () => {
+  assert.ok(onlyReviewMissing(["no review"]) && onlyReviewMissing(["reviewer: none"]));
+  assert.ok(!onlyReviewMissing([]) && !onlyReviewMissing(["no review", "size M, not S"]) && !onlyReviewMissing(["reviewer: doubtful"]));
+  const p = { stage: "needs-roee" as const, why: ["no review"], ci: "success" as const, size: "S" as const, files: 2, lines: 40 };
+  assert.ok(reReviewDue(p, S, 0));
+  assert.ok(!reReviewDue({ ...p, ci: "failure" }, S, 0), "CI must be green");
+  assert.ok(!reReviewDue({ ...p, lines: 301 }, S, 0), "over the line limit");
+  assert.ok(!reReviewDue({ ...p, files: 9 }, S, 0), "over the file limit");
+  assert.ok(!reReviewDue({ ...p, size: "M" }, S, 0));
+  assert.ok(!reReviewDue({ ...p, stage: "watching" }, S, 0));
+  assert.ok(!reReviewDue({ ...p, why: ["no review", "security-sensitive: a.ts"] }, S, 0));
+  assert.ok(!reReviewDue(p, { ...S, autoMerge: false }, 0));
+  assert.ok(!reReviewDue({ ...p, reviewTries: 3 }, S, 0), "no tries left");
+  assert.ok(!reReviewDue({ ...p, nextReviewAt: 100 }, S, 99) && reReviewDue({ ...p, nextReviewAt: 100 }, S, 100));
+});
+
+test("nextReviewAt backs off 10, 30, then 90 minutes; reviewWhyLine is one line with the first reason", () => {
+  assert.deepEqual([1, 2, 3, 9].map((n) => nextReviewAt(n, 0)), [REVIEW_BACKOFF_MS[0], REVIEW_BACKOFF_MS[1], REVIEW_BACKOFF_MS[2], REVIEW_BACKOFF_MS[2]]);
+  assert.equal(reviewWhyLine({ verdict: "doubtful", reasons: ["touches\nthe  parser", "x"] }), "reviewer: doubtful — touches the parser");
+  assert.equal(reviewWhyLine({ verdict: "reject", reasons: [] }), "reviewer: reject");
+});
+
+test("isStalePr: open, waiting, CI failed, more than 14 days; and releaseBaseline follows the repo's own version", () => {
+  const p = { stage: "needs-roee" as const, ci: "failure" as const, openedAt: 0 };
+  assert.ok(isStalePr(p, 15 * DAY) && !isStalePr(p, 14 * DAY));
+  assert.ok(!isStalePr({ ...p, ci: "success" }, 30 * DAY) && !isStalePr({ ...p, stage: "closed" }, 30 * DAY) && !isStalePr({ ...p, stage: "watching" }, 30 * DAY));
+  assert.equal(releaseBaseline({ lastRelease: { at: 500, version: "0.6.5" }, since: 100, mainVersion: "0.6.5", versionCommitAt: 900 }), 500, "the loop's own release is the baseline");
+  assert.equal(releaseBaseline({ lastRelease: { at: 500, version: "0.6.5" }, since: 100, mainVersion: "0.6.9", versionCommitAt: 900 }), 900, "a release made another way");
+  assert.equal(releaseBaseline({ since: 100, mainVersion: "0.6.9" }), 100);
+});
+
+/** A PR that the first review pass could not judge (no model answered), CI green. */
+async function waitingNoReview(extra: Parameters<typeof setup>[0] extends infer O ? Partial<O> : never = {}) {
+  const t = task();
+  let answer: string | undefined;
+  const ctx = await setup({ tasks: [t], askFn: async () => answer, gitOut: (a) => (a[0] === "rev-parse" && a[1] === "FETCH_HEAD" ? { code: 0, out: t.headSha! } : a[0] === "diff" ? { code: 0, out: "diff --git a/apps/web/src/a.ts b/apps/web/src/a.ts\n+x" } : undefined), ...extra });
+  await ctx.loop.tick();
+  const first = (await ctx.loop.view()).prs[0]!;
+  assert.equal(first.stage, "needs-roee");
+  assert.deepEqual(first.why, ["no review"]);
+  ctx.f.ci.set(t.headSha!, ctx.f.green(t.headSha!));
+  return { ...ctx, t, answer: (a: string | undefined) => (answer = a) };
+}
+
+test("re-review: a later pass with 'ok' puts the PR back to watching and the normal path merges it", async () => {
+  const x = await waitingNoReview();
+  x.answer('{"verdict":"ok","reasons":[]}');
+  await x.loop.tick(); // CI is read (green), then the re-review says ok: back to watching
+  assert.equal((await x.loop.view()).prs[0]!.stage, "watching");
+  await x.loop.tick(); // the normal path merges it
+  const v = await x.loop.view();
+  assert.equal(v.prs[0]!.stage, "merged");
+  assert.equal(v.prs[0]!.review?.verdict, "ok");
+  assert.ok(x.f.calls.includes("merge 1"));
+});
+
+test("re-review: 'doubtful' stays for Roee with the reviewer's one-line reason instead of 'no review'", async () => {
+  const x = await waitingNoReview();
+  x.answer('{"verdict":"doubtful","reasons":["changes the retry limit"]}');
+  await x.loop.tick();
+  await x.loop.tick();
+  const p = (await x.loop.view()).prs[0]!;
+  assert.equal(p.stage, "needs-roee");
+  assert.deepEqual(p.why, ["reviewer: doubtful — changes the retry limit"]);
+  assert.equal(p.review?.reason, "changes the retry limit");
+  assert.ok(!x.f.calls.includes("merge 1"));
+  // It is not asked again (its reason is a real verdict now).
+  x.answer('{"verdict":"ok","reasons":[]}');
+  await x.loop.tick();
+  assert.equal((await x.loop.view()).prs[0]!.stage, "needs-roee");
+});
+
+test("re-review: no answer backs off, stops after 3 tries, and the on-demand model is used when the first has none", async () => {
+  const x = await waitingNoReview();
+  await x.loop.tick(); // try 1 (no answer)
+  let p = (await x.loop.view()).prs[0]!;
+  assert.equal(p.reviewTries, 1);
+  assert.equal(p.nextReviewAt, 1_000 + REVIEW_BACKOFF_MS[0]!);
+  await x.loop.tick(); // backoff not over: no new try
+  assert.equal((await x.loop.view()).prs[0]!.reviewTries, 1);
+  x.setNow(1_000 + REVIEW_BACKOFF_MS[0]!);
+  await x.loop.tick();
+  x.setNow(1_000 + 10 * 3_600_000);
+  await x.loop.tick();
+  x.setNow(1_000 + 20 * 3_600_000);
+  await x.loop.tick();
+  p = (await x.loop.view()).prs[0]!;
+  assert.equal(p.reviewTries, 3, "never more than 3 tries");
+  assert.deepEqual(p.why, ["no review"]);
+  // The on-demand model answers when the first has nothing.
+  const y = await waitingNoReview({ onDemand: async () => '{"verdict":"ok","reasons":[]}' });
+  await y.loop.tick();
+  await y.loop.tick();
+  assert.equal((await y.loop.view()).prs[0]!.stage, "merged");
+});
+
+test("re-review: not outside the allowed hours, a game or the light profile (mayReview false), and not when the branch moved", async () => {
+  let may = false;
+  const x = await waitingNoReview({ mayReview: async () => may });
+  x.answer('{"verdict":"ok","reasons":[]}');
+  await x.loop.tick();
+  await x.loop.tick();
+  let p = (await x.loop.view()).prs[0]!;
+  assert.equal(p.stage, "needs-roee");
+  assert.equal(p.reviewTries ?? 0, 0, "a closed gate is not a try");
+  may = true;
+  await x.loop.tick();
+  await x.loop.tick();
+  assert.equal((await x.loop.view()).prs[0]!.stage, "merged");
+  // The branch moved: the old diff is not judged.
+  const m = await waitingNoReview({ gitOut: (a) => (a[0] === "rev-parse" && a[1] === "FETCH_HEAD" ? { code: 0, out: "c".repeat(40) } : a[0] === "diff" ? { code: 0, out: "diff x" } : undefined) });
+  m.answer('{"verdict":"ok","reasons":[]}');
+  await m.loop.tick();
+  p = (await m.loop.view()).prs[0]!;
+  assert.equal(p.stage, "needs-roee");
+  assert.equal(p.reviewTries, 1);
+});
+
+test("stale PRs show age and 'stale'; closeStale closes only those, only when asked", async () => {
+  const x = await waitingNoReview();
+  x.f.ci.set(x.t.headSha!, x.f.red());
+  await x.loop.tick();
+  await x.loop.tick();
+  const young = (await x.loop.view()).prs[0]!;
+  assert.equal(young.ci, "failure");
+  assert.ok(!young.stale, "failed CI alone is not stale");
+  x.setNow(1_000 + 15 * DAY);
+  await x.loop.tick();
+  const v = await x.loop.view();
+  assert.equal(v.prs[0]!.ageDays, 15);
+  assert.ok(v.prs[0]!.stale);
+  assert.ok(!x.f.calls.some((c) => c.startsWith("close")), "never closed by the loop");
+  assert.deepEqual(await x.loop.closeStale(), { closed: 1, failed: 0 });
+  assert.ok(x.f.calls.includes("close 1"));
+  assert.equal((await x.loop.view()).prs[0]!.stage, "closed");
+  assert.deepEqual(await x.loop.closeStale(), { closed: 0, failed: 0 });
+});
+
+test("planNow reads the repo's current version (not the stored plan), makes no push and works with the release off", async () => {
+  let version = "0.6.538";
+  const x = await setup({ tasks: [], settings: { release: "off" }, gitOut: (a) => (a[0] === "show" ? { code: 0, out: JSON.stringify({ version }) } : undefined) });
+  const a = await x.loop.planNow();
+  assert.equal(a.from, "0.6.538");
+  assert.equal(a.version, "0.6.539");
+  assert.equal(a.result, "dry-run");
+  version = "0.6.600";
+  const b = await x.loop.planNow();
+  assert.deepEqual([b.from, b.version], ["0.6.600", "0.6.601"]);
+  assert.equal((await x.loop.view()).plan?.from, "0.6.600");
+  assert.ok(!x.git.some((g) => g[0] === "push" || g[0] === "commit" || (g[0] === "worktree" && g[1] === "add")), "nothing is published");
+});
+
+test("a dry-run plan made for an older version is made again on a later tick (no stale 'from')", async () => {
+  let version = "0.6.538";
+  const t = task();
+  const x = await setup({ tasks: [t], settings: { releaseAfter: 1 }, gitOut: (a) => (a[0] === "show" ? { code: 0, out: JSON.stringify({ version }) } : undefined) });
+  await x.loop.tick();
+  x.f.ci.set(t.headSha!, x.f.green(t.headSha!));
+  x.f.ci.set("b".repeat(40), x.f.green("b"));
+  await x.loop.tick();
+  await x.loop.tick();
+  assert.equal((await x.loop.view()).plan?.from, "0.6.538");
+  version = "0.6.700"; // a release was made by hand
+  x.setNow(1_000 + 31 * 60_000);
+  await x.loop.tick();
+  assert.equal((await x.loop.view()).plan?.from, "0.6.700");
 });

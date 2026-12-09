@@ -120,6 +120,28 @@ export function autonomyCounts(prs: AutonomyView["prs"]): AutonomyCounts {
   };
 }
 
+/** The tries the loop makes to get a reviewer's verdict for a PR that only lacks one (autonomy.ts, REVIEW_MAX_TRIES). */
+const REVIEW_TRIES = 3;
+
+/**
+ * What the review list says for a reason of a PR: the bare "no review" becomes a plain sentence (waiting for a model at
+ * night, or none answered after the tries); other reasons, including the reviewer's one-line verdict, show as they are.
+ *
+ * @param why - One reason of the PR.
+ * @param tries - Re-review passes tried so far.
+ */
+export function whyWords(why: string, tries = 0): Words {
+  if (why !== "no review") return { he: why, en: why };
+  return tries >= REVIEW_TRIES
+    ? { he: `אף מודל לא ענה אחרי ${tries} ניסיונות: סקירה ידנית`, en: `No model answered after ${tries} tries: review it yourself` }
+    : { he: "מחכה לסקירה של מודל (נבדק שוב בשעות העבודה העצמאית)", en: "Waiting for a model's review (asked again in the autonomous hours)" };
+}
+
+/** How many PRs are stale (open over 14 days with failed CI): what "Close all stale" would close. */
+export function staleCount(prs: AutonomyView["prs"]): number {
+  return prs.filter((p) => p.stale).length;
+}
+
 /** A text in both languages. */
 export interface Words {
   he: string;

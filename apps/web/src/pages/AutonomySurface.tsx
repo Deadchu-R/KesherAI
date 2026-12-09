@@ -11,7 +11,7 @@ import { toast } from "../library";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurfaceShell";
 import { autoMergeRule, autonomyCounts, loadState, RELEASE_MODE, releaseLine } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
-import { PrRow } from "./PrRow";
+import { PlanNowButton, PrRow, StaleBar } from "./PrRow";
 
 const read = () => api<AutonomyView>("/api/autonomy");
 
@@ -82,6 +82,7 @@ export function AutonomyPanel({ full, onFull }: SurfacePanelProps) {
           <Counts v={data} />
           <Lines v={data} />
           <h3>{L(`מחכות לך (${waiting.length})`, `Needs Roee (${waiting.length})`)}</h3>
+          <StaleBar prs={data.prs} done={reload} />
           {waiting.length ? waiting.map((p) => <PrRow key={p.number} p={p} act={act} busy={busy} />) : <p className="small muted">{L("אין בקשות מיזוג שמחכות לך.", "No pull requests wait for you.")}</p>}
           <label className="row wrap small status-switch">
             <input type="checkbox" role="switch" checked={data.settings.autoMerge} onChange={(e) => set({ autoMerge: e.target.checked })} />
@@ -93,6 +94,7 @@ export function AutonomyPanel({ full, onFull }: SurfacePanelProps) {
               <button key={m} type="button" className={`chip-text${data.settings.release === m ? " on" : ""}`} aria-pressed={data.settings.release === m} disabled={m === "on" && isRemote() && data.settings.release !== "on"} onClick={() => set({ release: m })}>{L(RELEASE_MODE[m].he, RELEASE_MODE[m].en)}</button>
             ))}
           </div>
+          <div className="row wrap"><PlanNowButton done={reload} /></div>
           {data.plan && <pre className="code-release-msg small">{data.plan.message}</pre>}
         </>
       )}

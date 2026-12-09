@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AUTONOMY_DEFAULTS, type AutonomyPr } from "@kesher/shared";
-import { autoMergeRule, autonomyCounts, loadState, rankedWaiting, recentRollback, releaseLine, ROLLBACK_SHOW_MS, statusFromResult } from "./status-surfaces-view.js";
+import { autoMergeRule, autonomyCounts, loadState, rankedWaiting, recentRollback, releaseLine, ROLLBACK_SHOW_MS, staleCount, statusFromResult, whyWords } from "./status-surfaces-view.js";
 import { BUILT_IN } from "./surfaces.js";
 
 test("each tool's result opens only its own surface", () => {
@@ -56,4 +56,12 @@ test("the four counts, the rule and the release line", () => {
   assert.equal(releaseLine({ ...base, releaseHold: "0.6.2 rolled back" }).en, "Self-release: Dry run · On hold: 0.6.2 rolled back");
   assert.equal(releaseLine({ ...base, settings: { ...AUTONOMY_DEFAULTS, release: "off" } }).en, "Self-release: Off");
   assert.equal(releaseLine({ ...base, plan: { result: "dry-run", version: "0.6.9" } as never }).en, "Self-release: Dry run · Dry run: would release 0.6.9");
+});
+
+test("whyWords: 'no review' is a plain sentence in both languages (waiting, or none answered); other reasons stay as they are", () => {
+  assert.match(whyWords("no review", 0).en, /Waiting for a model's review/);
+  assert.match(whyWords("no review", 1).he, /מחכה לסקירה/);
+  assert.match(whyWords("no review", 3).en, /No model answered after 3 tries/);
+  assert.deepEqual(whyWords("reviewer: doubtful — changes the retry limit"), { he: "reviewer: doubtful — changes the retry limit", en: "reviewer: doubtful — changes the retry limit" });
+  assert.equal(staleCount([{ stale: true }, {}, { stale: true }] as AutonomyPr[]), 2);
 });

@@ -30,6 +30,16 @@ Every 5 minutes while the task inbox is on and not paused:
    service that may train on the diff) says "ok"; CI green (CI runs lint and typecheck, so no new lint/type errors).
    Anything else waits in **Needs Roee** (Task inbox › 🧩 Code) with the reasons. A phone note "🧩 קוד: N PRs wait for
    you" comes at most once a day (sooner if the count grows), on its own Android channel "קוד".
+   **Second chances for "no review".** The review pass at open time needs a model, and at night models are closed, so it
+   often gets no answer. Such a PR (only "no review" in its reasons: size S, within the limits, CI green, no owner-review or
+   security path) is asked again on later passes: at most 3 times (waits of 10, 30, 90 minutes), 3 PRs per pass, only in the
+   autonomous hours and never while a game, an editor or the light profile holds the PC. The reviewer is the usual cheap one
+   (loaded local model, free cloud helper), else the small on-loan model, which loads for the check and unloads by its own
+   idle timer. "ok": the PR goes back to CI-watching and merges by the normal path. "doubtful" or "reject": it stays in
+   Needs Roee and the list shows the reviewer's one-line reason instead of "no review". After 3 tries with no answer it
+   stays with "no model answered": Roee decides.
+   **Stale.** A PR open over 14 days with failed CI is marked "Stale" (the list shows each PR's age). "Close all stale"
+   (Code tab and the chat panel) closes them all after Roee's tap; the loop never closes one by itself.
 4. **Failed CI** on an automatic PR: the task goes back once to the same executor (`TaskInbox.ciFix`) with the failing
    log excerpt (leak-guarded) at the top of its prompt, continuing from its own branch (renamed `-partial`). If the fix
    lands on a new branch, the new PR replaces the old one (closed). A second failure, a failed fix run, Claude Code
@@ -39,6 +49,10 @@ Every 5 minutes while the task inbox is on and not paused:
    `Desktop-he` / `Phone-he` lines written by the local model from the merged PR titles, `main` is pushed (never forced;
    refused if main moved, then it tries again next pass) and `release` is force-pushed (the project's recipe; the only
    force push). Then the Release workflow is watched: "is building", then "is out" or "failed".
+   The plan's `from` is always read from `origin/main`'s package.json (never the stored plan); the dry-run plan is
+   compared with main every 30 minutes and made again when the version or the merged PRs changed. **Plan now** (Code tab,
+   chat panel) makes it again at once for the current main, in any release mode, and never pushes. Merged PRs count from
+   the loop's last release, or from the last change of package.json on main when a release was made another way.
    **Dry run is the default**: it writes the plan (version, message, PRs) to the Code tab and tells the phone once,
    and pushes nothing. Turning the real release on is allowed only on the PC itself.
 

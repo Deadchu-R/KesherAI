@@ -459,7 +459,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
  *
  * @returns The loop (the routes read and act on it).
  */
-export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: TaskInbox; notifier: Notifier; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; githubToken?: () => string | undefined; forClaude?: (kind: string, text: string) => void; github: { getToken: () => Promise<string | undefined>; connected: boolean }; selfWork?: () => SelfWorkState | undefined; releaseHold?: () => string | undefined }): AutonomyLoop {
+export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: TaskInbox; notifier: Notifier; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; githubToken?: () => string | undefined; forClaude?: (kind: string, text: string) => void; github: { getToken: () => Promise<string | undefined>; connected: boolean }; selfWork?: () => SelfWorkState | undefined; releaseHold?: () => string | undefined; mayReview?: () => Promise<boolean>; askOnDemand?: (o: { system: string; prompt: string }) => Promise<string | undefined> }): AutonomyLoop {
   const git = runner("git", false, (args) => {
     const token = NETWORK_GIT.has(args[0] ?? "") ? p.githubToken?.() : undefined;
     return token ? githubTokenEnv(token) : {};
@@ -472,6 +472,8 @@ export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: Ta
     paths: () => ({ allowedPaths: [...(p.config.taskInbox.allowedPaths ?? INBOX_DEFAULTS.allowedPaths)], forbiddenPaths: [...(p.config.taskInbox.forbiddenPaths ?? INBOX_DEFAULTS.forbiddenPaths)] }),
     ...(p.selfWork ? { selfWork: p.selfWork } : {}),
     ...(p.releaseHold ? { releaseHold: p.releaseHold } : {}),
+    ...(p.mayReview ? { mayReview: p.mayReview } : {}),
+    ...(p.askOnDemand ? { askOnDemand: p.askOnDemand } : {}),
     gh: new GitHubApi(() => p.github.getToken(), fetch, () => p.github.connected),
     ...(p.forClaude ? { alerts: { on: () => leadAlertSettings(p.config.taskInbox.leadAlerts).on, send: p.forClaude } } : {}),
     git,

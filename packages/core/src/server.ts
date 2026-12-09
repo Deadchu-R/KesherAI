@@ -1005,6 +1005,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     githubToken: () => github.pushToken(),
     selfWork: () => services.selfWork?.current,
     releaseHold: () => services.updateGuard?.releaseHoldNow(),
+    // The re-review pass (autonomy.ts): only in the autonomous hours and while no game, editor or light profile holds the PC
+    // (busyNow covers both); its model is the small one on loan, loaded on demand and unloaded by its own idle timer.
+    mayReview: async () => !(await taskInbox.busyNow()),
+    askOnDemand: (o) => watchdog.ask(o.system, o.prompt, AbortSignal.timeout(90_000)),
     localChat: () => {
       const st = engine.status();
       return st.running && st.modelPath && !st.job ? `llamacpp/${basename(st.modelPath).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}` : undefined;

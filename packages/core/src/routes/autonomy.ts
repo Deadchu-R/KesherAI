@@ -31,6 +31,24 @@ export async function autonomyRoutes(app: FastifyInstance, s: KesherServices, lo
     }
   });
 
+  // "Close all stale": PRs open over 14 days with failed CI. Only on Roee's tap, never by the loop.
+  app.post("/api/autonomy/stale/close", async (_req, reply) => {
+    try {
+      return await loop.closeStale();
+    } catch (e) {
+      return failed(reply, e);
+    }
+  });
+
+  // "Plan now": the release plan again for the current main. Never publishes.
+  app.post("/api/autonomy/plan-now", async (_req, reply) => {
+    try {
+      return await loop.planNow();
+    } catch (e) {
+      return failed(reply, e);
+    }
+  });
+
   app.put<{ Body: Record<string, unknown> }>("/api/autonomy/settings", async (req, reply) => {
     const b = req.body ?? {};
     const cur = { ...(s.config.taskInbox.autonomy ?? {}) };
