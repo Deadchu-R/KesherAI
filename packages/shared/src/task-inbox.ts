@@ -755,6 +755,8 @@ export interface InboxMove {
   back?: number;
   /** Why it moved: absent = quota; `stale-run` = it waited too long for the user's Run tap. */
   reason?: "stale-run";
+  /** Set when a provider's usage limit caused the move (limit-fallback.ts): what kind of limit, for the row's line. */
+  limit?: "rate" | "quota" | "session";
   /** With `stale-run`: the hours it had waited (the setting) when it moved. */
   waitedHours?: number;
   /** Executors it was moved away from before `from` (it never moves back to any of them: no bouncing). */
@@ -1176,6 +1178,8 @@ export interface InboxState {
   lastError?: string;
   /** The plan's quota ran out: Antigravity can run again after this time. */
   quota?: { until: number; taskId?: string; estimated: boolean };
+  /** Providers inside a remembered usage limit (limit-fallback.ts), soonest reset first; empty or absent: none. */
+  limits?: Array<{ provider: string; name: string; kind: "rate" | "quota" | "session"; until: number; estimated: boolean }>;
   /** The page runs on this computer itself (Run starts at once); elsewhere Run answers the PC's ask. */
   runHere: boolean;
   /** The project's folder name (never its full path), for the ask card. */

@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
@@ -248,6 +248,8 @@ interface Saved {
   quota?: InboxState["quota"];
   /** The free Gemini key's limit ran out: no free-Gemini task starts before this (ms since epoch). */
   geminiUntil?: number;
+  /** Usage limits seen mid-run, by provider, each with its reset time (limit-fallback.ts): not tried again before then, kept over a restart. */
+  limits?: LimitMemory;
   /** Every web-search backend came back empty (blocked) until this time (ms): research waits, or goes to an agent that searches by itself. */
   searchUntil?: number;
   lastFetch?: number;
@@ -1133,7 +1135,7 @@ export class TaskInbox {
     const out = (until: number | undefined, reason: string): ExecutorRoom => ({ open: false, reason, ...(until ? { until } : {}) });
     // What is left of a daily allowance, for choosing the target with the most room and for the note.
     const left = (used: number, cap: number): Pick<ExecutorRoom, "left" | "leftText"> => (cap > 0 ? { left: Math.max(0, 1 - used / cap), leftText: `${Math.max(0, cap - used)}/${cap} left` } : {});
-    return {
+    return withLimits({
       antigravity: agOut ? { ...out(agUntil, `is out of quota${at(agUntil)}`), needsTap: true } : { open: mine("antigravity") || this.agQuotaLeft(), needsTap: true, ...left(this.today().used, this.s.dailyCap) },
       opencode: ocLimit || ocCapped ? out(ocLimit ?? midnight, ocLimit ? `plan limit${at(ocLimit)}` : "daily cap reached") : { open: mine("opencode") || ocReady, ...left(this.ocToday().used, this.oc.dailyCap) },
       ghostcli: searchUntil ? { ...out(searchUntil, `web search blocked${at(searchUntil)}`), relay: true } : gcCool || gcCapped ? { ...out(gcCool ?? midnight, gcCool ? (gcCool === gcHours ? `outside its good hours${at(gcCool)}` : `cooling down${at(gcCool)}`) : "daily cap reached"), relay: true } : { open: mine("ghostcli") || gcReady, relay: true, ...left(this.gcToday().used, this.gc.dailyCap) },
@@ -1144,7 +1146,28 @@ export class TaskInbox {
       // Claude Code is never a target (not in a fallback order); only whether a task on it is stopped by its limits.
       claude: claude && claude.code === 429 && claude.until ? out(claude.until, `limit reached${at(claude.until)}`) : { open: true },
       opus: { open: true },
-    };
+    }, this.saved.limits, now);
+  }
+
+  /**
+   * Remembers that a provider hit a usage limit (limit-fallback.ts) so no later task starts there before its reset, also
+   * after a restart. Only the owner's own provider is ever recorded; a text that is not a limit changes nothing.
+   *
+   * @param ex - The provider (executor) that answered with the limit.
+   * @param text - The error text it gave.
+   * @param http - The HTTP status, when known.
+   * @returns Whether a limit was recorded.
+   */
+  private noteLimit(ex: Exclude<InboxTaskView["runBy"], "opus" | "claude">, text: string, http?: number): boolean {
+    const hit = detectLimit(text, this.now(), http);
+    if (!hit) return false;
+    this.saved.limits = rememberLimit(this.saved.limits, ex, hit, this.now());
+    return true;
+  }
+
+  /** The remembered limits as rows for the page, the chat tool and the connector (ended ones dropped). */
+  limitsView(): ReturnType<typeof limitRows> {
+    return limitRows(this.saved.limits, this.now(), EXECUTOR_NAMES);
   }
 
   /** The task as {@link pickFailover} sees it: its size, and the relay, training and security checks on what would be sent. */
@@ -1266,12 +1289,15 @@ export class TaskInbox {
     for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt", "searchRetry"] as const) delete t[k];
     t.status = to === "local" ? "queued" : "waiting";
     if (!(t.headSha && t.branch.endsWith("-partial") && to !== "gemini" && to !== "local")) t.branch = branchFor(t, to);
-    t.movedFrom = { from, at: this.now(), ...(back ? { back } : {}), ...(via.length ? { via } : {}), ...(stale ? { reason: "stale-run" as const, waitedHours: stale.staleHours } : {}) };
+    // A remembered usage limit of the provider it leaves: the line says so, and the row shows it (limit-fallback.ts).
+    const hit = stale ? undefined : this.saved.limits?.[from as keyof LimitMemory];
+    const limit = hit && limitUntil(this.saved.limits, from, this.now()) ? hit.kind : undefined;
+    t.movedFrom = { from, at: this.now(), ...(limit ? { limit } : {}), ...(back ? { back } : {}), ...(via.length ? { via } : {}), ...(stale ? { reason: "stale-run" as const, waitedHours: stale.staleHours } : {}) };
     t.resultWritten = false;
     // A stale-Run move (no quota involved): the history line says how long it waited and where it went.
     const staleLine = stale ? staleMoveLine(stale.staleHours, to) : undefined;
     if (staleLine) t.watchLog = [...(t.watchLog ?? []), { at: this.now(), text: staleLine }].slice(-30);
-    const line = staleLine ? `M${staleLine.slice(1)}.` : why ? `Moved to ${EXECUTOR_NAMES[to]}: ${why}.` : `Moved from ${EXECUTOR_NAMES[from]}: quota${back ? `, back at ${hhmmUtc(back)}` : ""}.`;
+    const line = staleLine ? `M${staleLine.slice(1)}.` : limit ? `${limitSwitchLine(EXECUTOR_NAMES[from], EXECUTOR_NAMES[to], back, limit)}.` : why ? `Moved to ${EXECUTOR_NAMES[to]}: ${why}.` : `Moved from ${EXECUTOR_NAMES[from]}: quota${back ? `, back at ${hhmmUtc(back)}` : ""}.`;
     t.note = `${line} ${to === "antigravity" ? "Antigravity runs it after your Run." : to === "local" ? "Self-work takes it from the task board." : `${EXECUTOR_NAMES[to]} runs it by itself.`}`;
     this.log(t, "quota", "info", back ? { backInMinutes: Math.max(0, Math.round((back - this.now()) / 60_000)) } : {}, `moved from ${from} to ${to}`);
     if (t.boardId) await this.d.board?.change("kesher", to === "local" ? [{ op: "reopen", id: t.boardId }, { op: "edit", id: t.boardId, size: "small", forKesher: true }] : [{ op: "note", text: line, task: t.boardId }]).catch(() => undefined);
@@ -1739,6 +1765,7 @@ export class TaskInbox {
       ...(this.saved.lastFetch ? { lastFetch: this.saved.lastFetch } : {}),
       ...(this.saved.lastError ? { lastError: this.saved.lastError } : {}),
       ...(quota ? { quota } : {}),
+      ...(this.limitsView().length ? { limits: this.limitsView() } : {}),
       runHere: here,
       ...(this.s.repo ? { project: basename(this.s.repo) } : {}),
       models: pickableModels(this.saved.models),
@@ -2691,6 +2718,7 @@ export class TaskInbox {
       } else if (gh && !stop.signal.aborted && (isQuotaError(msg) || /\b(500|502|503|504)\b|UNAVAILABLE|overloaded/i.test(msg))) {
         // Every GhostCLI model was cooling or busy: wait for the first one back (its own cooldowns, never Gemini's).
         const cools = Object.values(this.ghostcliCooldowns());
+        if (isQuotaError(msg)) this.noteLimit("ghostcli", msg);
         status = "deferred-quota";
         t.retryAt = cools.length ? Math.min(...cools) : this.now() + 15 * 60_000;
         t.note = `GhostCLI's models are cooling down or busy; it goes again by itself at ${new Date(t.retryAt).toISOString()}.`;
@@ -2698,6 +2726,7 @@ export class TaskInbox {
         // A limit, quota or billing offer: stop here and wait for the reset. Never retried in a loop, never paid.
         const q = quotaUntil(msg, this.now());
         this.saved.geminiUntil = q.until;
+        this.noteLimit("gemini", msg);
         status = "deferred-quota";
         if (!t.autoRetried) t.retryAt = q.until;
         t.note = `The free Gemini limit was reached; ${t.autoRetried ? "run it again later." : `it tries once more after ${new Date(q.until).toISOString()}.`}`;
@@ -3288,6 +3317,8 @@ export class TaskInbox {
     t.summary = text.trim().slice(-2000) || undefined;
     const limited = !run.why && !!error && (isQuotaError(error) || exhausted);
     if (limited) this.log(t, "quota", "warning", { requests: t.steps ?? 0 }, error.slice(0, 160));
+    // Every model of the provider is out (or its single model, Gemini code): remember the reset so nothing starts there early.
+    if (limited && (exhausted || gem)) this.noteLimit(gh ? "ghostcli" : gem ? "gemini-code" : "opencode", error);
     // The earliest cooldown (a free model back, 1 hour for a failed one), else the paid cap's reset at the next UTC midnight.
     const cools = Object.values(cooldowns());
     const until = limited ? (exhausted || gh || gem ? (cools.length ? Math.min(...cools) : nextUtcMidnight(this.now())) : this.ocToday().modelUntil?.[model]) : undefined;

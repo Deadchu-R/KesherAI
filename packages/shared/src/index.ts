@@ -109,6 +109,7 @@ export * from "./provider-burn.js";
 export * from "./connector-text.js";
 export * from "./oauth-client-metadata.js";
 export * from "./quota-failover.js";
+export * from "./limit-fallback.js";
 export * from "./dispatch-score.js";
 export * from "./dispatch-order.js";
 export * from "./task-category.js";
