@@ -5,6 +5,7 @@ Gemini design chat; each answer block that starts with the line `KesherAI design
 `tools/design/incoming/` (a cut-off block is saved as `.PARTIAL.html`).
 
 ## Rules for every board
+- Follow docs/DESIGN_RULES.md (tokens, spacing and type scale, radii, states, icons, motion, RTL).
 - One self-contained HTML file per board, no external assets. Dark theme, the same style as the rest of the KesherAI
   design doc (panels, rounded cards, accent colour, muted small text). Hebrew RTL first; English labels only where the app
   shows them.

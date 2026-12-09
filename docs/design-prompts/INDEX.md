@@ -3,6 +3,7 @@
 One markdown file per board. Claude sends each through `kesher_add_design` (Designs tab, Gemini design area); Gemini returns the board, KesherAI saves it in `tools/design/incoming/`, Claude reviews and publishes the render made on Roee's PC (never re-render in the sandbox). Nothing here is code: these are briefs only.
 
 ## Rules shared by every prompt (the files repeat the short form)
+- Follow docs/DESIGN_RULES.md (tokens, spacing and type scale, radii, states, icons, motion, RTL) in every board.
 - The interface's own style: the same tokens as the app (`--bg`, `--panel`, `--panel-2`, `--raised`, accent ring, line icons, no emoji in titles), see docs/DESIGN_PRINCIPLES.md. Layers get lighter as they rise; no pure black or white.
 - Show Hebrew (RTL, `dir="rtl"`, logical properties) AND English (LTR) side by side, each at 390 px (phone) and 1280 px (computer). Where the screen also lives in the chat, add the in-chat card/panel view.
 - Every design visible directly on the canvas: no "tap to open", no collapsed frames, no hover-only states (draw hover and focus as separate small frames).

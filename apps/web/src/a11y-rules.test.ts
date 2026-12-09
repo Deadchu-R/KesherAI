@@ -80,3 +80,9 @@ test("dark-mode.css: :root tokens, the font pairing and code pinned LTR", () => 
   assert.match(dark, /unicode-bidi:\s*isolate/, "code is isolated from the line around it");
   for (const t of ["--text", "--text-2"]) for (const s of tiers) assert.ok(ratio(token(dark, t), s) >= 4.5, `${t} on ${s}`);
 });
+
+test("design scale tokens (docs/DESIGN_RULES.md): spacing, type and radius exist in :root", () => {
+  for (const t of ["--sp-1", "--sp-6", "--fs-1", "--fs-6", "--r-1", "--r-3", "--r-pill"]) {
+    assert.match(styles, new RegExp(`${t}:\\s*\\S`), `${t} is defined`);
+  }
+});

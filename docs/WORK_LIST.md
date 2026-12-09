@@ -875,6 +875,25 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 4. 🟨 (code done 9.12) S, Study: the phone's own progress page; ✅ M, Study: term pictures travel in the deck file (already built, round trip tested) (Backlog: Study and personal tools).
 5. 🟨 (code done 9.12) S, Settings: per-row labels in the weekly schedule editor, then model-unload hours on the same editor (Backlog: Platform, security and tests).
 
+## Design alignment (Gemini boards) (Roee 9.12; rules in docs/DESIGN_RULES.md)
+Gaps found by comparing `apps/web` with the rules written from Gemini's briefs and boards (the Gemini HTML itself lives on the PC in `tools/design/incoming/`, not in git; each line below is to be checked against that board when it is opened). Size S/M/L; token estimate is for one helper agent. Order: shared first, so many screens improve at once.
+A. Shared (about 40k tokens each unless noted)
+1. S (done 9.12), all: spacing, type and radius tokens (`--sp-*`, `--fs-*`, `--r-*`) in styles.css; hard-coded values (about 15 radii and 25 font sizes in use) move to them screen by screen below.
+2. M, all (~60k): one shared `EmptyState` / `LoadingRows` / `ErrorRetry` component (icon, sentence, one action) replacing the per-page empty text; boards AppMemoryClosed, AppMemoryLoading, ChatAppUpdatesCardError.
+3. M, all (~50k): one shared `StatusRow` and `SwitchRow` (text state "off (default)" next to the switch, never colour alone); boards ProcessorModelsInMemory, SettingsGameDetection.
+4. S (~25k), all: card padding 12/16 and title row (icon + 18 px title + state on the end) as one `.card-head` class; board TaskInboxGeminiBatch.
+B. Per screen (each ~30-60k)
+5. M, Settings pages (Processor, Game detection, Light profile, Weekly schedule): open fields (no collapsed sections), switch with text state, hint line; boards ProcessorModelsInMemory, SettingsGameDetection, WeekSchedSettings.
+6. M, Tasks (inbox list, Gemini batch): chip row with counts and "+N" fold, stripe plus word per status; boards TaskInboxGeminiBatch, GeminiBatchClaimChips, InboxStatusList.
+7. M, Research tab: same chip row and card head, number first in the name; boards TasksResearchTab, TasksResearchBatch.
+8. S, Chat cards (page cards): title, state, 2-3 facts, one primary action, "Open"; check 390 px stacking; boards ChatPageCardSettings, ChatPageCardLists, ChatHealthCard.
+9. M, Health (Processor, App memory, Disk): row stacking at 390 px (Stop on its own 44 px row), warning box with icon; boards ProcessorModelsInMemory, AppMemoryOpen, PcHealthDiskDriveChips.
+10. S, Downloads: state filter chips and stripes already built (DownloadsStateFilter); move its running/error rows to StatusRow; boards DownloadsRunning, DownloadsErrors.
+11. M, Designs page: category canvas states and the duplicate card on the shared card head; boards DesignCanvasCategory, DesignsDuplicateCard.
+12. L, Updates page (update in parts, "waiting for" row): rebuild to UpdateInParts and UpdateWaitsFor frames; boards UpdateInParts, UpdateWaitsFor.
+13. L, Home and Tools tiles: type and radius scale pass; boards ToolsCategories, AllToolsColourCoded.
+Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
+
 ## Backlog: Chat and UI
 - 🟨 **Connector write timeout = "sent, not yet confirmed" (09.12, branch plat, code done, waiting for a check with a busy PC)**: a write (`add`, `research`, `action`, ...) that the hub put on the PC's socket but got no answer for is no longer a plain "busy" error: `sentUnconfirmed` (packages/shared/src/hub-connector.ts) gives state `sent_unconfirmed`, whether a repeat is safe (research: same topic returns the same #n within 30 min) and words; hub `askPc` marks `sent`, `viaPc` (apps/hub/src/mcp.ts) returns it as structuredContent. No screen; Claude relays it in the chat, so it works the same from the phone and remote. Tests: shared hub-connector, hub connector.test.ts.
 - 🟨 **Gemini research intake, step 2 (9.12, code done, waiting for a check on device; branch next-i)**: the Deep Research step-2 prompt, the Copy-many deep rules (`DEEP_STEP2_RULE`) and the research board hint now say step 2 goes through a REGULAR Gemini chat with the connector, not the Deep Research chat; a done research card shows "Submitted: report saved · N tasks on the board" (`research-submitted.ts`; the report tasks already land in the task inbox through `researchQueuePlan`). Board: DeepResearchSubmitted in tools/design/scenarios/research-tab.json (not rendered).
