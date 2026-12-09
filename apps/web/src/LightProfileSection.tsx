@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { SwitchRow } from "./ui/Rows";
+import { CardHead, SwitchRow } from "./ui/Rows";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { modelsBackLine, whyGameLine, type ModelsBack, type WhyGame } from "./models-back";
@@ -66,8 +66,9 @@ export function LightProfileSection() {
     setError("");
     api<Info>("/api/light-profile", { method: "PUT", body: patch }).then(setInfo, (e: Error) => setError(e.message));
   };
-  const flag = (key: Exclude<keyof Settings, "programs" | "releaseMinutes" | "thresholds">, he: string, en: string) => (
-    <SwitchRow disabled={remote} checked={s[key] !== false} defaultChecked onChange={(v) => save({ [key]: v })} label={L(he, en)} />
+  /** One switch of the profile: a short name, its text state, and the long explanation as a hint line under it. */
+  const flag = (key: Exclude<keyof Settings, "programs" | "releaseMinutes" | "thresholds">, he: string, en: string, hintHe?: string, hintEn?: string) => (
+    <SwitchRow disabled={remote} checked={s[key] !== false} defaultChecked onChange={(v) => save({ [key]: v })} label={L(he, en)} {...(hintHe ? { hint: L(hintHe, hintEn ?? hintHe) } : {})} />
   );
   const setRule = (k: string, rule?: Rule) => {
     const next = { ...s.programs };
@@ -90,11 +91,9 @@ export function LightProfileSection() {
   const why = whyGameLine(info.why, getLocale() === "he");
 
   return (
-    <section className="card stack light-profile">
-      <div className="row">
-        <h2 className="grow">{L("פרופיל קל אוטומטי", "Automatic light profile")}</h2>
-        {flag("enabled", "פעיל", "On")}
-      </div>
+    <section className="card has-head stack light-profile">
+      <CardHead icon="gamepad" title={L("פרופיל קל אוטומטי", "Automatic light profile")} state={info.on ? L("מצב משחק פעיל", "Game mode on") : s.enabled !== false ? L("מחכה למשחק", "Waiting for a game") : L("כבוי", "Off")} tone={info.on ? "warn" : "muted"} />
+      {flag("enabled", "להפעיל פרופיל קל כשמשחק רץ", "Turn on the light profile while a game runs")}
       <p className={info.on ? "small" : "muted small"} dir="auto"><b>{lightLine(info)}</b>{lightDetail(info) && <span className="muted"> · <bdi>{lightDetail(info)}</bdi></span>}</p>
       {info.on && why && <p className="small" dir="auto">{L("למה זה משחק: ", "Why this is a game: ")}<bdi>{why}</bdi></p>}
       <p className="muted small">{L("מצב משחק מלא: משחק, תוכנה במסך מלא או תוכנה שמעסיקה את כרטיס המסך מפעילים אותו מיד; הוא נגמר אחרי שהמשחק סגור מספר הדקות שבחרת, ודקה אחר כך מודל הצ'אט חוזר.", "Full game mode: a game, a full-screen program or a program working the graphics card turns it on at once; it ends once the game has been closed for the minutes you chose, and a minute later the chat model comes back.")}</p>
@@ -105,11 +104,11 @@ export function LightProfileSection() {
         </select>
       </label>
       {flag("unloadGpu", "לשחרר את המודלים מכרטיס המסך", "Unload the models from the graphics card")}
-      {flag("keepCpuPool", "להשאיר את המודלים הקטנים על המעבד פועלים (כבוי: הם נפרקים וכלום לא רץ עליהם)", "Keep the small models on the processor running (off: they are unloaded and nothing runs on them)")}
-      {flag("chatOnCpu", "בזמן המשחק, הצ'אט עונה במודל הקטן על המעבד (נשאר טעון) ולא טוען את המודל הגדול", "While it is on, chat answers on the small CPU model (kept loaded), not the big one")}
-      {flag("pauseInbox", "לעצור עבודה מקומית חדשה: הפעלת מודל מקומי (צ'אט במודל הגדול, כלים, משימות, תמונות ווידאו) מקבלת הודעה קצרה; משימות בענן ממשיכות", "Stop new local work: a local model start (chat on the big model, tools, tasks, pictures and video) gets a short message; cloud tasks go on")}
-      {flag("stopRuns", "לעצור מיד ריצה מקומית שכבר רצה ולהחזיר אותה לתור (ממשיכה אחרי המשחק, לא נכשלת)", "Stop a local run already going at once and put it back (it goes on after the game, not failed)")}
-      {flag("reloadWhenDone", "לטעון את מודל הצ'אט חזרה דקה אחרי שהמשחק נסגר", "Load the chat model back a minute after the game closes")}
+      {flag("keepCpuPool", "להשאיר את המודלים הקטנים על המעבד פועלים", "Keep the small models on the processor running", "כבוי: הם נפרקים וכלום לא רץ עליהם.", "Off: they are unloaded and nothing runs on them.")}
+      {flag("chatOnCpu", "הצ'אט עונה במודל הקטן על המעבד", "Chat answers on the small processor model", "בזמן המשחק המודל הקטן נשאר טעון והגדול לא נטען.", "While a game runs the small model stays loaded and the big one is not loaded.")}
+      {flag("pauseInbox", "לעצור עבודה מקומית חדשה", "Stop new local work", "הפעלת מודל מקומי (צ'אט במודל הגדול, כלים, משימות, תמונות ווידאו) מקבלת הודעה קצרה; משימות בענן ממשיכות.", "A local model start (chat on the big model, tools, tasks, pictures and video) gets a short message; cloud tasks go on.")}
+      {flag("stopRuns", "לעצור מיד ריצה מקומית שכבר רצה", "Stop a local run already going at once", "היא חוזרת לתור וממשיכה אחרי המשחק, לא נכשלת.", "It is put back and goes on after the game, not failed.")}
+      {flag("reloadWhenDone", "לטעון את מודל הצ'אט חזרה", "Load the chat model back", "דקה אחרי שהמשחק נסגר.", "A minute after the game closes.")}
       <h3>{L("מה נחשב משחק לפי השימוש במשאבים", "What counts as a game by how much it takes")}</h3>
       <p className="muted small">{L("תוכנה שעוברת את הספים נחשבת משחק, גם אם היא לא ברשימת המשחקים. הרשימה למטה גוברת תמיד.", "A program over these limits counts as a game even when it is not on the games list. The list below always wins.")}</p>
       {num("gpuPct", "כרטיס מסך (3D), מעל", "Graphics card (3D), over", "%", 1, 100)}

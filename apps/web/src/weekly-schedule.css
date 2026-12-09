@@ -20,6 +20,7 @@
 .wsched-switch span::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: inset-inline-start 0.15s; }
 .wsched-switch input:checked + span { background: var(--accent, #3b82f6); }
 .wsched-switch input:checked + span::after { inset-inline-start: 20px; }
+.wsched-state { flex: none; min-width: 3em; }
 .wsched-switch input:focus-visible + span { outline: 2px solid var(--accent, #3b82f6); outline-offset: 2px; }
 .wsched-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-1); }
 .wsched-day { min-height: 44px; padding: 0; border-radius: 22px; font-size: 0.9rem; }

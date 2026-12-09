@@ -33,6 +33,9 @@ import { RefreshNow } from "../RefreshNow";
 import { INBOX_REF, shownResearchTitle } from "../research-title";
 import { deepStepsHint, submittedLine } from "../research-submitted";
 import { modeChip } from "../research-deep-toggle";
+import { ChipRow } from "../ui/ChipRow";
+import { CardHead } from "../ui/Rows";
+import { researchTone } from "../task-status-tone";
 import { ResearchMoveButton, ResearchMoveUndo } from "./ResearchMove";
 import { keepIfSame, startPolling } from "../poll";
 import { safeReaderSettings, safeResearchChats, safeResearchPrompts, type ChatItem, type PromptItem, type PromptStatus, type ReaderSettingsLite } from "../research-safe";
@@ -116,7 +119,7 @@ function DesignSection({ filter }: { filter: "all" | "not-sent" | "sent" | "done
       <h2>🎨 {L("עיצוב", "Design")} ({rows.length})</h2>
       {!rows.length && <EmptyState icon="palette" text={L("אין משימות עיצוב במצב הזה.", "No design tasks in this state.")} />}
       {rows.map((d) => (
-        <div key={`${d.st}-${d.id}`} className="card row wrap research-design-row">
+        <div key={`${d.st}-${d.id}`} className={`card row wrap research-design-row stripe-start tone-${researchTone(d.st)}`}>
           <b className="grow" dir="auto">{d.title}</b>
           <span className={`tinbox-chip research-st-${d.st}`}>{L(...STATUS[d.st])}</span>
           {d.prompt && <button type="button" onClick={() => copy(d.prompt!)}>📋 {L("העתק", "Copy")}</button>}
@@ -167,11 +170,15 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
     if (ok) onBatched?.();
   };
   return (
-    <div className={`card stack research-prompt${next ? " research-next" : ""}`}>
-      <div className="row wrap">
+    <div className={`card stack research-prompt stripe-start tone-${researchTone(p.status)}${next ? " research-next" : ""}`}>
+      <div className="row">
         {onPick && <input type="checkbox" checked={!!picked} onChange={(e) => onPick(e.target.checked)} aria-label={L("לצרף לאצווה", "Add to a batch")} title={L("לצרף לאצווה", "Add to a batch")} />}
-        <b className="grow research-title" dir="auto">{shownResearchTitle(p.title)}</b>
-        <span className={`tinbox-chip research-st-${p.status}`}>{L(...STATUS[p.status])}</span>
+        <div className="grow research-title">
+          {/* The number comes first in the name (shownResearchTitle); the state is a word in the head, its colour is the stripe. */}
+          <CardHead level={3} title={shownResearchTitle(p.title)} state={L(...STATUS[p.status])} tone={researchTone(p.status)} />
+        </div>
+      </div>
+      <div className="row wrap">
         {p.kind === "research" && <span className={`tinbox-chip research-mode-chip${p.deep ? " research-deep-badge" : ""}`}>{modeChip(p.deep, getLocale() === "he")}</span>}
         {next && <span className="tinbox-chip">▶ {L("הבא בתור", "Next")}</span>}
       </div>
@@ -320,13 +327,8 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
 
       {!deepMode && <ResearchAgents />}
 
-      <div className="row wrap" role="group" aria-label={L("סינון לפי מצב", "Filter by status")}>
-        {FILTERS.map(([f, he, en]) => (
-          <button key={f} type="button" className={`chip-text${filter === f ? " on" : ""}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {L(he, en)}{f !== "all" ? ` (${count(f)})` : ` (${list.length})`}
-          </button>
-        ))}
-      </div>
+      <ChipRow label={L("סינון לפי מצב", "Filter by status")} selected={[filter]} onToggle={(f) => setFilter(f as typeof filter)}
+        options={FILTERS.map(([f, he, en]) => ({ id: f, label: L(he, en), count: f !== "all" ? count(f) : list.length }))} />
       <ResearchMoveUndo onLoad={load} />
       {filter !== "all" && (
         <div className="stack">

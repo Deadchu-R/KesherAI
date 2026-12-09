@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { ALL_DAYS, defaultSchedule, MAX_ROW_LABEL, MAX_SCHEDULE_ROWS, minutesOfDay, newScheduleRow, normalizeSchedule, presetRows, SCHEDULE_PRESETS, type SchedulePreset, type ScheduleRow, type ScheduleUse, type WeekDay, type WeeklySchedule } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import { dayChip, dayName, scheduleSummary, type Lang } from "./schedule-view";
-import { SwitchRow } from "./ui/Rows";
+import { SwitchRow, switchStateText } from "./ui/Rows";
 import "./weekly-schedule.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -69,6 +69,8 @@ function Row({ row, lang, onChange, onDuplicate, onDelete }: { row: ScheduleRow;
           <input type="checkbox" role="switch" checked={row.enabled} onChange={(e) => onChange({ ...row, enabled: e.target.checked })} aria-label={L("שורה פעילה", "Row on")} />
           <span aria-hidden="true" />
         </label>
+        {/* The switch's state as a word, never the knob alone. */}
+        <span className="small muted wsched-state" dir="auto">{switchStateText(row.enabled, undefined, lang === "he")}</span>
         <label className="wsched-time"><span className="small muted">{L("מ-", "From")}</span><input type="time" dir="ltr" value={row.from} onChange={(e) => e.target.value && onChange({ ...row, from: e.target.value })} aria-label={L("שעת התחלה", "Start time")} /></label>
         <label className="wsched-time"><span className="small muted">{L("עד", "To")}</span><input type="time" dir="ltr" value={row.to} onChange={(e) => e.target.value && onChange({ ...row, to: e.target.value })} aria-label={L("שעת סיום", "End time")} /></label>
         <span className="wsched-actions">
@@ -118,7 +120,7 @@ export function WeeklyScheduleEditor({ value, onChange, masterLabel, use, now }:
   const full = draft.rows.length >= MAX_SCHEDULE_ROWS;
   return (
     <div className="wsched stack" data-tick={tick}>
-      <SwitchRow checked={draft.enabled} onChange={(v) => commit({ ...draft, enabled: v })} label={masterLabel} />
+      <SwitchRow checked={draft.enabled} onChange={(v) => commit({ ...draft, enabled: v })} label={masterLabel} hint={L("בחרו ימים ושעות. מחוץ להם זה כבוי.", "Pick days and hours. Outside them it is off.")} />
       <ScheduleSummary value={draft} now={now} use={use} />
       <div className="wsched-presets" role="group" aria-label={L("תבניות מהירות", "Quick presets")}>
         {SCHEDULE_PRESETS.map((p) => (

@@ -22,6 +22,8 @@ import { toast } from "../library";
 import { AgentLabelEditor, AgentLabelLines } from "../AgentLabel";
 import { AssignPicker, ModelPick } from "../AssignPicker";
 import { CategoryChip } from "../CategoryChip";
+import { ChipRow } from "../ui/ChipRow";
+import { statusTone } from "../task-status-tone";
 import { RunUndoButton } from "./RunUndoButton";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
 import { orderLine, rankSlots } from "../dispatch-view";
@@ -488,10 +490,9 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
           );
         })}
       </div>
-      <div className="row wrap tinbox-filters" role="tablist">
-        {([["open", "פתוחות", "Open"], ["all", "הכול", "All"], ["waiting", "ממתינות", "Waiting"], ["running", "רצות", "Running"], ["ask", "צריך אישור", "Needs approval"], ["ended", "הסתיימו", "Ended"]] as const).map(([k, he, en]) => (
-          <button key={k} type="button" role="tab" aria-selected={filter === k} className={`chip-text${filter === k ? " on" : ""}`} onClick={() => setFilter(k)}>{L(he, en)} {counts[k]}</button>
-        ))}
+      <div className="row wrap tinbox-filters">
+        <ChipRow label={L("סינון לפי מצב", "Filter by status")} selected={[filter]} onToggle={(k) => setFilter(k as typeof filter)}
+          options={([["open", "פתוחות", "Open"], ["all", "הכול", "All"], ["waiting", "ממתינות", "Waiting"], ["running", "רצות", "Running"], ["ask", "צריך אישור", "Needs approval"], ["ended", "הסתיימו", "Ended"]] as const).map(([k, he, en]) => ({ id: k, label: L(he, en), count: counts[k] }))} />
         <label className="row small">
           {L("ספק", "Provider")}
           <select value={prov} onChange={(e) => setProv(e.target.value)} aria-label={L("סינון לפי ספק", "Filter by provider")}>
@@ -675,7 +676,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
   const queueable = (t.runBy === "antigravity" || t.runBy === "local") && ["waiting", "failed", "partial", "deferred-quota"].includes(t.status);
   const copy = () => void clipboardWrite(forClaude(t)).then(() => toast(L("הועתק", "Copied")), () => toast(forClaude(t)));
   return (
-    <div className="tinbox-row">
+    <div className={`tinbox-row stripe-start tone-${statusTone(t.status)}`}>
       <span className="tinbox-id small muted" dir="ltr">{t.id}</span>
       <div className="tinbox-title">
         <RankBadge t={t} /><button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button> <CategoryChip t={t} onDone={onAssigned} />
