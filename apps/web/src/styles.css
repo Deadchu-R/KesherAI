@@ -6076,3 +6076,19 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .switch-row-hint { margin: 0; padding-inline-start: 28px; overflow-wrap: anywhere; }
 .app-memory > summary > .card-head { flex: 1 1 auto; }
 .model-life-proc > .status-row { flex: 1 1 100%; }
+
+/* Chip row with counts and the "+N" fold (ui/ChipRow.tsx) and the start-edge stripe of a row (always named in words beside it). */
+.chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
+.chip-row .chip-text { max-width: 100%; height: auto; min-height: 28px; padding-block: 2px; overflow-wrap: anywhere; text-align: start; }
+.chip-row .chip-text.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.chip-count { font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .chip-row .chip-text { min-height: 36px; } }
+.stripe-start { border-inline-start: 4px solid var(--stripe, var(--border-strong)); }
+.stripe-start.tone-good { --stripe: var(--good); } .stripe-start.tone-warn { --stripe: var(--warn); } .stripe-start.tone-bad { --stripe: var(--bad); }
+.stripe-start.tone-good, .stripe-start.tone-warn, .stripe-start.tone-bad, .stripe-start.tone-muted { color: inherit; }
+.setting-card-hint { margin: 0; overflow-wrap: anywhere; }
+.gbatch-row.stripe-start, .research-prompt.stripe-start, .research-design-row.stripe-start { border-inline-start: 4px solid var(--stripe, var(--border-strong)); }
+/* Chat page card footer (StatusSurfaceShell.tsx): the one primary action beside Open; each on its own 44 px row at 390 px. */
+.status-card-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.status-card-actions > button { min-height: 44px; flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .status-card-actions > button { flex-basis: 100%; } }

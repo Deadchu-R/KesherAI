@@ -12,7 +12,7 @@ import { inboxSummaryPath } from "../inbox-delta";
 import { ScheduleSummary, WeeklyScheduleEditor } from "../WeeklyScheduleEditor";
 import { scheduleUseOf, USE_TITLE, USE_WORDS } from "../schedule-view";
 import { ScheduleSetting, schedulePath, type ScheduleAnswer } from "./ScheduleSetting";
-import type { InboxState, ScheduleUse, WeeklySchedule } from "@kesher/shared";
+import { normalizeSchedule, type InboxState, type ScheduleUse, type WeeklySchedule } from "@kesher/shared";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 
 const read = () => api<InboxState>(inboxSummaryPath());
@@ -27,7 +27,8 @@ export function ScheduleCard({ item }: SurfaceCardProps) {
   const use = scheduleUseOf(item.data);
   const { data, error, reload } = useLive(() => (use === "autonomous" ? read().then((s) => ({ value: s.settings.autonomousHours as unknown })) : api<ScheduleAnswer>(schedulePath(use)).then((a) => ({ value: a.value as unknown }))), 30_000);
   return (
-    <StatusCard item={item} icon="🗓️" title={title(use)} state={loadState(data, error, false)} error={error} retry={reload} empty="">
+    <StatusCard item={item} icon="🗓️" title={title(use)} state={loadState(data, error, false)} error={error} retry={reload} empty=""
+      {...(data ? { stateWord: (normalizeSchedule(data.value)?.enabled ?? false) ? L("פעיל", "On") : L("כבוי", "Off"), tone: (normalizeSchedule(data.value)?.enabled ?? false) ? "good" as const : "muted" as const } : {})}>
       {data && <p className="small status-lines"><ScheduleSummary value={data.value} use={use} /></p>}
     </StatusCard>
   );

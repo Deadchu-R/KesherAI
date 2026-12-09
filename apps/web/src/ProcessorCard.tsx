@@ -115,7 +115,6 @@ export function ProcessorCard() {
   const [g, setG] = useState<GuardView | null>(null);
   const [t, setT] = useState<TempStatus | null>(null);
   const [pool, setPool] = useState<PoolView | null>(null);
-  const [edit, setEdit] = useState(false);
   const remote = isRemote();
   const [steps, setSteps] = useState(false);
   const load = () => {
@@ -147,7 +146,7 @@ export function ProcessorCard() {
   // The temperature limit in force: the spec's while automatic, else the saved number.
   const maxT = auto ? g.cpuLimits!.stopAt : c.maxCpuTemp || 95;
   const setTemp = (patch: Record<string, unknown>) => {
-    void api<GuardView>("/api/guard", { method: "PUT", body: patch }).then((v) => { setG(v); setEdit(false); }, (e: Error) => toast(e.message));
+    void api<GuardView>("/api/guard", { method: "PUT", body: patch }).then((v) => { setG(v); }, (e: Error) => toast(e.message));
   };
   return (
     <section className="card has-head stack processor-card">
@@ -218,15 +217,14 @@ export function ProcessorCard() {
         )}
         {(c.maxCpuPercent || c.maxCpuTemp || auto) ? L("לפני העצירה המודלים עוברים לחצי מהליבות.", "Before stopping, the models drop to half their threads.") : ""}
         {!remote && g.cpuLimits && (
-          auto
-            ? <> <button type="button" className="link" onClick={() => setEdit((v) => !v)}>{L("שנה", "Change")}</button></>
-            : <> <button type="button" className="link" onClick={() => setTemp({ cpuTempAuto: true })}>{L("אוטומטי", "Automatic")}</button></>
+          !auto && <> <button type="button" className="link" onClick={() => setTemp({ cpuTempAuto: true })}>{L("אוטומטי", "Automatic")}</button></>
         )}
       </p>
-      {edit && auto && (
+      {/* The field is always open (no hidden "Change" step); remote shows it but cannot change it. */}
+      {auto && (
         <label className="field">
           <span>{L("טמפרטורת מעבד מקסימלית", "Highest processor temperature")}</span>
-          <select value="" onChange={(e) => e.target.value && setTemp({ maxCpuTemp: Number(e.target.value) })}>
+          <select value="" disabled={remote} onChange={(e) => e.target.value && setTemp({ maxCpuTemp: Number(e.target.value) })}>
             <option value="">{L("אוטומטי (לפי המעבד)", "Automatic (by processor)")}</option>
             {[70, 75, 80, 85, 90, 95, 100].map((n) => <option key={n} value={n}>{`${n}°C`}</option>)}
           </select>

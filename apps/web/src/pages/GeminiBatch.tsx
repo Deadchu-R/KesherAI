@@ -19,6 +19,7 @@ import type { SurfacePanelProps } from "../surfaces";
 import { GeminiBatchLimit } from "./GeminiBatchLimit";
 import "./gemini-batch.css";
 import { startPolling } from "../poll";
+import { ChipRow } from "../ui/ChipRow";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -266,11 +267,8 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
   return (
     <div className="stack gbatch">
       <div className={`gbatch-slots small${slotsFull ? " gbatch-full" : ""}`} role="status" dir="auto">{slotsLabel(list.used, max, he)}{slotsFull ? ` · ${L("אין מקום פנוי", "no free slot")}` : ""}{list.used ? ` · ${L(`Gemini לקח ${list.used - awaiting} מתוך ${list.used}`, `claimed ${list.used - awaiting} of ${list.used} by Gemini`)}` : ""}{awaiting ? ` · ${L(`${awaiting} נשלחו, ממתינים לאישור`, `${awaiting} sent, awaiting claim`)}` : ""}</div>
-      <div className="gbatch-tools" role="group" aria-label={L("סוג משימה", "Task kind")}>
-        {kindsIn.map((k) => (
-          <button key={k} type="button" className={shown.includes(k) ? "on" : ""} aria-pressed={shown.includes(k)} onClick={() => toggleKind(k)}>{batchKindName(k, he)} ({all.filter((r) => r.kind === k && r.state === "waiting").length}+{all.filter((r) => r.kind === k && r.state === "sent").length})</button>
-        ))}
-      </div>
+      <ChipRow label={L("סוג משימה", "Task kind")} selected={shown} onToggle={(k) => toggleKind(k as BatchKind)}
+        options={kindsIn.map((k) => ({ id: k, label: batchKindName(k, he), count: all.filter((r) => r.kind === k).length }))} />
       {/* Older PCs send no mode: the choice is left out there (they always paste the full text). */}
       {list.mode && <ModePick mode={list.mode} remote={!!list.remote} onPick={pickMode} />}
       <b dir="auto">🤖 {L(`הבאות בתור ל-Gemini (${auto.keys.length})`, `Next for Gemini (${auto.keys.length})`)}</b>
@@ -307,7 +305,7 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
       <div className="gbatch-list" style={compact ? { maxHeight: 220 } : undefined}>
         {!waitingRows.length && <span className="small muted" dir="auto">{L("אין פריטים ממתינים בסינון הזה.", "No waiting item in this filter.")}</span>}
         {waitingRows.map((r) => (
-          <label key={r.key} className={`gbatch-row${r.held ? " gbatch-held" : ""}`}>
+          <label key={r.key} className={`gbatch-row stripe-start tone-${r.held ? "warn" : "muted"}${r.held ? " gbatch-held" : ""}`}>
             <input type="checkbox" disabled={!!r.held || (!ids.includes(r.key) && ids.length >= free)} checked={ids.includes(r.key)} onChange={(e) => pick(e.target.checked ? [...ids, r.key] : ids.filter((i) => i !== r.key))} />
             <span className="gbatch-title" dir="auto">{num(r)}{r.title}</span>
             {chip(r.kind)}
@@ -360,7 +358,7 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
       <div className="gbatch-list" style={compact ? { maxHeight: 260 } : undefined}>
         {!sentRows.length && <span className="small muted" dir="auto">{L("עוד לא נשלח כלום. כשהתשובה חוזרת, הפריט יוצא מכאן לבד.", "Nothing sent yet. When the answer comes back, the item leaves here by itself.")}</span>}
         {sentRows.map((r) => (
-          <div key={r.key} className="gbatch-row gbatch-sent">
+          <div key={r.key} className={`gbatch-row gbatch-sent stripe-start tone-${r.claim === "unconfirmed" ? "warn" : "good"}`}>
             <span className="gbatch-title" dir="auto">{num(r)}{r.title}</span>
             {chip(r.kind)}
             <span className="tinbox-chip gbatch-chip" dir="auto">📨 {sentWhen(r.sentAt, he)}</span>

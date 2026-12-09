@@ -9,6 +9,7 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { EmptyState, ErrorRetry, LoadingRows } from "./ui/StateViews";
 import type { LoadState } from "./status-surfaces-view";
 import type { SurfaceItem } from "./surfaces";
+import type { Tone } from "./ui/Rows";
 
 /** Hebrew or English by the app's language. */
 export const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -50,19 +51,31 @@ export function StateNote({ state, empty, error, retry }: { state: LoadState; em
 }
 
 /**
- * The card in the message: icon, title, state or summary, and Open (the side panel; full screen on a phone).
+ * The card in the message (the page's design, shorter): icon, title, the page's state as a word, two or three facts
+ * (the children), one primary action and Open (the side panel; full screen on a phone). With an `action` the footer
+ * holds it beside Open and stacks at 390 px (each on its own 44 px row); without one, Open stays in the title row.
  *
- * @param props - The chat `item`, `icon`, `title`, the load `state`, its `error`, `retry`, the `empty` words and the done `children`.
+ * @param props - The chat `item`, `icon`, `title`, the load `state`, its `error`, `retry`, the `empty` words, the done
+ *   `children`, and optionally `stateWord` (+ `tone`) at the end of the title row and one primary `action`.
  */
-export function StatusCard({ item, icon, title, state, error, retry, empty, children }: { item: SurfaceItem; icon: ReactNode; title: string; state: LoadState; error: string; retry: () => void; empty: string; children?: ReactNode }) {
+export function StatusCard({ item, icon, title, state, error, retry, empty, children, stateWord, tone, action }: { item: SurfaceItem; icon: ReactNode; title: string; state: LoadState; error: string; retry: () => void; empty: string; children?: ReactNode; stateWord?: string; tone?: Tone; action?: { label: string; onClick: () => void; busy?: boolean } }) {
+  const open = <button type="button" className="ghost item-card-open" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${title}`}>{L("פתיחה", "Open")} ›</button>;
+  const footer = !!action && state === "done";
   return (
     <div className={`card has-head stack status-card status-${state}`} data-surface={item.surface}>
       <div className="card-head status-card-head">
         <span className="item-card-icon card-head-icon" aria-hidden="true">{icon}</span>
         <strong className="card-head-title status-card-title" dir="auto">{title}</strong>
-        <button type="button" className="ghost item-card-open" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${title}`}>{L("פתיחה", "Open")} ›</button>
+        {stateWord && state === "done" && <span className={`card-head-state tone-${tone ?? "muted"}`} dir="auto">{stateWord}</span>}
+        {!footer && open}
       </div>
       {state === "done" ? children : <StateNote state={state} empty={empty} error={error} retry={retry} />}
+      {footer && (
+        <div className="status-card-actions">
+          <button type="button" className="primary" disabled={action.busy} onClick={action.onClick}>{action.label}</button>
+          {open}
+        </div>
+      )}
     </div>
   );
 }
