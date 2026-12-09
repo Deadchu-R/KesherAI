@@ -78,6 +78,7 @@ Status: ⬜ to do · 🔧 partly there · ✅ already in KesherAI · 👤 waits 
 - ✅ Heavy data on the 4 TB drive: the models folder and the self-work copies' folder can be chosen, and the models already there move over in the background
 - 🔧 As-you-type suggestions in any app (Magic Tab): designed (RESEARCH_LOG: UI Automation + a key hook + a small model); a first try at reading the caret from the terminal (2026-11-18, RESEARCH_LOG) showed it needs a helper in his session and testing at the keyboard
 - ✅ Phone build targets chosen by phone model (Settings → For developers → Target phones; Unity and Unreal builds use them; a plugged-in phone is read by USB)
+- ⏳ **Vidu S3 as an optional model** (Roee 2026-12-09; research #84): open-weight real-time video family from ShengShu (S3-Avatar, S3-Editing live edits of a camera or video, S3-Game playable worlds from code). Weights are under a community license that fences off some countries (the US needs written permission; check Israel and our users' countries) and there is a hosted Vidu Stream API. First: license by country, weights size, VRAM and speed on an RTX 3090, Windows support, inference service. If it fits: an optional download (nothing in the core), closed by default, never while a game runs, with the hosted API as a switch for computers that cannot run it; S3-Game ties into one-prompt game dev (WORK_LIST 00).
 
 ## Content and import
 - ✅ WhatsApp and Instagram chats imported, with the relationship-analyst persona (AskBrandon style)
