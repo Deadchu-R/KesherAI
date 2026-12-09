@@ -8,6 +8,7 @@ import type { PluginSandboxInfo } from "./plugin-sandbox-view";
 import type { ExtSignature } from "./mcpb-signature-view";
 
 /** The updates row lives in the surface's own chunk, so the chat bundle does not carry it. */
+const CompatBody = lazy(() => import("./ConnectorCompat").then((m) => ({ default: m.CompatBody })));
 const UpdatesSetting = lazy(() => import("./PluginUpdates").then((m) => ({ default: m.UpdatesSetting })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -77,6 +78,8 @@ export interface Plug {
   /** False while a required setting is empty. */
   ready?: boolean;
   mcpHash: string;
+  /** The plugins it needs, each with its state (older servers send none). */
+  dependencies?: Array<{ name: string; range: string; state: "ok" | "missing" | "disabled" | "version"; have?: string }>;
   warnings: string[];
 }
 
@@ -87,6 +90,8 @@ export interface Market {
   kind: "git" | "url";
   where: string;
   commit?: string;
+  /** Entries the marketplace lists that KesherAI cannot fetch, with why (short English). */
+  skipped?: Array<{ name: string; reason: string }>;
   plugins: Array<{ name: string; description: string; version?: string; installed: boolean; installedVersion?: string; update: boolean; pinnedTo?: string; source: { kind: string; url?: string; path?: string } }>;
 }
 
@@ -109,6 +114,7 @@ export function ClaudeExtensions() {
   const [sbx, setSbx] = useState<{ on: boolean; status?: { active: boolean; tool?: string; reason?: string } } | null>(null);
   const [upd, setUpd] = useState<AutoUpdateState | null>(null);
   const [market, setMarket] = useState("");
+  const [checkOpen, setCheckOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
   const load = async () => {
@@ -156,6 +162,11 @@ export function ClaudeExtensions() {
       <h2>{L("הרחבות ותוספים של Claude", "Claude extensions and plugins")}</h2>
       <p className="muted small">{L("הרחבות של Claude Desktop (.mcpb) ותוספים של Claude Code (כישורים, פקודות, סוכנים, hooks ושרתי MCP).", "Claude Desktop extensions (.mcpb) and Claude Code plugins (skills, commands, agents, hooks and MCP servers).")}</p>
       {remote && <p className="muted small" dir="auto">{L("אפשר לראות את הסטטוס מכאן. התקנה ושינוי נעשים במחשב.", "You can see the status here. Installing and changing happen on the PC.")}</p>}
+
+      <details className="mcp-row" onToggle={(e) => setCheckOpen((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary><strong>{L("האם הכול עובד כאן?", "Does everything work here?")}</strong></summary>
+        {checkOpen && <Suspense fallback={null}><CompatBody /></Suspense>}
+      </details>
 
       <h3>{L("הרחבות (.mcpb)", "Extensions (.mcpb)")}</h3>
       {!remote && (
@@ -239,6 +250,12 @@ export function ClaudeExtensions() {
               {!remote && (p.installed ? (p.update ? <button type="button" disabled={!!busy} onClick={() => void act("up", () => api(`/api/claude-plugins/marketplaces/${m.name}/install`, { method: "POST", body: { plugin: p.name } }))}>{L("עדכון", "Update")}</button> : <span className="pill good">{L("מותקן", "Installed")}</span>) : <button type="button" disabled={!!busy} onClick={() => void act("inst", () => api(`/api/claude-plugins/marketplaces/${m.name}/install`, { method: "POST", body: { plugin: p.name } }), L("התוסף הותקן.", "Plugin installed."))}>{L("התקנה", "Install")}</button>)}
             </div>
           ))}
+          {!!m.skipped?.length && (
+            <p className="muted small" dir="auto" style={{ overflowWrap: "anywhere" }}>
+              {L(`לא נתמכים כאן (${m.skipped.length}): `, `Not usable here (${m.skipped.length}): `)}
+              {m.skipped.slice(0, 8).map((x) => `${x.name} (${x.reason})`).join("; ")}
+            </p>
+          )}
           {!remote && (
             <div className="row">
               <button type="button" disabled={!!busy} onClick={() => void act("mk", () => api(`/api/claude-plugins/marketplaces/${m.name}/refresh`, { method: "POST" }))}>{L("רענון", "Refresh")}</button>
@@ -383,6 +400,16 @@ function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; r
           </div>
         )}
         {settings && p.fields && <ExtensionForm ext={{ displayName: p.name, fields: p.fields }} url={`/api/claude-plugins/${p.name}/config`} onClose={() => setSettings(false)} onSaved={async () => { setSettings(false); await onChanged(); }} />}
+        {!!p.dependencies?.some((d) => d.state !== "ok") && (
+          <ul className="list small" dir="auto" style={{ overflowWrap: "anywhere" }}>
+            {p.dependencies.filter((d) => d.state !== "ok").map((d) => (
+              <li key={d.name}>
+                <span className="pill warn">{d.state === "missing" ? L("חסר", "Missing") : d.state === "disabled" ? L("כבוי", "Off") : L("גרסה לא מתאימה", "Wrong version")}</span> {L("דורש את התוסף", "Needs plugin")} <strong dir="ltr">{d.name}</strong>
+                {d.range && <span className="muted mono" dir="ltr"> {d.range}{d.have ? ` (${d.have})` : ""}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
         {p.warnings.length > 0 && <ul className="list small muted">{p.warnings.map((w) => <li key={w} dir="ltr">{w}</li>)}</ul>}
         {!remote && <label className="row small"><input type="checkbox" checked={p.pinned} onChange={(e) => void api(`/api/claude-plugins/${p.name}/pin`, { method: "POST", body: { pinned: e.target.checked } }).then(onChanged)} />{L("נעץ בגרסה הזו (בלי עדכונים)", "Pin to this version (no updates)")}</label>}
         <div className="row" style={{ justifyContent: "flex-end" }}><button type="button" onClick={onClose}>{L("סגירה", "Close")}</button></div>

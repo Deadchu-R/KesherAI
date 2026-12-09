@@ -166,6 +166,28 @@ test("marketplace.json: both source shapes are read, the rest is skipped", () =>
   assert.throws(() => parseMarketplace({ plugins: [] }), PluginError);
 });
 
+test("marketplace.json: pluginRoot, git-subdir, and a reason for each entry that is left out", () => {
+  const m = parseMarketplace({
+    name: "official",
+    metadata: { pluginRoot: "./plugins" },
+    plugins: [
+      { name: "bare", source: "bare" },
+      { name: "sub", source: { source: "git-subdir", url: "acme/mono", path: "tools/x", ref: "main" } },
+      { name: "escape", source: "./../outside" },
+      { name: "escape-sub", source: { source: "git-subdir", url: "acme/mono", path: "../x" } },
+      { name: "pkg", source: { source: "npm", package: "@a/b" } },
+      { name: "weird", source: { source: "ftp", url: "x" } },
+      { name: "none" },
+    ],
+  });
+  assert.deepEqual(m.plugins.map((p) => p.name), ["bare", "sub"]);
+  assert.deepEqual(m.plugins[0]!.source, { kind: "path", path: "./plugins/bare" });
+  assert.deepEqual(m.plugins[1]!.source, { kind: "git", url: "https://github.com/acme/mono.git", ref: "main", subdir: "tools/x" });
+  assert.deepEqual(m.skipped!.map((x) => x.name), ["escape", "escape-sub", "pkg", "weird", "none"]);
+  assert.match(m.skipped![2]!.reason, /npm/);
+  assert.equal(parseMarketplace({ name: "x", plugins: [] }).skipped, undefined);
+});
+
 test("a git marketplace lists its plugins; installing one from a relative path or a pinned commit, and updating", async () => {
   const market = { name: "acme-market", plugins: [{ name: "acme", description: "A plugin", version: "1.0.0", source: "./plugins/acme" }, { name: "remote", description: "Pinned one", source: { source: "github", repo: "acme/remote", sha: "0123456789abcdef" } }] };
   const files = { ".claude-plugin/marketplace.json": JSON.stringify(market), ...Object.fromEntries(Object.entries(plugin()).map(([k, v]) => [`plugins/acme/${k}`, v])) };
@@ -341,4 +363,28 @@ test("sandbox: when the computer has no tool the plugin is marked with the reaso
   assert.equal((await store.list())[0]!.sandbox.state, "unsupported-os");
   store.setSandbox(new SandboxRuntime({ enabled: () => false, env: { home: "/h", dataRoot: "/d" }, platform: "linux" }));
   assert.equal((await store.list())[0]!.sandbox.state, "off");
+});
+
+test("installing from a marketplace adds the listed dependencies first; a plugin's own needs are shown with their state", async () => {
+  const manifest = (name: string, deps: unknown[], version = "1.0.0") => ({ ".claude-plugin/plugin.json": JSON.stringify({ name, version, dependencies: deps }), "skills/s/SKILL.md": `---\nname: ${name}-s\ndescription: x\n---\nbody` });
+  const market = { name: "dm", plugins: [
+    { name: "app", source: "./app", dependencies: ["lib"] },
+    { name: "lib", source: "./lib", dependencies: [{ name: "base", version: "^1.0.0" }] },
+    { name: "base", source: "./base" },
+    { name: "loop-a", source: "./a", dependencies: ["loop-b"] },
+    { name: "loop-b", source: "./b", dependencies: ["loop-a"] },
+  ] };
+  const files: Record<string, string> = { ".claude-plugin/marketplace.json": JSON.stringify(market) };
+  for (const [dir, name, deps] of [["app", "app", ["lib", "outside"]], ["lib", "lib", [{ name: "base", version: "^1.0.0" }]], ["base", "base", []], ["a", "loop-a", []], ["b", "loop-b", []]] as const) {
+    for (const [k, v] of Object.entries(manifest(name, [...deps]))) files[`${dir}/${k}`] = v;
+  }
+  const { store } = await setup({ "https://github.com/acme/dm.git": { files, commit: "aa11" } });
+  await store.addMarketplace("acme/dm");
+  await assert.rejects(() => store.installFromMarketplace("dm", "loop-a"), /circle/);
+  assert.deepEqual((await store.list()).map((p) => p.name), []);
+  const app = await store.installFromMarketplace("dm", "app");
+  assert.deepEqual((await store.list()).map((p) => p.name).sort(), ["app", "base", "lib"]);
+  assert.deepEqual(app.dependencies.map((d) => [d.name, d.state]), [["lib", "ok"], ["outside", "missing"]]);
+  await store.setEnabled("lib", false);
+  assert.equal((await store.list()).find((p) => p.name === "app")!.dependencies[0]!.state, "disabled");
 });

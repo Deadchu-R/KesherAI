@@ -12,6 +12,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import type { AgentDef } from "./agents.js";
 import { insidePlugin, loadPlugin, withPluginRoot, type LoadedPlugin, type PluginCommand, type PluginMcp } from "./claude-plugin.js";
+import { checkDependencies, parseDependencies, planInstall, type DependencyRow, type PluginDependency } from "./plugin-deps.js";
 import { HOOK_EVENTS, type HookCommand } from "./plugin-hooks.js";
 import type { SandboxPlan, SandboxReason } from "./sandbox-plan.js";
 import { runtimeDirs, type SandboxRuntime } from "./sandbox-runtime.js";
@@ -32,6 +33,8 @@ export interface MarketplaceEntry {
   version?: string;
   category?: string;
   source: PluginSource;
+  /** Other plugins of the same marketplace this one needs, when the entry says so (else only its own `plugin.json` does). */
+  dependencies?: PluginDependency[];
 }
 
 /** A parsed `marketplace.json`. */
@@ -39,6 +42,8 @@ export interface Marketplace {
   name: string;
   owner?: string;
   plugins: MarketplaceEntry[];
+  /** Entries that were left out, each with a short English reason (a kind of source KesherAI cannot fetch, a bad address). */
+  skipped?: Array<{ name: string; reason: string }>;
 }
 
 /** Limits when copying a plugin. */
@@ -73,6 +78,38 @@ export function gitAddress(input: string): string | undefined {
   return isCloneUrl(t) ? t : undefined;
 }
 
+/** The most `skipped` rows kept per marketplace. */
+const MAX_SKIPPED = 100;
+
+/**
+ * Turns one marketplace `source` into a place KesherAI can fetch from.
+ *
+ * Supported: a relative folder (`./x`, also under the marketplace's `metadata.pluginRoot`), `{source: "github", repo}`,
+ * `{source: "url", url}` and `{source: "git-subdir", url, path}` (https git addresses only; `ref`, `sha`).
+ * Not supported (returned as a reason): npm packages, other kinds, `file:`/`ssh:` addresses, a path that leaves the folder.
+ *
+ * @param src - The entry's `source` as written.
+ * @param pluginRoot - The marketplace's `metadata.pluginRoot` (for a bare relative folder name), if any.
+ * @returns The source, or why there is none.
+ */
+export function parseMarketplaceSource(src: unknown, pluginRoot?: string): { source: PluginSource } | { reason: string } {
+  if (typeof src === "string") {
+    const rel = src.startsWith("./") ? src : pluginRoot && !/^([a-zA-Z]:|[\\/])/.test(src) && src ? `${pluginRoot.replace(/\/+$/, "")}/${src}` : "";
+    if (!rel) return { reason: "its source is a text that is not a folder of the marketplace" };
+    return rel.split(/[\\/]/).includes("..") ? { reason: "its folder leaves the marketplace" } : { source: { kind: "path", path: rel.startsWith(".") ? rel : `./${rel}` } };
+  }
+  if (!src || typeof src !== "object") return { reason: "it has no source" };
+  const s = src as Record<string, unknown>;
+  const kind = typeof s.source === "string" ? s.source : "url";
+  if (kind === "npm" || kind === "pip") return { reason: `its source is a ${kind} package, which KesherAI does not fetch` };
+  if (kind !== "github" && kind !== "url" && kind !== "git" && kind !== "git-subdir") return { reason: `its source kind "${kind.slice(0, 30)}" is not supported` };
+  const url = kind === "github" ? (typeof s.repo === "string" ? gitAddress(s.repo) : undefined) : typeof s.url === "string" ? gitAddress(s.url) : undefined;
+  if (!url) return { reason: "its git address is not an https address (or owner/repo)" };
+  const sub = typeof s.path === "string" ? s.path : undefined;
+  if (sub !== undefined && (!sub || /^([a-zA-Z]:|[\\/])/.test(sub) || sub.split(/[\\/]/).includes(".."))) return { reason: "its subfolder leaves the repository" };
+  return { source: { kind: "git", url, ...(typeof s.ref === "string" ? { ref: s.ref.slice(0, 100) } : {}), ...(typeof s.sha === "string" && /^[0-9a-f]{7,64}$/i.test(s.sha) ? { sha: s.sha } : {}), ...(sub ? { subdir: sub } : {}) } };
+}
+
 /**
  * Reads a `marketplace.json`.
  *
@@ -84,28 +121,29 @@ export function parseMarketplace(json: unknown): Marketplace {
   const name = typeof o?.name === "string" ? o.name.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").slice(0, 60) : "";
   if (!name || !Array.isArray(o?.plugins)) throw new PluginError("This is not a marketplace: it needs a name and a plugins list.");
   const owner = typeof (o!.owner as { name?: unknown } | undefined)?.name === "string" ? String((o!.owner as { name: string }).name).slice(0, 100) : undefined;
+  const meta = o!.metadata && typeof o!.metadata === "object" ? (o!.metadata as Record<string, unknown>) : undefined;
+  const pluginRoot = typeof meta?.pluginRoot === "string" && meta.pluginRoot.trim() ? meta.pluginRoot.trim().slice(0, 200) : undefined;
   const plugins: MarketplaceEntry[] = [];
+  const skipped: Array<{ name: string; reason: string }> = [];
   for (const raw of (o!.plugins as unknown[]).slice(0, 500)) {
     const p = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : undefined;
     const pn = typeof p?.name === "string" ? p.name.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").slice(0, 60) : "";
-    const src = p?.source;
-    let source: PluginSource | undefined;
-    if (typeof src === "string") source = src.startsWith("./") || src.startsWith("../") ? { kind: "path", path: src } : undefined;
-    else if (src && typeof src === "object") {
-      const s = src as Record<string, unknown>;
-      const url = s.source === "github" && typeof s.repo === "string" ? gitAddress(s.repo) : typeof s.url === "string" ? gitAddress(s.url) : undefined;
-      if (url) source = { kind: "git", url, ...(typeof s.ref === "string" ? { ref: s.ref.slice(0, 100) } : {}), ...(typeof s.sha === "string" && /^[0-9a-f]{7,64}$/i.test(s.sha) ? { sha: s.sha } : {}), ...(typeof s.path === "string" ? { subdir: s.path } : {}) };
+    if (!pn) continue;
+    const got = parseMarketplaceSource(p!.source, pluginRoot);
+    if ("reason" in got) {
+      if (skipped.length < MAX_SKIPPED) skipped.push({ name: pn, reason: got.reason });
+      continue;
     }
-    if (!pn || !source) continue;
     plugins.push({
       name: pn,
       description: typeof p!.description === "string" ? p!.description.slice(0, 300) : "",
       ...(typeof p!.version === "string" ? { version: p!.version.slice(0, 40) } : {}),
       ...(typeof p!.category === "string" ? { category: p!.category.slice(0, 40) } : {}),
-      source,
+      source: got.source,
+      ...(parseDependencies(p!.dependencies).length ? { dependencies: parseDependencies(p!.dependencies) } : {}),
     });
   }
-  return { name, ...(owner ? { owner } : {}), plugins };
+  return { name, ...(owner ? { owner } : {}), plugins, ...(skipped.length ? { skipped } : {}) };
 }
 
 /** Runs git (tests give a fake). Resolves with its output; rejects with a readable message. */
@@ -210,6 +248,8 @@ export interface PluginInfo {
   };
   /** The settings the plugin asks for; a sensitive value is never sent back (`has` says it is saved). */
   fields: Array<McpbField & { key: string; has: boolean; value?: McpbValue }>;
+  /** The plugins this one needs and whether each is installed, on and in the right version (empty: it needs none). */
+  dependencies: DependencyRow[];
   /** False while a required setting is empty (its MCP servers stay off). */
   ready: boolean;
   warnings: string[];
@@ -433,6 +473,7 @@ export class ClaudePluginStore {
   async list(): Promise<PluginInfo[]> {
     await this.load();
     const sb = await this.sandbox?.status();
+    const installedNow = Object.entries(this.state.plugins).map(([n, st]) => ({ name: n, enabled: st.enabled, ...(this.loaded.get(n)?.version ? { version: this.loaded.get(n)!.version! } : {}) }));
     return Object.entries(this.state.plugins).flatMap(([name, st]) => {
       const p = this.loaded.get(name);
       if (!p) return [];
@@ -467,6 +508,7 @@ export class ClaudePluginStore {
             network: st.network === true,
           },
           fields: this.fieldsOf(name, p),
+          dependencies: checkDependencies(p.dependencies, installedNow),
           ready: !Object.keys(checkUserConfig(p.userConfig, this.valuesOf(name)).errors).length,
           warnings: p.warnings,
         },
@@ -765,7 +807,7 @@ export class ClaudePluginStore {
   }
 
   /** @returns The marketplaces with their plugins, and which are installed (and whether the marketplace has a newer version). */
-  async marketplaces(): Promise<Array<{ name: string; owner?: string; kind: "git" | "url"; where: string; commit?: string; plugins: Array<MarketplaceEntry & { installed: boolean; installedVersion?: string; update: boolean; pinnedTo?: string }> }>> {
+  async marketplaces(): Promise<Array<{ name: string; owner?: string; kind: "git" | "url"; where: string; commit?: string; skipped?: Marketplace["skipped"]; plugins: Array<MarketplaceEntry & { installed: boolean; installedVersion?: string; update: boolean; pinnedTo?: string }> }>> {
     await this.load();
     const out = [];
     for (const m of this.state.marketplaces) {
@@ -781,6 +823,7 @@ export class ClaudePluginStore {
         kind: m.kind,
         where: m.where.replace(/^https:\/\//, ""),
         ...(m.commit ? { commit: m.commit } : {}),
+        ...(mk.skipped?.length ? { skipped: mk.skipped } : {}),
         plugins: mk.plugins.map((e) => {
           const inst = this.loaded.get(e.name);
           return { ...e, installed: !!inst, ...(inst?.version ? { installedVersion: inst.version } : {}), update: !!inst && !!e.version && !!inst.version && e.version !== inst.version, ...(e.source.kind === "git" && e.source.sha ? { pinnedTo: e.source.sha.slice(0, 12) } : {}) };
@@ -804,6 +847,16 @@ export class ClaudePluginStore {
     const mk = JSON.parse(await readFile(this.marketFile(market), "utf8")) as Marketplace;
     const e = mk.plugins.find((p) => p.name === plugin);
     if (!e) throw new PluginError("This marketplace has no such plugin.");
+    // Plugins this one needs that the same marketplace lists go in first (their hooks and servers still wait for approval).
+    const plan = planInstall(plugin, mk.plugins.map((x) => ({ name: x.name, dependencies: x.dependencies ?? [] })), new Set(Object.keys(this.state.plugins)));
+    if (plan.cycle) throw new PluginError(`These plugins need each other in a circle (${plan.cycle.join(" > ")}), so none was installed.`);
+    for (const dep of plan.order.filter((n) => n !== plugin)) await this.installOne(market, m, mk, dep);
+    return this.installOne(market, m, mk, plugin);
+  }
+
+  /** Installs one marketplace entry (no dependencies). */
+  private async installOne(market: string, m: StateFile["marketplaces"][number], mk: Marketplace, plugin: string): Promise<PluginInfo> {
+    const e = mk.plugins.find((p) => p.name === plugin)!;
     if (e.source.kind === "git") return this.installGit(e.source.url, { ...(e.source.ref ? { ref: e.source.ref } : {}), ...(e.source.sha ? { sha: e.source.sha } : {}), ...(e.source.subdir ? { subdir: e.source.subdir } : {}), name: e.name, marketplace: market });
     if (m.kind !== "git") throw new PluginError("This marketplace is only a file, so a plugin in a folder of it cannot be fetched. Add the marketplace by its git address.");
     const from = insidePlugin(join(this.dir, "marketplaces", market), e.source.path);

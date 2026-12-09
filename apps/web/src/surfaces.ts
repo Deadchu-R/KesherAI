@@ -459,6 +459,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./PluginSandbox").then((m) => ({ default: m.SandboxPanel })),
     tools: ["plugin_sandbox_status"],
   }),
+  // Connector check (connector_compat): does each online connector, extension and plugin from Claude work here, partly or not, and why; the card has the summary, the panel each item (ConnectorCompat.tsx).
+  viewSurface({
+    id: "connector-compat",
+    title: { he: "בדיקת מחברים ותוספים", en: "Connector check" },
+    kinds: ["connector-compat"],
+    card: () => import("./ConnectorCompat").then((m) => ({ default: m.CompatCard })),
+    panel: () => import("./ConnectorCompat").then((m) => ({ default: m.CompatPanel })),
+    tools: ["connector_compat"],
+  }),
   // Plugin updates (plugin_update_status): the timer that updates marketplace plugins; the card says what waits, the panel has the switch, the interval and Check now (PluginUpdates.tsx).
   viewSurface({
     id: "plugin-updates",

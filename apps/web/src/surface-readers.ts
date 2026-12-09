@@ -26,6 +26,7 @@ import { reviewFromResult } from "./review-view";
 import { gcodeFromResult } from "./gemini-code-page";
 import { companionFromResult } from "./companion-surface";
 import { sandboxFromResult } from "./plugin-sandbox-view";
+import { compatFromResult } from "./connector-compat-view";
 import { updatesFromResult } from "./plugin-updates-view";
 import { categoriesFromResult } from "./notify-categories-view";
 import { watchTestFromResult } from "./watch-notify-test-view";
@@ -107,6 +108,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "lead-status": { fromResult: (tool, ok, _output, extra) => leadFromResult(tool, ok, extra) },
   companion: { fromResult: (tool, ok, _output, extra) => companionFromResult(tool, ok, extra) },
   "plugin-sandbox": { fromResult: (tool, ok, _output, extra) => sandboxFromResult(tool, ok, extra) },
+  "connector-compat": { fromResult: (tool, ok, _output, extra) => compatFromResult(tool, ok, extra) },
   "plugin-updates": { fromResult: (tool, ok, _output, extra) => updatesFromResult(tool, ok, extra) },
   "notify-categories": { fromResult: (tool, ok, _output, extra) => categoriesFromResult(tool, ok, extra) },
   "connector-tools": { fromResult: (tool, ok, _output, extra) => connectorToolsFromResult(tool, ok, extra) },
