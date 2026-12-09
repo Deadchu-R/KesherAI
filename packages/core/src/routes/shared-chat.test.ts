@@ -207,6 +207,7 @@ test("allow replies: a guest's turn sends the model none of the owner's memory, 
     assert.equal(sent.statusCode, 200);
     await answers(2);
     // The filing pass starts 1.5 s after a turn ends.
+    // flake-scan-ok: absence, nothing to poll for
     await new Promise((r) => setTimeout(r, 2000));
     assert.ok(!seen.some((x) => x.includes("You keep a memory about the user")), "a guest's message is never filed into the owner's memory");
     const guestTurn = seen.join("\n");

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cloudflaredAsset, tunnelFailureFrom, tunnelUrlFrom } from "./tunnel.js";
 import { createKesherServer } from "./server.js";
+import { waitFor } from "./test-util.js";
 
 test("picks the cloudflared download and reads the tunnel address", () => {
   assert.deepEqual(cloudflaredAsset("win32", "x64"), { file: "cloudflared-windows-amd64.exe", archive: false });
@@ -68,6 +69,6 @@ test("a restart keeps the tunnel and the next start takes it over", { skip: proc
   assert.equal(second.status().running, true);
   const { pid } = JSON.parse(await (await import("node:fs/promises")).readFile(j(dir, "running.json"), "utf8")) as { pid: number };
   second.stop();
-  await new Promise((r) => setTimeout(r, 300));
+  await waitFor(async () => (() => { try { process.kill(pid, 0); return false; } catch { return true; } })());
   assert.throws(() => process.kill(pid, 0));
 });

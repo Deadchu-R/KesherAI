@@ -8,6 +8,10 @@
  *  2. A test asserting that a random string (ciphertext, base64, hex, id) does NOT contain a short literal made of
  *     base64 letters (under 8 characters). A random base64 text of a few hundred characters contains any 3-4 letter
  *     literal by chance now and then. Check the decoded bytes against a longer sentence, or check the structure.
+ *  3. A fixed sleep (`await wait(30)`, `await sleep(30)`, `await new Promise((r) => setTimeout(r, 30))`) on a line of
+ *     its own, directly followed by an assertion: it checks that something happened after "long enough", which fails on
+ *     a slow runner. Poll with `waitFor(cond)` (packages/core/src/test-util.ts) on what should have happened. A wait that
+ *     proves something did NOT happen (nothing to poll for) is marked `// flake-scan-ok: absence`.
  *
  * A line that is fine on purpose carries `// flake-scan-ok: <why>` (same line or the line above).
  *
@@ -89,6 +93,21 @@ export function scanShortLiterals(text) {
   return found;
 }
 
+/** @returns Class 3 findings for one test file: a statement-level fixed sleep followed at once by an assertion. */
+export function scanFixedWaits(text) {
+  const found = [];
+  const lines = text.split("\n");
+  const SLEEP = /^\s*await\s+(?:new Promise\(\(\w+\) => setTimeout\(\w+,\s*[\d_]+\)\)|(?:sleep|wait|delay|nap)\(\s*[\d_]+\s*\))\s*;?\s*(?:\/\/.*)?$/;
+  lines.forEach((line, i) => {
+    if (!SLEEP.test(line)) return;
+    if (/flake-scan-ok/.test(line) || /flake-scan-ok/.test(lines[i - 1] ?? "")) return;
+    const next = lines.slice(i + 1).find((l) => l.trim() && !/^\s*\/\//.test(l)) ?? "";
+    if (!/^\s*(?:await\s+)?(?:assert\b|expect\()/.test(next)) return;
+    found.push({ line: i + 1, why: "fixed sleep before an assertion: poll with waitFor(...) on what should have happened", text: line.trim() });
+  });
+  return found;
+}
+
 /** Scans the repository and prints the findings; exits 1 when there are any. */
 function main() {
   let count = 0;
@@ -96,7 +115,7 @@ function main() {
     const text = readFileSync(file, "utf8");
     const rel = relative(ROOT, file).split(sep).join("/");
     if (rel === "packages/shared/src/test-flake-scan.test.ts") continue; // its samples are the bad patterns on purpose
-    const hits = [...scanImports(text), ...(TEST.test(file) ? scanShortLiterals(text) : [])];
+    const hits = [...scanImports(text), ...(TEST.test(file) ? [...scanShortLiterals(text), ...scanFixedWaits(text)] : [])];
     for (const h of hits) {
       count++;
       console.log(`${rel}:${h.line}: ${h.why}\n    ${h.text.slice(0, 160)}`);

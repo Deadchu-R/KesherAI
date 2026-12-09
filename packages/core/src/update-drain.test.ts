@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { blockingChats, InstallWhenFree, type FreeState } from "./install-when-free.js";
 import { DRAIN_NOTIFY_MS, UpdateDrain } from "./update-drain.js";
 import { startsAgent, type Routine } from "./routines.js";
+import { waitFor } from "./test-util.js";
 
 const free: FreeState = { chats: 0, selfWork: false, downloads: 0, updating: false };
 
@@ -54,7 +55,7 @@ test("install-when-free drains while a version waits, notifies once when long, i
   let notices = 0;
   const w = new InstallWhenFree({ state: async () => state, available: async () => true, apply: async () => void applied++, drain, onLongDrain: () => void notices++, everyMs: 3_600_000 });
   w.set(true);
-  await new Promise((r) => setTimeout(r, 5));
+  await waitFor(async () => drain.pending);
   assert.equal(drain.pending, true);
   t = DRAIN_NOTIFY_MS + 1;
   await w.tick();
@@ -73,7 +74,7 @@ test("turning install-when-free off ends the drain", async () => {
   const drain = new UpdateDrain();
   const w = new InstallWhenFree({ state: async () => ({ ...free, chats: 1 }), available: async () => true, apply: async () => undefined, drain, everyMs: 3_600_000 });
   w.set(true);
-  await new Promise((r) => setTimeout(r, 5));
+  await waitFor(async () => drain.pending);
   assert.equal(drain.pending, true);
   w.set(false);
   assert.equal(drain.pending, false);

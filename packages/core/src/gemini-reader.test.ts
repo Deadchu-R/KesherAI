@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { PageRead } from "./travel/site-read.js";
 import type { AskJson } from "./tool-router.js";
+import { waitFor } from "./test-util.js";
 import { GeminiReader, GEMINI_HOME, MAX_WAITING_PROMPTS, chatPathOk, contentMatches, distinctiveWords, mixedConversations, probeView, reportOf, MENU_BUTTON, accountSeen, chatLinkRef, chatLoaded, firstUserMessage, logEntry, pageHash, findButton, type ReaderTab, MAX_PLAIN_PROBES_PER_RUN, MAX_PROBES_PER_RUN, addToWorkList, buildPrompt, deliveredSince, outputRuleFrom, chatKind, cleanSettings, hasPrefix, latestAnswer, messageKind, newLines, parseChats, scheduleConfirmation, stillWriting, pickAsk, planFileText, scrub, signedOut, topLinks, type ReaderDeps } from "./gemini-reader.js";
 import { submitEnding } from "./research-deep.js";
 
@@ -1059,7 +1060,7 @@ test("probe: answers busy at once while a run is going on", async () => {
   const s = await setup({}, { read: () => new Promise((r) => (release = () => r(undefined))) });
   try {
     const run = s.reader.runNow();
-    await new Promise((r) => setTimeout(r, 10));
+    await waitFor(async () => (await s.reader.view()).running);
     await assert.rejects(s.reader.probe("abc12345"), (e: Error & { statusCode?: number }) => e.statusCode === 409 && /^busy/.test(e.message));
     release();
     await run;

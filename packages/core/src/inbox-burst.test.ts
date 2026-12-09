@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { waitFor } from "./test-util.js";
 import { digestOf, NotifyBurst, type BurstDigest, type BurstEvent } from "./inbox-burst.js";
 
 const ev = (n: number, kind: "ask" | "auto", sent: string[]): BurstEvent => ({ id: `t${n}`, title: `Task number ${n}`, kind, single: () => void sent.push(`single:t${n}`) });
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 test("burst of 8 tasks: one digest push with the counts and the first two titles", async () => {
   const sent: string[] = [];
@@ -11,7 +11,7 @@ test("burst of 8 tasks: one digest push with the counts and the first two titles
   const b = new NotifyBurst((d) => void digests.push(d), 20, 1000);
   for (let i = 0; i < 5; i++) b.add(ev(i, "ask", sent));
   for (let i = 5; i < 8; i++) b.add(ev(i, "auto", sent));
-  await wait(60);
+  await waitFor(() => digests.length > 0);
   assert.equal(digests.length, 1);
   assert.deepEqual(sent, [], "no per-task push");
   assert.equal(digests[0]!.title, "📥 8 משימות חדשות");
@@ -25,7 +25,7 @@ test("a single task keeps its own push", async () => {
   const digests: BurstDigest[] = [];
   const b = new NotifyBurst((d) => void digests.push(d), 20, 1000);
   b.add(ev(1, "ask", sent));
-  await wait(60);
+  await waitFor(() => sent.length > 0);
   assert.deepEqual(sent, ["single:t1"]);
   assert.equal(digests.length, 0);
   b.stop();

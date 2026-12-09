@@ -4,6 +4,7 @@ import Fastify from "fastify";
 import type { KesherServices } from "./services.js";
 import { INSTALLABLES, offerInstallTool } from "./installables.js";
 import { installableRoutes } from "./routes/installables.js";
+import { waitFor } from "./test-util.js";
 
 const ctx = { signal: new AbortController().signal } as Parameters<ReturnType<typeof offerInstallTool>["run"]>[1];
 
@@ -38,7 +39,7 @@ test("the Install window's facts, and the chat continues by itself once it is in
   assert.equal(r.statusCode, 202);
   // An unknown chat is ignored (no message goes anywhere else).
   await app.inject({ method: "POST", url: "/api/installables/text-to-speech/install", payload: { chatId: "other", continueText: "x" } });
-  await new Promise((res) => setTimeout(res, 3300));
+  await waitFor(async () => started === 1 && sent.length === 1, 8000);
   assert.equal(started, 1);
   assert.deepEqual(sent, [["c1", "Installed. Go on."]]);
   assert.equal(await s.conversations.installReady!("text-to-speech"), true);

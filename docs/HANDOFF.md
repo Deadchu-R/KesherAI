@@ -176,10 +176,10 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - docs/WORK_LIST.md (now / next / waiting on Roee) and docs/FUTURE_FEATURES.md (longer term).
 
 ## Writing tests that don't flake
-Three releases failed one CI test each (Windows file import, racy queue test, Ubuntu random ciphertext). Rules; `pnpm test:flake-scan` (scripts/test-flake-scan.mjs) checks rules 1 and 2.
+Three releases failed one CI test each (Windows file import, racy queue test, Ubuntu random ciphertext). Rules; `pnpm test:flake-scan` (scripts/test-flake-scan.mjs) checks rules 1, 2 and 3.
 1. Never `import(<absolute path>)`: use `import(pathToFileURL(file).href)` (Windows reads `C:\` as a URL scheme). A bare package name or a relative literal is fine; mark such a line `// flake-scan-ok: why`.
 2. Never assert that random text (ciphertext, base64, hex, an id) does NOT include a literal under 8 characters: any 3-4 letters turn up by chance in a few hundred random characters. Decode the bytes and look for a whole sentence from the plain text, or check the structure (length, shape).
-3. No fixed `setTimeout` wait followed by an assertion that something HAPPENED: use `waitFor(cond)` from packages/core/src/test-util.ts (other packages: a short polling loop). A fixed wait is fine only to show that something did NOT happen.
+3. No fixed `setTimeout` wait followed by an assertion that something HAPPENED: use `waitFor(cond)` from packages/core/src/test-util.ts (other packages: a short polling loop). A fixed wait is fine only to show that something did NOT happen: mark it `// flake-scan-ok: absence` (the scan flags any statement-level sleep directly before an assert).
 4. When a fast fake must not finish before the test reads state, hold it with a gate (a promise the test releases), as in design-proposals-resume.test.ts. Never rely on "the fake is slower than my read".
 5. Order by clock or file time: set the time yourself (a fake `now`, `utimes`), never sleep to get a later one; stay away from the second or minute edge (use a fixed `Date`).
 6. Paths: build expected paths with `join` / `resolve`, never a hand-written `/` or `\\`; compare case-sensitively only what you created; do not assume `/tmp` (use `tmpdir()`), and use `lf()` from test-util.ts for text read back from disk.

@@ -149,6 +149,7 @@ test("ghostcli parallel: at most N tasks run at once, each task starts once, all
     assert.equal(state.active, 2, "two lanes, not more, not fewer");
     // A second pump while the lanes are busy must not start anything extra.
     void inbox.pumpGhostcli();
+    // flake-scan-ok: absence, nothing to poll for
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(state.starts.length, 2);
     while (state.starts.length < 4 || state.release.length) {

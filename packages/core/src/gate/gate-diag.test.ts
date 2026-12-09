@@ -10,6 +10,7 @@ import { CpuPool, type PoolEngine } from "../cpu-pool.js";
 import type { AskJson } from "../tool-router.js";
 import { classifyMessage, CLASSIFY_BUDGET_MS } from "./classify.js";
 import { ChatGate, RECENT_DECISIONS, type GateModelState } from "./chat-gate.js";
+import { waitFor } from "../test-util.js";
 
 const pc = { gate: new HeavyGate(), busy: async () => undefined, freeVramMb: async () => 24_000, unloadMedia: async () => undefined, unloadMain: async () => undefined };
 
@@ -102,7 +103,7 @@ test("CPU pool: modelState tells unloaded / ready / busy, and warm loads a role 
   assert.deepEqual(loads, ["chat"]);
   assert.equal(pool.modelState("chat"), "ready");
   const job = pool.run("chat", () => new Promise<void>((r) => (release = r)));
-  await new Promise((r) => setTimeout(r, 5));
+  await waitFor(async () => pool.modelState("chat") === "busy");
   assert.equal(pool.modelState("chat"), "busy");
   release();
   await job;

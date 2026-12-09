@@ -31,6 +31,7 @@ test("long work ends: one notification to the phone and the desktop, title only 
   assert.deepEqual(shown, ["Done: שיחה על Unity"]);
   // Idle without a start (e.g. opening a conversation) sends nothing.
   n.onConversationEvent("c2", () => "x", ev({ type: "status", status: "idle" }), () => undefined);
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(posts.length, 1);
   n.close();
@@ -41,6 +42,7 @@ test("short work and channels that are off send nothing", async () => {
   const n = new Notifier(() => ({ ...settings, minSeconds: 60, desktop: false }), { fetch: (async () => (posts++, new Response(""))) as unknown as typeof fetch });
   n.onConversationEvent("c", () => "t", ev({ type: "status", status: "running" }), () => undefined);
   n.onConversationEvent("c", () => "t", ev({ type: "status", status: "idle" }), () => undefined);
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(posts, 0);
   assert.equal(Notifier.newTopic().length > 20, true);
@@ -114,7 +116,7 @@ test("the last notifications are kept in a file for the notifications page, with
   }
   assert.ok(saved.includes("Done") && !saved.includes("SECRETCODE"));
   const b = new Notifier(() => settings as never, { history: file });
-  await new Promise((r) => setTimeout(r, 50));
+  await waitFor(async () => b.sent.length > 0);
   assert.equal(b.sent[0]?.title, "Done");
 });
 
@@ -147,7 +149,7 @@ test("watch approvals: a high-risk Approve stays on the phone, the watch gets th
     fetch: (async (_u: string, init: RequestInit) => (posts.push(String(init.body)), new Response("{}"))) as unknown as typeof fetch,
   });
   viaNtfy.onConversationEvent("c1", () => "Build", ev({ type: "approval_request", requestId: "r1", callId: "x", name: "run_command", input: {}, preview: "rm -rf ../x", reason: danger }), () => undefined);
-  await new Promise((r) => setTimeout(r, 30));
+  await waitFor(async () => posts.length > 0);
   assert.deepEqual((JSON.parse(posts.at(-1)!) as { actions: Array<{ label: string }> }).actions.map((a) => a.label), ["דחה"]);
   viaNtfy.close();
 });
@@ -193,6 +195,7 @@ test("a waiting note is marked answered, opens the chat, and a stopped run is no
   assert.equal(waiting.resolved, "approved");
   n.onConversationEvent("c9", () => "x", ev({ type: "note", text: "Stopped." }), () => undefined);
   n.onConversationEvent("c9", () => "x", ev({ type: "status", status: "idle" }), () => undefined);
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 10));
   assert.ok(!n.sent.some((s) => s.title.startsWith("Done")), "stopped by the user: no Done");
   n.close();
@@ -207,7 +210,7 @@ test("a background sub-agent that ends notifies with a tap to its chat at that h
   let agents = true;
   const n = new Notifier(() => ({ ...settings, agents, minSeconds: 60, ntfy: { ...settings.ntfy, enabled: false } }), { desktop: (x) => (sent.push(x), true) });
   n.onHelperEnd(helperRun(), "Unity chat");
-  await new Promise((r) => setTimeout(r, 10));
+  await waitFor(async () => sent.length > 0);
   assert.equal(sent.length, 1);
   assert.equal(sent[0]!.title, "Sub-agent done: find the docs");
   assert.equal(sent[0]!.path, "#/c/c1/h/h-1");
@@ -218,6 +221,7 @@ test("a background sub-agent that ends notifies with a tap to its chat at that h
   n.onHelperEnd(helperRun({ endedAt: 5_000 }), "Unity chat");
   agents = false;
   n.onHelperEnd(helperRun({ state: "failed", error: "boom" }), "Unity chat");
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(sent.length, 1);
 });
@@ -226,7 +230,7 @@ test("a Hebrew chat's sub-agent notification is in Hebrew; a failure says why", 
   const sent: Array<{ title: string; body: string }> = [];
   const n = new Notifier(() => ({ ...settings, agents: true, ntfy: { ...settings.ntfy, enabled: false } }), { desktop: (x) => (sent.push(x), true) });
   n.onHelperEnd(helperRun({ state: "failed", error: "Took longer than 10 min, so it was stopped.", title: "חפש את המסמכים" }), "צ׳אט");
-  await new Promise((r) => setTimeout(r, 10));
+  await waitFor(async () => sent.length > 0);
   assert.equal(sent[0]!.title, "סוכן משנה נכשל: חפש את המסמכים");
   assert.match(sent[0]!.body, /Took longer than 10 min/);
 });
@@ -236,7 +240,7 @@ test("a sub-agent that waits notifies after the wait, once; an answer before tha
   const n = new Notifier(() => ({ ...settings, agents: true, waitingSeconds: 0, ntfy: { ...settings.ntfy, enabled: false } }), { desktop: (x) => (sent.push(x), true) });
   n.onHelperAsk(helperRun({ state: "asking" }), "Unity chat");
   n.onHelperAsk(helperRun({ state: "asking" }), "Unity chat");
-  await new Promise((r) => setTimeout(r, 20));
+  await waitFor(async () => sent.length > 0);
   assert.equal(sent.length, 1);
   assert.equal(sent[0]!.title, "A sub-agent waits for you: find the docs");
   assert.equal(sent[0]!.path, "#/c/c1/h/h-1");
@@ -258,11 +262,12 @@ test("a browser approval: no note while a screen shows it, one naming the site w
   });
   const control = { kind: "browser" as const, site: "mail.example.com", target: 'button "Send"', verb: "click", why: ["manual"], expiresAt: new Date(Date.now() + 300_000).toISOString() };
   n.onConversationEvent("c1", () => "Mail", ev({ type: "approval_request", requestId: "r1", callId: "x", name: "browser_click", input: {}, preview: "Click", control }), () => undefined);
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(posts.length, 0);
   shown = false;
   n.onConversationEvent("c1", () => "Mail", ev({ type: "approval_request", requestId: "r2", callId: "y", name: "browser_click", input: {}, preview: "Click", control }), () => undefined);
-  await new Promise((r) => setTimeout(r, 30));
+  await waitFor(async () => posts.length > 0);
   assert.equal(posts.length, 1);
   // Hebrew by default (the phone did not say English): the site and the 5-minute rule are named.
   assert.match(posts[0]!, /mail\.example\.com.*5 דקות/);
@@ -286,10 +291,11 @@ test("big downloads: a note for done and failed ones of 200 MB and up, none for 
   const shown: string[] = [];
   const on = new Notifier(() => ({ ...settings, bigDownloads: true }), { desktop: (x) => (shown.push(x.title), true) });
   on.onDownload({ id: "1", label: "a · b.bin", status: "done", received: 300 * MB, total: 300 * MB });
-  await new Promise((r) => setTimeout(r, 20));
+  await waitFor(async () => shown.length > 0);
   assert.deepEqual(shown, ["ההורדה הסתיימה / Download finished: b.bin"]);
   const off = new Notifier(() => ({ ...settings, bigDownloads: false }), { desktop: (x) => (shown.push(x.title), true) });
   off.onDownload({ id: "2", label: "a · c.bin", status: "done", received: 300 * MB, total: 300 * MB });
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(shown.length, 1);
   on.close();
@@ -313,7 +319,7 @@ test("a scheduled run's end tells the phone with a short redacted excerpt, howev
   n.onConversationEvent("c1", () => "Morning news", ev({ type: "status", status: "running" }), () => undefined);
   const answer = `Top story: ${"a very long headline ".repeat(20)} saved to C:\\Users\\dana\\news.md with key sk-abcdef1234567890`;
   n.onConversationEvent("c1", () => "Morning news", ev({ type: "status", status: "idle" }), () => answer);
-  await new Promise((r) => setTimeout(r, 20));
+  await waitFor(async () => delivered.length > 0);
   assert.equal(delivered.length, 1);
   assert.ok(delivered[0]!.body.length <= 120 && delivered[0]!.body.startsWith("Top story:") && delivered[0]!.body.endsWith("…"), delivered[0]!.body);
   assert.doesNotMatch(delivered[0]!.body, /sk-abc|dana/);
@@ -444,7 +450,7 @@ test("Stop task on a running task's note: one-time, idempotent, off in quiet hou
   assert.equal(q.got.length, 0);
   const quietAsk = new Notifier(() => ({ ...settings, desktop: false, waitingSeconds: 0, quietHours: allDay }), { lang: () => "en", publicUrl: () => "https://abc.trycloudflare.com", decide: async () => true, app: { deliver: async (m) => (q.got.push(m), true), hasReceivers: () => true } });
   quietAsk.onConversationEvent("c9", () => "Build", ev({ type: "approval_request", requestId: "r9", callId: "x", name: "run_command", input: {}, preview: "npm test", reason: "Runs a command." }), () => undefined);
-  await new Promise((r) => setTimeout(r, 30));
+  await waitFor(async () => q.got.length > 0);
   assert.deepEqual(q.got.map((x) => x.id), ["c9"], "an approval still passes");
   quietAsk.close();
   // No stop handler: no button.

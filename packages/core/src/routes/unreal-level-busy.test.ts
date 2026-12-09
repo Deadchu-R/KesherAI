@@ -4,6 +4,7 @@ import Fastify from "fastify";
 import { currentBusy, JobQueue, withBusy } from "../busy.js";
 import type { UnrealBridge } from "../unreal-bridge.js";
 import { unrealLevelRoutes } from "./unreal-level.js";
+import { waitFor } from "../test-util.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -32,7 +33,7 @@ test("the ping answers within 200 ms and says what is going on while many meshes
   const a = await app(150, seen);
   try {
     const meshes = Array.from({ length: 24 }, (_, i) => a.inject({ url: `/api/unreal/level/mesh?path=${encodeURIComponent(`/Game/M/Mesh${i}`)}` }));
-    await sleep(30);
+    await waitFor(() => !!currentBusy());
     const t0 = Date.now();
     const r = await a.inject({ url: "/api/health" });
     assert.ok(Date.now() - t0 < 200, `ping took ${Date.now() - t0} ms`);

@@ -454,7 +454,7 @@ test("a chat tool call that needs a sign-in waits for it and runs again by itsel
     assert.equal(mcpResultText(await waiting).text, "ran kesher_tasks");
     // Step-up while signed in: the same wait, for more access.
     const more = mcp.callAfterSignIn("hub", "admin", {});
-    await new Promise((r) => setTimeout(r, 50));
+    await waitFor(async () => mcp.statusOf("hub").needsScope === "tools admin");
     assert.equal(mcp.statusOf("hub").needsScope, "tools admin");
     const s2 = await mcp.startSignIn("hub");
     await approve(s2.url);

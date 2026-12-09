@@ -114,7 +114,7 @@ test("a second command while one runs is told to wait", async () => {
     setAutostart: async () => undefined,
   });
   const first = run("restart");
-  await new Promise((r) => setTimeout(r, 5));
+  for (let i = 0; i < 500 && !calls.includes("stop"); i++) await new Promise((r) => setTimeout(r, 5)); // until the first restart is inside `stop`
   const second = await run("restart");
   assert.equal(second.ok, false);
   release();

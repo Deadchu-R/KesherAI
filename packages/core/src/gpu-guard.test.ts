@@ -38,6 +38,7 @@ test("hot card holds new work until it cools; pause holds it too", async () => {
 
   let started = false;
   const p = guard.before("llamacpp").then(() => (started = true));
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(started, false);
   assert.equal(guard.status().waiting, 1);
@@ -199,6 +200,7 @@ test("memory, processor and processor temperature limits hold new work, with roo
   const started = g.before("local");
   let ran = false;
   void started.then(() => (ran = true));
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(ran, false, "waits while memory is short");
   mem = { used: 6 * GB, total: 16 * GB };

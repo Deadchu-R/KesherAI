@@ -51,6 +51,7 @@ test("events reach every listener; a listener's error does not stop the others",
   await new Promise((r) => setTimeout(r, 1));
   stop();
   left.emit("tick", { n: 2 });
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 1));
   assert.deepEqual(got, [1]);
 });
@@ -82,6 +83,7 @@ test("messages that are not the bridge's are ignored", async () => {
   a.post({ hello: "world" });
   a.post("text");
   b.post({ k: "res", id: 999, ok: true, v: 1 });
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 1));
   assert.equal(left.waiting, 0);
 });

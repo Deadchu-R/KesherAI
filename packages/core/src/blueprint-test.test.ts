@@ -6,6 +6,7 @@ import { join } from "node:path";
 import WebSocket from "ws";
 import { createKesherServer } from "./server.js";
 import { cleanLog, describeRun } from "./blueprint-test.js";
+import { waitFor } from "./test-util.js";
 
 test("the run's log keeps what the Blueprint did and folds repeats", () => {
   const log = cleanLog([
@@ -44,12 +45,12 @@ test("Test plays the game in the editor, stops it, and returns the log and the p
   });
   try {
     ws.send(JSON.stringify({ event: "hello", project: "DoorGame", engine: "5.8.4", bridge: "0.1.7" }));
-    await new Promise((r) => setTimeout(r, 200));
+    await waitFor(async () => (await server.app.inject({ method: "GET", url: "/api/unreal" })).json<{ editor?: { bridge?: string } }>().editor?.bridge === "0.1.7");
     const old = await server.app.inject({ method: "POST", url: "/api/unreal/test", payload: { path: "/Game/BP_Door.BP_Door", seconds: 1, judge: false } });
     assert.equal(old.statusCode, 502);
     assert.match(old.json().error as string, /plugin 0\.1\.8/);
     ws.send(JSON.stringify({ event: "hello", project: "DoorGame", engine: "5.8.4", bridge: "0.1.8" }));
-    await new Promise((r) => setTimeout(r, 200));
+    await waitFor(async () => (await server.app.inject({ method: "GET", url: "/api/unreal" })).json<{ editor?: { bridge?: string } }>().editor?.bridge === "0.1.8");
     const r = await server.app.inject({ method: "POST", url: "/api/unreal/test", payload: { path: "/Game/BP_Door.BP_Door", seconds: 1, judge: false } });
     assert.equal(r.statusCode, 200, r.body);
     const body = r.json() as { played: boolean; pictureId?: string; log: Array<{ text: string }>; summary: string };

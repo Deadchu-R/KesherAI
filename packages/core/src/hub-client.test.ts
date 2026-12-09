@@ -7,6 +7,7 @@ import { generateHubKeys, openEnvelope, pairChannel, sealMessage, type HubFrame,
 import type { InboxTaskView } from "@kesher/shared";
 import { afterUtcMidnight, askNoteOf, cleanHubUrl, HubClient, hubInboxTask, QUOTAS_MS, type HubClientDeps, type HubSettings, type HubSocketEvents } from "./hub-client.js";
 import { TaskBoard } from "./task-board.js";
+import { waitFor } from "./test-util.js";
 
 const settings = (): HubSettings => ({ enabled: true, url: "https://hub.example.test", reported: [], optIn: { appear: true, acceptTasks: false, acceptLocal: false, acceptAntigravity: false, reportLinks: false } });
 
@@ -205,12 +206,12 @@ test("connection problems: unreachable retries, a refused PC must pair again", a
     openSocket: () => assert.fail("no socket without a ticket"),
   });
   client.start();
-  await wait(20);
+  await waitFor(() => client.status().errorCode === "unreachable");
   assert.equal(client.status().errorCode, "unreachable");
   assert.ok(client.status().nextRetryAt, "it keeps retrying");
   mode = "refuse";
   client.start(); // "Try now"
-  await wait(20);
+  await waitFor(() => client.status().errorCode === "refused");
   assert.equal(client.status().errorCode, "refused");
   assert.equal(client.status().paired, false);
   client.stop();
@@ -232,7 +233,7 @@ test("the hub's daily storage limit: shown with its own code, and the next try i
     openSocket: () => assert.fail("no socket without a ticket"),
   });
   client.start();
-  await wait(20);
+  await waitFor(() => client.status().errorCode === "hub-limit");
   const st = client.status();
   assert.equal(st.errorCode, "hub-limit");
   assert.equal(st.paused, false, "not mistaken for a paused hub");
@@ -532,7 +533,7 @@ test("quotas: sent to the online phones when they change (at most every 2 minute
   assert.equal(snaps().length, 2, "an unchanged snapshot waits for the 10-minute refresh");
   // A phone that comes on gets it at once, without waiting.
   await r.client.onMessage(JSON.stringify({ t: "presence", presence: [p1, { ...p2, online: true }] }));
-  await wait(20);
+  await waitFor(() => snaps().length > 2);
   assert.deepEqual(snaps().slice(2).map((e) => e.to), ["dphone2"]);
   // An older hub that cannot read the frame: no more snapshots on this link.
   await r.client.onMessage(JSON.stringify({ t: "refused", code: "bad-frame" }));
@@ -572,7 +573,7 @@ test("scheduleInbox: changes in a row make one inbox report and one approvals ch
   r.client.scheduleInbox();
   r.client.scheduleInbox();
   assert.equal(reports, 0, "debounced, not inline");
-  await wait(600);
+  await waitFor(() => reports >= 1 && approvals >= 1);
   assert.equal(reports, 1);
   assert.equal(approvals, 1, "the open asks follow the inbox, so a dropped ask leaves the phone at once");
 });
@@ -616,7 +617,7 @@ test("a failed ticket names the step, the status and the reason, and the hub's d
     openSocket: () => assert.fail("no socket without a ticket"),
   });
   client.start();
-  await wait(30);
+  await waitFor(() => client.status().errorCode === "hub-error" && paths.length >= 2);
   const st = client.status();
   assert.equal(st.errorCode, "hub-error");
   assert.equal(st.lastError, "ticket 503 hub-unavailable: The hub could not answer (boom)");
@@ -637,7 +638,7 @@ test("a plain 500 from the ticket route (not JSON) is shown as 'ticket 500: <tex
     openSocket: () => assert.fail("no socket without a ticket"),
   });
   client.start();
-  await wait(30);
+  await waitFor(() => client.status().lastError === "ticket 500: Error 1101 Worker threw");
   assert.equal(client.status().lastError, "ticket 500: Error 1101 Worker threw");
   client.stop();
 });
@@ -659,7 +660,7 @@ test("a refused socket upgrade says 'socket upgrade 500: <message>' and fetches 
     },
   });
   client.start();
-  await wait(30);
+  await waitFor(() => client.status().lastError === 'socket upgrade 500: {"error":"x"}');
   assert.equal(client.status().lastError, 'socket upgrade 500: {"error":"x"}');
   assert.deepEqual(reasons, ['socket upgrade 500: {"error":"x"}']);
   client.stop();
@@ -714,7 +715,7 @@ test("a due rotate stores the hub's signed kh2_ token and uses it for the next t
     openSocket: () => ({ send: () => undefined, close: () => undefined }),
   });
   client.start();
-  await wait(30);
+  await waitFor(() => s.token === signed && persisted >= 1 && auths.length >= 3);
   client.stop();
   assert.equal(s.token, signed, "the signed token replaces the old one");
   assert.ok(persisted >= 1, "and is saved");
@@ -799,7 +800,7 @@ test("three relays: the hub first; a silent hub fails over to Ably on the pair's
   const presence = [{ id: "dphone", name: "Phone", kind: "phone", publicKey: phone.publicKey, online: true, busy: false, agents: [], optIn: {} }];
   await r.client.onMessage(JSON.stringify({ t: "welcome", deviceId: "dpc", hubKey: "", paused: false, rotateDue: false, presence }));
   await r.client.setRelays({ ablyKey: "appId1.keyId1:abcdefghijklmnop" });
-  await wait(20);
+  await waitFor(() => (relaySockets[0]?.sent.length ?? 0) > 0);
   const channel = await pairChannel(phone.privateKey, pcPub);
   assert.deepEqual(relaySockets[0]!.sent, [{ action: 10, channel }], "listens on the pair's channel");
   assert.deepEqual(r.s.peers, [{ id: "dphone", kind: "phone", publicKey: phone.publicKey }], "the phone's key is kept for a start while the hub is down");
@@ -830,11 +831,12 @@ test("three relays: the hub first; a silent hub fails over to Ably on the pair's
   (r.client as unknown as { deps: { boardCommand: unknown } }).deps.boardCommand = async (id: string) => (applied.push(id), { ok: true, text: "ok" });
   const cmd = await sealMessage({ from: "dphone", to: "dpc", kind: "command" }, { type: "command", commandId: "c1", action: "board", taskId: "t1", board: { op: "raise" } }, phone.privateKey, pcPub);
   relaySockets[0]!.onmessage?.({ data: JSON.stringify({ action: 15, channel, messages: [{ name: "env", data: JSON.stringify(cmd) }] }) });
-  await wait(30);
+  await waitFor(() => applied.length === 1);
   await r.client.onMessage(JSON.stringify({ t: "deliver", env: cmd }));
   assert.deepEqual(applied, ["t1"]);
   // One from another channel (not this pair's) is ignored.
   relaySockets[0]!.onmessage?.({ data: JSON.stringify({ action: 15, channel: "kesher-00", messages: [{ name: "env", data: JSON.stringify({ ...cmd, id: "other1" }) }] }) });
+  // flake-scan-ok: absence, nothing to poll for
   await wait(30);
   assert.deepEqual(applied, ["t1"]);
 

@@ -79,6 +79,7 @@ test("queue: move reorders, bad moves are refused, Stop and send next sends the 
     // "Stop and clear queue": nothing waits and nothing more is sent.
     await app.inject({ method: "POST", url: `/api/conversations/${id}/stop`, payload: { after: "clear" } });
     assert.deepEqual(await queued(), []);
+    // flake-scan-ok: absence, nothing to poll for
     await new Promise((r) => setTimeout(r, 300));
     assert.ok(!heard.includes("a") && !heard.includes("b"), "cleared messages are never sent");
   } finally {

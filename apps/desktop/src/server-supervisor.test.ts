@@ -212,6 +212,7 @@ test("crash loop: 3 crashes within the window gives up (no more restarts) and te
     await until(() => readies === i + 1);
     made.at(-1)!.die(139);
   }
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(gaveUp.length, 1);
   assert.match(gaveUp[0]!, /ended 3 times/);
@@ -287,6 +288,7 @@ test("stop during a restart: the process that was starting is closed, not used",
   const stopped = sup.stop(10);
   release!();
   await stopped;
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(readies.length, 1, "the restarted process is never told as ready");
   assert.equal(sup.child, undefined);
@@ -299,6 +301,7 @@ test("stop asks the process to shut down and does not restart it", async () => {
   const sup = new ServerSupervisor({ spawn: () => (spawned++, child), health: async () => true, log: () => undefined }, {}, FAST);
   await sup.start();
   await sup.stop(100);
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(spawned, 1);
   assert.equal(sup.child, undefined);

@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HIDDEN_POLL_MS, keepIfSame, nextPollDelay, pollDelay, startPolling } from "./poll.js";
 
+/** Polls until `cond` holds (up to 5 s) instead of sleeping a fixed time. */
+const until = async (cond: () => boolean) => {
+  for (let i = 0; i < 500 && !cond(); i++) await new Promise((r) => setTimeout(r, 10));
+};
+
 test("a paused poll waits for the tab to show; a slow one keeps polling", () => {
   assert.equal(nextPollDelay(4000, false, "pause"), 4000);
   assert.equal(nextPollDelay(4000, true, "pause"), undefined);
@@ -26,9 +31,10 @@ test("startPolling calls at once, never twice at the same time, and stops", asyn
     await new Promise((r) => setTimeout(r, 15));
     open--;
   }, 5);
-  await new Promise((r) => setTimeout(r, 80));
+  await until(() => calls >= 2);
   stop();
   const seen = calls;
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 40));
   assert.ok(seen >= 2, `polled ${seen} times`);
   assert.equal(most, 1);
@@ -39,9 +45,10 @@ test("skipFirst waits one round before the first call, like setInterval did", as
   let calls = 0;
   const stop = startPolling(() => void calls++, 30, { whenHidden: "pause", skipFirst: true });
   assert.equal(calls, 0);
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(calls, 0);
-  await new Promise((r) => setTimeout(r, 70));
+  await until(() => calls >= 1);
   stop();
   assert.ok(calls >= 1, `polled ${calls} times`);
 });

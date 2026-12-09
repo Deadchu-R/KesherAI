@@ -607,6 +607,7 @@ test("memory is filed after a turn (not in an incognito chat), and read into the
     const g = (await server.app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "chat", modelId: "fake/m", incognito: true } })).json() as { id: string; incognito?: boolean };
     assert.equal(g.incognito, true);
     await server.app.inject({ method: "POST", url: `/api/conversations/${g.id}/messages`, payload: { text: "I work at Acme, the secret one" } });
+    // flake-scan-ok: absence, nothing to poll for
     await new Promise((r) => setTimeout(r, 2500));
     assert.equal(((await server.app.inject({ method: "GET", url: "/api/memory" })).json() as { topics: unknown[] }).topics.length, 0);
     const hits = (await server.app.inject({ method: "GET", url: "/api/conversations/search?q=secret" })).json() as Array<{ id: string }>;

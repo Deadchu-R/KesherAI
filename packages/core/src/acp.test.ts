@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AcpAgent, mapUpdate, type AcpUpdate } from "./acp.js";
 import { fakeAgent } from "./acp-fake.test.js";
+import { waitFor } from "./test-util.js";
 
 test("ACP: KesherAI connects, signs in with the agent's own method, prompts, and answers its permission question", async () => {
   const seen: { auth?: string; cancelled?: boolean; caps?: unknown } = {};
@@ -29,7 +30,7 @@ test("ACP: KesherAI connects, signs in with the agent's own method, prompts, and
     assert.equal(done.status, "completed");
     assert.deepEqual(done.diffs, [{ path: "/p/a.ts", oldText: "a", newText: "b" }]);
     await a.cancel();
-    await new Promise((r) => setTimeout(r, 20));
+    await waitFor(async () => seen.cancelled === true);
     assert.equal(seen.cancelled, true);
   } finally {
     a.close();

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { UiaWorker, powershellWorker, type UiaTransport } from "./uia-worker.js";
 import { UIA_SCRIPT, releaseScript } from "./uia-script.js";
+import { waitFor } from "./test-util.js";
 
 /** A fake worker process: records what is written, answers by a function, and can end. */
 function fakeSpawn(answer: (req: { id: number; op: string; args: Record<string, unknown> }) => unknown | undefined, hello: Record<string, unknown> = { hello: "kesher-uia", version: 1, elevated: false }) {
@@ -106,7 +107,7 @@ test("uia worker: stops itself when idle", async () => {
   const { st, spawnWorker } = fakeSpawn((r) => ({ id: r.id, ok: true, result: 1 }));
   const w = new UiaWorker(spawnWorker, { idleMs: 20 });
   await w.call("ping");
-  await new Promise((r) => setTimeout(r, 60));
+  await waitFor(async () => st.killed === 1);
   assert.equal(st.killed, 1);
   assert.equal(w.running(), false);
 });

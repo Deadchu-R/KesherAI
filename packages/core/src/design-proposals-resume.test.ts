@@ -110,6 +110,7 @@ test("a game pauses the render queue; it goes on once the game is off", async ()
   try {
     game.set(true, ["GTA5"], true);
     await store.add(sub("G"));
+    // flake-scan-ok: absence, nothing to poll for
     await new Promise((r) => setTimeout(r, 30));
     assert.equal(shots, 0);
     const held = (await store.list())[0]!;

@@ -154,7 +154,7 @@ test("steer: a note waits until the run takes notes, shows in its steps, and an 
   assert.match(runs.get(info.id)!.steps.at(-1)!, /^note\(user\): look in src\/ too$/);
   assert.equal(runs.get(info.id)!.step, 0, "a note is not counted as a step");
   first.release();
-  await new Promise((r) => setTimeout(r, 0));
+  await waitFor(async () => got.length === 1);
   assert.equal(got.length, 1);
   assert.match(got[0]!, /A note from the user[\s\S]*look in src\/ too/);
   assert.equal(runs.message(info.id, "and tests", "lead"), true);

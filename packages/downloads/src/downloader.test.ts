@@ -141,7 +141,7 @@ test("pause keeps the part file and resume finishes the download", async () => {
   const dir = await mkdtemp(join(tmpdir(), "kesher-dl-"));
   const dm = new DownloadManager();
   const job = dm.enqueue({ url, dest: join(dir, "f.bin"), size: data.length });
-  await new Promise((r) => setTimeout(r, 120));
+  for (let i = 0; i < 500 && !((dm.list()[0]?.received ?? 0) > 0); i++) await new Promise((r) => setTimeout(r, 10)); // some bytes have arrived
   assert.ok(dm.pause(job.id));
   assert.equal(dm.list()[0]!.status, "paused");
   const got = dm.list()[0]!.received;

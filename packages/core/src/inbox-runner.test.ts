@@ -14,6 +14,7 @@ import { TaskBoard } from "./task-board.js";
 import { Notifier, inboxAskButtons } from "./notify.js";
 import { inboxRunAnswer } from "./ask-note.js";
 import { KesherConfigSchema } from "./config.js";
+import { waitFor } from "./test-util.js";
 
 /** Notification settings as a fresh config has them. */
 const NOTE_SETTINGS = KesherConfigSchema.parse({}).notifications;
@@ -353,7 +354,7 @@ test("inbox queue: an ask nobody answers expires and clears the line (nothing st
   const { inbox, ids, root } = await queuedThree();
   try {
     assert.ok((await inbox.task(ids[1]!)).runAsk);
-    await new Promise((r) => setTimeout(r, 350)); // approvalMs is 300 in these tests
+    await waitFor(async () => inbox.openAsks().length === 0 && /queue was cleared/.test((await inbox.task(ids[2]!)).note ?? ""));
     assert.equal(inbox.openAsks().length, 0);
     assert.match((await inbox.task(ids[2]!)).note ?? "", /queue was cleared/);
   } finally {

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { InboxTaskView } from "@kesher/shared";
 import { ConnectorDesk, type ConnectorDeps } from "./hub-connector.js";
+import { waitFor } from "./test-util.js";
 
 const row = { id: "t-1", title: "Tidy", executor: "local", runBy: "local", status: "waiting", risk: "medium", base: "origin/main", allowedPaths: [], forbiddenPaths: [], check: "", maxMinutes: 30, maxFiles: 15, goal: "g", from: "claude" } as unknown as InboxTaskView;
 const LANE = { softMs: 40, hardMs: 150, staleMs: 60_000 };
@@ -55,7 +56,7 @@ test("fast lane: a read slower than the soft limit is answered from its last goo
   const b = await tight.answer({ queryId: "q4", op: "add", title: "x", goal: "y" }, true);
   assert.equal(b.ok, false);
   assert.match(b.text!, /^busy: add is still running.*check before repeating/);
-  await wait(400);
+  await waitFor(() => wrote === 1);
   assert.equal(wrote, 1, "the busy write still finished");
 });
 

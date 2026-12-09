@@ -104,6 +104,7 @@ test("with the real guard: a turn sent while away waits, then runs after the mod
   assert.equal(loaded, false);
   let ran = false;
   const turn = guard.before("llamacpp").then(() => { ran = true; });
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(ran, false);
   await s.setPlay("unreal", false);

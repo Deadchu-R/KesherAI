@@ -345,6 +345,7 @@ test("gate role in the CPU pool: interactive like chat, waits in the full game m
   await pool.setStopped(true);
   let ran = false;
   const job = pool.run("gate", async () => void (ran = true));
+  // flake-scan-ok: absence, nothing to poll for
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(ran, false, "the full game mode holds it");
   await pool.setStopped(false);
