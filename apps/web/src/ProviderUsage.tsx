@@ -15,6 +15,7 @@ import { codeName, SIDE_TEXT } from "./FailureViews";
 import { getLocale, he$ } from "./i18n";
 import { barView, failuresOf, inWords, otherFailures, parseUsage, tokensToday, USAGE_SIDES, usageLine, type UsageData, type Words } from "./provider-usage";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { LoadingRows } from "./ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const W = (w: Words) => L(w.he, w.en);
@@ -72,7 +73,7 @@ export function ProviderUsage({ initial }: { initial?: UsageData }) {
       </div>
       {bad && <p className="small warn pu-text">{L("לא הצלחתי לקרוא את המכסות מהמחשב.", "Could not read the quotas from the PC.")}</p>}
       {data && data.at > 0 && <p className="small muted pu-text">{L("נקרא", "Read")} {new Date(data.at).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" })} · {W(usageLine(data.items))}</p>}
-      {!data && !bad && <p className="small muted">{L("טוען…", "Loading…")}</p>}
+      {!data && !bad && <LoadingRows what={L("את השימוש בספקים", "the provider usage")} />}
       {data && groups.map((g) => {
         const rows = data.items.filter((q) => q.group === g.key);
         if (!rows.length) return null;

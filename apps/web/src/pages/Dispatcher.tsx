@@ -17,6 +17,7 @@ import { api, streamPost } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { actionText, executorName, pausingGames, scoreText, whyRows, type DispatchPreview } from "../dispatch-view";
+import { EmptyState, LoadingRows } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const isHe = () => getLocale() === "he";
@@ -134,8 +135,8 @@ export function WhyButton({ t, exploration }: { t: InboxTaskSummary; exploration
             <b className="grow">{L("למה", "Why")} <bdi>{top}</bdi> {L("למשימה הזו?", "for this task?")}</b>
             <button type="button" className="chip-text" aria-label={L("סגור", "Close")} onClick={close}>×</button>
           </div>
-          {d === undefined && <p className="small muted" role="status">{L("טוען…", "Loading…")}</p>}
-          {d === null && <p className="small muted">{L("אין הסבר כרגע (המתזמן כבוי או שהמשימה כבר לא ממתינה).", "No explanation now (the dispatcher is off, or the task is no longer waiting).")}</p>}
+          {d === undefined && <LoadingRows what={L("את ההסבר", "the explanation")} />}
+          {d === null && <EmptyState icon="box" text={L("אין הסבר כרגע (המתזמן כבוי או שהמשימה כבר לא ממתינה).", "No explanation now (the dispatcher is off, or the task is no longer waiting).")} />}
           {d && (
             <>
               <p className="small" dir="auto">{L("ציון", "Score")} <b className="good">{scoreText(d.score)}</b>{d.reason ? <> = <span dir="auto">{he ? d.reason.he : d.reason.en}</span></> : null}</p>

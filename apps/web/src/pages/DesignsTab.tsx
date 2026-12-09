@@ -17,6 +17,7 @@ import { FolderLine, PublishAllBox, PublishFolderButton, PublishFolderPanel } fr
 import { ApprovedChoiceBox, ArrivalsChip, decideProposal, markProposalPublished, OlderVersions, ProposalStateChip, PublishedLine, safeProposals, SandboxPreview, UpdateOfBox, type Proposal } from "./GeminiDesigns";
 import { startPolling } from "../poll";
 import { mergeById, sameItems } from "../stable-rows";
+import { EmptyState } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -298,11 +299,11 @@ export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly Inbox
       </div>
       <DesignPromptCard />
       <h2>{L("משימות עיצוב", "Design tasks")} ({mine.length})</h2>
-      {!mine.length && <p className="muted small">{L("אין משימות עיצוב פתוחות. ＋ משימה › עיצוב.", "No open design tasks. ＋ Task › Design.")}</p>}
+      {!mine.length && <EmptyState icon="box" text={L("אין משימות עיצוב פתוחות. ＋ משימה › עיצוב.", "No open design tasks. ＋ Task › Design.")} />}
       {/* Hundreds of design tasks and proposals with pictures drew at once; now a part at a time (list-window.ts). */}
       <WindowedRows items={mine} step={30} render={(t) => <TaskRow key={t.id} t={t} />} />
       <h2>{L("הצעות שהגיעו", "Proposals that arrived")} ({keysOf(waiting)})</h2>
-      {!waiting.length && <p className="muted small">{L("אין הצעות שממתינות להחלטה.", "No proposals waiting for a decision.")}</p>}
+      {!waiting.length && <EmptyState icon="box" text={L("אין הצעות שממתינות להחלטה.", "No proposals waiting for a decision.")} />}
       <WindowedRows items={waiting} step={20} render={row} />
       <h2>{L("ממתינים לפרסום", "Waiting to publish")} ({keysOf(publish)})</h2>
       <p className="small muted">{L("נכנסים לעדכון מסמך העיצוב של 21:00 ושל כ-10:00.", "They go into the 21:00 and ~10:00 design-doc updates.")}</p>

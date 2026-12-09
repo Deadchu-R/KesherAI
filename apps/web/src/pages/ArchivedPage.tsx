@@ -4,6 +4,7 @@ import { dayLabel, dayOf, splitArchived } from "../chat-archive";
 import { getLocale, he$ } from "../i18n";
 import { refreshLibrary, toast, useLibrary } from "../library";
 import { askConfirm } from "../ui/askText";
+import { EmptyState } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -59,7 +60,7 @@ export function ArchivedPage() {
     <div className="page archived-page">
       <h1>{L("צ'אטים בארכיון", "Archived chats")}</h1>
       <p className="muted small">{L("צ'אט בארכיון יוצא מהרשימות ונשמר כמו שהוא. אפשר להחזיר אותו בכל זמן.", "An archived chat leaves the lists and is kept as it is. You can bring it back any time.")}</p>
-      {archived.length === 0 && <p className="muted">{L("אין צ'אטים בארכיון.", "No archived chats.")}</p>}
+      {archived.length === 0 && <EmptyState icon="box" text={L("אין צ'אטים בארכיון.", "No archived chats.")} />}
       <ul className="archived-list">
         {archived.map((c) => (
           <li key={c.id} className="card archived-row">

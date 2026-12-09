@@ -13,6 +13,7 @@ import { toast } from "../library";
 import { autonomyCounts } from "../status-surfaces-view";
 import { PrRow } from "./PrRow";
 import { startPolling } from "../poll";
+import { LoadingRows } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -48,7 +49,7 @@ export function CodeTab() {
       toast((e as Error).message);
     }
   };
-  if (!v) return <div className="stack code-tab"><p className="muted">{L("טוען…", "Loading…")}</p></div>;
+  if (!v) return <div className="stack code-tab"><LoadingRows what={L("את משימות הקוד", "the code tasks")} /></div>;
   const waiting = v.prs.filter((p) => p.stage === "needs-roee");
   const going = v.prs.filter((p) => p.stage === "watching" || p.stage === "fixing");
   const ended = v.prs.filter((p) => p.stage === "merged" || p.stage === "closed").slice(0, 10);

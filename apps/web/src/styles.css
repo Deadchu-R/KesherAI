@@ -1354,6 +1354,7 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .guard-temp.warn > span { background: #e0a83a; }
 .guard-temp.bad > span { background: #e5534b; }
 .guard-limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 18px; align-items: end; }
+.guard-limits > .guard-on-demand { grid-column: 1 / -1; } /* the weekly editor inside needs the full width (its 7 day buttons were 20 px wide in one column) */
 .guard-banner { margin: 0; padding: 10px 28px; gap: 10px; background: color-mix(in srgb, #e0a83a 18%, transparent); border-bottom: 1px solid color-mix(in srgb, #e0a83a 40%, transparent); }
 
 /* Menu groups */
@@ -5819,9 +5820,9 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .refresh-now button { white-space: nowrap; }
 .refresh-ago { overflow-wrap: anywhere; }
 @media (max-width: 600px) {
-  .tinbox-dispatch { flex-direction: column; align-items: stretch; }
+  .tinbox .tinbox-dispatch.row.wrap { flex-direction: column; flex-wrap: nowrap; align-items: stretch; } /* column + wrap made side-by-side columns and pushed the text off the screen (found by the overflow check) */
   .tinbox-dispatch .tinbox-dispatch-on { min-height: 44px; }
-  .tinbox-dispatch .tinbox-dispatch-text { flex: 1 1 auto; width: 100%; min-width: 0; }
+  .tinbox .tinbox-dispatch .tinbox-dispatch-text.grow { flex: 0 0 auto; width: 100%; min-width: 0; overflow-wrap: anywhere; }
   .tinbox-dispatch .tinbox-dispatch-btns { gap: var(--sp-2); }
   .tinbox-dispatch .tinbox-dispatch-btns > * { min-height: 44px; display: inline-flex; align-items: center; }
   /* Any other card on the page: a growing text in a wrapping row takes the full width, never a one-word column. */
@@ -6082,7 +6083,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .chip-row .chip-text { max-width: 100%; height: auto; min-height: 28px; padding-block: 2px; overflow-wrap: anywhere; text-align: start; }
 .chip-row .chip-text.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 .chip-count { font-variant-numeric: tabular-nums; }
-@media (max-width: 600px) { .chip-row .chip-text { min-height: 36px; } }
+@media (max-width: 600px) { .chip-row .chip-text { min-height: 40px; } .tinbox a.tinbox-chip, .tinbox button.link { min-height: 40px; } }
 .stripe-start { border-inline-start: 4px solid var(--stripe, var(--border-strong)); }
 .stripe-start.tone-good { --stripe: var(--good); } .stripe-start.tone-warn { --stripe: var(--warn); } .stripe-start.tone-bad { --stripe: var(--bad); }
 .stripe-start.tone-good, .stripe-start.tone-warn, .stripe-start.tone-bad, .stripe-start.tone-muted { color: inherit; }
@@ -6092,3 +6093,17 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .status-card-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .status-card-actions > button { min-height: 44px; flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .status-card-actions > button { flex-basis: 100%; } }
+
+/* Finger-size targets found by scripts/ui-overflow-check.mjs on the Tasks, Research and Light profile screens (390 px). */
+@media (max-width: 600px) {
+  .tinbox a.tinbox-st-link, .tinbox a.button, .tinbox select { min-height: 40px; }
+  .tinbox a.tinbox-st-link { display: inline-flex; align-items: center; }
+  .tinbox summary, .card summary.small { padding-block: var(--sp-3); }
+  .tinbox label.row.small { min-height: 40px; }
+  .card summary { padding-block: var(--sp-3); }
+  .guard-on-demand { padding-inline: var(--sp-1); margin-inline: 0; }
+  .guard-on-demand .wsched-row { padding: var(--sp-1) 6px; }
+  .guard-on-demand .wsched-days { gap: 2px; }
+  .guard-on-demand .wsched-day { min-width: 40px; }
+}
+.guard-banner > .grow { overflow-wrap: anywhere; }

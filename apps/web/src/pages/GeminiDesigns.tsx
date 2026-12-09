@@ -21,6 +21,7 @@ import { clipboardWrite } from "../clipboard";
 import { FolderLine, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
 import { keepIfSame, startPolling } from "../poll";
 import { CardHead } from "../ui/Rows";
+import { LoadingRows } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -334,7 +335,7 @@ export function GeminiDesigns() {
         <button type="button" className={show === "decided" ? "on" : ""} onClick={() => setShow("decided")}>{L("הוחלט", "Decided")} ({new Set(cards.filter((c) => filterProposals([...c.current, ...c.standing], "decided").length).map((c) => c.key)).size})</button>
         <a className="button" href="#/task-inbox?research">✨ {L("בקשת עיצוב", "Design prompt")}</a>
       </div>
-      {!data && <p className="muted">{L("טוען…", "Loading…")}</p>}
+      {!data && <LoadingRows what={L("את העיצובים", "the designs")} />}
       {data && !items.length && <p className="muted">{show === "open" ? L("אין עיצובים שממתינים. צרו בקשת עיצוב והדביקו ב-Gemini.", "No designs waiting. Make a design prompt and paste it into Gemini.") : L("עוד לא הוחלט על אף עיצוב.", "No decided designs yet.")}</p>}
       {show === "decided" && <PublishFolderPanel approved={counts.publish} reload={load} />}
       <WindowedRows items={rows} step={20} resetKey={show} render={(r) => <DesignCard key={r.p.id} p={r.p} reload={load} all={data?.items ?? []} older={r.older} arrivals={r.arrivals} />} />
