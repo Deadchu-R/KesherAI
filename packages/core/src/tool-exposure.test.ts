@@ -4,6 +4,7 @@ import type { AgentTool } from "@kesher/agent";
 import { EXPOSURE_AREAS, exposureAreaOf } from "@kesher/shared";
 import { ToolExposure, needsOwnerYes } from "./tool-exposure.js";
 import { exposureMcpTools } from "./mcp-exposure-tools.js";
+import { waitFor } from "./test-util.js";
 
 /** A tool that answers with `out`, or waits for `gate` first. */
 function tool(name: string, risk: AgentTool["risk"], run?: AgentTool["run"], extra: Partial<AgentTool> = {}): AgentTool {
@@ -91,7 +92,7 @@ test("approvals: a write tool waits for the owner's yes and runs only after it; 
   const names = exposureMcpTools(r.x).map((t) => t.name);
   assert.deepEqual(names, ["kesher_tools", "kesher_call", "kesher_job"]);
   assert.equal(r.x.decide(job.jobId, "allow")!.state, "running");
-  await new Promise((res) => setTimeout(res, 5));
+  await waitFor(() => r.x.job(job.jobId)?.state === "done");
   assert.equal(r.x.job(job.jobId)!.state, "done");
   assert.deepEqual(ran, ["level 1"]);
   assert.equal(r.x.decide(job.jobId, "allow"), undefined);
@@ -151,7 +152,7 @@ test("job polling: a long tool answers with a job id, kesher_job follows it to d
   const slow = rig({ switches: { video: true }, tools: [tool("generate_video", "safe", (_i, ctx) => new Promise((_res, rej) => ctx.signal.addEventListener("abort", () => { aborted = true; rej(new Error("stopped")); })))] });
   const s = (await slow.x.call("generate_video", { prompt: "x" }, { waitMs: 10 })) as { job: { jobId: string } };
   assert.equal(slow.x.cancel(s.job.jobId)!.state, "cancelled");
-  await new Promise((res) => setTimeout(res, 5));
+  await waitFor(() => aborted);
   assert.equal(aborted, true);
   assert.equal(slow.x.job(s.job.jobId)!.state, "cancelled");
 });

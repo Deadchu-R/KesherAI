@@ -4,6 +4,7 @@ import { isStuckNote, localDayOf, stuckMinutes, stuckNote, stuckOutcome, stuckSt
 import { limitsFor, RunGuard, RunWatch } from "./agent-watch.js";
 import { stuckStopText, stuckStopTools } from "./stuck-stop-tools.js";
 import { chatGuardOn, watchChatTurns } from "./chat-run-guard.js";
+import { waitFor } from "./test-util.js";
 
 const MIN = 60_000;
 /** A schedule that is open only 23:00-08:00 every day (the autonomous hours). */
@@ -91,14 +92,14 @@ test("a chat turn is stopped by itself with a note, but not while it waits or a 
   emit({ type: "status", status: "running" });
   heavy = true;
   t = 40 * MIN;
-  await new Promise((r) => setTimeout(r, 40));
+  await new Promise((r) => setTimeout(r, 40)); // flake-scan-ok: a negative check, the watcher ticks every 10 ms and must NOT stop
   assert.equal(stops, 0, "a long engine job holds the clock");
   heavy = false;
   t = 50 * MIN;
-  await new Promise((r) => setTimeout(r, 40));
+  await new Promise((r) => setTimeout(r, 40)); // flake-scan-ok: a negative check, the watcher ticks every 10 ms and must NOT stop
   assert.equal(stops, 0, "10 min after the job");
   t = 60 * MIN;
-  await new Promise((r) => setTimeout(r, 40));
+  await waitFor(() => stops === 1);
   assert.equal(stops, 1);
   assert.match(notes[0] ?? "", /no progress for 15 min/);
   off();

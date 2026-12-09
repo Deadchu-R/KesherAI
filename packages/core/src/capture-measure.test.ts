@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { MeasureJob, compareRuns, loadMeasures, parseGpuEncode, readGpuEncodePct, runMeasure, saveMeasure, type MeasureResult, type PathNumbers } from "./capture-measure.js";
+import { waitFor } from "./test-util.js";
 
 /** A clock that only moves when the fake sleep or a step moves it. */
 function clock() {
@@ -131,11 +132,11 @@ test("MeasureJob: one at a time, follows the phases, ends idle or failed", async
   assert.deepEqual(job.get(), { state: "running", phase: "native", startedAt: 123, seconds: 5 });
   assert.equal(job.start(5, async () => sample("x"), async () => undefined), false, "a second one is refused");
   release(sample("2026-12-09T10:00:00.000Z"));
-  await new Promise((r) => setTimeout(r, 5));
+  await waitFor(() => job.get().state === "idle");
   assert.deepEqual(job.get(), { state: "idle" });
   assert.equal(saved.length, 1);
   job.start(1, async () => { throw new Error("the screen could not be captured"); }, async () => undefined);
-  await new Promise((r) => setTimeout(r, 5));
+  await waitFor(() => job.get().state === "failed");
   assert.deepEqual(job.get(), { state: "failed", error: "the screen could not be captured" });
   assert.equal(job.start(1, async () => sample("y"), async () => undefined), true, "failed does not block a new run");
 });
