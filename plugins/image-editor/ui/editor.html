@@ -28,10 +28,15 @@
     <!-- Context bar: the chosen tool's options (Photoshop's options bar / Affinity's context toolbar) -->
     <div class="context" id="context">
       <span class="ctx-tool" id="ctxTool">🖌</span>
-      <div class="ctx" data-for="brush eraser">
+      <div class="ctx" data-for="brush eraser retouch">
         <label><span data-t="size">Size</span> <input type="range" id="size" min="1" max="400" value="24" /> <output id="sizeOut">24</output></label>
         <label><span data-t="hardness">Hardness</span> <input type="range" id="hardness" min="0" max="100" value="80" /></label>
         <label><span data-t="flow">Opacity</span> <input type="range" id="flow" min="1" max="100" value="100" /></label>
+      </div>
+      <div class="ctx" data-for="retouch">
+        <label><span data-t="rtMode">Mode</span> <select id="rtMode"><option value="spot" data-t="rtSpot">Spot healing (automatic)</option><option value="heal" data-t="rtHeal">Healing brush (from a source)</option><option value="clone" data-t="rtClone">Clone stamp</option></select></label>
+        <span id="rtModeOnly" hidden><button id="rtSource" data-t="rtSetSource">Set source</button> <label><input type="checkbox" id="rtAligned" checked /> <span data-t="rtAligned">Aligned</span></label></span>
+        <span class="muted" data-t="rtHint">Spot healing: tap a blemish · Healing and clone: set a source, then paint</span>
       </div>
       <div class="ctx" data-for="rect ellipse lasso wand">
         <button id="selAll" data-t="selAll">Select all</button>
@@ -108,6 +113,7 @@
       <button data-tool="ellipse" title="Ellipse selection">◌</button>
       <button data-tool="lasso" title="Lasso (L)">➰</button>
       <button data-tool="wand" title="Magic wand (W): select the area of a similar colour. Shift adds, Alt removes">🪄</button>
+      <button data-tool="retouch" title="Clone stamp / Healing brush / Spot healing (S, J): paint over a blemish">🩹</button>
       <button data-tool="tapsel" title="Select an object by tapping it (AI, on your computer; Shift adds)">🎯</button>
       <hr />
       <button data-tool="shape" title="Shape (U)">▭</button>
@@ -230,12 +236,15 @@
             </select>
             <input type="range" id="layerOpacity" min="0" max="100" value="100" aria-label="Opacity" />
           </div>
+          <label class="row small"><input type="checkbox" id="layerClip" disabled /> <span data-t="layerClip" title="Shows only where the layer under it has picture (Alt+Ctrl+G)">Clip to the layer below</span></label>
           <div class="layers" id="layers"></div>
           <div class="row" id="maskTools" hidden><span class="muted small grow" data-t="maskH">Mask</span><button id="maskApply" data-t="maskApply">Apply</button><button id="maskGradient" data-t="maskGradient">Gradient</button><button id="maskInvert" data-t="maskInvert">Invert</button><button id="maskDelete" data-t="maskDelete">Delete</button></div>
+          <div class="stylebox" id="styleBox" hidden></div>
           <div class="row layer-actions">
             <button id="addLayer" title="New layer">＋</button>
             <button id="dupLayer" title="Duplicate">⧉</button>
             <button id="maskLayer" title="Layer mask: from the selection, or showing all">◐</button>
+            <button id="fxBtn" title="Layer styles: shadow, glow, stroke, colour overlay">fx</button>
             <button id="mergeDown" title="Merge down">⤓</button>
             <button id="delLayer" title="Delete layer">🗑</button>
           </div>

@@ -2,7 +2,7 @@
 // local picture model (new layer from words, repaint a selection, enlarge).
 // A plugin page with no build step: it talks to KesherAI only through
 // window.kesher (kesher.js). Read it as an example of an app plugin.
-/* global window, document, kesher, Image, Path2D, Blob, URL, requestAnimationFrame, getComputedStyle, Event, matchMedia, addEventListener, devicePixelRatio, ResizeObserver, setInterval, setTimeout, innerWidth, clearTimeout, PointerEvent, removeEventListener */
+/* global window, document, kesher, Image, Path2D, Blob, URL, requestAnimationFrame, getComputedStyle, Event, matchMedia, addEventListener, devicePixelRatio, ResizeObserver, setInterval, setTimeout, innerWidth, clearTimeout, PointerEvent, removeEventListener, ImageData, structuredClone, queueMicrotask, Option */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -18,6 +18,9 @@
     background: "רקע", layer: "שכבה", aiWorking: "המודל מצייר… (זה יכול לקחת דקה)", upscaling: "מגדיל…", needSelection: "קודם בחר אזור (מלבן, אליפסה או לאסו).", needPrompt: "כתוב מה לצייר.",
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
+    styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
+    rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
+    layerClip: "הגבל לשכבה שמתחת", hLayerClip: "הגבלה לשכבה שמתחת (מסכת חיתוך)",
     tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", curveHint: "הקש להוספת נקודה וגרור אותה; גרור החוצה כדי להסיר.", curveReset: "קו ישר", curveChan: "ערוץ", curveAria: "עקומה: הקש להוספת נקודה, גרור להזזה, גרור החוצה או הקש פעמיים להסרה", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
     affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjClip: "הגבל לשכבה שמתחת", hAdjClip: "הגבלת התאמה לשכבה שמתחת", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", hCurve: "נקודת עקומה", curveFull: "עקומה שומרת עד 16 נקודות.", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", reWork: "מעבד…", dnBefore: "לפני", dnAfter: "אחרי", dnCancel: "ביטול", dnNote: "תצוגה של חלק בגודל מלא; 'החל' עובד על כל התמונה.", dnProgress: "מעבד… {pct}%", dnTexture: "מצב טקסטורה", dnOn: "פעיל", dnOff: "כבוי (ברירת מחדל)", dnMap: "סוג מפה", dnMapAlbedo: "אלבדו (צבע)", dnMapNormal: "נורמל", dnMapRough: "חספוס", dnMapHeight: "גובה", dnMapAo: "הצללה סביבתית (AO)", dnMapPacked: "ארוז (ORM, כל ערוץ לחוד)", dnTile: "בטוח לתפרים (טקסטורה חוזרת)", dnTexNote: "שומר שהקצוות ימשיכו זה את זה כשהטקסטורה חוזרת, ושומר על הפרטים.", dnStopped: "בוטל; התמונה לא שונתה.", dnFail: "ניקוי הרעש נכשל; התמונה לא שונתה.", dnGone: "השכבה השתנתה בזמן העיבוד; התוצאה נזרקה.", reDone: "ניקוי הרעש הוחל.", stDone: "התמונה יושרה ב-{deg}°.", stNone: "לא נמצאו קווים ברורים ליישור; התמונה לא שונתה.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
     hCrop: "חיתוך", h_cw: "סיבוב 90° עם השעון", h_ccw: "סיבוב 90° נגד השעון", h_h: "היפוך התמונה לרוחב", h_v: "היפוך התמונה לגובה", h_lh: "היפוך השכבה לרוחב", h_lv: "היפוך השכבה לגובה", crop: "חיתוך", ratio: "יחס", cropHint: "גרור מסגרת. Enter מחיל, Esc מבטל.", apply2: "החל", free: "חופשי",
@@ -75,6 +78,42 @@
     g.drawImage(l.mask, 0, 0);
     return c;
   }
+  // Layer styles (layer-styles.js): the styled picture of a layer is worked out once and kept until the next edit
+  // (`remember` and `renderLayers` bump the stamp), so the 120 ms marching-ants redraw does not repeat the work.
+  let styleStamp = 0;
+  const styleCache = new WeakMap();
+  /** A styled layer as one bitmap and where it goes (its mask already applied), or null for a layer with no style on. */
+  function rendered(l) {
+    if (!LS || l.adj || !LS.hasStyles(l.styles)) return null;
+    const key = `${styleStamp}|${l.x}|${l.y}|${JSON.stringify(l.styles)}`;
+    const hit = styleCache.get(l);
+    if (hit?.key === key) return hit.out;
+    const src = shown(l);
+    const d = src.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, src.width, src.height);
+    const r = LS.renderStyles(d.data, src.width, src.height, l.styles);
+    const c = document.createElement("canvas");
+    c.width = r.width;
+    c.height = r.height;
+    c.getContext("2d").putImageData(new ImageData(r.data, r.width, r.height), 0, 0);
+    const out = { canvas: c, x: l.x - r.margin, y: l.y - r.margin };
+    styleCache.set(l, { key, out });
+    return out;
+  }
+  /** A clipped picture layer as one picture-sized bitmap, cut to the shape of its base (an adjustment base has no shape: the whole picture). */
+  function clippedBitmap(l, base) {
+    const out = document.createElement("canvas");
+    out.width = doc.w;
+    out.height = doc.h;
+    const g = out.getContext("2d");
+    const st = rendered(l);
+    if (st) g.drawImage(st.canvas, st.x, st.y); else g.drawImage(shown(l), l.x, l.y);
+    if (base && !base.adj) {
+      g.globalCompositeOperation = "destination-in";
+      const bs = rendered(base);
+      if (bs) g.drawImage(bs.canvas, bs.x, bs.y); else g.drawImage(shown(base), base.x, base.y);
+    }
+    return out;
+  }
   const copyCanvas = (src) => { const c = document.createElement("canvas"); c.width = src.width; c.height = src.height; c.getContext("2d", { willReadFrequently: true }).drawImage(src, 0, 0); return c; };
 
   // ---------- undo ----------
@@ -83,7 +122,7 @@
   function snapshot() {
     return {
       w: doc.w, h: doc.h, active: doc.active,
-      layers: doc.layers.map((l) => ({ ...l, data: l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask ? copyCanvas(l.mask) : undefined, text: l.text ? { ...l.text } : undefined, adj: l.adj ? { ...l.adj } : undefined })),
+      layers: doc.layers.map((l) => ({ ...l, data: l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask ? copyCanvas(l.mask) : undefined, text: l.text ? { ...l.text } : undefined, adj: l.adj ? { ...l.adj } : undefined, styles: l.styles ? structuredClone(l.styles) : undefined, clip: l.clip })),
     };
   }
   function restore(s) {
@@ -98,13 +137,14 @@
       c.height = l.data.height;
       const ctx = c.getContext("2d", { willReadFrequently: true });
       ctx.putImageData(l.data, 0, 0);
-      return { id: l.id, name: l.name, canvas: c, ctx, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.adj ? { adj: { ...l.adj } } : {}), ...(l.guide ? { guide: true } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.text ? { text: { ...l.text } } : {}) };
+      return { id: l.id, name: l.name, canvas: c, ctx, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.adj ? { adj: { ...l.adj } } : {}), ...(l.guide ? { guide: true } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.text ? { text: { ...l.text } } : {}), ...(l.styles ? { styles: structuredClone(l.styles) } : {}), ...(l.clip ? { clip: true } : {}) };
     });
     renderLayers();
     if (resized) fit(); else draw();
   }
   // History (Photoshop's History panel): each step keeps the state before it and its name.
   function remember(label = "Edit") {
+    styleStamp++;
     const s = snapshot();
     s.label = label;
     undoStack.push(s);
@@ -193,15 +233,17 @@
     vctx.fillStyle = checker;
     vctx.fillRect(0, 0, doc.w, doc.h);
     vctx.imageSmoothingEnabled = cam.scale < 2;
-    if (doc.layers.some((l) => l.adj && l.visible)) {
-      // Adjustment layers change what is under them, so the stack is composed first and drawn once.
+    if (doc.layers.some((l) => (l.adj || l.clip) && l.visible)) {
+      // Adjustment layers change what is under them, a clipped layer needs its base's shape, so the stack is composed first and drawn once.
       vctx.drawImage(compose(true), 0, 0);
     } else {
       for (const l of doc.layers) {
         if (!l.visible) continue;
         vctx.globalAlpha = l.opacity;
         vctx.globalCompositeOperation = l.blend;
-        vctx.drawImage(shown(l), l.x, l.y);
+        const st = rendered(l);
+        if (st) vctx.drawImage(st.canvas, st.x, st.y);
+        else vctx.drawImage(shown(l), l.x, l.y);
       }
     }
     vctx.globalAlpha = 1;
@@ -216,6 +258,19 @@
         vctx.stroke(draftPath ?? selection.outline ?? selection.path);
       }
       vctx.setLineDash([]);
+    }
+    if (tool === "retouch" && retouchSrc) {
+      // The source: a small cross, so the user sees where the texture is taken from (moves with the brush while painting).
+      const o = drag?.retouch?.off, c = o && drag.last ? { x: drag.last.x + o.dx, y: drag.last.y + o.dy } : retouchSrc;
+      vctx.lineWidth = 2 / cam.scale;
+      for (const [col, k] of [["#000", 1.5], ["#fff", 0.75]]) {
+        vctx.strokeStyle = col;
+        vctx.lineWidth = k / cam.scale;
+        const a = 9 / cam.scale;
+        vctx.beginPath();
+        vctx.moveTo(c.x - a, c.y); vctx.lineTo(c.x + a, c.y); vctx.moveTo(c.x, c.y - a); vctx.lineTo(c.x, c.y + a);
+        vctx.stroke();
+      }
     }
     if (cropBox) {
       // Crop (Photoshop's C): what goes is dimmed, the kept part has a frame and thirds.
@@ -287,6 +342,7 @@
   let spaceDown = false;
   function setTool(t) {
     tool = t;
+    if (t === "retouch" && !RT) void import("./retouch.js").then((m) => { RT = m; });
     document.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("on", b.dataset.tool === t));
     // The phone bar shows it too, whether it was chosen there or by a key.
     const phone = t === "rect" || t === "lasso" || t === "wand" ? "select" : t === "brush" || t === "crop" || t === "text" || t === "shape" ? t : "";
@@ -309,6 +365,86 @@
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // ---------- retouch: Clone Stamp, Healing Brush and Spot Healing (retouch.js) ----------
+  let retouchSrc = null; // where the clone / heal samples from (picture coordinates), set by Alt+tap or the Set source button
+  let retouchOff = null; // the offset from the brush to the source while a stroke runs (kept between strokes when Aligned)
+  let settingSource = false; // the next tap sets the source (phones have no Alt)
+  /** One dab of the retouch tool on layer `l` at picture point `p`: reads a small patch, changes it, puts it back inside the disc and the selection. */
+  function retouchDab(l, p, mode, off) {
+    const r = Math.min(RT.MAX_RADIUS, Math.max(1, +$("size").value / 2));
+    const cx = Math.round(p.x - l.x), cy = Math.round(p.y - l.y);
+    let x0, y0, pw, ph, dst, ok = true;
+    if (mode === "spot") {
+      // A window of six radii round the spot: enough to find a matching place nearby.
+      const reach = Math.ceil(r * 6);
+      x0 = Math.max(0, cx - reach); y0 = Math.max(0, cy - reach);
+      pw = Math.min(l.canvas.width, cx + reach + 1) - x0; ph = Math.min(l.canvas.height, cy + reach + 1) - y0;
+      if (pw < 3 || ph < 3 || cx < 0 || cy < 0 || cx >= l.canvas.width || cy >= l.canvas.height) return false;
+      dst = l.ctx.getImageData(x0, y0, pw, ph);
+      ok = !!RT.spotHeal(dst.data, pw, ph, cx - x0, cy - y0, r);
+    } else {
+      const pad = Math.ceil(r) + 3;
+      x0 = cx - pad; y0 = cy - pad; pw = ph = 2 * pad + 1;
+      dst = l.ctx.getImageData(x0, y0, pw, ph);
+      const src = l.ctx.getImageData(x0 + Math.round(off.dx), y0 + Math.round(off.dy), pw, ph);
+      if (mode === "clone") RT.cloneDab(dst.data, src.data, pw, ph, cx - x0, cy - y0, r, +$("hardness").value / 100, +$("flow").value / 100);
+      else RT.healDisc(dst.data, src.data, pw, ph, cx - x0, cy - y0, r);
+    }
+    if (!ok) return false;
+    const tmp = document.createElement("canvas");
+    tmp.width = pw;
+    tmp.height = ph;
+    tmp.getContext("2d").putImageData(dst, 0, 0);
+    const g = l.ctx;
+    g.save();
+    clipToSelection(g, l);
+    g.beginPath();
+    g.arc(cx, cy, r + 1, 0, Math.PI * 2);
+    g.clip();
+    g.clearRect(x0, y0, pw, ph);
+    g.drawImage(tmp, x0, y0);
+    g.restore();
+    return true;
+  }
+  /** Dabs along a segment of the retouch stroke (spacing by the brush size: a clone is dense, a heal and a spot sparser). */
+  function retouchStroke(l, from, to, mode, off) {
+    const size = +$("size").value;
+    const dist = Math.hypot(to.x - from.x, to.y - from.y);
+    const step = Math.max(1, mode === "clone" ? size / 6 : mode === "heal" ? size / 3 : size / 2);
+    let any = false;
+    for (let i = 0; i <= dist; i += step) {
+      const t = dist ? i / dist : 0;
+      any = retouchDab(l, { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, mode, off) || any;
+    }
+    return any;
+  }
+  /** Pointer down with the retouch tool: set the source, or start a stroke. Returns false when the tool did nothing. */
+  function retouchDown(e, p, l) {
+    const mode = $("rtMode").value;
+    if (!l) return msg(T("noLayer", "No active layer"));
+    if (l.adj) return msg(T("adjOnAdj", "This is an adjustment layer."), true);
+    if (onMask && l.mask) return msg(T("rtNoMask", "You cannot clone or heal on a mask."), true);
+    if (!RT) return msg(T("reWork", "Working…"));
+    if (mode !== "spot" && (e.altKey || settingSource)) {
+      retouchSrc = p;
+      retouchOff = null;
+      settingSource = false;
+      $("rtSource").classList.remove("on");
+      msg(T("rtSourceSet", "Source set. Paint over the blemish."));
+      draw();
+      return;
+    }
+    if (mode !== "spot") {
+      if (!retouchSrc) return msg(T("rtNeedSource", "Set a source first: Alt+tap, or the Set source button, then tap."), true);
+      if (!retouchOff || !$("rtAligned").checked) retouchOff = { dx: retouchSrc.x - p.x, dy: retouchSrc.y - p.y };
+    }
+    delete l.text;
+    remember(T("hRetouch", "Retouch"));
+    drag.retouch = { mode, off: retouchOff };
+    if (!retouchStroke(l, p, p, mode, retouchOff)) { drag.retouch.none = true; msg(T("rtNoSource", "No matching place was found near the blemish"), true); }
+    renderLayers();
+    draw();
   }
   function stroke(from, to) {
     const size = +$("size").value;
@@ -410,6 +546,7 @@
       strokePreview = { canvas: c, ctx: c.getContext("2d") };
     }
     else if (t === "picker") pick(p);
+    else if (t === "retouch") { drag.retouch = null; retouchDown(e, p, l); }
     else if (t === "tapsel") tapSelect(p, e.shiftKey);
     else if (t === "wand") wandSelect(p, e);
     else if (t === "gradient") { if (!l) { drag = null; return msg(T("noLayer", "No active layer")); } }
@@ -424,6 +561,8 @@
       draw();
     } else if (drag.t === "brush" || drag.t === "eraser") {
       stroke(drag.last, p);
+    } else if (drag.t === "retouch" && drag.retouch && l) {
+      if (retouchStroke(l, drag.last, p, drag.retouch.mode, drag.retouch.off)) draw();
     } else if (drag.t === "move" && l) {
       l.x = Math.round(drag.lx + p.x - drag.start.x);
       l.y = Math.round(drag.ly + p.y - drag.start.y);
@@ -469,7 +608,7 @@
       draw();
     }
     if (drag.t === "gradient") { draftPath = null; applyGradientDrag(drag.start, drag.last); }
-    if (drag.t === "move") renderLayers();
+    if (drag.t === "move" || drag.t === "retouch") renderLayers();
     drag = null;
   });
   // ---------- crop ----------
@@ -782,6 +921,8 @@
 
   // ---------- layers ----------
   function renderLayers() {
+    styleStamp++;
+    queueMicrotask(() => $("styleBox") && renderStyleBox());
     syncAdjControls();
     onLayersShown?.(); // the denoise preview follows the picked layer (set further down; var: hoisted, null until then)
     const box = $("layers");
@@ -789,7 +930,7 @@
     [...doc.layers].reverse().forEach((l) => {
       const i = doc.layers.indexOf(l);
       const row = document.createElement("div");
-      row.className = `layer${i === doc.active ? " active" : ""}`;
+      row.className = `layer${i === doc.active ? " active" : ""}${A?.isClipped(l) ? " clipped" : ""}`;
       const thumb = document.createElement("canvas");
       thumb.width = 80;
       thumb.height = 60;
@@ -905,9 +1046,90 @@
     remember(T("duplicate", "Duplicate layer"));
     const c = makeLayer(`${l.name} copy`, l.canvas.width, l.canvas.height);
     c.ctx.drawImage(l.canvas, 0, 0);
-    Object.assign(c, { opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.mask ? { mask: copyCanvas(l.mask) } : {}) });
+    Object.assign(c, { opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.styles ? { styles: structuredClone(l.styles) } : {}), ...(l.clip ? { clip: true } : {}) });
     addLayer(c);
   };
+  // ---------- layer styles panel: drop shadow, glow, stroke, colour overlay, per layer, non-destructive ----------
+  // Fields per style: [key, label key, English label, min, max, step]. Every change keeps one history step per drag.
+  const STYLE_FIELDS = {
+    shadow: [["opacity", "sOpacity", "Opacity", 0, 100, 1], ["angle", "sAngle", "Angle", -180, 180, 1], ["distance", "sDistance", "Distance", 0, 100, 1], ["blur", "sBlur", "Blur", 0, 100, 1], ["spread", "sSpread", "Spread %", 0, 100, 1]],
+    glow: [["opacity", "sOpacity", "Opacity", 0, 100, 1], ["size", "sSize", "Size", 0, 100, 1]],
+    stroke: [["opacity", "sOpacity", "Opacity", 0, 100, 1], ["size", "sSize", "Size", 1, 60, 1]],
+    overlay: [["opacity", "sOpacity", "Opacity", 0, 100, 1]],
+  };
+  const STYLE_LABEL = { shadow: ["sShadow", "Drop shadow"], glow: ["sGlow", "Outer glow"], stroke: ["sStroke", "Stroke"], overlay: ["sOverlay", "Colour overlay"] };
+  let styleDirty = false; // one history step per drag, not one per tick
+  function renderStyleBox() {
+    const box = $("styleBox");
+    if (box.hidden) return;
+    box.textContent = "";
+    const l = active();
+    if (!l || l.adj || !LS) { const p = document.createElement("div"); p.className = "muted small"; p.textContent = T("sAdj", "An adjustment layer has no styles."); box.append(p); return; }
+    const touch = () => { if (!styleDirty) { remember(T("styleH", "Layer styles")); styleDirty = true; } };
+    for (const kind of LS.STYLE_KINDS) {
+      const st = l.styles?.[kind];
+      const sec = document.createElement("div");
+      sec.className = "stylesec";
+      const head = document.createElement("label");
+      head.className = "row stylehead";
+      const on = document.createElement("input");
+      on.type = "checkbox";
+      on.checked = !!st?.on;
+      on.onchange = () => {
+        styleDirty = false;
+        remember(T("styleH", "Layer styles"));
+        l.styles = { ...(l.styles ?? {}) };
+        if (on.checked) l.styles[kind] = LS.defaultStyle(kind); else delete l.styles[kind];
+        if (!LS.hasStyles(l.styles)) delete l.styles;
+        renderStyleBox();
+        draw();
+      };
+      const title = document.createElement("span");
+      title.textContent = T(STYLE_LABEL[kind][0], STYLE_LABEL[kind][1]);
+      head.append(on, title);
+      sec.append(head);
+      if (st?.on) {
+        const grid = document.createElement("div");
+        grid.className = "stylegrid";
+        const colour = document.createElement("input");
+        colour.type = "color";
+        colour.value = st.color;
+        colour.setAttribute("aria-label", T("sColour", "Colour"));
+        colour.oninput = () => { touch(); st.color = colour.value; draw(); };
+        colour.onchange = () => { styleDirty = false; };
+        grid.append(colour);
+        for (const [key, tk, en, min, max, step] of STYLE_FIELDS[kind]) {
+          const f = document.createElement("label");
+          f.className = "sfield";
+          const cap = document.createElement("span");
+          cap.className = "muted small";
+          cap.textContent = `${T(tk, en)} ${st[key]}`;
+          const r = document.createElement("input");
+          r.type = "range";
+          Object.assign(r, { min, max, step, value: st[key] });
+          r.oninput = () => { touch(); st[key] = Number(r.value); cap.textContent = `${T(tk, en)} ${st[key]}`; draw(); };
+          r.onchange = () => { styleDirty = false; };
+          f.append(cap, r);
+          grid.append(f);
+        }
+        if (kind === "stroke") {
+          const pos = document.createElement("select");
+          for (const [v, tk, en] of [["outside", "sOutside", "Outside"], ["inside", "sInside", "Inside"], ["center", "sCenter", "Center"]]) pos.append(new Option(T(tk, en), v));
+          pos.value = st.position;
+          pos.setAttribute("aria-label", T("sPos", "Position"));
+          pos.onchange = () => { remember(T("styleH", "Layer styles")); st.position = pos.value; draw(); };
+          grid.append(pos);
+        }
+        sec.append(grid);
+      }
+      box.append(sec);
+    }
+    const hint = document.createElement("div");
+    hint.className = "muted small";
+    hint.textContent = T("sHint", "Styles never change the layer's pixels; switch them off and the layer is as it was.");
+    box.append(hint);
+  }
+  $("fxBtn").onclick = () => { const b = $("styleBox"); b.hidden = !b.hidden; renderStyleBox(); };
   $("mergeDown").onclick = () => {
     const i = doc.active;
     if (i < 1) return;
@@ -917,7 +1139,9 @@
     below.ctx.save();
     below.ctx.globalAlpha = top.opacity;
     below.ctx.globalCompositeOperation = top.blend;
-    below.ctx.drawImage(shown(top), top.x - below.x, top.y - below.y);
+    const st = top.clip ? { canvas: clippedBitmap(top, doc.layers[A.clipBase(doc.layers, i)]), x: 0, y: 0 } : rendered(top);
+    if (st) below.ctx.drawImage(st.canvas, st.x - below.x, st.y - below.y);
+    else below.ctx.drawImage(shown(top), top.x - below.x, top.y - below.y);
     below.ctx.restore();
     doc.layers.splice(i, 1);
     doc.active = i - 1;
@@ -1027,8 +1251,20 @@
     renderLayers();
     draw();
   };
+  /** Photoshop's Create Clipping Mask (Alt+Ctrl+G) for a picture layer: it shows only where the layer under it has picture. */
+  function toggleLayerClip() {
+    const l = active();
+    if (!l || l.adj || doc.active < 1) return;
+    remember(T("hLayerClip", "Clip to the layer below"));
+    if (l.clip) delete l.clip; else l.clip = true;
+    renderLayers();
+    draw();
+  }
+  $("layerClip").onchange = toggleLayerClip;
   function syncAdjControls() {
     const l = active();
+    $("layerClip").disabled = !l || !!l.adj || doc.active < 1;
+    $("layerClip").checked = !!l?.clip;
     // "Clip to the layer below" is for an adjustment layer that has a layer under it.
     $("adjClip").disabled = !l?.adj || doc.active < 1;
     $("adjClip").checked = !!l?.adj?.clip;
@@ -1394,7 +1630,11 @@
   }
   /** One layer as an item for the graphics-card stack (gl-blend.js), or null when only the canvas path can do it. */
   function glItem(l) {
-    if (!l.adj) return { canvas: l.canvas, x: l.x, y: l.y, opacity: l.opacity, blend: l.blend, mask: l.mask };
+    if (!l.adj && l.clip) return null; // clipped to the layer below: the canvas path in compose() does it
+    if (!l.adj) {
+      const st = rendered(l); // styles are baked into one picture-sized bitmap (its mask is already in it)
+      return st ? { canvas: st.canvas, x: st.x, y: st.y, opacity: l.opacity, blend: l.blend } : { canvas: l.canvas, x: l.x, y: l.y, opacity: l.opacity, blend: l.blend, mask: l.mask };
+    }
     if (l.adj.clip) return null; // clipped to the layer below: the canvas path in compose() does it
     const k = l.adj.kind;
     let adj = null;
@@ -1445,7 +1685,16 @@
           }
         }
       }
-      x.drawImage(effect ?? shown(l), l.adj ? 0 : l.x, l.adj ? 0 : l.y);
+      if (!effect && l.clip) {
+        // A clipped picture layer shows only where its base (the nearest unclipped layer below) has picture; a hidden base hides it.
+        const base = doc.layers[A.clipBase(doc.layers, i)];
+        if (!base || !base.visible || (base.guide && !guides)) continue;
+        x.drawImage(clippedBitmap(l, base), 0, 0);
+        continue;
+      }
+      const st = effect ? null : rendered(l);
+      if (st) x.drawImage(st.canvas, st.x, st.y);
+      else x.drawImage(effect ?? shown(l), l.adj ? 0 : l.x, l.adj ? 0 : l.y);
     }
     return c;
   }
@@ -1582,7 +1831,7 @@
   }
   const exportPng = () => flatten().toBlob((b) => download(`${docName}.png`, b), "image/png");
   const saveProject = () => {
-    const project = { kesherImage: 1, w: doc.w, h: doc.h, active: doc.active, layers: doc.layers.map((l) => ({ name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.text ? { text: l.text } : {}), ...(l.adj ? { adj: l.adj } : {}), png: l.canvas.toDataURL("image/png") })) };
+    const project = { kesherImage: 1, w: doc.w, h: doc.h, active: doc.active, layers: doc.layers.map((l) => ({ name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.text ? { text: l.text } : {}), ...(l.adj ? { adj: l.adj } : {}), ...(l.styles ? { styles: l.styles } : {}), ...(l.clip ? { clip: true } : {}), ...(l.mask ? { mask: l.mask.toDataURL("image/png") } : {}), png: l.canvas.toDataURL("image/png") })) };
     download(`${docName}.kesherimg`, new Blob([JSON.stringify(project)], { type: "application/json" }));
     msg(T("saved", "Saved"));
   };
@@ -1603,6 +1852,18 @@
         if (s.text && typeof s.text.value === "string") l.text = { ...s.text };
         // A project file is not trusted: only known kinds and plain numbers come in.
         if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1, ...(A.adjRange(s.adj) ? { range: s.adj.range } : {}), ...(s.adj.clip === true ? { clip: true } : {}), ...(s.adj.kind === "curves" && A.cleanCurve(s.adj.points) ? { points: A.cleanCurve(s.adj.points) } : {}), ...(s.adj.kind === "curves" && A.cleanChannels(s.adj.channels) ? { channels: A.cleanChannels(s.adj.channels) } : {}) };
+        // A project file is not trusted: styles are cleaned, the mask must be an image of the layer's size.
+        LS ||= await import("./layer-styles.js");
+        if (s.clip === true && !s.adj) l.clip = true;
+        const cs = LS.cleanStyles(s.styles);
+        if (cs) l.styles = cs;
+        if (typeof s.mask === "string" && s.mask.startsWith("data:image/png")) {
+          const mi = await loadImage(s.mask);
+          const m = makeMask(l, false);
+          m.getContext("2d").clearRect(0, 0, m.width, m.height);
+          m.getContext("2d").drawImage(mi, 0, 0, m.width, m.height);
+          l.mask = m;
+        }
         doc.layers.push(l);
       }
       doc.active = Math.min(p.active, doc.layers.length - 1);
@@ -1675,7 +1936,10 @@
     return out;
   }
   const RESTORE_KINDS = ["denoise-median", "denoise-bilateral", "autostraighten"]; // restore.js kinds (same list as there)
+  let RT = null; // retouch.js: clone, heal and spot heal (loaded at the first use of the tool)
   let A = null; // adjust.js, loaded at start (draw needs it at once)
+  let LS = null; // layer-styles.js: drop shadow, glow, stroke, overlay (loaded at start; a layer with styles needs it at once)
+  import("./layer-styles.js").then((m) => { LS = m; draw(); });
   import("./adjust.js").then((m) => { A = m; draw(); });
   let GL = null; // gl-adjust.js: lookup-table layers on the graphics card; null (or its null answers) = the canvas path
   import("./gl-adjust.js").then((m) => { GL = m.createGlLut(); draw(); }).catch(() => undefined);
@@ -2048,13 +2312,16 @@
     if ((e.ctrlKey || e.metaKey) && k === "d") { e.preventDefault(); $("selNone").click(); return; }
     if (k === " ") { spaceDown = true; stage.style.cursor = "grab"; e.preventDefault(); return; }
     if (k === "delete" || k === "backspace") return clearSelection();
-    const map = { u: "shape", t: "text", c: "crop", r: "gradient", b: "brush", e: "eraser", m: "rect", w: "wand", l: "lasso", v: "move", g: "fill", i: "picker", h: "hand" };
+    const map = { u: "shape", t: "text", c: "crop", r: "gradient", b: "brush", e: "eraser", m: "rect", w: "wand", l: "lasso", v: "move", g: "fill", i: "picker", h: "hand", s: "retouch", j: "retouch" };
+    if (k === "j" || k === "s") { $("rtMode").value = k === "j" ? "spot" : "clone"; $("rtMode").onchange(); }
     if (map[k]) setTool(map[k]);
     if (k === "[") $("size").value = String(Math.max(1, +$("size").value - 5));
     if (k === "]") $("size").value = String(+$("size").value + 5);
     $("sizeOut").textContent = $("size").value;
   });
   addEventListener("keyup", (e) => { if (e.key === " ") { spaceDown = false; setTool(tool); } });
+  $("rtSource").onclick = () => { settingSource = !settingSource; $("rtSource").classList.toggle("on", settingSource); if (settingSource) msg(T("rtHint", "Tap the place to copy from")); };
+  $("rtMode").onchange = () => { $("rtModeOnly").hidden = $("rtMode").value === "spot"; retouchOff = null; draw(); };
   $("size").oninput = () => ($("sizeOut").textContent = $("size").value);
   $("fit").onclick = fit;
 
@@ -2144,6 +2411,7 @@
     ["mLayer", "Layer", [
       ["newLayer", "New layer", "Ctrl+Shift+N", () => $("addLayer").click()],
       ["duplicate", "Duplicate layer", "Ctrl+J", () => $("dupLayer").click()],
+      ["hLayerClip", "Clip to the layer below", "Alt+Ctrl+G", toggleLayerClip],
       ["mergeDown", "Merge down", "Ctrl+E", () => $("mergeDown").click()],
       ["flattenAll", "Flatten image", "", flattenAll],
       ["h_lh", "Flip layer horizontally", "", () => flipLayer("h")],
@@ -2262,6 +2530,7 @@
     if (!(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
     if (e.altKey && k === "i") { e.preventDefault(); return openSize(); }
+    if (e.altKey && k === "g") { e.preventDefault(); return toggleLayerClip(); }
     const map = { n: () => (e.shiftKey ? $("addLayer").click() : $("newDialog").showModal()), s: saveProject, j: () => $("dupLayer").click(), e: () => (e.shiftKey ? exportPng() : $("mergeDown").click()), 0: fit, 1: () => zoomBy(1 / cam.scale), "=": () => zoomBy(1.25), "+": () => zoomBy(1.25), "-": () => zoomBy(0.8), i: () => (e.shiftKey ? $("selInvert").click() : undefined), enter: () => fromChat && ($("chatDialog").open ? $("chatDialog").close("ok") : sendToChat()) };
     if (map[k]) { e.preventDefault(); map[k](); }
   });
@@ -2430,7 +2699,7 @@
   }));
 
   // ---------- "?": the shortcuts ----------
-  const KEYS = [["U", "hShape", "Shape (Shift: square, circle, 45°)"], ["T", "hText", "Text"], ["B", "hBrush", "Brush"], ["E", "hEraser", "Eraser"], ["M", "rect", "Rectangle selection"], ["L", "lasso", "Lasso"], ["W", "hWand", "Magic wand"], ["V", "hMove2", "Move"], ["C", "crop", "Crop"], ["G", "hFill", "Fill"], ["R", "hGradient", "Gradient on the layer mask"], ["I", "picker", "Color picker"], ["H / Space", "hand", "Pan"], ["[  ]", "size", "Size"], ["X", "swap", "Swap colors"], ["Ctrl+Z / Ctrl+Y", "undo", "Undo / redo"], ["Ctrl+A / Ctrl+D", "selAll", "Select all / deselect"], ["Ctrl+J", "duplicate", "Duplicate layer"], ["Ctrl+E", "mergeDown", "Merge down"], ["Ctrl+S", "saveProject", "Save project"], ["Ctrl+Shift+E", "export", "Export PNG"], ["Ctrl+0", "fit", "Fit"], ["Ctrl+Enter", "toChat", "Send to the chat"], ["Del", "clear", "Clear"]];
+  const KEYS = [["U", "hShape", "Shape (Shift: square, circle, 45°)"], ["T", "hText", "Text"], ["B", "hBrush", "Brush"], ["E", "hEraser", "Eraser"], ["M", "rect", "Rectangle selection"], ["L", "lasso", "Lasso"], ["W", "hWand", "Magic wand"], ["V", "hMove2", "Move"], ["C", "crop", "Crop"], ["G", "hFill", "Fill"], ["R", "hGradient", "Gradient on the layer mask"], ["S / J", "hRetouch", "Clone stamp / Spot healing (the mode is in the bar)"], ["I", "picker", "Color picker"], ["H / Space", "hand", "Pan"], ["[  ]", "size", "Size"], ["X", "swap", "Swap colors"], ["Ctrl+Z / Ctrl+Y", "undo", "Undo / redo"], ["Ctrl+A / Ctrl+D", "selAll", "Select all / deselect"], ["Ctrl+J", "duplicate", "Duplicate layer"], ["Ctrl+E", "mergeDown", "Merge down"], ["Ctrl+S", "saveProject", "Save project"], ["Ctrl+Shift+E", "export", "Export PNG"], ["Ctrl+0", "fit", "Fit"], ["Ctrl+Enter", "toChat", "Send to the chat"], ["Del", "clear", "Clear"]];
   function showKeys() {
     $("keysTable").replaceChildren(...KEYS.map(([k, key, en]) => {
       const tr = document.createElement("tr");

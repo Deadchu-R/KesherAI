@@ -195,3 +195,19 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
   .tabpage[data-page="adjust"] .row.small input[type="checkbox"] { min-width: 24px; min-height: 24px; }
 }
 @media (max-width: 760px) { .dnpics canvas { max-width: 110px; } }
+
+/* Layer styles panel: wraps inside its box at 390 px, nothing wider than the panel. */
+.stylebox { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 6px; min-width: 0; max-height: 45vh; overflow-y: auto; overflow-x: hidden; }
+.stylesec { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.stylehead { gap: 6px; font-weight: 600; }
+.stylegrid { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; min-width: 0; padding-inline-start: 22px; }
+.sfield { display: flex; flex-direction: column; flex: 1 1 110px; min-width: 0; }
+.sfield .small { overflow-wrap: anywhere; }
+.stylegrid input[type="range"] { width: 100%; min-width: 0; }
+@media (max-width: 700px) { .stylegrid input[type="range"] { min-height: 36px; } .stylegrid input[type="color"] { min-width: 44px; min-height: 36px; } }
+#rtSource.on { background: var(--accent); color: #fff; }
+#rtModeOnly { display: inline-flex; gap: 8px; align-items: center; }
+#rtModeOnly[hidden] { display: none; }
+/* A clipped layer is indented with an arrow, like Photoshop's clipping mask. */
+.layer.clipped { margin-inline-start: 14px; }
+.layer.clipped::before { content: "\21B3"; color: var(--muted, #888); margin-inline-end: 2px; }

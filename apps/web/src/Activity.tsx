@@ -64,6 +64,8 @@ export function stepLabel(step: Step): string {
     make_pbr_texture: "stepTexture",
     make_ui_sprite: "stepSprite",
     texture_denoise: "stepTexDenoise",
+    style_image: "stepStyleImage",
+    heal_image: "stepHealImage",
     request_access: "stepAccess",
     unreal_write_source: "stepWrite",
     unity_write_script: "stepWrite",
