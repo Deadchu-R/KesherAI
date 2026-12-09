@@ -15,7 +15,6 @@ import { app, BrowserWindow, shell, dialog, ipcMain, powerSaveBlocker, globalSho
 import { join, resolve, sep } from "node:path";
 import { chmod, copyFile, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { totalmem, tmpdir } from "node:os";
 import { RequestLogGate, checkInstallerFile, installerRejectText } from "./host-guards.js";
@@ -23,7 +22,7 @@ import type { KesherServer } from "@kesher/core";
 import { SHORTCUTS, agentOverlayView, branding, shortcutKey, toAccelerator, type AgentOverlayFrame, type ShortcutMap, type UpdateWaits } from "@kesher/shared";
 import { BrowserPane } from "./browser-pane.js";
 import { displaySource } from "./displays.js";
-import { NATIVE_SWITCH, addonFile, loadAddon, pickCapturePath } from "./native-capture.js";
+import { addonFile } from "./native-capture.js";
 import { controlBar } from "./control-bar.js";
 import { agentOverlay } from "./agent-overlay.js";
 import { automationSwitches } from "./user-agent.js";
@@ -594,15 +593,12 @@ function startLogs(): void {
   mainLog = startMainLog(app, join(process.env.KESHER_DATA_DIR ?? join(app.getPath("home"), `.${branding.appId}`), "logs", "main.log"));
   watchChildren(mainLog);
   void watchHeap(mainLog);
-  // Remote control's capture path (docs/REMOTE_CAPTURE.md): JPEG unless the experimental native addon is switched on
-  // and works; the addon is only looked for when switched on.
-  const nativeOn = process.env[NATIVE_SWITCH] === "1";
-  const nativeAddon = nativeOn ? loadAddon(addonFile(process.resourcesPath ?? "", process.platform, process.arch), existsSync, createRequire(import.meta.url)) : undefined;
-  const capturePath = pickCapturePath(nativeOn, nativeAddon);
-  // The server process (packages/core/src/native-live.ts) loads the same file, and only when this says it works.
-  if (capturePath.path === "native") process.env.KESHER_NATIVE_ADDON = addonFile(process.resourcesPath ?? "", process.platform, process.arch);
+  // Remote control's native capture (docs/REMOTE_CAPTURE.md): this only tells the server process where the addon file is,
+  // when this build has one. Nothing is loaded here; the server loads and probes it when the owner switches "Faster
+  // capture" on (Settings > Computer > Remote control), and JPEG stays the default.
+  const nativeFile = addonFile(process.resourcesPath ?? "", process.platform, process.arch);
+  if (existsSync(nativeFile)) process.env.KESHER_NATIVE_ADDON = nativeFile;
   else delete process.env.KESHER_NATIVE_ADDON;
-  if (nativeOn) mainLog(`remote capture: ${capturePath.path === "native" ? `native (${capturePath.capture} + ${capturePath.encoder})` : `JPEG (${capturePath.reason})`}`);
 }
 if (lockHeld) startLogs();
 /** `--headless` (or `--server`): run KesherAI without a window, as a server for the phone and other computers (the tray icon opens the window). */

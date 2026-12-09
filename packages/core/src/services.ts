@@ -176,6 +176,8 @@ export interface KesherServices {
   screen?: ScreenSource;
   /** The monitors and their pictures, from the desktop app (remote control with several monitors); absent without it. */
   displays?: import("./displays.js").DisplaySource;
+  /** The native remote capture switch (set by the remote-desktop routes): its state is shown in the chat card. */
+  nativeCapture?: import("./native-capture-switch.js").NativeCaptureSwitch;
   /** Knowledge bases: folders and web pages the models search, with sources. */
   knowledge: Knowledge;
   /** The library store: documentation downloaded once for offline work (each one a knowledge base). */

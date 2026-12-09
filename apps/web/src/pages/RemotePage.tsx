@@ -1,3 +1,4 @@
+import { NativeCaptureSection } from "../NativeCaptureSection";
 import { useEffect, useRef, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -169,6 +170,7 @@ function RemoteSetup() {
         <p className="muted small">{L("בלי קוד: הטלפון מבקש, ומאשרים כאן או בהתראה בטלפון שלכם (פעם אחת / תמיד / דחה). ", "Without a PIN: the phone asks, and you answer here or in the notification on your phone (once / always / deny). ")}{L("חמש טעויות בקוד נועלות ל-10 דקות. סשן נגמר אחרי 15 דקות בלי פעולה. כשהטלפון שולט, מופיע פס למעלה בחלון של KesherAI עם “נתק”.", "Five wrong PINs lock it for 10 minutes. A session ends after 15 idle minutes. While the phone is in control, a bar at the top of KesherAI's window has “Disconnect”.")}</p>
         <MonitorsOffHelp />
       </section>
+      <NativeCaptureSection />
     </div>
   );
 }
@@ -247,6 +249,7 @@ function RemoteControl() {
           {!needGoogle && <button type="button" disabled={asking} onClick={() => void ask()}>{asking ? L("מחכה לאישור של בעל המחשב…", "Waiting for the computer's owner…") : L("בלי קוד: לבקש אישור מבעל המחשב", "No PIN: ask the computer's owner")}</button>}
           <p className="muted small">{L("צריך להדליק את זה במחשב עצמו: בתפריט ← שליטה מרחוק (קוד ו״לאפשר שליטה מהטלפון״).", "Switch it on at the computer first: the menu → Remote control (a PIN and “Allow control from the phone”).")}</p>
         </form>
+        <NativeCaptureSection />
       </div>
     );
 

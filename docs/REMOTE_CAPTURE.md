@@ -94,10 +94,12 @@ Foundation, VideoToolbox, VA-API), so the picture never comes back to the CPU.
   FFmpeg path, one session at a time owns the addon, `view.d = "all"` and any trouble use the JPEG path.
   `main.ts` sets `KESHER_NATIVE_ADDON` for the server only when the addon passed the probe. CI builds the addon (also with
   `--features fake`); the release builds it on Windows into `resources/native/` (never stops a release).
-- `apps/desktop/src/native-capture.ts`: the addon is looked for only when `KESHER_NATIVE_CAPTURE=1`, only at
-  `resources/native/kesher-remote-capture-<platform>-<arch>.node` (never a configurable path), must report API
-  version 1 and a working backend; otherwise JPEG with the reason in main.log. `FallbackGuard`: a native failure
-  gives that call the JPEG picture; three in a row drop native until restart.
+- `apps/desktop/src/native-capture.ts` + `main.ts`: only tell the server where the addon file is, at
+  `resources/native/kesher-remote-capture-<platform>-<arch>.node` (never a configurable path).
+- `packages/core/src/native-capture-switch.ts`: the in-app switch (`remoteDesktop.nativeCapture`, default off;
+  `KESHER_NATIVE_CAPTURE=1` forces it on). Loads the addon only when wanted, API version 1, the probe must find a
+  working backend; otherwise JPEG with the reason shown in Settings. Three failures in a row drop native to JPEG
+  until the switch is saved again. `capture-measure.ts`: the "Measure" run and its small results file.
 - `packages/core/src/capture-meter.ts`: the JPEG path's baseline numbers, sent with every `pong` on the live socket.
 
 ### What is measured (on Roee's PC: RTX 3090, 2+ monitors; phone on the same Wi-Fi)
@@ -119,9 +121,13 @@ nothing visual breaks (mixed DPI, a monitor left of the main one, portrait). Unt
 
 ### How Roee measures the Windows backend (step 2)
 
-1. Install the release that has it. Start KesherAI with the environment variable `KESHER_NATIVE_CAPTURE=1` (for example
-   `set KESHER_NATIVE_CAPTURE=1` in a terminal, then start the app from it); main.log must say `remote capture: native (Dxgi + MediaFoundation (<encoder name>))`. If it says JPEG,
-   the reason after it is what Claude needs.
+1. Install the release that has it. In Settings > Computer > Remote control switch on "Faster capture (experimental)"
+   (it is also on the phone's Remote control screen; `KESHER_NATIVE_CAPTURE=1` still forces it on). The state line must
+   say native with the encoder name; if it says JPEG or "not available", the reason next to it is what Claude needs.
+   Quick PC-side numbers without a phone: press "Measure" (native then JPEG, 10 s each, scroll a page while it runs; the
+   chat tool `remote_capture_measure` and the MCP connector do the same). It shows frame time p50/p95, fps, CPU %, GPU
+   video-encode % (Windows, from `typeperf`) and kbps for both, and keeps the last five in `native-capture-measure.json`
+   in KesherAI's data folder. It covers capture and encode on the PC, not the Wi-Fi: steps 2 to 6 below still need the phone.
 2. Phone on the same Wi-Fi, Remote control, one 1080p monitor: 60 s idle, then 60 s scrolling a long web page. Then the
    same on the 1440p monitor. Then the same with the switch off (JPEG), for the baseline.
 3. Read the `stats` sent with every `pong` on the live socket (the same numbers as the JPEG baseline): `p50Ms` / `p95Ms`, `fps`, `cpuPct`, `kbps`.

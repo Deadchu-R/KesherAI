@@ -332,6 +332,26 @@ export class RemoteDesktop {
   }
 
   /**
+   * For the capture measurement (capture-measure.ts), which runs with no phone connected: the monitors and a way to take
+   * one JPEG picture of a monitor and report its size. Nothing is sent or kept; the picture is dropped at once.
+   *
+   * @returns undefined without the desktop app's screens.
+   */
+  measureSource(): { list: DisplayInfo[]; shot: (id: string, width: number) => Promise<number> } | undefined {
+    const src = this.screens();
+    const list = this.monitors();
+    if (!src || !list.length) return undefined;
+    return {
+      list,
+      shot: async (id, width) => {
+        const [shot] = await src.capture(width, [id]);
+        if (!shot) throw new Error("no picture");
+        return shot.image.length;
+      },
+    };
+  }
+
+  /**
    * Wakes the monitors when the picture is black (they went to sleep): moves the mouse onto the spot where it already
    * is, which counts as input to the system, as a touch on a real mouse would. It cannot unlock a locked computer.
    *

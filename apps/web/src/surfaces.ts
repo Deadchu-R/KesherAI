@@ -276,7 +276,7 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panelClass: "control-panel",
     tools: ["computer_screenshot", "computer_click", "computer_type", "computer_key", "computer_open_app"],
   }),
-  // Remote control of the PC (remote_control_status): the card shows the state, the panel is the Remote page (monitor picker, live picture, taps, trackpad) (RemoteSurface.tsx).
+  // Remote control of the PC (remote_control_status, remote_capture_*): the card shows the state, the panel is the Remote page (monitor picker, live picture, taps, trackpad, and the "Faster capture" switch with its measurement) (RemoteSurface.tsx).
   viewSurface({
     id: "remote-control",
     title: { he: "שליטה מהטלפון", en: "Remote control" },
@@ -284,7 +284,7 @@ export const BUILT_IN: readonly ChatSurface[] = [
     card: () => import("./RemoteSurface").then((m) => ({ default: m.RemoteCard })),
     panel: () => import("./RemoteSurface").then((m) => ({ default: m.RemotePanel })),
     panelClass: "remote-panel",
-    tools: ["remote_control_status"],
+    tools: ["remote_control_status", "remote_capture_status", "remote_capture_set", "remote_capture_measure"],
   }),
   // Word files: a `.docx` chat file and `docx_open` results open the document editor with "Save to Word" (WordPanel.tsx;
   // the server brings the file in and writes it back, one .bak; the phone sends file ids only).
