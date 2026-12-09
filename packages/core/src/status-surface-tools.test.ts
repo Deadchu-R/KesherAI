@@ -45,7 +45,7 @@ test("each tool opens its own surface and is read only", async () => {
   assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["limit_fallback_status", "read"], ["dispatcher_status", "read"], ["agent_board_status", "read"], ["task_review_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"], ["device_target_status", "read"], ["schedule_status", "read"]]);
   const out = await Promise.all(tools.map((t) => t.run({}, {} as never)));
   assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "limit-fallback", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "agent-board", data: { at: 42 } }, undefined, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }, { kind: "device-target", data: { at: 42, job: "image" } }, { kind: "schedule", data: { at: 42 } }]);
-  assert.match(out[7]!.output, /tail1234\.ts\.net/);
+  assert.match(out[8]!.output, /tail1234\.ts\.net/);
   assert.equal(out[1]!.output, "The autonomy loop is not running.");
 });
 
