@@ -23,8 +23,9 @@ PC
 - [ ] Persona web-research refresh; downloads state filter; connector "sent, not confirmed".
 - [ ] Autonomy hours 23:00-08:00 really keep task-inbox agents quiet in the day.
 
-Decisions (not checks)
-- [ ] Unload hours: should they respect "keep loaded" (now they override, incl. CPU pool)?
-- [ ] RAM 96 vs 64 GB for MoE; llama.cpp engine update approval.
-- [ ] Gemini step 2 for research #72 (watch) through a regular chat with the full report.
-- [ ] Architecture audit Q4-Q8; self-release switch (Settings > Task inbox > Autonomy).
+Decisions (answered 9.12 09:51)
+- [x] Unload hours: they override "keep loaded" (even the CPU pool), except while continuous work is really running (a task using the model right now); then it stays until the work ends. Build this exception.
+- [x] RAM: the PC has 96 GB (log shows 95,791 MB) - plan MoE with 96. Still open: ok to update the llama.cpp engine (needed for the newer MoE flags)? Roee did not understand: it is only an approval to update the local engine program.
+- [x] Research #72 step 2: skipped.
+- [ ] Architecture review: the line pointed to a file that does not exist; the review is docs/ARCHITECTURE_REVIEW.md ("The plan"); find the open questions there and ask again, or drop.
+- [ ] Self-release switch (Settings > Task inbox > Autonomy): lets KesherAI release by itself once PRs pass; today it only runs a dry run. Separate from the architecture review.
