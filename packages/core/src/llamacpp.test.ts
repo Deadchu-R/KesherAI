@@ -197,6 +197,26 @@ test("speedArgs: host-RAM prompt cache of 20 GB on a 64 GB computer, on builds t
   assert.deepEqual(LlamaEngine.speedArgs(["--cache-reuse", "0"], "b12110").features, ["lookup decoding"]);
 });
 
+test("speedArgs: the draft model only when nothing contradicts it (flag matrix)", () => {
+  const draft = { draft: "/m/draft.gguf" };
+  // On: a 0.5B draft proposes tokens the big model verifies; lookup decoding steps aside for it.
+  assert.deepEqual(LlamaEngine.speedArgs([], "b12110", { ...draft, ...small }), { args: ["--cache-reuse", "256", "--model-draft", "/m/draft.gguf"], features: ["prompt reuse", "draft model"] });
+  // Off with vision (mmproj): the draft never saw the picture.
+  assert.deepEqual(LlamaEngine.speedArgs([], "b12110", { ...draft, vision: true, ...small }).args.includes("--model-draft"), false);
+  // Off above temperature 0.8: verifying guesses against a hot sampler is what breaks the output.
+  assert.deepEqual(LlamaEngine.speedArgs([], "b12110", { ...draft, temp: 0.9, ...small }).args.includes("--model-draft"), false);
+  // Off in strict JSON / tool-call mode: one wrong proposed token fails the whole structured turn.
+  assert.deepEqual(LlamaEngine.speedArgs([], "b12110", { ...draft, strictJson: true, ...small }).args.includes("--model-draft"), false);
+  // The server's own --temp in the arguments counts the same as the setting.
+  assert.deepEqual(LlamaEngine.speedArgs(["--temp", "1.0"], "b12110", { ...draft, ...small }).args.includes("--model-draft"), false);
+  assert.deepEqual(LlamaEngine.speedArgs(["--temp=0.7"], "b12110", { ...draft, ...small }).args.includes("--model-draft"), true);
+  // The user's own speculative arguments win: nothing is added on top of them.
+  assert.deepEqual(LlamaEngine.speedArgs(["-md", "mine.gguf"], "b12110", { ...draft, ...small }).args.includes("--model-draft"), false);
+  assert.deepEqual(LlamaEngine.speedArgs(["--spec-type", "draft-mtp"], "b12110", { ...draft, ...small }).args.includes("--model-draft"), false);
+  // No draft file given: the old behaviour, lookup decoding on b12000.
+  assert.deepEqual(LlamaEngine.speedArgs([], "b12110", small).features, ["prompt reuse", "lookup decoding"]);
+});
+
 test("the slot's context is read from old and new llama-server logs, and from its arguments", () => {
   assert.deepEqual(LlamaEngine.slotFromLog("slot   load_model: id  0 | task -1 | new slot n_ctx_slot = 49152"), { tokens: 49152, slot: true });
   assert.deepEqual(LlamaEngine.slotFromLog("slot   load_model: id  0 | task -1 | new slot, n_ctx = 49152"), { tokens: 49152, slot: true });

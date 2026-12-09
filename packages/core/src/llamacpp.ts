@@ -359,7 +359,7 @@ export class LlamaEngine {
    * @param opts.label - Who runs it, in a few words (`main chat model`, `task dispatcher`…), shown on the Processor card.
    */
   constructor(
-    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; label?: string; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; kindSlots?: boolean; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
+    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; label?: string; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; kindSlots?: boolean; draft?: string; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
   ) {}
 
   /**
@@ -692,7 +692,7 @@ export class LlamaEngine {
    * @param opts.kindSlots - The "fixed slot per agent kind" setting (default off): see {@link LlamaEngine.kindSlotArgs}.
    * @returns The arguments to add and a short list of the features turned on (for the log).
    */
-  static speedArgs(args: readonly string[], version: string | undefined, opts: { lookup?: boolean; vision?: boolean; ramCache?: boolean; ramGiB?: number; kindSlots?: boolean } = {}): { args: string[]; features: string[] } {
+  static speedArgs(args: readonly string[], version: string | undefined, opts: { lookup?: boolean; vision?: boolean; ramCache?: boolean; ramGiB?: number; kindSlots?: boolean; draft?: string; temp?: number; strictJson?: boolean } = {}): { args: string[]; features: string[] } {
     const build = Number(/^b(\d+)$/.exec(version ?? "")?.[1] ?? 0);
     const add: string[] = [];
     const features: string[] = [];
@@ -701,7 +701,18 @@ export class LlamaEngine {
       features.push("prompt reuse");
     }
     const spec = args.some((a) => a.startsWith("--spec") || a === "-md" || a === "--model-draft");
-    if (build >= 12000 && opts.lookup !== false && !opts.vision && !spec) {
+    // Draft-model speculative decoding (a small 0.5B model proposes tokens the big model verifies).
+    // Auto-disabled when: vision (mmproj) is loaded, temperature above 0.8, or strict JSON/tool-call mode.
+    // The temperature is the one the server will run at: the setting wins, else `--temp` in the arguments,
+    // else llama-server's own default (0.8, which is allowed — only above it is the draft turned off).
+    const tempAt = args.findIndex((a) => a === "--temp" || a === "--temperature" || a.startsWith("--temp=") || a.startsWith("--temperature="));
+    const tempText = tempAt < 0 ? undefined : (args[tempAt]!.includes("=") ? args[tempAt]!.split("=")[1] : args[tempAt + 1]);
+    const temp = opts.temp ?? (tempText === undefined ? 0.8 : Number(tempText));
+    if (opts.draft && !opts.vision && !spec && LlamaEngine.useDraft({ vision: opts.vision, temperature: temp, strictJson: opts.strictJson })) {
+      add.push("--model-draft", opts.draft);
+      features.push("draft model");
+    }
+    if (build >= 12000 && opts.lookup !== false && !opts.vision && !spec && !opts.draft) {
       add.push("--spec-type", "ngram-simple", "--spec-draft-n-max", "16");
       features.push("lookup decoding");
     }
@@ -726,18 +737,33 @@ export class LlamaEngine {
   }
 
   /**
-   * The arguments that give the engine one slot for each agent kind (main chat, helper, other: the router's tiny
-   * prompt, a helper's long one) so none pushes another's cached prompt out, and `id_slot` pinning (llamaCppFields)
-   * can work. The slots share ONE context pool (`--kv-unified`): with a split pool the total context would have to
-   * triple, but a shared one costs no more memory than the one slot did, and one chat may still use all of it.
-   * Nothing is added when the setting is off, the build lacks `--kv-unified`, or the arguments already set the
-   * slot count (chats at once, or the user's own `-np`): those own the slots.
+   * Whether the draft-model speculative decoding should be used for a request, given its context.
+   * Auto-disabled when vision (mmproj) is loaded, temperature > 0.8, or strict JSON/tool-call mode is on —
+   * in each case speculative decoding either breaks the output or gains nothing.
    *
-   * @param args - The full argument list the server will get.
-   * @param build - The build number (0 when unknown).
-   * @param on - The setting.
-   * @returns The arguments to add (none when nothing applies).
+   * @param opts - The request context: vision flag, temperature, and whether strict JSON/tool-call mode is active.
+   * @returns True when draft-model decoding is safe to use.
    */
+  static useDraft(opts: { vision?: boolean; temperature?: number; strictJson?: boolean }): boolean {
+    if (opts.vision) return false;
+    if (opts.temperature !== undefined && opts.temperature > 0.8) return false;
+    if (opts.strictJson) return false;
+    return true;
+  }
+
+  /**
+   * The arguments that give the engine one slot for each agent kind (main chat, helper, other: the router's tiny
+    * prompt, a helper's long one) so none pushes another's cached prompt out, and `id_slot` pinning (llamaCppFields)
+    * can work. The slots share ONE context pool (`--kv-unified`): with a split pool the total context would have to
+    * triple, but a shared one costs no more memory than the one slot did, and one chat may still use all of it.
+    * Nothing is added when the setting is off, the build lacks `--kv-unified`, or the arguments already set the
+    * slot count (chats at once, or the user's own `-np`): those own the slots.
+    *
+    * @param args - The full argument list the server will get.
+    * @param build - The build number (0 when unknown).
+    * @param on - The setting.
+    * @returns The arguments to add (none when nothing applies).
+    */
   static kindSlotArgs(args: readonly string[], build: number, on: boolean): string[] {
     if (!on || build < KV_UNIFIED_BUILD) return [];
     if (args.some((a) => a === "-np" || a === "--parallel" || a === "--kv-unified" || a === "-kvu" || a === "--no-kv-unified")) return [];
@@ -772,6 +798,17 @@ export class LlamaEngine {
   setLookup(on: boolean | undefined): void {
     if (on === undefined) delete this.opts.lookup;
     else this.opts.lookup = on;
+  }
+
+  /**
+   * The draft model for speculative decoding (a small 0.5B model proposes tokens the big model verifies).
+   * Auto-disabled when vision (mmproj) is loaded, temperature > 0.8, or strict JSON/tool-call mode is on.
+   *
+   * @param path - Path to the draft model .gguf file; undefined to turn it off.
+   */
+  setDraft(path: string | undefined): void {
+    if (path === undefined) delete this.opts.draft;
+    else this.opts.draft = path;
   }
 
   /**
@@ -1211,7 +1248,7 @@ export class LlamaEngine {
       }
     }
     const vision = args.includes("--mmproj");
-    const fast = speed ? LlamaEngine.speedArgs(args, this.opts.version, { ...(this.opts.lookup !== undefined ? { lookup: this.opts.lookup } : {}), ...(this.opts.kindSlots !== undefined ? { kindSlots: this.opts.kindSlots } : {}), ...(this.opts.ramCache !== undefined ? { ramCache: this.opts.ramCache } : {}), vision }) : { args: [], features: [] };
+    const fast = speed ? LlamaEngine.speedArgs(args, this.opts.version, { ...(this.opts.lookup !== undefined ? { lookup: this.opts.lookup } : {}), ...(this.opts.kindSlots !== undefined ? { kindSlots: this.opts.kindSlots } : {}), ...(this.opts.ramCache !== undefined ? { ramCache: this.opts.ramCache } : {}), ...(this.opts.draft !== undefined ? { draft: this.opts.draft } : {}), vision }) : { args: [], features: [] };
     if (fast.features.length) this.log.push(`KesherAI: speed features on: ${fast.features.join(", ")}.`);
     const plain = args;
     args = [...args, ...fast.args];
