@@ -22,6 +22,7 @@ import { compareFromResult } from "./travel-compare-surface";
 import { toursFromResult } from "./tours-surface";
 import { readerFromResult } from "./research-reader-surface";
 import { usageFromResult } from "./provider-usage";
+import { reviewFromResult } from "./review-view";
 import { gcodeFromResult } from "./gemini-code-page";
 import { companionFromResult } from "./companion-surface";
 import { sandboxFromResult } from "./plugin-sandbox-view";
@@ -115,6 +116,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "stale-move": { fromResult: (tool, ok, _output, extra) => statusFromResult("stale-move", tool, ok, extra) },
   dispatcher: { fromResult: (tool, ok, _output, extra) => statusFromResult("dispatcher", tool, ok, extra) },
   "agent-board": { fromResult: (tool, ok, _output, extra) => statusFromResult("agent-board", tool, ok, extra) },
+  "task-review": { fromResult: (tool, ok, _output, extra) => reviewFromResult(tool, ok, extra) },
   logs: { fromResult: (tool, ok, _output, extra) => statusFromResult("logs", tool, ok, extra) },
   "own-network": { fromResult: (tool, ok, _output, extra) => statusFromResult("own-network", tool, ok, extra) },
   processor: { fromResult: (tool, ok, _output, extra) => statusFromResult("processor", tool, ok, extra) },

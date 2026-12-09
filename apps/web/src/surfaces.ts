@@ -549,6 +549,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./pages/AgentBoardSurface").then((m) => ({ default: m.AgentBoardPanel })),
     tools: ["agent_board_status"],
   }),
+  // An agent task's review pane (task_review_status): changed files, a diff per file, Approve / Reject / Ask for changes (pages/ReviewSurface.tsx).
+  viewSurface({
+    id: "task-review",
+    title: { he: "סקירת שינויים", en: "Review changes" },
+    kinds: ["task-review"],
+    card: () => import("./pages/ReviewSurface").then((m) => ({ default: m.ReviewCard })),
+    panel: () => import("./pages/ReviewSurface").then((m) => ({ default: m.ReviewPanel })),
+    tools: ["task_review_status"],
+  }),
   // The Logs page (logs_status): ignored-but-surging patterns and the top patterns of a log, with Keep ignoring / Stop ignoring / Show lines (pages/LogsSurface.tsx).
   viewSurface({
     id: "logs",

@@ -201,6 +201,8 @@ export interface HubClientDeps {
   geminiBatch?: ConnectorDeps["geminiBatch"];
   /** The connector's research kinds, move and cancel (see {@link ConnectorDeps}). */
   researchModes?: ConnectorDeps["researchModes"];
+  /** A task's review for `kesher_task` (read only; see {@link ConnectorDeps}). */
+  review?: ConnectorDeps["review"];
   /** The "Model jobs" view (comfy-jobs.ts; see {@link ConnectorDeps}). */
   modelJobs?: ConnectorDeps["modelJobs"];
   /** KesherAI's tools for other apps (tool-exposure.ts; see {@link ConnectorDeps}). */
@@ -566,6 +568,7 @@ export class HubClient {
         ...(deps.addResearch ? { addResearch: deps.addResearch } : {}),
         ...(deps.geminiBatch ? { geminiBatch: deps.geminiBatch } : {}),
         ...(deps.researchModes ? { researchModes: deps.researchModes } : {}),
+        ...(deps.review ? { review: deps.review } : {}),
         ...(deps.moveResearch ? { moveResearch: deps.moveResearch } : {}),
         ...(deps.cancelResearch ? { cancelResearch: deps.cancelResearch } : {}),
         ...(deps.modelJobs ? { modelJobs: deps.modelJobs } : {}),
