@@ -3,13 +3,17 @@
 // rotate). Pure helpers (no page access, RGBA byte arrays in and out), tested on their own
 // (packages/core/src/image-restore.test.ts). Nothing here loads a model.
 
+import { TEXTURE_KIND, textureDenoiseBand, textureWorkerParts } from "./texture-denoise.js";
+
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /** The kinds of this file the Adjustments list offers; each can only be applied (the result depends on the pixels). */
 export const RESTORE_KINDS = ["denoise-median", "denoise-bilateral", "autostraighten"];
+// The texture mode (texture-denoise.js) is a fourth worker kind, picked by the denoise panel's Texture mode switch
+// (not from the Adjustments list), so it is not in RESTORE_KINDS.
 
 /** The kinds that run in a Web Worker, band by band, with a live preview and Cancel (restore-run.js). */
-export const WORKER_KINDS = ["denoise-median", "denoise-bilateral"];
+export const WORKER_KINDS = ["denoise-median", "denoise-bilateral", TEXTURE_KIND];
 
 /**
  * Mixes a filtered picture back with the original: `amount` 100 = the full filter, 0 = the original (only the colour
@@ -208,23 +212,25 @@ export function detectSkew(data, w, h, opt = {}) {
  * the page painting between slices). The same maths as the whole-picture call, so slices put together equal it.
  * @param {string} kind one of WORKER_KINDS  @param {Uint8ClampedArray} data the whole RGBA picture  @param {number} w  @param {number} h
  * @param {number} amount the slider  @param {number} y0 first row  @param {number} y1 row after the last
+ * @param {{ map?: string, tileable?: boolean }} [opt] texture mode only: the map type and wrap-around (texture-denoise.js)
  * @returns {Uint8ClampedArray} RGBA bytes of the rows y0..y1
  */
-export function denoiseBand(kind, data, w, h, amount, y0, y1) {
+export function denoiseBand(kind, data, w, h, amount, y0, y1, opt) {
+  if (kind === "denoise-texture") return textureDenoiseBand(data, w, h, amount, y0, y1, opt);
   return kind === "denoise-median" ? medianDenoise(data, w, h, amount, y0, y1) : bilateralDenoise(data, w, h, amount, y0, y1);
 }
 
 /**
  * The source text of a classic Web Worker that runs denoiseBand. The page is sandboxed (no origin, no connections), so a
  * worker cannot be loaded by address; it is built from these very functions' own text instead, and the page's policy
- * allows blob: workers. Message in: `{ id, kind, buf, w, h, amount, y0, y1, band }` (buf = the RGBA bytes, handed over);
+ * allows blob: workers. Message in: `{ id, kind, buf, w, h, amount, y0, y1, band, opt }` (buf = the RGBA bytes, handed over);
  * messages out: `{ id, y0, y1, buf }` per finished band (handed over), then `{ id, done: true }`; a failure is `{ id, error }`.
  * @returns {string}
  */
 export function workerSource() {
   return [
     `const clamp = ${clamp.toString()};`,
-    mixBack.toString(), medianDenoise.toString(), bilateralDenoise.toString(), denoiseBand.toString(),
+    mixBack.toString(), medianDenoise.toString(), bilateralDenoise.toString(), textureWorkerParts(), denoiseBand.toString(),
     `self.onmessage = (e) => {
   const m = e.data;
   try {
@@ -232,7 +238,7 @@ export function workerSource() {
     const data = new Uint8ClampedArray(m.buf);
     for (let y = m.y0; y < m.y1; y += m.band) {
       const end = Math.min(m.y1, y + m.band);
-      const out = denoiseBand(m.kind, data, m.w, m.h, m.amount, y, end);
+      const out = denoiseBand(m.kind, data, m.w, m.h, m.amount, y, end, m.opt);
       self.postMessage({ id: m.id, y0: y, y1: end, buf: out.buffer }, [out.buffer]);
     }
     self.postMessage({ id: m.id, done: true });

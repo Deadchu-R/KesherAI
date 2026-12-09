@@ -93,6 +93,12 @@ input[type="range"] { accent-color: var(--accent); }
 .dnbox progress { flex: 1 1 80px; min-width: 0; height: 10px; }
 .dnbox .row { min-width: 0; }
 .dnbox .small { overflow-wrap: anywhere; }
+.dnrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.dnstate { overflow-wrap: anywhere; }
+.dntex { display: grid; gap: 6px; min-width: 0; }
+.dntex[hidden] { display: none; }
+.dnfield { display: grid; gap: 4px; min-width: 0; }
+.dnfield select { min-width: 0; max-width: 100%; }
 .ranges button { min-width: 32px; height: 32px; padding: 0 8px; border-radius: 16px; white-space: nowrap; }
 .ranges button[data-range]:not([data-range=""]) { width: 32px; padding: 0; background: var(--c); border: 2px solid transparent; }
 .ranges button.on { outline: 2px solid var(--accent); outline-offset: 1px; }

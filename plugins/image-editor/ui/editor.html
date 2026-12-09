@@ -185,6 +185,16 @@
               <figure><canvas id="dnBefore" aria-label="Before"></canvas><figcaption data-t="dnBefore">Before</figcaption></figure>
               <figure><canvas id="dnAfter" aria-label="After"></canvas><figcaption data-t="dnAfter">After</figcaption></figure>
             </div>
+            <div class="dnrow"><label class="row small"><input type="checkbox" id="dnTexture" /> <span data-t="dnTexture">Texture mode</span></label><span class="muted small dnstate" id="dnTextureState" data-t="dnOff">Off (default)</span></div>
+            <div class="dntex" id="dnTexBox" hidden>
+              <label class="small dnfield"><span data-t="dnMap">Map type</span>
+                <select id="dnMap" aria-label="Map type">
+                  <option value="albedo" data-t="dnMapAlbedo">Albedo (colour)</option><option value="normal" data-t="dnMapNormal">Normal</option><option value="roughness" data-t="dnMapRough">Roughness</option>
+                  <option value="height" data-t="dnMapHeight">Height</option><option value="ao" data-t="dnMapAo">Ambient occlusion</option><option value="packed" data-t="dnMapPacked">Packed (ORM, each channel)</option>
+                </select></label>
+              <label class="row small"><input type="checkbox" id="dnTile" checked /> <span data-t="dnTile">Seam-safe (tileable)</span></label>
+              <span class="muted small" id="dnTexNote" data-t="dnTexNote">Keeps the edges matching when the texture repeats, and keeps detail.</span>
+            </div>
             <div class="row"><progress id="dnProg" max="1" value="0" hidden aria-label="Progress"></progress><button id="dnCancel" hidden data-t="dnCancel">Cancel</button></div>
             <span class="muted small" id="dnNote" data-t="dnNote">Preview of a piece at full size; Apply works on the whole picture.</span>
           </div>
