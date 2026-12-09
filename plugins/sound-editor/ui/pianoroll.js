@@ -3,9 +3,24 @@
 // so the maths is tested on its own (packages/core/src/sound-pianoroll.test.ts); the notes themselves are edited with
 // synth.js (toggleNote, quantize, ...).
 import { GRID, noteName, snap } from "./synth.js";
+import { DRUM_RANGE, drumLabel } from "./drums.js";
 
 /** The roll's fixed sizes in CSS pixels: a finger-sized row, the key gutter on the left, and the pitches shown (C3 to C6). */
 export const ROLL = { rowPx: 18, beatPx: 40, gutterPx: 34, low: 48, high: 84 };
+
+/** The rows the roll shows for a melody (C3 to C6) and for the drum kit (General MIDI drums, B1 to B3). */
+const RANGES = { melody: { low: 48, high: 84, gutterPx: 34 }, drums: { ...DRUM_RANGE, gutterPx: 62 } };
+let drumMode = false;
+
+/**
+ * Switches the rows between the melody range and the drum kit's (each row then carries a drum's name). The edit code
+ * reads `ROLL.low/high` on every call, so one call here is all a page needs before it draws again.
+ * @param {boolean} drums true for the drum kit
+ */
+export function setRollMode(drums) {
+  drumMode = !!drums;
+  Object.assign(ROLL, drumMode ? RANGES.drums : RANGES.melody);
+}
 
 /**
  * How many beats the roll shows: the notes' end plus room to add more, never less than 8 nor more than the grid's limit.
@@ -105,8 +120,9 @@ export function drawRoll(g, beats, notes, colors, active = -1, selected = [], ba
   g.textBaseline = "middle";
   for (let n = ROLL.high; n >= ROLL.low; n--) {
     const y = (ROLL.high - n) * ROLL.rowPx;
-    if (isBlack(n)) { g.fillStyle = colors.dark; g.fillRect(ROLL.gutterPx, y, w - ROLL.gutterPx, ROLL.rowPx); }
-    if (n % 12 === 0) { g.fillStyle = colors.ink; g.fillText(noteName(n), 3, y + ROLL.rowPx / 2); }
+    if (!drumMode && isBlack(n)) { g.fillStyle = colors.dark; g.fillRect(ROLL.gutterPx, y, w - ROLL.gutterPx, ROLL.rowPx); }
+    if (drumMode) { const d = drumLabel(n); if (d) { g.fillStyle = colors.ink; g.fillText(d, 3, y + ROLL.rowPx / 2); } }
+    else if (n % 12 === 0) { g.fillStyle = colors.ink; g.fillText(noteName(n), 3, y + ROLL.rowPx / 2); }
   }
   g.strokeStyle = colors.line;
   g.lineWidth = 1;

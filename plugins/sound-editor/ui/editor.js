@@ -24,7 +24,7 @@
     instMix: "ערבב מעל הסאונד", withChords: "אקורדים מתחת", cPiano: "פסנתר", cGuitar: "גיטרה", cStrings: "כלי קשת", cChoir: "מקהלה", instReplace: "החלף בכלי", instS: "כלי", instHint: "זמזם או שרוק צלילים נפרדים (\"טה טה\" עוזר); ביטבוקס הופך לתופים. הכלים: FluidR3 (CC BY 3.0, Frank Wen).",
     found: (n) => `נמצאו ${n} תווים`, hitsFound: (n) => `נמצאו ${n} מכות`, none: "לא נמצאו תווים ברורים. נסה לזמזם חזק וברור יותר.", rendering: "מנגן את הכלי…", countIn: "ספירה…", recording: "מקליט… (R או עצור)", micNo: "אין גישה למיקרופון",
     keyName: (k) => `לסולם: ${k}`,
-    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", trackLevel: "עוצמת הרצועה", busFit: "התאם", busFit14: "התאם ל־14− LUFS", busFit16: "התאם ל־16− LUFS", busLufs: (v) => `עוצמה ${v} LUFS`, lufsHint: "עוצמה נתפסת (LUFS), כמו בסטרימינג", fitDone: (t, lim) => `הוגדר ל־${t} LUFS${lim ? " (המגביל הופעל)" : ""}`, fitShort: (v) => `הכי קרוב שאפשר: ${v} LUFS`, fitBusy: "מודד…", busLim: "מגביל −1 dB", busGr: (d) => `המגביל מנמיך עד ${d} dB`, liveLevel: "עוצמה חיה", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
+    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", wDrums: "תופים", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", trackLevel: "עוצמת הרצועה", busFit: "התאם", busFit14: "התאם ל־14− LUFS", busFit16: "התאם ל־16− LUFS", busLufs: (v) => `עוצמה ${v} LUFS`, lufsHint: "עוצמה נתפסת (LUFS), כמו בסטרימינג", fitDone: (t, lim) => `הוגדר ל־${t} LUFS${lim ? " (המגביל הופעל)" : ""}`, fitShort: (v) => `הכי קרוב שאפשר: ${v} LUFS`, fitBusy: "מודד…", busLim: "מגביל −1 dB", busGr: (d) => `המגביל מנמיך עד ${d} dB`, liveLevel: "עוצמה חיה", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
     humLoading: "מוצא תווים… (בפעם הראשונה נטען המודל)", humPct: (p) => `מוצא תווים… ${p}%`, humTooLong: "הקטע ארוך מדקה. בחר קטע קצר יותר.", humSilent: "אין צליל בקטע הזה.",
     humBlocked: "משחק רץ עכשיו, אז המודל לא נטען. נסה שוב אחרי המשחק.", humLoad: "לא הצלחנו לטעון את מודל התווים. טען את העמוד מחדש ונסה שוב.", humOutput: "מודל התווים החזיר תשובה לא תקינה.", humCheck: "לא ניתן לבדוק אם משחק רץ, אז המודל לא נטען.",
     toVoice: "🗣 בקול אחר…", voiceH: "בקול אחר", voiceText: "מה להגיד (מהשורה שנבחרה, או לכתוב)", voicePick: "הקול", voiceNone: "אין עדיין קולות: צור קול משלך בקול ← \"קול משלך\", או הפעל את הקול הטבעי בהגדרות ← דיבור.",
@@ -742,8 +742,9 @@
   function rollStop() { try { rollSrc?.stop(); } catch { /* already stopped */ } rollSrc = null; $("prPlay").textContent = T("prPlay", "▶ Play"); }
   /** Opens the panel, with these notes (a hum result being edited) or an empty grid. */
   async function rollOpen(notes = [], bpm) {
-    const [mod, syn] = await Promise.all([import("./pianoroll.js"), import("./synth.js")]);
-    roll = { notes: syn.cleanNotes(notes), mod, syn };
+    const [mod, syn, drums] = await Promise.all([import("./pianoroll.js"), import("./synth.js"), import("./drums.js")]);
+    roll = { notes: syn.cleanNotes(notes), mod, syn, drums };
+    mod.setRollMode($("prWave").value === drums.DRUMS); // the drum kit has its own rows
     rollSel.list = []; rollSel.mode = false;
     if (bpm) $("prBpm").value = String(Math.round(bpm));
     $("rollBox").hidden = false;
@@ -785,6 +786,8 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
+  // Drums use other rows (General MIDI percussion): switching the sound redraws the grid in that range.
+  $("prWave").addEventListener("change", () => { if (!roll) return; rollStop(); rollSel.list = []; rollBarRefresh(); roll.mod.setRollMode($("prWave").value === "drums"); rollDraw(); });
   $("prMidiIn").onclick = () => $("prMidiFile").click();
   $("prMidiFile").onchange = async () => {
     const f = $("prMidiFile").files[0];
@@ -794,14 +797,14 @@
     const r = midiToNotes(await f.arrayBuffer());
     if (r.error) { msg(he ? `קובץ ה-MIDI לא נקרא (${r.error})` : `Could not read that MIDI file (${r.error})`, true); return; }
     await rollOpen(r.notes, r.bpm);
-    if (r.drums && [...$("prWave").options].some((o) => o.value === "drums")) $("prWave").value = "drums";
+    if (r.drums || $("prWave").value === "drums") { $("prWave").value = r.drums ? "drums" : "saw"; roll.mod.setRollMode(r.drums); rollDraw(); }
     msg(he ? `נטענו ${r.notes.length} תווים${r.dropped ? `, ${r.dropped} מחוץ לטווח הושמטו` : ""}` : `Loaded ${r.notes.length} notes${r.dropped ? `, ${r.dropped} outside the range left out` : ""}`);
   };
   $("prPlay").onclick = async () => {
     if (rollSrc) return rollStop();
     if (!roll?.notes.length) return msg(T("prEmpty", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize"), true);
     ctx ??= new AudioContext();
-    const out = roll.syn.renderSynth(roll.notes, { ...rollOptions(), rate: ctx.sampleRate });
+    const out = roll.drums.renderRoll(roll.syn.renderSynth, roll.notes, { ...rollOptions(), rate: ctx.sampleRate });
     const buf = ctx.createBuffer(1, out.samples[0].length, ctx.sampleRate);
     buf.copyToChannel(out.samples[0], 0);
     const src = ctx.createBufferSource();
@@ -824,7 +827,7 @@
   /** Puts the roll's notes on a synth track at the start of the selection (or the start), like the hum result. */
   $("prAdd").onclick = () => {
     if (!roll?.notes.length) return msg(T("prEmpty", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize"), true);
-    const out = roll.syn.renderSynth(roll.notes, rollOptions());
+    const out = roll.drums.renderRoll(roll.syn.renderSynth, roll.notes, rollOptions());
     layers.push({ id: nextLayer++, name: T("synthName", "Synth"), samples: out.samples, src: out.samples, fx: [], at: sel?.[0] ?? 0, muted: false });
     after();
     msg(he ? HE.addedSound(T("synthName", "Synth")) : "Added: Synth");

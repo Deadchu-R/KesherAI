@@ -13,7 +13,7 @@
     <div class="row"><b class="grow" id="title"></b><span class="muted small" id="status" role="status"></span></div>
     <div class="row">
       <label class="row"><span id="lLen"></span> <select id="len"><option value="0.25">¼</option><option value="0.5" selected>½</option><option value="1">1</option><option value="2">2</option></select></label>
-      <label class="row"><span id="lWave"></span> <select id="wave"><option value="saw"></option><option value="triangle"></option><option value="square"></option><option value="sine"></option></select></label>
+      <label class="row"><span id="lWave"></span> <select id="wave"><option value="saw"></option><option value="triangle"></option><option value="square"></option><option value="sine"></option><option value="drums"></option></select></label>
       <label class="row"><input type="number" id="bpm" value="100" min="20" max="300" aria-label="BPM" /> BPM</label>
     </div>
     <div id="selBar"></div>
@@ -31,7 +31,8 @@
   </div>
   <script src="kesher.js"></script>
   <script type="module">
-    import { rollBeats, rollSize, drawRoll } from "./pianoroll.js";
+    import { rollBeats, rollSize, drawRoll, setRollMode } from "./pianoroll.js";
+    import { DRUMS, renderRoll } from "./drums.js";
     import { attachRollPointer, mountSelectionBar } from "./roll-view.js";
     import { cleanNotes, lengthBeats, quantize, renderSynth } from "./synth.js";
     import { midiToNotes, notesToMidi } from "./midi.js";
@@ -45,7 +46,7 @@
       count: (n) => L(`${n} תווים`, `${n} notes`), sent: L("נשלח לצ׳אט", "Sent to the chat"),
     };
     ["lLen", "lWave", "play", "quant", "clear", "ask", "midiOut", "midiIn"].forEach((id) => ($(id).textContent = TEXT[id]));
-    [...$("wave").options].forEach((o, i) => (o.textContent = [L("משונן", "Saw"), L("משולש", "Triangle"), L("מרובע", "Square"), L("סינוס", "Sine")][i]));
+    [...$("wave").options].forEach((o, i) => (o.textContent = [L("משונן", "Saw"), L("משולש", "Triangle"), L("מרובע", "Square"), L("סינוס", "Sine"), L("תופים", "Drums")][i]));
     let item = null, heldTitle = "", notes = [], timer = 0, src = null, ctx = null;
     const len = () => +$("len").value || 0.5;
     const beats = () => rollBeats(lengthBeats(notes));
@@ -71,7 +72,7 @@
       if (src) return stop();
       if (!notes.length) { $("status").textContent = TEXT.hint; return; }
       ctx ??= new AudioContext();
-      const out = renderSynth(notes, { bpm: +$("bpm").value || 100, rate: ctx.sampleRate, wave: $("wave").value });
+      const out = renderRoll(renderSynth, notes, { bpm: +$("bpm").value || 100, rate: ctx.sampleRate, wave: $("wave").value });
       const buf = ctx.createBuffer(1, out.samples[0].length, ctx.sampleRate);
       buf.copyToChannel(out.samples[0], 0);
       const s = ctx.createBufferSource();
@@ -84,12 +85,14 @@
     };
     $("quant").onclick = () => { selection.list = []; refreshBar(); notes = quantize(notes, Math.min(len(), 1)); draw(); save(); };
     $("clear").onclick = () => { stop(); selection.list = []; refreshBar(); notes = []; draw(); save(); };
-    $("bpm").onchange = $("wave").onchange = save;
+    $("bpm").onchange = save;
+    // Drums use other rows (General MIDI percussion): switching the sound redraws the grid in that range.
+    $("wave").onchange = () => { stop(); selection.list = []; refreshBar(); setRollMode($("wave").value === DRUMS); draw(); save(); };
     // MIDI file out (a download) and in (a chosen file); the notes keep their beats whatever the file's tempo does.
     $("midiOut").onclick = () => {
       if (!notes.length) { $("status").textContent = TEXT.hint; return; }
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([notesToMidi(notes, { bpm: +$("bpm").value || 100, name: heldTitle || item?.title || "", drums: $("wave").value === "drums" })], { type: "audio/midi" }));
+      a.href = URL.createObjectURL(new Blob([notesToMidi(notes, { bpm: +$("bpm").value || 100, name: heldTitle || item?.title || "", drums: $("wave").value === DRUMS })], { type: "audio/midi" }));
       a.download = `${(heldTitle || item?.title || "roll").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 60) || "roll"}.mid`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -103,7 +106,8 @@
       if (r.error) { $("status").textContent = TEXT.midiBad(r.error); return; }
       stop(); selection.list = []; refreshBar();
       notes = r.notes; $("bpm").value = String(r.bpm);
-      if (r.drums && [...$("wave").options].some((o) => o.value === "drums")) $("wave").value = "drums";
+      $("wave").value = r.drums ? DRUMS : $("wave").value === DRUMS ? "saw" : $("wave").value;
+      setRollMode($("wave").value === DRUMS);
       draw(); save();
       $("status").textContent = TEXT.midiLoaded(r.notes.length, r.dropped);
     };
@@ -120,7 +124,8 @@
       if (typeof v?.title === "string") { heldTitle = v.title.slice(0, 120); if (!i.title) $("title").textContent = heldTitle; } // a title the chat tool gave it
       notes = cleanNotes(v?.notes);
       if (Number.isFinite(v?.bpm)) $("bpm").value = String(Math.round(v.bpm));
-      if (["saw", "triangle", "square", "sine"].includes(v?.wave)) $("wave").value = v.wave;
+      if (["saw", "triangle", "square", "sine", DRUMS].includes(v?.wave)) $("wave").value = v.wave;
+      setRollMode($("wave").value === DRUMS);
       draw();
     }, (e) => { $("status").textContent = String(e.message ?? e); draw(); });
   </script>
