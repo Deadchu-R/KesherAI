@@ -4,9 +4,15 @@ import { api, isRemote } from "../api";
 import { DontSlowToggle, ErrorCard, JobMeters, PhaseTrack, VerifyActions, eta, gb, mbps, refreshDownloads, useDownloads, type Job } from "../Downloads";
 import { getLocale, t, he$, type StringKey } from "../i18n";
 import { Select } from "../ui/Select";
+import { Segmented } from "../ui/Segmented";
+import { categoryStyle } from "../category-hue";
+import { DOWNLOAD_STATES, countDownloadStates, filterDownloadGroups, type DownloadFilter, type DownloadState } from "../download-filter";
 import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/** The filter's labels (he, en). */
+const STATE_NAME: Record<DownloadState, [string, string]> = { running: ["רצות", "Running"], waiting: ["בתור", "Waiting"], finished: ["הסתיימו", "Finished"], failed: ["נכשלו", "Failed"] };
 
 /** How many finished downloads the page lists. */
 export const FINISHED_SHOWN = 30;
@@ -60,9 +66,13 @@ export function DownloadsPage() {
   const [verifyBig, setVerifyBig] = useState(true);
   const [problem, setProblem] = useState("");
   const [dragId, setDragId] = useState<string | undefined>();
-  const { running, queued, paused, finished, failed } = groupDownloads(all);
-  const speed = running.reduce((n, j) => n + (j.status === "downloading" ? j.speed : 0), 0);
-  const left = [...running, ...queued].reduce((n, j) => n + Math.max(0, (j.total ?? 0) - j.received), 0);
+  const light = document.documentElement.dataset.light === "1";
+  const [state, setState] = useState<DownloadFilter>("all");
+  const groups = groupDownloads(all);
+  const counts = countDownloadStates(groups);
+  // The summary and the pause buttons always count every download; only the lists below follow the filter.
+  const speed = groups.running.reduce((n, j) => n + (j.status === "downloading" ? j.speed : 0), 0);
+  const left = [...groups.running, ...groups.queued].reduce((n, j) => n + Math.max(0, (j.total ?? 0) - j.received), 0);
 
   const loadDrives = useCallback(() => void api<Drive[]>("/api/downloads/drives").then(setDrives).catch(() => undefined), []);
   useEffect(() => {
@@ -108,21 +118,22 @@ export function DownloadsPage() {
   };
 
   const driveName = (id: Drive["id"]) => (id === "heavy" ? L("כונן הנתונים הכבדים", "Heavy-data drive") : L("תיקיית ההורדות", "Download folder"));
-  const hasPause = running.length + queued.length > 0;
+  const { running, queued, paused, finished, failed } = filterDownloadGroups(groups, state);
+  const hasPause = groups.running.length + groups.queued.length > 0;
 
   return (
     <div className="page dl-page">
       <div className="row dl-page-head">
         <h1 className="grow">{t("downloads")}</h1>
         {hasPause && <button type="button" onClick={() => void act("pause-all")}>{L("השהה הכול", "Pause all")}</button>}
-        {paused.length > 0 && <button type="button" className="primary" onClick={() => void act("resume-all")}>{L("המשך הכול", "Resume all")}</button>}
+        {groups.paused.length > 0 && <button type="button" className="primary" onClick={() => void act("resume-all")}>{L("המשך הכול", "Resume all")}</button>}
       </div>
 
       <section className="card dl-summary" aria-label={L("סיכום", "Summary")}>
         <div className="dl-stats">
           <div><span className="muted small">{L("מהירות כוללת", "Total speed")}</span><strong className="mono" dir="ltr">{speed > 0 ? mbps(speed) : "—"}</strong></div>
-          <div><span className="muted small">{L("פעילות", "Active")}</span><strong>{running.length} / {max}</strong></div>
-          <div><span className="muted small">{L("בתור", "Waiting")}</span><strong>{queued.length}</strong></div>
+          <div><span className="muted small">{L("פעילות", "Active")}</span><strong>{groups.running.length} / {max}</strong></div>
+          <div><span className="muted small">{L("בתור", "Waiting")}</span><strong>{groups.queued.length}</strong></div>
           {speed > 0 && left > 0 && <div><span className="muted small">{L("זמן שנשאר לכולן", "Time left for all")}</span><strong>{eta(left / speed)}</strong></div>}
         </div>
         {drives.length > 0 && (
@@ -166,10 +177,16 @@ export function DownloadsPage() {
         {problem && <span className="error small">{problem}</span>}
       </section>
 
+      {all.length > 1 && (
+        <Segmented aria-label={L("סינון הורדות", "Filter downloads")} value={state} onChange={setState} options={[
+          { id: "all", label: L("הכול", "All") },
+          ...DOWNLOAD_STATES.filter((k) => counts[k] > 0 || state === k).map((k) => ({ id: k, label: `${L(...STATE_NAME[k])} ${counts[k]}` })),
+        ]} />
+      )}
       {all.length === 0 && <p className="muted">{L("אין הורדות כרגע. הורדה שתתחיל תופיע כאן.", "No downloads yet. One you start shows up here.")}</p>}
 
       {running.length > 0 && (
-        <section className="stack" aria-label={L("רצות עכשיו", "Running")}>
+        <section className="stack dl-group cat-coded" style={categoryStyle("running", light)} aria-label={L("רצות עכשיו", "Running")}>
           <h2>{L("רצות עכשיו", "Running")} <span className="muted small">{running.length}</span></h2>
           {running.map((j) => (
             <article key={j.id} className="card dl-item">
@@ -187,7 +204,7 @@ export function DownloadsPage() {
       )}
 
       {(queued.length > 0 || paused.length > 0) && (
-        <section className="stack" aria-label={L("בתור", "Queued")}>
+        <section className="stack dl-group cat-coded" style={categoryStyle("waiting", light)} aria-label={L("בתור", "Queued")}>
           <h2>{L("בתור", "Queued")} <span className="muted small">{queued.length + paused.length}</span></h2>
           {queued.length > 1 && <p className="muted small">{L("גררו כדי לשנות סדר, או השתמשו בחיצים. ההורדה הראשונה מתחילה ראשונה.", "Drag to change the order, or use the arrows. The first one starts first.")}</p>}
           <ol className="dl-queue">
@@ -236,7 +253,7 @@ export function DownloadsPage() {
       )}
 
       {finished.length > 0 && (
-        <section className="stack" aria-label={L("הסתיימו", "Finished")}>
+        <section className="stack dl-group cat-coded" style={categoryStyle("finished", light)} aria-label={L("הסתיימו", "Finished")}>
           <h2>{L("הסתיימו", "Finished")} <span className="muted small">{finished.length}</span></h2>
           {finished.map((j) => (
             <article key={j.id} className="card dl-item">
@@ -254,7 +271,7 @@ export function DownloadsPage() {
       )}
 
       {failed.length > 0 && (
-        <section className="stack" aria-label={L("נכשלו", "Failed")}>
+        <section className="stack dl-group cat-coded" style={categoryStyle("failed", light)} aria-label={L("נכשלו", "Failed")}>
           <h2>{L("נכשלו", "Failed")} <span className="muted small">{failed.length}</span></h2>
           {failed.map((j) => (
             <article key={j.id} className="card dl-item">

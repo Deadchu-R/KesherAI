@@ -22,3 +22,5 @@
   .dl-queue .dl-item { cursor: default; }
   .dl-handle { display: none; }
 }
+.dl-group.cat-coded h2 { border-inline-start: 3px solid var(--cat); padding-inline-start: 8px; min-width: 0; overflow-wrap: anywhere; font-size: 1rem; }
+.dl-group.cat-coded .dl-item { border-inline-start: 3px solid var(--cat); min-width: 0; }

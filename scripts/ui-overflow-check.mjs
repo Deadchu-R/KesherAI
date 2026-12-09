@@ -83,6 +83,13 @@ const MOCKS = [
   [/\/api\/models\/local$/, () => [{ name: `${LONG_EN}.gguf`, path: `/models/${LONG_EN}.gguf`, sizeBytes: 3e10, gguf: true, category: "chat" }]],
   [/\/api\/models\/load-settings\?/, () => ({ settings: { ctx: 32768, cpuMoe: 12 } })],
   [/\/api\/models\/moe-tune$/, () => ({ saved: { [`${LONG_EN}.gguf`]: { cpuMoe: 12, source: "plan", at: now, tokensPerSecond: 31.5 } }, build: "b9999", run: { model: `${LONG_EN}.gguf`, status: "failed", step: 2, steps: 6, gameStopped: true, error: "A game is running: tuning refused." } })],
+  [/\/api\/downloads$/, () => [
+    { id: "d1", label: `${LONG_EN}/${LONG_EN}.gguf`, url: "https://huggingface.co/x/a.gguf", dest: "models/a.gguf", status: "downloading", received: 6e9, total: 16e9, speed: 4e7, startedAt: now },
+    { id: "d2", label: LONG_HE, url: "https://huggingface.co/x/b.gguf", dest: "models/b.gguf", status: "queued", received: 0, total: 18e9, speed: 0, position: 1, startedAt: now },
+    { id: "d3", label: LONG_EN, url: "https://huggingface.co/x/c.gguf", dest: "models/c.gguf", status: "done", received: 2e9, total: 2e9, speed: 0, startedAt: now },
+    { id: "d4", label: LONG_HE, url: "https://huggingface.co/x/d.gguf", dest: "models/d.gguf", status: "failed", received: 1, total: 9e9, speed: 0, error: LONG_EN, startedAt: now },
+  ]],
+  [/\/api\/personas$/, () => ({ personas: [{ id: "p1", name: LONG_EN, icon: "🤖", instructions: LONG_HE, sources: [{ title: LONG_EN, url: `https://example.com/${"a".repeat(120)}` }], updatedAt: now }], templates: [] })],
   [/\/api\/study\/courses\/c1$/, () => COURSE],
   [/\/api\/study\/courses$/, () => [COURSE.course]],
   [new RegExp(`/api/conversations/${CHAT.id}-(sched|device)$`), null], // placeholder, replaced below per screen
@@ -124,7 +131,7 @@ const measure = ({ phone, focus, rootSel }) => {
     const parent = el.parentElement?.getBoundingClientRect();
     const ownText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
     const cut = ownText && cs.overflowX === "visible" && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && cs.display !== "inline";
-    const outOfParent = cs.position !== "fixed" && parent && parent.width > 0 && (r.right > parent.right + 2 || r.left < parent.left - 2) && getComputedStyle(el.parentElement).display !== "contents";
+    const outOfParent = cs.position !== "fixed" && !el.matches(".dl-count") && /* the top bar's download badge sits on its button's corner on purpose */ parent && parent.width > 0 && (r.right > parent.right + 2 || r.left < parent.left - 2) && getComputedStyle(el.parentElement).display !== "contents";
     const offScreen = r.right > W + 2 || r.left < -2;
     if (cut || outOfParent || offScreen) out.add(`${cut ? "text-cut " : ""}${outOfParent ? "past-parent " : ""}${offScreen ? "off-screen " : ""}${name(el)} (${Math.round(r.left)}-${Math.round(r.right)})`);
   }
@@ -194,6 +201,8 @@ const SCREENS = [
     await p.locator("#bevelSharp").click({ timeout: 3000 }).catch(() => undefined);
     await p.waitForTimeout(500);
   }, focus: "#bevelRow" },
+  { id: "downloads-filter", expect: /(סינון הורדות|Filter downloads|Running|רצות)/, label: "Downloads: state filter and colour-coded groups", hash: "#/downloads", steps: async (p) => { await click(p, /^(בתור|Waiting)/i); }, focus: ".dl-page" },
+  { id: "persona-refresh", expect: /(רענון מחקר|Refresh web research)/, label: "Personas > Edit: refresh web research block", hash: "#/personas", steps: async (p) => { await click(p, /^(עריכה|Edit)$/i); await p.locator(".persona-refresh input").first().fill("W".repeat(120)).catch(() => undefined); }, focus: ".persona-refresh" },
   { id: "moe-tune", expect: /(כוונון|Tune)/, label: "Models > gear: Tune for this PC (MoE)", hash: "#/models", steps: async (p) => { await click(p, /^(מקומי|Local|On this computer)/i); await p.waitForTimeout(500); await p.locator("button[title*='Load settings'], button[title*='הגדרות טעינה']").first().click({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(800); }, focus: "[data-testid=moe-tune]" },
 ];
 
