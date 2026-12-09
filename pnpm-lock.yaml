@@ -15,6 +15,8 @@ overrides:
   minimatch@>=10.0.0 <11.0.7: ^11.0.7
   typedoc>minimatch: 10.2.6
 
+pnpmfileChecksum: sha256-L53OF64twCdKXZ5RMkNDSYnA3sNyHlRn0Xi8lio0AQE=
+
 importers:
 
   .:
@@ -4909,7 +4911,6 @@ packages:
 
   ts-fsrs@6.0.0:
     resolution: {integrity: sha512-kX03GIEhXgBtUrgZuv7k7Aax8oYF3GCO0lASqJFw/8cvvI7qjE83J8IzFhHugux7//W0yquG7zidk3e9NRgEwg==}
-    engines: {node: '>=24.0.0'}
 
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
