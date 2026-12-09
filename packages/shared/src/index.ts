@@ -145,3 +145,4 @@ export * from "./lead-morning.js";
 export * from "./gemini-code-view.js";
 export * from "./own-tailnet.js";
 export * from "./scan-rules.js";
+export * from "./tool-exposure.js";

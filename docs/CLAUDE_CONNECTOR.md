@@ -104,3 +104,22 @@ the way Claude does. Run it through KesherAI on the PC:
    server log has no `access_token`.
 
 The same flow is covered without the network by `mcp-oauth.test.ts` (fake authorization server + MCP server).
+
+## KesherAI's own tools for any MCP client (WORK_LIST item 00)
+
+Besides the task tools, the connector opens KesherAI's tools for design, 3D, sound, pictures, video, game engines and study,
+so one prompt ("make a small game") can chain them from Claude, Gemini or any MCP client.
+
+- Three tools, the same on the PC's own MCP server (`/mcp`) and through the hub: `kesher_tools` (no arguments: the areas and
+  whether each is on; `area`, `query` or `name`: the tools, and with `name` the JSON schema), `kesher_call` (`tool`,
+  `arguments`) and `kesher_job` (`jobId`, `action` status or cancel). A quick tool answers at once; a long one (a model) answers
+  with a `jobId` (`xj-...`) and is followed with `kesher_job`. Through the hub a call waits about 3 s before it gives the job.
+- Nothing is listed by hand: `packages/core/src/tool-exposure.ts` reads KesherAI's chat tool list and puts each tool in an area by
+  name (`packages/shared/src/tool-exposure.ts`, `EXPOSURE_AREAS`). A new tool of the app is reachable the same day.
+- Gates, in order: "Claude connector may read and run" (everything) > the area's switch (Settings > Connector; areas that change
+  files start off, a "Game dev" preset turns on design, 3D, sound, pictures and engines) > the tool's own schema > the owner's
+  yes for every tool that is not read-only (state `awaiting_approval`; the owner answers on the Connector page, the chat card or
+  the phone, "Allow for 10 min" lets a chain run). A client can never answer it. Tools that run any code the caller writes
+  (`NEVER_EXPOSED`) are not offered at all. Text that comes back has the home folder and user name hidden and is cut.
+- Models stay closed: the exposure loads nothing; a tool loads its model at first use. Jobs are kept in memory for an hour.
+- Check on a real client: docs/DEVICE_CHECKS.md, "Connector".

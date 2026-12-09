@@ -19,6 +19,7 @@ import { systemRoutes } from "../routes/system.js";
 import type { KesherServices } from "../services.js";
 import type { TelegramBridge } from "../telegram.js";
 import { mcpServerRoutes } from "../routes/mcp-server.js";
+import { connectorToolsRoutes } from "../routes/connector-tools.js";
 import { phoneRoutes } from "../routes/phones.js";
 import { anthropicRoutes } from "../routes/anthropic.js";
 import { apiKeyRoutes } from "../routes/api-keys.js";
@@ -265,6 +266,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await inboxRoutes(app, services);
   await externalAgentRoutes(app, services);
   await mcpServerRoutes(app, services);
+  await connectorToolsRoutes(app, services);
   await phoneRoutes(app, services);
   await githubRoutes(app, services);
   await deviceRoutes(app, services);

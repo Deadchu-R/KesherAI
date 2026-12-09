@@ -492,6 +492,18 @@ export const BUILT_IN: readonly ChatSurface[] = [
     phone: "edit",
     versions: "none",
   },
+  // Settings > Connector (connector_tools_status): the areas of KesherAI's tools other AI apps may use, a switch each, the
+  // calls waiting for the owner's yes and the log; acts through its own API calls, also on the phone (ConnectorTools.tsx).
+  {
+    id: "connector-tools",
+    title: { he: "מחבר: כלים לאפליקציות אחרות", en: "Connector: tools for other apps" },
+    kinds: ["connector-tools"],
+    card: () => import("./ConnectorTools").then((m) => ({ default: m.ConnectorToolsCard })),
+    panel: () => import("./ConnectorTools").then((m) => ({ default: m.ConnectorToolsPanel })),
+    tools: ["connector_tools_status"],
+    phone: "edit",
+    versions: "none",
+  },
   // The Updates page (app_update_status): installed version, the wait for a free moment, the last rollback (AppUpdatesSurface.tsx).
   viewSurface({
     id: "app-updates",

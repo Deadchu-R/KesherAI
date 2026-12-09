@@ -204,6 +204,8 @@ export interface KesherServices {
   board?: TaskBoard;
   /** The task chat desk for the `manage_tasks` chat tool (hub-task-chat.ts); set once the hub client exists. */
   taskChat?: import("./task-manage-tool.js").TaskChatCall;
+  /** KesherAI's tools open to other AI apps through MCP (tool-exposure.ts; Settings > Connector). */
+  toolExposure?: import("./tool-exposure.js").ToolExposure;
   /** The lead chat's channel to Claude (lead-inbox.ts; the MCP tools kesher_lead_inbox and kesher_lead_reply). */
   leadInbox?: import("./lead-inbox.js").LeadInbox;
   /** The lead's morning pass and its decision memory (lead-morning.ts). */

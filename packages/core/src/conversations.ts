@@ -339,6 +339,21 @@ export class ConversationManager {
     return guest ? { tools: guestTurnTools(own.tools, guest), notes: [...own.notes, guestTurnNote(guest.name, guest.tools)] } : own;
   }
 
+  /** The tool list exposure reads (tool-exposure.ts) and when it was built: the list is rebuilt at most every 5 s. */
+  private exposable?: { at: number; tools: AgentTool[] };
+
+  /**
+   * KesherAI's tools as a chat of its own gets them (no chat id: no per-chat switches), for the MCP exposure
+   * (tool-exposure.ts), which picks the tools of its areas by name. Rebuilt at most every 5 seconds.
+   *
+   * @returns The tools.
+   */
+  exposableTools(): AgentTool[] {
+    const now = Date.now();
+    if (!this.exposable || now - this.exposable.at > 5000) this.exposable = { at: now, tools: this.toolsFor("chat").tools };
+    return this.exposable.tools;
+  }
+
   /** Chats whose running turn a guest's message started: the guest's name and whether tools ask the owner. */
   private readonly guestTurns = new Map<string, { name: string; tools: boolean }>();
   /**

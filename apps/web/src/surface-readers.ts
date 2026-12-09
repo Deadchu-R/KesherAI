@@ -28,6 +28,7 @@ import { sandboxFromResult } from "./plugin-sandbox-view";
 import { updatesFromResult } from "./plugin-updates-view";
 import { categoriesFromResult } from "./notify-categories-view";
 import { watchTestFromResult } from "./watch-notify-test-view";
+import { connectorToolsFromResult } from "./connector-tools-view";
 import { statusFromResult } from "./status-surfaces-view";
 import { leadFromResult } from "./lead-surface";
 import { designPublishFromResult } from "./design-publish-surface";
@@ -107,6 +108,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "plugin-sandbox": { fromResult: (tool, ok, _output, extra) => sandboxFromResult(tool, ok, extra) },
   "plugin-updates": { fromResult: (tool, ok, _output, extra) => updatesFromResult(tool, ok, extra) },
   "notify-categories": { fromResult: (tool, ok, _output, extra) => categoriesFromResult(tool, ok, extra) },
+  "connector-tools": { fromResult: (tool, ok, _output, extra) => connectorToolsFromResult(tool, ok, extra) },
   "watch-notify-test": { fromResult: (tool, ok, _output, extra) => watchTestFromResult(tool, ok, extra) },
   "app-updates": { fromResult: (tool, ok, _output, extra) => statusFromResult("app-updates", tool, ok, extra) },
   autonomy: { fromResult: (tool, ok, _output, extra) => statusFromResult("autonomy", tool, ok, extra) },

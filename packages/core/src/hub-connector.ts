@@ -42,6 +42,7 @@ import {
   type InboxTaskView,
   type ProviderQuota,
 } from "@kesher/shared";
+import { EXPOSURE_LIMITS, exposureJobData, type ExposureJobView } from "@kesher/shared";
 import { HELPER_ASKS, INBOX_APPROVALS } from "./agent-activity.js";
 import { hubInboxTask, type PendingApproval } from "./hub-client.js";
 import { geminiNote, planCodeTask, type CodeLimits } from "./connector-code.js";
@@ -93,6 +94,13 @@ export interface ConnectorDeps {
   };
   /** Whether the user let connected apps answer approval cards (`mcpServer.allowApprovals`). */
   allowApprovals?: () => boolean;
+  /** KesherAI's tools for other apps (tool-exposure.ts): find, call by name, follow or stop a job. Its own gates (area switches, the owner's yes) apply. */
+  tools?: {
+    directory(f: { area?: string; query?: string; name?: string }): unknown;
+    call(name: string, args: Record<string, unknown>, o: { waitMs: number }): Promise<{ ok: true; job: ExposureJobView } | { ok: false; error: string }>;
+    job(id: string): ExposureJobView | undefined;
+    cancel(id: string): ExposureJobView | undefined;
+  };
   /** One line to the app's log. */
   log?: (line: string) => void;
 }
@@ -364,6 +372,21 @@ export class ConnectorDesk {
         if (!this.deps.modelJobs || !q.jobId || !q.jobAction) return { ok: false, text: "This PC does not report model jobs." };
         const r = await this.deps.modelJobs.act(q.jobId, q.jobAction);
         return { ok: r.ok, text: r.text };
+      }
+      case "tool-list": {
+        if (!this.deps.tools) return { ok: false, text: "This PC does not open its tools to other apps (an older KesherAI)." };
+        return { ok: true, text: JSON.stringify(this.deps.tools.directory({ ...(q.area ? { area: q.area } : {}), ...(q.word ? { query: q.word } : {}), ...(q.tool ? { name: q.tool } : {}) })) };
+      }
+      case "tool-call": {
+        if (!this.deps.tools || !q.tool) return { ok: false, text: "This PC does not open its tools to other apps (an older KesherAI)." };
+        // The hub's line waits a few seconds: a longer tool answers with its job id, followed with kesher_job.
+        const r = await this.deps.tools.call(q.tool, q.toolArgs ?? {}, { waitMs: EXPOSURE_LIMITS.hubWaitMs });
+        return r.ok ? { ok: true, text: JSON.stringify(exposureJobData(r.job)) } : { ok: false, text: r.error };
+      }
+      case "tool-job": {
+        if (!this.deps.tools || !q.jobId) return { ok: false, text: "This PC does not open its tools to other apps (an older KesherAI)." };
+        const j = q.toolAction === "cancel" ? this.deps.tools.cancel(q.jobId) : this.deps.tools.job(q.jobId);
+        return j ? { ok: true, text: JSON.stringify(exposureJobData(j)) } : { ok: false, text: "No such job (it may be older than an hour, or the PC restarted)." };
       }
       case "approvals": {
         if (!this.deps.approvals) return { ok: false, text: "This PC has no approvals to show." };

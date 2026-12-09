@@ -5,6 +5,7 @@ import { isLocalRequest, pairedDeviceOf } from "../auth.js";
 import { findBridgeFile, mcpbFromDisk } from "../claude-extension.js";
 import { connectorTools } from "../mcp-connector-tools.js";
 import { travelMcpTools } from "../mcp-travel-tools.js";
+import { exposureMcpTools } from "../mcp-exposure-tools.js";
 import { userOnlyApproval } from "../hub-approvals.js";
 import type { FastifyInstance } from "fastify";
 import { branding } from "@kesher/shared";
@@ -60,7 +61,7 @@ export function summarizeEvents(events: Ev[], since: number, pending: Set<string
 
 /** All the server's tools: its own, the travel searches (read-only), then the Claude connector's task tools (the same desk and opt-in as the hub's). */
 function toolsOf(s: KesherServices): Tool[] {
-  return [...ownTools(s), ...travelMcpTools(s.conversations.travelSearchTools()), ...connectorTools(s.hub ? (q) => s.hub!.askConnector(q) : undefined, s.leadInbox && s.hub ? { inbox: s.leadInbox, allowed: () => s.hub!.connectorOn() } : undefined)];
+  return [...ownTools(s), ...travelMcpTools(s.conversations.travelSearchTools()), ...exposureMcpTools(s.toolExposure), ...connectorTools(s.hub ? (q) => s.hub!.askConnector(q) : undefined, s.leadInbox && s.hub ? { inbox: s.leadInbox, allowed: () => s.hub!.connectorOn() } : undefined)];
 }
 
 function ownTools(s: KesherServices): Tool[] {

@@ -17,17 +17,17 @@ import { parseAssignTo, type AssignTo } from "./task-assign.js";
 import type { StepNote } from "./task-steps.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
-export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action";
+export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job";
 
 /**
  * The ops the hub may send a second time after a try without an answer: reads (nothing changes) and the ones that
  * ignore a repeat (`research` returns the number it already made, `research-move` and `cancel` set a state). `add`,
  * `action`, `approve` and `job-action` are never repeated by the hub: the first may have been done.
  */
-export const CONNECTOR_RETRY_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "research", "research-move", "cancel"];
+export const CONNECTOR_RETRY_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel"];
 
 /** The ops that change something on the PC (the rest only read). A timeout on one of these leaves the outcome unknown. */
-export const CONNECTOR_WRITE_OPS: readonly ConnectorOp[] = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "batch-claim", "batch-done"];
+export const CONNECTOR_WRITE_OPS: readonly ConnectorOp[] = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done"];
 
 /** What the connector says when a write was sent to the PC but no answer came back: "accepted, not yet received". */
 export interface SentUnconfirmed {
@@ -62,7 +62,7 @@ export function sentUnconfirmed(op: ConnectorOp, why = ""): SentUnconfirmed | nu
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
 export const CONNECTOR_LANE_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "jobs"];
 
-export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action"];
+export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job"];
 
 /**
  * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
@@ -228,6 +228,13 @@ export interface ConnectorQuery {
   /** `job-action`: a model job (from `jobs`) and what to do with it. */
   jobId?: string;
   jobAction?: ConnectorJobAction;
+  /** `tool-list` / `tool-call` (KesherAI's tools for other apps, tool-exposure.ts): an area, a word, an exact tool name, and for a call its arguments. */
+  area?: string;
+  word?: string;
+  tool?: string;
+  toolArgs?: Record<string, unknown>;
+  /** `tool-job`: the call's job (`jobId`) and what to do (`status`, the default, or `cancel`). */
+  toolAction?: "status" | "cancel";
 }
 
 /** What the connector may do with a model job: stop it, or run the same graph again. */
@@ -340,6 +347,8 @@ export interface ConnectorAnswer {
 }
 
 const ID = /^[\w-]{1,64}$/;
+/** A tool's name (letters, digits, underscore). */
+const TOOL_NAME = /^[a-z][a-z0-9_]{0,59}$/;
 /** A string, on one line (newlines, tabs and other control characters become spaces), cut to `max`. */
 const str = (v: unknown, max: number): string => (typeof v === "string" ? v : "").replace(/[\p{Cc}]+/gu, " ").slice(0, max);
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
@@ -435,6 +444,28 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
     case "job-action": {
       if (typeof q.jobId !== "string" || !ID.test(q.jobId) || !CONNECTOR_JOB_ACTIONS.includes(q.jobAction as ConnectorJobAction)) return null;
       return { ...base, jobId: q.jobId, jobAction: q.jobAction as ConnectorJobAction };
+    }
+    case "tool-list": {
+      const area = typeof q.area === "string" && /^[a-z0-9]{1,16}$/.test(q.area) ? q.area : undefined;
+      const word = typeof q.word === "string" ? str(q.word, 60).trim() : "";
+      const tool = typeof q.tool === "string" && TOOL_NAME.test(q.tool) ? q.tool : undefined;
+      return { ...base, ...(area ? { area } : {}), ...(word ? { word } : {}), ...(tool ? { tool } : {}) };
+    }
+    case "tool-call": {
+      if (typeof q.tool !== "string" || !TOOL_NAME.test(q.tool)) return null;
+      const args = q.toolArgs ?? {};
+      if (!args || typeof args !== "object" || Array.isArray(args)) return null;
+      let size = 0;
+      try {
+        size = JSON.stringify(args).length;
+      } catch {
+        return null;
+      }
+      return size > 20_000 ? null : { ...base, tool: q.tool, toolArgs: args as Record<string, unknown> };
+    }
+    case "tool-job": {
+      if (typeof q.jobId !== "string" || !ID.test(q.jobId)) return null;
+      return { ...base, jobId: q.jobId, toolAction: q.toolAction === "cancel" ? "cancel" : "status" };
     }
     case "approve": {
       if (typeof q.conversationId !== "string" || !ID.test(q.conversationId) || typeof q.requestId !== "string" || !ID.test(q.requestId)) return null;

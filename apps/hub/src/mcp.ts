@@ -11,6 +11,7 @@ import { CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_KINDS, codeArgsFault, CONN
 import { sentUnconfirmed, type ConnectorOp } from "../../../packages/shared/src/hub-connector.js";
 import { parseResearchCall, RESEARCH_INPUT_SCHEMA, type ResearchSubmission } from "../../../packages/shared/src/research-submit.js";
 import { AGENT_LIMITS, batchCount, batchHowTo } from "../../../packages/shared/src/research-agents.js";
+import { EXPOSURE_AREAS } from "../../../packages/shared/src/tool-exposure.js";
 import { designBatchHowTo } from "../../../packages/shared/src/design-agents.js";
 import { CODE_INPUT_SCHEMA, parseCodeSubmission } from "../../../packages/shared/src/code-agents.js";
 import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../../packages/shared/src/design-submit.js";
@@ -323,13 +324,13 @@ export const MCP_TOOLS = [
   },
   {
     name: "kesher_job",
-    title: "Cancel or retry a model job",
-    description: "cancel takes a waiting job out of ComfyUI's queue or stops the running one; retry queues a finished, failed or cancelled job's graph again (refused while a game runs or ComfyUI is down; it never starts ComfyUI). jobId from kesher_jobs.",
+    title: "Follow, cancel or retry a job",
+    description: "status follows a job that kesher_call returned (jobId starting xj-): running, awaiting_approval (the owner has not answered in KesherAI), done (text and assetIds), failed or denied. cancel takes a waiting job out of ComfyUI's queue or stops the running one; retry queues a finished, failed or cancelled job's graph again (refused while a game runs or ComfyUI is down; it never starts ComfyUI). jobId from kesher_jobs.",
     inputSchema: {
       type: "object",
       properties: {
         jobId: { type: "string", description: "The job's id (from kesher_jobs).", pattern: "^[\\w-]{1,64}$" },
-        action: { type: "string", enum: ["cancel", "retry"] },
+        action: { type: "string", enum: ["cancel", "retry", "status"], description: "status follows a kesher_call job (jobId xj-...): running, awaiting_approval, done with its text, failed. cancel also stops one." },
         device: DEVICE_ARG,
       },
       required: ["jobId", "action"],
@@ -348,8 +349,33 @@ export const MCP_TOOLS = [
     name: "kesher_tools",
     title: "Find a KesherAI tool",
     description: "Lists this connector's tools with one line each, optionally only those matching a word (task, research, design, approve, quota…). Call it first when unsure which tool fits; it asks no device.",
-    inputSchema: { type: "object", properties: { query: { type: "string", maxLength: 60, description: "A word to look for in tool names and descriptions (any language of the tool text); empty lists all." } }, additionalProperties: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", maxLength: 60, description: "A word to look for in tool names and descriptions (any language of the tool text); empty lists all." },
+        area: { type: "string", enum: EXPOSURE_AREAS.map((a) => a.id), description: "Ask the PC for the tools of one area of KesherAI's own tools (design, 3d, sound, pictures, video, engines, study); run them with kesher_call." },
+        name: { type: "string", maxLength: 60, pattern: "^[a-z][a-z0-9_]*$", description: "Ask the PC for one of KesherAI's own tools by exact name, with its JSON schema." },
+        device: DEVICE_ARG,
+      },
+      additionalProperties: false,
+    },
     annotations: READ_ONLY,
+  },
+  {
+    name: "kesher_call",
+    title: "Run a KesherAI tool",
+    description: "Runs one of KesherAI's own tools on the PC by name with JSON arguments (design, 3D, sound, pictures, video, game engines, study; names and schemas from kesher_tools with area or name). A quick tool answers at once; a long one (a model making a picture or a 3D model) answers with a jobId to follow with kesher_job. A tool that changes things waits for the owner's yes in KesherAI (state awaiting_approval): never try to get around it. Needs the PC's \"Claude connector may read and run\" setting and the area turned on in KesherAI (Settings > Connector).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tool: { type: "string", maxLength: 60, pattern: "^[a-z][a-z0-9_]*$", description: "The tool's name (from kesher_tools)." },
+        arguments: { type: "object", description: "The tool's arguments, as its schema says." },
+        device: DEVICE_ARG,
+      },
+      required: ["tool"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
 ] as const;
 
@@ -376,6 +402,19 @@ export function toolDirectory(tools: ReadonlyArray<{ name: string; title?: strin
       const first = /^.*?[.!?](?=\s|$)/s.exec(t.description)?.[0] ?? t.description;
       return { name: t.name, summary: first.length > 160 ? `${first.slice(0, 157)}...` : first };
     });
+}
+
+/** The PC's tool answers carry their JSON in `text`; the hub passes it on as the structured answer (the PC already hid personal data). */
+function exposureAnswer(a: ConnectorAnswer, pc: string): { data: Record<string, unknown>; text: string } {
+  const text = a.text ?? "{}";
+  let data: Record<string, unknown> = {};
+  try {
+    const p = JSON.parse(text) as unknown;
+    if (p && typeof p === "object" && !Array.isArray(p)) data = p as Record<string, unknown>;
+  } catch {
+    data = { text };
+  }
+  return { data: { pc, ...data }, text };
 }
 
 const str = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
@@ -428,6 +467,8 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
         text: quotasText(a.quotas ?? []),
       }));
     case "kesher_tools": {
+      if (str(args.area, 16) || str(args.name, 60))
+        return viaPc(hub, grantId, args, { op: "tool-list", area: str(args.area, 16), word: str(args.query, 60), tool: str(args.name, 60) }, (a, pc) => exposureAnswer(a, pc));
       const found = toolDirectory(MCP_TOOLS, str(args.query, 60));
       return toolResult({ tools: found, ...(found.length ? {} : { note: "No tool matches; call kesher_tools with no query to list them all." }) });
     }
@@ -440,7 +481,11 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       return viaPc(hub, grantId, args, { op: "approvals" }, (a, pc) => ({ data: { pc, approvals: a.approvals ?? [], canAnswer: a.canAnswer === true }, text: approvalsText(a.approvals ?? [], a.canAnswer) }));
     case "kesher_jobs":
       return viaPc(hub, grantId, args, { op: "jobs" }, (a, pc) => ({ data: { pc, jobs: a.jobs ?? [], ...(a.ok ? {} : { error: a.text ?? "" }) }, text: a.jobs ? jobsText(a.jobs) : a.text ?? "No model jobs." }));
+    case "kesher_call":
+      return viaPc(hub, grantId, args, { op: "tool-call", tool: args.tool, toolArgs: args.arguments ?? {} }, (a, pc) => exposureAnswer(a, pc));
     case "kesher_job":
+      if (args.action === "status" || (typeof args.jobId === "string" && args.jobId.startsWith("xj-")))
+        return viaPc(hub, grantId, args, { op: "tool-job", jobId: args.jobId, toolAction: args.action === "cancel" ? "cancel" : "status" }, (a, pc) => exposureAnswer(a, pc));
       return viaPc(hub, grantId, args, { op: "job-action", jobId: args.jobId, jobAction: args.action }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "kesher_approve":
       return viaPc(hub, grantId, args, { op: "approve", conversationId: args.conversationId, requestId: args.requestId, decision: args.decision, forMinutes: args.forMinutes }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));

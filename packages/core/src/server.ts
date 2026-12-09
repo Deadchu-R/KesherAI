@@ -8,6 +8,9 @@
 import { MissingDependencyError } from "./lazy-deps.js";
 import { LeadMorning } from "./lead-morning.js";
 import { LeadInbox } from "./lead-inbox.js";
+import { ToolExposure, hideLocalDetails } from "./tool-exposure.js";
+import { exposureDirectory } from "./mcp-exposure-tools.js";
+import { connectorToolsTools } from "./connector-tools-tool.js";
 import { ClaudeUsageWatch } from "./claude-usage.js";
 import { claudeUsageRoutes } from "./routes/claude-usage.js";
 import { companionRoutes, readCompanionStatus, runCompanionCommand } from "./routes/companion.js";
@@ -766,7 +769,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     engine,
     library,
     projectFacts,
-    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => [...usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), ...geminiCodeTools({ view: () => taskInbox.chatCodeView() }), ...leadStatusTools({ tasks: () => taskInbox.list(), approvals: () => services.conversations.pendingApprovals().length }), ...companionStatusTools({ status: () => readCompanionStatus(paths.root) }), ...pluginSandboxTools({ plugins: () => claudePlugins.list(), extensions: () => extensions.list(), status: () => pluginSandbox.status() }), ...pluginUpdateTools({ settings: () => config.claudePlugins, last: () => pluginUpdater.lastResult(), marketplaces: () => claudePlugins.marketplaces() }), ...notifyCategoriesTools({ switches: () => config.notifications.categories, recent: () => notifier.sent }), ...watchNotifyTools(), ...statusSurfaceTools({ quietHours: () => config.notifications.quietHours, unloadHours: () => config.guard.unloadHours, version: () => updater.version(), guard: () => services.updateGuard?.view(), autonomy: () => services.autonomy?.view(), inbox: () => config.taskInbox, ownTailnet: () => config.privacy.ownTailnet, deviceTarget: (job, runOn) => devices.target(job, runOn) }), ...remoteControlTools({ settings: () => ({ enabled: !!config.remoteDesktop.enabled, hasPin: !!config.remoteDesktop.pinHash }), monitors: () => services.displays?.list() ?? [], capture: () => capturePathLabel(process.env) }), ...designPublishTools({ store: () => services.designProposals }), ...designCanvasTools({ store: () => services.designProposals }), ...geminiBatchTools({ list: () => services.geminiBatches?.list() }), ...tuneTools({ models: localGgufs, post: (body) => localCall<Record<string, unknown>>(config.port, "POST", "/api/models/moe-tune", body) })], diskTools: () => diskTools({ index: (drive) => loadIndexFor(paths.root, drive, diskEnv()), extra: () => loadImportedSource(paths.root, diskEnv()), env: diskEnv(), growth: () => diskGrowth(paths.root), dupes: () => readFile(join(paths.root, "disk-dupes.json"), "utf8").then((t) => JSON.parse(t) as DupeResult, () => undefined) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}), heavyRoute: { target: (job, runOn) => devices.target(job, runOn), peer: (id) => devices.peer(id), saveAsset: async (data, mimeType, from) => (await assets.save(data, mimeType, { sourceModelId: `device:${from}` })).id } }),
+    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => [...usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), ...geminiCodeTools({ view: () => taskInbox.chatCodeView() }), ...leadStatusTools({ tasks: () => taskInbox.list(), approvals: () => services.conversations.pendingApprovals().length }), ...companionStatusTools({ status: () => readCompanionStatus(paths.root) }), ...pluginSandboxTools({ plugins: () => claudePlugins.list(), extensions: () => extensions.list(), status: () => pluginSandbox.status() }), ...pluginUpdateTools({ settings: () => config.claudePlugins, last: () => pluginUpdater.lastResult(), marketplaces: () => claudePlugins.marketplaces() }), ...notifyCategoriesTools({ switches: () => config.notifications.categories, recent: () => notifier.sent }), ...watchNotifyTools(), ...connectorToolsTools(), ...statusSurfaceTools({ quietHours: () => config.notifications.quietHours, unloadHours: () => config.guard.unloadHours, version: () => updater.version(), guard: () => services.updateGuard?.view(), autonomy: () => services.autonomy?.view(), inbox: () => config.taskInbox, ownTailnet: () => config.privacy.ownTailnet, deviceTarget: (job, runOn) => devices.target(job, runOn) }), ...remoteControlTools({ settings: () => ({ enabled: !!config.remoteDesktop.enabled, hasPin: !!config.remoteDesktop.pinHash }), monitors: () => services.displays?.list() ?? [], capture: () => capturePathLabel(process.env) }), ...designPublishTools({ store: () => services.designProposals }), ...designCanvasTools({ store: () => services.designProposals }), ...geminiBatchTools({ list: () => services.geminiBatches?.list() }), ...tuneTools({ models: localGgufs, post: (body) => localCall<Record<string, unknown>>(config.port, "POST", "/api/models/moe-tune", body) })], diskTools: () => diskTools({ index: (drive) => loadIndexFor(paths.root, drive, diskEnv()), extra: () => loadImportedSource(paths.root, diskEnv()), env: diskEnv(), growth: () => diskGrowth(paths.root), dupes: () => readFile(join(paths.root, "disk-dupes.json"), "utf8").then((t) => JSON.parse(t) as DupeResult, () => undefined) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}), heavyRoute: { target: (job, runOn) => devices.target(job, runOn), peer: (id) => devices.peer(id), saveAsset: async (data, mimeType, from) => (await assets.save(data, mimeType, { sourceModelId: `device:${from}` })).id } }),
     coach,
     memory,
     computer,
@@ -875,6 +878,20 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.workerHost = options.workerHost;
   services.board = taskBoard;
   services.leadInbox = await new LeadInbox(join(paths.root, "lead-inbox.json")).load();
+  // KesherAI's tools for other AI apps (MCP): the registry reads the chat's tool list; gated by the connector opt-in and the area switches.
+  services.toolExposure = new ToolExposure({
+    catalog: () => services.conversations.exposableTools(),
+    switches: () => config.mcpServer.areas,
+    allowed: () => config.mcpServer.enabled !== false && services.hub?.connectorOn() === true,
+    scrub: hideLocalDetails,
+    log: (line) => {
+      try {
+        appendFileSync(join(paths.root, "logs", "main.log"), `${new Date().toISOString()} ${line}\n`);
+      } catch {
+        // a log that cannot be written never stops the server
+      }
+    },
+  });
   // The task inbox: Claude's tasks from the kesher-inbox branch; Antigravity runs only on the user's own Run.
   // The run guard's helpers: the loaded chat model (rescue, review) and the small router model on loan, CPU only (watchdog).
   const routerFile = async () => matchRecommended(await modelsOnComputer(services).catch(() => []), ROUTER_MODEL.repo, ROUTER_MODEL.filePattern)?.path;
@@ -1399,6 +1416,13 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         const env = { url: () => comfy.status().url };
         return action === "cancel" ? cancelComfyJob(env, id) : retryComfyJob(env, id, () => (services.gameSignal?.blocksLocal() ? "A game is running on the PC, so no model job starts now." : undefined));
       },
+    },
+    // KesherAI's tools for other apps: find, call, follow a job (tool-exposure.ts; its own gates apply).
+    tools: {
+      directory: (f) => exposureDirectory(services.toolExposure!, f),
+      call: async (name, args, o) => services.toolExposure?.call(name, args, o) ?? { ok: false as const, error: "Not ready." },
+      job: (id) => services.toolExposure?.job(id),
+      cancel: (id) => services.toolExposure?.cancel(id),
     },
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,
