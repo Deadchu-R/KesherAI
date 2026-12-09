@@ -79,7 +79,7 @@ export function ConnectionsPage() {
         ))}
       </div>
 
-      <section className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <section className="card" style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)" }}>
         <h2>{t("presets")}</h2>
         <div className="row">
           {presets.map((p) => (
@@ -87,7 +87,7 @@ export function ConnectionsPage() {
           ))}
         </div>
         <form
-          style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}
+          style={{ display: "grid", gap: "var(--sp-3)", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}
           onSubmit={(e) => {
             e.preventDefault();
             void add(form);

@@ -59,12 +59,12 @@ export function LocalEngineCard({ onAdded }: { onAdded: () => void }) {
 
   const why = probe && !probe.ok ? WHY[probe.why ?? ""] : undefined;
   return (
-    <section className="card" style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+    <section className="card" style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)", minWidth: 0 }}>
       <h2>{L("מנוע מקומי חיצוני", "External local engine")}</h2>
       <p className="muted small" style={{ overflowWrap: "anywhere" }}>
         {L("שרת תואם OpenAI שהפעלת בעצמך, במחשב הזה או ברשת הביתית. KesherAI לא מפעיל אותו ולא טוען ממנו מודל בזמן משחק.", "An OpenAI-compatible server you run yourself, on this computer or your home network. KesherAI never starts it, and sends it nothing while a game runs.")}
       </p>
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))" }}>
+      <div style={{ display: "grid", gap: "var(--sp-3)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))" }}>
         <label>{L("כתובת", "Address")}<input dir="ltr" placeholder="127.0.0.1:8080" value={url} onChange={(e) => { setUrl(e.target.value); setProbe(null); }} /></label>
         <label>{L("שם (לא חובה)", "Name (optional)")}<input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></label>
         <label>{L("מפתח (לא חובה)", "Key (optional)")}<input dir="ltr" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>

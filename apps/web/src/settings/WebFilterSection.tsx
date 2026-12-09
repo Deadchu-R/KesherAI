@@ -59,7 +59,7 @@ function SearchEngine() {
           </label>
         ))}
       </fieldset>
-      <div className="row small" style={{ flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+      <div className="row small" style={{ flexWrap: "wrap", gap: "var(--sp-2)", alignItems: "center" }}>
         {!remote && <button type="button" disabled={busy} onClick={check}>{busy ? L("בודק…", "Checking…") : L("בדוק עכשיו", "Check now")}</button>}
         <span className="muted">{st.last ? L(`הבדיקה האחרונה: ${new Date(st.last.at).toLocaleString("he-IL")}`, `Last check: ${new Date(st.last.at).toLocaleString()}`) : L("עוד לא נבדק מאז שהשרת עלה.", "Not checked since the server started.")}</span>
       </div>
@@ -94,7 +94,7 @@ function SearchKeys() {
         <div key={r.name} className="stack small">
           <span>{r.title} · {set[r.name] ? L("מוגדר ✓", "set ✓") : L("לא מוגדר", "not set")} <span className="muted">({r.note})</span></span>
           {!remote && (
-            <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
               <input dir="ltr" type="password" autoComplete="off" style={{ flex: "1 1 180px", minWidth: 0 }} value={draft[r.name]} onChange={(e) => setDraft({ ...draft, [r.name]: e.target.value })} placeholder={L("הדבק מפתח", "Paste a key")} />
               <button type="button" disabled={!draft[r.name].trim()} onClick={() => save(r.name, draft[r.name])}>{L("שמור", "Save")}</button>
               {set[r.name] && <button type="button" onClick={() => save(r.name, null)}>{L("הסר", "Remove")}</button>}

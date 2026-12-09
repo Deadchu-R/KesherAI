@@ -55,4 +55,4 @@ html, .messages, .page, .chat { scroll-padding-block: 64px 96px; }
 body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 
 /* Primary actions on a dialog sit apart from the cancel one (at least 12 px on a phone). */
-@media (max-width: 760px) { .dialog .row, .dialog-actions { gap: 12px; } }
+@media (max-width: 760px) { .dialog .row, .dialog-actions { gap: var(--sp-3); } }

@@ -308,7 +308,7 @@ function GoogleApps() {
         const on = g.services.includes(a.id);
         return (
           <div key={a.id} className="mcp-preset card-like">
-            <strong>{a.name}{on && <span className="pill good" style={{ marginInlineStart: 8 }}>{t("connected")}</span>}</strong>
+            <strong>{a.name}{on && <span className="pill good" style={{ marginInlineStart: "var(--sp-2)" }}>{t("connected")}</span>}</strong>
             <span className="muted small">{a.text}</span>
             {on ? (
               <span className="muted small">{g.email}</span>

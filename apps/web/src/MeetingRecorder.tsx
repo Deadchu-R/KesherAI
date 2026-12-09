@@ -177,14 +177,14 @@ function RecordingOption() {
   const save = (body: { keep?: boolean; days?: number }) => void api<{ keep: boolean; days: number }>("/api/journal/recordings", { method: "PUT", body }).then(setOpt);
   const choices = [7, 30, 90, 365];
   return (
-    <div className="stack" style={{ gap: 4 }}>
+    <div className="stack" style={{ gap: "var(--sp-1)" }}>
       <label className="check">
         <input type="checkbox" checked={opt.keep} onChange={(e) => save({ keep: e.target.checked })} />
         {L("לשמור את ההקלטה (התמלול עוקב אחרי הניגון)", "Keep the recording (the transcript follows playback)")}
       </label>
       {opt.keep && (
         <>
-          <label className="row small" style={{ gap: 8 }}>
+          <label className="row small" style={{ gap: "var(--sp-2)" }}>
             {L("לשמור למשך:", "Keep for:")}
             <select value={opt.days} onChange={(e) => save({ days: Number(e.target.value) })}>
               {[...new Set([...choices, opt.days])].sort((a, b) => a - b).map((d) => <option key={d} value={d}>{d === 365 ? L("שנה", "1 year") : L(`${d} ימים`, `${d} days`)}</option>)}
@@ -209,7 +209,7 @@ function SpeakersOption() {
   }, [st?.busy]);
   if (!st) return null;
   return (
-    <div className="stack" style={{ gap: 4 }}>
+    <div className="stack" style={{ gap: "var(--sp-1)" }}>
       <label className="check">
         <input type="checkbox" checked={st.on} onChange={(e) => void api<typeof st>("/api/journal/speakers", { method: "PUT", body: { on: e.target.checked } }).then(setSt)} />
         {L("להפריד בין הדוברים בשיחה (דובר 1, דובר 2…)", "Tell the people on the call apart (speaker 1, speaker 2…)")}

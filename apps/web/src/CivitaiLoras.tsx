@@ -73,7 +73,7 @@ export function CivitaiLoras({ onDownloaded }: { onDownloaded: () => void }) {
         {list?.map((l) => (
           <article key={l.versionId} className="civitai-card">
             {l.image ? <img src={withToken(`/api/civitai/image?url=${encodeURIComponent(l.image)}`)} alt="" loading="lazy" /> : <div className="civitai-noimg" aria-hidden="true">🎨</div>}
-            <div className="stack" style={{ gap: 4 }}>
+            <div className="stack" style={{ gap: "var(--sp-1)" }}>
               <b dir="auto">{l.name}</b>
               <span className="muted small" dir="auto">{[l.baseModel, l.version, mb(l.sizeBytes), l.downloads !== undefined ? `⬇ ${l.downloads.toLocaleString()}` : ""].filter(Boolean).join(" · ")}</span>
               {l.triggers.length > 0 && <span className="small" dir="auto">{L("מילות הפעלה: ", "Trigger words: ")}<code dir="ltr">{l.triggers.slice(0, 4).join(", ")}</code></span>}

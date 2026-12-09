@@ -150,7 +150,7 @@ function VideoChoice({ k, onChange, setup }: { k: Kind; onChange: () => void; se
       )}
       {k.comfy?.ready && !comfyModels.length && <p className="muted small">{L("הקבצים מוכנים. הפעל את ComfyUI למטה, והוא יופיע כאן לבחירה.", "The files are ready. Start ComfyUI below and it shows up here to choose.")}</p>}
       {comfyModels.length > 0 && (
-        <label className="row" style={{ gap: 8 }}>
+        <label className="row" style={{ gap: "var(--sp-2)" }}>
           {L("מי מייצר את הסרטונים:", "Who makes the videos:")}
           <Select value={viaComfy ? k.active! : ""} onChange={(e) => void use(e.target.value)}>
             <option value="">{L("המנוע המובנה (stable-diffusion.cpp)", "The built-in engine (stable-diffusion.cpp)")}</option>

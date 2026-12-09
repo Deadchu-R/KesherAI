@@ -451,7 +451,7 @@ function RecordingRow({ s, act }: { s: IdeaSession; act: (path: string, method: 
   const size = s.recording ? (s.recording.bytes >= 1024 ** 2 ? `${Math.round(s.recording.bytes / 1024 ** 2)} MB` : `${Math.max(1, Math.round(s.recording.bytes / 1024))} KB`) : "";
   const until = s.recording?.until ? new Date(s.recording.until).toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "numeric" }) : "";
   return (
-    <div className="ideas-recording row small" style={{ flexWrap: "wrap", gap: 8 }}>
+    <div className="ideas-recording row small" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
       <span className="muted">🎙 {L(`ההקלטה שמורה במחשב (${size})${until ? ` עד ${until}` : ""}`, `Recording kept on the computer (${size})${until ? ` until ${until}` : ""}`)}{s.language && ` · ${L("זוהה:", "Detected:")} ${langName(s.language)}`}</span>
       <Select value="" aria-label={L("תמלל שוב כ…", "Transcribe again as…")} onChange={(e) => e.target.value && void act("/retranscribe", "POST", { language: e.target.value }, L("מתמלל שוב; זה רץ במחשב", "Transcribing again; it runs on the computer"))}>
         <option value="">{L("תמלל שוב כ…", "Transcribe again as…")}</option>
@@ -472,7 +472,7 @@ function KeepAudioOption() {
   if (!opt) return null;
   const save = (body: Partial<Opt>) => void api<Opt>("/api/ideas/audio-settings", { method: "PUT", body }).then(setOpt, (e: Error) => toast(e.message));
   return (
-    <div className="stack ideas-keep-audio" style={{ gap: 4 }}>
+    <div className="stack ideas-keep-audio" style={{ gap: "var(--sp-1)" }}>
       <h3>{L("שמירת הקלטות לתמלול מחדש", "Keep recordings for re-transcribing")}</h3>
       <Select value={opt.keepAudio} aria-label={L("שמירת הקלטות", "Keep recordings")} onChange={(e) => save({ keepAudio: e.target.value as Opt["keepAudio"] })}>
         <option value="days">{L(`${opt.keepAudioDays} ימים`, `${opt.keepAudioDays} days`)}</option>

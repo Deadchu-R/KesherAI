@@ -1,16 +1,16 @@
 /* The one-tap Install card for optional parts (DepInstallCard.tsx): nothing leaves the box at 390 px or 1280 px. */
-.dep-card { display: grid; gap: 6px; min-width: 0; max-width: min(560px, 100%); padding: 10px 12px; border: 1px solid var(--border); border-radius: calc(10px * var(--r-scale, 1)); background: var(--panel-2); }
+.dep-card { display: grid; gap: 6px; min-width: 0; max-width: min(560px, 100%); padding: 10px var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-2); background: var(--panel-2); }
 .dep-card.failed { border-color: var(--danger, #d4554b); }
-.dep-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dep-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .dep-title, .dep-about, .dep-size, .dep-fail, .dep-done { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .dep-fail { color: var(--danger, #d4554b); }
-.dep-progress { display: grid; gap: 4px; min-width: 0; }
+.dep-progress { display: grid; gap: var(--sp-1); min-width: 0; }
 .dep-track { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .dep-bar { height: 100%; background: var(--accent, #4a8cff); transition: width .4s; max-width: 100%; }
-.dep-card .row { flex-wrap: wrap; gap: 8px; }
+.dep-card .row { flex-wrap: wrap; gap: var(--sp-2); }
 .dep-card button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; min-height: 40px; }
 /* Over the page, above the phone's bottom menu. */
-.dep-host { position: fixed; inset-inline: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 900; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+.dep-host { position: fixed; inset-inline: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 900; display: grid; gap: var(--sp-2); justify-items: center; pointer-events: none; }
 .dep-host > .dep-card { pointer-events: auto; width: 100%; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
 .dep-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 .dep-list .dep-card { max-width: 100%; }

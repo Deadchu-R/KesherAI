@@ -1,22 +1,22 @@
 /* A scene change on an approval card (SceneDiffCard.tsx). Works at 390 px: names and values wrap, nothing is cut. */
-.sd-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sd-card { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
 .sd-card p { margin: 0; }
 .sd-head { overflow-wrap: anywhere; line-height: 1.45; }
 .sd-counts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.sd-counts li, .sd-chip { font-size: 12.5px; padding: 2px 8px; border-radius: 999px; background: var(--hover, rgba(127,127,127,.12)); }
+.sd-counts li, .sd-chip { font-size: var(--fs-2); padding: 2px var(--sp-2); border-radius: 999px; background: var(--hover, rgba(127,127,127,.12)); }
 .sd-added { color: #2e9d57; }
 .sd-removed { color: var(--live, #d0443a); }
 .sd-changed { color: var(--accent); }
 .sd-objects { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.sd-obj { border: 1px solid var(--border, rgba(127,127,127,.3)); border-inline-start-width: 3px; border-radius: 8px; padding: 6px 8px; min-width: 0; }
+.sd-obj { border: 1px solid var(--border, rgba(127,127,127,.3)); border-inline-start-width: 3px; border-radius: 8px; padding: 6px var(--sp-2); min-width: 0; }
 .sd-obj.sd-added { border-inline-start-color: #2e9d57; color: inherit; }
 .sd-obj.sd-removed { border-inline-start-color: var(--live, #d0443a); color: inherit; }
 .sd-obj.sd-changed { border-inline-start-color: var(--accent); color: inherit; }
 .sd-obj-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; min-width: 0; }
 .sd-kind { font-size: 12px; font-weight: 600; }
 .sd-name { overflow-wrap: anywhere; min-width: 0; }
-.sd-comps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px !important; }
-.sd-props { width: 100%; border-collapse: collapse; margin-top: 4px; table-layout: fixed; font-size: 13px; }
+.sd-comps { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: 4px !important; }
+.sd-props { width: 100%; border-collapse: collapse; margin-top: var(--sp-1); table-layout: fixed; font-size: 13px; }
 .sd-props th { text-align: start; font-weight: 500; width: 38%; padding: 2px 6px 2px 0; vertical-align: top; overflow-wrap: anywhere; }
 .sd-props td { padding: 2px 0; overflow-wrap: anywhere; font-family: var(--mono, "IBM Plex Mono", monospace); }
 .sd-old { color: var(--live, #d0443a); text-decoration: line-through; }
@@ -28,7 +28,7 @@
 }
 
 /* The top-down before/after plan of a level change: side by side, stacked below 480 px (a 390 px phone). */
-.sd-plan { display: flex; flex-wrap: wrap; gap: 8px; }
+.sd-plan { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .sd-plan-side { margin: 0; flex: 1 1 160px; min-width: 0; }
 .sd-plan-side svg { width: 100%; height: auto; max-height: 220px; display: block; border-radius: 8px; }
 .sd-plan-side figcaption { text-align: center; margin-top: 2px; }

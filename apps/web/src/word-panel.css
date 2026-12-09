@@ -1,15 +1,15 @@
 /* A Word file in the chat's panel (WordPanel.tsx): a strip above the document editor. Wraps at 390 px, nothing is cut. */
-.word-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, #2b579a 12%, var(--panel)); }
+.word-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--sp-2); padding: 6px 10px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, #2b579a 12%, var(--panel)); }
 .word-badge { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 5px; background: #2b579a; color: #fff; font-weight: 700; font-size: 13px; flex: none; }
 .word-name { flex: 1 1 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-.word-save, .word-download { position: relative; min-height: 34px; padding: 4px 12px; font-size: 13px; }
+.word-save, .word-download { position: relative; min-height: 34px; padding: var(--sp-1) var(--sp-3); font-size: 13px; }
 .word-save:disabled { opacity: .55; }
 .word-dot { position: absolute; top: 3px; inset-inline-end: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 1px solid var(--panel); }
-.word-error { padding: 16px; }
+.word-error { padding: var(--sp-4); }
 @media (max-width: 480px) { .word-save, .word-download { flex: 1 1 140px; min-height: 40px; text-align: center; } }
-.word-confirm { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .45); padding: 16px; }
-.word-confirm-card { max-width: 360px; width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
-.word-confirm p { margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
-.word-confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.word-confirm { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .45); padding: var(--sp-4); }
+.word-confirm-card { max-width: 360px; width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-4); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.word-confirm p { margin: 0 0 var(--sp-3); font-size: var(--fs-3); line-height: 1.4; }
+.word-confirm-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .word-confirm-actions .btn { flex: 1 1 auto; min-height: 36px; }
 @media (max-width: 480px) { .word-confirm-card { max-width: 100%; } .word-confirm-actions .btn { flex: 1 1 100%; } }

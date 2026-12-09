@@ -56,11 +56,11 @@ export function CompanionPhoneLink() {
       {s.pairing && (
         <div className="stack small" role="status">
           <span>{L("בדף ה-Hub (מחוברים כבעלים) הזינו את הקוד ובדקו שטביעת האצבע זהה:", "On the hub page (signed in as the owner) enter this code and check the fingerprint matches:")}</span>
-          <strong dir="ltr" style={{ fontSize: 22, letterSpacing: 2 }}>{s.pairing.code}</strong>
+          <strong dir="ltr" style={{ fontSize: "var(--fs-6)", letterSpacing: 2 }}>{s.pairing.code}</strong>
           <span dir="ltr">{L("טביעת אצבע", "Fingerprint")} {s.pairing.fingerprint}</span>
         </div>
       )}
-      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+      <div className="row" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
         {!s.linked && !s.pairing && <button className="primary" disabled={busy} onClick={() => void call("pair")}>{L("חבר לטלפון", "Connect to the phone")}</button>}
         {s.linked && <button disabled={busy} onClick={() => void call("unlink")}>{L("נתק", "Disconnect")}</button>}
       </div>

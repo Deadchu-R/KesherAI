@@ -257,7 +257,7 @@ function DevFolders({ onChange }: { onChange: () => void }) {
     }
   };
   return (
-    <div className="stack" style={{ marginTop: 12 }}>
+    <div className="stack" style={{ marginTop: "var(--sp-3)" }}>
       <b className="small">🛠 {he ? "טעינת תיקייה (פיתוח)" : "Load a folder (development)"}</b>
       <p className="muted small">{he ? "תיקייה עם kesher-plugin.json נטענת מהמקום שלה ונטענת מחדש בכל שמירה. ליצירת תיקייה: pnpm create-plugin <id> --dir <תיקייה>." : "A folder with kesher-plugin.json loads from where it is and reloads on every save. To make one: pnpm create-plugin <id> --dir <folder>."}</p>
       <form className="row" onSubmit={(e) => { e.preventDefault(); if (folder.trim()) void send({ folder: folder.trim() }); }}>

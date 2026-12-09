@@ -87,7 +87,7 @@ export function NotificationsSection() {
       <label className="check"><input type="checkbox" checked={s.waiting} onChange={(e) => void put({ waiting: e.target.checked })} /> {L("כשסוכן מחכה לאישור או לתשובה", "When an agent waits for an approval or an answer")}</label>
       {s.waiting && (
         <>
-          <label className="row small" style={{ gap: 8, paddingInlineStart: 26 }}>
+          <label className="row small" style={{ gap: "var(--sp-2)", paddingInlineStart: 26 }}>
             {L("אחרי", "After")}
             <Select value={s.waitingSeconds ?? 60} onChange={(e) => void put({ waitingSeconds: Number(e.target.value) })}>
               {[0, 30, 60, 120, 300].map((n) => <option key={n} value={n}>{n === 0 ? L("מיד", "right away") : n < 60 ? L(`${n} שניות`, `${n} seconds`) : L(`${n / 60} דקות`, `${n / 60} min`)}</option>)}

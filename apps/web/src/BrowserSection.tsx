@@ -56,7 +56,7 @@ export function BrowserSection() {
         <p className="muted small">{L("ב-Firefox: הורד את הגרסה ל-Firefox, פתח ", "In Firefox: download the Firefox version, open ")}<Code>about:debugging#/runtime/this-firefox</Code>{L(", לחץ Load Temporary Add-on ובחר את קובץ ה-zip (עד שהתוסף יהיה בחנות של Firefox).", ", click Load Temporary Add-on and choose the zip (until the extension is in Firefox's store).")}</p>
         </>
       )}
-      <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+      <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
         <span className="muted small">{L("מפתח חיבור:", "Connection key:")}</span>
         <Code>{info.key}</Code>
         <button type="button" onClick={() => void clipboardWrite(info.key).then(() => setCopied(true), () => undefined)}>{copied ? L("הועתק", "Copied") : L("העתק", "Copy")}</button>

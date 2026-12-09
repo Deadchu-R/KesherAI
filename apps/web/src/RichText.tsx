@@ -294,7 +294,7 @@ function CodeBlock({ code, language }: { code: string; language?: string }) {
   const copy = () => void clipboardWrite(code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => undefined);
   return (
     <div className="md-code" {...(live ? { "data-artifact": artifactKey(code) } : {})}>
-      <div className="md-code-bar"><span className="muted small" dir="ltr">{language || L("קוד", "code")}</span><span className="row" style={{ gap: 4 }}>{live && <button type="button" className="primary small" onClick={() => openArtifact(code)}>{L("פתח חי ▸", "Open live ▸")}</button>}<button type="button" className="ghost small" onClick={copy}>{copied ? L("הועתק ✓", "Copied ✓") : L("העתק", "Copy")}</button></span></div>
+      <div className="md-code-bar"><span className="muted small" dir="ltr">{language || L("קוד", "code")}</span><span className="row" style={{ gap: "var(--sp-1)" }}>{live && <button type="button" className="primary small" onClick={() => openArtifact(code)}>{L("פתח חי ▸", "Open live ▸")}</button>}<button type="button" className="ghost small" onClick={copy}>{copied ? L("הועתק ✓", "Copied ✓") : L("העתק", "Copy")}</button></span></div>
       <CodeView code={code} language={language} />
     </div>
   );

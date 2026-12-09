@@ -122,7 +122,7 @@ export function ImagesPage() {
       {models.length === 0 && <p className="muted">{t("noModels")}</p>}
       <form
         className="card"
-        style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}
+        style={{ display: "grid", gap: "var(--sp-3)", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}
         onSubmit={(e) => {
           e.preventDefault();
           void generate();
@@ -167,7 +167,7 @@ export function ImagesPage() {
                 const on = l.name in chosen;
                 return (
                   <span key={l.name} className={`chip-text lora-chip${on ? " on" : ""}`}>
-                    <label className="row" style={{ gap: 4 }}>
+                    <label className="row" style={{ gap: "var(--sp-1)" }}>
                       <input type="checkbox" checked={on} onChange={(e) => setChosen((c) => { const n = { ...c }; if (e.target.checked) n[l.name] = 0.8; else delete n[l.name]; return n; })} />
                       <span dir="ltr" title={triggers[l.name]?.triggers.length ? triggers[l.name]!.triggers.join(", ") : undefined}>{l.name}{triggers[l.name]?.triggers.length ? " ✦" : ""}</span>
                     </label>
@@ -201,7 +201,7 @@ export function ImagesPage() {
       )}
       {busy && job && <ImagesProgress job={job} />}
       {error && <p className="error">{error}</p>}
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}>
+      <div style={{ display: "grid", gap: "var(--sp-3)", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}>
         {results.map((a) => (
           <figure key={a.id} style={{ margin: 0 }}>
             <img src={withToken(`/api/assets/${a.id}`)} alt={String(a.meta?.prompt ?? "")} style={{ width: "100%", borderRadius: 10 }} />
