@@ -16,6 +16,34 @@ export interface Duck {
 /** What each setting may be, and its default (the old fixed look: about -10 dB, voice above -30 dB). */
 export const DUCK_RANGE = { depth: { min: 3, max: 30, def: 10 }, threshold: { min: -50, max: -10, def: -30 } } as const;
 
+/**
+ * How fast the music goes down when the voice starts (`attack`) and comes back when it stops (`release`), in
+ * milliseconds. The old fixed look was 20 and 400.
+ */
+export const DUCK_TIMING = { attack: { min: 5, max: 200, def: 20 }, release: { min: 50, max: 2000, def: 400 } } as const;
+
+/** Ducking speed: `attack` and `release` in milliseconds. */
+export interface DuckTiming {
+  attack: number;
+  release: number;
+}
+
+/**
+ * Safe attack and release times from anything sent: each finite, whole milliseconds kept in range, missing ones at the
+ * default (so a music track sent before these existed sounds as it did).
+ *
+ * @param given - Untrusted input (`attack`, `release`).
+ * @returns Both numbers, always set.
+ */
+export function cleanDuckTiming(given: unknown): DuckTiming {
+  const g = (given && typeof given === "object" ? given : {}) as Record<string, unknown>;
+  const pick = (n: keyof DuckTiming): number => {
+    const v = g[n], r = DUCK_TIMING[n];
+    return typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(r.max, Math.max(r.min, v))) : r.def;
+  };
+  return { attack: pick("attack"), release: pick("release") };
+}
+
 const round1 = (x: number): number => Math.round(x * 10) / 10;
 
 /**

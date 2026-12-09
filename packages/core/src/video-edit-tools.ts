@@ -1,6 +1,6 @@
 /**
  * Chat tools for the video editor's pro features, so what the editor does on a timeline the chat can do on a file in its
- * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch) and `video_ripple_delete` (cut ranges out, the gap closes). Each reads a video in
+ * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch) `video_ripple_delete` (cut ranges out, the gap closes) and `video_duck_music` (music under the voice). Each reads a video in
  * the chat's folder, never changes it, and writes a new .mp4 under `shared/` with the same export the editor uses
  * (video-cut.ts). No model is loaded; FFmpeg is found or fetched at the first call.
  */
@@ -12,9 +12,10 @@ import type { AgentTool } from "@kesher/agent";
 import { resolveInWorkspace } from "@kesher/agent";
 import { ffInput } from "./ffmpeg-input.js";
 import { parseDuration } from "./storage.js";
-import { cutVideo, type Segment } from "./video-cut.js";
+import { cutVideo, type MusicTrack, type Segment } from "./video-cut.js";
 import { cleanRamp, RAMP_PRESETS, rampPieces, piecesDuration } from "./video-ramp.js";
 import { keepAround } from "./video-timeline.js";
+import { cleanDuck, cleanDuckTiming, DUCK_RANGE, DUCK_TIMING } from "./video-duck.js";
 
 /** What the tools need (tests give fakes). */
 export interface VideoEditDeps {
@@ -27,6 +28,7 @@ export interface VideoEditDeps {
 }
 
 const VIDEO_FILE = /\.(mp4|webm|mov|m4v|mkv)$/i;
+const MUSIC_FILE = /\.(wav|mp3|m4a|flac|ogg)$/i;
 /** One cut at a time on the computer, as the editor's export route does. */
 let cutting = false;
 
@@ -62,11 +64,11 @@ async function newOutput(root: string, file: string, tag: string, wanted: unknow
 }
 
 /** Runs a cut under the one-at-a-time guard; the new file's path as the chat sees it (relative, with `/`). */
-async function runCut(d: VideoEditDeps, o: Opened, out: string, segments: Segment[]): Promise<string> {
+async function runCut(d: VideoEditDeps, o: Opened, out: string, segments: Segment[], music?: MusicTrack): Promise<string> {
   if (cutting) throw new Error("Another video is being cut; try again when it is done.");
   cutting = true;
   try {
-    await (d.cut ?? cutVideo)(o.ffmpeg, o.file, out, segments);
+    await (d.cut ?? cutVideo)(o.ffmpeg, o.file, out, segments, undefined, undefined, undefined, music);
   } finally {
     cutting = false;
   }
@@ -122,6 +124,18 @@ export function rippleDeletePlan(seconds: number, ranges: unknown): { segments: 
   const length = keep.reduce((t, k) => t + (k.to - k.from), 0);
   if (seconds - length < 0.05) return { error: "The ranges do not touch the video." };
   return { segments: keep, removed: seconds - length, length };
+}
+
+/**
+ * The music track for `video_duck_music`: the numbers kept in range (a missing one is the editor's default), and ducking on.
+ *
+ * @param file - The music file's path.
+ * @param input - What the model sent (`volume` 0 to 1.5, `depth` dB, `threshold` dB, `attack` ms, `release` ms, `start`, `fade_in`, `fade_out`).
+ */
+export function duckTrack(file: string, input: Record<string, unknown>): MusicTrack {
+  const d = cleanDuck({ depth: input.depth, threshold: input.threshold }), t = cleanDuckTiming({ attack: input.attack, release: input.release });
+  const n = (x: unknown, lo: number, hi: number, def: number): number => (typeof x === "number" && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : def);
+  return { file, start: n(input.start, 0, 86_400, 0), volume: n(input.volume, 0, 1.5, 0.6), fadeIn: n(input.fade_in, 0, 10, 1), fadeOut: n(input.fade_out, 0, 10, 2), duck: true, duckDepth: d.depth, duckThreshold: d.threshold, duckAttack: t.attack, duckRelease: t.release };
 }
 
 /**
@@ -182,6 +196,41 @@ export function videoEditTools(d: VideoEditDeps): AgentTool[] {
         if ("error" in plan) return { output: plan.error };
         const path = await runCut(d, o, await newOutput(o.root, o.file, "-cut", input.out), plan.segments);
         return { output: `Wrote ${path}: removed ${plan.removed.toFixed(1)} s and closed the gaps; the video is now ${plan.length.toFixed(1)} s (was ${o.seconds.toFixed(1)} s).` };
+      },
+    },
+    {
+      risk: "write",
+      spec: {
+        name: "video_duck_music",
+        description: `Put a music file under a video's speech and lower the music while someone speaks (audio ducking, as Premiere's Essential Sound Ducking): the music is pressed down by \`depth\` dB (${DUCK_RANGE.depth.min}-${DUCK_RANGE.depth.max}, default ${DUCK_RANGE.depth.def}) when the voice is louder than \`threshold\` dB (${DUCK_RANGE.threshold.min} to ${DUCK_RANGE.threshold.max}, default ${DUCK_RANGE.threshold.def}), goes down in \`attack\` ms (${DUCK_TIMING.attack.min}-${DUCK_TIMING.attack.max}, default ${DUCK_TIMING.attack.def}) and comes back in \`release\` ms (${DUCK_TIMING.release.min}-${DUCK_TIMING.release.max}, default ${DUCK_TIMING.release.def}). The video needs a voice track. Writes a new .mp4 under shared/ and leaves the originals as they are.`,
+        inputSchema: {
+          type: "object",
+          properties: {
+            video: { type: "string", description: "A video file in this chat's folder." },
+            music: { type: "string", description: "A music file (wav, mp3, m4a, flac, ogg) in this chat's folder." },
+            volume: { type: "number", description: "The music's level before ducking, 0 to 1.5 (default 0.6)." },
+            depth: { type: "number", description: "How far it is lowered under the voice, dB." },
+            threshold: { type: "number", description: "How loud the voice must be, dB." },
+            attack: { type: "number", description: "Milliseconds to go down." },
+            release: { type: "number", description: "Milliseconds to come back." },
+            start: { type: "number", description: "Where the music starts in the video, seconds (default 0)." },
+            fade_in: { type: "number", description: "Music fade-in, seconds (default 1)." },
+            fade_out: { type: "number", description: "Music fade-out at the end, seconds (default 2)." },
+            out: { type: "string", description: "Name of the new file (default: the name with -music)." },
+          },
+          required: ["video", "music"],
+        },
+      },
+      preview: async (input) => `Put ${String(input.music ?? "music")} under ${String(input.video ?? "a video")} with ducking, into a new file.`,
+      async run(input, ctx) {
+        const o = await openVideo(d, input, ctx.workspace, "video_duck_music");
+        if (typeof o === "string") return { output: o };
+        if (typeof input.music !== "string" || !MUSIC_FILE.test(input.music)) return { output: "video_duck_music needs a music file (wav, mp3, m4a, flac or ogg) in this chat's folder." };
+        const music = await resolveInWorkspace(o.root, input.music).catch(() => undefined);
+        if (!music || !(await stat(music).catch(() => undefined))?.isFile()) return { output: `Could not find ${input.music} in this chat's folder.` };
+        const track = duckTrack(music, input);
+        const path = await runCut(d, o, await newOutput(o.root, o.file, "-music", input.out), [{ from: 0, to: Math.round(o.seconds * 1000) / 1000 }], track);
+        return { output: `Wrote ${path}: the music plays under the video and goes down ${track.duckDepth} dB while someone speaks (voice over ${track.duckThreshold} dB, down in ${track.duckAttack} ms, back in ${track.duckRelease} ms).` };
       },
     },
   ];

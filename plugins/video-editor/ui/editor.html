@@ -125,6 +125,8 @@
           <div id="duckSet" class="stack">
             <label class="row small"><span data-t="duckDepth">Lowered by</span><input type="range" id="duckDepth" min="3" max="30" step="1" value="10" /><span id="duckDepthN" dir="ltr">10 dB</span></label>
             <label class="row small"><span data-t="duckThr">Voice level</span><input type="range" id="duckThr" min="-50" max="-10" step="1" value="-30" /><span id="duckThrN" dir="ltr">-30 dB</span></label>
+            <label class="row small"><span data-t="duckAtk">Goes down in</span><input type="range" id="duckAtk" min="5" max="200" step="5" value="20" /><span id="duckAtkN" dir="ltr">20 ms</span></label>
+            <label class="row small"><span data-t="duckRel">Comes back in</span><input type="range" id="duckRel" min="50" max="2000" step="50" value="400" /><span id="duckRelN" dir="ltr">400 ms</span></label>
             <div class="row small"><button id="duckKey" data-t="duckKey" class="grow" title="A depth key at the playhead; with keys, the slider sets a key there">◆ Depth key</button><button id="duckClear" data-t="duckClear" class="grow" hidden>Clear keys</button><span id="duckKeysN" dir="ltr"></span></div>
           </div>
         </div>

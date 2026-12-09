@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { rampPlan, rippleDeletePlan, videoEditTools } from "./video-edit-tools.js";
+import { duckTrack, rampPlan, rippleDeletePlan, videoEditTools } from "./video-edit-tools.js";
 import { cutArgs, type Segment } from "./video-cut.js";
 
 const text = (r: unknown): string => String((r as { output: string }).output);
@@ -81,6 +81,34 @@ test("video_ripple_delete writes -cut.mp4 with the kept stretches", async () => 
     assert.match(r, /Wrote shared\/a-cut\.mp4: removed 5\.0 s/);
     assert.deepEqual(seen, [{ from: 0, to: 2 }, { from: 3, to: 10 }, { from: 14, to: 30 }]);
     assert.match(text(await tool.run({ video: "a.mp4", ranges: "no" }, { workspace: ws } as never)), /Give "ranges"/);
+  } finally {
+    await rm(ws, { recursive: true, force: true });
+  }
+});
+
+test("duckTrack keeps every number in range and turns ducking on", () => {
+  assert.deepEqual(duckTrack("m.mp3", {}), { file: "m.mp3", start: 0, volume: 0.6, fadeIn: 1, fadeOut: 2, duck: true, duckDepth: 10, duckThreshold: -30, duckAttack: 20, duckRelease: 400 });
+  const t = duckTrack("m.mp3", { volume: 9, depth: 99, threshold: -99, attack: 1, release: 99999, start: -4, fade_in: "x" });
+  assert.deepEqual([t.volume, t.duckDepth, t.duckThreshold, t.duckAttack, t.duckRelease, t.start, t.fadeIn], [1.5, 30, -50, 5, 2000, 0, 1]);
+});
+
+test("video_duck_music hands the music track to the export", async () => {
+  const ws = await mkdtemp(join(tmpdir(), "kesher-vduck-"));
+  try {
+    await writeFile(join(ws, "talk.mp4"), "x");
+    await writeFile(join(ws, "bed.mp3"), "x");
+    let seen: { music?: { file: string; duckAttack?: number }; segments: Segment[] } | undefined;
+    const tools = videoEditTools({ ffmpeg: async () => "ffmpeg", duration: async () => 40, cut: async (_f, _i, out, segments, _s, _b, _sh, music) => { seen = { segments: [...segments], ...(music ? { music } : {}) }; await writeFile(out, "x"); } });
+    const tool = tools.find((t) => t.spec.name === "video_duck_music")!;
+    const ctx = { workspace: ws } as never;
+    const r = text(await tool.run({ video: "talk.mp4", music: "bed.mp3", depth: 18, attack: 60 }, ctx));
+    assert.match(r, /Wrote shared\/talk-music\.mp4/);
+    assert.match(r, /18 dB/);
+    assert.deepEqual(seen!.segments, [{ from: 0, to: 40 }]);
+    assert.equal(seen!.music!.duckAttack, 60);
+    assert.ok(seen!.music!.file.endsWith("bed.mp3"));
+    assert.match(text(await tool.run({ video: "talk.mp4", music: "bed.txt" }, ctx)), /needs a music file/);
+    assert.match(text(await tool.run({ video: "talk.mp4", music: "nope.mp3" }, ctx)), /Could not find/);
   } finally {
     await rm(ws, { recursive: true, force: true });
   }

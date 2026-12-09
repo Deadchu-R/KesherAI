@@ -11,6 +11,7 @@
   const HE = {
     editIn: "✎ ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", editAudio: "ערוך סאונד בעורך הסאונד", editAudioHint: "חוזר אל ציר הזמן",
     kMark: "סמן כאן / הסמן הקודם / הבא", kRange: "התחלת / סוף הטווח כאן", kRangeDel: "חיתוך הטווח, הרווח נסגר",
+    duckAtk: "יורדת תוך", duckRel: "חוזרת תוך",
     markH: "סמנים וטווח", markAdd: "◆ סמן", rangeIn: "⟦ התחלה", rangeOut: "סוף ⟧", rangeDel: "מחק טווח", snapL: "🧲 להידבק לקצוות ולסמנים",
     markNone: "אין סמן כאן", markNoMore: "אין עוד סמנים", rangeNone: "סמן התחלה וסוף של טווח (I, O)", rangeInfo: (a, b) => `טווח ${a} עד ${b} (${(b - a).toFixed(1)} שנ׳)`, rangeGone: (n) => `נמחקו ${n} שניות והרווח נסגר (Ctrl+Z מבטל)`, rangeMiss: "הטווח לא נוגע בעריכה",
     rampL: "עקומת מהירות", rampNone: "בחירה…", rampDone: (n) => `עקומת מהירות הוחלה: ${n} חלקים (Ctrl+Z מבטל)`,
@@ -740,7 +741,7 @@
   const musicAudio = document.createElement("audio");
   /** The depth over the timeline ({ t, v } in seconds and dB; duck.js); none = the fixed "Lowered by" depth everywhere. */
   let duckKeys = [];
-  const musicSettings = () => ({ volume: Number($("musicVol").value) / 100, fadeIn: Number($("fadeIn").value) || 0, fadeOut: Number($("fadeOut").value) || 0, duck: $("duck").checked, duckKeys, ...(() => { const d = window.KDuck.clean({ depth: Number($("duckDepth").value), threshold: Number($("duckThr").value) }); return { duckDepth: d.depth, duckThreshold: d.threshold }; })() });
+  const musicSettings = () => ({ volume: Number($("musicVol").value) / 100, fadeIn: Number($("fadeIn").value) || 0, fadeOut: Number($("fadeOut").value) || 0, duck: $("duck").checked, duckKeys, ...(() => { const d = window.KDuck.clean({ depth: Number($("duckDepth").value), threshold: Number($("duckThr").value) }); return { duckDepth: d.depth, duckThreshold: d.threshold }; })(), ...(() => { const t = window.KDuck.cleanTiming({ attack: Number($("duckAtk").value), release: Number($("duckRel").value) }); return { duckAttack: t.attack, duckRelease: t.release }; })() });
   function musicLevel(t) {
     if (!music) return 0;
     const m = musicSettings(), rel = t - music.start, end = total() - music.start;
@@ -749,8 +750,20 @@
     if (m.fadeIn && rel < m.fadeIn) v *= rel / m.fadeIn;
     if (m.fadeOut && end - rel < m.fadeOut) v *= Math.max(0, end - rel) / m.fadeOut;
     // Someone speaking now (a transcript line under the playhead): lower, as the export's ducking does.
-    if (m.duck && captions().some((c) => t >= c.start && t <= c.end)) v *= window.KDuck.gainAt(m.duckKeys, t, m.duckDepth);
+    if (m.duck) v *= duckFactor(m, t);
     return Math.min(1, v);
+  }
+  // The ducking the player applies eases with the same attack and release times as the export's compressor.
+  let duckNow = 1;
+  let duckAt = 0;
+  /** The multiplier for the music at `t`: down while a transcript line is spoken, going down and coming back at the set speeds. */
+  function duckFactor(m, t) {
+    const target = captions().some((c) => t >= c.start && t <= c.end) ? window.KDuck.gainAt(m.duckKeys, t, m.duckDepth) : 1;
+    const at = performance.now(), dt = at - duckAt;
+    duckAt = at;
+    // After a pause or a jump the music is simply where it should be.
+    duckNow = dt > 400 || !playing ? target : window.KDuck.follow(duckNow, target, dt, m.duckAttack, m.duckRelease);
+    return duckNow;
   }
   function syncMusic(t, playing) {
     if (!music) return;
@@ -794,7 +807,7 @@
     } catch (e) { msg(e.message, true); } finally { busy(""); $("musicInput").value = ""; }
   };
   $("musicRemove").onclick = () => { music = null; duckKeys = []; syncDuckKeys(); musicAudio.pause(); musicAudio.removeAttribute("src"); $("musicTools").hidden = true; $("musicRemove").hidden = true; $("musicPick").value = ""; render(); };
-  for (const id of ["musicVol", "fadeIn", "fadeOut", "duck", "duckDepth", "duckThr"]) $(id).oninput = () => { $("musicVolN").textContent = `${$("musicVol").value}%`; $("duckDepthN").textContent = `${$("duckDepth").value} dB`; $("duckThrN").textContent = `${$("duckThr").value} dB`; $("duckSet").hidden = !$("duck").checked; render(); };
+  for (const id of ["musicVol", "fadeIn", "fadeOut", "duck", "duckDepth", "duckThr", "duckAtk", "duckRel"]) $(id).oninput = () => { $("duckAtkN").textContent = `${$("duckAtk").value} ms`; $("duckRelN").textContent = `${$("duckRel").value} ms`; $("musicVolN").textContent = `${$("musicVol").value}%`; $("duckDepthN").textContent = `${$("duckDepth").value} dB`; $("duckThrN").textContent = `${$("duckThr").value} dB`; $("duckSet").hidden = !$("duck").checked; render(); };
   /** The ducking keys' row: how many there are, and the button that clears them. */
   function syncDuckKeys() {
     $("duckKeysN").textContent = duckKeys.length ? `◆ ${duckKeys.length}` : "";

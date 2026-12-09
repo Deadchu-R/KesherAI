@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanDuck, duckGain, duckParams } from "./video-duck.js";
+import { cleanDuck, cleanDuckTiming, duckGain, duckParams } from "./video-duck.js";
 import { musicGraph } from "./video-cut.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KDuck and KTextStyle
 import "../../../plugins/video-editor/ui/duck.js";
@@ -78,4 +78,39 @@ test("duck keys: the export moves the ratio along the curve and the graph carrie
   const g = musicGraph(m, 1, 6, "[va]").graph;
   assert.ok(g.includes("asendcmd=c='0.0 sidechaincompress ratio"), g);
   assert.ok(!musicGraph({ ...m, duckKeys: [] }, 1, 6, "[va]").graph.includes("asendcmd"));
+});
+
+const KT = (globalThis as unknown as { KDuck: { cleanTiming(x: unknown): { attack: number; release: number }; follow(c: number, t: number, dt: number, a?: number, r?: number): number } }).KDuck;
+
+test("attack and release: kept in range, missing ones the old 20 and 400, the page agrees", () => {
+  assert.deepEqual(cleanDuckTiming({ attack: 1, release: 99999 }), { attack: 5, release: 2000 });
+  assert.deepEqual(cleanDuckTiming({ attack: 12.6, release: 250.4 }), { attack: 13, release: 250 });
+  assert.deepEqual(cleanDuckTiming({ attack: "x", release: NaN }), { attack: 20, release: 400 });
+  assert.deepEqual(cleanDuckTiming(null), { attack: 20, release: 400 });
+  for (const x of [{}, null, { attack: 3 }, { release: 5000 }, { attack: 77.7, release: 123.4 }]) assert.deepEqual(KT.cleanTiming(x), cleanDuckTiming(x));
+});
+
+test("the export's side-chain gets the chosen attack and release; no choice is the old look", () => {
+  const m = { file: "s.mp3", start: 0, volume: 1, fadeIn: 0, fadeOut: 0, duck: true };
+  assert.match(musicGraph(m, 1, 10, "[a]").graph, /:attack=20:release=400\[md\]/);
+  assert.match(musicGraph({ ...m, duckAttack: 50, duckRelease: 900 }, 1, 10, "[a]").graph, /:attack=50:release=900\[md\]/);
+  assert.match(musicGraph({ ...m, duckAttack: -5, duckRelease: 1e9 }, 1, 10, "[a]").graph, /:attack=5:release=2000\[md\]/);
+});
+
+test("the player's ducking follows the target: down at the attack time, back up at the release time", () => {
+  // no change: already there
+  assert.equal(KT.follow(1, 1, 16, 20, 400), 1);
+  // going down fast: 20 ms attack is nearly there after 20 ms; the slow release is not
+  const down = KT.follow(1, 0.3, 20, 20, 400);
+  assert.ok(down < 0.35, String(down));
+  const up = KT.follow(0.3, 1, 20, 20, 400);
+  assert.ok(up < 0.4, String(up));
+  // after the release time it is most of the way back
+  let v = 0.3;
+  for (let i = 0; i < 25; i++) v = KT.follow(v, 1, 16, 20, 400);
+  assert.ok(v > 0.9, String(v));
+  // monotonic, never overshoots
+  let w = 1;
+  for (let i = 0; i < 100; i++) { const n = KT.follow(w, 0.3, 16, 200, 400); assert.ok(n <= w && n >= 0.3); w = n; }
+  assert.equal(KT.follow(0.5, 0.3, 0, 20, 400), 0.3);
 });

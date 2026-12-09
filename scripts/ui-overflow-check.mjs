@@ -236,6 +236,12 @@ const SCREENS = [
     await p.evaluate((long) => { document.getElementById("rangeInfo").textContent = long; }, LONG_EN);
     await p.waitForTimeout(300);
   }, focus: ".inspector" },
+  // The video editor's music ducking rows (depth, voice level, goes down in, comes back in), shown as with music chosen.
+  { id: "video-duck-timing", plugin: "video-editor/ui/editor.html", expect: /(Comes back in|חוזרת תוך)/, label: "Video editor > Music: ducking attack and release", steps: async (p) => {
+    await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.evaluate(() => { document.getElementById("musicTools").hidden = false; });
+    await p.waitForTimeout(300);
+  }, focus: "#musicTools" },
   // The 3D editor's Subdivision modifier row (Levels) in the modifier stack, on a cube added the way a person adds one.
   { id: "model-subdiv-modifier", plugin: "model-editor/ui/editor.html", expect: /(Subdivision|חלוקה והחלקה)/, label: "3D editor > Modifiers: Subdivision", steps: async (p) => {
     await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);

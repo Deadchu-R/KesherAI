@@ -89,7 +89,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
    * The video editor's export: keeps the stretches of a video of the chat's folder, in their order, as a new .mp4 in
    * `shared/` (body `{ path, segments: [{ from, to }] }`, seconds). Returns the new file's path.
    */
-  app.post<{ Params: { id: string }; Body: { path?: string; segments?: unknown; name?: string; captions?: unknown; sound?: string; burn?: boolean; luts?: unknown; shape?: string; music?: { path?: string; start?: number; volume?: number; fadeIn?: number; fadeOut?: number; duck?: boolean; duckDepth?: number; duckThreshold?: number; duckKeys?: unknown }; clips?: unknown; fade?: number; texts?: unknown; size?: number; quality?: string; captionStyle?: unknown; transition?: { kind?: unknown; seconds?: unknown } } }>("/api/conversations/:id/files/cut", async (req, reply) => {
+  app.post<{ Params: { id: string }; Body: { path?: string; segments?: unknown; name?: string; captions?: unknown; sound?: string; burn?: boolean; luts?: unknown; shape?: string; music?: { path?: string; start?: number; volume?: number; fadeIn?: number; fadeOut?: number; duck?: boolean; duckDepth?: number; duckThreshold?: number; duckAttack?: number; duckRelease?: number; duckKeys?: unknown }; clips?: unknown; fade?: number; texts?: unknown; size?: number; quality?: string; captionStyle?: unknown; transition?: { kind?: unknown; seconds?: unknown } } }>("/api/conversations/:id/files/cut", async (req, reply) => {
     const root = await folderOf(req.params.id);
     if (!root) return reply.code(404).send({ error: "Conversation not found" });
     let full: string;
@@ -132,7 +132,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
       if (mu?.path) {
         const file = await resolveInWorkspace(root, mu.path);
         if (!/\.(wav|mp3|m4a|flac|ogg)$/i.test(file) || !(await stat(file).catch(() => undefined))?.isFile()) return reply.code(404).send({ error: "The music was not found" });
-        music = { file, start: Number(mu.start) || 0, volume: mu.volume === undefined ? 0.6 : Number(mu.volume), fadeIn: Number(mu.fadeIn) || 0, fadeOut: Number(mu.fadeOut) || 0, duck: mu.duck !== false, duckDepth: Number(mu.duckDepth), duckThreshold: Number(mu.duckThreshold), duckKeys: cleanDuckKeys(mu.duckKeys) };
+        music = { file, start: Number(mu.start) || 0, volume: mu.volume === undefined ? 0.6 : Number(mu.volume), fadeIn: Number(mu.fadeIn) || 0, fadeOut: Number(mu.fadeOut) || 0, duck: mu.duck !== false, duckDepth: Number(mu.duckDepth), duckThreshold: Number(mu.duckThreshold), duckAttack: Number(mu.duckAttack), duckRelease: Number(mu.duckRelease), duckKeys: cleanDuckKeys(mu.duckKeys) };
       }
     } catch (err) {
       return reply.code(400).send({ error: (err as Error).message });

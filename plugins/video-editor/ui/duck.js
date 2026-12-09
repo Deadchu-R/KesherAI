@@ -6,6 +6,8 @@
   "use strict";
 
   const RANGE = { depth: { min: 3, max: 30, def: 10 }, threshold: { min: -50, max: -10, def: -30 } };
+  /** How fast the music goes down when the voice starts and comes back when it stops, in ms (the export's side-chain attack / release). */
+  const TIMING = { attack: { min: 5, max: 200, def: 20 }, release: { min: 50, max: 2000, def: 400 } };
   const round1 = (x) => Math.round(x * 10) / 10;
 
   /** Both numbers from anything saved or sent: finite, in range, missing ones at the default. */
@@ -13,6 +15,26 @@
     const g = given && typeof given === "object" ? given : {};
     const pick = (n) => (typeof g[n] === "number" && Number.isFinite(g[n]) ? round1(Math.min(RANGE[n].max, Math.max(RANGE[n].min, g[n]))) : RANGE[n].def);
     return { depth: pick("depth"), threshold: pick("threshold") };
+  }
+
+  /** Attack and release in whole ms from anything saved or sent: finite, in range, missing ones at the default. */
+  function cleanTiming(given) {
+    const g = given && typeof given === "object" ? given : {};
+    const pick = (n) => (typeof g[n] === "number" && Number.isFinite(g[n]) ? Math.round(Math.min(TIMING[n].max, Math.max(TIMING[n].min, g[n]))) : TIMING[n].def);
+    return { attack: pick("attack"), release: pick("release") };
+  }
+
+  /**
+   * The music's gain one step later (the player's version of the compressor's attack and release): `current` moves toward
+   * `target` along an exponential, going down (target lower) at the attack time and back up at the release time. A time is
+   * about how long it takes to get most of the way (the constant is a third of it). `dtMs` is the time since the last step.
+   */
+  function follow(current, target, dtMs, attack, release) {
+    if (current === target || !(dtMs > 0)) return target;
+    const t = cleanTiming({ attack, release });
+    const tau = (target < current ? t.attack : t.release) / 3;
+    const next = target + (current - target) * Math.exp(-dtMs / tau);
+    return Math.abs(next - target) < 0.001 ? target : next;
   }
 
   /** The multiplier the player gives the music while the voice is on. */
@@ -44,5 +66,5 @@
     return globalThis.KKeyframes.addKey(cleanKeys(keys), Math.max(0, t), clean({ depth }).depth, undefined, RANGE.depth.min, RANGE.depth.max);
   }
 
-  globalThis.KDuck = { RANGE, clean, gain, cleanKeys, depthAt, gainAt, setKey };
+  globalThis.KDuck = { RANGE, TIMING, cleanTiming, follow, clean, gain, cleanKeys, depthAt, gainAt, setKey };
 })();

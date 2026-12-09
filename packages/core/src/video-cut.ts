@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { MEDIA_TRANSITIONS } from "@kesher/shared";
 import { dirname } from "node:path";
 import { ffInput } from "./ffmpeg-input.js";
-import { cleanDuckKeys, duckParams, duckRatioCommands, duckStartRatio } from "./video-duck.js";
+import { cleanDuckKeys, cleanDuckTiming, duckParams, duckRatioCommands, duckStartRatio } from "./video-duck.js";
 import { cleanKeys, keyExpr, type Keyframe } from "./keyframes.js";
 import { cleanColour, colourFilter, type Colour } from "./video-color.js";
 import { CAPTION_COLORS, captionForceStyle, type CaptionStyle } from "./video-capstyle.js";
@@ -205,6 +205,9 @@ export interface MusicTrack {
   /** How far (dB, 3 to 30) and from what voice level (dB, -50 to -10) it is lowered; see video-duck.ts. Default when none. */
   duckDepth?: number;
   duckThreshold?: number;
+  /** How fast it goes down and comes back (ms; 5 to 200 and 50 to 2000; defaults 20 and 400); see video-duck.ts. */
+  duckAttack?: number;
+  duckRelease?: number;
   /** The depth over the timeline (keys of seconds and dB); the export moves the compressor's ratio along it. */
   duckKeys?: Keyframe[];
 }
@@ -227,12 +230,12 @@ export function musicGraph(m: MusicTrack, input: number, total: number, voice?: 
   if (!voice) return { graph: g, out: "[mu]" };
   // The voice keeps its level; the music is pressed down while the voice is there, and comes back after it.
   if (m.duck) {
-    const d = duckParams({ depth: m.duckDepth, threshold: m.duckThreshold });
+    const d = duckParams({ depth: m.duckDepth, threshold: m.duckThreshold }), tm = cleanDuckTiming({ attack: m.duckAttack, release: m.duckRelease });
     const keys = cleanDuckKeys(m.duckKeys), cmds = duckRatioCommands(keys, total);
     // With depth keys the ratio starts at the curve's first value and `asendcmd` (on the voice's copy) moves it.
     const ratio = keys.length ? duckStartRatio(keys) : d.ratio;
     const key = cmds ? `${voice}asplit=2[vo][vk0];[vk0]asendcmd=c='${cmds}'[vk]` : `${voice}asplit=2[vo][vk]`;
-    g += `;${key};[mu][vk]sidechaincompress=threshold=${d.threshold.toFixed(5)}:ratio=${ratio}:attack=20:release=400[md];[vo][md]amix=inputs=2:duration=first:normalize=0[am]`;
+    g += `;${key};[mu][vk]sidechaincompress=threshold=${d.threshold.toFixed(5)}:ratio=${ratio}:attack=${tm.attack}:release=${tm.release}[md];[vo][md]amix=inputs=2:duration=first:normalize=0[am]`;
   } else g += `;${voice}[mu]amix=inputs=2:duration=first:normalize=0[am]`;
   return { graph: g, out: "[am]" };
 }
