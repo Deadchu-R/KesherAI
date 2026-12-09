@@ -1,0 +1,103 @@
+// The drum step sequencer's maths (design SoundDrumSteps): a drum pattern as rows of 16th-note steps, read from and
+// written to the SAME notes the piano roll uses ({ at, len, note, vel }, times in beats), so the two views are one
+// pattern: a hit put on a step shows in the roll, and a note drawn in the roll shows as a lit step. Pure functions on
+// plain arrays (no page, no audio), tested in packages/core/src/sound-stepseq.test.ts. The picture and the fingers are
+// step-view.js. A step is a sixteenth, so 16 steps are one bar of 4/4 and 32 steps two bars.
+import { cleanNotes } from "./synth.js";
+import { DRUM_RANGE } from "./drums.js";
+
+/** One step in beats (a sixteenth note). */
+export const STEP = 0.25;
+
+/** The step counts the view offers. */
+export const STEP_COUNTS = [16, 32];
+
+/** A hit's velocity when it is put on a step with no row level set, and the louder "accent" a second tap gives. */
+export const VEL = { normal: 0.8, accent: 1 };
+
+/** The rows every pattern shows, top to bottom: General MIDI hat, open hat, crash, ride, tom, clap, snare, kick. */
+export const DEFAULT_ROWS = [42, 46, 49, 51, 45, 39, 38, 36];
+
+/** Whether `note` is a pitch of the drum kit (General MIDI 35-59). */
+const inKit = (note) => note >= DRUM_RANGE.low && note <= DRUM_RANGE.high;
+
+/** The step a note starts on (the nearest sixteenth). */
+export const stepOf = (n) => Math.round(n.at / STEP);
+
+/** How many steps the pattern needs: 16 when every hit starts inside the first bar, else 32 (the most the view shows). */
+export function stepsFor(notes) {
+  return (notes || []).some((n) => stepOf(n) >= STEP_COUNTS[0]) ? STEP_COUNTS[1] : STEP_COUNTS[0];
+}
+
+/**
+ * The rows to show: the default kit rows, then any other drum pitch the notes use (so a pattern from a MIDI file
+ * loses nothing from view), each once, the extra ones highest pitch first after the defaults.
+ */
+export function rowsFor(notes) {
+  const extra = [...new Set((notes || []).map((n) => n.note).filter((p) => inKit(p) && !DEFAULT_ROWS.includes(p)))].sort((a, b) => b - a);
+  return [...DEFAULT_ROWS, ...extra];
+}
+
+/**
+ * The grid as numbers: `cells[r][s]` is the loudest velocity of a hit of `rows[r]` that starts on step `s` (0 = none).
+ *
+ * @param {{at: number, note: number, vel?: number}[]} notes  @param {number} steps  @param {number[]} rows
+ * @returns {number[][]}
+ */
+export function gridOf(notes, steps, rows) {
+  const at = new Map(rows.map((p, r) => [p, r]));
+  const cells = rows.map(() => new Array(steps).fill(0));
+  for (const n of notes || []) {
+    const r = at.get(n.note), s = stepOf(n);
+    if (r === undefined || s < 0 || s >= steps) continue;
+    cells[r][s] = Math.max(cells[r][s], Number.isFinite(n.vel) ? n.vel : VEL.normal);
+  }
+  return cells;
+}
+
+/** How many hits do not sit on a step (a triplet or a free-hand note): they are kept as they are and shown on the nearest step. */
+export function offGrid(notes) {
+  return (notes || []).filter((n) => Math.abs(n.at / STEP - Math.round(n.at / STEP)) > 0.02).length;
+}
+
+/**
+ * Puts a hit of `note` on `step` at velocity `vel`, or takes it away when `vel` is 0. Any hit of that pitch that starts
+ * on that step is replaced, so a cell never holds two. Returns a new clean list; the old one is untouched.
+ */
+export function setStep(notes, note, step, vel) {
+  const rest = (notes || []).filter((n) => !(n.note === note && stepOf(n) === step));
+  return cleanNotes(vel > 0 ? [...rest, { at: step * STEP, len: STEP, note, vel: Math.min(1, Math.max(0.05, vel)) }] : rest);
+}
+
+/**
+ * The velocity a tap gives next on a cell now at `now` (0 = empty): empty goes to the row's own level, any softer hit
+ * goes to the accent, and an accent is switched off (a row at full level just toggles on and off).
+ */
+export function nextVel(now, rowVel) {
+  if (!(now > 0)) return rowVel;
+  return now < VEL.accent - 0.01 ? VEL.accent : 0;
+}
+
+/** A tap on a cell: the pattern after the cell moved to its next velocity (see nextVel). */
+export function cycleStep(notes, note, step, rowVel, steps = 32, rows = rowsFor(notes)) {
+  const r = rows.indexOf(note), now = r < 0 ? 0 : gridOf(notes, steps, rows)[r][step] ?? 0;
+  return setStep(notes, note, step, nextVel(now, rowVel));
+}
+
+/** The level a row plays at: the average velocity of its hits (0.05-1), or the normal level when it has none. */
+export function rowVelocity(notes, note) {
+  const own = (notes || []).filter((n) => n.note === note);
+  if (!own.length) return VEL.normal;
+  return Math.min(1, Math.max(0.05, own.reduce((s, n) => s + (Number.isFinite(n.vel) ? n.vel : VEL.normal), 0) / own.length));
+}
+
+/** Sets every hit of a row to velocity `vel` (the row's level slider); the steps themselves do not move. */
+export function setRowVelocity(notes, note, vel) {
+  const v = Math.min(1, Math.max(0.05, vel));
+  return cleanNotes((notes || []).map((n) => (n.note === note ? { ...n, vel: v } : n)));
+}
+
+/** Takes every hit of a row away. */
+export function clearRow(notes, note) {
+  return cleanNotes((notes || []).filter((n) => n.note !== note));
+}

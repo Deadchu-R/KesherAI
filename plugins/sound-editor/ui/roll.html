@@ -18,8 +18,10 @@
     </div>
     <div id="selBar"></div>
     <div class="rollScroll" id="scroll"><canvas id="cv" aria-label="Piano roll"></canvas></div>
+    <div id="stepBox" hidden></div>
     <div class="row">
       <button id="play" class="primary"></button>
+      <button id="stepsBtn" hidden></button>
       <button id="quant"></button>
       <button id="clear"></button>
       <button id="midiOut"></button>
@@ -34,6 +36,7 @@
     import { rollBeats, rollSize, drawRoll, setRollMode } from "./pianoroll.js";
     import { DRUMS, renderRoll } from "./drums.js";
     import { attachRollPointer, mountSelectionBar } from "./roll-view.js";
+    import { mountSteps } from "./step-view.js";
     import { cleanNotes, lengthBeats, quantize, renderSynth } from "./synth.js";
     import { midiToNotes, notesToMidi } from "./midi.js";
     const $ = (id) => document.getElementById(id);
@@ -48,6 +51,17 @@
     ["lLen", "lWave", "play", "quant", "clear", "ask", "midiOut", "midiIn"].forEach((id) => ($(id).textContent = TEXT[id]));
     [...$("wave").options].forEach((o, i) => (o.textContent = [L("משונן", "Saw"), L("משולש", "Triangle"), L("מרובע", "Square"), L("סינוס", "Sine"), L("תופים", "Drums")][i]));
     let item = null, heldTitle = "", notes = [], timer = 0, src = null, ctx = null;
+    // The drum step sequencer (step-view.js) is another view of the same notes; it is offered while the sound is Drums.
+    let stepsOn = false, stepsView = null;
+    function applyView() {
+      const drums = $("wave").value === DRUMS, on = stepsOn && drums;
+      $("stepsBtn").hidden = !drums;
+      $("stepsBtn").textContent = on ? L("🎹 פסנתר", "🎹 Piano roll") : L("🥁 צעדים", "🥁 Steps");
+      $("scroll").hidden = $("selBar").hidden = on;
+      $("stepBox").hidden = !on;
+      if (on) { stepsView ??= mountSteps($("stepBox"), { notes: () => notes, set: (n) => { notes = n; save(); }, changed: () => { selection.list = []; refreshBar(); } }, L); stepsView.refresh(); }
+    }
+    $("stepsBtn").onclick = () => { stepsOn = !stepsOn; stop(); applyView(); if (!stepsOn) draw(); };
     const len = () => +$("len").value || 0.5;
     const beats = () => rollBeats(lengthBeats(notes));
     /** Repaints the grid at the screen's density; `active` is the dragged note (or -1). */
@@ -60,6 +74,7 @@
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawRoll(g, beats(), notes, { ink: v("--muted", "#9b9fa8"), accent: v("--accent", "#8fa2ff"), line: v("--line", "#3a3c42"), dark: "rgba(0,0,0,0.28)" }, active, selection.list, band);
       $("info").textContent = notes.length ? TEXT.count(notes.length) : TEXT.hint;
+      if (stepsOn && stepsView) stepsView.refresh();
     }
     /** Keeps the notes (a moment after the last edit) and tells the chat, which shows "Saved". */
     function save() {
@@ -87,7 +102,7 @@
     $("clear").onclick = () => { stop(); selection.list = []; refreshBar(); notes = []; draw(); save(); };
     $("bpm").onchange = save;
     // Drums use other rows (General MIDI percussion): switching the sound redraws the grid in that range.
-    $("wave").onchange = () => { stop(); selection.list = []; refreshBar(); setRollMode($("wave").value === DRUMS); draw(); save(); };
+    $("wave").onchange = () => { stop(); selection.list = []; refreshBar(); setRollMode($("wave").value === DRUMS); if ($("wave").value === DRUMS) stepsOn = true; applyView(); draw(); save(); };
     // MIDI file out (a download) and in (a chosen file); the notes keep their beats whatever the file's tempo does.
     $("midiOut").onclick = () => {
       if (!notes.length) { $("status").textContent = TEXT.hint; return; }
@@ -108,7 +123,7 @@
       notes = r.notes; $("bpm").value = String(r.bpm);
       $("wave").value = r.drums ? DRUMS : $("wave").value === DRUMS ? "saw" : $("wave").value;
       setRollMode($("wave").value === DRUMS);
-      draw(); save();
+      applyView(); draw(); save();
       $("status").textContent = TEXT.midiLoaded(r.notes.length, r.dropped);
     };
     // surface.ask: a message in the chat this roll was opened from, with the notes, so the model can suggest changes.
@@ -126,6 +141,7 @@
       if (Number.isFinite(v?.bpm)) $("bpm").value = String(Math.round(v.bpm));
       if (["saw", "triangle", "square", "sine", DRUMS].includes(v?.wave)) $("wave").value = v.wave;
       setRollMode($("wave").value === DRUMS);
+      applyView();
       draw();
     }, (e) => { $("status").textContent = String(e.message ?? e); draw(); });
   </script>
