@@ -15,6 +15,7 @@ import type { QuickServices } from "./chat-quick-actions.js";
 import { PBR_NOTE, pbrTools } from "./pbr-tools.js";
 import { editImageTool } from "./image-tools.js";
 import { TEXTURE_DENOISE_NOTE, textureDenoiseTool } from "./texture-tools.js";
+import { STYLE_IMAGE_NOTE, styleImageTool } from "./image-style-tools.js";
 import { guardHeavyTools } from "./heavy-route.js";
 
 
@@ -152,6 +153,12 @@ export function mediaTools(deps: ConversationDeps, quick: () => QuickServices = 
     if (texMod) {
       tools.push(textureDenoiseTool(deps, { load: async () => (await import((await import("node:url")).pathToFileURL(texMod).href)) as never }));
       notes.push(TEXTURE_DENOISE_NOTE);
+    }
+    // The editor's Layer styles (drop shadow, glow, stroke, overlay), same rule: only while the plugin is active.
+    const styleMod = deps.plugins?.fileOf("image-editor", "ui/layer-styles.js");
+    if (styleMod) {
+      tools.push(styleImageTool(deps, { load: async () => (await import((await import("node:url")).pathToFileURL(styleMod).href)) as never }));
+      notes.push(STYLE_IMAGE_NOTE);
     }
   }
   // A part the user switched off: say so instead of "I have no such tool" (found on the PC: the model told the
