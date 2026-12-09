@@ -125,11 +125,90 @@ export function timedTranscript(out: string): string {
     .join("\n");
 }
 
-/** A piece of speech with its times, in seconds. */
+/** One spoken word with its times, in seconds. */
+export interface SpeechWord {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/** A piece of speech with its times, in seconds; `words` are its words with their own times when the engine gave them (the karaoke look). */
 export interface SpeechPart {
   start: number;
   end: number;
   text: string;
+  words?: SpeechWord[];
+}
+
+/** Whisper's noise tags, which are not speech. */
+const NOISE_TAG = /^\[(BLANK_AUDIO|MUSIC|NOISE|SILENCE)\]$|^\((music|silence)\)$/i;
+
+/**
+ * Whether `whisper-cli --help` lists the flags for one word per line (`--max-len` and `--split-on-word`). Older
+ * engines lack them; then captions stay at segment level.
+ *
+ * @param help - The engine's help text (stdout and stderr together).
+ */
+export function supportsWordTimes(help: string): boolean {
+  return /--max-len\b/.test(help) && /--split-on-word\b/.test(help);
+}
+
+/** Whether a word has a letter or digit (a lone "," or "." is punctuation that belongs to the word before it). */
+const HAS_WORD = /[\p{L}\p{N}]/u;
+
+/**
+ * Reads the words of an engine's output. Two formats are understood, found by the first character:
+ * - JSON (faster-whisper style, whisper.cpp's server `verbose_json`): `{ segments: [{ words: [{ word|text, start, end }] }] }`
+ *   with seconds, or `{ words: [...] }` directly;
+ * - whisper-cli's timed lines run with `--max-len 1 --split-on-word`: one `[00:00:01.000 --> 00:00:01.400]  word` per word.
+ * Punctuation-only entries are joined to the word before; noise tags and bad times are dropped.
+ *
+ * @param out - What the engine printed.
+ * @returns The words in order (empty when the output has none).
+ */
+export function parseWords(out: string): SpeechWord[] {
+  const raw: SpeechWord[] = [];
+  if (out.trimStart().startsWith("{")) {
+    try {
+      const j = JSON.parse(out) as { words?: unknown[]; segments?: Array<{ words?: unknown[] }> };
+      const list = [...(j.words ?? []), ...(j.segments ?? []).flatMap((g) => g.words ?? [])];
+      for (const w of list as Array<{ word?: unknown; text?: unknown; start?: unknown; end?: unknown }>) {
+        raw.push({ start: Number(w.start), end: Number(w.end), text: String(w.word ?? w.text ?? "").trim() });
+      }
+    } catch {
+      return [];
+    }
+  } else {
+    for (const p of speechParts(out)) raw.push({ start: p.start, end: p.end, text: p.text });
+  }
+  const words: SpeechWord[] = [];
+  for (const w of raw) {
+    if (!w.text || NOISE_TAG.test(w.text) || !Number.isFinite(w.start) || !Number.isFinite(w.end) || w.end < w.start) continue;
+    const last = words[words.length - 1];
+    if (!HAS_WORD.test(w.text) && last) {
+      last.text += w.text;
+      last.end = Math.max(last.end, w.end);
+    } else if (HAS_WORD.test(w.text)) words.push({ start: w.start, end: w.end, text: w.text });
+  }
+  return words;
+}
+
+/**
+ * Puts each word into the piece it was said in (by the word's middle, with a small margin for rounding), so the
+ * pieces keep whisper's own sentence breaks and gain `words`. A piece nothing falls into stays without `words`.
+ *
+ * @param parts - The pieces from the normal pass.
+ * @param words - The words from the word pass.
+ * @returns New pieces (the input is not changed).
+ */
+export function attachWords(parts: SpeechPart[], words: SpeechWord[]): SpeechPart[] {
+  return parts.map((p) => {
+    const mine = words.filter((w) => {
+      const mid = (w.start + w.end) / 2;
+      return mid >= p.start - 0.05 && mid <= p.end + 0.05;
+    });
+    return mine.length ? { ...p, words: mine } : { ...p };
+  });
 }
 
 /**
@@ -143,7 +222,7 @@ export function speechParts(out: string): SpeechPart[] {
   return out.split(/\r?\n/).flatMap((l) => {
     const m = /^\[(\d+):(\d+):([\d.,]+) --> (\d+):(\d+):([\d.,]+)\]\s*(.*)$/.exec(l.trim());
     const text = m?.[7]?.trim();
-    if (!m || !text || /^\[(BLANK_AUDIO|MUSIC|NOISE|SILENCE)\]$|^\((music|silence)\)$/i.test(text)) return [];
+    if (!m || !text || NOISE_TAG.test(text)) return [];
     return [{ start: sec(m[1]!, m[2]!, m[3]!), end: sec(m[4]!, m[5]!, m[6]!), text }];
   });
 }
@@ -410,10 +489,32 @@ export class WhisperEngine {
    *
    * @param wav - A WAV file.
    * @param language - `auto`, or a code like `he`.
+   * @param withWords - Also give each piece its words with times (a second pass, only when the engine supports it;
+   *   else the pieces come back as they are, so captions stay at segment level).
    * @returns The pieces.
    */
-  async transcribeParts(wav: Buffer, language = "auto"): Promise<SpeechPart[]> {
-    return speechParts(await this.raw(wav, language, ".wav", true));
+  async transcribeParts(wav: Buffer, language = "auto", withWords = false): Promise<SpeechPart[]> {
+    const parts = speechParts(await this.raw(wav, language, ".wav", true));
+    if (!withWords || !parts.length || !(await this.wordTimesSupported())) return parts;
+    const words = parseWords(await this.raw(wav, language, ".wav", true, ["--max-len", "1", "--split-on-word"]).catch(() => ""));
+    return words.length ? attachWords(parts, words) : parts;
+  }
+
+  /** What each engine program answered to "does it do word times" (asked once per program file). */
+  private wordProbe = new Map<string, boolean>();
+
+  /** Probes the installed whisper-cli at run time (its help lists the flags); false when it is not installed or lacks them. */
+  async wordTimesSupported(): Promise<boolean> {
+    const exe = await this.binary();
+    if (!exe) return false;
+    const known = this.wordProbe.get(exe);
+    if (known !== undefined) return known;
+    const help = await new Promise<string>((resolve) => {
+      execFile(exe, ["--help"], { timeout: 15_000, windowsHide: true, maxBuffer: 1024 * 1024 }, (_err, stdout, stderr) => resolve(`${stdout}\n${stderr}`));
+    });
+    const ok = supportsWordTimes(help);
+    this.wordProbe.set(exe, ok);
+    return ok;
   }
 
   /** whisper-server processes that keep a model loaded (one per model file), with when they were last used. */
@@ -604,7 +705,7 @@ export class WhisperEngine {
     }
   }
 
-  private async raw(wav: Buffer, language: string, ext: string, timestamps: boolean): Promise<string> {
+  private async raw(wav: Buffer, language: string, ext: string, timestamps: boolean, extra: string[] = []): Promise<string> {
     const st = await this.status();
     if (!st.engine || !st.model) throw new Error("The speech engine is not ready yet.");
     const exe = (await this.binary())!;
@@ -620,7 +721,7 @@ export class WhisperEngine {
     await writeFile(file, wav);
     try {
       const out = await new Promise<string>((resolve, reject) => {
-        execFile(exe, ["-m", modelFile, "-f", file, "-l", /^[a-z]{2,3}$|^auto$/.test(language) ? language : "auto", ...(timestamps ? [] : ["-nt"]), "-np", "-t", String(Math.min(8, Math.max(2, availableParallelism() - 2)))], { timeout: Math.round(Math.max(300_000, wav.length / 20)), windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
+        execFile(exe, ["-m", modelFile, "-f", file, "-l", /^[a-z]{2,3}$|^auto$/.test(language) ? language : "auto", ...(timestamps ? [] : ["-nt"]), "-np", ...extra, "-t", String(Math.min(8, Math.max(2, availableParallelism() - 2)))], { timeout: Math.round(Math.max(300_000, wav.length / 20)), windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
           if (err) reject(new Error(`The speech engine failed: ${(stderr || err.message).toString().trim().split("\n").slice(-3).join(" ")}`));
           else resolve(stdout.toString());
         });

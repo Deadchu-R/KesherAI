@@ -570,8 +570,8 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
         case "sound.transcript": {
           need(msg.method === "video.transcript" ? "video" : "sound");
           if (!input) throw new Error("This page was not opened from a chat.");
-          const res = await fetch(withToken(`/api/conversations/${encodeURIComponent(input.conversationId)}/files/transcript`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: input.path }) });
-          const j = (await res.json()) as { parts?: Array<{ start: number; end: number; text: string }>; error?: string };
+          const res = await fetch(withToken(`/api/conversations/${encodeURIComponent(input.conversationId)}/files/transcript`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: input.path, words: msg.method === "video.transcript" }) });
+          const j = (await res.json()) as { parts?: Array<{ start: number; end: number; text: string; words?: Array<{ start: number; end: number; text: string }> }>; error?: string };
           if (!res.ok) throw new Error(j.error === "needs-setup" ? "Speech to text is not set up yet (Settings → Speech)." : j.error ?? String(res.status));
           return j.parts ?? [];
         }

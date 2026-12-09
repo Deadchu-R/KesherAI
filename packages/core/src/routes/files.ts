@@ -10,6 +10,7 @@ import type { KesherServices } from "../services.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
 import { paintModel, pictureTo3d } from "../chat-tools-media.js";
 import { cleanRunChoice } from "@kesher/shared";
+import { gameBlockedMessage } from "../game-signal.js";
 import { choiceNote, heavyRefusal, mayRunHere, readSendFile, runOnPeer, whyNotHere, type HeavyRouteDeps } from "../heavy-route.js";
 import { cubeText, parseCube } from "../video-lut.js";
 import { checkSegments, cutVideo, MAX_LUTS, EXPORT_HEIGHTS, TRANSITIONS, extractSound, findScenes, findSilences, SHAPES, srtOf, assOf, type MusicTrack, type TextOverlay } from "../video-cut.js";
@@ -368,7 +369,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
    * The video editor's transcript: what is said in a video (or sound) of the chat's folder, in pieces with their
    * times in seconds (whisper on this computer). 409 `needs-setup` when speech to text is not set up.
    */
-  app.post<{ Params: { id: string }; Body: { path?: string } }>("/api/conversations/:id/files/transcript", async (req, reply) => {
+  app.post<{ Params: { id: string }; Body: { path?: string; words?: boolean } }>("/api/conversations/:id/files/transcript", async (req, reply) => {
     const root = await folderOf(req.params.id);
     if (!root) return reply.code(404).send({ error: "Conversation not found" });
     let full: string;
@@ -380,9 +381,11 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
     if (!/\.(mp4|webm|mov|m4v|mkv|mp3|wav|m4a|ogg|flac|aac|opus)$/i.test(full) || !(await stat(full).catch(() => undefined))?.isFile()) return reply.code(404).send({ error: "Video or sound not found" });
     const local = await s.whisper.status();
     if (!local.engine || !local.model) return reply.code(409).send({ error: "needs-setup", code: "needs-setup" });
+    // Whisper loads only now, on first use, and never while a game runs (game-signal.ts).
+    if (s.gameSignal?.blocksLocal()) return reply.code(409).send({ error: gameBlockedMessage(s.gameSignal.apps()).en, code: "game" });
     try {
       const wav = await toWav(full, () => ensureFfmpeg({ dir: s.paths.engines, downloads: s.downloads }));
-      return { parts: await s.whisper.transcribeParts(wav, await pickLanguage({ whisper: s.whisper, speech: () => s.config.speech, providers: () => s.config.providers }, wav, s.config.speech?.language ?? "auto")) };
+      return { parts: await s.whisper.transcribeParts(wav, await pickLanguage({ whisper: s.whisper, speech: () => s.config.speech, providers: () => s.config.providers }, wav, s.config.speech?.language ?? "auto"), req.body?.words === true) };
     } catch (err) {
       return reply.code(500).send({ error: (err as Error).message });
     }

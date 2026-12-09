@@ -31,3 +31,54 @@ test("the language whisper detected", async () => {
   assert.equal(detectedLanguage("auto-detected language: en (p = 0.88)\n"), "en");
   assert.equal(detectedLanguage("nothing"), undefined);
 });
+
+// ---- word times (karaoke captions) ----
+
+/** Fake whisper-cli output for `--max-len 1 --split-on-word`: one word per line, punctuation as its own entry sometimes. */
+const WORD_LINES = [
+  "[00:00:00.000 --> 00:00:00.400]  Hello",
+  "[00:00:00.400 --> 00:00:00.500] ,",
+  "[00:00:00.500 --> 00:00:01.000]  world",
+  "[00:00:01.000 --> 00:00:01.200] [BLANK_AUDIO]",
+  "[00:00:02.000 --> 00:00:02.500]  שלום",
+  "[00:00:02.500 --> 00:00:03.000]  עולם",
+].join("\n");
+
+/** Fake faster-whisper / whisper-server style JSON with word times in seconds. */
+const WORD_JSON = JSON.stringify({ segments: [{ start: 0, end: 1, text: " Hello, world", words: [{ word: " Hello,", start: 0, end: 0.5 }, { word: " world", start: 0.5, end: 1 }] }, { start: 2, end: 3, text: " שלום עולם", words: [{ word: " שלום", start: 2, end: 2.5 }, { word: " עולם", start: 2.5, end: 3 }, { word: "x", start: 4, end: 3 }] }] });
+
+test("word lines (--max-len 1) become words, punctuation joins the word before", async () => {
+  const { parseWords } = await import("./whisper.js");
+  assert.deepEqual(parseWords(WORD_LINES), [
+    { start: 0, end: 0.5, text: "Hello," },
+    { start: 0.5, end: 1, text: "world" },
+    { start: 2, end: 2.5, text: "שלום" },
+    { start: 2.5, end: 3, text: "עולם" },
+  ]);
+});
+
+test("word JSON becomes the same words (bad times dropped); broken JSON gives none", async () => {
+  const { parseWords } = await import("./whisper.js");
+  const w = parseWords(WORD_JSON);
+  assert.deepEqual(w.map((x) => x.text), ["Hello,", "world", "שלום", "עולם"]);
+  assert.equal(w[1]!.end, 1);
+  assert.deepEqual(parseWords("{ not json"), []);
+  assert.deepEqual(parseWords(""), []);
+});
+
+test("words land in the piece they were said in; a piece without words stays plain", async () => {
+  const { attachWords, speechParts, parseWords } = await import("./whisper.js");
+  const parts = speechParts("[00:00:00.000 --> 00:00:01.000]  Hello, world\n[00:00:02.000 --> 00:00:03.000]  שלום עולם\n[00:00:05.000 --> 00:00:06.000]  Late");
+  const out = attachWords(parts, parseWords(WORD_LINES));
+  assert.deepEqual(out[0]!.words?.map((x) => x.text), ["Hello,", "world"]);
+  assert.deepEqual(out[1]!.words?.map((x) => x.text), ["שלום", "עולם"]);
+  assert.equal(out[2]!.words, undefined);
+  assert.equal(parts[0]!.words, undefined);
+});
+
+test("the engine's help tells whether word times are possible", async () => {
+  const { supportsWordTimes } = await import("./whisper.js");
+  assert.equal(supportsWordTimes("  -ml N, --max-len N  [0] max segment length"), false);
+  assert.equal(supportsWordTimes("  -ml N,     --max-len N   [0 ]\n  -sow,      --split-on-word  [false]"), true);
+  assert.equal(supportsWordTimes("usage: whisper-cli"), false);
+});

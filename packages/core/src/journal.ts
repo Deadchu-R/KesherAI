@@ -145,7 +145,7 @@ export interface MeetingSegment {
   /** On the call, which speaker (from 1), once they were told apart. */
   speaker?: number;
   /** Whisper's pieces with their times (seconds from `t`), kept until the speakers are told apart. */
-  parts?: Array<{ start: number; end: number; text: string }>;
+  parts?: Array<{ start: number; end: number; text: string; words?: Array<{ start: number; end: number; text: string }> }>;
 }
 
 
