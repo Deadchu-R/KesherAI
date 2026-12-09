@@ -39,6 +39,7 @@ import { api, ApiError, withToken } from "../api";
 import { categoryStyle } from "../category-hue";
 import { getLocale } from "../i18n";
 import { Segmented } from "../ui/Segmented";
+import { EmptyState, ErrorRetry } from "../ui/StateViews";
 import { toast } from "../library";
 import { startPolling } from "../poll";
 import { closePanel, openSurface } from "../ArtifactPanel";
@@ -139,9 +140,8 @@ function useCanvasProposals(): { items: CanvasProposal[] | null; error: string; 
 /** What a failed read shows: what failed and one "Try again" (not the empty state). */
 function LoadError({ error, onRetry }: { error: string; onRetry: () => void }) {
   return (
-    <div className="card dcv-error" role="alert" data-testid="dcv-error" dir="auto">
-      <span className="grow">{L("לא הצלחתי לטעון את רשימת העיצובים מהמחשב", "Could not load the design list from the PC")}: <bdi>{error}</bdi></span>
-      <button type="button" data-testid="dcv-retry" onClick={onRetry}>↻ {L("נסה שוב", "Try again")}</button>
+    <div className="card dcv-error" data-testid="dcv-error">
+      <ErrorRetry what={L("לא הצלחתי לטעון את רשימת העיצובים מהמחשב", "Could not load the design list from the PC")} why={error} onRetry={onRetry} />
     </div>
   );
 }
@@ -605,9 +605,8 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
       >
         {!items && <Skeleton />}
         {loaded && !boards.length && !error && (filtering
-          ? <div className="dcv-empty" data-testid="dcv-nomatch" dir="auto">
-            <strong>{L("אין עיצובים שמתאימים לסינון", "No designs match the filters")}</strong>
-            <button type="button" onClick={() => setFilter(CANVAS_FILTER_ALL)}>✕ {L("נקה סינון", "Clear filters")}</button>
+          ? <div className="dcv-empty" data-testid="dcv-nomatch">
+            <EmptyState icon="grid" text={L("אין עיצובים שמתאימים לסינון", "No designs match the filters")} action={{ label: L("נקה סינון", "Clear filters"), onClick: () => setFilter(CANVAS_FILTER_ALL) }} />
           </div>
           : <EmptyCanvas />)}
         {boards.length > 0 && (

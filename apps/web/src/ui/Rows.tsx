@@ -95,3 +95,20 @@ export function SwitchRow(p: { checked: boolean; onChange: (v: boolean) => void;
     </div>
   );
 }
+
+/**
+ * A warning box: an icon, the sentence, and the colour of its tone, with a left stripe (`.warn-box`). The words carry
+ * the meaning, the colour only helps. Announced politely (`role="status"`).
+ *
+ * @param p.children - The sentence (one or two lines).
+ * @param p.tone - "warn" (default) or "bad".
+ * @param p.icon - Line-icon name (default "bell").
+ */
+export function WarnBox(p: { children: ReactNode; tone?: "warn" | "bad"; icon?: string }) {
+  return (
+    <div className={`warn-box tone-border-${p.tone ?? "warn"}`} role="status">
+      <span className={`warn-box-icon tone-${p.tone ?? "warn"}`}><LineIcon name={p.icon ?? "bell"} size={16} /></span>
+      <div className="warn-box-text small" dir="auto">{p.children}</div>
+    </div>
+  );
+}

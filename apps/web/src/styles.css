@@ -6058,6 +6058,16 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
   .status-row-action { flex: 1 0 100%; min-height: 44px; }
 }
 
+.warn-box { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-inline-start-width: 3px; border-radius: var(--r-2); background: var(--panel-2); }
+.warn-box.tone-border-warn { border-inline-start-color: var(--warn); }
+.warn-box.tone-border-bad { border-inline-start-color: var(--bad); }
+.warn-box-icon { flex: none; display: inline-flex; padding-top: 2px; }
+.warn-box-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.warn-box-text p { margin: 0; }
+.app-memory-row { padding-block: var(--sp-1); }
+.disk-head { flex-wrap: wrap; gap: var(--sp-2); }
+.disk-head > .card-head { flex: 1 1 12em; }
+@media (max-width: 600px) { .disk-head > button { flex: 1 0 100%; min-height: 44px; } }
 .switch-row { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .switch-row-line { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; min-width: 0; }
 .switch-row-line input { width: 20px; height: 20px; flex: none; }

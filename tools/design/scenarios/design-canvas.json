@@ -555,7 +555,7 @@
      "wait": "[data-testid=dcv-error]"
     },
     {
-     "wait": "[data-testid=dcv-retry]"
+     "wait": "[data-testid=error-retry]"
     },
     {
      "waitMs": 400

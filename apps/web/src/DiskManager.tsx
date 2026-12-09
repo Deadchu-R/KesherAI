@@ -6,6 +6,7 @@ import { GB, L, size } from "./disk-ui";
 import { DiskDrives, type DriveItem } from "./DiskDrives";
 import { DiskRulesImport } from "./DiskRulesImport";
 import { DiskTreemap } from "./DiskTreemap";
+import { CardHead } from "./ui/Rows";
 import { DiskWinTools } from "./DiskWinTools";
 import { growthFor } from "./treemap";
 
@@ -240,8 +241,8 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
 
   return (
     <section className="card stack disk-manager" aria-label={L("מנהל הדיסק", "Disk manager")}>
-      <div className="row">
-        <h2 className="grow">{L("מנהל הדיסק", "Disk manager")}</h2>
+      <div className="row disk-head">
+        <CardHead icon="folder" title={L("מנהל הדיסק", "Disk manager")} />
         <button type="button" disabled={meta.scanning} onClick={startIndex}>{meta.scanning ? L("סורק…", "Scanning…") : idx ? L("סרוק שוב", "Scan again") : L("סרוק את הכונן", "Scan the drive")}</button>
       </div>
       <DiskDrives drives={drives} active={drive} onPick={pickDrive} />

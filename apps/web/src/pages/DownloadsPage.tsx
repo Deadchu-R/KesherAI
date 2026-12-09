@@ -192,7 +192,7 @@ export function DownloadsPage() {
           <h2>{L("רצות עכשיו", "Running")} <span className="muted small">{running.length}</span></h2>
           {running.map((j) => (
             <article key={j.id} className="card dl-item">
-              <Name j={j} />
+              <StatusRow icon="download" name={<span className="mono" dir="ltr" title={j.label}>{j.label}</span>} state={t(`dl-${j.status}` as StringKey)} tone="good" />
               <PhaseTrack status={j.status} />
               <JobMeters j={j} />
               {j.status === "downloading" && <DontSlowToggle j={j} onDone={() => void refreshDownloads()} />}
@@ -279,7 +279,7 @@ export function DownloadsPage() {
             <article key={j.id} className="card dl-item">
               {j.status === "failed" ? (
                 <>
-                  <Name j={j} />
+                  <StatusRow icon="download" name={<span className="mono" dir="ltr" title={j.label}>{j.label}</span>} state={t(`dl-${j.status}` as StringKey)} tone="bad" />
                   <ErrorCard j={j} />
                 </>
               ) : <StatusRow name={<span className="mono" dir="ltr" title={j.label}>{j.label}</span>} state={t(`dl-${j.status}` as StringKey)} tone="warn" detail={L("נעצרה. מה שירד נשמר.", "Stopped. What was downloaded is kept.")} />}

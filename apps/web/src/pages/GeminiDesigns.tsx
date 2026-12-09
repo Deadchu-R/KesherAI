@@ -20,6 +20,7 @@ import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
 import { FolderLine, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
 import { keepIfSame, startPolling } from "../poll";
+import { CardHead } from "../ui/Rows";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -76,9 +77,10 @@ export async function decideProposal(id: string, body: { state: State; note?: st
 export function ApprovedChoiceBox({ busy, onPick, onCancel }: { busy: boolean; onPick: (c: "replace" | "keep") => void; onCancel: () => void }) {
   return (
     <div className="stack ddup-choice" role="group" aria-label={L("כבר יש עיצוב מאושר", "An approved design exists")}>
+      <CardHead icon="swap" level={3} title={L("כבר יש עיצוב מאושר", "An approved design exists")} state={L("בחרו", "Choose")} tone="warn" />
       <span className="small" dir="auto">{L("כבר יש עיצוב מאושר למסך ולמשימה האלה. מה לעשות?", "This screen and task already have an approved design. What now?")}</span>
       <div className="row wrap">
-        <button type="button" className="primary" autoFocus disabled={busy} onClick={() => onPick("replace")}>⇄ {L("החלף את המאושר", "Replace the approved one")}</button>
+        <button type="button" className="primary" autoFocus disabled={busy} onClick={() => onPick("replace")}>{L("החלף את המאושר", "Replace the approved one")}</button>
         <button type="button" disabled={busy} onClick={() => onPick("keep")}>⧉ {L("השאר את שניהם", "Keep both")}</button>
         <button type="button" className="ghost" disabled={busy} onClick={onCancel}>{L("ביטול", "Cancel")}</button>
       </div>
@@ -99,7 +101,7 @@ export function UpdateOfBox({ p, all }: { p: Proposal; all: readonly Proposal[] 
   if (!old) return null;
   return (
     <div className="stack ddup-update">
-      <span className="small" dir="auto">⇄ {L("עדכון לעיצוב מאושר: הישן מול החדש", "Update of an approved design: old vs new")}</span>
+      <CardHead icon="compare" level={3} title={L("עדכון לעיצוב מאושר", "Update of an approved design")} state={L("הישן מול החדש", "old vs new")} />
       <div className="row ddup-pair">
         <figure className="stack ddup-fig"><MiniShot p={old} /><figcaption className="small muted">{L("מאושר כעת", "Approved now")}</figcaption></figure>
         <figure className="stack ddup-fig"><MiniShot p={p} /><figcaption className="small muted">{L("חדש", "New")}</figcaption></figure>

@@ -8,7 +8,7 @@ import { formatMb, type AppMemory } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale } from "./i18n";
 import { startPolling } from "./poll";
-import { CardHead } from "./ui/Rows";
+import { CardHead, StatusRow } from "./ui/Rows";
 import { ErrorRetry, LoadingRows } from "./ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
@@ -37,13 +37,12 @@ export function AppMemoryCard() {
           {data.source === "node" && <p className="small muted" dir="auto">{L("רק תהליך הליבה (בלי פירוט של חלונות האפליקציה).", "Only the core process (no per-window detail without the desktop app).")}</p>}
           <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {data.processes.map((p) => (
-              <li key={p.pid} className="row" style={{ minWidth: 0, gap: "var(--sp-2)" }}>
-                <span className="grow" dir="auto" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{p.name}{p.name !== p.type ? ` · ${p.type}` : ""} <bdi dir="ltr" className="muted small">#{p.pid}</bdi></span>
-                <b dir="ltr">{formatMb(p.mb)}</b>
+              <li key={p.pid} className="app-memory-row">
+                <StatusRow name={<>{p.name}{p.name !== p.type ? ` · ${p.type}` : ""}</>} detail={<bdi dir="ltr">#{p.pid}</bdi>} value={formatMb(p.mb)} />
               </li>
             ))}
           </ul>
-          <div className="row" style={{ gap: "var(--sp-2)" }}><strong className="grow" dir="auto">{L("סה״כ", "Total")}</strong><b dir="ltr">{formatMb(data.totalMb)}</b></div>
+          <StatusRow name={<strong>{L("סה״כ", "Total")}</strong>} value={formatMb(data.totalMb)} />
         </div>
       )}
     </details>

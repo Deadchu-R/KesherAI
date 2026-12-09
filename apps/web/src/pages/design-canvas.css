@@ -20,7 +20,7 @@
 .dcv-empty p { margin: 0; max-width: 520px; overflow-wrap: anywhere; }
 .dcv-chips { gap: var(--sp-2); justify-content: center; }
 .dcv-chips button, .dcv-chips a { min-height: 44px; display: inline-flex; align-items: center; }
-.dcv-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); border-color: var(--bad); }
+.dcv-error { border-color: var(--bad); }
 .dcv-error .grow { min-width: 0; overflow-wrap: anywhere; }
 .dcv-error button { min-height: 44px; }
 /* The zoomed layer: canvas pixels, left-to-right whatever the page language (the math is physical). */

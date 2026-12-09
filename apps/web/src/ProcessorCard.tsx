@@ -1,4 +1,4 @@
-import { CardHead, StatusRow } from "./ui/Rows";
+import { CardHead, StatusRow, WarnBox } from "./ui/Rows";
 import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
@@ -164,7 +164,7 @@ export function ProcessorCard() {
 
       {noReader && t?.supported !== false && (
         <div className="stack">
-          <p className="small" dir="auto"><b>{L("אין קורא טמפרטורה", "No temperature reader")}</b> {L(`— כלל החום (עד ⁦${maxT}°C⁩) לא פעיל בלעדיו.`, `— the temperature limit (up to ${maxT} °C) does nothing without one.`)}</p>
+          <WarnBox><b>{L("אין קורא טמפרטורה", "No temperature reader")}</b> {L(`— כלל החום (עד ⁦${maxT}°C⁩) לא פעיל בלעדיו.`, `— the temperature limit (up to ${maxT} °C) does nothing without one.`)}</WarnBox>
           {t && !t.installed && (
             <>
               <p className="muted small" dir="auto">{L("Windows לא מוסר את חום המעבד של Ryzen. קורא קטן וחופשי (LibreHardwareMonitor) יורד מהאתר הרשמי שלו, נשמר בתיקייה של KesherAI, ורץ רק כדי למדוד את חום המעבד.", "Windows does not report a Ryzen's temperature. A small free reader (LibreHardwareMonitor) is downloaded from its official release page, kept in KesherAI's own folder, and runs only to read the processor temperature.")}</p>
@@ -232,9 +232,9 @@ export function ProcessorCard() {
           </select>
         </label>
       )}
-      {g.cpuStage === "slow" && <p className="small" role="status" dir="auto">{L("קרוב לגבול: המודלים על המעבד עובדים בחצי מהליבות.", "Near the limit: the CPU models use half their threads.")}</p>}
-      {g.cpuStage === "hold" && <p className="small" role="status" dir="auto">{L("בגבול: עבודה מקומית חדשה ממתינה עד שהמעבד יירגע.", "At the limit: new local work waits until the processor settles.")}{g.systemHold ? ` (${g.systemHold})` : ""}</p>}
-      {pool?.stopped && <p className="small" role="status" dir="auto">{L("מצב משחק: המודלים על המעבד כבויים עד שהמשחק ייסגר.", "Game mode: the CPU models are off until the game closes.")}</p>}
+      {g.cpuStage === "slow" && <WarnBox>{L("קרוב לגבול: המודלים על המעבד עובדים בחצי מהליבות.", "Near the limit: the CPU models use half their threads.")}</WarnBox>}
+      {g.cpuStage === "hold" && <WarnBox>{L("בגבול: עבודה מקומית חדשה ממתינה עד שהמעבד יירגע.", "At the limit: new local work waits until the processor settles.")}{g.systemHold ? ` (${g.systemHold})` : ""}</WarnBox>}
+      {pool?.stopped && <WarnBox icon="gamepad">{L("מצב משחק: המודלים על המעבד כבויים עד שהמשחק ייסגר.", "Game mode: the CPU models are off until the game closes.")}</WarnBox>}
       {pool?.available && pool.settings && (
         <>
           <h3 className="small">{L("מודלים בזיכרון", "Models in memory")}</h3>

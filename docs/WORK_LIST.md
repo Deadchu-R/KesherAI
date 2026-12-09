@@ -897,9 +897,9 @@ B. Per screen (each ~30-60k)
 6. M, Tasks (inbox list, Gemini batch): chip row with counts and "+N" fold, stripe plus word per status; boards TaskInboxGeminiBatch, GeminiBatchClaimChips, InboxStatusList.
 7. M, Research tab: same chip row and card head, number first in the name; boards TasksResearchTab, TasksResearchBatch.
 8. S, Chat cards (page cards): title, state, 2-3 facts, one primary action, "Open"; check 390 px stacking; boards ChatPageCardSettings, ChatPageCardLists, ChatHealthCard.
-9. M, Health (Processor, App memory, Disk): row stacking at 390 px (Stop on its own 44 px row), warning box with icon; boards ProcessorModelsInMemory, AppMemoryOpen, PcHealthDiskDriveChips.
-10. S, Downloads: state filter chips and stripes already built (DownloadsStateFilter); move its running/error rows to StatusRow; boards DownloadsRunning, DownloadsErrors.
-11. M, Designs page: category canvas states and the duplicate card on the shared card head; boards DesignCanvasCategory, DesignsDuplicateCard.
+9. M (done 9.12, branch designb2; shared `WarnBox` in ui/Rows.tsx used by Processor, app memory rows and disk head on StatusRow/CardHead), Health (Processor, App memory, Disk): row stacking at 390 px (Stop on its own 44 px row), warning box with icon; boards ProcessorModelsInMemory, AppMemoryOpen, PcHealthDiskDriveChips.
+10. S (done 9.12, branch designb2; running and failed rows on StatusRow), Downloads: state filter chips and stripes already built (DownloadsStateFilter); move its running/error rows to StatusRow; boards DownloadsRunning, DownloadsErrors.
+11. M (done 9.12, branch designb2; canvas load error on ErrorRetry, no-match on EmptyState, duplicate cards on CardHead; scenario selector dcv-retry is now error-retry), Designs page: category canvas states and the duplicate card on the shared card head; boards DesignCanvasCategory, DesignsDuplicateCard.
 12. L, Updates page (update in parts, "waiting for" row): rebuild to UpdateInParts and UpdateWaitsFor frames; boards UpdateInParts, UpdateWaitsFor.
 13. L, Home and Tools tiles: type and radius scale pass; boards ToolsCategories, AllToolsColourCoded.
 Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
