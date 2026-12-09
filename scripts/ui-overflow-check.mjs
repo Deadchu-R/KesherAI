@@ -269,6 +269,14 @@ const SCREENS = [
     await p.locator("#bevelSharp").click({ timeout: 3000 }).catch(() => undefined);
     await p.waitForTimeout(500);
   }, focus: "#bevelRow" },
+  // The 3D editor's Thickness row (share of the part, Outside, Thicken) on a cube, then thickened the way a person does.
+  { id: "model-solidify-row", plugin: "model-editor/ui/editor.html", expect: /(Thickness 2%|עובי 2%)/, label: "3D editor > Thickness (Solidify) row", steps: async (p) => {
+    await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".am-menu button").first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".phonebar [data-do=inspector]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.locator("#solidBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(500);
+  }, focus: "#solidRow" },
   { id: "updates-waiting", expect: /(ממתין לרגע פנוי|Waiting for a free moment)/, label: "Updates: waiting-for row, named list, failed update in parts, rollback", hash: "#/updates", focus: "#root" },
   { id: "health", expect: /(בריאות|Health)/, label: "Health page (Hebrew 390 px was never checked)", hash: "#/health", focus: "#root" },
   { id: "tools-all", expect: /(כל הכלים|All tools)/, label: "All tools: colour-coded tiles", hash: "#/apps", focus: "#root" },
