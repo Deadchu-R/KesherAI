@@ -21,6 +21,18 @@ Phone app > Settings > Watch > "Install on watch" / בטלפון: הגדרות >
 6. Install: about a minute; stay on the screen and keep the watch awake. It opens on the watch when done.
 7. Done: turn "Wireless debugging" and "ADB debugging" off again (battery, and no open door on the Wi-Fi).
 
+Remembered watches (09.12): after a successful install the phone keeps the watch's name, its last address and port and
+when it was last reached, in the app's own storage (the WebView's localStorage inside the app; never synced, never in
+git; only private Wi-Fi addresses are accepted; up to 5 watches). Settings > Watch then opens on "Your watch: <name>" with
+"Connect and update" and "Forget" (and "Install on another watch" for a second one). Connect tries the saved address
+first and skips the pairing code (the watch still trusts the phone). If nothing answers (the address changed after a
+Wi-Fi or DHCP change) the phone looks for the watch on the Wi-Fi (mDNS, as the guide does), tries what it finds and saves
+the new address. Only when that fails too it asks for the address by hand, calmly. The pairing code is asked again only
+when the watch says it does not know the phone (adb "unauthorized"). Forget removes it from the phone only.
+Logic: `apps/web/src/settings/wear-saved.ts` (tests `wear-saved.test.ts`), screen `SavedWatches.tsx`; no native change.
+שעונים שזכור להם: אחרי התקנה מוצלחת הטלפון שומר שם, כתובת ופורט אחרונים וזמן בדיקה אחרון בלבד, בזיכרון הפרטי של האפליקציה.
+הגדרות > שעון נפתח ב"השעון שלך" עם "התחברות ועדכון" ו"לשכוח". הכתובת השתנתה: הטלפון מחפש את השעון ברשת ושומר את החדשה; רק אם גם זה נכשל מבקשים כתובת, בנימוס. קוד צימוד נדרש שוב רק אם השעון לא מכיר את הטלפון.
+
 Update later: the same screen, "Install again / update" (no new pairing; the watch keeps its data, same signing key).
 Needs: Android 10+ phone, Wear OS 3+ watch, both on the same Wi-Fi. Nothing leaves the local network: the phone talks
 to the watch's private IP only. Each problem is explained on the screen (wrong code, watch asleep, other signing key,

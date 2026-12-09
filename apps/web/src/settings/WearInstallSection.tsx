@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "../i18n";
 import { STEP_COPY, WEAR_STEPS, cleanAddress, cleanCode, typingAddress, isLocalAddress, pick, problemText, versionLine, type WearState } from "./wear-install";
+import { SavedWatches } from "./SavedWatches";
+import { loadWatches, rememberWatch, type SavedWatch } from "./wear-saved";
 import "./wear-install.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -38,6 +40,10 @@ export function WearInstallSection() {
   const [pairAt, setPairAt] = useState("");
   const [connectAt, setConnectAt] = useState("");
   const [showDetail, setShowDetail] = useState(false);
+  // Watches installed on before (phone-private storage); with any, the screen opens on them and the guide is one tap away.
+  const [watches, setWatches] = useState<SavedWatch[]>(() => (p ? loadWatches(window.localStorage) : []));
+  const [guide, setGuide] = useState(false);
+  const usedAt = useRef("");
 
   const run = useCallback((f: () => Promise<WearState>) => {
     void f().then(setS, () => undefined);
@@ -61,6 +67,14 @@ export function WearInstallSection() {
   useEffect(() => { if (s?.pairAddress && !pairAt) setPairAt(s.pairAddress); }, [s?.pairAddress, pairAt]);
   useEffect(() => { if (s?.connectAddress && !connectAt) setConnectAt(s.connectAddress); }, [s?.connectAddress, connectAt]);
 
+  // Remember the watch once a guided install succeeded (only then), with the address that worked.
+  useEffect(() => {
+    if (s?.installed && s.status === "DONE" && usedAt.current) {
+      setWatches(rememberWatch(window.localStorage, { name: s.watchName, address: usedAt.current, now: Date.now() }));
+      usedAt.current = "";
+    }
+  }, [s?.installed, s?.status, s?.watchName]);
+
   if (!p) {
     return (
       <div className="card wear-install">
@@ -75,6 +89,13 @@ export function WearInstallSection() {
   }
   if (!s) return <div className="card wear-install"><p className="muted">{L("טוען…", "Loading…")}</p></div>;
 
+  if (watches.length > 0 && !guide) {
+    return (
+      <SavedWatches p={p} s={s} watches={watches} store={window.localStorage} onChange={setWatches}
+        onGuide={(address) => { if (address) setConnectAt(address); setGuide(true); }} />
+    );
+  }
+
   const copy = STEP_COPY[s.step];
   const index = WEAR_STEPS.indexOf(s.step);
   const working = s.status === "WORKING";
@@ -83,6 +104,7 @@ export function WearInstallSection() {
   return (
     <div className="card wear-install" dir={he ? "rtl" : "ltr"}>
       <h3>{L("התקנה בשעון", "Install on watch")}</h3>
+      {watches.length > 0 && <button className="wear-link" onClick={() => setGuide(false)}>{L("חזרה לשעונים שלי", "Back to my watches")}</button>}
       {!s.phoneSupported && <p className="wear-problem" role="alert">{problemText("OLD_PHONE", he)}</p>}
 
       <ol className="wear-steps" aria-label={L("שלבים", "Steps")}>
@@ -154,7 +176,7 @@ export function WearInstallSection() {
           {done && <p className="wear-check ok" dir="auto">{L("הותקן בשעון.", "Installed on the watch.")}</p>}
           {!done && (
             <button className="primary wear-big" disabled={working || !isLocalAddress(connectAt) || !s.bundled.available}
-              onClick={() => run(() => p.install({ address: cleanAddress(connectAt) }))}>
+              onClick={() => { usedAt.current = cleanAddress(connectAt); run(() => p.install({ address: cleanAddress(connectAt) })); }}>
               {working ? L("מתקין…", "Installing…") : s.watchAppFound || s.watchVersion >= 0 ? L("עדכון", "Update") : L("התקנה", "Install")}
             </button>
           )}

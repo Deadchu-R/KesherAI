@@ -27,3 +27,6 @@
 .wear-nav > button { flex: 1 1 120px; }
 .wear-progress { height: 10px; border-radius: 5px; border: 1px solid var(--border); overflow: hidden; }
 .wear-progress > span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+.wear-saved { display: grid; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+.wear-saved p { margin: 0; }
+.wear-saved-name { font-size: 17px; }
