@@ -56,7 +56,7 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 
 | Idea (who) | Their weak spot | KesherAI upgrade | Status |
 | --- | --- | --- | --- |
-| The model sees the screen and clicks and types (Off Grid "Computer Use", Claude) | Cloud-only, or a closed app | Local vision models (Qwen-VL, UI-TARS) through the built-in engine, or Claude / OpenAI computer-use APIs. You allow each app first; browsers and terminals get read-only or click-only access; a big Stop button and a hotkey; it never types passwords or payment details; every action is logged and can be replayed | ✅ |
+| The model sees the screen and clicks and types (Off Grid "Computer Use", Claude) | Cloud-only, or a closed app | Local vision models (Qwen-VL, UI-TARS) through the built-in engine, or Claude / OpenAI computer-use APIs. You allow each app first; browsers get view-only and terminals, file managers and code editors click-only access (typing blocked there); a big Stop button and a hotkey; it never types passwords or payment details; other AI apps can reach it through MCP only when the owner turns the area on, and every call waits for the owner's yes; every action is logged and can be replayed | ✅ |
 | Drive it from the phone | — | Watch the screen and approve actions from the phone ("Watch and approve" page, live screen, Stop); also a PIN-protected remote desktop for the whole computer, which is also a chat card, can pull the focused window to the phone's screen, follow the mouse across monitors, and has a trackpad mode | ✅ |
 
 ### Conversations, projects, memory

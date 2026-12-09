@@ -99,6 +99,8 @@ test("helpers", () => {
   assert.equal(appKind("msedge.exe"), "view-only");
   assert.equal(appKind("explorer"), "click-only");
   assert.equal(appKind("Unity"), "full");
+  for (const ide of ["Code.exe", "cursor", "devenv", "idea64", "pycharm64", "sublime_text", "WindowsTerminal"]) assert.equal(appKind(ide), "click-only", ide);
+  for (const other of ["notepad", "UnrealEditor", "blender", "codecs-viewer"]) assert.equal(appKind(other), "full", other);
   assert.equal(isSensitiveWindow("PayPal Checkout"), true);
   assert.equal(isSensitiveWindow("התחברות לחשבון"), true);
   assert.equal(sendKeysCombo("ctrl+s"), "^s");

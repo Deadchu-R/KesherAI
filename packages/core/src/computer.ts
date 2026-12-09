@@ -39,13 +39,18 @@ import type { UiaNode, UiaWindow } from "./computer-uia-tools.js";
  *   killed on Stop and when KesherAI exits, and never runs elevated.
  */
 
-/** What kind of app is in front, which decides what the model may do there. */
+/**
+ * What kind of app is in front, which decides what the model may do there (the per-app safety tiers):
+ * `view-only` = browsers (websites go through the browser tools), `click-only` = terminals, file managers and
+ * code editors / IDEs (clicks and navigation keys only, no typing: a keystroke there can run code or change files),
+ * `full` = everything else (still asked per app, and never in password, sign-in or payment windows).
+ */
 export type AppKind = "full" | "view-only" | "click-only";
 
 const BROWSERS =
   /^(chrome|msedge|firefox|brave|opera|vivaldi|safari|arc|chromium|iexplore|google chrome|microsoft edge)$/i;
 const CLICK_ONLY =
-  /^(cmd|powershell|pwsh|windowsterminal|wt|conhost|openconsole|terminal|iterm2|alacritty|wezterm|kitty|gnome-terminal|konsole|xterm|tilix|explorer|finder|nautilus|dolphin|thunar|regedit|taskmgr|mmc)$/i;
+  /^(cmd|powershell|pwsh|windowsterminal|wt|conhost|openconsole|terminal|iterm2|alacritty|wezterm|kitty|gnome-terminal|konsole|xterm|tilix|explorer|finder|nautilus|dolphin|thunar|regedit|taskmgr|mmc|code|code - insiders|cursor|windsurf|zed|devenv|idea|idea64|pycharm|pycharm64|webstorm|webstorm64|rider|rider64|clion|clion64|goland|goland64|rubymine64|phpstorm64|datagrip64|studio|studio64|eclipse|sublime_text|atom|nvim-qt|gvim)$/i;
 const SENSITIVE =
   /(password|passcode|sign[ -]?in|log[ -]?in|2fa|two-factor|verification code|bank|payment|checkout|credit card|paypal|wallet|סיסמ|התחבר|כניסה לחשבון|תשלום|כרטיס אשראי|בנק)/i;
 
