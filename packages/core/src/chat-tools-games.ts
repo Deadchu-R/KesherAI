@@ -30,6 +30,7 @@ import { MODEL_BONES_NOTE, loadSkin, modelBonesTool } from "./model-bones-tool.j
 import { MODEL_SUBDIVIDE_NOTE, modelSubdivideTool } from "./model-subdivide-tool.js";
 import { MODEL_ORIGIN_NOTE, modelOriginTool } from "./model-origin-tool.js";
 import { MODEL_UV_NOTE, modelUvTool } from "./model-uv-tool.js";
+import { MODEL_CLEAN_NOTE, modelCleanTool } from "./model-clean-tool.js";
 import { findGameProjects } from "./game-projects.js";
 import { homedir } from "node:os";
 import type { GameCheckpoints, GameEngine } from "./game-checkpoints.js";
@@ -141,6 +142,12 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     if (uvMod) {
       tools.push(modelUvTool({ load: async () => ({ uv: (await import((await import("node:url")).pathToFileURL(uvMod).href)) as never, glb: await loadSkin(skinMod) }) }));
       notes.push(MODEL_UV_NOTE);
+    }
+    // Cleaning a GLB's meshes (the editor's Clean-up row), same guard.
+    const cleanMod = deps.plugins.fileOf("model-editor", "ui/mesh-clean.js");
+    if (cleanMod) {
+      tools.push(modelCleanTool({ load: async () => ({ clean: (await import((await import("node:url")).pathToFileURL(cleanMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+      notes.push(MODEL_CLEAN_NOTE);
     }
   }
   // Minecraft and Roblox projects (two small tools, one line).

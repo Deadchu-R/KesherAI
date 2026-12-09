@@ -22,6 +22,7 @@ import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin,
 import { cleanMode, isAtOrigin, originFromWords, originPoint, recentre } from "./origin.js";
 import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, projectUV, uvFromWords, uvStats } from "./uv-project.js";
 import { drawUv } from "./uv-view.js";
+import { CleanError, analyze as analyzeMesh, cleanMesh, flipWinding, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { SubdivideError, maxLevels, subdivide } from "./subdivide.js";
@@ -46,6 +47,7 @@ const HE = {
   originL: "📍 ציר החלק אל…", oCenter: "מרכז", oBottom: "תחתית (על הרצפה)", oTop: "חלק עליון", oMass: "ממוצע הפינות", oWorld: "אפס העולם",
   originNeed: "בחרו חלק", originSkin: "בחלק יש עצמות, אי אפשר להזיז את הציר", originKeys: "לחלק יש מפתחות אנימציה; מחקו אותם לפני הזזת הציר", originBad: "אי אפשר להזיז את הציר של החלק הזה",
   originSame: "הציר כבר שם", originDone: "הציר הועבר; החלק נשאר במקומו", tOrigin: "ציר הועבר",
+  cleanL: "ניקוי רשת", cleanMerge: "איחוד קודקודים כפולים וניקוי", cleanRecalc: "חישוב נורמלים מחדש (החוצה)", cleanFlip: "היפוך נורמלים", cleanBtn: "🧹 ניקוי", cleanDistL: "מרחק איחוד (% מהחלק)", cleanNeed: "בחרו חלק", cleanSkin: "בחלק יש עצמות; נקו אותו לפני שמוסיפים עצמות", cleanGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", cleanBad: "אי אפשר לנקות את החלק הזה", cleanBig: "יותר מדי משולשים לניקוי", cleanNone: "אין מה לנקות: החלק כבר נקי", cleanDone: (m, d) => `נוקה: ${m} קודקודים אוחדו, ${d} משולשים ריקים הוסרו`, cleanRecalcDone: (n) => `${n} משולשים הופנו לכיוון אחיד`, cleanFlipDone: (n) => `${n} משולשים הופכו`, cleanInfo: (d, z, f) => `${d} כפולים · ${z} ריקים · ${f} הפוכים`, tClean: "נוקה",
   uvModeL: "סוג ההקרנה", uvAxisL: "ציר", uvBox: "קובייה (תיבה)", uvPlanar: "מישורית", uvCyl: "גלילית", uvAuto: "ציר אוטומטי", uvTileL: "אריח (יחידות, 0 = התאמה)", uvGo: "🗺 הקרנת UV", uvShow: "פריסת UV", uvChecker: "▦ משבצות", uvNeed: "בחרו חלק עם צורה", uvSkin: "בחלק יש עצמות; הקרינו UV לפני העצמות", uvMorph: "בחלק יש צורות מורף; אי אפשר להקרין UV", uvBad: "אי אפשר להקרין UV לחלק הזה", uvBig: "יותר מדי משולשים להקרנה", uvDone: (m, t, mir) => `הוקרנו UV (${m}) · ${t} משולשים${mir ? ` · ${mir} הפוכים (נורמלי במישורית)` : ""}`, uvNone: "לחלק אין UV. הקרינו אותם כדי לראות פריסה.", uvStat: (t, mir, out) => `${t} משולשים${mir ? ` · ${mir} הפוכים (באדום)` : ""}${out ? ` · ${out} מחוץ לתמונה (אריחים)` : ""}`, uvMade: "לחלק לא היו UV: נוצרו (הקרנת קובייה)", tUv: "UV הוקרנו",
   subd1: "החלקה ×1 (פי 4 משולשים)", subd2: "החלקה ×2 (פי 16)", subd3: "החלקה ×3 (פי 64)", subdLevelsL: "רמות החלקה", subdBtn: "◠ חלוקה והחלקה", subdDone: (n) => `החלק: ${n} משולשים`, subdNeed: "בחרו חלק", subdSkin: "לחלק יש עצמות; אי אפשר להחליק אותו", subdBig: "יותר מדי משולשים; בחרו רמה נמוכה יותר", subdBad: "אי אפשר להחליק את החלק הזה",
   bevelEdges: "◢ בחירת קצוות", bevelSharp: "כל החדים", bevelClear: "נקה", bevelBtn: "◢ שיפוע לקצוות", bevelWidthL: "רוחב (% מהחלק)", bevelSegL: "מקטעים", bevelInfo: (n) => `${n} קצוות נבחרו`, bevelHint: "הקש על קצה של החלק כדי לבחור או לבטל; 'כל החדים' בוחר לפי הזווית.", bevelNeed: "בחרו חלק וקצוות", bevelNone: "בחרו קודם קצוות (הקשה על קצה, או 'כל החדים')", bevelOpen: "אי אפשר לשפע קצה פתוח", bevelSkin: "לחלק יש עצמות; אי אפשר לשפע אותו", bevelBig: "יותר מדי משולשים; בחרו פחות קצוות או פחות מקטעים", bevelBad: "אי אפשר לשפע את החלק הזה", bevelDone: (n, t) => `שופעו ${n} קצוות · ${t} משולשים`, bevelNarrow: "הרוחב הוקטן כדי שלא יקפל את המשולשים", tBevel: "שיפוע לקצוות",
@@ -1195,7 +1197,7 @@ function choose(obj) {
   gizmo.detach();
   renderParts();
   $("partName").textContent = chosen ? label(chosen) : T("noPart", "Choose a part");
-  if (!chosen) { document.querySelectorAll("[data-ch]").forEach((inp) => (inp.value = "")); $("size").textContent = ""; renderMods(); showTime(); showParent(); showUv(); if (matGraph.isOpen()) matGraph.setTarget(null); return; }
+  if (!chosen) { document.querySelectorAll("[data-ch]").forEach((inp) => (inp.value = "")); $("size").textContent = ""; renderMods(); showTime(); showParent(); showUv(); cleanInfo(); if (matGraph.isOpen()) matGraph.setTarget(null); return; }
   // The chosen object is outlined by a box (Blender's orange outline, simply) and gets the gizmo.
   glow = new THREE.BoxHelper(chosen, 0xffa040);
   scene.add(glow);
@@ -1211,6 +1213,7 @@ function choose(obj) {
   renderMods();
   showTexture();
   showUv();
+  cleanInfo();
   showTime();
   showParent();
   if (matGraph.isOpen()) matGraph.setTarget(mesh);
@@ -2112,6 +2115,96 @@ function subdivideChosen() {
 }
 $("subdBtn").onclick = subdivideChosen;
 /**
+ * Replaces a part by a copy with new geometry (the same place, material, children and keys), so one undo step brings the
+ * old part back whole. Shared by the clean-up row and the other mesh tools below.
+ * @param {THREE.Mesh} a the part
+ * @param {THREE.BufferGeometry} geo the new shape
+ * @returns {THREE.Mesh} the new part (chosen)
+ */
+function swapGeometry(a, geo) {
+  geo.computeBoundingBox(); geo.computeBoundingSphere();
+  const out = new THREE.Mesh(geo, a.material);
+  out.name = a.name;
+  out.position.copy(a.position); out.quaternion.copy(a.quaternion); out.scale.copy(a.scale); out.visible = a.visible;
+  out.castShadow = a.castShadow; out.receiveShadow = a.receiveShadow;
+  out.userData = { ...a.userData };
+  for (const child of [...a.children]) if (!child.userData.generated) out.add(child);
+  a.parent.add(out);
+  a.removeFromParent();
+  rebuild();
+  choose(out);
+  stats();
+  return out;
+}
+/**
+ * The chosen part's corners as the pure modules take them (positions, index, uv, normals), or a reason it cannot be
+ * changed (a part with bones, morph shapes, several materials, or corners stored in a way these tools do not read).
+ * @param {THREE.Mesh} a the part
+ * @returns {{mesh: object} | {why: string}}
+ */
+function plainOf(a) {
+  const g = a.geometry, pos = g.getAttribute("position"), uv = g.getAttribute("uv"), nm = g.getAttribute("normal");
+  if (g.getAttribute("skinIndex")) return { why: "skin" };
+  if (Object.keys(g.morphAttributes ?? {}).length || g.groups.length > 1) return { why: "groups" };
+  if (!pos || pos.isInterleavedBufferAttribute || (uv && uv.isInterleavedBufferAttribute) || (nm && nm.isInterleavedBufferAttribute)) return { why: "bad" };
+  return { mesh: { positions: pos.array.slice(0, pos.count * 3), index: g.index ? Uint32Array.from(g.index.array) : null, ...(uv ? { uv: uv.array.slice(0, uv.count * 2) } : {}), ...(nm ? { normals: nm.array.slice(0, nm.count * 3) } : {}) } };
+}
+/** The part of the panel that says what a clean-up would find in the chosen part. */
+function cleanInfo() {
+  const a = meshOfChosen(), el = $("cleanInfo");
+  const p = a && !isGenerated(a) ? plainOf(a) : null;
+  if (!p?.mesh || (p.mesh.index?.length ?? p.mesh.positions.length / 3) > 150000) { el.textContent = ""; return; } // big parts: no live count (it would cost a phone every choose)
+  try {
+    const dist = Math.max(0, Number($("cleanDist").value) || 0) / 100 * meshSize(p.mesh.positions);
+    const r = analyzeMesh(p.mesh, dist);
+    el.textContent = T("cleanInfo", (d, z, f) => `${d} doubled · ${z} empty · ${f} turned`)(r.doubles, r.degenerate, r.flipped);
+  } catch { el.textContent = ""; }
+}
+/**
+ * Cleans the chosen part for a game (mesh-clean.js; Blender's Merge by Distance and Recalculate Outside): "clean" merges
+ * corners at the same place (and within the distance) and drops empty triangles and unused corners, "recalc" makes every
+ * front side agree and face outwards, "flip" turns them all around. Texture seams and hard edges stay. One undo step.
+ * @param {string} op one of mesh-clean.js OPS
+ */
+function cleanChosen(op) {
+  const a = meshOfChosen();
+  if (!a || !a.parent || isGenerated(a)) return msg(T("cleanNeed", "Choose a part"), true);
+  const p = plainOf(a);
+  if (!p.mesh) return msg(p.why === "skin" ? T("cleanSkin", "This part has bones; clean it before adding bones") : p.why === "groups" ? T("cleanGroups", "This part has several materials; split it by material first") : T("cleanBad", "This part cannot be cleaned"), true);
+  try {
+    const m = p.mesh, geo = new THREE.BufferGeometry();
+    let index, positions = m.positions, uv = m.uv, normals = m.normals, said;
+    if (op === "clean") {
+      const dist = Math.max(0, Math.min(5, Number($("cleanDist").value) || 0)) / 100 * meshSize(m.positions);
+      const r = cleanMesh(m, { distance: dist });
+      if (!r.merged && !r.degenerate && !r.unused) return msg(T("cleanNone", "Nothing to clean: the part is already tidy"));
+      ({ index, positions, uv, normals } = r);
+      said = T("cleanDone", (x, d) => `Cleaned: ${x} corners merged, ${d} empty triangles removed`)(r.merged, r.degenerate);
+    } else if (op === "flip") {
+      index = flipWinding(m.index ?? Uint32Array.from({ length: positions.length / 3 }, (_, i) => i));
+      said = T("cleanFlipDone", (n) => `${n} triangles flipped`)(index.length / 3);
+    } else {
+      const r = recalcNormals(m);
+      if (!r.flipped) return msg(T("cleanNone", "Nothing to clean: the part is already tidy"));
+      index = r.index;
+      said = T("cleanRecalcDone", (n) => `${n} triangles turned to face the same way`)(r.flipped);
+    }
+    if (normals) normals = orientNormals(normals, positions, index);
+    remember();
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    if (uv) geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(index, 1));
+    if (normals) geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3)); else geo.computeVertexNormals();
+    swapGeometry(a, geo);
+    msg(said);
+  } catch (e) {
+    msg(e instanceof CleanError && e.code === "big" ? T("cleanBig", "Too many triangles to clean") : T("cleanBad", "This part cannot be cleaned"), true);
+  }
+}
+$("cleanBtn").onclick = () => cleanChosen($("cleanOp").value);
+$("cleanDist").oninput = cleanInfo;
+$("cleanOp").onchange = () => { $("cleanDistRow").hidden = $("cleanOp").value !== "clean"; };
+/**
  * Moves the chosen part's origin (pivot) without moving the shape (origin.js; Blender's Set Origin): the corners are
  * shifted and the part's position moves by the same amount through its own matrix, so it looks the same and now turns,
  * scales and is placed from the new point. The part is replaced by a copy (so Undo brings the old one back); its
@@ -2405,6 +2498,8 @@ async function planOf(words) {
       if (ow && !j.origin) j.origin = ow;
       const uw = uvFromWords(words); // likewise for UVs: the words are read here
       if (uw && !j.uv) j.uv = uw;
+      const cw = cleanFromWords(words); // and clean-up
+      if (cw && !j.clean) j.clean = cw;
       return j;
     }
   } catch { /* no chat model, or it did not answer JSON: the rules below */ }
@@ -2424,6 +2519,8 @@ async function planOf(words) {
   if (ow) plan.origin = ow;
   const uw = uvFromWords(words);
   if (uw) plan.uv = uw;
+  const cw = cleanFromWords(words);
+  if (cw) plan.clean = cw;
   if (!Object.keys(plan).length) plan.texture = words;
   return plan;
 }
@@ -2458,6 +2555,7 @@ $("taskbar").onsubmit = async (e) => {
   if (bp) { bevelChosen(bp); did.push(T("tBevel", "bevelled edges")); }
   const up = cleanUvPlan(plan.uv);
   if (up) { uvChosen(up); did.push(T("tUv", "UVs projected")); }
+  if (["clean", "recalc", "flip"].includes(plan.clean)) { cleanChosen(plan.clean); did.push(T("tClean", "cleaned")); }
   msg(did.length ? `${T("tDone", "Done")}: ${did.join(", ")}` : T("tNone", "Not sure what to do; try a colour, a material or \"split it\""), !did.length);
   if (did.length) $("taskIn").value = "";
 };
