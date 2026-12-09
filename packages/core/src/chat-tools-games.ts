@@ -32,6 +32,7 @@ import { MODEL_ORIGIN_NOTE, modelOriginTool } from "./model-origin-tool.js";
 import { MODEL_UV_NOTE, modelUvTool } from "./model-uv-tool.js";
 import { MODEL_CLEAN_NOTE, modelCleanTool } from "./model-clean-tool.js";
 import { MODEL_LOD_NOTE, modelLodTool } from "./model-lod-tool.js";
+import { MODEL_SOLIDIFY_NOTE, modelSolidifyTool } from "./model-solidify-tool.js";
 import { MODEL_COLLISION_NOTE, modelCollisionTool } from "./model-collision-tool.js";
 import { findGameProjects } from "./game-projects.js";
 import { homedir } from "node:os";
@@ -156,6 +157,12 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     if (lodMod) {
       tools.push(modelLodTool({ load: async () => ({ lod: (await import((await import("node:url")).pathToFileURL(lodMod).href)) as never, glb: await loadSkin(skinMod) }) }));
       notes.push(MODEL_LOD_NOTE);
+    }
+    // A wall thickness for a GLB's meshes (the editor's Thickness row), same guard.
+    const solidMod = deps.plugins.fileOf("model-editor", "ui/solidify.js");
+    if (solidMod) {
+      tools.push(modelSolidifyTool({ load: async () => ({ solidify: (await import((await import("node:url")).pathToFileURL(solidMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+      notes.push(MODEL_SOLIDIFY_NOTE);
     }
     // Collision shapes for a GLB's meshes (the editor's Collision row), same guard.
     const colMod = deps.plugins.fileOf("model-editor", "ui/collision.js");

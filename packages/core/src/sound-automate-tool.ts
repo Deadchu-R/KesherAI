@@ -15,7 +15,7 @@ export interface AutomateApi {
   fromUser(list: unknown, kind: "vol" | "pan", rate: number, len: number): Array<{ t: number; v: number; e?: "ease" }>;
 }
 
-const MAX_BYTES = 200 * 1024 * 1024;
+export const MAX_BYTES = 200 * 1024 * 1024;
 const MAX_FRAMES = 44100 * 60 * 20;
 
 /** A decoded sound: one array per channel. */

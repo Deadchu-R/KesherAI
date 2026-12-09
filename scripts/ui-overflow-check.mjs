@@ -236,12 +236,23 @@ const SCREENS = [
     await p.evaluate((long) => { document.getElementById("rangeInfo").textContent = long; }, LONG_EN);
     await p.waitForTimeout(300);
   }, focus: ".inspector" },
+  // The video editor's Turn and flip box (four buttons and Reset), with the mirror button shown as switched on.
+  { id: "video-orient", plugin: "video-editor/ui/editor.html", expect: /(Turn and flip|סיבוב והיפוך)/, label: "Video editor > Clip: turn and flip", steps: async (p) => {
+    await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.evaluate(() => { document.getElementById("orFH")?.classList.add("on"); });
+    await p.waitForTimeout(300);
+  }, focus: "#orientBox" },
   // The video editor's music ducking rows (depth, voice level, goes down in, comes back in), shown as with music chosen.
   { id: "video-duck-timing", plugin: "video-editor/ui/editor.html", expect: /(Comes back in|חוזרת תוך)/, label: "Video editor > Music: ducking attack and release", steps: async (p) => {
     await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
     await p.evaluate(() => { document.getElementById("musicTools").hidden = false; });
     await p.waitForTimeout(300);
   }, focus: "#musicTools" },
+  // The sound editor's Effects list with its new entries (limiter, chorus, wider stereo), the select opened as wide as its longest name.
+  { id: "sound-effects-list", plugin: "sound-editor/ui/editor.html", expect: /(Wider stereo|סטריאו רחב יותר)/, label: "Sound editor > Effects: limiter, chorus, wider stereo", steps: async (p) => {
+    await p.evaluate(() => { const f = document.getElementById("fxBox"); if (f) f.scrollIntoView(); });
+    await p.waitForTimeout(300);
+  }, focus: "#fxBox" },
   // The 3D editor's Subdivision modifier row (Levels) in the modifier stack, on a cube added the way a person adds one.
   { id: "model-subdiv-modifier", plugin: "model-editor/ui/editor.html", expect: /(Subdivision|חלוקה והחלקה)/, label: "3D editor > Modifiers: Subdivision", steps: async (p) => {
     await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
@@ -258,6 +269,14 @@ const SCREENS = [
     await p.locator("#bevelSharp").click({ timeout: 3000 }).catch(() => undefined);
     await p.waitForTimeout(500);
   }, focus: "#bevelRow" },
+  // The 3D editor's Thickness row (share of the part, Outside, Thicken) on a cube, then thickened the way a person does.
+  { id: "model-solidify-row", plugin: "model-editor/ui/editor.html", expect: /(Thickness 2%|עובי 2%)/, label: "3D editor > Thickness (Solidify) row", steps: async (p) => {
+    await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".am-menu button").first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".phonebar [data-do=inspector]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.locator("#solidBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(500);
+  }, focus: "#solidRow" },
   { id: "updates-waiting", expect: /(ממתין לרגע פנוי|Waiting for a free moment)/, label: "Updates: waiting-for row, named list, failed update in parts, rollback", hash: "#/updates", focus: "#root" },
   { id: "health", expect: /(בריאות|Health)/, label: "Health page (Hebrew 390 px was never checked)", hash: "#/health", focus: "#root" },
   { id: "tools-all", expect: /(כל הכלים|All tools)/, label: "All tools: colour-coded tiles", hash: "#/apps", focus: "#root" },

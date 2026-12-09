@@ -24,6 +24,7 @@ import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, projectUV, 
 import { drawUv } from "./uv-view.js";
 import { CollisionError, collisionFromWords, collisionName, collisionShape, shapeMesh } from "./collision.js";
 import { LodError, decimate, lodFromWords } from "./lod.js";
+import { SolidifyError, solidify } from "./solidify.js";
 import { CleanError, analyze as analyzeMesh, cleanMesh, flipWinding, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
@@ -50,6 +51,7 @@ const HE = {
   originNeed: "בחרו חלק", originSkin: "בחלק יש עצמות, אי אפשר להזיז את הציר", originKeys: "לחלק יש מפתחות אנימציה; מחקו אותם לפני הזזת הציר", originBad: "אי אפשר להזיז את הציר של החלק הזה",
   originSame: "הציר כבר שם", originDone: "הציר הועבר; החלק נשאר במקומו", tOrigin: "ציר הועבר",
   colL: "צורת התנגשות", colAuto: "אוטומטי (הפשוטה שמתאימה)", colBox: "קופסה", colSphere: "כדור", colCapsule: "קפסולה", colHull: "מעטפת קמורה", colEngL: "שמות למנוע", colGeneric: "כללי", colBtn: "🧱 הוספת התנגשות", colNeed: "בחרו חלק", colAlready: "זה כבר חלק התנגשות", colSkin: "בחלק יש עצמות; לא מוסיפים לו התנגשות", colBad: "אי אפשר להוסיף התנגשות לחלק הזה", colFlat: "החלק שטוח, אין לו נפח למעטפת קמורה; נסו קופסה", colBig: "יותר מדי קודקודים להתנגשות", colDone: (n, k) => `נוסף ${n} (${k})`, tCol: "נוספה התנגשות",
+  solidL: "עובי הקיר", solid1: "עובי 1% מהחלק", solid2: "עובי 2%", solid5: "עובי 5%", solid10: "עובי 10%", solidOut: "החוצה", solidBtn: "🧱 עובי", solidNeed: "בחרו חלק", solidSkin: "בחלק יש עצמות; הוסיפו עובי לפני שמוסיפים עצמות", solidGroups: "בחלק יש כמה חומרים; פצלו אותו לפי חומר קודם", solidBad: "אי אפשר להוסיף עובי לחלק הזה", solidBig: "יותר מדי משולשים כאן; השתמשו בצ'אט", solidBusy: "מוסיף עובי…", solidDone: (x, y) => `נוסף עובי: ${x} ← ${y} משולשים`,
   lodL: "הפחתת משולשים", lod75: "75% מהמשולשים", lod50: "50% (חצי)", lod25: "25% (רבע)", lod10: "10% (עשירית)", lodBtn: "📉 הפחתה", lodBusy: "מפחית משולשים…", lodNeed: "בחרו חלק", lodSkin: "בחלק יש עצמות; הפחיתו משולשים לפני שמוסיפים עצמות", lodGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", lodBad: "אי אפשר להפחית את החלק הזה", lodBig: "יותר מדי משולשים להפחתה", lodSame: "אין מה להפחית: החלק כבר קל", lodDone: (a, b) => `הופחת: ${a} ← ${b} משולשים`, tLod: "הופחתו משולשים",
   cleanL: "ניקוי רשת", cleanMerge: "איחוד קודקודים כפולים וניקוי", cleanRecalc: "חישוב נורמלים מחדש (החוצה)", cleanFlip: "היפוך נורמלים", cleanBtn: "🧹 ניקוי", cleanDistL: "מרחק איחוד (% מהחלק)", cleanNeed: "בחרו חלק", cleanSkin: "בחלק יש עצמות; נקו אותו לפני שמוסיפים עצמות", cleanGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", cleanBad: "אי אפשר לנקות את החלק הזה", cleanBig: "יותר מדי משולשים לניקוי", cleanNone: "אין מה לנקות: החלק כבר נקי", cleanDone: (m, d) => `נוקה: ${m} קודקודים אוחדו, ${d} משולשים ריקים הוסרו`, cleanRecalcDone: (n) => `${n} משולשים הופנו לכיוון אחיד`, cleanFlipDone: (n) => `${n} משולשים הופכו`, cleanInfo: (d, z, f) => `${d} כפולים · ${z} ריקים · ${f} הפוכים`, tClean: "נוקה",
   uvModeL: "סוג ההקרנה", uvAxisL: "ציר", uvBox: "קובייה (תיבה)", uvPlanar: "מישורית", uvCyl: "גלילית", uvAuto: "ציר אוטומטי", uvTileL: "אריח (יחידות, 0 = התאמה)", uvGo: "🗺 הקרנת UV", uvShow: "פריסת UV", uvChecker: "▦ משבצות", uvNeed: "בחרו חלק עם צורה", uvSkin: "בחלק יש עצמות; הקרינו UV לפני העצמות", uvMorph: "בחלק יש צורות מורף; אי אפשר להקרין UV", uvBad: "אי אפשר להקרין UV לחלק הזה", uvBig: "יותר מדי משולשים להקרנה", uvDone: (m, t, mir) => `הוקרנו UV (${m}) · ${t} משולשים${mir ? ` · ${mir} הפוכים (נורמלי במישורית)` : ""}`, uvNone: "לחלק אין UV. הקרינו אותם כדי לראות פריסה.", uvStat: (t, mir, out) => `${t} משולשים${mir ? ` · ${mir} הפוכים (באדום)` : ""}${out ? ` · ${out} מחוץ לתמונה (אריחים)` : ""}`, uvMade: "לחלק לא היו UV: נוצרו (הקרנת קובייה)", tUv: "UV הוקרנו",
@@ -2238,6 +2240,35 @@ async function reduceChosen(ratio) {
   } finally { busy(""); }
 }
 $("lodBtn").onclick = () => reduceChosen(Number($("lodRatio").value) || 0.5);
+/**
+ * Gives the chosen part a wall thickness (solidify.js; Blender's Solidify, Max's Shell): a closed part becomes hollow, a
+ * sheet becomes a slab with walls along its open edges. The thickness is a share of the part's size, so it fits a part
+ * in any unit. The part is replaced by the thicker copy (one undo step). The chat tool model_solidify does it on a file.
+ * @param {number} share the thickness as a share of the part's size (0.02 is 2%)
+ * @param {boolean} outward put the new skin outside the surface
+ */
+async function solidifyChosen(share, outward) {
+  const a = meshOfChosen();
+  if (!a || !a.parent || isGenerated(a)) return msg(T("solidNeed", "Choose a part"), true);
+  const p = plainOf(a);
+  if (!p.mesh) return msg(p.why === "skin" ? T("solidSkin", "This part has bones; add thickness before adding bones") : p.why === "groups" ? T("solidGroups", "This part has several materials; split it by material first") : T("solidBad", "This part cannot be thickened"), true);
+  busy(T("solidBusy", "Adding thickness…"));
+  try {
+    await new Promise((r) => setTimeout(r, 30)); // let the busy text show before the work holds the page
+    const r = solidify(p.mesh, Math.max(1e-6, share * meshSize(p.mesh.positions)), { outward });
+    remember();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
+    if (r.uv) geo.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(r.index, 1));
+    if (r.normals) geo.setAttribute("normal", new THREE.BufferAttribute(r.normals, 3)); else geo.computeVertexNormals();
+    swapGeometry(a, geo);
+    msg(T("solidDone", (x, y) => `Thickness added: ${x} → ${y} triangles`)(r.trisBefore, r.trisAfter));
+  } catch (e) {
+    msg(e instanceof SolidifyError && e.code === "big" ? T("solidBig", "Too many triangles here; use the chat") : T("solidBad", "This part cannot be thickened"), true);
+  } finally { busy(""); }
+}
+$("solidBtn").onclick = () => solidifyChosen(Number($("solidThick").value) || 0.02, $("solidOut").checked);
 /**
  * Adds a collision part for the chosen part (collision.js; Unreal's UBX / UCX, Unity's colliders, Godot's -convcolonly): a
  * box, sphere, capsule or convex hull around it (or the simplest that fits, "auto"), as a new translucent green part in the
