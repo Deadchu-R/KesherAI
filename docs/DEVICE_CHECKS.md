@@ -1,27 +1,35 @@
-# Checks for Roee on his devices (saved 9.12 08:25; tick or delete when done)
+# רשימת בדיקות לרועי (מוסברת פשוט; עודכן 9.12 10:25)
 
-Watch (Wear OS) and phone
-- [x] Watch app and phone APK updated (Roee 9.12 09:59).
-- [ ] Progress notification: "Stop task" button stops the task (code is single use, 15 min).
-- [ ] Watch tile shows the status line; second complication shows running tasks.
-- [ ] Install on watch from the phone (7 steps, same Wi-Fi): found, address fills, wrong code explained, progress, "Install again / update". If it fails send the "Details" line.
-- [ ] Phone: translate/digest blocks in the Voice tab (Hebrew quality on Nano; permission flow for other apps' notifications).
-- [ ] Phone: study progress page; task inbox; number-match on a real phone; Gemini connector mode.
-- [ ] Phone over remote: new pages work (weekly schedule, study progress, auto-setup card).
+איך להשתמש: עבור על הסעיפים כשיש לך זמן. אם משהו לא עובד, תכתוב לי רק "סעיף X לא עובד" ומה ראית. לא צריך לדעת טכנית.
 
-PC (cleaned 9.12 10:20 after Roee's questions; what is left to check)
-- [ ] Video editor: word captions (whisper needs `--max-len` and `--split-on-word`), caption look + word highlight, voice clean-up/de-ess; word transcripts take ~2x time. Open a short clip and try them.
-- [ ] Sound editor: piano roll multi-select, LUFS readout and "Fit to -14/-16" (when he has time).
-- [ ] 3D editor: open a model and try Subdivide (smooths a rough model with more polygons; also as a modifier you can undo) and Bevel (rounds hard edges); the chat can do it too (tool model_subdivide).
-- [ ] Picture editor: denoise on a big picture runs in the background with a live preview.
-- [ ] Persona refresh from the web (Personas page), downloads state filter (chips in Downloads), connector shows "sent, not confirmed" when the PC did not answer (minor, check when seen).
-- [ ] Design page in the installed app: press Render on a board; a picture should appear (made with KesherAI's own browser).
-Dropped as done or not needed: GTA game mode (ok), update in parts (worked at 06:48: 0.6.616 applied by parts), "Stop everything and update now" (exists), autonomy hours 23:00-08:00 (configured and verified 8.12 22:05), native remote capture (becomes an in-app switch, see WORK_LIST), laptop guard / Make 3D menu / Edge render / signed .mcpb (not asked again).
-Set by Claude, not checked by Roee: Settings > Computer weekly schedule rows (see defaults in the chat 9.12 10:20).
+## שעון ופלאפון
+- [x] אפליקציית השעון והאפליקציה בטלפון עודכנו (סימנת 9.12 09:59).
+- [ ] **כפתור עצירה בהתראה:** כשמשימה רצה, בהתראה בטלפון יש כפתור "עצור". לחץ עליו ובדוק שהמשימה באמת נעצרת.
+- [ ] **השעון:** על מסך השעון אמורה להופיע שורה שאומרת מה קורה עכשיו, ובמסך נוסף מספר המשימות שרצות. תסתכל ותגיד אם מופיע.
+- [ ] **התקנה על השעון דרך הטלפון:** אותה רשת Wi-Fi לשניהם. עוברים 7 שלבים בהגדרות הטלפון. בדוק: השעון נמצא, הכתובת מתמלאת לבד, קוד שגוי מקבל הסבר, רואים התקדמות, ואפשר "התקן שוב". אם נכשל, שלח לי את השורה "פרטים".
+- [ ] **הטלפון זוכר שעון:** אחרי שחיברת שעון פעם אחת, בפעם הבאה אין צורך להקליד כתובת שוב.
+- [ ] **לשונית קול בטלפון:** יש בלוקים של תרגום ותקציר. בדוק שהעברית יוצאת טובה, ושהוא מבקש רשות לקרוא התראות מאפליקציות אחרות.
+- [ ] **דפים נוספים בטלפון:** התקדמות לימודים, תיבת משימות, אישור באמצעות התאמת מספרים, מצב מחבר Gemini. מספיק לפתוח כל דף ולראות שהוא נטען.
+- [ ] **בטלפון כשהוא מחובר מרחוק למחשב:** בדוק שהדפים החדשים נפתחים (לוח זמנים שבועי, התקדמות לימודים, כרטיס ההגדרה האוטומטית).
 
-Decisions (answered 9.12 09:51)
-- [x] Unload hours: they override "keep loaded" (even the CPU pool), except while continuous work is really running (a task using the model right now); then it stays until the work ends. Build this exception.
-- [x] RAM: the PC has 96 GB (log shows 95,791 MB) - plan MoE with 96. Still open: ok to update the llama.cpp engine (needed for the newer MoE flags)? Roee did not understand: it is only an approval to update the local engine program.
-- [x] Research #72 step 2: skipped.
-- [ ] Architecture review: the line pointed to a file that does not exist; the review is docs/ARCHITECTURE_REVIEW.md ("The plan"); find the open questions there and ask again, or drop.
-- [ ] Self-release switch (Settings > Task inbox > Autonomy): lets KesherAI release by itself once PRs pass; today it only runs a dry run. Separate from the architecture review.
+## במחשב
+- [ ] **עורך הווידאו:** פתח סרטון קצר ונסה כתוביות שמופיעות מילה אחרי מילה, וניקוי של הקול (הסרת רעשים וצלילי "ס" חדים). התמלול מילה-מילה לוקח בערך פי 2 זמן, זה תקין.
+- [ ] **עורך הסאונד:** כשיהיה לך זמן. אפשר לבחור כמה תווים יחד, ויש מד עוצמה עם כפתור שמכוון אוטומטית לעוצמה הנכונה.
+- [ ] **עורך התלת-ממד:** פתח מודל ונסה שני כפתורים. "חלק" הופך מודל מחוספס לחלק יותר (מוסיף עוד משולשים קטנים, אפשר לבטל). "עגל פינות" מעגל קצוות חדים. אפשר לבקש גם מהצ'אט.
+- [ ] **עורך התמונות:** נסה להסיר רעש מתמונה גדולה. זה רץ ברקע ורואים תצוגה מקדימה חיה.
+- [ ] **דברים קטנים לשים לב אליהם כשנתקלים:** רענון אישיות מהאינטרנט (בדף האישיות), סינון ההורדות לפי מצב (כפתורים בדף ההורדות), והודעה "נשלח, לא אושר" כשהמחשב לא ענה למחבר.
+- [ ] **דף העיצובים באפליקציה שמותקנת:** לחץ "Render" על לוח. הכוונה: לחץ על הכפתור שיוצר תמונה מהלוח, ותמונה אמורה להופיע.
+
+## מה הורדתי מהרשימה כי כבר נעשה או לא נחוץ
+משחק GTA (עבד), עדכון בחלקים (עבד ב-06:48), כפתור "עצור הכול ועדכן עכשיו" (קיים), שעות עבודה עצמאית 23:00-08:00 (הוגדרו ואומתו), שליטה מרחוק מהירה (הופכת למתג באפליקציה, אין מה לעשות).
+**אני קבעתי בשבילך:** לוח הזמנים השבועי בהגדרות › מחשב. אשים אותו בעצמי ואדווח.
+
+## החלטות שעניתם עליהן ונשארו פתוחות
+- [ ] **האם לעדכן את מנוע המודלים המקומי (llama.cpp):** זו רק תוכנה קטנה שמריצה את המודלים המקומיים. עדכון נותן תמיכה בכמה מודלים חדשים ומהירים. אני צריך ממך "כן" או "לא".
+- [ ] **סקירת הארכיטקטורה:** הקובץ שציינתי לא היה קיים. אמצא את השאלות הפתוחות ואשאל אותך שוב, או אוריד את הסעיף.
+- [ ] **מתג שחרור עצמי** (הגדרות › תיבת משימות › אוטונומיה): ייתן ל-KesherAI להוציא גרסה בעצמה אחרי שהבדיקות עוברות. כרגע הוא רק מדמה. סעיף נפרד מהסקירה, תחליט בהמשך.
+
+## הוחלט כבר
+- שעות פריקה: מודלים נפרקים בשעות שהגדרת גם אם הוגדר "השאר טעון", חוץ מכשעובדים בפועל על משימה רצופה.
+- הזיכרון במחשב הוא 96GB, מתכננים לפי זה.
+- מחקר 72 שלב 2: דולג.
