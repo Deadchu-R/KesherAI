@@ -20,6 +20,7 @@
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
+    fxUnsharp: "חידוד (Unsharp mask)", fxVignette: "וינייטה", fxGrain: "גרעין פילם", fxLens: "טשטוש עדשה (לפי מסכה)", fxTilt: "טילט-שיפט", fxKindL: "אפקט", fAmount: "כמות", fRadius: "רדיוס", fThreshold: "סף", fSize: "גודל", fFeather: "ריכוך", fRound: "עגלגלות", fColour: "צבע", fCenter: "מיקום", fBand: "רצועה חדה", fAngle: "זווית", fxLensNote: "מסכת השכבה קובעת איפה מטשטשים: לבן = הכי הרבה טשטוש, שחור = חד. הוסף מסכה עם ◐ וצייר עליה. בלי מסכה הכול מטשטש באופן שווה.", fxTiltNote: "רצועה חדה לרוחב התמונה; ככל שמתרחקים ממנה הטשטוש גדל.", fxGrainNote: "אותו גרעין בכל פעם עבור דגם אחד; \"דגם חדש\" משנה אותו.", fxNewGrain: "דגם חדש", fxReset: "אפס", hFx: "שכבת אפקט", fxHint: "המחוונים משנים את השכבה הזו בזמן אמת. אפשר להסתיר, למסך או להגביל אותה בכל רגע.", fxAddT: "הוסף שכבת אפקט", fxAddB: "＋ אפקט",
     gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
     layerClip: "הגבל לשכבה שמתחת", hLayerClip: "הגבלה לשכבה שמתחת (מסכת חיתוך)",
     tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", curveHint: "הקש להוספת נקודה וגרור אותה; גרור החוצה כדי להסיר.", curveReset: "קו ישר", curveChan: "ערוץ", curveAria: "עקומה: הקש להוספת נקודה, גרור להזזה, גרור החוצה או הקש פעמיים להסרה", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
@@ -125,7 +126,7 @@
     return {
       w: doc.w, h: doc.h, active: doc.active,
       groups: doc.groups.map((g) => ({ ...g, mask: g.mask ? copyCanvas(g.mask) : undefined })),
-      layers: doc.layers.map((l) => ({ ...l, data: l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask ? copyCanvas(l.mask) : undefined, text: l.text ? { ...l.text } : undefined, adj: l.adj ? { ...l.adj } : undefined, styles: l.styles ? structuredClone(l.styles) : undefined, clip: l.clip })),
+      layers: doc.layers.map((l) => ({ ...l, data: l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask ? copyCanvas(l.mask) : undefined, text: l.text ? { ...l.text } : undefined, adj: l.adj ? structuredClone(l.adj) : undefined, styles: l.styles ? structuredClone(l.styles) : undefined, clip: l.clip })),
     };
   }
   function restore(s) {
@@ -141,7 +142,7 @@
       c.height = l.data.height;
       const ctx = c.getContext("2d", { willReadFrequently: true });
       ctx.putImageData(l.data, 0, 0);
-      return { id: l.id, name: l.name, canvas: c, ctx, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.adj ? { adj: { ...l.adj } } : {}), ...(l.guide ? { guide: true } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.text ? { text: { ...l.text } } : {}), ...(l.styles ? { styles: structuredClone(l.styles) } : {}), ...(l.clip ? { clip: true } : {}), ...(l.gid !== undefined ? { gid: l.gid } : {}) };
+      return { id: l.id, name: l.name, canvas: c, ctx, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.adj ? { adj: structuredClone(l.adj) } : {}), ...(l.guide ? { guide: true } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.text ? { text: { ...l.text } } : {}), ...(l.styles ? { styles: structuredClone(l.styles) } : {}), ...(l.clip ? { clip: true } : {}), ...(l.gid !== undefined ? { gid: l.gid } : {}) };
     });
     renderLayers();
     if (resized) fit(); else draw();
@@ -953,6 +954,7 @@
     fixGroups();
     styleStamp++;
     queueMicrotask(() => $("styleBox") && renderStyleBox());
+    queueMicrotask(() => $("effectBox") && !fxDirty && renderEffectBox());
     syncAdjControls();
     onLayersShown?.(); // the denoise preview follows the picked layer (set further down; var: hoisted, null until then)
     const box = $("layers");
@@ -1224,6 +1226,95 @@
     if (v === "") dropRow(doc.active, { kind: "layer", index: doc.active, above: false });
     else dropRow(doc.active, { kind: "group", gid: Number(v) });
   };
+  // ---------- effect layers: the effect picker, the sliders of the picked effect layer ----------
+  // Fields come from effects.js FX_PARAMS; every change is live (the picture under it is worked on at a smaller size while a big
+  // picture's slider is dragged) and one history step per drag.
+  const FX_LABEL = { unsharp: ["fxUnsharp", "Unsharp mask"], vignette: ["fxVignette", "Vignette"], grain: ["fxGrain", "Film grain"], lensblur: ["fxLens", "Lens blur (by mask)"], tiltshift: ["fxTilt", "Tilt-shift"] };
+  const FX_FIELD = { amount: ["fAmount", "Amount"], radius: ["fRadius", "Radius"], threshold: ["fThreshold", "Threshold"], size: ["fSize", "Size"], feather: ["fFeather", "Softness"], roundness: ["fRound", "Roundness"], colour: ["fColour", "Colour"], center: ["fCenter", "Position"], band: ["fBand", "Sharp band"], angle: ["fAngle", "Angle"] };
+  const FX_NOTE = { lensblur: ["fxLensNote", "The layer's mask sets where it blurs: white = most blur, black = sharp. Add a mask with ◐ and paint it. With no mask everything blurs evenly."], tiltshift: ["fxTiltNote", "A sharp band across the picture; the rest blurs more the farther it is."], grain: ["fxGrainNote", "The same grain every time for one pattern; \"New pattern\" changes it."] };
+  const fxLayer = () => (active()?.adj?.kind === "fx" ? active() : null);
+  let fxDirty = false;
+  /** Fills the "add an effect layer" list (also again when the words change language). */
+  function buildFxKinds() {
+    const sel = $("fxKind");
+    if (!sel || !E) return;
+    const keep = sel.value;
+    sel.textContent = "";
+    for (const k of E.FX_KINDS) sel.append(new Option(T(FX_LABEL[k][0], FX_LABEL[k][1]), k));
+    if (keep) sel.value = keep;
+  }
+  $("fxAdd").onclick = () => {
+    if (!E) return;
+    const kind = $("fxKind").value;
+    remember(T("hFx", "Effect layer"));
+    const l = makeLayer(`✦ ${T(FX_LABEL[kind][0], FX_LABEL[kind][1])}`);
+    l.adj = { kind: "fx", fx: E.defaultFx(kind) };
+    addLayer(l);
+    $("effectBox").hidden = false;
+    renderEffectBox();
+    msg(T("fxHint", "The sliders change this layer live. Hide, mask or clip it any time."));
+  };
+  /** The sliders of the picked effect layer (the box is shown only while one is picked). */
+  function renderEffectBox() {
+    const box = $("effectBox"), l = fxLayer();
+    box.hidden = !l || !E;
+    box.textContent = "";
+    if (box.hidden) return;
+    const touch = () => { if (!fxDirty) { remember(T("hFx", "Effect layer")); fxDirty = true; } fxLive = true; };
+    const done = () => { fxDirty = false; fxLive = false; draw(); };
+    const kind = document.createElement("select");
+    kind.setAttribute("aria-label", T("fxKindL", "Effect"));
+    for (const k of E.FX_KINDS) kind.append(new Option(T(FX_LABEL[k][0], FX_LABEL[k][1]), k));
+    kind.value = l.adj.fx.kind;
+    kind.onchange = () => {
+      remember(T("hFx", "Effect layer"));
+      l.adj.fx = E.defaultFx(kind.value);
+      l.name = `✦ ${T(FX_LABEL[kind.value][0], FX_LABEL[kind.value][1])}`;
+      renderLayers();
+      draw();
+    };
+    box.append(kind);
+    const grid = document.createElement("div");
+    grid.className = "stylegrid fxgrid";
+    for (const [key, min, max, step] of E.FX_PARAMS[l.adj.fx.kind]) {
+      if (key === "seed") continue;
+      const [tk, en] = FX_FIELD[key];
+      const f = document.createElement("label");
+      f.className = "sfield";
+      const cap = document.createElement("span");
+      cap.className = "muted small";
+      const show = () => { cap.textContent = `${T(tk, en)} ${l.adj.fx[key]}`; };
+      show();
+      const r = document.createElement("input");
+      r.type = "range";
+      Object.assign(r, { min, max, step, value: l.adj.fx[key] });
+      r.oninput = () => { touch(); l.adj.fx = { ...l.adj.fx, [key]: Number(r.value) }; show(); draw(); };
+      r.onchange = done;
+      f.append(cap, r);
+      grid.append(f);
+    }
+    box.append(grid);
+    const row = document.createElement("div");
+    row.className = "row";
+    if (l.adj.fx.kind === "grain") {
+      const nb = document.createElement("button");
+      nb.textContent = T("fxNewGrain", "New pattern");
+      nb.onclick = () => { remember(T("hFx", "Effect layer")); l.adj.fx = { ...l.adj.fx, seed: 1 + Math.floor(Math.random() * 999) }; draw(); };
+      row.append(nb);
+    }
+    const rs = document.createElement("button");
+    rs.textContent = T("fxReset", "Reset");
+    rs.onclick = () => { remember(T("hFx", "Effect layer")); l.adj.fx = E.defaultFx(l.adj.fx.kind); renderEffectBox(); draw(); };
+    row.append(rs);
+    box.append(row);
+    const note = FX_NOTE[l.adj.fx.kind];
+    if (note) {
+      const n = document.createElement("div");
+      n.className = "muted small";
+      n.textContent = T(note[0], note[1]);
+      box.append(n);
+    }
+  }
   $("maskApply").onclick = () => maskDo("apply");
   $("maskInvert").onclick = () => maskDo("invert");
   $("maskDelete").onclick = () => maskDo("delete");
@@ -1234,7 +1325,7 @@
     remember(T("duplicate", "Duplicate layer"));
     const c = makeLayer(`${l.name} copy`, l.canvas.width, l.canvas.height);
     c.ctx.drawImage(l.canvas, 0, 0);
-    Object.assign(c, { opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.gid !== undefined ? { gid: l.gid } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.styles ? { styles: structuredClone(l.styles) } : {}), ...(l.clip ? { clip: true } : {}) });
+    Object.assign(c, { opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.adj ? { adj: structuredClone(l.adj) } : {}), ...(l.gid !== undefined ? { gid: l.gid } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.styles ? { styles: structuredClone(l.styles) } : {}), ...(l.clip ? { clip: true } : {}) });
     addLayer(c);
   };
   // ---------- layer styles panel: drop shadow, glow, stroke, colour overlay, per layer, non-destructive ----------
@@ -1784,12 +1875,16 @@
 
   // ---------- files ----------
   /** An adjustment layer's effect on `base` (a canvas of what is under it): a new canvas, cut by the layer's mask. */
-  function adjusted(l, base) {
+  function adjusted(l, base, nodes = [], at = 0) {
     const out = document.createElement("canvas");
     out.width = base.width;
     out.height = base.height;
     const g = out.getContext("2d", { willReadFrequently: true });
-    if (l.adj.kind === "levels" || A.TONE_KINDS.includes(l.adj.kind)) {
+    if (l.adj.kind === "fx") {
+      // Live effects (effects.js): the effect is worked out once for these settings and what is under it, then kept.
+      const fxc = fxCanvas(l, base, nodes, at);
+      if (fxc) g.drawImage(fxc, 0, 0); else g.drawImage(base, 0, 0);
+    } else if (l.adj.kind === "levels" || A.TONE_KINDS.includes(l.adj.kind)) {
       // Lookup tables: on the graphics card (WebGL2) when it can, else the same tables over the canvas bytes.
       const lut = l.adj.kind === "levels" ? A.levelsLut(l.adj.black, l.adj.white, l.adj.gamma) : A.adjToneLuts(l.adj);
       const gpu = GL?.apply(base, lut);
@@ -1823,10 +1918,54 @@
         g.filter = "none";
       }
     }
-    if (l.mask) {
+    // (A lens blur uses the mask as its strength map, so it is not cut by it a second time.)
+    if (l.mask && !(l.adj.kind === "fx" && E?.MASK_AS_MAP.includes(l.adj.fx.kind))) {
       g.globalCompositeOperation = "destination-in";
       g.drawImage(l.mask, 0, 0);
     }
+    return out;
+  }
+  // ---------- live effects: unsharp mask, vignette, film grain, lens blur, tilt-shift (effects.js), as effect layers ----------
+  let fxLive = false; // a slider is being dragged: big pictures are worked on at a smaller size until it is let go
+  const fxCache = new WeakMap();
+  const FX_PREVIEW_PIXELS = 1.5e6;
+  /** The picture under an effect layer with the effect on, as a canvas (cached while nothing it depends on changes), or null while effects.js loads. */
+  function fxCanvas(l, base, nodes, at) {
+    if (!E) return null;
+    const px = base.width * base.height;
+    const k = fxLive && px > FX_PREVIEW_PIXELS ? Math.sqrt(FX_PREVIEW_PIXELS / px) : 1;
+    const under = nodes.slice(0, at).map((n) => `${n.visible ? 1 : 0}${n.opacity}${n.blend}${n.x},${n.y}${n.clip ? 1 : 0}${n.adj ? JSON.stringify(n.adj) : ""}`).join(";");
+    const key = `${styleStamp}|${k}|${JSON.stringify(l.adj.fx)}|${l.mask ? 1 : 0}|${base.width}x${base.height}|${under}`;
+    const hit = fxCache.get(l);
+    if (hit?.key === key) return hit.canvas;
+    const w = Math.max(1, Math.round(base.width * k)), h = Math.max(1, Math.round(base.height * k));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(base, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h);
+    let map;
+    if (l.mask && E.MASK_AS_MAP.includes(l.adj.fx.kind)) {
+      const m = document.createElement("canvas");
+      m.width = w;
+      m.height = h;
+      const mg = m.getContext("2d", { willReadFrequently: true });
+      mg.drawImage(l.mask, 0, 0, w, h);
+      const md = mg.getImageData(0, 0, w, h).data;
+      map = new Uint8Array(w * h);
+      for (let i = 0; i < map.length; i++) map[i] = md[i * 4 + 3];
+    }
+    E.applyFx(d.data, w, h, l.adj.fx, { mask: map, scale: k });
+    x.putImageData(d, 0, 0);
+    let out = c;
+    if (k < 1) {
+      out = document.createElement("canvas");
+      out.width = base.width;
+      out.height = base.height;
+      out.getContext("2d").drawImage(c, 0, 0, base.width, base.height);
+    }
+    fxCache.set(l, { key, canvas: out });
     return out;
   }
   /** One layer as an item for the graphics-card stack (gl-blend.js), or null when only the canvas path can do it. */
@@ -1892,7 +2031,7 @@
       x.globalCompositeOperation = l.adj ? "source-over" : l.blend;
       let effect = null;
       if (l.adj) {
-        effect = adjusted(l, c);
+        effect = adjusted(l, c, nodes, i);
         // Clipped: the change shows only where the base layer (under the clipped ones) has picture; a hidden base hides it.
         if (l.adj.clip) {
           const base = nodes[A.clipBase(nodes, i)];
@@ -2091,7 +2230,12 @@
         Object.assign(l, { visible: s.visible, opacity: s.opacity, blend: s.blend, x: s.x, y: s.y });
         if (s.text && typeof s.text.value === "string") l.text = { ...s.text };
         // A project file is not trusted: only known kinds and plain numbers come in.
-        if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1, ...(A.adjRange(s.adj) ? { range: s.adj.range } : {}), ...(s.adj.clip === true ? { clip: true } : {}), ...(s.adj.kind === "curves" && A.cleanCurve(s.adj.points) ? { points: A.cleanCurve(s.adj.points) } : {}), ...(s.adj.kind === "curves" && A.cleanChannels(s.adj.channels) ? { channels: A.cleanChannels(s.adj.channels) } : {}) };
+        if (s.adj?.kind === "fx") {
+          // An effect layer: the settings are cleaned (known kind, every slider a number inside its range).
+          E ||= await import("./effects.js");
+          const fx = E.cleanFx(s.adj.fx);
+          if (fx) l.adj = { kind: "fx", fx, ...(s.adj.clip === true ? { clip: true } : {}) };
+        } else if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1, ...(A.adjRange(s.adj) ? { range: s.adj.range } : {}), ...(s.adj.clip === true ? { clip: true } : {}), ...(s.adj.kind === "curves" && A.cleanCurve(s.adj.points) ? { points: A.cleanCurve(s.adj.points) } : {}), ...(s.adj.kind === "curves" && A.cleanChannels(s.adj.channels) ? { channels: A.cleanChannels(s.adj.channels) } : {}) };
         // A project file is not trusted: styles are cleaned, the mask must be an image of the layer's size.
         LS ||= await import("./layer-styles.js");
         if (s.clip === true && !s.adj) l.clip = true;
@@ -2184,6 +2328,8 @@
   let LS = null; // layer-styles.js: drop shadow, glow, stroke, overlay (loaded at start; a layer with styles needs it at once)
   import("./layer-styles.js").then((m) => { LS = m; draw(); });
   import("./adjust.js").then((m) => { A = m; draw(); });
+  let E = null; // effects.js: unsharp mask, vignette, film grain, lens blur, tilt-shift (an effect layer needs it at once)
+  import("./effects.js").then((m) => { E = m; buildFxKinds(); draw(); });
   let LG = null; // layer-groups.js: folders in the Layers panel (a project with groups loads it first)
   import("./layer-groups.js").then((m) => { LG = m; renderLayers(); draw(); });
   let GL = null; // gl-adjust.js: lookup-table layers on the graphics card; null (or its null answers) = the canvas path
@@ -2978,6 +3124,7 @@
     document.documentElement.dir = "rtl";
     document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent)));
     document.querySelectorAll("[data-tp]").forEach((el) => (el.placeholder = T(el.dataset.tp, el.placeholder)));
+    buildFxKinds();
     document.querySelectorAll("[data-tt]").forEach((el) => { el.title = T(el.dataset.tt, el.title); el.setAttribute("aria-label", el.title); });
     const OPT = { brightness: "בהירות", contrast: "ניגודיות", saturate: "רוויה", "hue-rotate": "גוון", blur: "טשטוש", grayscale: "שחור-לבן", sepia: "ספיה", invert: "היפוך", sharpen: "חידוד", curves: "עקומות", shadows: "צללים (הארה)", highlights: "אורות (שחזור)", vibrance: "חיוניות צבע", warmth: "חום (חם / קר)", autotone: "טון אוטומטי", autocolor: "צבע אוטומטי", autowhite: "איזון לבן אוטומטי", "denoise-median": "הפחתת רעש (חציון, כתמים)", "denoise-bilateral": "הפחתת רעש (שומר קצוות)", autostraighten: "יישור אוטומטי", "source-over": "רגיל", multiply: "הכפלה", screen: "מסך", overlay: "שכבת-על", darken: "הכהיה", lighten: "הבהרה", "color-dodge": "הבהרת צבע", "color-burn": "צריבת צבע", "soft-light": "אור רך", difference: "הפרש", color: "צבע", luminosity: "בהירות אור" };
     document.querySelectorAll("#filter option, #blend option").forEach((o) => (o.textContent = OPT[o.value] ?? o.textContent));
