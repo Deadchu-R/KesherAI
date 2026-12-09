@@ -31,6 +31,7 @@ import { MODEL_SUBDIVIDE_NOTE, modelSubdivideTool } from "./model-subdivide-tool
 import { MODEL_ORIGIN_NOTE, modelOriginTool } from "./model-origin-tool.js";
 import { MODEL_UV_NOTE, modelUvTool } from "./model-uv-tool.js";
 import { MODEL_CLEAN_NOTE, modelCleanTool } from "./model-clean-tool.js";
+import { MODEL_LOD_NOTE, modelLodTool } from "./model-lod-tool.js";
 import { findGameProjects } from "./game-projects.js";
 import { homedir } from "node:os";
 import type { GameCheckpoints, GameEngine } from "./game-checkpoints.js";
@@ -148,6 +149,12 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     if (cleanMod) {
       tools.push(modelCleanTool({ load: async () => ({ clean: (await import((await import("node:url")).pathToFileURL(cleanMod).href)) as never, glb: await loadSkin(skinMod) }) }));
       notes.push(MODEL_CLEAN_NOTE);
+    }
+    // Lighter copies (LODs) of a GLB's meshes (the editor's Reduce row), same guard.
+    const lodMod = deps.plugins.fileOf("model-editor", "ui/lod.js");
+    if (lodMod) {
+      tools.push(modelLodTool({ load: async () => ({ lod: (await import((await import("node:url")).pathToFileURL(lodMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+      notes.push(MODEL_LOD_NOTE);
     }
   }
   // Minecraft and Roblox projects (two small tools, one line).

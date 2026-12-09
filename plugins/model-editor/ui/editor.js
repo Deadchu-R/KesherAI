@@ -22,6 +22,7 @@ import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin,
 import { cleanMode, isAtOrigin, originFromWords, originPoint, recentre } from "./origin.js";
 import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, projectUV, uvFromWords, uvStats } from "./uv-project.js";
 import { drawUv } from "./uv-view.js";
+import { LodError, decimate, lodFromWords } from "./lod.js";
 import { CleanError, analyze as analyzeMesh, cleanMesh, flipWinding, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
@@ -47,6 +48,7 @@ const HE = {
   originL: "📍 ציר החלק אל…", oCenter: "מרכז", oBottom: "תחתית (על הרצפה)", oTop: "חלק עליון", oMass: "ממוצע הפינות", oWorld: "אפס העולם",
   originNeed: "בחרו חלק", originSkin: "בחלק יש עצמות, אי אפשר להזיז את הציר", originKeys: "לחלק יש מפתחות אנימציה; מחקו אותם לפני הזזת הציר", originBad: "אי אפשר להזיז את הציר של החלק הזה",
   originSame: "הציר כבר שם", originDone: "הציר הועבר; החלק נשאר במקומו", tOrigin: "ציר הועבר",
+  lodL: "הפחתת משולשים", lod75: "75% מהמשולשים", lod50: "50% (חצי)", lod25: "25% (רבע)", lod10: "10% (עשירית)", lodBtn: "📉 הפחתה", lodBusy: "מפחית משולשים…", lodNeed: "בחרו חלק", lodSkin: "בחלק יש עצמות; הפחיתו משולשים לפני שמוסיפים עצמות", lodGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", lodBad: "אי אפשר להפחית את החלק הזה", lodBig: "יותר מדי משולשים להפחתה", lodSame: "אין מה להפחית: החלק כבר קל", lodDone: (a, b) => `הופחת: ${a} ← ${b} משולשים`, tLod: "הופחתו משולשים",
   cleanL: "ניקוי רשת", cleanMerge: "איחוד קודקודים כפולים וניקוי", cleanRecalc: "חישוב נורמלים מחדש (החוצה)", cleanFlip: "היפוך נורמלים", cleanBtn: "🧹 ניקוי", cleanDistL: "מרחק איחוד (% מהחלק)", cleanNeed: "בחרו חלק", cleanSkin: "בחלק יש עצמות; נקו אותו לפני שמוסיפים עצמות", cleanGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", cleanBad: "אי אפשר לנקות את החלק הזה", cleanBig: "יותר מדי משולשים לניקוי", cleanNone: "אין מה לנקות: החלק כבר נקי", cleanDone: (m, d) => `נוקה: ${m} קודקודים אוחדו, ${d} משולשים ריקים הוסרו`, cleanRecalcDone: (n) => `${n} משולשים הופנו לכיוון אחיד`, cleanFlipDone: (n) => `${n} משולשים הופכו`, cleanInfo: (d, z, f) => `${d} כפולים · ${z} ריקים · ${f} הפוכים`, tClean: "נוקה",
   uvModeL: "סוג ההקרנה", uvAxisL: "ציר", uvBox: "קובייה (תיבה)", uvPlanar: "מישורית", uvCyl: "גלילית", uvAuto: "ציר אוטומטי", uvTileL: "אריח (יחידות, 0 = התאמה)", uvGo: "🗺 הקרנת UV", uvShow: "פריסת UV", uvChecker: "▦ משבצות", uvNeed: "בחרו חלק עם צורה", uvSkin: "בחלק יש עצמות; הקרינו UV לפני העצמות", uvMorph: "בחלק יש צורות מורף; אי אפשר להקרין UV", uvBad: "אי אפשר להקרין UV לחלק הזה", uvBig: "יותר מדי משולשים להקרנה", uvDone: (m, t, mir) => `הוקרנו UV (${m}) · ${t} משולשים${mir ? ` · ${mir} הפוכים (נורמלי במישורית)` : ""}`, uvNone: "לחלק אין UV. הקרינו אותם כדי לראות פריסה.", uvStat: (t, mir, out) => `${t} משולשים${mir ? ` · ${mir} הפוכים (באדום)` : ""}${out ? ` · ${out} מחוץ לתמונה (אריחים)` : ""}`, uvMade: "לחלק לא היו UV: נוצרו (הקרנת קובייה)", tUv: "UV הוקרנו",
   subd1: "החלקה ×1 (פי 4 משולשים)", subd2: "החלקה ×2 (פי 16)", subd3: "החלקה ×3 (פי 64)", subdLevelsL: "רמות החלקה", subdBtn: "◠ חלוקה והחלקה", subdDone: (n) => `החלק: ${n} משולשים`, subdNeed: "בחרו חלק", subdSkin: "לחלק יש עצמות; אי אפשר להחליק אותו", subdBig: "יותר מדי משולשים; בחרו רמה נמוכה יותר", subdBad: "אי אפשר להחליק את החלק הזה",
@@ -2205,6 +2207,36 @@ $("cleanBtn").onclick = () => cleanChosen($("cleanOp").value);
 $("cleanDist").oninput = cleanInfo;
 $("cleanOp").onchange = () => { $("cleanDistRow").hidden = $("cleanOp").value !== "clean"; };
 /**
+ * Reduces the chosen part to a share of its triangles (lod.js; Blender's Decimate, Max's ProOptimizer): edges are
+ * collapsed where the shape changes least, borders and texture seams are held, uv and hard-edge normals are kept. The
+ * part is replaced by the lighter copy (one undo step). For a game's LOD chain use the chat tool model_lod, which makes
+ * Name_LOD1..3 beside the original.
+ * @param {number} ratio share of the triangles to keep, above 0 and below 1
+ */
+async function reduceChosen(ratio) {
+  const a = meshOfChosen();
+  if (!a || !a.parent || isGenerated(a)) return msg(T("lodNeed", "Choose a part"), true);
+  const p = plainOf(a);
+  if (!p.mesh) return msg(p.why === "skin" ? T("lodSkin", "This part has bones; reduce it before adding bones") : p.why === "groups" ? T("lodGroups", "This part has several materials; split it by material first") : T("lodBad", "This part cannot be reduced"), true);
+  busy(T("lodBusy", "Reducing triangles…"));
+  try {
+    await new Promise((r) => setTimeout(r, 30)); // let the busy text show before the work holds the page
+    const r = decimate(p.mesh, ratio);
+    if (r.trisAfter >= r.trisBefore) return msg(T("lodSame", "Nothing to reduce: the part is already light"));
+    remember();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
+    if (r.uv) geo.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(r.index, 1));
+    if (r.normals) geo.setAttribute("normal", new THREE.BufferAttribute(r.normals, 3)); else geo.computeVertexNormals();
+    swapGeometry(a, geo);
+    msg(T("lodDone", (x, y) => `Reduced: ${x} → ${y} triangles`)(r.trisBefore, r.trisAfter));
+  } catch (e) {
+    msg(e instanceof LodError && e.code === "big" ? T("lodBig", "Too many triangles to reduce here; use the chat") : T("lodBad", "This part cannot be reduced"), true);
+  } finally { busy(""); }
+}
+$("lodBtn").onclick = () => reduceChosen(Number($("lodRatio").value) || 0.5);
+/**
  * Moves the chosen part's origin (pivot) without moving the shape (origin.js; Blender's Set Origin): the corners are
  * shifted and the part's position moves by the same amount through its own matrix, so it looks the same and now turns,
  * scales and is placed from the new point. The part is replaced by a copy (so Undo brings the old one back); its
@@ -2500,13 +2532,15 @@ async function planOf(words) {
       if (uw && !j.uv) j.uv = uw;
       const cw = cleanFromWords(words); // and clean-up
       if (cw && !j.clean) j.clean = cw;
+      const lw = lodFromWords(words);
+      if (lw && !j.lod) j.lod = lw.ratio;
       return j;
     }
   } catch { /* no chat model, or it did not answer JSON: the rules below */ }
   const w = words.toLowerCase();
   const plan = {};
   const COLOURS = { red: "#c0392b", אדום: "#c0392b", blue: "#2e6fd8", כחול: "#2e6fd8", green: "#2e9e57", ירוק: "#2e9e57", yellow: "#f1c40f", צהוב: "#f1c40f", black: "#111111", שחור: "#111111", white: "#f4f4f4", לבן: "#f4f4f4", orange: "#e67e22", כתום: "#e67e22", purple: "#8e44ad", סגול: "#8e44ad", pink: "#e98aa9", ורוד: "#e98aa9", grey: "#888888", gray: "#888888", אפור: "#888888", gold: "#d4af37", זהב: "#d4af37" };
-  for (const [k, v] of Object.entries(COLOURS)) if (w.includes(k)) plan.color = v;
+  for (const [k, v] of Object.entries(COLOURS)) if (/^[a-z]+$/.test(k) ? new RegExp(`\\b${k}\\b`).test(w) : w.includes(k)) plan.color = v; // whole English words only: "reduce" is not red
   if (/shiny|glossy|מבריק|polish/.test(w)) plan.roughness = 0.15;
   if (/matte|מט( |$)|rough|מחוספס/.test(w)) plan.roughness = 0.9;
   if (/metal|chrome|gold|מתכת|כרום|זהב/.test(w)) plan.metalness = 1;
@@ -2521,6 +2555,8 @@ async function planOf(words) {
   if (uw) plan.uv = uw;
   const cw = cleanFromWords(words);
   if (cw) plan.clean = cw;
+  const lw = lodFromWords(words);
+  if (lw) plan.lod = lw.ratio;
   if (!Object.keys(plan).length) plan.texture = words;
   return plan;
 }
@@ -2556,6 +2592,7 @@ $("taskbar").onsubmit = async (e) => {
   const up = cleanUvPlan(plan.uv);
   if (up) { uvChosen(up); did.push(T("tUv", "UVs projected")); }
   if (["clean", "recalc", "flip"].includes(plan.clean)) { cleanChosen(plan.clean); did.push(T("tClean", "cleaned")); }
+  if (plan.lod > 0 && plan.lod < 1) { await reduceChosen(plan.lod); did.push(T("tLod", "triangles reduced")); }
   msg(did.length ? `${T("tDone", "Done")}: ${did.join(", ")}` : T("tNone", "Not sure what to do; try a colour, a material or \"split it\""), !did.length);
   if (did.length) $("taskIn").value = "";
 };
