@@ -31,6 +31,8 @@ export class WatchStatusPush {
   private lastAt = 0;
   private poking?: NodeJS.Timeout;
   private timer?: NodeJS.Timeout;
+  /** A pass is running: a second one (a poke and the minute timer together) would send the same status twice. */
+  private refreshing = false;
 
   /** @param deps - What to read and where to send. */
   constructor(private readonly deps: WatchStatusDeps) {}
@@ -53,10 +55,22 @@ export class WatchStatusPush {
    * @returns Whether a status went out.
    */
   async refresh(): Promise<boolean> {
-    const m = await this.message();
+    if (this.refreshing) return false;
+    this.refreshing = true;
+    try {
+      return await this.refreshOnce();
+    } finally {
+      this.refreshing = false;
+    }
+  }
+
+  /** One pass of {@link refresh}: the status is worked out once (the tasks list is read once, not twice). */
+  private async refreshOnce(): Promise<boolean> {
+    const status = await this.status();
     const now = this.deps.now?.() ?? Date.now();
+    const m = watchStatusMessage(status, now);
     // The key leaves out the words and the time limit: only a changed count or schedule edge is worth a message.
-    const key = JSON.stringify(await this.status());
+    const key = JSON.stringify(status);
     if (key === this.last && now - this.lastAt < WATCH_STATUS_MAX_AGE_MS / 2) return false;
     const sent = await this.deps.send(m).catch(() => false);
     // A status no phone got is tried again at the next refresh.

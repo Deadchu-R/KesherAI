@@ -39,8 +39,11 @@ function readAcc(json: Gltf, bin: Uint8Array, at: number | undefined, want: "flo
   const view = json.bufferViews?.[acc.bufferView], w = WIDTH[acc.type], size = SIZE[acc.componentType];
   if (!view || !w || !size) return "an accessor has a kind this tool does not read";
   if (want === "float" ? acc.componentType !== 5126 : ![5121, 5123, 5125].includes(acc.componentType)) return "an accessor has an unsupported number type";
-  const stride = view.byteStride ?? w * size, base = (view.byteOffset ?? 0) + (acc.byteOffset ?? 0);
-  if (acc.count < 1 || base + (acc.count - 1) * stride + w * size > bin.byteLength) return "an accessor runs past the file";
+  const stride = view.byteStride ?? w * size;
+  // A stride of 0 (or less than one element) would let a tiny file claim billions of elements and allocate gigabytes below.
+  if (!Number.isInteger(stride) || stride < w * size || !Number.isInteger(acc.count)) return "an accessor has an unusable stride or count";
+  const base = (view.byteOffset ?? 0) + (acc.byteOffset ?? 0);
+  if (acc.count < 1 || !Number.isFinite(base) || base < 0 || base + (acc.count - 1) * stride + w * size > bin.byteLength) return "an accessor runs past the file";
   const dv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
   const out = want === "float" ? new Float32Array(acc.count * w) : new Uint32Array(acc.count * w);
   for (let i = 0; i < acc.count; i++) for (let c = 0; c < w; c++) {

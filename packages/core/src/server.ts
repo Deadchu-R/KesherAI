@@ -968,7 +968,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     quietHours: () => config.notifications.quietHours,
     send: (status) => notifier.sendStatus(status),
   });
-  notifier.onNote(() => services.watchStatus?.poke());
+  const offWatchNote = notifier.onNote(() => services.watchStatus?.poke());
   services.watchStatus.start();
   // The lead's morning pass (lead-morning.ts): once a day, at the time in Settings, proposals as approval cards. Off by default.
   services.leadMorning = await new LeadMorning({
@@ -1634,6 +1634,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => taskInbox.flushCommits().catch(() => undefined));
   app.addHook("onClose", async () => services.autonomy?.stop());
   app.addHook("onClose", async () => services.leadMorning?.stop());
+  // The watch status's once-a-minute check and debounce timer end with the server (a restart in the same process must not leave them running).
+  app.addHook("onClose", async () => { offWatchNote(); services.watchStatus?.stop(); });
   await claudeUsageRoutes(app, claudeUsage);
   // The Provider usage page (ProviderUsage.tsx): the same quota snapshot the hub shows, read on the PC or through remote.
   app.get("/api/provider-quotas", async () => ({ items: await providerQuotas() }));

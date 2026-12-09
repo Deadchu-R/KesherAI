@@ -93,10 +93,32 @@ export function parseFacts(text: string): string[] {
   return text
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
     .split("\n")
-    .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
+    .map((l) => cleanFact(l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "")))
     .filter((l) => l.length > 3)
-    .map((l) => l.slice(0, 300))
     .slice(0, 8);
+}
+
+/**
+ * Makes one web fact safe to keep in a persona's instructions (it is read as a system prompt in every chat of that
+ * assistant, so a page that slipped something past the model must not get further): links, images and addresses are
+ * removed (the sources are kept apart, as links), as are tags, the notes heading (it would confuse the next refresh),
+ * markdown headings and control or direction-changing characters. Cut to 300 characters.
+ *
+ * @param fact - One line from the model.
+ * @returns The cleaned line (possibly empty).
+ */
+export function cleanFact(fact: string): string {
+  return fact
+    .replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, " ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\b(?:https?|ftp|file|data|javascript):\S*/gi, "")
+    .replace(/\bwww\.\S+/gi, "")
+    .replace(/<\/?[a-z!][^>]*>?/gi, "")
+    .replace(/#*\s*Web notes \(refreshed\s*/gi, "")
+    .replace(/^\s*#+\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
 }
 
 /**

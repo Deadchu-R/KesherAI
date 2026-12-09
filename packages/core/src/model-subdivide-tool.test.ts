@@ -77,3 +77,14 @@ test("the tool writes a new file beside the original and never overwrites it", a
     assert.match(out(await tool.run({ glb: "box.txt" }, ctx)), /needs a .glb/);
   } finally { await rm(ws, { recursive: true, force: true }); }
 });
+
+test("a file that claims billions of corners through a zero stride is refused, not allocated", () => {
+  const r = glb.readGlb(cubeGlb())!;
+  const json = r.json as unknown as { accessors: Array<{ count: number }>; bufferViews: Array<{ byteStride?: number }> };
+  json.accessors[0]!.count = 1_000_000_000;
+  json.bufferViews[0]!.byteStride = 0;
+  const bad = new Uint8Array(glb.writeGlb(r.json, r.bin));
+  const res = subdivideGlb(sub, glb, bad, 1);
+  assert.ok("error" in res);
+  assert.match((res as { error: string }).error, /unusable stride|Nothing to change/);
+});

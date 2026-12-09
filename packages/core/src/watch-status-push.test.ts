@@ -59,3 +59,20 @@ test("a failing count reads as zero and the message carries a time limit", async
   assert.equal(m.tasks, 0);
   assert.ok(m.until > 1000);
 });
+
+test("a pass reads the tasks once, and two passes at once send one status", async () => {
+  let reads = 0;
+  const sent: WatchStatusMessage[] = [];
+  const push = new WatchStatusPush({
+    tasks: async () => { reads++; await new Promise((r) => setTimeout(r, 10)); return 1; },
+    approvals: () => 0,
+    autonomousHours: () => undefined,
+    quietHours: () => undefined,
+    send: async (m) => (sent.push(m), true),
+    now: () => at(12),
+  });
+  const both = await Promise.all([push.refresh(), push.refresh()]);
+  assert.deepEqual(both, [true, false], "the second one found a pass running");
+  assert.equal(reads, 1);
+  assert.equal(sent.length, 1);
+});
