@@ -1,0 +1,88 @@
+/* global document, Option */
+// The drum step sequencer's picture and fingers (design SoundDrumSteps), shared by the editor's roll panel (editor.js) and
+// the chat surface (roll.html). Rows of big square cells, one per sixteenth, a level slider per row; it edits the same
+// notes as the piano roll through the maths in stepseq.js. Built from plain buttons and sliders (not a canvas) so a
+// finger or a screen reader gets a real control for every step, the grid scrolls sideways inside its own box instead of
+// pushing the page wider, and nothing can leave its box at 390 px.
+import { STEP_COUNTS, VEL, cycleStep, gridOf, offGrid, rowVelocity, rowsFor, setRowVelocity, clearRow, stepsFor } from "./stepseq.js";
+import { drumLabel } from "./drums.js";
+
+/**
+ * Builds the sequencer into `host`.
+ *
+ * @param {HTMLElement} host  An empty element to fill.
+ * @param {{notes: () => object[], set: (notes: object[], final?: boolean) => void, changed?: () => void}} h
+ *   `notes` the pattern now; `set` receives each edit (clean and sorted; `final` is true: save it); `changed` after any edit.
+ * @param {(he: string, en: string) => string} L  Picks the Hebrew or English text.
+ * @returns {{refresh: () => void}} `refresh` redraws from `h.notes()` (call it when the notes changed from outside or the view opens).
+ */
+export function mountSteps(host, h, L) {
+  host.className = "stepBox";
+  const levels = new Map(); // a row's level chosen with the slider while it has no hit yet (so the next tap uses it)
+  let steps = STEP_COUNTS[0], hand = false; // `hand`: the user picked the length, so it is not widened on its own
+  const bar = document.createElement("div");
+  bar.className = "row stepBar";
+  const count = document.createElement("select");
+  count.setAttribute("aria-label", L("מספר צעדים", "Number of steps"));
+  for (const n of STEP_COUNTS) count.append(new Option(L(`${n} צעדים`, `${n} steps`), String(n)));
+  count.onchange = () => { steps = +count.value; hand = true; refresh(); };
+  const info = document.createElement("span");
+  info.className = "grow muted small"; info.setAttribute("role", "status");
+  bar.append(count, info);
+  const grid = document.createElement("div");
+  grid.className = "stepGrid";
+  grid.setAttribute("role", "grid");
+  host.append(bar, grid);
+
+  /** Applies one change of the notes, then repaints. */
+  const put = (notes) => { h.set(notes, true); h.changed?.(); refresh(); };
+
+  function refresh() {
+    const notes = h.notes(), need = stepsFor(notes);
+    if (need > steps || (!hand && need < steps)) steps = need; // never hide a hit; shrink only while the user has not chosen
+    count.value = String(steps);
+    const rows = rowsFor(notes), cells = gridOf(notes, steps, rows);
+    grid.style.setProperty("--steps", String(steps));
+    grid.replaceChildren(...rows.map((note, r) => {
+      const row = document.createElement("div");
+      row.className = "stepRow";
+      row.setAttribute("role", "row");
+      const name = document.createElement("span");
+      name.className = "stepName"; name.textContent = drumLabel(note) || String(note); name.title = `${drumLabel(note)} (${note})`;
+      const vel = document.createElement("input");
+      vel.type = "range"; vel.min = "5"; vel.max = "100"; vel.step = "5"; vel.className = "stepVel";
+      vel.value = String(Math.round((notes.some((n) => n.note === note) ? rowVelocity(notes, note) : levels.get(note) ?? VEL.normal) * 100));
+      const velText = L("עוצמת השורה", "Row level");
+      vel.setAttribute("aria-label", `${name.textContent}: ${velText}`); vel.title = `${velText} ${vel.value}%`;
+      // The slider changes every hit of the row; a row with no hits keeps the level for its next tap (`levels`).
+      vel.onchange = () => { levels.set(note, +vel.value / 100); put(setRowVelocity(h.notes(), note, +vel.value / 100)); };
+      vel.oninput = () => { vel.title = `${velText} ${vel.value}%`; };
+      const strip = document.createElement("div");
+      strip.className = "stepCells";
+      cells[r].forEach((v, s) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = `stepCell${s % 4 === 0 ? " beat" : ""}${v > 0 ? " on" : ""}${v >= VEL.accent - 0.01 ? " accent" : ""}`;
+        b.style.setProperty("--v", String(v));
+        b.setAttribute("role", "gridcell");
+        b.setAttribute("aria-pressed", String(v > 0));
+        b.setAttribute("aria-label", `${name.textContent} ${s + 1}${v > 0 ? ` (${Math.round(v * 100)}%)` : ""}`);
+        b.onclick = () => put(cycleStep(h.notes(), note, s, +vel.value / 100, steps, rows));
+        strip.append(b);
+      });
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "stepClear"; del.textContent = "✕";
+      del.title = del.ariaLabel = `${L("נקה שורה", "Clear row")}: ${name.textContent}`;
+      del.hidden = !cells[r].some((v) => v > 0) && !notes.some((n) => n.note === note);
+      del.onclick = () => put(clearRow(h.notes(), note));
+      const head = document.createElement("div");
+      head.className = "stepHead";
+      head.append(name, vel, del);
+      row.append(head, strip);
+      return row;
+    }));
+    const off = offGrid(notes);
+    info.textContent = off ? L(`${off} תווים מחוץ לרשת נשמרים כמו שהם`, `${off} off-grid notes are kept as they are`) : notes.length ? L(`${notes.length} תווים`, `${notes.length} hits`) : L("הקש על ריבוע כדי להוסיף צליל; הקשה שנייה מחזקת, שלישית מוחקת", "Tap a square to add a hit; a second tap makes it an accent, a third removes it");
+  }
+  refresh();
+  return { refresh };
+}

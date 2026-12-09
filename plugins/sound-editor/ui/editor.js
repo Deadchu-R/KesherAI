@@ -8,7 +8,7 @@
   const $ = (id) => document.getElementById(id);
 
   const HE = {
-    musicWords: "מוזיקה ממילים", musicWordsHint: "דרך הצ׳אט", musicAsk: "איזו מוזיקה? (למשל: פופ שמח עם גיטרה, 40 שניות)", musicSent: "ביקשתי מהצ׳אט. כשהשיר מוכן (כמה דקות), הוסף אותו מ״מבנק היצירות״.", trackHere: "לערוץ משלו", trackVol: "עוצמה", trackPan: "מיקום", solo: "סולו", unsolo: "בטל סולו", trackHint: "אפשר להזיז ולהשתיק", trackN: (n) => `ערוץ ${n}`, mute: "השתק", unmute: "בטל השתקה", mergeT: "מזג לצליל", removeT: "הסר את הערוץ", dragT: "גרירה: מתי הוא מתחיל", autoT: "אוטומציה: צייר עוצמה או מיקום לאורך הזמן",
+    musicWords: "מוזיקה ממילים", musicWordsHint: "דרך הצ׳אט", musicAsk: "איזו מוזיקה? (למשל: פופ שמח עם גיטרה, 40 שניות)", musicSent: "ביקשתי מהצ׳אט. כשהשיר מוכן (כמה דקות), הוסף אותו מ״מבנק היצירות״.", trackHere: "לערוץ משלו", trackVol: "עוצמה", trackPan: "מיקום", solo: "סולו", unsolo: "בטל סולו", trackHint: "אפשר להזיז ולהשתיק", trackN: (n) => `ערוץ ${n}`, mute: "השתק", unmute: "בטל השתקה", mergeT: "מזג לצליל", removeT: "הסר את הערוץ", dragT: "גרירה: מתי הוא מתחיל", autoT: "אוטומציה: צייר עוצמה או מיקום לאורך הזמן", stepsBtn: "🥁 צעדים", stepsBack: "🎹 פסנתר",
     addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", recHere: "הקלטה כאן", micToo: "מהמיקרופון", voiceWords: "קול ממילים", howH: "איך להכניס?", insertHere: "להכניס במקום הסמן", insertHint: "השאר זז קדימה", mixHere: "לערבב מעל, מהסמן", mixHint: "האורך לא משתנה", addedSound: (n) => `נוסף: ${n}`,
     kHomeEnd: "התחלה / סוף",
     needSound: "פתח צליל קודם", spectrumBtn: "📊 ספקטרום", spectrumH: "ספקטרום", spectrumHint: "כמה חזק כל גובה צליל בקטע שנבחר (או בכל הצליל)", spectrumSel: "הקטע שנבחר", spectrumLive: "חי, בזמן הנגינה", spectrumPlay: "▶ נגן", spectrumAll: "כל הצליל", spectrumDb: "‎0 dB = חזק ביותר; ציר תדרים לוגריתמי",
@@ -730,6 +730,21 @@
   /** Redraws the grid (sharp on a phone's dense screen) and the note count. */
   const rollSel = { list: [], mode: false }; // the selected notes (roll-select.js) and the Select switch (roll-view.js)
   let rollBarRefresh = () => {};
+  // The drum step sequencer (step-view.js) is another view of the same notes, offered while the sound is Drums.
+  const rollSteps = { on: false, view: null };
+  /** Shows the piano grid or the step grid, and the button that switches, by the chosen sound. */
+  async function rollView() {
+    const drums = $("prWave").value === "drums", on = rollSteps.on && drums;
+    $("stepsBtn").hidden = !drums;
+    $("stepsBtn").textContent = on ? T("stepsBack", "🎹 Piano roll") : T("stepsBtn", "🥁 Steps");
+    $("rollScroll").hidden = $("prSel").hidden = on;
+    $("stepBox").hidden = !on;
+    if (!on || !roll) return;
+    const { mountSteps } = await import("./step-view.js");
+    rollSteps.view ??= mountSteps($("stepBox"), { notes: () => roll?.notes ?? [], set: (n) => { if (roll) roll.notes = n; }, changed: () => { rollSel.list = []; rollBarRefresh(); } }, (a, b) => (he ? a : b));
+    rollSteps.view.refresh();
+  }
+  $("stepsBtn").onclick = () => { rollStop(); rollSteps.on = !rollSteps.on; void rollView(); };
   function rollDraw(active = -1, band = null) {
     const { mod } = roll, beats = rollBeatsNow(), { w, h } = mod.rollSize(beats), dpr = window.devicePixelRatio || 1, cv = $("prCanvas");
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = `${w}px`; cv.style.height = `${h}px`;
@@ -737,6 +752,7 @@
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const css = window.getComputedStyle(document.documentElement), v = (n, d) => css.getPropertyValue(n).trim() || d;
     mod.drawRoll(g, beats, roll.notes, { ink: v("--muted", "#9b9fa8"), accent: v("--accent", "#8fa2ff"), line: v("--line", "#3a3c42"), dark: "rgba(0,0,0,0.28)" }, active, rollSel.list, band);
+    if (rollSteps.on && rollSteps.view) rollSteps.view.refresh();
     $("prInfo").textContent = roll.notes.length ? (he ? HE.prCount(roll.notes.length) : `${roll.notes.length} notes`) : T("prEmpty", "Tap the grid to add a note, tap a note to remove it; drag a note to move it, drag its end to resize");
   }
   function rollStop() { try { rollSrc?.stop(); } catch { /* already stopped */ } rollSrc = null; $("prPlay").textContent = T("prPlay", "▶ Play"); }
@@ -746,6 +762,7 @@
     roll = { notes: syn.cleanNotes(notes), mod, syn, drums };
     mod.setRollMode($("prWave").value === drums.DRUMS); // the drum kit has its own rows
     rollSel.list = []; rollSel.mode = false;
+    void rollView();
     if (bpm) $("prBpm").value = String(Math.round(bpm));
     $("rollBox").hidden = false;
     rollDraw();
@@ -787,7 +804,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   // Drums use other rows (General MIDI percussion): switching the sound redraws the grid in that range.
-  $("prWave").addEventListener("change", () => { if (!roll) return; rollStop(); rollSel.list = []; rollBarRefresh(); roll.mod.setRollMode($("prWave").value === "drums"); rollDraw(); });
+  $("prWave").addEventListener("change", () => { if (!roll) return; rollStop(); rollSel.list = []; rollBarRefresh(); roll.mod.setRollMode($("prWave").value === "drums"); if ($("prWave").value === "drums") rollSteps.on = true; void rollView(); rollDraw(); });
   $("prMidiIn").onclick = () => $("prMidiFile").click();
   $("prMidiFile").onchange = async () => {
     const f = $("prMidiFile").files[0];
@@ -797,7 +814,7 @@
     const r = midiToNotes(await f.arrayBuffer());
     if (r.error) { msg(he ? `קובץ ה-MIDI לא נקרא (${r.error})` : `Could not read that MIDI file (${r.error})`, true); return; }
     await rollOpen(r.notes, r.bpm);
-    if (r.drums || $("prWave").value === "drums") { $("prWave").value = r.drums ? "drums" : "saw"; roll.mod.setRollMode(r.drums); rollDraw(); }
+    if (r.drums || $("prWave").value === "drums") { $("prWave").value = r.drums ? "drums" : "saw"; roll.mod.setRollMode(r.drums); void rollView(); rollDraw(); }
     msg(he ? `נטענו ${r.notes.length} תווים${r.dropped ? `, ${r.dropped} מחוץ לטווח הושמטו` : ""}` : `Loaded ${r.notes.length} notes${r.dropped ? `, ${r.dropped} outside the range left out` : ""}`);
   };
   $("prPlay").onclick = async () => {

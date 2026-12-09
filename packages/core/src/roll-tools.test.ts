@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cleanRollNotes, parsePattern, parsePitch, rollTools } from "./roll-tools.js";
+import { cleanRollNotes, parsePattern, parsePitch, parseSteps, rollTools } from "./roll-tools.js";
 import { groupOfTool } from "./chat-tool-groups.js";
 
 test("pitch names and numbers read as MIDI", () => {
@@ -49,4 +49,28 @@ test("the tool writes the item the roll surface reads and returns its address", 
 
 test("the tool is in its own group", () => {
   assert.equal(groupOfTool("piano_roll"), "roll");
+});
+
+test("drum steps: one character per sixteenth, by drum name or MIDI number, bad rows skipped", () => {
+  const n = parseSteps({ kick: "x...X...", "Open Hat": "..o.", 44: "x", cowbell: 5, banjo: "xxxx", 99: "x" });
+  assert.deepEqual(n.map((x) => [x.note, x.at, x.vel]), [[44, 0, 0.8], [36, 0, 0.8], [36, 1, 1], [46, 0.5, 0.45]]);
+  assert.ok(n.every((x) => x.len === 0.25));
+  assert.deepEqual(parseSteps("x"), []);
+  assert.deepEqual(parseSteps(null), []);
+  assert.equal(parseSteps({ kick: "x".repeat(500) }).length, 128);
+});
+
+test("piano_roll with steps makes a drums roll the step sequencer shows", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-rollsteps-"));
+  try {
+    const out = await rollTools(root)[0]!.run({ steps: { kick: "x...x...", snare: "....x..." }, bpm: 110 }, {} as never);
+    const id = /roll\/(r[0-9a-f]+)/.exec(String(out.output))![1];
+    const saved = JSON.parse(await readFile(join(root, "sound-editor", "storage", `roll-${id}.json`), "utf8"));
+    assert.equal(saved.wave, "drums");
+    assert.equal(saved.notes.length, 3);
+    const sax = rollTools(root)[0]!;
+    const out2 = await sax.run({ steps: { kick: "x" }, wave: "saw" }, {} as never);
+    const id2 = /roll\/(r[0-9a-f]+)/.exec(String(out2.output))![1];
+    assert.equal(JSON.parse(await readFile(join(root, "sound-editor", "storage", `roll-${id2}.json`), "utf8")).wave, "saw", "an explicit sound wins");
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

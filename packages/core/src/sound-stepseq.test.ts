@@ -1,0 +1,97 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DEFAULT_ROWS, STEP, clearRow, cycleStep, gridOf, nextVel, offGrid, rowVelocity, rowsFor, setRowVelocity, setStep, stepsFor } from "../../../plugins/sound-editor/ui/stepseq.js";
+import { parseSteps } from "./roll-tools.js";
+import { cleanNotes } from "../../../plugins/sound-editor/ui/synth.js";
+
+type N = { at: number; len: number; note: number; vel: number };
+const hit = (step: number, note: number, vel = 0.8): N => ({ at: step * STEP, len: STEP, note, vel });
+
+test("the default rows are the common kit, hats on top and the kick at the bottom", () => {
+  assert.deepEqual(rowsFor([]), DEFAULT_ROWS);
+  assert.equal(DEFAULT_ROWS[DEFAULT_ROWS.length - 1], 36);
+});
+
+test("a drum pitch outside the default rows gets a row of its own, so nothing from a MIDI file is hidden", () => {
+  const rows = rowsFor([hit(0, 56), hit(1, 54), hit(2, 56), hit(3, 60 /* not a kit pitch */)]);
+  assert.deepEqual(rows, [...DEFAULT_ROWS, 56, 54]);
+});
+
+test("the grid holds the loudest hit of each cell and ignores steps beyond its length", () => {
+  const notes = [hit(0, 36, 0.5), hit(0, 36, 0.9), hit(4, 38), hit(20, 36)];
+  const g = gridOf(notes, 16, DEFAULT_ROWS);
+  const kick = DEFAULT_ROWS.indexOf(36), snare = DEFAULT_ROWS.indexOf(38);
+  assert.equal(g[kick]![0], 0.9);
+  assert.equal(g[snare]![4], 0.8);
+  assert.equal(g[kick]!.length, 16);
+  assert.equal(g[kick]!.reduce((a: number, b: number) => a + b, 0), 0.9, "the hit on step 20 is outside 16 steps");
+  assert.equal(gridOf(notes, 32, DEFAULT_ROWS)[kick]![20], 0.8);
+});
+
+test("a pattern needs 16 steps, or 32 when a hit starts in the second bar", () => {
+  assert.equal(stepsFor([]), 16);
+  assert.equal(stepsFor([hit(15, 36)]), 16);
+  assert.equal(stepsFor([hit(16, 36)]), 32);
+});
+
+test("setStep puts a one-step hit on the grid line, replaces what was there, and 0 removes it", () => {
+  let n: N[] = setStep([], 36, 4, 0.8);
+  assert.deepEqual(n, [{ at: 1, len: 0.25, note: 36, vel: 0.8 }]);
+  n = setStep(n, 36, 4, 1);
+  assert.equal(n.length, 1);
+  assert.equal(n[0]!.vel, 1);
+  n = setStep(n, 38, 4, 0.5);
+  assert.equal(n.length, 2);
+  n = setStep(n, 36, 4, 0);
+  assert.deepEqual(n.map((x) => x.note), [38]);
+  const before = [hit(0, 36)];
+  setStep(before, 36, 0, 0);
+  assert.equal(before.length, 1, "the old list is untouched");
+});
+
+test("a tap cycles empty, the row's level, the accent, off", () => {
+  assert.equal(nextVel(0, 0.6), 0.6);
+  assert.equal(nextVel(0.6, 0.6), 1);
+  assert.equal(nextVel(0.3, 0.6), 1, "a softer hit from a file goes to the accent too");
+  assert.equal(nextVel(1, 0.6), 0);
+  assert.equal(nextVel(0, 1), 1);
+  let n: N[] = [];
+  for (const expect of [0.6, 1, 0]) {
+    n = cycleStep(n, 42, 2, 0.6);
+    assert.equal(n.find((x) => x.note === 42)?.vel ?? 0, expect);
+  }
+  assert.equal(n.length, 0);
+});
+
+test("the row level is the average of its hits and the slider sets all of them", () => {
+  const notes = [hit(0, 38, 0.4), hit(4, 38, 0.8), hit(0, 36, 1)];
+  assert.ok(Math.abs(rowVelocity(notes, 38) - 0.6) < 1e-9);
+  assert.equal(rowVelocity(notes, 49), 0.8, "no hits: the normal level");
+  const louder = setRowVelocity(notes, 38, 1.5);
+  assert.deepEqual(louder.filter((x: N) => x.note === 38).map((x: N) => x.vel), [1, 1]);
+  assert.equal(louder.find((x: N) => x.note === 36)!.vel, 1);
+  assert.equal(setRowVelocity(notes, 38, 0).find((x: N) => x.note === 38)!.vel, 0.05, "never silent: that is what removing is for");
+});
+
+test("clearing a row leaves the others, and off-grid hits are counted and kept", () => {
+  const notes = [hit(0, 36), hit(1, 38), { at: 0.33, len: 0.25, note: 42, vel: 0.8 }];
+  assert.deepEqual(clearRow(notes, 36).map((x: N) => x.note), [38, 42]);
+  assert.equal(offGrid(notes), 1);
+  assert.equal(offGrid([hit(3, 36)]), 0);
+});
+
+test("steps and the piano roll are one pattern: a roll note on a sixteenth shows as a lit step and the other way round", () => {
+  const drawn = cleanNotes([{ at: 1.5, len: 0.5, note: 38, vel: 0.9 }]);
+  assert.equal(gridOf(drawn, 16, DEFAULT_ROWS)[DEFAULT_ROWS.indexOf(38)]![6], 0.9);
+  const back = setStep(drawn, 38, 6, 0);
+  assert.equal(back.length, 0);
+});
+
+test("a pattern written in the chat (piano_roll steps) lands on the same cells the sequencer shows", () => {
+  const notes = cleanNotes(parseSteps({ kick: "x...x...x...x...", snare: "....X.......X...", hat: "o.o.o.o.o.o.o.o." }));
+  const g = gridOf(notes, 16, DEFAULT_ROWS);
+  assert.deepEqual(g[DEFAULT_ROWS.indexOf(36)]!.map((v: number) => (v ? 1 : 0)), [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0]);
+  assert.equal(g[DEFAULT_ROWS.indexOf(38)]![4], 1);
+  assert.equal(g[DEFAULT_ROWS.indexOf(42)]![2], 0.45);
+  assert.equal(stepsFor(notes), 16);
+});
