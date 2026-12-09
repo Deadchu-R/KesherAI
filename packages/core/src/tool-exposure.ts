@@ -176,7 +176,10 @@ export class ToolExposure {
     this.jobs.set(entry.view.jobId, entry);
     this.start(entry);
     const wait = Math.max(0, Math.min(o.waitMs ?? EXPOSURE_LIMITS.waitMs, EXPOSURE_LIMITS.waitSecondsMax * 1000));
-    await Promise.race([entry.ended, new Promise<void>((r) => setTimeout(r, wait).unref?.())]);
+    // A plain timer (not unref'd): a quick tool's wait must never let the process exit with the call pending (tests have no other handle).
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([entry.ended, new Promise<void>((r) => { timer = setTimeout(r, wait); })]);
+    if (timer) clearTimeout(timer);
     return { ok: true, job: { ...entry.view } };
   }
 
