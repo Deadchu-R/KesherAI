@@ -21,7 +21,7 @@ class CardService : WearableListenerService() {
         val text = String(event.data, Charsets.UTF_8)
         when (event.path) {
             PATH_CARD -> Card.parse(text)?.let { show(it); acknowledge(event.sourceNodeId, it.id) }
-            PATH_STATUS -> Status.parse(text)?.let { StatusStore.put(this, it) }
+            PATH_STATUS -> Status.parse(text, System.currentTimeMillis())?.let { StatusStore.put(this, it) }
             PATH_CLEAR -> JSONObject(text).optString("id").takeIf { it.isNotEmpty() }?.let { CardStore.remove(this, it); NotificationManagerCompat.from(this).cancel(it, 0) }
             PATH_ANSWERED -> {
                 val o = JSONObject(text)

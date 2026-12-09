@@ -43,6 +43,15 @@ data class Status(
         .put("line", JSONObject().put("he", lineHe).put("en", lineEn)).put("until", until).toString()
 
     companion object {
+        /** A time limit may be at most this far ahead: 8 days (the same limit as WATCH_UNTIL_MAX_AHEAD_MS in watch-status.ts). */
+        const val MAX_AHEAD_MS = 8L * 24 * 60 * 60_000
+
+        /** A time limit may be at most this far in the past: a minute of clock difference between the computer and the watch. */
+        const val MAX_PAST_MS = 60_000L
+
+        /** Whether a time limit is believable: not in the past by more than a minute and not more than 8 days ahead. */
+        fun saneUntil(until: Long, now: Long): Boolean = until >= now - MAX_PAST_MS && until <= now + MAX_AHEAD_MS
+
         /** The longest text kept (the Tile cuts it to two lines anyway). */
         private const val MAX_TEXT = 120
 
@@ -50,13 +59,14 @@ data class Status(
          * Reads the phone's status.
          *
          * @param json - The status JSON.
-         * @return The status; null for another version, a missing count, or text that is not there.
+         * @param now - The clock (ms); when given, a status whose time limit is not believable ([saneUntil]) is refused too.
+         * @return The status; null for another version, a missing count, text that is not there, or an unbelievable time limit.
          */
-        fun parse(json: String): Status? = try {
+        fun parse(json: String, now: Long? = null): Status? = try {
             val o = JSONObject(json)
             val line = o.optJSONObject("line")
             val until = o.optLong("until", 0L)
-            if (o.optInt("v") != 1 || !o.has("tasks") || !o.has("approvals") || !o.has("quiet") || line == null || until <= 0L) null else {
+            if (o.optInt("v") != 1 || (now != null && !saneUntil(until, now)) || !o.has("tasks") || !o.has("approvals") || !o.has("quiet") || line == null || until <= 0L) null else {
                 val tasks = o.getInt("tasks")
                 val approvals = o.getInt("approvals")
                 if (tasks < 0 || approvals < 0) null else Status(

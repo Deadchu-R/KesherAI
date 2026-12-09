@@ -28,7 +28,7 @@ object StatusStore {
     fun attach(c: Context) {
         if (loaded) return
         loaded = true
-        c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)?.let { _status.value = Status.parse(it) }
+        c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)?.let { _status.value = Status.parse(it, System.currentTimeMillis()) }
     }
 
     /** Keeps a new status and asks the Tile to redraw. */

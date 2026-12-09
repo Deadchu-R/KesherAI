@@ -15,9 +15,9 @@
 import { corners, weld } from "./subdivide.js";
 
 /** Limits that keep a phone from freezing: segments in a profile, triangles in the result, the width as a share of the part's size (percent). */
-export const LIMITS = { segments: [1, 8], tris: 200000, widthPct: [0.2, 25] };
+export const LIMITS = { segments: [1, 8], tris: 200000, widthPct: [0.2, 25], inTris: 200000, inVerts: 600000 };
 
-/** What `bevel` throws as `error.code` when it refuses: "input" (not a triangle mesh), "none" (no edge can be bevelled), "big" (too many triangles after), "bones" (the part has bones). */
+/** What `bevel` throws as `error.code` when it refuses: "input" (not a triangle mesh), "none" (no edge can be bevelled), "big" (too many triangles after), "bigInput" (the part itself has too many triangles or corners, checked before any work), "bones" (the part has bones). */
 export class BevelError extends Error {
   constructor(code, message) { super(message); this.name = "BevelError"; this.code = code; }
 }
@@ -37,6 +37,8 @@ const unit = (a) => { const l = len(a); return l > 0 ? mul(a, 1 / l) : [0, 0, 0]
 /** Checks a mesh = { positions, index?, uv? } and throws BevelError("input") when it is not a usable triangle mesh. */
 function validate(mesh) {
   const pos = mesh?.positions;
+  // The size first, from the lengths alone: nothing below (the finite scan, the edge map) runs on a huge mesh.
+  if (pos && (pos.length / 3 > LIMITS.inVerts || (mesh.index ? mesh.index.length : pos.length / 3) / 3 > LIMITS.inTris)) throw new BevelError("bigInput", "Too many triangles in the part");
   if (!pos || pos.length < 9 || pos.length % 3 !== 0 || !pos.every?.call(pos, Number.isFinite)) throw new BevelError("input", "Not a triangle mesh");
   const idx = mesh.index, count = idx ? idx.length : pos.length / 3;
   if (count % 3 !== 0 || count < 3) throw new BevelError("input", "Not a triangle mesh");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WATCH_STATUS_MAX_AGE_MS, isWatchStatus, watchNextLine, watchShortText, watchStatusFreshMs, watchStatusLine, watchStatusMessage, watchStatusOf, watchTasksText } from "./watch-status.js";
+import { WATCH_STATUS_MAX_AGE_MS, WATCH_UNTIL_MAX_AHEAD_MS, isSaneWatchUntil, isWatchStatus, watchNextLine, watchShortText, watchStatusFreshMs, watchStatusLine, watchStatusMessage, watchStatusOf, watchTasksText } from "./watch-status.js";
 
 /** 2026-12-06 is a Sunday; local-time dates. */
 const at = (day: number, h: number, m = 0) => new Date(2026, 11, 6 + day, h, m, 0);
@@ -103,4 +103,19 @@ test("isWatchStatus refuses other shapes", () => {
   assert.equal(isWatchStatus(null), false);
   assert.equal(isWatchStatus({ v: 2, tasks: 0, approvals: 0, quiet: false }), false);
   assert.equal(isWatchStatus({ v: 1, tasks: "1", approvals: 0, quiet: false }), false);
+});
+
+test("the until time is within a minute back and 8 days ahead", () => {
+  const now = 1_000_000_000_000;
+  assert.equal(isSaneWatchUntil(now + 60_000, now), true);
+  assert.equal(isSaneWatchUntil(now - 60_000, now), true);
+  assert.equal(isSaneWatchUntil(now - 60_001, now), false);
+  assert.equal(isSaneWatchUntil(now + WATCH_UNTIL_MAX_AHEAD_MS, now), true);
+  assert.equal(isSaneWatchUntil(now + WATCH_UNTIL_MAX_AHEAD_MS + 1, now), false);
+  for (const bad of [Number.NaN, Infinity, "5", null, undefined]) assert.equal(isSaneWatchUntil(bad, now), false);
+});
+
+test("the message the computer makes always has a sane until", () => {
+  const now = at(0, 12).getTime();
+  assert.equal(isSaneWatchUntil(watchStatusMessage(watchStatusOf({ tasks: 1, approvals: 0, now }), now).until, now), true);
 });

@@ -188,6 +188,23 @@ export interface WatchStatusMessage extends WatchStatus {
   until: number;
 }
 
+/** A status's `until` may be at most this far ahead (8 days; the longest a schedule change is ever away is a week). */
+export const WATCH_UNTIL_MAX_AHEAD_MS = 8 * 24 * 60 * 60_000;
+
+/** A status's `until` may be at most this far in the past (a minute of clock difference between the computer and the phone). */
+export const WATCH_UNTIL_MAX_PAST_MS = 60_000;
+
+/**
+ * Whether an `until` time is believable: a whole number of ms, not in the past by more than a minute and not more than
+ * 8 days ahead. The watch ({@link WATCH_UNTIL_MAX_AHEAD_MS} is the same limit in StatusStore.kt) drops a status that fails this.
+ *
+ * @param until - The time (ms since 1970).
+ * @param now - The clock (ms).
+ */
+export function isSaneWatchUntil(until: unknown, now: number): until is number {
+  return typeof until === "number" && Number.isFinite(until) && until >= now - WATCH_UNTIL_MAX_PAST_MS && until <= now + WATCH_UNTIL_MAX_AHEAD_MS;
+}
+
 /**
  * The status as the watch gets it.
  *

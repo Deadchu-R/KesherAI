@@ -2185,7 +2185,7 @@ function bevelChosen(plan) {
     msg(r.clamped ? T("bevelNarrow", "The width was lowered so the triangles do not fold over") : (he ? HE.bevelDone(r.beveled, r.index.length / 3) : `Bevelled ${r.beveled} edges · ${r.index.length / 3} triangles`));
   } catch (e) {
     const code = e instanceof BevelError ? e.code : "input";
-    msg(code === "big" ? T("bevelBig", "Too many triangles; choose fewer edges or fewer segments") : code === "none" ? T("bevelOpen", "An open edge cannot be bevelled") : code === "bones" ? T("bevelSkin", "This part has bones; it cannot be bevelled") : T("bevelBad", "This part cannot be bevelled"), true);
+    msg(code === "bigInput" ? T("bevelBigIn", "This part has too many triangles to bevel") : code === "big" ? T("bevelBig", "Too many triangles; choose fewer edges or fewer segments") : code === "none" ? T("bevelOpen", "An open edge cannot be bevelled") : code === "bones" ? T("bevelSkin", "This part has bones; it cannot be bevelled") : T("bevelBad", "This part cannot be bevelled"), true);
   }
 }
 $("bevelGo").onclick = () => bevelChosen();

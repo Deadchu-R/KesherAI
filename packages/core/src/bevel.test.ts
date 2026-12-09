@@ -98,7 +98,14 @@ test("refusals: bones, no usable edge, too many triangles, a broken mesh", () =>
   assert.throws(() => bevel(m, []), (e: BevelError) => e.code === "none");
   assert.throws(() => bevel(m, ["9|10"]), (e: BevelError) => e.code === "none");
   assert.throws(() => bevel({ positions: Float32Array.from([0, 0, NaN, 1, 0, 0, 0, 1, 0]) }, ["0|1"]), (e: BevelError) => e.code === "input");
-  assert.throws(() => bevel({ positions: Float32Array.from(Array.from({ length: LIMITS.tris * 9 + 9 }, (_, i) => i % 7)) }, ["0|1"]), (e: BevelError) => e.code === "input" || e.code === "none" || e.code === "big");
+  assert.throws(() => bevel({ positions: Float32Array.from(Array.from({ length: LIMITS.tris * 9 + 9 }, (_, i) => i % 7)) }, ["0|1"]), (e: BevelError) => e.code === "bigInput");
+  // The input itself is capped before any work (by triangles, and by corners), and the other entry points refuse it too.
+  const tris = LIMITS.inTris + 1;
+  const bigIdx = { positions: new Float32Array(9), index: new Uint32Array(tris * 3) };
+  assert.throws(() => bevel(bigIdx, ["0|1"]), (e: BevelError) => e.code === "bigInput");
+  assert.throws(() => sharpEdges(bigIdx, 30), (e: BevelError) => e.code === "bigInput");
+  assert.throws(() => bevel({ positions: new Float32Array((LIMITS.inVerts + 1) * 3), index: Uint32Array.from([0, 1, 2]) }, ["0|1"]), (e: BevelError) => e.code === "bigInput");
+  assert.doesNotThrow(() => bevel(m, [edgeKey(0, 1)]));
   const skipped = bevel(m, [edgeKey(0, 1), "x|y"]);
   assert.equal(skipped.skipped, 1);
 });

@@ -56,4 +56,16 @@ class StatusTest {
         assertEquals(120, s.line(hebrew = false).length)
         assertEquals(12, s.short.length)
     }
+
+    @Test fun refusesAnUnbelievableTimeLimit() {
+        val now = 1_000_000_000_000L
+        fun at(until: Long) = Status.parse(json.replace("\"until\":10000", "\"until\":$until"), now)
+        assertTrue(at(now + 60_000) != null)
+        assertTrue("a minute back is a clock difference", at(now - 60_000) != null)
+        assertNull(at(now - 60_001))
+        assertTrue(at(now + Status.MAX_AHEAD_MS) != null)
+        assertNull(at(now + Status.MAX_AHEAD_MS + 1))
+        assertTrue("without a clock it is not checked", Status.parse(json) != null)
+        assertTrue(Status.saneUntil(now, now) && !Status.saneUntil(now + 9L * 24 * 60 * 60_000, now))
+    }
 }
