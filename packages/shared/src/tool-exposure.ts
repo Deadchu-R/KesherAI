@@ -30,6 +30,7 @@ export const EXPOSURE_AREAS: readonly ExposureArea[] = [
   { id: "video", he: "וידאו", en: "Video", about: "make a video clip from a prompt or a picture, change a video's speed with a ramp, remove a range and close the gap, lower the music under the voice, turn or flip a video", tools: /^(generate_video|video_(speed_ramp|ripple_delete|duck_music|orient))$/, changesFiles: true },
   { id: "engines", he: "מנועי משחק", en: "Game engines", about: "Unity, Unreal and Godot projects: create, inspect, build, blockout levels, import assets, check a project", tools: /^(unity_|unreal_|godot_|uefn_|game_(find|workspace)$|mod_(new|build)$)/, changesFiles: true },
   { id: "remote", he: "שליטה מהטלפון", en: "Remote control", about: "the phone's live view of this computer: switch 'Faster capture' (GPU H.264) on or off and measure it (frame time, fps, CPU, GPU encode, kbps)", tools: /^remote_capture_/, changesFiles: false },
+  { id: "computer", he: "שליטה במחשב", en: "Computer control", about: "look at this computer's screen and apps and act in them (click, type, keys, window controls): the owner says yes to every single call in KesherAI, and each app has its own safety tier (browsers view-only, terminals and code editors click-only)", tools: /^computer_/, changesFiles: true },
   { id: "connectors", he: "מחברים ותוספים", en: "Connectors and plugins", about: "read whether each online connector, Claude extension and Claude Code plugin installed here works, partly or not, and why", tools: /^connector_compat$/, changesFiles: false },
   { id: "study", he: "לימוד", en: "Study", about: "flashcards, quizzes and study decks (read what is due, add a card)", tools: /^(study_|flashcards?_|quiz_|deck_)/, changesFiles: false },
 ];
@@ -39,6 +40,13 @@ export const EXPOSURE_AREAS: readonly ExposureArea[] = [
  * Python console, a raw editor command). The owner still has them in KesherAI's own chat, where each call asks.
  */
 export const NEVER_EXPOSED = /^(unity_script_eval|unity_command|unreal_python|godot_run_script)$/;
+
+/**
+ * Tools whose every call asks the owner, even when the tool itself is "read" (it asks inside, per app) and even when
+ * the owner allowed the tool "for a while": the computer's screen and apps are never opened to a connected app for
+ * longer than one call.
+ */
+export const ALWAYS_ASK_EXPOSED = /^computer_/;
 
 /** One id of {@link EXPOSURE_AREAS}. */
 export type ExposureAreaId = (typeof EXPOSURE_AREAS)[number]["id"];

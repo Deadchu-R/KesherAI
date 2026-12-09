@@ -175,7 +175,7 @@ test("MCP tools: kesher_tools lists areas, then tools; kesher_call returns the j
   const [find, call] = exposureMcpTools(r.x);
   const sig = new AbortController().signal;
   const dir = JSON.parse((await find!.run({}, sig))[0]!.text) as { areas: Array<{ id: string; on: boolean }>; tools: unknown[]; note?: string };
-  assert.equal(dir.areas.length, 9);
+  assert.equal(dir.areas.length, 10);
   assert.equal(dir.tools.length, 0);
   assert.ok(dir.note);
   const pics = JSON.parse((await find!.run({ area: "pictures" }, sig))[0]!.text) as { tools: Array<{ name: string }> };
@@ -187,4 +187,21 @@ test("MCP tools: kesher_tools lists areas, then tools; kesher_call returns the j
   assert.match(ok.next, /Done/);
   await assert.rejects(() => call!.run({ tool: "make_3d", arguments: { prompt: "x" } }, sig), /area is off/);
   assert.deepEqual(exposureMcpTools(undefined), []);
+});
+
+test("computer control tools: own area (off by default), every call waits for the owner, never allowed for a while", async () => {
+  assert.equal(exposureAreaOf("computer_click"), "computer");
+  assert.equal(exposureAreaOf("computer_invoke"), "computer");
+  assert.equal(EXPOSURE_AREAS.find((a) => a.id === "computer")!.changesFiles, true);
+  const click = tool("computer_click", "read", async () => ({ output: "clicked" }));
+  assert.equal(needsOwnerYes(click, { prompt: "x" }), true);
+  const { x } = rig({ tools: [click], switches: {} });
+  const off = await x.call("computer_click", { prompt: "x" });
+  assert.equal(off.ok, false);
+  const { x: on } = rig({ tools: [click], switches: { computer: true } });
+  const first = await on.call("computer_click", { prompt: "x" });
+  assert.ok(first.ok && first.job.state === "awaiting_approval");
+  if (first.ok) on.decide(first.job.jobId, "allow", 30);
+  const second = await on.call("computer_click", { prompt: "x" });
+  assert.ok(second.ok && second.job.state === "awaiting_approval", "a 30-minute allowance does not carry over");
 });

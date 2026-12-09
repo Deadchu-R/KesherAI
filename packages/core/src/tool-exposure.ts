@@ -17,7 +17,7 @@
  * closed by default: the exposure loads nothing, a tool loads what it needs at its first use. Jobs live in memory only.
  */
 import type { AgentTool } from "@kesher/agent";
-import { EXPOSURE_AREAS, EXPOSURE_LIMITS, areaIsOn, checkToolArgs, exposureAreaOf, jobEnded, type ExposedToolInfo, type ExposureCall, type ExposureJobView, type ExposureLogLine, type ExposureStatus } from "@kesher/shared";
+import { ALWAYS_ASK_EXPOSED, EXPOSURE_AREAS, EXPOSURE_LIMITS, areaIsOn, checkToolArgs, exposureAreaOf, jobEnded, type ExposedToolInfo, type ExposureCall, type ExposureJobView, type ExposureLogLine, type ExposureStatus } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { homedir, userInfo } from "node:os";
 import { redactLeaks } from "@kesher/shared";
@@ -74,6 +74,7 @@ const oneLine = (s: string, max: number): string => s.replace(/[\p{Cc}]+/gu, " "
  * @param args - The call's arguments.
  */
 export function needsOwnerYes(tool: AgentTool, args: Record<string, unknown>): boolean {
+  if (ALWAYS_ASK_EXPOSED.test(tool.spec.name)) return true;
   return tool.risk === "write" || tool.risk === "exec" || !!tool.gate || !!tool.askFirst?.(args);
 }
 
@@ -164,7 +165,7 @@ export class ToolExposure {
     if (fault) return refuse(`${name}: ${fault} Call kesher_tools with name "${name}" to see the schema.`, area);
     const a = (args ?? {}) as Record<string, unknown>;
     const entry: Entry = { tool: found, args: a, abort: new AbortController(), view: { jobId: this.deps.id?.() ?? `xj-${randomUUID().slice(0, 12)}`, tool: name, area, state: "running", startedAt: this.now(), argsPreview: oneLine(this.scrub(JSON.stringify(a)), 160) } };
-    const granted = (this.grants.get(name) ?? 0) > this.now();
+    const granted = !ALWAYS_ASK_EXPOSED.test(name) && (this.grants.get(name) ?? 0) > this.now();
     if (needsOwnerYes(found, a) && !granted) {
       if ([...this.jobs.values()].filter((e) => e.view.state === "awaiting_approval").length >= EXPOSURE_LIMITS.pending) return refuse("Too many calls are waiting for the owner's yes. Ask the owner to answer them in KesherAI: Settings > Connector.", area);
       entry.view.state = "awaiting_approval";
@@ -267,7 +268,7 @@ export class ToolExposure {
       this.note(e.view.tool, e.view.area, "denied", "the owner said no");
       return { ...e.view };
     }
-    if (minutes && minutes > 0) this.grants.set(e.view.tool, this.now() + Math.min(Math.floor(minutes), EXPOSURE_LIMITS.grantMaxMinutes) * 60_000);
+    if (minutes && minutes > 0 && !ALWAYS_ASK_EXPOSED.test(e.view.tool)) this.grants.set(e.view.tool, this.now() + Math.min(Math.floor(minutes), EXPOSURE_LIMITS.grantMaxMinutes) * 60_000);
     this.start(e);
     return { ...e.view };
   }
