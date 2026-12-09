@@ -12,6 +12,7 @@ import { api } from "../api";
 import { getLocale } from "../i18n";
 import { RichText } from "../RichText";
 import { GeminiDesigns } from "./GeminiDesigns";
+import { LoadingRows } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -98,7 +99,7 @@ function ReportView({ id }: { id: string }) {
   const [r, setR] = useState<Full | null | undefined>();
   const [showPrompt, setShowPrompt] = useState(false);
   useEffect(() => void api<Full>(`/api/research/${encodeURIComponent(id)}`).then(setR, () => setR(null)), [id]);
-  if (r === undefined) return <p className="muted">{L("טוען…", "Loading…")}</p>;
+  if (r === undefined) return <LoadingRows what={L("את המחקר", "the research")} />;
   if (r === null) return <p className="muted">{L("הדוח לא נמצא.", "Report not found.")}</p>;
   return (
     <div className="stack research-report">
@@ -158,7 +159,7 @@ export function ResearchLibraryPage({ id }: { id?: string }) {
             <a className="button" href="#/task-inbox">🔬 {L("בקשות מחקר", "Research prompts")}</a>
             <a className="button" href="#/research/designs">🎨 {L("עיצובים מ-Gemini", "Designs from Gemini")}</a>
           </div>
-          {!items && <p className="muted">{L("טוען…", "Loading…")}</p>}
+          {!items && <LoadingRows what={L("את המחקרים", "the research")} />}
           {items && !items.length && <p className="muted">{L("עוד אין מחקרים שמורים.", "No saved research yet.")}</p>}
           {items && <WindowedRows items={items.filter((e) => entryMatches(e, q))} resetKey={q} render={(e) => (
             <a key={e.id} className="card stack research-item" href={`#/research/${encodeURIComponent(e.id)}`}>

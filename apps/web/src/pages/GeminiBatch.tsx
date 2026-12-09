@@ -20,6 +20,7 @@ import { GeminiBatchLimit } from "./GeminiBatchLimit";
 import "./gemini-batch.css";
 import { startPolling } from "../poll";
 import { ChipRow } from "../ui/ChipRow";
+import { EmptyState, LoadingRows } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -238,8 +239,8 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
   };
   /** One tap back to the default per copy (a saved low value is why a selection splits into several copies). */
   const resetPerCopy = (): void => void api("/api/gemini-batch/limits", { method: "PUT", body: { perCopy: GEMINI_BATCH.maxItems } }).then(() => { setBuilt(null); setDone([]); load(); }, (e) => toast((e as Error).message));
-  if (!list) return <p className="small muted">{L("טוען…", "Loading…")}</p>;
-  if (!all.length) return <><p className="small muted" dir="auto">{L("אין משימות שממתינות ל-Gemini.", "Nothing waits for Gemini.")}</p><GeminiBatchLimit onChange={load} /></>;
+  if (!list) return <LoadingRows what={L("את המשימות ל-Gemini", "the Gemini tasks")} />;
+  if (!all.length) return <><EmptyState icon="box" text={L("אין משימות שממתינות ל-Gemini.", "Nothing waits for Gemini.")} /><GeminiBatchLimit onChange={load} /></>;
   const toggleKind = (k: BatchKind) => setShown((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
   const waiting = waitingRows.filter((r) => !r.held).length;
   const kindsIn = BATCH_KINDS.filter((k) => all.some((r) => r.kind === k));

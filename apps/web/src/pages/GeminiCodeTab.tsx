@@ -18,6 +18,7 @@ import { toast } from "../library";
 import { agoWords, EMPTY_FORM, formBody, gcodeLine, openLink, STATE_WORDS, type CodeForm, type Words } from "../gemini-code-page";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { startPolling } from "../poll";
+import { EmptyState, LoadingRows } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 const W = (w: Words) => L(w.he, w.en);
@@ -130,7 +131,7 @@ export function GeminiCodeTab({ initial }: { initial?: ChatCodeView }) {
       load();
     }
   };
-  if (!v) return <div className="stack gcode-tab"><p className="muted">{L("טוען…", "Loading…")}</p></div>;
+  if (!v) return <div className="stack gcode-tab"><LoadingRows what={L("את משימות הקוד", "the code tasks")} /></div>;
   const now = v.at || Date.now();
   return (
     <div className="stack gcode-tab">
@@ -144,7 +145,7 @@ export function GeminiCodeTab({ initial }: { initial?: ChatCodeView }) {
       </div>
       <AddForm onAdded={load} />
       <Agents v={v} now={now} />
-      {v.tasks.length === 0 && <p className="muted">{L("אין משימות קוד בנתיב של Gemini כרגע.", "No code task is in the Gemini lane now.")}</p>}
+      {v.tasks.length === 0 && <EmptyState icon="box" text={L("אין משימות קוד בנתיב של Gemini כרגע.", "No code task is in the Gemini lane now.")} />}
       {v.tasks.map((t) => {
         const link = t.state === "pushed" ? openLink(t.branch, t.id, prs) : undefined;
         return (

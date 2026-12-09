@@ -44,6 +44,7 @@ import { INBOX_SUMMARY_PATH } from "../inbox-delta";
 /** How many of the newest tasks the first request asks for, so the page shows rows at once on a slow computer. */
 const FIRST_SCREEN_TASKS = 40;
 import { PageBoundary } from "../PageBoundary";
+import { EmptyState, LoadingRows } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -568,8 +569,8 @@ function WorkListSend({ onSent }: { onSent: () => void }) {
         <b className="grow">📋 {L("רשימת העבודה של Claude: לשלוח לסוכן", "Claude's work list: send to an agent")}</b>
         <span aria-hidden>{open ? "▴" : "▾"}</span>
       </button>
-      {open && !items && <p className="small muted">{L("טוען…", "Loading…")}</p>}
-      {open && items && !items.length && <p className="small muted">{L("אין פריטים פתוחים (או שאין פרויקט לתיבה).", "No open items (or no project for the inbox).")}</p>}
+      {open && !items && <LoadingRows what={L("את רשימת העבודה", "the work list")} />}
+      {open && items && !items.length && <EmptyState icon="box" text={L("אין פריטים פתוחים (או שאין פרויקט לתיבה).", "No open items (or no project for the inbox).")} />}
       {open &&
         items &&
         [...items].sort((a, b) => order(a) - order(b) || a.order - b.order).map((i) => (

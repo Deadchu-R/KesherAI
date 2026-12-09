@@ -9,6 +9,7 @@ import { DISPATCH_MODEL_PATTERN, dispatchConfigOf, type DispatchLogRow, type Inb
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { logLine } from "../dispatch-view";
+import { LoadingRows } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -76,7 +77,7 @@ export function DispatcherCard({ s, put }: { s: InboxState; put: (body: Record<s
       </label>
 
       <h3>{L("יומן ההחלטות", "Decision log")}</h3>
-      {log === null && <p className="small muted" role="status">{L("טוען…", "Loading…")}</p>}
+      {log === null && <LoadingRows what={L("את היומן", "the log")} />}
       {log && !log.length && <p className="small muted">{L("עוד אין החלטות.", "No decisions yet.")}</p>}
       {log && !!log.length && (
         <ul className="stack tinbox-dlog" aria-label={L("יומן ההחלטות", "Decision log")}>

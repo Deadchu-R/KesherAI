@@ -18,7 +18,7 @@ export function CategorySelect({ category, manual, onPick }: { category: TaskCat
   return (
     <label className="chip small tinbox-cat" title={L("קטגוריה (סדר העבודה של רועי); לשנות ידנית", "Category (Roee's order of work); change by hand")}>
       <span dir="auto">{category} {L(name.he, name.en)}{manual ? " ✎" : ""}</span>
-      <select value={category} aria-label={L("קטגוריה", "Category")} onChange={(e) => onPick(e.target.value)} style={{ maxWidth: "2.2rem", opacity: 0.6 }}>
+      <select value={category} aria-label={L("קטגוריה", "Category")} onChange={(e) => onPick(e.target.value)} style={{ minWidth: 40, maxWidth: "2.5rem", opacity: 0.6 }}>
         <option value="">{L("אוטומטי", "Automatic")}</option>
         {TASK_CATEGORIES.map((k) => <option key={k} value={k}>{k} {getLocale() === "he" ? TASK_CATEGORY_NAMES[k].he : TASK_CATEGORY_NAMES[k].en}</option>)}
       </select>

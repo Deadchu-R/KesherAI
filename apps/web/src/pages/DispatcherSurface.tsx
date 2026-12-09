@@ -18,6 +18,7 @@ import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
 import "./dispatcher-surface.css";
 import { inboxSummaryPath } from "../inbox-delta";
+import { EmptyState } from "../ui/StateViews";
 
 const read = () => api<InboxState>(inboxSummaryPath());
 
@@ -27,7 +28,7 @@ const offWords = () => L("המתזמן כבוי: התור לפי הסדר שבו
 /** The waiting tasks in the dispatcher's order, each with its place and the one-line reason. */
 function Ranked({ s, max, why }: { s: InboxState; max: number; why: boolean }) {
   const rows = rankedWaiting(s.tasks, max);
-  if (!rows.length) return <p className="small muted" dir="auto">{L("אין משימות שמחכות בתור.", "No tasks are waiting in the queue.")}</p>;
+  if (!rows.length) return <EmptyState icon="box" text={L("אין משימות שמחכות בתור.", "No tasks are waiting in the queue.")} />;
   const he = getLocale() === "he";
   const exploration = dispatchConfigOf(s.settings.dispatch).exploration;
   return (

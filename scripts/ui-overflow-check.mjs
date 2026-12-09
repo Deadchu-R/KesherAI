@@ -148,6 +148,34 @@ const measure = ({ phone, focus, rootSel }) => {
   return [...out].slice(0, 12);
 };
 
+/** Seeds the check's own empty server through its API (long names, several states), once per screen that asks for it. */
+const post = (path, body) => fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json().catch(() => ({})), () => ({}));
+const seedInbox = async () => {
+  for (const [i, kind] of ["code", "code", "design", "research", "code"].entries()) {
+    const made = await post("/api/task-inbox/tasks", { title: `${i % 2 ? LONG_HE : LONG_EN}`.slice(0, 190), goal: i % 2 ? LONG_HE : LONG_EN, kind, executor: i === 3 ? "gemini" : "claude", risk: "low", check: "" });
+    if (made.id && i === 1) await post(`/api/task-inbox/tasks/${made.id}/block`, { reason: LONG_EN });
+  }
+};
+const seedResearch = async () => {
+  for (const [i, deep] of [false, false, true].entries()) await post("/api/gemini-reader/prompts", { topic: `${i % 2 ? LONG_HE : LONG_EN}`.slice(0, 190), ...(deep ? { deep: true } : {}) });
+};
+
+/** Made-up answers for the Health and Settings cards: a busy processor, a game that tripped the light profile, many apps. */
+const PROC_MOCKS = [
+  [/\/api\/cpu-temp$/, () => ({ supported: true, installed: true, running: true, version: "0.9.4", task: true })],
+  [/\/api\/guard$/, () => ({ config: { enabled: true, maxCpuPercent: 85, maxCpuTemp: 90, resumeCpuTemp: 80, cpuTempAuto: true }, cpuLimits: { tjmax: 95, slowAt: 80, stopAt: 84, resumeAt: 76, source: "table" }, cards: [], paused: false, cooling: false, system: { ramUsed: 6e9, ramTotal: 8e9, cpu: 91, cpuTemp: 86 }, cpuStage: "slow", waiting: 2, running: 1, systemHold: LONG_EN })],
+  [/\/api\/cpu-pool$/, () => ({ available: true, settings: { enabled: true, keepLoaded: false, idleChat: 5, idleGate: 5, idleWatchdog: 10, idleTranslator: 5, idleEmbeddings: 5, unloadAfterMinutes: 5 }, threadsBudget: 16, throttle: "half", roles: [
+    { role: "gate", model: `${LONG_EN}.gguf`, state: "loaded", threads: 4 }, { role: "chat", model: LONG_HE, state: "loading", threads: 8 }, { role: "translator", state: "off" }, { role: "embeddings", model: "e5", state: "loaded", threads: 2 }],
+    procs: [{ pid: 4242, rssMb: 1843, privateMb: 1700, owner: "pool", role: "gate", model: `${LONG_EN}.gguf`, who: LONG_EN }, { pid: 4243, rssMb: 640, owner: "orphan", who: LONG_HE }, { pid: 4244, rssMb: 90, owner: "other", who: "other.exe" }] })],
+];
+const LIGHT_MOCK = [[/\/api\/light-profile$/, () => ({ on: true, enabled: true, apps: [LONG_EN, LONG_HE], why: [{ app: LONG_EN, kind: "gpu", value: 72, limit: 30, vramMb: 9000 }, { app: LONG_HE, kind: "fullscreen" }, { app: "game.exe", kind: "list" }], unloaded: [LONG_EN], freed: [LONG_EN, LONG_HE], chatOnCpu: true, waits: ["local-work", "cpu-models"], reloadAt: now + 600000, runsPaused: [], releaseMinutes: 3,
+  settings: { enabled: true, unloadGpu: true, keepCpuPool: false, pauseInbox: true, reloadWhenDone: true, chatOnCpu: true, stopRuns: true, releaseMinutes: 3, programs: { [LONG_EN]: "light", [LONG_HE]: "ignore", "game.exe": "light" } } })]];
+const MEM_MOCK = [[/\/api\/pc-health\/app-memory$/, () => ({ processes: [{ pid: 1, type: "Main", name: LONG_EN, mb: 812.4 }, { pid: 2, type: "Window", name: LONG_HE, mb: 420 }, { pid: 3, type: "GPU", name: "GPU", mb: 310.2 }, ...[4, 5, 6, 7].map((n) => ({ pid: n, type: "Utility", name: `${LONG_EN.slice(0, 50)} ${n}`, mb: 90 + n }))], totalMb: 2100.3, source: "electron" })]];
+const DRIVE_MOCK = [[/\/api\/pc-health\/disk\/drives$/, () => ({ drives: [
+  { root: "C:\\", key: "c", label: "C:", system: true, free: 4e10, total: 5e11, indexed: true, scanning: false },
+  { root: `E:\\${LONG_EN}`, key: "e", label: LONG_EN, system: false, free: 9e11, total: 2e12, indexed: false, scanning: true },
+  { root: "D:\\", key: "d", label: LONG_HE, system: false, free: 1e9, total: 1e12, indexed: true, scanning: false }] })]];
+
 const click = (page, re) => page.getByText(re).first().click({ timeout: 2500 }).catch(() => undefined);
 const clickRole = (page, role, re) => page.getByRole(role, { name: re }).first().click({ timeout: 2500 }).catch(() => undefined);
 
@@ -218,6 +246,17 @@ const SCREENS = [
   { id: "downloads-filter", expect: /(סינון הורדות|Filter downloads|Running|רצות)/, label: "Downloads: state filter and colour-coded groups", hash: "#/downloads", steps: async (p) => { await click(p, /^(בתור|Waiting)/i); }, focus: ".dl-page" },
   { id: "persona-refresh", expect: /(רענון מחקר|Refresh web research)/, label: "Personas > Edit: refresh web research block", hash: "#/personas", steps: async (p) => { await click(p, /^(עריכה|Edit)$/i); await p.locator(".persona-refresh input").first().fill("W".repeat(120)).catch(() => undefined); }, focus: ".persona-refresh" },
   { id: "moe-tune", expect: /(כוונון|Tune)/, label: "Models > gear: Tune for this PC (MoE)", hash: "#/models", steps: async (p) => { await click(p, /^(מקומי|Local|On this computer)/i); await p.waitForTimeout(500); await p.locator("button[title*='Load settings'], button[title*='הגדרות טעינה']").first().click({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(800); }, focus: "[data-testid=moe-tune]" },
+  // The finishing-pass screens (design alignment): Tasks inbox, Research tab, Settings Light profile, Health cards.
+  { id: "tasks-inbox", expect: /(תיבת משימות|Task inbox)/, label: "Tasks: inbox list (chips, stripes, long titles)", hash: "#/task-inbox", seed: seedInbox, focus: ".tinbox" },
+  { id: "tasks-research", expect: /(מחקרים|Research)/, label: "Tasks: Research tab (status chips, prompt cards)", hash: "#/task-inbox?research", seed: seedResearch, focus: ".tinbox" },
+  { id: "settings-light-profile", expect: /(פרופיל קל|Light profile)/, label: "Settings > Computer: Light profile", hash: "#/settings/computer", mocks: LIGHT_MOCK, scroll: /(פרופיל קל|Light profile)/, focus: ".card" },
+  { id: "processor-card", expect: /(מעבד|Processor)/i, label: "Settings > Computer: Processor card (models in memory, Stop, warning)", hash: "#/settings/computer", mocks: PROC_MOCKS, scroll: /(מעבד|Processor)/, focus: ".card" },
+  // The chat's status cards on the shared `.card-head` (18 px title): the longest titles and states at 390 px.
+  { id: "chat-stale-card", expect: /(משימות שמחכות יותר מדי|Tasks waiting too long)/, label: "Chat: stale-move card (card head, 18 px title)", chat: () => chatWith("stale_move_status", "stale-move", { at: now }), focus: ".item-card, .status-card" },
+  { id: "chat-processor-card", expect: /(מעבד|Processor|מודלים|models)/i, label: "Chat: processor card (card head, models in memory)", chat: () => chatWith("processor_status", "processor", { at: now }), mocks: PROC_MOCKS, focus: ".item-card, .status-card" },
+  { id: "chat-dispatcher-card", expect: /(מתזמן המשימות|Task dispatcher)/, label: "Chat: dispatcher card (card head)", chat: () => chatWith("dispatcher_status", "dispatcher", { at: now }), seed: seedInbox, focus: ".item-card, .status-card" },
+  { id: "health-app-memory", expect: /(זיכרון|memory)/i, label: "Health: App memory (opened)", hash: "#/health", mocks: MEM_MOCK, steps: async (p) => { await click(p, /(זיכרון של KesherAI|KesherAI.s memory|App memory|זיכרון האפליקציה)/i); await p.waitForTimeout(600); }, focus: ".card" },
+  { id: "health-disk", expect: /(מנהל הדיסק|Disk manager)/i, label: "Health: Disk manager (drive chips)", hash: "#/health/disk", mocks: DRIVE_MOCK, steps: async (p) => { await p.getByText(/(מנהל הדיסק|Disk manager)/i).first().waitFor({ timeout: 15000 }).catch(() => undefined); }, focus: ".card" },
 ];
 
 await mkdir(outDir, { recursive: true });
@@ -236,6 +275,7 @@ try {
   const browser = await pw.chromium.launch({ ...(executablePath ? { executablePath } : {}), args: ["--no-sandbox"] });
   for (const screen of SCREENS.filter((s) => !only || s.id === only)) {
     const cells = [];
+    await screen.seed?.();
     for (const lang of ["he", "en"]) {
       for (const w of [390, 1280]) {
         const page = await browser.newPage({ viewport: { width: w, height: 844 } });
@@ -245,10 +285,11 @@ try {
           const req = route.request();
           const url = req.url();
           if (screen.chat && req.method() === "GET" && url.endsWith(`/api/conversations/${CHAT.id}`)) return route.fulfill({ json: screen.chat() });
-          const list = req.method() === "GET" ? MOCKS : req.method() === "POST" ? POSTS : [];
+          const list = req.method() === "GET" ? [...(screen.mocks ?? []), ...MOCKS] : req.method() === "POST" ? POSTS : [];
           const hit = list.find(([re, fn]) => fn && re.test(url));
           return hit ? route.fulfill({ json: hit[1]() }) : route.continue();
         });
+        if (process.env.UIOV_DEBUG) page.on("console", (m) => m.type() === "error" && console.error("console:", m.text().slice(0, 600)));
         await page.goto(`${base}/#/`);
         await page.waitForTimeout(700);
         await click(page, /^(דלג|Skip)/);

@@ -9,6 +9,7 @@ import { LogAlertToggle } from "./LogAlertToggle";
 import { UsageLogView } from "./UsageLogView";
 import "./logs-page.css";
 import { Segmented } from "../ui/Segmented";
+import { EmptyState } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -307,7 +308,7 @@ export function LogsPage() {
               </div>
             );
           })}
-          {sources && !sources.length && <p className="muted small">{L("אין עדיין יומנים.", "No logs yet.")}</p>}
+          {sources && !sources.length && <EmptyState icon="box" text={L("אין עדיין יומנים.", "No logs yet.")} />}
           {!isRemote() && (
             <div className="logs-add stack">
               <input dir="ltr" value={addPath} onChange={(e) => setAddPath(e.target.value)} placeholder={L("נתיב מלא לקובץ יומן", "Full path of a log file")} aria-label={L("הוסף קובץ יומן", "Add a log file")} />
