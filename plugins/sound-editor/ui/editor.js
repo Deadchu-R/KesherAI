@@ -8,7 +8,7 @@
   const $ = (id) => document.getElementById(id);
 
   const HE = {
-    musicWords: "מוזיקה ממילים", musicWordsHint: "דרך הצ׳אט", musicAsk: "איזו מוזיקה? (למשל: פופ שמח עם גיטרה, 40 שניות)", musicSent: "ביקשתי מהצ׳אט. כשהשיר מוכן (כמה דקות), הוסף אותו מ״מבנק היצירות״.", trackHere: "לערוץ משלו", trackVol: "עוצמה", trackPan: "מיקום", solo: "סולו", unsolo: "בטל סולו", trackHint: "אפשר להזיז ולהשתיק", trackN: (n) => `ערוץ ${n}`, mute: "השתק", unmute: "בטל השתקה", mergeT: "מזג לצליל", removeT: "הסר את הערוץ", dragT: "גרירה: מתי הוא מתחיל",
+    musicWords: "מוזיקה ממילים", musicWordsHint: "דרך הצ׳אט", musicAsk: "איזו מוזיקה? (למשל: פופ שמח עם גיטרה, 40 שניות)", musicSent: "ביקשתי מהצ׳אט. כשהשיר מוכן (כמה דקות), הוסף אותו מ״מבנק היצירות״.", trackHere: "לערוץ משלו", trackVol: "עוצמה", trackPan: "מיקום", solo: "סולו", unsolo: "בטל סולו", trackHint: "אפשר להזיז ולהשתיק", trackN: (n) => `ערוץ ${n}`, mute: "השתק", unmute: "בטל השתקה", mergeT: "מזג לצליל", removeT: "הסר את הערוץ", dragT: "גרירה: מתי הוא מתחיל", autoT: "אוטומציה: צייר עוצמה או מיקום לאורך הזמן",
     addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", recHere: "הקלטה כאן", micToo: "מהמיקרופון", voiceWords: "קול ממילים", howH: "איך להכניס?", insertHere: "להכניס במקום הסמן", insertHint: "השאר זז קדימה", mixHere: "לערבב מעל, מהסמן", mixHint: "האורך לא משתנה", addedSound: (n) => `נוסף: ${n}`,
     kHomeEnd: "התחלה / סוף",
     needSound: "פתח צליל קודם", spectrumBtn: "📊 ספקטרום", spectrumH: "ספקטרום", spectrumHint: "כמה חזק כל גובה צליל בקטע שנבחר (או בכל הצליל)", spectrumSel: "הקטע שנבחר", spectrumLive: "חי, בזמן הנגינה", spectrumPlay: "▶ נגן", spectrumAll: "כל הצליל", spectrumDb: "‎0 dB = חזק ביותר; ציר תדרים לוגריתמי",
@@ -1108,6 +1108,7 @@
       },
     })));
   }
+  let autoView = null; // automation-view.js, loaded the first time a lane's automation is opened
   /** The tracks' lanes under the wave, in the wave's own scale: drag a bar to move it, mute, merge or remove it. */
   function renderLayers() {
     const box = $("layers");
@@ -1131,6 +1132,8 @@
       };
       const tools = document.createElement("span");
       tools.className = "layer-tools";
+      const wrap = document.createElement("div");
+      wrap.className = "layer-wrap";
       const b = (txt, title, fn) => { const x = document.createElement("button"); x.textContent = txt; x.title = title; x.setAttribute("aria-label", title); x.onclick = fn; return x; };
       // Its volume (0–150 %), as Audacity's track gain.
       const vol = document.createElement("input");
@@ -1153,9 +1156,18 @@
       // Effects on this track only (effects.js, on a copy of its sound; ✓ = on): the menu shows the same names as the Effects list.
       const fxBtn = b("fx", TT("trackFx", "Effects for this track"), () => void trackFxMenu(l, fxBtn));
       fxBtn.classList.toggle("on", !!l.fx?.length);
+      // Automation (automation.js, mixer.js): volume and balance drawn as points over time, in a panel under the lane.
+      const autoBtn = b("∿", TT("autoT", "Automation: draw volume or pan over time"), () => {
+        l.autoOpen = !l.autoOpen;
+        if (l.autoOpen && !autoView) void import("./automation-view.js").then((m) => { autoView = m; renderLayers(); });
+        renderLayers();
+      });
+      autoBtn.classList.toggle("on", !!l.autoOpen || !!l.auto);
+      autoBtn.setAttribute("aria-pressed", String(!!l.autoOpen));
       tools.append(
         vol,
         pan,
+        autoBtn,
         fxBtn,
         Object.assign(b("S", l.solo ? TT("unsolo", "Stop solo") : TT("solo", "Solo"), () => { l.solo = !l.solo; renderLayers(); }), { className: "solo-b" }),
         b(l.muted ? "🔇" : "🔊", l.muted ? TT("unmute", "Unmute") : TT("mute", "Mute"), () => { l.muted = !l.muted; renderLayers(); }),
@@ -1168,7 +1180,13 @@
       lvl.setAttribute("role", "meter");
       lvl.setAttribute("aria-label", TT("trackLevel", "Track level"));
       row.append(bar, tools, lvl);
-      return row;
+      wrap.append(row);
+      if (l.autoOpen && autoView) {
+        const panel = document.createElement("div");
+        autoView.mountAutomation(panel, { track: () => l, view: () => view, set: (a) => { if (a) l.auto = a; else delete l.auto; }, changed: busUpdate, rate: () => rate, he, L: (a, e) => (he ? a : e) });
+        wrap.append(panel);
+      }
+      return wrap;
     }));
   }
   // ---------- master bus: the mix's volume and its loudest point (mixer.js meterMix), shown under the tracks ----------

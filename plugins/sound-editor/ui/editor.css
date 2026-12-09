@@ -101,6 +101,18 @@ select { background: var(--well); border: 1px solid var(--line); border-radius: 
 .layer-vol { width: 80px; height: 24px; margin: 0; }
 .layer-pan { width: 56px; height: 24px; margin: 0; }
 .layer-tools button.on { background: var(--accent, #b9a6ff); color: #121213; }
+.layer-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* The automation panel under a lane: a row of buttons that wraps, and a short canvas that never grows past its box. */
+.auto-panel { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; padding: 4px 6px; background: var(--well); border-radius: 6px; }
+.auto-row { flex-wrap: wrap; gap: 4px; min-width: 0; }
+.auto-row button { height: 28px; padding: 0 8px; font-size: 12px; }
+.auto-row button[aria-pressed=true] { background: var(--accent, #b9a6ff); color: #121213; }
+.auto-row button[hidden] { display: none; }
+.auto-row .grow { min-width: 0; overflow-wrap: anywhere; }
+.auto-canvas { position: relative; max-width: 100%; overflow: hidden; border-radius: 6px; touch-action: none; }
+.auto-canvas canvas { display: block; touch-action: none; max-width: 100%; }
+.auto-canvas canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 600px) { .auto-row button { min-height: 36px; } }
 .layer.solo .layer-tools button.solo-b { background: var(--accent, #b9a6ff); color: #121213; }
 .spectrum { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 9 / 4; background: var(--well); border: 1px solid var(--line); border-radius: 6px; }
 #spectrumInfo { display: block; overflow-wrap: anywhere; }
