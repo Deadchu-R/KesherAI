@@ -1,7 +1,7 @@
 # Checks for Roee on his devices (saved 9.12 08:25; tick or delete when done)
 
 Watch (Wear OS) and phone
-- [ ] Reinstall the watch app (phone app > Settings > Watch) and the new phone APK (0.6.616).
+- [x] Watch app and phone APK updated (Roee 9.12 09:59).
 - [ ] Progress notification: "Stop task" button stops the task (code is single use, 15 min).
 - [ ] Watch tile shows the status line; second complication shows running tasks.
 - [ ] Install on watch from the phone (7 steps, same Wi-Fi): found, address fills, wrong code explained, progress, "Install again / update". If it fails send the "Details" line.
