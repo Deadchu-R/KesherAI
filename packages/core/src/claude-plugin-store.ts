@@ -39,6 +39,8 @@ export interface Marketplace {
   name: string;
   owner?: string;
   plugins: MarketplaceEntry[];
+  /** Entries that were left out, each with a short English reason (a kind of source KesherAI cannot fetch, a bad address). */
+  skipped?: Array<{ name: string; reason: string }>;
 }
 
 /** Limits when copying a plugin. */
@@ -73,6 +75,38 @@ export function gitAddress(input: string): string | undefined {
   return isCloneUrl(t) ? t : undefined;
 }
 
+/** The most `skipped` rows kept per marketplace. */
+const MAX_SKIPPED = 100;
+
+/**
+ * Turns one marketplace `source` into a place KesherAI can fetch from.
+ *
+ * Supported: a relative folder (`./x`, also under the marketplace's `metadata.pluginRoot`), `{source: "github", repo}`,
+ * `{source: "url", url}` and `{source: "git-subdir", url, path}` (https git addresses only; `ref`, `sha`).
+ * Not supported (returned as a reason): npm packages, other kinds, `file:`/`ssh:` addresses, a path that leaves the folder.
+ *
+ * @param src - The entry's `source` as written.
+ * @param pluginRoot - The marketplace's `metadata.pluginRoot` (for a bare relative folder name), if any.
+ * @returns The source, or why there is none.
+ */
+export function parseMarketplaceSource(src: unknown, pluginRoot?: string): { source: PluginSource } | { reason: string } {
+  if (typeof src === "string") {
+    const rel = src.startsWith("./") ? src : pluginRoot && !/^([a-zA-Z]:|[\\/])/.test(src) && src ? `${pluginRoot.replace(/\/+$/, "")}/${src}` : "";
+    if (!rel) return { reason: "its source is a text that is not a folder of the marketplace" };
+    return rel.split(/[\\/]/).includes("..") ? { reason: "its folder leaves the marketplace" } : { source: { kind: "path", path: rel.startsWith(".") ? rel : `./${rel}` } };
+  }
+  if (!src || typeof src !== "object") return { reason: "it has no source" };
+  const s = src as Record<string, unknown>;
+  const kind = typeof s.source === "string" ? s.source : "url";
+  if (kind === "npm" || kind === "pip") return { reason: `its source is a ${kind} package, which KesherAI does not fetch` };
+  if (kind !== "github" && kind !== "url" && kind !== "git" && kind !== "git-subdir") return { reason: `its source kind "${kind.slice(0, 30)}" is not supported` };
+  const url = kind === "github" ? (typeof s.repo === "string" ? gitAddress(s.repo) : undefined) : typeof s.url === "string" ? gitAddress(s.url) : undefined;
+  if (!url) return { reason: "its git address is not an https address (or owner/repo)" };
+  const sub = typeof s.path === "string" ? s.path : undefined;
+  if (sub !== undefined && (!sub || /^([a-zA-Z]:|[\\/])/.test(sub) || sub.split(/[\\/]/).includes(".."))) return { reason: "its subfolder leaves the repository" };
+  return { source: { kind: "git", url, ...(typeof s.ref === "string" ? { ref: s.ref.slice(0, 100) } : {}), ...(typeof s.sha === "string" && /^[0-9a-f]{7,64}$/i.test(s.sha) ? { sha: s.sha } : {}), ...(sub ? { subdir: sub } : {}) } };
+}
+
 /**
  * Reads a `marketplace.json`.
  *
@@ -84,28 +118,28 @@ export function parseMarketplace(json: unknown): Marketplace {
   const name = typeof o?.name === "string" ? o.name.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").slice(0, 60) : "";
   if (!name || !Array.isArray(o?.plugins)) throw new PluginError("This is not a marketplace: it needs a name and a plugins list.");
   const owner = typeof (o!.owner as { name?: unknown } | undefined)?.name === "string" ? String((o!.owner as { name: string }).name).slice(0, 100) : undefined;
+  const meta = o!.metadata && typeof o!.metadata === "object" ? (o!.metadata as Record<string, unknown>) : undefined;
+  const pluginRoot = typeof meta?.pluginRoot === "string" && meta.pluginRoot.trim() ? meta.pluginRoot.trim().slice(0, 200) : undefined;
   const plugins: MarketplaceEntry[] = [];
+  const skipped: Array<{ name: string; reason: string }> = [];
   for (const raw of (o!.plugins as unknown[]).slice(0, 500)) {
     const p = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : undefined;
     const pn = typeof p?.name === "string" ? p.name.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").slice(0, 60) : "";
-    const src = p?.source;
-    let source: PluginSource | undefined;
-    if (typeof src === "string") source = src.startsWith("./") || src.startsWith("../") ? { kind: "path", path: src } : undefined;
-    else if (src && typeof src === "object") {
-      const s = src as Record<string, unknown>;
-      const url = s.source === "github" && typeof s.repo === "string" ? gitAddress(s.repo) : typeof s.url === "string" ? gitAddress(s.url) : undefined;
-      if (url) source = { kind: "git", url, ...(typeof s.ref === "string" ? { ref: s.ref.slice(0, 100) } : {}), ...(typeof s.sha === "string" && /^[0-9a-f]{7,64}$/i.test(s.sha) ? { sha: s.sha } : {}), ...(typeof s.path === "string" ? { subdir: s.path } : {}) };
+    if (!pn) continue;
+    const got = parseMarketplaceSource(p!.source, pluginRoot);
+    if ("reason" in got) {
+      if (skipped.length < MAX_SKIPPED) skipped.push({ name: pn, reason: got.reason });
+      continue;
     }
-    if (!pn || !source) continue;
     plugins.push({
       name: pn,
       description: typeof p!.description === "string" ? p!.description.slice(0, 300) : "",
       ...(typeof p!.version === "string" ? { version: p!.version.slice(0, 40) } : {}),
       ...(typeof p!.category === "string" ? { category: p!.category.slice(0, 40) } : {}),
-      source,
+      source: got.source,
     });
   }
-  return { name, ...(owner ? { owner } : {}), plugins };
+  return { name, ...(owner ? { owner } : {}), plugins, ...(skipped.length ? { skipped } : {}) };
 }
 
 /** Runs git (tests give a fake). Resolves with its output; rejects with a readable message. */
@@ -765,7 +799,7 @@ export class ClaudePluginStore {
   }
 
   /** @returns The marketplaces with their plugins, and which are installed (and whether the marketplace has a newer version). */
-  async marketplaces(): Promise<Array<{ name: string; owner?: string; kind: "git" | "url"; where: string; commit?: string; plugins: Array<MarketplaceEntry & { installed: boolean; installedVersion?: string; update: boolean; pinnedTo?: string }> }>> {
+  async marketplaces(): Promise<Array<{ name: string; owner?: string; kind: "git" | "url"; where: string; commit?: string; skipped?: Marketplace["skipped"]; plugins: Array<MarketplaceEntry & { installed: boolean; installedVersion?: string; update: boolean; pinnedTo?: string }> }>> {
     await this.load();
     const out = [];
     for (const m of this.state.marketplaces) {
@@ -781,6 +815,7 @@ export class ClaudePluginStore {
         kind: m.kind,
         where: m.where.replace(/^https:\/\//, ""),
         ...(m.commit ? { commit: m.commit } : {}),
+        ...(mk.skipped?.length ? { skipped: mk.skipped } : {}),
         plugins: mk.plugins.map((e) => {
           const inst = this.loaded.get(e.name);
           return { ...e, installed: !!inst, ...(inst?.version ? { installedVersion: inst.version } : {}), update: !!inst && !!e.version && !!inst.version && e.version !== inst.version, ...(e.source.kind === "git" && e.source.sha ? { pinnedTo: e.source.sha.slice(0, 12) } : {}) };

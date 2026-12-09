@@ -166,6 +166,28 @@ test("marketplace.json: both source shapes are read, the rest is skipped", () =>
   assert.throws(() => parseMarketplace({ plugins: [] }), PluginError);
 });
 
+test("marketplace.json: pluginRoot, git-subdir, and a reason for each entry that is left out", () => {
+  const m = parseMarketplace({
+    name: "official",
+    metadata: { pluginRoot: "./plugins" },
+    plugins: [
+      { name: "bare", source: "bare" },
+      { name: "sub", source: { source: "git-subdir", url: "acme/mono", path: "tools/x", ref: "main" } },
+      { name: "escape", source: "./../outside" },
+      { name: "escape-sub", source: { source: "git-subdir", url: "acme/mono", path: "../x" } },
+      { name: "pkg", source: { source: "npm", package: "@a/b" } },
+      { name: "weird", source: { source: "ftp", url: "x" } },
+      { name: "none" },
+    ],
+  });
+  assert.deepEqual(m.plugins.map((p) => p.name), ["bare", "sub"]);
+  assert.deepEqual(m.plugins[0]!.source, { kind: "path", path: "./plugins/bare" });
+  assert.deepEqual(m.plugins[1]!.source, { kind: "git", url: "https://github.com/acme/mono.git", ref: "main", subdir: "tools/x" });
+  assert.deepEqual(m.skipped!.map((x) => x.name), ["escape", "escape-sub", "pkg", "weird", "none"]);
+  assert.match(m.skipped![2]!.reason, /npm/);
+  assert.equal(parseMarketplace({ name: "x", plugins: [] }).skipped, undefined);
+});
+
 test("a git marketplace lists its plugins; installing one from a relative path or a pinned commit, and updating", async () => {
   const market = { name: "acme-market", plugins: [{ name: "acme", description: "A plugin", version: "1.0.0", source: "./plugins/acme" }, { name: "remote", description: "Pinned one", source: { source: "github", repo: "acme/remote", sha: "0123456789abcdef" } }] };
   const files = { ".claude-plugin/marketplace.json": JSON.stringify(market), ...Object.fromEntries(Object.entries(plugin()).map(([k, v]) => [`plugins/acme/${k}`, v])) };

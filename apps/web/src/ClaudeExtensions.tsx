@@ -87,6 +87,8 @@ export interface Market {
   kind: "git" | "url";
   where: string;
   commit?: string;
+  /** Entries the marketplace lists that KesherAI cannot fetch, with why (short English). */
+  skipped?: Array<{ name: string; reason: string }>;
   plugins: Array<{ name: string; description: string; version?: string; installed: boolean; installedVersion?: string; update: boolean; pinnedTo?: string; source: { kind: string; url?: string; path?: string } }>;
 }
 
@@ -239,6 +241,12 @@ export function ClaudeExtensions() {
               {!remote && (p.installed ? (p.update ? <button type="button" disabled={!!busy} onClick={() => void act("up", () => api(`/api/claude-plugins/marketplaces/${m.name}/install`, { method: "POST", body: { plugin: p.name } }))}>{L("עדכון", "Update")}</button> : <span className="pill good">{L("מותקן", "Installed")}</span>) : <button type="button" disabled={!!busy} onClick={() => void act("inst", () => api(`/api/claude-plugins/marketplaces/${m.name}/install`, { method: "POST", body: { plugin: p.name } }), L("התוסף הותקן.", "Plugin installed."))}>{L("התקנה", "Install")}</button>)}
             </div>
           ))}
+          {!!m.skipped?.length && (
+            <p className="muted small" dir="auto" style={{ overflowWrap: "anywhere" }}>
+              {L(`${m.skipped.length} תוספים ברשימה לא נתמכים כאן: `, `${m.skipped.length} listed plugins cannot be used here: `)}
+              {m.skipped.slice(0, 8).map((x) => `${x.name} (${x.reason})`).join("; ")}
+            </p>
+          )}
           {!remote && (
             <div className="row">
               <button type="button" disabled={!!busy} onClick={() => void act("mk", () => api(`/api/claude-plugins/marketplaces/${m.name}/refresh`, { method: "POST" }))}>{L("רענון", "Refresh")}</button>
