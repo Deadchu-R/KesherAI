@@ -19,7 +19,7 @@
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", curveHint: "הקש להוספת נקודה וגרור אותה; גרור החוצה כדי להסיר.", curveReset: "קו ישר", curveChan: "ערוץ", curveAria: "עקומה: הקש להוספת נקודה, גרור להזזה, גרור החוצה או הקש פעמיים להסרה", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
-    affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjClip: "הגבל לשכבה שמתחת", hAdjClip: "הגבלת התאמה לשכבה שמתחת", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", hCurve: "נקודת עקומה", curveFull: "עקומה שומרת עד 16 נקודות.", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", reWork: "מעבד…", dnBefore: "לפני", dnAfter: "אחרי", dnCancel: "ביטול", dnNote: "תצוגה של חלק בגודל מלא; 'החל' עובד על כל התמונה.", dnProgress: "מעבד… {pct}%", dnStopped: "בוטל; התמונה לא שונתה.", dnFail: "ניקוי הרעש נכשל; התמונה לא שונתה.", dnGone: "השכבה השתנתה בזמן העיבוד; התוצאה נזרקה.", reDone: "ניקוי הרעש הוחל.", stDone: "התמונה יושרה ב-{deg}°.", stNone: "לא נמצאו קווים ברורים ליישור; התמונה לא שונתה.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
+    affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjClip: "הגבל לשכבה שמתחת", hAdjClip: "הגבלת התאמה לשכבה שמתחת", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", hCurve: "נקודת עקומה", curveFull: "עקומה שומרת עד 16 נקודות.", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", reWork: "מעבד…", dnBefore: "לפני", dnAfter: "אחרי", dnCancel: "ביטול", dnNote: "תצוגה של חלק בגודל מלא; 'החל' עובד על כל התמונה.", dnProgress: "מעבד… {pct}%", dnTexture: "מצב טקסטורה", dnOn: "פעיל", dnOff: "כבוי (ברירת מחדל)", dnMap: "סוג מפה", dnMapAlbedo: "אלבדו (צבע)", dnMapNormal: "נורמל", dnMapRough: "חספוס", dnMapHeight: "גובה", dnMapAo: "הצללה סביבתית (AO)", dnMapPacked: "ארוז (ORM, כל ערוץ לחוד)", dnTile: "בטוח לתפרים (טקסטורה חוזרת)", dnTexNote: "שומר שהקצוות ימשיכו זה את זה כשהטקסטורה חוזרת, ושומר על הפרטים.", dnStopped: "בוטל; התמונה לא שונתה.", dnFail: "ניקוי הרעש נכשל; התמונה לא שונתה.", dnGone: "השכבה השתנתה בזמן העיבוד; התוצאה נזרקה.", reDone: "ניקוי הרעש הוחל.", stDone: "התמונה יושרה ב-{deg}°.", stNone: "לא נמצאו קווים ברורים ליישור; התמונה לא שונתה.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
     hCrop: "חיתוך", h_cw: "סיבוב 90° עם השעון", h_ccw: "סיבוב 90° נגד השעון", h_h: "היפוך התמונה לרוחב", h_v: "היפוך התמונה לגובה", h_lh: "היפוך השכבה לרוחב", h_lv: "היפוך השכבה לגובה", crop: "חיתוך", ratio: "יחס", cropHint: "גרור מסגרת. Enter מחיל, Esc מבטל.", apply2: "החל", free: "חופשי",
     uvGuide: "קווי UV (מדריך, לא נשמר)", paintLayer: "ציור", "back_model-editor": "חזרה למודל", fromModel: "הטקסטורה של המודל. כשתסיים: \"חזרה למודל\".",
     taskPh: "מה לעשות כאן? (ריק = מילוי שמתאים לסביבה)", pSelect: "בחירה", keysH: "קיצורים (כמו בפוטושופ)", close: "סגור",
@@ -1205,6 +1205,17 @@
   let denoiseRun = null; // the denoise running now ({ cancel }), or null
   let previewRun = null, previewTimer = 0, previewSeq = 0;
   const isDenoise = () => $("filter").value === "denoise-median" || $("filter").value === "denoise-bilateral";
+  /** The texture mode of the denoise panel (texture-denoise.js): the kind and options the worker is given. */
+  const textureOn = () => $("dnTexture").checked;
+  const denoiseKind = () => (textureOn() ? "denoise-texture" : $("filter").value);
+  const denoiseOpt = () => (textureOn() ? { map: $("dnMap").value, tileable: $("dnTile").checked } : undefined);
+  /** The switch's text state ("On" / "Off (default)", never colour alone) and the map picker that goes with it. */
+  function syncTextureUi() {
+    $("dnTexBox").hidden = !textureOn();
+    $("dnTextureState").textContent = textureOn() ? T("dnOn", "On") : T("dnOff", "Off (default)");
+  }
+  $("dnTexture").onchange = () => { syncTextureUi(); refreshDenoisePreview(); };
+  $("dnMap").onchange = $("dnTile").onchange = () => refreshDenoisePreview();
   /** While a denoise runs: Apply and the slider rest, the progress bar and Cancel show. */
   function setDenoiseBusy(on) {
     $("applyFilter").disabled = on;
@@ -1229,7 +1240,7 @@
       try {
         RUN ||= await import("./restore-run.js");
         if (mine !== previewSeq) return;
-        previewRun = RUN.startPreview({ kind: $("filter").value, canvas: l.canvas, amount: +$("amount").value });
+        previewRun = RUN.startPreview({ kind: denoiseKind(), canvas: l.canvas, amount: +$("amount").value, opt: denoiseOpt() });
         const { before, after } = await previewRun.promise;
         if (mine !== previewSeq) return;
         for (const [id, img] of [["dnBefore", before], ["dnAfter", after]]) {
@@ -1278,7 +1289,7 @@
       RUN ||= await import("./restore-run.js");
       setDenoiseBusy(true);
       msg(T("dnProgress", "Working… {pct}%").replace("{pct}", "0"));
-      denoiseRun = RUN.startDenoise({ kind: f, data: d.data, w: w0, h: h0, amount: a, onProgress: (p) => {
+      denoiseRun = RUN.startDenoise({ kind: denoiseKind(), opt: denoiseOpt(), data: d.data, w: w0, h: h0, amount: a, onProgress: (p) => {
         $("dnProg").value = p;
         msg(T("dnProgress", "Working… {pct}%").replace("{pct}", String(Math.round(p * 100))));
       } });

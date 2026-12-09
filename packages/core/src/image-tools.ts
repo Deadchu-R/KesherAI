@@ -87,14 +87,15 @@ export async function editImage(input: Record<string, unknown>, io: ImageToolIo,
 }
 
 /**
- * The `edit_image` tool.
+ * Loading, saving and repainting for the picture tools (`edit_image`, `texture_denoise`).
  *
  * @param deps - The manager's services.
  * @param usableModel - The active image model's id when it runs here (the same test `generate_image` uses).
  * @param sharp - Tests pass a fake `sharp`.
+ * @returns The io the tools run on.
  */
-export function editImageTool(deps: ConversationDeps, usableModel: () => string | undefined, sharp?: SharpLoader): AgentTool {
-  const io: ImageToolIo = {
+export function imageToolIo(deps: ConversationDeps, usableModel: () => string | undefined, sharp?: SharpLoader): ImageToolIo {
+  return {
     ...(sharp ? { sharp } : {}),
     async load(ref, workspace) {
       if (ASSET_ID.test(ref)) {
@@ -123,6 +124,17 @@ export function editImageTool(deps: ConversationDeps, usableModel: () => string 
       return f ? { data: f.data, mimeType: f.mimeType, model: id } : undefined;
     },
   };
+}
+
+/**
+ * The `edit_image` tool.
+ *
+ * @param deps - The manager's services.
+ * @param usableModel - The active image model's id when it runs here (the same test `generate_image` uses).
+ * @param sharp - Tests pass a fake `sharp`.
+ */
+export function editImageTool(deps: ConversationDeps, usableModel: () => string | undefined, sharp?: SharpLoader): AgentTool {
+  const io = imageToolIo(deps, usableModel, sharp);
   return {
     risk: "safe",
     spec: {

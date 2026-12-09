@@ -14,6 +14,7 @@ import type { Translator } from "./translate.js";
 import type { QuickServices } from "./chat-quick-actions.js";
 import { PBR_NOTE, pbrTools } from "./pbr-tools.js";
 import { editImageTool } from "./image-tools.js";
+import { TEXTURE_DENOISE_NOTE, textureDenoiseTool } from "./texture-tools.js";
 import { guardHeavyTools } from "./heavy-route.js";
 
 
@@ -146,6 +147,12 @@ export function mediaTools(deps: ConversationDeps, quick: () => QuickServices = 
   if (on("images")) {
     notes.push("edit_image changes a picture already made or attached (crop, rotate, resize, repaint an area) and saves a new version; use it instead of generate_image when the user wants the same picture changed.");
     tools.push(editImageTool(deps, () => (usable(active) ? active : undefined)));
+    // The picture editor's Texture mode denoise (only while that plugin is active; its module loads at the first call).
+    const texMod = deps.plugins.fileOf("image-editor", "ui/texture-denoise.js");
+    if (texMod) {
+      tools.push(textureDenoiseTool(deps, { load: async () => (await import((await import("node:url")).pathToFileURL(texMod).href)) as never }));
+      notes.push(TEXTURE_DENOISE_NOTE);
+    }
   }
   // A part the user switched off: say so instead of "I have no such tool" (found on the PC: the model told the
   // user video was impossible when it was only off).
