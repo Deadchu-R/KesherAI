@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { loadSkin } from "./model-bones-tool.js";
 import { modelSubdivideTool, smoothNormals, subdivideGlb, type SubdivideApi } from "./model-subdivide-tool.js";
 
 const dir = join(import.meta.dirname, "../../../plugins/model-editor/ui");
 const glb = await loadSkin(join(dir, "skin.js"));
-const sub = (await import(join(dir, "subdivide.js"))) as SubdivideApi;
+const sub = (await import(pathToFileURL(join(dir, "subdivide.js")).href)) as SubdivideApi;
 const out = (r: unknown) => (r as { output: string }).output;
 
 const P = [0,0,0, 1,0,0, 1,1,0, 0,1,0, 0,0,1, 1,0,1, 1,1,1, 0,1,1];
