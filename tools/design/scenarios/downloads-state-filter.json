@@ -5,7 +5,7 @@
  "boards": [
   {
    "id": "DownloadsStateFilter",
-   "title": "הורדות: סינון לפי מצב (הכול, רצות, בתור, הסתיימו, נכשלו) עם מספרים, וכל קבוצה עם פס צבע משלה; הסיכום ולחצני \"השהה הכול\" תמיד סופרים הכול; אותו עמוד בצ'אט ובטלפון",
+   "title": "הורדות: סינון לפי מצב (הכול, רצות, בתור, הסתיימו, נכשלו) עם מספרים, וכל קבוצה עם פס צבע משלה; הסיכום ולחצני \"השהה הכול\" תמיד סופרים הכול; אותו עמוד בצ'אט",
    "titleEn": "Downloads: a state filter with counts and a colour stripe per group; the summary and Pause all still count everything",
    "route": "#/downloads",
    "viewports": [
