@@ -28,10 +28,15 @@
     <!-- Context bar: the chosen tool's options (Photoshop's options bar / Affinity's context toolbar) -->
     <div class="context" id="context">
       <span class="ctx-tool" id="ctxTool">🖌</span>
-      <div class="ctx" data-for="brush eraser">
+      <div class="ctx" data-for="brush eraser retouch">
         <label><span data-t="size">Size</span> <input type="range" id="size" min="1" max="400" value="24" /> <output id="sizeOut">24</output></label>
         <label><span data-t="hardness">Hardness</span> <input type="range" id="hardness" min="0" max="100" value="80" /></label>
         <label><span data-t="flow">Opacity</span> <input type="range" id="flow" min="1" max="100" value="100" /></label>
+      </div>
+      <div class="ctx" data-for="retouch">
+        <label><span data-t="rtMode">Mode</span> <select id="rtMode"><option value="spot" data-t="rtSpot">Spot healing (automatic)</option><option value="heal" data-t="rtHeal">Healing brush (from a source)</option><option value="clone" data-t="rtClone">Clone stamp</option></select></label>
+        <span id="rtModeOnly" hidden><button id="rtSource" data-t="rtSetSource">Set source</button> <label><input type="checkbox" id="rtAligned" checked /> <span data-t="rtAligned">Aligned</span></label></span>
+        <span class="muted" data-t="rtHint">Spot healing: tap a blemish · Healing and clone: set a source, then paint</span>
       </div>
       <div class="ctx" data-for="rect ellipse lasso wand">
         <button id="selAll" data-t="selAll">Select all</button>
@@ -108,6 +113,7 @@
       <button data-tool="ellipse" title="Ellipse selection">◌</button>
       <button data-tool="lasso" title="Lasso (L)">➰</button>
       <button data-tool="wand" title="Magic wand (W): select the area of a similar colour. Shift adds, Alt removes">🪄</button>
+      <button data-tool="retouch" title="Clone stamp / Healing brush / Spot healing (S, J): paint over a blemish">🩹</button>
       <button data-tool="tapsel" title="Select an object by tapping it (AI, on your computer; Shift adds)">🎯</button>
       <hr />
       <button data-tool="shape" title="Shape (U)">▭</button>
