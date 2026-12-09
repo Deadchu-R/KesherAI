@@ -94,6 +94,14 @@ const MOCKS = [
   [/\/api\/personas$/, () => ({ personas: [{ id: "p1", name: LONG_EN, icon: "🤖", instructions: LONG_HE, sources: [{ title: LONG_EN, url: `https://example.com/${"a".repeat(120)}` }], updatedAt: now }], templates: [] })],
   [/\/api\/study\/courses\/c1$/, () => COURSE],
   [/\/api\/study\/courses$/, () => [COURSE.course]],
+  // Updates page: a held-back update with named waits, a failed update in parts, a rolled-back version (board UpdateWaitsFor / UpdateInParts).
+  [/\/api\/updates\/ready$/, () => ({ chats: 2, selfWork: true, downloads: 1, study: 0, agentTask: LONG_EN, engineBusy: 0, whenFree: true,
+    wait: { waitingSince: now - 600_000 }, guard: { bad: ["0.6.580"], lastRollback: { from: "0.6.580", to: "0.6.579", at: now - 3_600_000, reason: LONG_EN, reinstalled: true } },
+    waits: { holding: 3, canForce: true, items: [
+      { kind: "chat", id: "c1", name: LONG_HE, holds: true }, { kind: "download", name: `${LONG_EN}.gguf`, holds: true }, { kind: "self-work", name: LONG_HE, holds: true }, { kind: "build", name: "web", holds: false },
+    ] } })],
+  [/\/api\/updates\/waiting$/, () => ({ holding: 1, canForce: true, items: [{ kind: "download", name: `${LONG_EN}.gguf`, holds: true }] })],
+  [/\/api\/updates\/parts$/, () => ({ available: true, phase: "failed", running: { version: "0.6.581", fromParts: true }, error: LONG_EN, fallback: true })],
   [new RegExp(`/api/conversations/${CHAT.id}-(sched|device)$`), null], // placeholder, replaced below per screen
 ];
 
@@ -204,6 +212,9 @@ const SCREENS = [
     await p.locator("#bevelSharp").click({ timeout: 3000 }).catch(() => undefined);
     await p.waitForTimeout(500);
   }, focus: "#bevelRow" },
+  { id: "updates-waiting", expect: /(ממתין לרגע פנוי|Waiting for a free moment)/, label: "Updates: waiting-for row, named list, failed update in parts, rollback", hash: "#/updates", focus: "#root" },
+  { id: "health", expect: /(בריאות|Health)/, label: "Health page (Hebrew 390 px was never checked)", hash: "#/health", focus: "#root" },
+  { id: "tools-all", expect: /(כל הכלים|All tools)/, label: "All tools: colour-coded tiles", hash: "#/apps", focus: "#root" },
   { id: "downloads-filter", expect: /(סינון הורדות|Filter downloads|Running|רצות)/, label: "Downloads: state filter and colour-coded groups", hash: "#/downloads", steps: async (p) => { await click(p, /^(בתור|Waiting)/i); }, focus: ".dl-page" },
   { id: "persona-refresh", expect: /(רענון מחקר|Refresh web research)/, label: "Personas > Edit: refresh web research block", hash: "#/personas", steps: async (p) => { await click(p, /^(עריכה|Edit)$/i); await p.locator(".persona-refresh input").first().fill("W".repeat(120)).catch(() => undefined); }, focus: ".persona-refresh" },
   { id: "moe-tune", expect: /(כוונון|Tune)/, label: "Models > gear: Tune for this PC (MoE)", hash: "#/models", steps: async (p) => { await click(p, /^(מקומי|Local|On this computer)/i); await p.waitForTimeout(500); await p.locator("button[title*='Load settings'], button[title*='הגדרות טעינה']").first().click({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(800); }, focus: "[data-testid=moe-tune]" },

@@ -1,7 +1,7 @@
 /* What the update waits for (UpdateWaitList.tsx): names and reasons wrap inside their box at 390 px and 1280 px. */
-.update-waits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.update-waits li { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 6px var(--sp-2); border-radius: 8px; background: var(--surface-2, rgba(127, 127, 127, 0.08)); border-inline-start: 3px solid var(--warn); }
-.update-waits li.goes-on { border-inline-start-color: var(--good, #3a3); }
+.update-waits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.update-waits li { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-2); background: var(--panel-2); border: 1px solid var(--border); border-inline-start: 3px solid var(--warn); }
+.update-waits li.goes-on { border-inline-start-color: var(--good); }
 .update-waits-what { font-weight: 600; }
 .update-waits-what, .update-waits-why, .update-waits-free { overflow-wrap: anywhere; min-width: 0; margin: 0; }
 .update-wait-choice { min-width: 0; max-width: 100%; }
@@ -16,5 +16,18 @@
 .update-waits-box { min-width: 0; gap: var(--sp-2); }
 .update-waits-stop-all { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .update-waits-stop-all.danger { color: var(--bad); border-color: var(--bad); }
-.update-waits-actions { display: flex; gap: 6px; flex-wrap: wrap; flex: 0 0 auto; }
+.update-waits-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; flex: 0 0 auto; }
 .update-waits-open { text-decoration: none; }
+.update-waits-state { flex: none; font-size: var(--fs-2); font-weight: 600; }
+.update-waits-stop, .update-waits-open { min-height: 36px; display: inline-flex; align-items: center; }
+.update-waits-buttons button, .update-waits-stop-all { min-height: 36px; }
+/* A phone: every button of the list is a 44 px target. */
+@media (max-width: 600px) {
+  .update-waits-stop, .update-waits-open, .update-waits-buttons button, .update-waits-stop-all { min-height: 44px; }
+}
+/* The Updates page: status lines and buttons keep to their box; actions are 44 px on a phone. */
+.update-builds { display: flex; align-items: flex-start; gap: var(--sp-2); overflow-wrap: anywhere; min-width: 0; }
+.update-builds > svg, .update-builds > .glyph { flex: none; }
+.update-uptodate { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--sp-1); }
+.update-when-free { align-self: flex-start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .update-when-free, .update-ready button { min-height: 44px; } .update-when-free { align-self: stretch; } }

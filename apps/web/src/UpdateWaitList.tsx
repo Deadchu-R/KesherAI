@@ -115,6 +115,7 @@ export function UpdateWaitList({ waits, showFree = false, stopAll = true, onStar
             <li key={`${i.kind}-${i.id ?? i.name ?? ""}-${n}`} className={i.holds ? "holds" : "goes-on"}>
               <div className="update-waits-head">
                 <span className="update-waits-what" dir="auto"><bdi>{t.what}</bdi></span>
+                <span className={`update-waits-state tone-${i.holds ? "warn" : "good"}`}>{i.holds ? L("מעכב", "Holds the update") : L("ממשיך", "Goes on")}</span>
                 <span className="row update-waits-actions">
                   <OpenOne item={i} />
                   <StopOne item={i} />
