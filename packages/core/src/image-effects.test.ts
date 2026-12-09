@@ -115,3 +115,34 @@ test("applyFx: lens blur follows the mask, tilt-shift runs, scale shrinks the ra
   applyFx(small, w, h, { kind: "lensblur", radius: 8 }, { scale: 0.1 }); // radius 0.8 px: tiny change
   assert.ok(Math.abs(at(small, w, 12, 5) - 255) < Math.abs(at(e, w, 12, 5) - 255));
 });
+
+import { effectImage, effectImageTool, type EffectsApi } from "./image-effect-tools.js";
+import type { PixelCodec } from "./texture-tools.js";
+// @ts-expect-error plain browser JS, no types
+import * as FXM from "../../../plugins/image-editor/ui/effects.js";
+
+test("effect_image tool: applies effects in order, saves a new version, checks input", async () => {
+  const api = FXM as EffectsApi;
+  const saved: Array<{ meta: Record<string, unknown> }> = [];
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0d, 0, 0, 0, 40, 0, 0, 0, 30, 0, 0, 0, 0]);
+  const io = {
+    load: async (ref: string) => (ref === "a1" ? { data: png, mimeType: "image/png", parent: { id: "a1", meta: { version: 1 } } } : undefined),
+    save: async (_d: Uint8Array, _m: string, meta: Record<string, unknown>) => { saved.push({ meta }); return { id: "new1" }; },
+  };
+  let out: Uint8ClampedArray | undefined;
+  const codec: PixelCodec = { decode: async () => ({ data: grey(40, 30, () => 128), width: 40, height: 30 }), encode: async (d) => { out = d; return new Uint8Array(4); } };
+  const r = await effectImage({ image: "a1", effects: [{ kind: "vignette", amount: 100, size: 20 }, { kind: "grain", amount: 0 }, { kind: "bogus" }] }, io, api, codec);
+  assert.match(r.output, /Unknown effect/, "one bad kind refuses the whole call");
+  const ok = await effectImage({ image: "a1", effects: [{ kind: "vignette", amount: 100, size: 20 }, { kind: "grain", amount: 0 }] }, io, api, codec);
+  assert.deepEqual(ok.assetIds, ["new1"]);
+  assert.match(ok.output, /Applied vignette/);
+  assert.ok(at(out!, 40, 0, 0) < 60 && at(out!, 40, 20, 15) === 128);
+  assert.equal(saved[0]!.meta.version, 2);
+  assert.deepEqual(saved[0]!.meta.effects, ["vignette"]);
+  assert.match((await effectImage({ image: "a1", effects: [] }, io, api, codec)).output, /Give effects/);
+  assert.match((await effectImage({ image: "a1", effects: [{ kind: "grain", amount: 0 }] }, io, api, codec)).output, /zero strength/);
+  assert.match((await effectImage({ image: "zz", effects: [{ kind: "vignette" }] }, io, api, codec)).output, /No picture/);
+  assert.match((await effectImage({ image: "a1", effects: Array(7).fill({ kind: "vignette" }) }, io, api, codec)).output, /At most/);
+  assert.match((await effectImage({ image: "a1", effects: [{ kind: "vignette" }] }, io, api, { decode: async () => undefined, encode: async () => undefined })).output, /sharp/);
+  assert.equal(typeof effectImageTool, "function");
+});

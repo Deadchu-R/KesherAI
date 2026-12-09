@@ -66,6 +66,7 @@ export function stepLabel(step: Step): string {
     texture_denoise: "stepTexDenoise",
     style_image: "stepStyleImage",
     heal_image: "stepHealImage",
+    effect_image: "stepEffectImage",
     request_access: "stepAccess",
     unreal_write_source: "stepWrite",
     unity_write_script: "stepWrite",

@@ -15,6 +15,7 @@ import type { QuickServices } from "./chat-quick-actions.js";
 import { PBR_NOTE, pbrTools } from "./pbr-tools.js";
 import { editImageTool } from "./image-tools.js";
 import { TEXTURE_DENOISE_NOTE, textureDenoiseTool } from "./texture-tools.js";
+import { EFFECT_IMAGE_NOTE, effectImageTool } from "./image-effect-tools.js";
 import { STYLE_IMAGE_NOTE, styleImageTool } from "./image-style-tools.js";
 import { HEAL_IMAGE_NOTE, healImageTool } from "./image-retouch-tools.js";
 import { guardHeavyTools } from "./heavy-route.js";
@@ -166,6 +167,12 @@ export function mediaTools(deps: ConversationDeps, quick: () => QuickServices = 
     if (retouchMod) {
       tools.push(healImageTool(deps, { load: async () => (await import((await import("node:url")).pathToFileURL(retouchMod).href)) as never }));
       notes.push(HEAL_IMAGE_NOTE);
+    }
+    // The editor's live effects (unsharp, vignette, grain, lens blur, tilt-shift), same rule.
+    const effectsMod = deps.plugins?.fileOf("image-editor", "ui/effects.js");
+    if (effectsMod) {
+      tools.push(effectImageTool(deps, { load: async () => (await import((await import("node:url")).pathToFileURL(effectsMod).href)) as never }));
+      notes.push(EFFECT_IMAGE_NOTE);
     }
   }
   // A part the user switched off: say so instead of "I have no such tool" (found on the PC: the model told the

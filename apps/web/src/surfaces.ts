@@ -152,7 +152,7 @@ function docSurface(kind: ItemKind, title: { he: string; en: string }): ChatSurf
 
 /** The item kind and agent tools of each editor. */
 const EDITOR_SURFACE: Record<EditorId, { kind: string; tools: readonly string[]; phone: SurfacePhone }> = {
-  "image-editor": { kind: "image", tools: ["make_ui_sprite", "texture_denoise", "style_image", "heal_image"], phone: "edit" },
+  "image-editor": { kind: "image", tools: ["make_ui_sprite", "texture_denoise", "style_image", "heal_image", "effect_image"], phone: "edit" },
   "video-editor": { kind: "video", tools: ["generate_video"], phone: "view+ask" },
   "sound-editor": { kind: "audio", tools: ["make_music", "make_sound", "speak_text"], phone: "view+ask" },
   "model-editor": { kind: "model", tools: [], phone: "edit" },
