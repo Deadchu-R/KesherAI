@@ -9,19 +9,15 @@ Watch (Wear OS) and phone
 - [ ] Phone: study progress page; task inbox; number-match on a real phone; Gemini connector mode.
 - [ ] Phone over remote: new pages work (weekly schedule, study progress, auto-setup card).
 
-PC
-- [ ] Design page in the installed app: press Render; boards appear with KesherAI's own browser (iframe / `:has-text` plugin boards likeliest to differ).
-- [ ] GTA with game mode: no dropped frames; canvas fills after the game closes.
-- [ ] Native remote capture: start with KESHER_NATIVE_CAPTURE=1, main.log says "native (Dxgi + MediaFoundation ...)", then the runs in docs/REMOTE_CAPTURE.md "How Roee measures" (latency, CPU/GPU, quality vs JPEG).
-- [ ] Update in parts: set the GitHub variable PARTS_MIN_SHELL (= 0.6.604), then test a parts update with the next release; laptop guard; Make 3D menu on the laptop; Edge render; signed .mcpb.
-- [ ] Update held by working chats: try "Stop everything and update now".
-- [ ] Video: whisper has `--max-len` and `--split-on-word` (word captions); caption look + word highlight; voice clean-up/de-ess; word transcripts take ~2x time.
-- [ ] Sound editor: piano roll multi-select, LUFS readout and "Fit to -14/-16".
-- [ ] 3D editor: subdivision (also as modifier), bevel, chat tool model_subdivide.
-- [ ] Picture editor: denoise for a big picture runs in the background with live preview.
-- [ ] Settings > Computer: auto-setup card; weekly schedule rows (names, update hours, quiet hours, unload hours).
-- [ ] Persona web-research refresh; downloads state filter; connector "sent, not confirmed".
-- [ ] Autonomy hours 23:00-08:00 really keep task-inbox agents quiet in the day.
+PC (cleaned 9.12 10:20 after Roee's questions; what is left to check)
+- [ ] Video editor: word captions (whisper needs `--max-len` and `--split-on-word`), caption look + word highlight, voice clean-up/de-ess; word transcripts take ~2x time. Open a short clip and try them.
+- [ ] Sound editor: piano roll multi-select, LUFS readout and "Fit to -14/-16" (when he has time).
+- [ ] 3D editor: open a model and try Subdivide (smooths a rough model with more polygons; also as a modifier you can undo) and Bevel (rounds hard edges); the chat can do it too (tool model_subdivide).
+- [ ] Picture editor: denoise on a big picture runs in the background with a live preview.
+- [ ] Persona refresh from the web (Personas page), downloads state filter (chips in Downloads), connector shows "sent, not confirmed" when the PC did not answer (minor, check when seen).
+- [ ] Design page in the installed app: press Render on a board; a picture should appear (made with KesherAI's own browser).
+Dropped as done or not needed: GTA game mode (ok), update in parts (worked at 06:48: 0.6.616 applied by parts), "Stop everything and update now" (exists), autonomy hours 23:00-08:00 (configured and verified 8.12 22:05), native remote capture (becomes an in-app switch, see WORK_LIST), laptop guard / Make 3D menu / Edge render / signed .mcpb (not asked again).
+Set by Claude, not checked by Roee: Settings > Computer weekly schedule rows (see defaults in the chat 9.12 10:20).
 
 Decisions (answered 9.12 09:51)
 - [x] Unload hours: they override "keep loaded" (even the CPU pool), except while continuous work is really running (a task using the model right now); then it stays until the work ends. Build this exception.
