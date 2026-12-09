@@ -175,7 +175,7 @@ test("MCP tools: kesher_tools lists areas, then tools; kesher_call returns the j
   const [find, call] = exposureMcpTools(r.x);
   const sig = new AbortController().signal;
   const dir = JSON.parse((await find!.run({}, sig))[0]!.text) as { areas: Array<{ id: string; on: boolean }>; tools: unknown[]; note?: string };
-  assert.equal(dir.areas.length, 8);
+  assert.equal(dir.areas.length, 9);
   assert.equal(dir.tools.length, 0);
   assert.ok(dir.note);
   const pics = JSON.parse((await find!.run({ area: "pictures" }, sig))[0]!.text) as { tools: Array<{ name: string }> };

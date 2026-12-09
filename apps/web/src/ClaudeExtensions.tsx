@@ -8,6 +8,7 @@ import type { PluginSandboxInfo } from "./plugin-sandbox-view";
 import type { ExtSignature } from "./mcpb-signature-view";
 
 /** The updates row lives in the surface's own chunk, so the chat bundle does not carry it. */
+const CompatBody = lazy(() => import("./ConnectorCompat").then((m) => ({ default: m.CompatBody })));
 const UpdatesSetting = lazy(() => import("./PluginUpdates").then((m) => ({ default: m.UpdatesSetting })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -113,6 +114,7 @@ export function ClaudeExtensions() {
   const [sbx, setSbx] = useState<{ on: boolean; status?: { active: boolean; tool?: string; reason?: string } } | null>(null);
   const [upd, setUpd] = useState<AutoUpdateState | null>(null);
   const [market, setMarket] = useState("");
+  const [checkOpen, setCheckOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
   const load = async () => {
@@ -160,6 +162,11 @@ export function ClaudeExtensions() {
       <h2>{L("הרחבות ותוספים של Claude", "Claude extensions and plugins")}</h2>
       <p className="muted small">{L("הרחבות של Claude Desktop (.mcpb) ותוספים של Claude Code (כישורים, פקודות, סוכנים, hooks ושרתי MCP).", "Claude Desktop extensions (.mcpb) and Claude Code plugins (skills, commands, agents, hooks and MCP servers).")}</p>
       {remote && <p className="muted small" dir="auto">{L("אפשר לראות את הסטטוס מכאן. התקנה ושינוי נעשים במחשב.", "You can see the status here. Installing and changing happen on the PC.")}</p>}
+
+      <details className="mcp-row" onToggle={(e) => setCheckOpen((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary><strong>{L("האם הכול עובד כאן?", "Does everything work here?")}</strong></summary>
+        {checkOpen && <Suspense fallback={null}><CompatBody /></Suspense>}
+      </details>
 
       <h3>{L("הרחבות (.mcpb)", "Extensions (.mcpb)")}</h3>
       {!remote && (
@@ -245,7 +252,7 @@ export function ClaudeExtensions() {
           ))}
           {!!m.skipped?.length && (
             <p className="muted small" dir="auto" style={{ overflowWrap: "anywhere" }}>
-              {L(`${m.skipped.length} תוספים ברשימה לא נתמכים כאן: `, `${m.skipped.length} listed plugins cannot be used here: `)}
+              {L(`לא נתמכים כאן (${m.skipped.length}): `, `Not usable here (${m.skipped.length}): `)}
               {m.skipped.slice(0, 8).map((x) => `${x.name} (${x.reason})`).join("; ")}
             </p>
           )}

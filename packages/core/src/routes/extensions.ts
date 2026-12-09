@@ -5,6 +5,7 @@ import { McpbError } from "../mcpb.js";
 import { PluginError } from "../claude-plugin-store.js";
 import { importFromClaude, scanClaude } from "../claude-import.js";
 import { importSettingsHooks, scanSettingsHooks } from "../claude-settings-hooks.js";
+import { compatInputFrom, compatReport } from "../connector-compat-tool.js";
 import { join } from "node:path";
 
 /**
@@ -76,6 +77,8 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
   });
 
   // --- Claude Code plugins ---
+  // Does each connector, extension and plugin work here, partly or not, and why (read-only; the phone may look).
+  app.get("/api/connector-compat", async () => compatReport({ input: compatInputFrom({ plugins: s.claudePlugins, extensions: s.extensions, mcp: s.mcp }) }));
   app.get("/api/claude-plugins", async () => ({ plugins: await s.claudePlugins.list(), marketplaces: await s.claudePlugins.marketplaces() }));
 
   app.post<{ Body: { folder?: string; git?: string; ref?: string } }>("/api/claude-plugins/install", async (req, reply) => {

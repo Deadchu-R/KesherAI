@@ -30,6 +30,7 @@ export const EXPOSURE_AREAS: readonly ExposureArea[] = [
   { id: "video", he: "וידאו", en: "Video", about: "make a video clip from a prompt or a picture", tools: /^generate_video$/, changesFiles: true },
   { id: "engines", he: "מנועי משחק", en: "Game engines", about: "Unity, Unreal and Godot projects: create, inspect, build, blockout levels, import assets, check a project", tools: /^(unity_|unreal_|godot_|uefn_|game_(find|workspace)$|mod_(new|build)$)/, changesFiles: true },
   { id: "remote", he: "שליטה מהטלפון", en: "Remote control", about: "the phone's live view of this computer: switch 'Faster capture' (GPU H.264) on or off and measure it (frame time, fps, CPU, GPU encode, kbps)", tools: /^remote_capture_/, changesFiles: false },
+  { id: "connectors", he: "מחברים ותוספים", en: "Connectors and plugins", about: "read whether each online connector, Claude extension and Claude Code plugin installed here works, partly or not, and why", tools: /^connector_compat$/, changesFiles: false },
   { id: "study", he: "לימוד", en: "Study", about: "flashcards, quizzes and study decks (read what is due, add a card)", tools: /^(study_|flashcards?_|quiz_|deck_)/, changesFiles: false },
 ];
 
