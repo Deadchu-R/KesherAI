@@ -12,6 +12,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import type { AgentDef } from "./agents.js";
 import { insidePlugin, loadPlugin, withPluginRoot, type LoadedPlugin, type PluginCommand, type PluginMcp } from "./claude-plugin.js";
+import { checkDependencies, parseDependencies, planInstall, type DependencyRow, type PluginDependency } from "./plugin-deps.js";
 import { HOOK_EVENTS, type HookCommand } from "./plugin-hooks.js";
 import type { SandboxPlan, SandboxReason } from "./sandbox-plan.js";
 import { runtimeDirs, type SandboxRuntime } from "./sandbox-runtime.js";
@@ -32,6 +33,8 @@ export interface MarketplaceEntry {
   version?: string;
   category?: string;
   source: PluginSource;
+  /** Other plugins of the same marketplace this one needs, when the entry says so (else only its own `plugin.json` does). */
+  dependencies?: PluginDependency[];
 }
 
 /** A parsed `marketplace.json`. */
@@ -137,6 +140,7 @@ export function parseMarketplace(json: unknown): Marketplace {
       ...(typeof p!.version === "string" ? { version: p!.version.slice(0, 40) } : {}),
       ...(typeof p!.category === "string" ? { category: p!.category.slice(0, 40) } : {}),
       source: got.source,
+      ...(parseDependencies(p!.dependencies).length ? { dependencies: parseDependencies(p!.dependencies) } : {}),
     });
   }
   return { name, ...(owner ? { owner } : {}), plugins, ...(skipped.length ? { skipped } : {}) };
@@ -244,6 +248,8 @@ export interface PluginInfo {
   };
   /** The settings the plugin asks for; a sensitive value is never sent back (`has` says it is saved). */
   fields: Array<McpbField & { key: string; has: boolean; value?: McpbValue }>;
+  /** The plugins this one needs and whether each is installed, on and in the right version (empty: it needs none). */
+  dependencies: DependencyRow[];
   /** False while a required setting is empty (its MCP servers stay off). */
   ready: boolean;
   warnings: string[];
@@ -467,6 +473,7 @@ export class ClaudePluginStore {
   async list(): Promise<PluginInfo[]> {
     await this.load();
     const sb = await this.sandbox?.status();
+    const installedNow = Object.entries(this.state.plugins).map(([n, st]) => ({ name: n, enabled: st.enabled, ...(this.loaded.get(n)?.version ? { version: this.loaded.get(n)!.version! } : {}) }));
     return Object.entries(this.state.plugins).flatMap(([name, st]) => {
       const p = this.loaded.get(name);
       if (!p) return [];
@@ -501,6 +508,7 @@ export class ClaudePluginStore {
             network: st.network === true,
           },
           fields: this.fieldsOf(name, p),
+          dependencies: checkDependencies(p.dependencies, installedNow),
           ready: !Object.keys(checkUserConfig(p.userConfig, this.valuesOf(name)).errors).length,
           warnings: p.warnings,
         },
@@ -839,6 +847,16 @@ export class ClaudePluginStore {
     const mk = JSON.parse(await readFile(this.marketFile(market), "utf8")) as Marketplace;
     const e = mk.plugins.find((p) => p.name === plugin);
     if (!e) throw new PluginError("This marketplace has no such plugin.");
+    // Plugins this one needs that the same marketplace lists go in first (their hooks and servers still wait for approval).
+    const plan = planInstall(plugin, mk.plugins.map((x) => ({ name: x.name, dependencies: x.dependencies ?? [] })), new Set(Object.keys(this.state.plugins)));
+    if (plan.cycle) throw new PluginError(`These plugins need each other in a circle (${plan.cycle.join(" > ")}), so none was installed.`);
+    for (const dep of plan.order.filter((n) => n !== plugin)) await this.installOne(market, m, mk, dep);
+    return this.installOne(market, m, mk, plugin);
+  }
+
+  /** Installs one marketplace entry (no dependencies). */
+  private async installOne(market: string, m: StateFile["marketplaces"][number], mk: Marketplace, plugin: string): Promise<PluginInfo> {
+    const e = mk.plugins.find((p) => p.name === plugin)!;
     if (e.source.kind === "git") return this.installGit(e.source.url, { ...(e.source.ref ? { ref: e.source.ref } : {}), ...(e.source.sha ? { sha: e.source.sha } : {}), ...(e.source.subdir ? { subdir: e.source.subdir } : {}), name: e.name, marketplace: market });
     if (m.kind !== "git") throw new PluginError("This marketplace is only a file, so a plugin in a folder of it cannot be fetched. Add the marketplace by its git address.");
     const from = insidePlugin(join(this.dir, "marketplaces", market), e.source.path);

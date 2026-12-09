@@ -364,3 +364,27 @@ test("sandbox: when the computer has no tool the plugin is marked with the reaso
   store.setSandbox(new SandboxRuntime({ enabled: () => false, env: { home: "/h", dataRoot: "/d" }, platform: "linux" }));
   assert.equal((await store.list())[0]!.sandbox.state, "off");
 });
+
+test("installing from a marketplace adds the listed dependencies first; a plugin's own needs are shown with their state", async () => {
+  const manifest = (name: string, deps: unknown[], version = "1.0.0") => ({ ".claude-plugin/plugin.json": JSON.stringify({ name, version, dependencies: deps }), "skills/s/SKILL.md": `---\nname: ${name}-s\ndescription: x\n---\nbody` });
+  const market = { name: "dm", plugins: [
+    { name: "app", source: "./app", dependencies: ["lib"] },
+    { name: "lib", source: "./lib", dependencies: [{ name: "base", version: "^1.0.0" }] },
+    { name: "base", source: "./base" },
+    { name: "loop-a", source: "./a", dependencies: ["loop-b"] },
+    { name: "loop-b", source: "./b", dependencies: ["loop-a"] },
+  ] };
+  const files: Record<string, string> = { ".claude-plugin/marketplace.json": JSON.stringify(market) };
+  for (const [dir, name, deps] of [["app", "app", ["lib", "outside"]], ["lib", "lib", [{ name: "base", version: "^1.0.0" }]], ["base", "base", []], ["a", "loop-a", []], ["b", "loop-b", []]] as const) {
+    for (const [k, v] of Object.entries(manifest(name, [...deps]))) files[`${dir}/${k}`] = v;
+  }
+  const { store } = await setup({ "https://github.com/acme/dm.git": { files, commit: "aa11" } });
+  await store.addMarketplace("acme/dm");
+  await assert.rejects(() => store.installFromMarketplace("dm", "loop-a"), /circle/);
+  assert.deepEqual((await store.list()).map((p) => p.name), []);
+  const app = await store.installFromMarketplace("dm", "app");
+  assert.deepEqual((await store.list()).map((p) => p.name).sort(), ["app", "base", "lib"]);
+  assert.deepEqual(app.dependencies.map((d) => [d.name, d.state]), [["lib", "ok"], ["outside", "missing"]]);
+  await store.setEnabled("lib", false);
+  assert.equal((await store.list()).find((p) => p.name === "app")!.dependencies[0]!.state, "disabled");
+});

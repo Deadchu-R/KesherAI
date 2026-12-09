@@ -77,6 +77,8 @@ export interface Plug {
   /** False while a required setting is empty. */
   ready?: boolean;
   mcpHash: string;
+  /** The plugins it needs, each with its state (older servers send none). */
+  dependencies?: Array<{ name: string; range: string; state: "ok" | "missing" | "disabled" | "version"; have?: string }>;
   warnings: string[];
 }
 
@@ -391,6 +393,16 @@ function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; r
           </div>
         )}
         {settings && p.fields && <ExtensionForm ext={{ displayName: p.name, fields: p.fields }} url={`/api/claude-plugins/${p.name}/config`} onClose={() => setSettings(false)} onSaved={async () => { setSettings(false); await onChanged(); }} />}
+        {!!p.dependencies?.some((d) => d.state !== "ok") && (
+          <ul className="list small" dir="auto" style={{ overflowWrap: "anywhere" }}>
+            {p.dependencies.filter((d) => d.state !== "ok").map((d) => (
+              <li key={d.name}>
+                <span className="pill warn">{d.state === "missing" ? L("חסר", "Missing") : d.state === "disabled" ? L("כבוי", "Off") : L("גרסה לא מתאימה", "Wrong version")}</span> {L("דורש את התוסף", "Needs plugin")} <strong dir="ltr">{d.name}</strong>
+                {d.range && <span className="muted mono" dir="ltr"> {d.range}{d.have ? ` (${d.have})` : ""}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
         {p.warnings.length > 0 && <ul className="list small muted">{p.warnings.map((w) => <li key={w} dir="ltr">{w}</li>)}</ul>}
         {!remote && <label className="row small"><input type="checkbox" checked={p.pinned} onChange={(e) => void api(`/api/claude-plugins/${p.name}/pin`, { method: "POST", body: { pinned: e.target.checked } }).then(onChanged)} />{L("נעץ בגרסה הזו (בלי עדכונים)", "Pin to this version (no updates)")}</label>}
         <div className="row" style={{ justifyContent: "flex-end" }}><button type="button" onClick={onClose}>{L("סגירה", "Close")}</button></div>

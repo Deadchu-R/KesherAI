@@ -14,6 +14,7 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { discoverSkills, parseSkillMarkdown, type SkillSummary } from "@kesher/skills";
 import { parseAgentFile, type AgentDef } from "./agents.js";
+import { parseDependencies, type PluginDependency } from "./plugin-deps.js";
 import { HOOK_DEFAULT_MS, HOOK_EVENTS, PROMPT_HOOK_DEFAULT_MS, PROMPT_HOOK_EVENTS, type HookCommand, type HookEvent } from "./plugin-hooks.js";
 
 /** The biggest file read from a plugin (Markdown, JSON). */
@@ -62,6 +63,8 @@ export interface LoadedPlugin {
   mcpServers: Record<string, PluginMcp>;
   /** The settings the plugin asks the user for (`userConfig`), filled in on its card; `${user_config.KEY}` in its MCP servers uses them. */
   userConfig: Record<string, McpbField>;
+  /** The other plugins this one needs (`dependencies`); the store shows which are installed. */
+  dependencies: PluginDependency[];
   /** Things skipped or not supported, each a short English sentence. */
   warnings: string[];
 }
@@ -296,5 +299,5 @@ export async function loadPlugin(root: string, fallbackName = basename(root)): P
   for (const [key, path, what] of UNUSED_PARTS) {
     if (man[key] !== undefined || (await lstat(join(root, path)).then(() => true, () => false))) warn(`${what} (${path}) are not used by KesherAI.`);
   }
-  return { name, ...(str(man.version, 50) ? { version: str(man.version, 50)! } : {}), ...(str(man.description, 500) ? { description: str(man.description, 500)! } : {}), ...(author ? { author } : {}), ...(str(man.homepage, 200) ? { homepage: str(man.homepage, 200)! } : {}), skillRoots, skills, commands, agents, hooks, mcpServers, userConfig, warnings };
+  return { name, ...(str(man.version, 50) ? { version: str(man.version, 50)! } : {}), ...(str(man.description, 500) ? { description: str(man.description, 500)! } : {}), ...(author ? { author } : {}), ...(str(man.homepage, 200) ? { homepage: str(man.homepage, 200)! } : {}), skillRoots, skills, commands, agents, hooks, mcpServers, userConfig, dependencies: parseDependencies(man.dependencies), warnings };
 }
