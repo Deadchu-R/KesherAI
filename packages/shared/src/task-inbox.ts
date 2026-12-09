@@ -668,6 +668,8 @@ export interface InboxTaskView extends InboxTaskSpec {
   baseSha?: string;
   headSha?: string;
   pushed?: boolean;
+  /** The owner's answer in the review pane (Approve / Reject / Ask for changes); it counts only for the run that ended before it (task-review.ts). */
+  ownerReview?: import("./task-review.js").OwnerReview;
   /** The agent's own short report. */
   summary?: string;
   /** Why it failed, was declined or deferred. */

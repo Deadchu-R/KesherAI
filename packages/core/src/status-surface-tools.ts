@@ -8,7 +8,7 @@
  * pages/DispatcherSurface.tsx) read the live state and act through the pages' own API routes, without a model turn.
  */
 import type { AgentTool } from "@kesher/agent";
-import { agentBoardOf, type AgentBoard, type AgentTaskLike } from "@kesher/shared";
+import { agentBoardOf, type AgentBoard, type AgentTaskLike, type TaskReview } from "@kesher/shared";
 import { JOB_KINDS, type DeviceProfile, type JobKind, type JobNeed, type JobTarget } from "./device-profile.js";
 import { cleanRunChoice, dispatchConfigOf, FAILOVER_DEFAULTS, isScheduleUse, nextScheduleChange, normalizeSchedule, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings, type RunChoice, type ScheduleUse } from "@kesher/shared";
 
@@ -21,6 +21,8 @@ export interface StatusSurfaceDeps {
   autonomy: () => Promise<AutonomyView> | undefined;
   /** The inbox's tasks, for `agent_board_status` (undefined while the inbox is not built). */
   tasks?: () => Promise<readonly AgentTaskLike[]>;
+  /** One task's review (task-review.ts), for `task_review_status` (undefined while the inbox is not built). */
+  review?: (taskId: string) => Promise<TaskReview>;
   /** The task inbox settings (config.taskInbox). */
   inbox: () => Partial<InboxSettings>;
   /** The phone and watch quiet hours (config.notifications.quietHours; either stored shape). */
@@ -157,6 +159,20 @@ export function agentBoardText(b: AgentBoard): string {
 }
 
 /**
+ * A task's review as text for the model: the branch, the files with their counts, and the owner's answer. No diff
+ * text (the card shows it), so the model's context stays small.
+ *
+ * @param r - The review.
+ */
+export function reviewText(r: TaskReview): string {
+  const lines = [`Review of ${r.id} (${r.branch} against ${r.base}): ${r.totalFiles} files, +${r.added} -${r.removed}${r.truncated ? ", the diff is cut" : ""}.`];
+  for (const f of r.files.slice(0, 30)) lines.push(`- ${f.path}: ${f.binary ? "binary" : `+${f.added} -${f.removed}`} (${f.status})`);
+  if (r.files.length > 30) lines.push(`- and ${r.files.length - 30} more`);
+  lines.push(r.decision ? `The owner answered: ${r.decision.decision}.` : `Answers open: ${Object.entries(r.actions).filter(([, on]) => on).map(([k]) => k).join(", ") || "none"}. Only the owner answers, on the card or the Tasks page.`);
+  return lines.join("\n");
+}
+
+/**
  * The tools.
  *
  * @param d - Where the state comes from.
@@ -205,6 +221,18 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
         const at = now();
         const tasks = (await d.tasks?.().catch(() => undefined)) ?? [];
         return { output: agentBoardText(agentBoardOf(tasks, at)), surface: { kind: "agent-board", data: { at } } };
+      },
+    },
+    {
+      risk: "read",
+      spec: { name: "task_review_status", description: "Shows what an agent task changed (its branch against its base): the files and a diff per file, on a card with Approve / Reject / Ask for changes. Read only for you: only the owner answers.", inputSchema: { type: "object", properties: { task_id: { type: "string", description: "The task id, e.g. c-20261209-01." } }, required: ["task_id"] } },
+      async run(input) {
+        const id = (input as { task_id?: unknown } | undefined)?.task_id;
+        if (typeof id !== "string" || !/^[\w-]{1,64}$/.test(id)) return { output: "Give the task id (for example c-20261209-01).", isError: true };
+        if (!d.review) return { output: "The task inbox is not running.", isError: true };
+        const r = await d.review(id).catch((e: Error) => e);
+        if (r instanceof Error) return { output: `No review for ${id}: ${r.message.slice(0, 120)}`, isError: true };
+        return { output: reviewText(r), surface: { kind: "task-review", data: { at: now(), taskId: id } } };
       },
     },
     {

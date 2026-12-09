@@ -351,3 +351,14 @@ test("connector desk: model jobs are listed and acted on only with the opt-in; C
   const none = await down.d.answer({ queryId: "q", op: "jobs" }, true);
   assert.deepEqual([none.ok, /ComfyUI is not running/.test(none.text!)], [false, true]);
 });
+
+test("connector desk: kesher_task carries the changed files read only, with a cut diff", async () => {
+  const review = { id: "r-3", files: [{ path: "a.ts", status: "modified", added: 1, removed: 0, binary: false, patch: "@@\n+x".padEnd(9000, "y") }, { path: "b.png", status: "added", added: 0, removed: 0, binary: true }], totalFiles: 2, added: 1, removed: 0, decision: { decision: "approved" } };
+  const { d } = desk({ review: async () => review as never });
+  const t = (await d.answer({ queryId: "q", op: "task", taskId: "r-3" }, true)).task!;
+  assert.deepEqual(t.review!.files.map((f) => [f.path, f.binary]), [["a.ts", false], ["b.png", true]]);
+  assert.ok(t.review!.diff!.length <= 6000 && !t.review!.diff!.includes("b.png"));
+  assert.equal(t.review!.decision, "approved");
+  const { d: plain } = desk();
+  assert.equal((await plain.answer({ queryId: "q", op: "task", taskId: "r-3" }, true)).task!.review, undefined);
+});

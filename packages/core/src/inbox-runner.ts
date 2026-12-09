@@ -47,6 +47,7 @@ import { pairReader, type BlobRead, type BlobReader } from "./git-blobs.js";
 import { capTasks, isClosedStatus, parseResultFile, rememberClosed } from "./inbox-closed.js";
 import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
+import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
 import { agentPrompt, boardSizeFor, branchFor, checkParts, INBOX_DEFAULTS, parseTaskFile, priorityOf, pushRef, resultFileText, routeTask, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 
 /**
@@ -6015,10 +6016,24 @@ export class TaskInbox {
     await this.load();
     const t = this.find(id);
     if (t.status !== "done" || !t.pushed) throw fail("Only a finished, pushed task goes back for a CI fix.", 409);
+    return this.sendBack(t, `CI failed on the pull request. Fix only what the log shows, then run the check again.\n${note.slice(0, 4000)}`, (to) => `CI failed on its pull request: back to ${EXECUTOR_NAMES[to]} once to fix it (from ${t.branch}).`);
+  }
+
+  /**
+   * Puts a finished or partial task back to the executor that did it, continuing from its own branch (renamed
+   * `-partial` so resumeRef picks it up) with a note at the top of its prompt: the CI fix (autonomy.ts) and the review
+   * pane's "Ask for changes" (task-review.ts) both use it.
+   *
+   * @param t - The task (pushed).
+   * @param handoffNote - The note the next run starts with.
+   * @param taskNote - The task's own note, from the executor it goes to (the branch is already renamed when it runs).
+   * @returns The task, waiting or queued again.
+   */
+  private async sendBack(t: InboxTaskView, handoffNote: string, taskNote: (to: InboxTaskView["runBy"]) => string): Promise<InboxTaskView> {
     const to = t.runBy;
     // A chat agent sent its diff once and is gone: its branch goes to the owner's review, not back for a CI fix.
-    if (to === "gemini-chat") throw fail("A Gemini chat diff does not go back for a CI fix; review its branch.", 409);
-    if (to === "claude") throw fail("This executor does not take CI fixes.", 409);
+    if (to === "gemini-chat") throw fail("A Gemini chat diff does not go back for another run; review its branch.", 409);
+    if (to === "claude") throw fail("This executor does not take a task back for another run.", 409);
     const repo = this.repoFolder();
     let branch = t.branch;
     if (repo && !branch.endsWith("-partial")) {
@@ -6037,15 +6052,58 @@ export class TaskInbox {
     for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt"] as const) delete t[k];
     t.branch = branch;
     t.status = to === "local" || to === "opus" ? "queued" : "waiting";
-    t.handoff = { from: to, to, at: this.now(), branch, note: `CI failed on the pull request. Fix only what the log shows, then run the check again.\n${note.slice(0, 4000)}` };
+    t.handoff = { from: to, to, at: this.now(), branch, note: handoffNote };
     t.resultWritten = false;
-    t.note = `CI failed on its pull request: back to ${EXECUTOR_NAMES[to]} once to fix it (from ${branch}).`;
+    t.note = taskNote(to);
     await this.save();
     if (to === "antigravity") this.makeAsk(t);
     else if (to === "opencode") void this.pumpOpencode().catch(() => undefined);
     else if (to === "ghostcli") void this.pumpGhostcli().catch(() => undefined);
     else if (to === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
     else if (to === "gemini") void this.pumpGemini().catch(() => undefined);
+    return t;
+  }
+
+  /**
+   * The review pane of a task (task-review.ts): its changed files and the diff of its branch against its base.
+   *
+   * @param id - The task.
+   * @param openPr - The number of its open pull request, when the caller knows one.
+   */
+  async review(id: string, openPr?: number): Promise<import("@kesher/shared").TaskReview> {
+    await this.load();
+    return readReview(this.d.git, this.repoFolder(), this.find(id), this.d.me, openPr);
+  }
+
+  /**
+   * The owner's answer in the review pane. The caller (the route) has already checked who asks and, for an open pull
+   * request, merged or closed it; this changes the task:
+   * - `approved`: marked approved (the work stays done);
+   * - `rejected`: the task is declined and its branch is kept for 14 days (REVIEW_LIMITS.keepDays) (nothing deleted here);
+   * - `changes`: the note becomes the start of its next prompt and the task goes back to the executor that did it, once
+   *   more, continuing from its own branch.
+   *
+   * @param id - The task (done, or partial for reject and changes).
+   * @param decision - The answer.
+   * @param by - Who answered: this computer or a paired phone's id.
+   * @param o.note - For `changes`: what to change (required, cleaned here).
+   * @param o.prNumber - The pull request that was merged or closed.
+   */
+  async reviewDecide(id: string, decision: "approved" | "rejected" | "changes", by: string, o: { note?: unknown; prNumber?: number } = {}): Promise<InboxTaskView> {
+    await this.load();
+    const t = this.find(id);
+    const why = decisionRefusal(t, decision);
+    if (why) throw fail(why, 409);
+    const at = this.now();
+    if (decision === "changes") {
+      const note = cleanChangeNote(o.note, this.d.me);
+      await this.sendBack(t, `The owner reviewed your work and asks for changes. Do only this, then run the check again.\n${note}`, (to) => `Changes asked after review: back to ${EXECUTOR_NAMES[to]} once (from ${t.branch}).`);
+      applyDecision(t, decision, by, at, { note });
+    } else {
+      applyDecision(t, decision, by, at, { ...(o.prNumber ? { prNumber: o.prNumber } : {}) });
+      if (decision === "rejected") this.lines.remove(id);
+    }
+    await this.save();
     return t;
   }
 

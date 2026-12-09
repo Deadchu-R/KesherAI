@@ -42,7 +42,7 @@ import {
   type InboxTaskView,
   type ProviderQuota,
 } from "@kesher/shared";
-import { agentAttentionOf, findOverlaps, EXPOSURE_LIMITS, exposureJobData, type ExposureJobView } from "@kesher/shared";
+import { agentAttentionOf, findOverlaps, EXPOSURE_LIMITS, exposureJobData, type ExposureJobView, type ConnectorReview } from "@kesher/shared";
 import { HELPER_ASKS, INBOX_APPROVALS } from "./agent-activity.js";
 import { hubInboxTask, type PendingApproval } from "./hub-client.js";
 import { geminiNote, planCodeTask, type CodeLimits } from "./connector-code.js";
@@ -50,6 +50,8 @@ import type { GeminiBatchBuilt, GeminiBatchList } from "./gemini-batch.js";
 
 /** What the connector's answers read and do (the same functions the hub page's commands use). */
 export interface ConnectorDeps {
+  /** A task's review (task-review.ts): `kesher_task` shows its changed files read only. */
+  review?: (taskId: string) => Promise<import("@kesher/shared").TaskReview>;
   /** The task inbox's tasks (oldest first). */
   inboxTasks?: () => Promise<InboxTaskView[]>;
   /** What is left of each provider (provider-quotas.ts). */
@@ -257,7 +259,9 @@ export class ConnectorDesk {
         const found = (await this.reports(at)).find(({ r }) => r.taskId === q.taskId);
         if (!found) return { ok: false, text: "This PC has no task with that id (kesher_tasks lists them)." };
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
-        return { ok: true, task: detailOf(found.r, found.t, kindOf(found.t, modes)) };
+        const detail = detailOf(found.r, found.t, kindOf(found.t, modes));
+        const review = await this.reviewOf(found.t.id);
+        return { ok: true, task: review ? { ...detail, review } : detail };
       }
       case "quotas":
         if (!this.deps.quotas) return { ok: false, text: "This PC does not report quotas." };
@@ -439,6 +443,25 @@ export class ConnectorDesk {
       const r = waits ? hubInboxTask(asReported(t), at, { queuePos: ++place }) ?? base : base;
       return [{ r, t }];
     });
+  }
+
+  /**
+   * A task's changed files for `kesher_task` (read only): counts, paths and the start of the diff, cut. Only a task with
+   * work to review has one; a failure (no branch at hand) leaves the task without it.
+   */
+  private async reviewOf(taskId: string): Promise<ConnectorReview | undefined> {
+    if (!this.deps.review) return undefined;
+    const r = await this.deps.review(taskId).catch(() => undefined);
+    if (!r || !r.files.length) return undefined;
+    const diff = r.files.filter((f) => f.patch).map((f) => `${f.path}\n${f.patch}`).join("\n\n").slice(0, 6000);
+    return {
+      totalFiles: r.totalFiles,
+      added: r.added,
+      removed: r.removed,
+      files: r.files.slice(0, 40).map((f) => ({ path: f.path, status: f.status, added: f.added, removed: f.removed, binary: f.binary })),
+      ...(diff ? { diff } : {}),
+      ...(r.decision ? { decision: r.decision.decision } : {}),
+    };
   }
 
   /** The PC's agents, each with the running task it works on and that task's last step. */

@@ -27,7 +27,9 @@ export function taskText(a: ConnectorAnswer): string {
   const t = a.task!;
   const head = `${t.taskId} [${t.state}] ${t.title} (${[t.kind, t.executor, t.model, t.branch, t.steps ? `step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""].filter(Boolean).join(", ")})`;
   const steps = t.stepLog.map((s) => `- ${s.tool}${s.target ? ` ${s.target}` : ""}${s.error ? " (failed)" : ""}`);
-  return [head, t.result || t.cause ? `Result: ${t.result ?? t.cause}` : "", steps.length ? `Latest steps:\n${steps.join("\n")}` : ""].filter(Boolean).join("\n");
+  const r = t.review;
+  const review = r ? [`Changes: ${r.totalFiles} files, +${r.added} -${r.removed}${r.decision ? `; owner answered: ${r.decision}` : "; only the owner can approve, reject or ask for changes"}`, ...r.files.slice(0, 30).map((f) => `- ${f.path} ${f.binary ? "(binary)" : `+${f.added} -${f.removed}`}`), r.diff ? `Diff (cut):\n${r.diff}` : ""].filter(Boolean).join("\n") : "";
+  return [head, t.result || t.cause ? `Result: ${t.result ?? t.cause}` : "", steps.length ? `Latest steps:\n${steps.join("\n")}` : "", review].filter(Boolean).join("\n");
 }
 
 /**

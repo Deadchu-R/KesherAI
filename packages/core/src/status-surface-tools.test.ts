@@ -42,10 +42,10 @@ test("the dispatcher text: off, on with defaults, the small model and the game r
 
 test("each tool opens its own surface and is read only", async () => {
   const tools = statusSurfaceTools({ version: async () => ({ version: "1.0.0" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({ moveStaleHours: 3 }), ownTailnet: () => "tail1234.ts.net", now: () => 42 });
-  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["dispatcher_status", "read"], ["agent_board_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"], ["device_target_status", "read"], ["schedule_status", "read"]]);
+  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["dispatcher_status", "read"], ["agent_board_status", "read"], ["task_review_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"], ["device_target_status", "read"], ["schedule_status", "read"]]);
   const out = await Promise.all(tools.map((t) => t.run({}, {} as never)));
-  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "agent-board", data: { at: 42 } }, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }, { kind: "device-target", data: { at: 42, job: "image" } }, { kind: "schedule", data: { at: 42 } }]);
-  assert.match(out[6]!.output, /tail1234\.ts\.net/);
+  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "agent-board", data: { at: 42 } }, undefined, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }, { kind: "device-target", data: { at: 42, job: "image" } }, { kind: "schedule", data: { at: 42 } }]);
+  assert.match(out[7]!.output, /tail1234\.ts\.net/);
   assert.equal(out[1]!.output, "The autonomy loop is not running.");
 });
 
@@ -114,4 +114,18 @@ test("schedule_status shows the update hours and the quiet hours by `which`", as
   const auto = await tool.run({ which: "nonsense" }, {} as never);
   assert.match(auto.output, /^Autonomous work hours are off/);
   assert.deepEqual(auto.surface, { kind: "schedule", data: { at: 42 } });
+});
+
+test("task_review_status: files and counts as text, the card's task id as data, no diff text, a bad id refused", async () => {
+  const review = { id: "c-1", title: "T", branch: "agy/c-1-x", base: "main", files: [{ path: "a.ts", status: "modified", added: 2, removed: 1, binary: false, patch: "@@ SECRET-DIFF" }], totalFiles: 1, truncated: false, added: 2, removed: 1, source: "git", actions: { approve: true, reject: true, changes: false } } as const;
+  const tools = statusSurfaceTools({ version: async () => ({ version: "1" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({}), now: () => 7, review: async (id) => { if (id !== "c-1") throw new Error("no task"); return review as never; } });
+  const tool = tools.find((x) => x.spec.name === "task_review_status")!;
+  const ok = await tool.run({ task_id: "c-1" }, {} as never);
+  assert.deepEqual(ok.surface, { kind: "task-review", data: { at: 7, taskId: "c-1" } });
+  assert.match(ok.output, /1 files, \+2 -1/);
+  assert.match(ok.output, /- a\.ts: \+2 -1 \(modified\)/);
+  assert.match(ok.output, /Only the owner answers/);
+  assert.ok(!ok.output.includes("SECRET-DIFF"));
+  assert.equal((await tool.run({ task_id: "../x" }, {} as never)).surface, undefined);
+  assert.equal((await tool.run({ task_id: "zz" }, {} as never)).surface, undefined);
 });

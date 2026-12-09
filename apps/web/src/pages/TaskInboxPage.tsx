@@ -14,7 +14,7 @@ import { CodeTab } from "./CodeTab";
 import { GeminiCodeTab } from "./GeminiCodeTab";
 import { GeminiBatchTabCard } from "./GeminiBatch";
 import { DesignsTab, useDesignProposals } from "./DesignsTab";
-import { isStuckNote, TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
+import { hasReview, isStuckNote, TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -26,6 +26,7 @@ import { ChipRow } from "../ui/ChipRow";
 import { statusTone } from "../task-status-tone";
 import { RunUndoButton } from "./RunUndoButton";
 import { AgentBoardStrip } from "./AgentBoardStrip";
+import { ReviewPane } from "./ReviewPane";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
 import { orderLine, rankSlots } from "../dispatch-view";
 import { ClaudeQuotaLine } from "../ClaudeCodeCard";
@@ -951,6 +952,8 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
           {(t.decisions ?? []).filter((d) => d.verdict === "ask").map((d, i) => <p key={`a${i}`} className="small"><span className="tinbox-st ask">{L("נשאל", "Asked")}</span> <code dir="ltr">{d.what}</code> → {d.answer === "allow" ? L("אושר", "allowed") : d.answer === "timeout" ? L("נדחה (אין תשובה)", "denied (no answer)") : d.answer ? L("נדחה", "denied") : L("מחכה", "waiting")}</p>)}
         </section>
       </div>
+
+      {hasReview(t) && <section className="card stack"><ReviewPane key={`${t.status}-${t.ownerReview?.at ?? 0}-${t.headSha ?? ""}`} id={t.id} /></section>}
 
       {!!t.files?.length && (
         <section className="card stack">

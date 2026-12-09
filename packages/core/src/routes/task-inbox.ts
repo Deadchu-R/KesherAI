@@ -12,6 +12,7 @@ import { etagMatches, lightTask, pageOf, searchGoalIds, summaryTask } from "../i
 import { InboxDeltas } from "../inbox-delta.js";
 import { cachedReading, SingleFlight } from "../single-flight.js";
 import { validBranchName } from "../task-inbox.js";
+import { decisionRefusal } from "../task-review.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
@@ -109,6 +110,50 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       const r = await inbox.dispatchPreview(req.params.id).catch(() => undefined);
       const top = r?.picks[0];
       return { ...t, ...(r ? { dispatch: { cls: r.cls, ...(top ? { top: top.executor, score: top.score, ...(top.model ? { model: top.model } : {}), reason: top.reason } : {}), picks: r.picks.length, excluded: r.excluded } } : {}) };
+    } catch (e) {
+      return failed(reply, e);
+    }
+  });
+
+  /** The task's open pull request (one the autonomy loop opened and has not merged or closed), if it has one. */
+  const openPrOf = async (taskId: string) => {
+    const v = await s.autonomy?.view().catch(() => undefined);
+    return v?.prs.find((p) => p.taskId === taskId && (p.stage === "needs-roee" || p.stage === "watching" || p.stage === "fixing"));
+  };
+
+  /**
+   * The review pane (task-review.ts; WORK_LIST 04): the files an agent changed and the diff of its branch against its
+   * base, capped, binary files listed only, no personal paths. Read only, so a paired phone may read it.
+   */
+  app.get<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/review", async (req, reply) => {
+    try {
+      return await inbox.review(req.params.id, (await openPrOf(req.params.id))?.number);
+    } catch (e) {
+      return failed(reply, e);
+    }
+  });
+
+  /**
+   * The owner's answer in the review pane: `approve` (merges the task's open pull request, else marks it approved),
+   * `reject` (closes the pull request, declines the task, keeps its branch for 14 days) or `changes` (body `note`: the task
+   * goes back to its executor with the note). Only this computer or a paired phone's own key may answer, never silently:
+   * a failed merge or close stops before the task changes.
+   */
+  app.post<{ Params: { id: string; decision: string }; Body: { note?: unknown } }>("/api/task-inbox/tasks/:id/review/:decision", async (req, reply) => {
+    const by = verifiedBy(req);
+    if (!by) return reply.code(403).send({ error: "Only your paired phone or this computer can answer a review." });
+    const decision = ({ approve: "approved", reject: "rejected", changes: "changes" } as const)[req.params.decision as "approve" | "reject" | "changes"];
+    if (!decision) return reply.code(400).send({ error: "Answer approve, reject or changes." });
+    try {
+      const id = req.params.id;
+      const pr = decision === "changes" ? undefined : await openPrOf(id);
+      // Checked first, so a refused answer never merges or closes anything.
+      const t = await inbox.task(id);
+      const why = decisionRefusal(t, decision);
+      if (why) return reply.code(409).send({ error: why });
+      if (pr && s.autonomy) await s.autonomy.act(pr.number, decision === "approved" ? "merge" : "close");
+      await inbox.reviewDecide(id, decision, by, { note: req.body?.note, ...(pr ? { prNumber: pr.number } : {}) });
+      return inbox.review(id);
     } catch (e) {
       return failed(reply, e);
     }

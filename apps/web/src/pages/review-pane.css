@@ -1,0 +1,17 @@
+/* The review pane (ReviewPane.tsx). Nothing escapes its box at 390 and 1280 px: paths wrap, diffs scroll inside. */
+.review-pane { min-width: 0; gap: var(--sp-2); }
+.review-branch { overflow-wrap: anywhere; }
+.review-files { gap: var(--sp-1); min-width: 0; }
+.review-file { min-width: 0; }
+.review-file-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); width: 100%; min-height: 44px; text-align: start; }
+.review-path { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 12px; }
+.review-diff { direction: ltr; text-align: left; margin: var(--sp-1) 0 0; padding: var(--sp-2) 0; max-width: 100%; max-height: 360px; overflow: auto; background: #0e0e10; border-radius: var(--radius-sm); font: 12px/1.6 ui-monospace, monospace; color: #d6d6dc; }
+.review-diff div { padding: 0 var(--sp-3); white-space: pre; }
+.review-diff .dp { background: #16301f; color: #a6e3b8; }
+.review-diff .dm { background: #3a1d20; color: #f2a6a6; }
+.review-diff .dh { color: #8b8bd6; }
+.review-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.review-actions button { min-height: 44px; }
+.review-confirm { min-width: 0; padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.review-confirm textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 600px) { .review-actions button { flex: 1 1 100%; } }

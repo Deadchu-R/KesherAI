@@ -299,6 +299,20 @@ export interface ConnectorTaskDetail extends ConnectorTaskRow {
   endedAt?: number;
   /** The newest steps, oldest first (tool, short target, time, failed). */
   stepLog: StepNote[];
+  /** What the agent changed (review pane, read only here: approve / reject / ask for changes are the owner's, on the PC or phone). */
+  review?: ConnectorReview;
+}
+
+/** A task's changed files for the connector: counts and paths, and the start of the diff (cut), never an answer button. */
+export interface ConnectorReview {
+  totalFiles: number;
+  added: number;
+  removed: number;
+  files: Array<{ path: string; status: string; added: number; removed: number; binary: boolean }>;
+  /** The diffs of the first files, cut to 6000 characters. */
+  diff?: string;
+  /** The owner's answer for this run, if any. */
+  decision?: string;
 }
 
 /** An agent of the PC, and the task it works on now (with its last step) when it has one. */
