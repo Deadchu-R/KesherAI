@@ -1,0 +1,138 @@
+/**
+ * Chat tools for the video editor's pro features, so what the editor does on a timeline the chat can do on a file in its
+ * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch). Each reads a video in
+ * the chat's folder, never changes it, and writes a new .mp4 under `shared/` with the same export the editor uses
+ * (video-cut.ts). No model is loaded; FFmpeg is found or fetched at the first call.
+ */
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, stat } from "node:fs/promises";
+import { basename, join, relative, sep } from "node:path";
+import type { AgentTool } from "@kesher/agent";
+import { resolveInWorkspace } from "@kesher/agent";
+import { ffInput } from "./ffmpeg-input.js";
+import { parseDuration } from "./storage.js";
+import { cutVideo, type Segment } from "./video-cut.js";
+import { cleanRamp, RAMP_PRESETS, rampPieces, piecesDuration } from "./video-ramp.js";
+
+/** What the tools need (tests give fakes). */
+export interface VideoEditDeps {
+  /** The FFmpeg program (found or downloaded on the first call). */
+  ffmpeg: () => Promise<string>;
+  /** The cut itself; the editor's own export by default. */
+  cut?: typeof cutVideo;
+  /** A video's length in seconds; read from FFmpeg's report by default. */
+  duration?: (ffmpeg: string, file: string) => Promise<number>;
+}
+
+const VIDEO_FILE = /\.(mp4|webm|mov|m4v|mkv)$/i;
+/** One cut at a time on the computer, as the editor's export route does. */
+let cutting = false;
+
+/** A video's length in seconds from `ffmpeg -i` (0 when it cannot be read). */
+export function videoSeconds(ffmpeg: string, file: string): Promise<number> {
+  return new Promise((resolve) => {
+    execFile(ffmpeg, ["-hide_banner", ...ffInput(file)], { timeout: 30_000, windowsHide: true }, (_e, _o, stderr) => resolve(parseDuration(String(stderr)) ?? 0));
+  });
+}
+
+/** What {@link openVideo} found. */
+interface Opened { file: string; ffmpeg: string; seconds: number; root: string }
+
+/** Finds the video in the chat's folder and reads its length, or says why not. */
+async function openVideo(d: VideoEditDeps, input: Record<string, unknown>, workspace: string | undefined, tool: string): Promise<Opened | string> {
+  if (!workspace || typeof input.video !== "string" || !VIDEO_FILE.test(input.video)) return `${tool} needs a video file (mp4, webm, mov, m4v or mkv) in this chat's folder.`;
+  const file = await resolveInWorkspace(workspace, input.video).catch(() => undefined);
+  if (!file || !(await stat(file).catch(() => undefined))?.isFile()) return `Could not find ${input.video} in this chat's folder.`;
+  const ffmpeg = await d.ffmpeg();
+  const seconds = await (d.duration ?? videoSeconds)(ffmpeg, file);
+  if (!(seconds > 0.2)) return "Could not read that video's length (is it a damaged file?).";
+  return { file, ffmpeg, seconds, root: workspace };
+}
+
+/** A new name under `shared/` that no file has yet: `<name><tag>.mp4`, then ` (2)`, ` (3)`... */
+async function newOutput(root: string, file: string, tag: string, wanted: unknown): Promise<string> {
+  const dir = join(root, "shared");
+  await mkdir(dir, { recursive: true });
+  const base = (typeof wanted === "string" && wanted.trim() ? wanted : basename(file).replace(/\.[^.]+$/, "") + tag).replace(/\.mp4$/i, "").replace(/[^\p{L}\p{N} ._()-]/gu, "_").slice(0, 100) || "edited";
+  let out = join(dir, `${base}.mp4`);
+  for (let i = 2; existsSync(out); i++) out = join(dir, `${base} (${i}).mp4`);
+  return out;
+}
+
+/** Runs a cut under the one-at-a-time guard; the new file's path as the chat sees it (relative, with `/`). */
+async function runCut(d: VideoEditDeps, o: Opened, out: string, segments: Segment[]): Promise<string> {
+  if (cutting) throw new Error("Another video is being cut; try again when it is done.");
+  cutting = true;
+  try {
+    await (d.cut ?? cutVideo)(o.ffmpeg, o.file, out, segments);
+  } finally {
+    cutting = false;
+  }
+  return relative(o.root, out).split(sep).join("/");
+}
+
+/** A number from the model, or undefined. */
+const num = (x: unknown): number | undefined => (typeof x === "number" && Number.isFinite(x) ? x : undefined);
+
+/**
+ * The stretches of a speed ramp over `start` to `end` of a video of `seconds`: what is before and after plays as it is,
+ * the middle as pieces at the curve's speeds.
+ *
+ * @param seconds - The video's length.
+ * @param start - Where the ramp begins (0 for the whole video).
+ * @param end - Where it ends (the video's end for the whole).
+ * @param ramp - A preset id or keys (see video-ramp.ts).
+ * @returns The stretches and the new length, or a reason it is not a ramp.
+ */
+export function rampPlan(seconds: number, start: number, end: number, ramp: unknown): { segments: Segment[]; length: number } | { error: string } {
+  const keys = typeof ramp === "string" ? cleanRamp(RAMP_PRESETS.find((p) => p.id === ramp)?.keys) : cleanRamp(ramp);
+  if (!keys.length) return { error: `Give "ramp" as one of ${RAMP_PRESETS.map((p) => p.id).join(", ")} or keys [{t: 0 to 1, v: speed 0.25 to 4}] with at least two different speeds.` };
+  const a = Math.max(0, Math.min(seconds, start)), b = Math.max(a, Math.min(seconds, end));
+  if (b - a < 0.3) return { error: "The ramp's stretch must be at least 0.3 s long inside the video." };
+  const pieces = rampPieces(a, b, keys);
+  const segments: Segment[] = [];
+  if (a >= 0.1) segments.push({ from: 0, to: Math.round(a * 1000) / 1000 });
+  for (const p of pieces) segments.push({ from: p.from, to: p.to, ...(p.speed !== 1 ? { speed: p.speed } : {}) });
+  if (seconds - b >= 0.1) segments.push({ from: Math.round(b * 1000) / 1000, to: Math.round(seconds * 1000) / 1000 });
+  return { segments, length: a + piecesDuration(pieces) + (seconds - b >= 0.1 ? seconds - b : 0) };
+}
+
+/**
+ * The video-editing chat tools.
+ *
+ * @param d - FFmpeg and (for tests) the cut and the length reader.
+ * @returns The tools.
+ */
+export function videoEditTools(d: VideoEditDeps): AgentTool[] {
+  return [
+    {
+      risk: "write",
+      spec: {
+        name: "video_speed_ramp",
+        description: `Change the speed of a video smoothly over a stretch (a speed ramp, as CapCut's Curve speed): "slowdown" (normal to 0.25x), "speedup" (0.5x to 3x), "hero" (normal, slow in the middle, normal), "bullet" (fast, very slow in the middle, fast), or your own keys. The sound keeps its pitch. Writes a new .mp4 under shared/ and leaves the original as it is. The result is shorter or longer than the original; the answer says by how much.`,
+        inputSchema: {
+          type: "object",
+          properties: {
+            video: { type: "string", description: "A video file in this chat's folder." },
+            ramp: { description: `A preset (${RAMP_PRESETS.map((p) => p.id).join(", ")}) or keys [{t: 0 to 1 over the stretch, v: speed 0.25 to 4, ease?: "ease" | "hold"}].` },
+            start: { type: "number", description: "Where the ramped stretch starts, in seconds (default 0)." },
+            end: { type: "number", description: "Where it ends (default the video's end)." },
+            out: { type: "string", description: "Name of the new file (default: the name with -ramp)." },
+          },
+          required: ["video", "ramp"],
+        },
+      },
+      preview: async (input) => `Ramp the speed of ${String(input.video ?? "a video")} into a new file.`,
+      async run(input, ctx) {
+        const o = await openVideo(d, input, ctx.workspace, "video_speed_ramp");
+        if (typeof o === "string") return { output: o };
+        const plan = rampPlan(o.seconds, num(input.start) ?? 0, num(input.end) ?? o.seconds, input.ramp);
+        if ("error" in plan) return { output: plan.error };
+        const path = await runCut(d, o, await newOutput(o.root, o.file, "-ramp", input.out), plan.segments);
+        return { output: `Wrote ${path}: the speed ramp is applied; the video is now ${plan.length.toFixed(1)} s (was ${o.seconds.toFixed(1)} s).` };
+      },
+    },
+  ];
+}
+

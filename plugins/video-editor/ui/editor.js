@@ -10,6 +10,7 @@
   // ---------- words (English / Hebrew) ----------
   const HE = {
     editIn: "✎ ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", editAudio: "ערוך סאונד בעורך הסאונד", editAudioHint: "חוזר אל ציר הזמן",
+    rampL: "עקומת מהירות", rampNone: "בחירה…", rampDone: (n) => `עקומת מהירות הוחלה: ${n} חלקים (Ctrl+Z מבטל)`,
     addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", picClip: "תמונה כקליפ", speedL: "מהירות", clipVol: "עוצמה", picWords: "תמונה ממילים", picWordsHint: "מודל התמונות, 5 שנ׳", picWordsAsk: "מה לצייר? (למשל: שקיעה מעל הים, בסגנון קולנועי)", picMaking: "מצייר… (דקה-שתיים)", textOver: "טקסט על הסרטון", textHint: "מהסמן, 3 שנ׳", textAsk: "מה לכתוב?", textLane: "🔤 טקסט", textDrag: "גרירה: מתי הוא מופיע · לחיצה כפולה: עריכה", textStyle: "סגנון", sBox: "רקע כהה", sPlain: "קו מתאר", sBig: "גדול", pBottom: "למטה", pCenter: "באמצע", pTop: "למעלה", textDel: "מחיקת הטקסט", textPos: "מיקום", textFont: "גופן", fSans: "נקי", fSerif: "קלאסי", fMono: "מכונת כתיבה", textSize: "גודל", zAuto: "לפי הסגנון", zS: "קטן", zM: "בינוני", zL: "גדול", textStart: "מ- (שנ׳)", textEnd: "עד (שנ׳)", noMusicYet: "קודם בוחרים מוזיקה (מוזיקה בצד)", musicHere: "המוזיקה מתחילה כאן", kMusic: "מוזיקה מכאן", dip: "דהייה לשחור בין הקליפים", titleCard: "כרטיס כותרת", freeze: "הקפאת פריים", aiClip: "✦ עם AI…", aiH: "הקליפ הזה, עם AI", aiPicture: "תמונה ממילים במקומו (מודל התמונות, דקה-שתיים)", aiRestyle: "השוט הזה בסגנון אחר (הפריים שלו, מצויר מחדש)", aiContinue: "המשך את השוט הזה (הפריים האחרון שלו בתנועה, דרך הצ׳אט; נכנס אחריו)", aiVideo: "קליפ וידאו ממילים במקומו (דרך הצ׳אט, כמה דקות; נכנס לבד)", aiWhat: "מה זה צריך להיות?", aiGo: "צור", aiNoWords: "כתוב מה זה צריך להיות", aiWaiting: "ביקשתי מהצ׳אט; הקליפ ייכנס לבד כשיהיה מוכן (כמה דקות)", aiLate: "הקליפ לא הגיע תוך 20 דקות; הוסף אותו מקבצי הצ׳אט כשיגיע", saveFrame: "שמירת הפריים כתמונה", saveFrameHint: "לצ׳אט ולבנק", frameSaved: "הפריים נשמר בקבצי הצ׳אט (ובבנק)", freezeHint: "הפריים כאן, 2 שנ׳", freezeNone: "קודם שמים את הסמן על קליפ וידאו", titleHint: "טקסט על רקע, 3 שנ׳", titleAsk: "מה לכתוב בכרטיס?", picHint: "5 שנ׳, מקצרים בקיצוץ", addedClip: (n) => `נוסף: ${n}`, needChat: "כדי להוסיף קליפים, פתח את עורך הווידאו מצ׳אט", startVideo: "התחל מסרטון: תמונה נכנסת אחרי שיש וידאו", cantPlay: "את הסרטון הזה אי אפשר לנגן כאן",
     export: "ייצוא", toChat: "שלח לצ'אט", empty: "פתח וידאו מצ'אט: \"עריכה בעורך הווידאו\" בתצוגה שלו.", clipH: "הקליפ הנבחר",
     split: "✂ פיצול", delete: "⌫ מחיקה", trimStart: "⇤ קיצוץ התחלה", trimEnd: "קיצוץ סוף ⇥", moveLeft: "◀ הזזה", moveRight: "הזזה ▶",
@@ -420,6 +421,7 @@
     syncVoice(c);
     $("clipVol").disabled = !c || media[mOf(c)]?.kind === "image";
     $("speed").disabled = !c || media[mOf(c)]?.kind === "image";
+    $("ramp").disabled = $("speed").disabled;
     // Its own way in (CapCut lets each cut have its own transition): the first clip has none.
     $("intoRow").hidden = !c || chosen === 0;
     $("into").value = c?.into?.kind ?? "";
@@ -1384,6 +1386,34 @@
     for (const [n, r] of Object.entries(KF.PROPS)) if (c[n]?.length) c[n] = KF.clean(c[n].map((k) => ({ ...k, t: (k.t * spd(c)) / v })), r.min, r.max);
     if (v === 1) delete c.speed; else c.speed = v;
     after();
+    void saveEdit();
+  };
+  // The chosen clip's speed ramp (CapCut's Curve speed): the clip becomes a few pieces that each play at one speed
+  // (ramp.js), so the timeline, the player and the export need nothing new; one undo step takes it back.
+  for (const p of window.KRamp.PRESETS) {
+    const o = document.createElement("option");
+    o.value = p.id;
+    o.textContent = he ? p.he : p.en;
+    $("ramp").append(o);
+  }
+  $("ramp").onchange = () => {
+    const id = $("ramp").value, c = clips[chosen], preset = window.KRamp.PRESETS.find((p) => p.id === id);
+    $("ramp").value = "";
+    if (!c || !preset || media[mOf(c)]?.kind === "image") return;
+    const pieces = window.KRamp.pieces(c.from, c.to, preset.keys), base = spd(c);
+    if (pieces.length < 2) return msg(T("tooShort", "Too short to split here"), true);
+    remember();
+    clips.splice(chosen, 1, ...pieces.map((p, i) => {
+      // This piece's stretch as played before (at the clip's own speed) and after (at its new speed): its keys move and stretch to fit.
+      const a = (p.from - c.from) / base, b = (p.to - c.from) / base, scale = (p.to - p.from) / p.speed / (b - a);
+      const piece = { ...c, id: nextId++, from: p.from, to: p.to };
+      for (const [n, r] of Object.entries(window.KKeyframes.PROPS)) if (c[n]?.length) piece[n] = window.KKeyframes.clean(window.KRamp.slice(c[n], a, b, scale), r.min, r.max);
+      if (p.speed === 1) delete piece.speed; else piece.speed = p.speed;
+      if (i) delete piece.into;
+      return piece;
+    }));
+    after();
+    msg(he ? HE.rampDone(pieces.length) : `Speed ramp applied: ${pieces.length} pieces (Ctrl+Z undoes it)`);
     void saveEdit();
   };
   // ---------- opacity keys (keyframes.js) ----------

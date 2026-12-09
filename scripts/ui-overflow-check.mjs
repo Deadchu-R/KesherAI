@@ -224,6 +224,11 @@ const SCREENS = [
     }, LONG_EN);
     await p.waitForTimeout(300);
   }, focus: "#chatDialog" },
+  // The video editor's Speed ramp row next to Speed (its select holds the four presets), measured in the clip inspector.
+  { id: "video-speed-ramp", plugin: "video-editor/ui/editor.html", expect: /(Speed ramp|עקומת מהירות)/, label: "Video editor > Clip: speed ramp", steps: async (p) => {
+    await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.waitForTimeout(300);
+  }, focus: ".inspector" },
   // The 3D editor's Subdivision modifier row (Levels) in the modifier stack, on a cube added the way a person adds one.
   { id: "model-subdiv-modifier", plugin: "model-editor/ui/editor.html", expect: /(Subdivision|חלוקה והחלקה)/, label: "3D editor > Modifiers: Subdivision", steps: async (p) => {
     await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
