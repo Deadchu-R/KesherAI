@@ -7,6 +7,7 @@
  * loads the PNGs as before.
  */
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -32,7 +33,7 @@ export interface SharpSiteLike {
 export async function loadSiteSharp(repo: string): Promise<SharpSiteLike | undefined> {
   try {
     const req = createRequire(join(repo, "packages/core/package.json"));
-    const m = (await import(req.resolve("sharp"))) as { default?: unknown };
+    const m = (await import(pathToFileURL(req.resolve("sharp")).href)) as { default?: unknown };
     return (m.default ?? m) as SharpSiteLike;
   } catch {
     return undefined;

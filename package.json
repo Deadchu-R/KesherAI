@@ -19,6 +19,7 @@
     "bench:search": "node scripts/bench-search.mjs",
     "test": "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test --test-force-exit --test-timeout=600000 \"packages/*/src/**/*.test.ts\" \"apps/web/src/**/*.test.ts\" \"apps/hub/src/**/*.test.ts\" \"apps/desktop/src/**/*.test.ts\" \"apps/android/*.test.ts\"",
     "test:changed": "node tools/test-changed.js",
+    "test:flake-scan": "node scripts/test-flake-scan.mjs",
     "e2e": "pnpm build:packages && pnpm --filter @kesher/web build && node scripts/e2e.mjs",
     "measure:surfaces": "node --conditions=source --import tsx scripts/measure-surfaces.mjs",
     "design:render": "node --conditions=source --import tsx tools/design/render.ts",

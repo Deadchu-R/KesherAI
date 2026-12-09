@@ -30,7 +30,8 @@ test("seal and open a record under the account key; padded, no plain text", asyn
   const k = await importAccountKey(newAccountKeyBytes());
   const rec = await sealRecord({ kind: "task", rev: 1, writer: "phone1", kid: 1 }, task, k);
   assert.deepEqual(parseSyncRecord(JSON.parse(JSON.stringify(rec))), rec, "passes the hub's shape check");
-  assert.ok(!rec.ct.includes("pnpm") && rec.id.length === 22);
+  // Decoded bytes against the whole sentence: a 4-letter literal can show up by chance in random base64 text.
+  assert.ok(!Buffer.from(fromB64url(rec.ct)).includes("Run pnpm test") && !rec.ct.includes("Run pnpm test") && rec.id.length === 22);
   assert.equal(fromB64url(rec.ct).length % SYNC_LIMITS.padBytes, 16, "padded to 256-byte steps (+16 tag)");
   assert.deepEqual(await openRecord(rec, k), task);
   // Another key cannot open it.

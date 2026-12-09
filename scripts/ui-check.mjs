@@ -12,6 +12,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -24,7 +25,7 @@ const base = `http://127.0.0.1:${port}`;
 const PAGES = ["#/", "#/code", "#/games", "#/unity", "#/godot", "#/unreal", "#/models", "#/personas", "#/knowledge", "#/pages", "#/images", "#/connections", "#/updates", "#/apps", "#/nodes", "#/pipelines", "#/watch", "#/settings", "#/canvas", "#/tasks", "#/study", "#/study/calc"];
 
 const load = async () => {
-  if (process.env.PLAYWRIGHT_MODULE) return (await import(process.env.PLAYWRIGHT_MODULE)).default;
+  if (process.env.PLAYWRIGHT_MODULE) return (await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href)).default;
   return createRequire(join(root, "package.json"))("playwright");
 };
 

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ChatTimers } from "./chat-timers.js";
 import { nextRun, parseSchedule, scheduleText, scheduleTools, SCHEDULED_PER_CHAT, SCHEDULED_TOTAL, type Schedule } from "./chat-schedule.js";
+import { waitFor } from "./test-util.js";
 
 // A zone with daylight saving, so the DST tests mean something (restored at the end of the file's tests).
 process.env.TZ = "America/New_York";
@@ -244,10 +245,10 @@ test("past runs are kept with a redacted excerpt, newest first, and survive a re
   assert.deepEqual(timers.runs().map((r) => [r.convId, r.status, r.excerpt]), [["new2", "failed", "boom"], ["new1", "ok", "All good, 12 items."]]);
   assert.deepEqual(timers.runs("new1").length, 1);
   timers.finishRun("nope", "x");
-  await new Promise((r) => setTimeout(r, 50));
+  await (timers as unknown as { saving: Promise<void> }).saving; // the runs file is written before it is read back
   const again = new ChatTimers((timers as unknown as { file: string }).file, { send: async () => undefined, exists: async () => true });
   await again.start();
-  await new Promise((r) => setTimeout(r, 50));
+  await waitFor(() => again.runs().length === 2);
   assert.equal(again.runs().length, 2);
   again.stop();
 });

@@ -21,6 +21,7 @@ import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { createServer } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -61,7 +62,7 @@ const freePort = () => new Promise((res, rej) => {
 const lanAddress = () => Object.values(networkInterfaces()).flat().find((a) => a && a.family === "IPv4" && !a.internal)?.address;
 
 const load = async () => {
-  if (process.env.PLAYWRIGHT_MODULE) return (await import(process.env.PLAYWRIGHT_MODULE)).default;
+  if (process.env.PLAYWRIGHT_MODULE) return (await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href)).default;
   return createRequire(join(root, "package.json"))("playwright");
 };
 

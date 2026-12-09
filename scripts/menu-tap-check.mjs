@@ -11,13 +11,14 @@
 import { spawn } from "node:child_process";
 import { mkdtemp } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const port = 7992;
 const base = `http://127.0.0.1:${port}`;
-const pw = process.env.PLAYWRIGHT_MODULE ? (await import(process.env.PLAYWRIGHT_MODULE)).default : createRequire(join(root, "package.json"))("playwright");
+const pw = process.env.PLAYWRIGHT_MODULE ? (await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href)).default : createRequire(join(root, "package.json"))("playwright");
 
 // A made-up chat, so the chat composer's menus show (the check's KesherAI has no model to make a real one).
 const at = new Date().toISOString();

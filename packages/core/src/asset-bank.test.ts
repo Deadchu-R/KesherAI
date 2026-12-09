@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, utimes } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -56,8 +56,10 @@ test("ids cannot leave the chat's folder", async () => {
 test("duplicates group the same bytes, oldest kept; copy and delete", async () => {
   const { root, store, bank } = await setup();
   const asset = await store.save(new Uint8Array(Buffer.from("same bytes")), "image/png");
-  await new Promise((r) => setTimeout(r, 20));
   await writeFile(join(root, "out", A, "copy.png"), "same bytes");
+  // Make the copy clearly newer by setting its time, not by sleeping (file times can be coarse).
+  const later = new Date(Date.now() + 60_000);
+  await utimes(join(root, "out", A, "copy.png"), later, later);
   await writeFile(join(root, "out", A, "other.png"), "different!");
   const groups = await bank.duplicates();
   assert.equal(groups.length, 1);

@@ -5,6 +5,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MCP_PRESETS, McpManager, appUri, configKey, forModel, isLazy, type McpServerConfig, mcpResultText, mcpToolName, migratePreset, missingTool, presetHelp, rpcFromSse, unityRelay } from "./mcp.js";
+import { waitFor } from "./test-util.js";
 
 const FAKE_STDIO = `
 let buf = "";
@@ -60,7 +61,7 @@ test("a packaged server sleeps until its first call: tools from the last start, 
     await mcp.upsert(pkg);
     await mcp.connect("pkg");
     assert.equal(starts, 1, "the first start ever learns the tools");
-    await new Promise((r) => setTimeout(r, 200));
+    await waitFor(() => mcp.statusOf("pkg").asleep === true);
     assert.equal(mcp.statusOf("pkg").asleep, true, "stopped when idle");
     assert.equal(mcp.tools().length, 1, "its tools stay offered");
     assert.equal(mcpResultText(await mcp.call("pkg", "echo", { text: "a" })).text, "you said a (undefined)");

@@ -10,6 +10,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -18,7 +19,7 @@ const port = 7991;
 const base = `http://127.0.0.1:${port}`;
 // Browser: CHROME_PATH, else /usr/bin/google-chrome when it exists, else Playwright's own Chromium.
 const executablePath = process.env.CHROME_PATH ?? (existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
-const pw = process.env.PLAYWRIGHT_MODULE ? (await import(process.env.PLAYWRIGHT_MODULE)).default : createRequire(join(root, "package.json"))("playwright");
+const pw = process.env.PLAYWRIGHT_MODULE ? (await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href)).default : createRequire(join(root, "package.json"))("playwright");
 
 const LONG_EN = "averyveryverylongunbrokenidentifier_".repeat(6) + " and a long sentence that must wrap inside its box on a phone";
 const LONG_HE = "טקסט ארוך מאוד בעברית שחייב לעטוף בתוך הקופסה שלו גם בטלפון ".repeat(4) + "ו".repeat(80);

@@ -236,7 +236,7 @@ test("agents: the PC's sealed outbox is handed out one per call, leased per agen
   assert.equal((await next({ agent: "A", spec: "x" })).isError, true);
   const events = await leaseEvents(store, pc);
   assert.deepEqual(events.map((e) => [e.event, e.agent, e.id]), [["idle", "A", undefined], ["leased", "A", "12"], ["leased", "B", "13"]]);
-  assert.ok(!store.queued(pc.id).some((q) => q.env.includes("Voice")), "events are sealed");
+  assert.ok(!store.queued(pc.id).some((q) => q.env.includes("Research topic: Voice")), "events are sealed");
 });
 
 test("agents: an expired lease returns to the queue; submit closes a lease, never another agent's; done is not handed out again", async () => {

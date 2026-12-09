@@ -217,7 +217,7 @@ test("tasks sync: agent snapshots when a run starts, every 5 minutes with a chan
   await t.sync.syncNow();
   assert.equal(t.drive.names("agent").length, 3, "an ended run is forgotten");
   assert.equal(pings, 3);
-  assert.ok(![...t.drive.files.values()].some((f) => f.content.includes("Check")), "sealed");
+  assert.ok(![...t.drive.files.values()].some((f) => f.content.includes("Check /home/someone/kesher")), "sealed");
   // Compaction keeps only the newest revision of the run's snapshot.
   now += 2 * 24 * 3600_000;
   const peer = await DriveSync.create({ drive: t.drive, writer: "peer-1", keys: await ensureAccountKey(t.drive), save: async () => undefined, now: () => now });

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { StudyModelSwitch } from "./study-model.js";
+import { waitFor } from "./test-util.js";
 
 test("a course's model: waits while self-work runs, loads, then puts the earlier model back", async () => {
   let loaded = "coder.gguf";
@@ -20,7 +21,7 @@ test("a course's model: waits while self-work runs, loads, then puts the earlier
   });
   const out = await sw.use("dicta.gguf", async () => loaded);
   assert.equal(out, "dicta.gguf");
-  await new Promise((r) => setTimeout(r, 30));
+  await waitFor(() => loads.length >= 2);
   assert.deepEqual(loads, ["dicta.gguf", "coder.gguf"]);
   assert.equal(sw.status().switched, false);
 });

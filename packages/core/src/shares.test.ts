@@ -6,6 +6,7 @@ import { join } from "node:path";
 import Fastify from "fastify";
 import { cleanForShare, ShareStore, sharePage, snapshotOf } from "./shares.js";
 import { shareRoutes } from "./routes/shares.js";
+import { waitFor } from "./test-util.js";
 
 test("a share hides local paths and keys, and keeps only the user's words and the answers", () => {
   assert.equal(cleanForShare("see C:\\Users\\someone\\Desktop\\a.txt and /home/someone/x.py", "/nowhere"), "see ~\\Desktop\\a.txt and ~/x.py");
@@ -98,8 +99,9 @@ test("the phone app's crash report goes to the fault log (behind the key from ou
     assert.equal((await server.app.inject({ method: "POST", url: "/api/faults/phone", payload: { error: "y", at: 1e300 } })).statusCode, 200, "a bad time is ignored, not a server error");
     const ok = await server.app.inject({ method: "POST", url: "/api/faults/phone", payload: { error: "java.lang.IllegalStateException: boom", stack: "at dev.kesherai.notify.LiveService.onStartCommand", where: "thread main", device: "OPPO CPH2653, Android 16", at: 1794700000000 } });
     assert.equal(ok.statusCode, 200);
-    await new Promise((r) => setTimeout(r, 200));
-    const faults = (await server.app.inject({ method: "GET", url: "/api/faults" })).json() as Array<{ kind: string; where: string; message: string }>;
+    const faultsNow = async () => (await server.app.inject({ method: "GET", url: "/api/faults" })).json() as Array<{ kind: string; where: string; message: string }>;
+    await waitFor(async () => (await faultsNow()).some((x) => x.kind === "phone"));
+    const faults = await faultsNow();
     const f = faults.find((x) => x.kind === "phone")!;
     assert.match(f.where, /CPH2653, Android 16 · thread main · 2026-11-14T23:46:40/);
     assert.match(f.message, /IllegalStateException: boom[\s\S]*LiveService/);
@@ -116,8 +118,9 @@ test("a crashed web page is reported as a web fault, needs the key from outside 
     assert.equal((await server.app.inject({ method: "POST", url: "/api/faults", payload: {} })).statusCode, 400);
     const ok = await server.app.inject({ method: "POST", url: "/api/faults", payload: { error: "TypeError: x is undefined", stack: "at RunsPage", where: "page #/runs", device: "Chrome" } });
     assert.equal(ok.statusCode, 200);
-    await new Promise((r) => setTimeout(r, 200));
-    const faults = (await server.app.inject({ method: "GET", url: "/api/faults" })).json() as Array<{ kind: string; where: string; message: string }>;
+    const faultsNow = async () => (await server.app.inject({ method: "GET", url: "/api/faults" })).json() as Array<{ kind: string; where: string; message: string }>;
+    await waitFor(async () => (await faultsNow()).some((x) => x.kind === "web"));
+    const faults = await faultsNow();
     const f = faults.find((x) => x.kind === "web")!;
     assert.match(f.where, /page #\/runs · Chrome/);
     assert.match(f.message, /TypeError[\s\S]*RunsPage/);

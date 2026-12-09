@@ -693,6 +693,7 @@ export function parseSize(s: string): number {
 export async function moveToTrash(path: string): Promise<void> {
   try {
     const name = "electron";
+    // flake-scan-ok: a bare package name, not a file path
     const electron = (await import(name)) as unknown as { shell?: { trashItem?: (p: string) => Promise<void> } };
     if (electron.shell?.trashItem) return await electron.shell.trashItem(path);
   } catch {

@@ -7,6 +7,7 @@ import WebSocket from "ws";
 import { describePlayTest, functionalTestStub, listPlans, loadPlan, parsePlan, planFile, playTestTool, runPlayTest, savePlan, type PlayStepResult, type PlayTestBridge, type PlayTestPlan } from "./play-test.js";
 import { engineWrites } from "./chat-tools-games.js";
 import { createKesherServer } from "./server.js";
+import { waitFor } from "./test-util.js";
 
 const plan: PlayTestPlan = {
   name: "Jump over wall",
@@ -130,8 +131,9 @@ test("the page runs a kept test through the bridge and polls each step", async (
   });
   try {
     ws.send(JSON.stringify({ event: "hello", project: "Game", engine: "5.8.4", bridge: "0.1.25", projectFile: join(project, "Game.uproject") }));
-    await new Promise((r) => setTimeout(r, 200));
-    const list = (await server.app.inject({ method: "GET", url: "/api/unreal/play-tests" })).json() as { tests: Array<{ name: string }> };
+    const listNow = async () => (await server.app.inject({ method: "GET", url: "/api/unreal/play-tests" })).json() as { tests: Array<{ name: string }> };
+    await waitFor(async () => ((await listNow()).tests?.length ?? 0) > 0);
+    const list = await listNow();
     assert.deepEqual(list.tests.map((t) => t.name), ["Jump_over_wall"]);
     const start = await server.app.inject({ method: "POST", url: "/api/unreal/play-tests/run", payload: { name: "Jump_over_wall" } });
     assert.equal(start.statusCode, 200, start.body);

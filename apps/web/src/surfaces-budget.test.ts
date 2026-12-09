@@ -71,6 +71,7 @@ const CHAT_BUDGET_KB = 540;
 
 // A variable path keeps tsc from type-checking the plain .mjs script.
 const script = "../../../scripts/measure-surfaces.mjs";
+// flake-scan-ok: a relative specifier, resolved from this file (not an absolute path)
 const lib = await import(script);
 const built: boolean = lib.hasBuild();
 const skip = built ? false : "web build output missing: run `pnpm -s build` first to check the surface budgets";

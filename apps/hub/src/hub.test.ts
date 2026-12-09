@@ -440,7 +440,7 @@ test("board snapshot: only from a PC to a phone, sealed (the hub reads nothing),
   await hub.onFrame(pc.id, JSON.stringify({ t: "send", env }));
   const got = sockets.frames(phone.id, "deliver").at(-1);
   assert.ok(got?.t === "deliver");
-  assert.ok(!JSON.stringify(got.env).includes("SECRET"));
+  assert.ok(!JSON.stringify(got.env).includes("SECRET board task"));
   assert.deepEqual(await openEnvelope(got.env, phone.keys.privateKey, pc.keys.publicKey), body);
   const fake = await sealMessage({ from: phone.id, to: pc.id, kind: "board" }, body, phone.keys.privateKey, pc.keys.publicKey);
   await hub.onFrame(phone.id, JSON.stringify({ t: "send", env: fake }));
@@ -624,7 +624,7 @@ test("Task chat: asks go from a phone to a PC only, answers from a PC to a phone
   const ok = await sealMessage({ from: phone.id, to: pc.id, kind: "taskchat" }, ask, phone.keys.privateKey, pc.keys.publicKey);
   await hub.onFrame(phone.id, JSON.stringify({ t: "send", env: ok }));
   const got = sockets.frames(pc.id, "deliver").at(-1);
-  assert.ok(got?.t === "deliver" && got.env.id === ok.id && !JSON.stringify(got.env).includes("secret"));
+  assert.ok(got?.t === "deliver" && got.env.id === ok.id && !JSON.stringify(got.env).includes("split the secret task"));
   assert.deepEqual(await openEnvelope(got.env, pc.keys.privateKey, phone.keys.publicKey), ask);
   const bad = await sealMessage({ from: pc.id, to: phone.id, kind: "taskchat" }, ask, pc.keys.privateKey, phone.keys.publicKey);
   await hub.onFrame(pc.id, JSON.stringify({ t: "send", env: bad }));
@@ -650,7 +650,7 @@ test("Task chat partial reply: from a PC to a phone only, delivered live and nev
   const live = await sealMessage({ from: pc.id, to: phone.id, kind: "taskchat_partial" }, part, pc.keys.privateKey, phone.keys.publicKey);
   await hub.onFrame(pc.id, JSON.stringify({ t: "send", env: live }));
   const got = sockets.frames(phone.id, "deliver").at(-1);
-  assert.ok(got?.t === "deliver" && got.env.id === live.id && !JSON.stringify(got.env).includes("secret"));
+  assert.ok(got?.t === "deliver" && got.env.id === live.id && !JSON.stringify(got.env).includes("Splitting the secret task"));
   assert.deepEqual(await openEnvelope(got.env, phone.keys.privateKey, pc.keys.publicKey), part);
   const fake = await sealMessage({ from: phone.id, to: pc.id, kind: "taskchat_partial" }, part, phone.keys.privateKey, pc.keys.publicKey);
   await hub.onFrame(phone.id, JSON.stringify({ t: "send", env: fake }));

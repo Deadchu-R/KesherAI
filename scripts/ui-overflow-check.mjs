@@ -17,6 +17,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -27,7 +28,7 @@ const only = onlyAt >= 0 ? args[onlyAt + 1] : undefined;
 const outDir = resolve(args.find((a, i) => !a.startsWith("--") && (onlyAt < 0 || i !== onlyAt + 1)) ?? join(tmpdir(), "kesher-ui-overflow"));
 const port = 7992;
 const base = `http://127.0.0.1:${port}`;
-const pw = process.env.PLAYWRIGHT_MODULE ? (await import(process.env.PLAYWRIGHT_MODULE)).default : createRequire(join(root, "package.json"))("playwright");
+const pw = process.env.PLAYWRIGHT_MODULE ? (await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href)).default : createRequire(join(root, "package.json"))("playwright");
 const executablePath = process.env.CHROME_PATH ?? (existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
 
 const LONG_EN = "averyveryverylongunbrokenidentifier_".repeat(4) + " and a long sentence that must wrap inside its box on a phone";

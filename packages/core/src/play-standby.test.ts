@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PlayStandby, type StandbyTarget } from "./play-standby.js";
 import { GpuGuard, GUARD_DEFAULTS, type Unloadable } from "./gpu-guard.js";
+import { waitFor } from "./test-util.js";
 
 /** A fake guard that records what the state machine asked of it. */
 function fake(running = 0) {
@@ -123,6 +124,6 @@ test("with the real guard: a running turn is never cut, the models unload right 
   await s.setPlay("unity", true);
   assert.equal(loaded, true);
   guard.after("llamacpp");
-  await new Promise((r) => setTimeout(r, 30));
+  await waitFor(() => !loaded);
   assert.equal(loaded, false);
 });

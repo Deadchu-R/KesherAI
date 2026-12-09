@@ -8,6 +8,7 @@ import { authorizeUrl, discoverAuth, isSafeAuthUrl, KESHER_CLIENT_ID_URL, mergeS
 import { McpManager, mcpResultText, readAuthStore, writeAuthStore } from "./mcp.js";
 import { useSecretBox } from "./config.js";
 import { fileSecretBox } from "./secret-file.js";
+import { waitFor } from "./test-util.js";
 
 // ---------- a fake OAuth 2.1 authorization server + MCP server, on 127.0.0.1 (no real network) ----------
 
@@ -445,7 +446,7 @@ test("a chat tool call that needs a sign-in waits for it and runs again by itsel
     await mcp.load();
     await mcp.upsert({ id: "hub", name: "Hub", transport: "http", url: `${f.base}/mcp`, enabled: false });
     const waiting = mcp.callAfterSignIn("hub", "kesher_tasks", {});
-    await new Promise((r) => setTimeout(r, 50));
+    await waitFor(() => mcp.statusOf("hub").state === "needs-sign-in");
     assert.equal(mcp.statusOf("hub").state, "needs-sign-in");
     const s = await mcp.startSignIn("hub");
     await approve(s.url);

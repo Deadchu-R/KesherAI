@@ -4,6 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_ROUTINES, Routines, nextRun, pageChange, parseAt } from "./routines.js";
+import { waitFor } from "./test-util.js";
 
 test("next run: daily at a time on chosen days, and every N minutes", () => {
   const mon9 = new Date(2026, 10, 9, 9, 0).getTime(); // Monday 9:00
@@ -189,7 +190,7 @@ test("a download routine runs when a matching download finishes", async () => {
   assert.equal((await r.list())[0]!.nextRun, null, "an event, not a time");
   r.onDownload("unsloth/Model · model.safetensors");
   r.onDownload("unsloth/Model-GGUF · model-Q4.gguf");
-  await new Promise((res) => setTimeout(res, 20));
+  await waitFor(() => asked.length > 0);
   assert.deepEqual(asked, ["Measure its speed.\n\nThis download just finished: unsloth/Model-GGUF · model-Q4.gguf"]);
   r.close();
 });

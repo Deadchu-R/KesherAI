@@ -4,6 +4,7 @@ import type { AgentEvent } from "@kesher/shared";
 import { AskCodes, askButtonPath, askLabel, askQuestionLine, inboxRunAnswer } from "./ask-note.js";
 import { Notifier, chatAskButtons, inboxAskButtons } from "./notify.js";
 import type { PhoneMessage } from "./phone-push.js";
+import { waitFor } from "./test-util.js";
 
 const settings = { ntfy: { enabled: true, server: "https://ntfy.example", topic: "kesher-abc" }, desktop: false, minSeconds: 0, includeText: false, waiting: true, approveButtons: true, waitingSeconds: 0 } as never;
 
@@ -87,7 +88,7 @@ test("ask notification: the phone app gets the question even with include-text o
   const h = harness();
   const ev = approval({ purpose: "Deletes the build folder in /home/someone/x" });
   h.n.onConversationEvent("c1", () => "Build", ev, () => undefined);
-  await new Promise((r) => setTimeout(r, 20));
+  await waitFor(() => h.app.length >= 1);
   const m = h.app[0]!;
   assert.match(m.body!, /^run_command: Deletes the build folder in …\n/, "the question, with the outside path stripped");
   assert.equal(m.actions!.length, 2);
@@ -117,7 +118,7 @@ test("ask notification: the phone app gets the question even with include-text o
 test("ask notification: an ask_user option answers the chat; answered elsewhere clears the phone and voids the buttons", async () => {
   const h = harness();
   h.n.onConversationEvent("c1", () => "Chat", question({ options: ["Red", "Blue"] }), () => undefined);
-  await new Promise((r) => setTimeout(r, 20));
+  await waitFor(() => h.app.length >= 1);
   const m = h.app[0]!;
   assert.match(m.body!, /^Which one\?/);
   const blue = /quick-answer\/([\w-]{32})$/.exec(m.actions![1]!.path)![1]!;
@@ -128,7 +129,7 @@ test("ask notification: an ask_user option answers the chat; answered elsewhere 
   assert.deepEqual(h.answers, []);
   // A fresh one, answered from the notification.
   h.n.onConversationEvent("c1", () => "Chat", question({ questionId: "q2", options: ["Red", "Blue"] }), () => undefined);
-  await new Promise((r) => setTimeout(r, 20));
+  await waitFor(() => !!h.app.at(-1)?.actions);
   const code = /quick-answer\/([\w-]{32})$/.exec(h.app.at(-1)!.actions![1]!.path)![1]!;
   assert.equal(await h.n.quickAsk("quick-answer", code), "ok");
   assert.deepEqual(h.answers, ["c1/q2/Blue"]);

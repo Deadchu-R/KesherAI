@@ -175,10 +175,20 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 ## The full wish list
 - docs/WORK_LIST.md (now / next / waiting on Roee) and docs/FUTURE_FEATURES.md (longer term).
 
+## Writing tests that don't flake
+Three releases failed one CI test each (Windows file import, racy queue test, Ubuntu random ciphertext). Rules; `pnpm test:flake-scan` (scripts/test-flake-scan.mjs) checks rules 1 and 2.
+1. Never `import(<absolute path>)`: use `import(pathToFileURL(file).href)` (Windows reads `C:\` as a URL scheme). A bare package name or a relative literal is fine; mark such a line `// flake-scan-ok: why`.
+2. Never assert that random text (ciphertext, base64, hex, an id) does NOT include a literal under 8 characters: any 3-4 letters turn up by chance in a few hundred random characters. Decode the bytes and look for a whole sentence from the plain text, or check the structure (length, shape).
+3. No fixed `setTimeout` wait followed by an assertion that something HAPPENED: use `waitFor(cond)` from packages/core/src/test-util.ts (other packages: a short polling loop). A fixed wait is fine only to show that something did NOT happen.
+4. When a fast fake must not finish before the test reads state, hold it with a gate (a promise the test releases), as in design-proposals-resume.test.ts. Never rely on "the fake is slower than my read".
+5. Order by clock or file time: set the time yourself (a fake `now`, `utimes`), never sleep to get a later one; stay away from the second or minute edge (use a fixed `Date`).
+6. Paths: build expected paths with `join` / `resolve`, never a hand-written `/` or `\\`; compare case-sensitively only what you created; do not assume `/tmp` (use `tmpdir()`), and use `lf()` from test-util.ts for text read back from disk.
+7. Run a changed test file 5 times (`for i in 1 2 3 4 5`) before committing; one red run in five is a flake, not luck.
+
 ## Release recipe
 - Version in the six package.json files (root, apps/desktop, apps/web, packages/agent, packages/core, packages/companion); commit `0.6.NN: …`
   with the Desktop-he / Phone-he lines (AGENTS.md "Commits").
-- In a clean clone: pull --rebase → lint → build → hub build:page → `pnpm ui:check:all` (needs the web build; Chrome via `CHROME_PATH` or /usr/bin/google-chrome) → full tests (NODE_OPTIONS=--max-old-space-size=4096)
+- In a clean clone: pull --rebase → lint → `pnpm test:flake-scan` (must print "no flaky patterns found") → build → hub build:page → `pnpm ui:check:all` (needs the web build; Chrome via `CHROME_PATH` or /usr/bin/google-chrome) → full tests (NODE_OPTIONS=--max-old-space-size=4096)
   → bump all package.json → commit with the repo's configured git identity (name and GitHub nickname only; no email)
   → push main → `git push -qf origin HEAD:release`.
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.

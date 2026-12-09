@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, realpath, writeFile, symlink } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HeavyFolder, finishPending, isLink, suggestHeavyDir, type HeavyPending } from "./heavy-folder.js";
+import { waitFor } from "./test-util.js";
 
 test("heavy folders: copied now, a link takes their place at the next start, and the paths keep working", async () => {
   const root = await mkdtemp(join(tmpdir(), "kesher-root-"));
@@ -34,7 +35,7 @@ test("heavy folders: copied now, a link takes their place at the next start, and
   assert.equal(await readFile(join(other, "engines", "py", "cpython-3.11", "python"), "utf8"), "py");
   assert.equal((await realpath(join(other, "engines", "py", "cpython-3.11"))).startsWith(await realpath(other)), true);
   // The old folder is removed once the link works.
-  await new Promise((r) => setTimeout(r, 200));
+  await waitFor(async () => (await readdir(root)).filter((n) => n.startsWith("engines.moved")).length === 0);
   assert.deepEqual((await readdir(root)).filter((n) => n.startsWith("engines.moved")), []);
   // Already a link: nothing to do.
   assert.deepEqual(await finishPending(root, pending), []);

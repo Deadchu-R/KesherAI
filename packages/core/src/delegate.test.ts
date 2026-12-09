@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentTool, ModelTurn } from "@kesher/agent";
 import { delegateTool, helperTools, roleTools, type HelperApproval } from "./delegate.js";
+import { waitFor } from "./test-util.js";
 
 const tool = (
   name: string,
@@ -150,7 +151,8 @@ test("stop: the chat's Stop stops the parts delegate waits for, and helper_stop 
   const [d, , , stop] = helperToolsFor({ tools: () => [], currentModel: () => "m", turnFor: () => turn, models: () => [], runs, chatId: "c" });
   const ac = new AbortController();
   const p = d!.run({ parts: [{ task: "a" }, { task: "b", background: true }] }, { signal: ac.signal, recordChange: () => undefined });
-  await new Promise((r) => setTimeout(r, 10));
+  await waitFor(() => runs.list("c").length === 2 && runs.list("c").every((x) => x.state === "running"));
+  await new Promise((r) => setImmediate(r)); // let the model turns attach their abort listeners
   const bg = runs.list("c").find((x) => x.background)!;
   assert.match((await stop!.run({ id: bg.id }, { signal: ac.signal, recordChange: () => undefined })).output, /Stopped/);
   ac.abort();
@@ -219,7 +221,7 @@ test("a cloud helper asks once before reading the project; no means the web only
     cloudFiles: { get: () => answer, set: (y) => void (answer = y) },
   });
   const p = d.run({ parts: [{ task: "what is new" }] }, { signal: new AbortController().signal, recordChange: () => undefined });
-  await new Promise((r) => setTimeout(r, 10));
+  await waitFor(() => runs.list("c")[0]?.state === "asking");
   const asking = runs.list("c")[0]!;
   assert.equal(asking.state, "asking");
   runs.answer(asking.id, false);
@@ -252,7 +254,7 @@ test("steer and continue through the lead's tools: a note reaches the helper's n
   const ctx = { signal: new AbortController().signal, recordChange: () => undefined };
   const out = await byName("delegate").run({ parts: [{ task: "find x", type: "lookup", background: true }] }, ctx);
   const id = /id (h-\w+)/.exec(out.output)![1]!;
-  await new Promise((r) => setTimeout(r, 10));
+  await waitFor(() => runs.get(id)?.state === "running");
   assert.match((await byName("helper_message").run({ id, text: "also check b.ts" }, ctx)).output, /Sent to/);
   release();
   const first = (await runs.wait([id]))[0]!;

@@ -119,7 +119,7 @@ test("plugin hooks: PreToolUse refuses a call, PostToolUse and Stop are told, Us
       stop: async () => void seen.push("stop"),
     });
   });
-  await new Promise((r) => setTimeout(r, 50)); // Stop fires just after the status turns idle
+  for (let i = 0; i < 200 && !seen.includes("stop"); i++) await new Promise((r) => setTimeout(r, 10)); // Stop fires just after the status turns idle
   const r = results(session);
   assert.equal(r[0]!.ok, true);
   assert.equal(r[1]!.ok, false);
@@ -136,7 +136,7 @@ test("plugin hooks: a Stop hook sends the agent back to work (at most twice); a 
       stop: async (active) => (actives.push(active), "run the tests"),
     });
   });
-  await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 200 && actives.length < 2; i++) await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(actives, [false, true], "two continues at most; the second is told the hook is active");
   const toModel = session.messages.map((m) => (typeof m.content === "string" ? m.content : "")).join("\n");
   assert.match(toModel, /A plugin hook says about this result\] check the header/);

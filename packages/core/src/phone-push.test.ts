@@ -4,6 +4,7 @@ import { createDecipheriv, createECDH, hkdfSync, randomBytes } from "node:crypto
 import { checkEndpoint, phoneMessage, PhonePush, privateAddress, webPushEncrypt } from "./phone-push.js";
 import { Notifier } from "./notify.js";
 import type { DeviceKey } from "./device-keys.js";
+import { waitFor } from "./test-util.js";
 
 /** The phone's side of RFC 8291, to check what the computer sends. */
 function decrypt(body: Buffer, ua: ReturnType<typeof createECDH>, auth: Buffer): string {
@@ -119,7 +120,7 @@ test("the notifier sends to the phone app instead of ntfy, and clears an answere
   assert.equal(ntfy.length, 0);
   // Waiting for an approval: buttons even without the internet link (the app posts to the computer itself).
   n.onConversationEvent("x", () => "X", { type: "approval_request", requestId: "r1", name: "run_command", risk: "exec", input: {} } as never, () => undefined);
-  await new Promise((r) => setTimeout(r, 20));
+  await waitFor(() => got.some((m) => (m as { ch?: string }).ch === "waiting"));
   const waiting = got.find((m) => (m as { ch?: string }).ch === "waiting") as { actions?: unknown[] } | undefined;
   assert.equal(waiting?.actions?.length, 2);
   n.onConversationEvent("x", () => "X", { type: "approval_result", requestId: "r1", decision: "allow" } as never, () => undefined);

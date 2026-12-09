@@ -24,7 +24,8 @@ test("seal and open between two devices", async () => {
   const pc = await generateHubKeys(true);
   const env = await sealMessage({ from: "phone1", to: "pc1", kind: "task" }, task, phone.privateKey, pc.publicKey);
   assert.equal(parseEnvelope(env)?.id, env.id, "a sealed envelope passes the hub's shape check");
-  assert.ok(!env.ct.includes("failing"), "no plain text in the envelope");
+  // Decoded bytes against the whole sentence: a short literal can show up by chance in random base64 text.
+  assert.ok(!Buffer.from(fromB64url(env.ct)).includes("Check the failing test") && !env.ct.includes("Check the failing test"), "no plain text in the envelope");
   assert.deepEqual(await openEnvelope(env, pc.privateKey, phone.publicKey), task);
   // The PC's key survives a trip through its config (JWK text).
   const again = await importPrivateJwk(await exportPrivateJwk(pc.privateKey));

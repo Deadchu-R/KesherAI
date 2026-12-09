@@ -34,7 +34,7 @@ test("no answer in time rejects with BridgeTimeout, and a late answer is dropped
   assert.ok(err instanceof BridgeTimeout);
   assert.equal((err as BridgeTimeout).type, "slow");
   release();
-  await new Promise((r) => setTimeout(r, 5));
+  for (let i = 0; i < 200 && left.waiting !== 0; i++) await new Promise((r) => setTimeout(r, 5));
   assert.equal(left.waiting, 0);
 });
 

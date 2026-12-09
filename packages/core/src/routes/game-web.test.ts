@@ -8,6 +8,7 @@ import { allowedOrigin, registerRemoteAuth } from "../auth.js";
 import { gameWebRoutes, type WebPlayDeps } from "./game-web.js";
 import { WebBuildServer } from "../web-build-server.js";
 import type { GameProject } from "../game-projects.js";
+import { waitFor } from "../test-util.js";
 
 async function setup(kind: GameProject["kind"] = "unity", extra: Record<string, string> = {}) {
   const proj = await mkdtemp(join(tmpdir(), "kesher-webr-"));
@@ -98,15 +99,17 @@ test("only a project found on this computer, and only a folder inside it", async
 test("build for web: Unity runs the WebGL build, Godot needs a Web preset, Unreal says why not", async () => {
   const u = await setup("unity");
   assert.equal((await u.app.inject({ method: "POST", url: "/api/games/web-builds/build", payload: { projectId: u.proj } })).statusCode, 202);
-  await new Promise((r) => setTimeout(r, 50));
+  await waitFor(() => u.calls.length > 0);
   assert.deepEqual(u.calls[0]?.slice(2, 4), ["--target", "WebGL"]);
-  const st = (await u.app.inject({ url: `/api/games/web-builds?projectId=${encodeURIComponent(u.proj)}` })).json() as { canBuild: boolean; job: { state: string } };
+  const stNow = async () => (await u.app.inject({ url: `/api/games/web-builds?projectId=${encodeURIComponent(u.proj)}` })).json() as { canBuild: boolean; job: { state: string } };
+  await waitFor(async () => (await stNow()).job?.state !== "running");
+  const st = await stNow();
   assert.equal(st.canBuild, true);
   assert.equal(st.job.state, "done");
 
   const g = await setup("godot", { "export_presets.cfg": '[preset.0]\nname="Web"\nplatform="Web"\n' });
   assert.equal((await g.app.inject({ method: "POST", url: "/api/games/web-builds/build", payload: { projectId: g.proj } })).statusCode, 202);
-  await new Promise((r) => setTimeout(r, 50));
+  await waitFor(() => g.calls.length > 0);
   assert.equal(g.calls[0]?.[0], "/g/godot");
   assert.ok(g.calls[0]?.includes("--export-release"));
 

@@ -746,7 +746,7 @@ test("backup relays: keys are checked, never in the status, and go sealed to the
   assert.deepEqual(r.client.status().relays, { ably: true, supabase: true, supabaseUrl: "https://abcdefghijklmnop.supabase.co" });
   assert.ok(!JSON.stringify(r.client.status()).includes("SECRET"));
   assert.deepEqual(sentRelays().map((e) => e.to), ["dphone"]);
-  assert.ok(!JSON.stringify(sentRelays()).includes("SECRET"), "the hub sees only ciphertext");
+  assert.ok(!JSON.stringify(sentRelays()).includes("SECRETSECRET"), "the hub sees only ciphertext");
   const body = (await openEnvelope(sentRelays()[0]!, phone.privateKey, pcPub)) as Extract<SealedBody, { type: "relays" }>;
   assert.deepEqual(body.keys.ably, { key: ably });
   await r.client.sendRelays();

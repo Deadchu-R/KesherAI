@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HelperRuns, REPORT_CHARS, packEnd, reportPart, type HelperJob } from "./helper-runs.js";
 import { reportFor } from "./delegate.js";
+import { waitFor } from "./test-util.js";
 
 /** A job that ends when `release` is called (or stops with its signal). */
 function job(over: Partial<HelperJob> = {}): HelperJob & { release: (text?: string) => void } {
@@ -97,7 +98,7 @@ test("background hand-off: an ended background run is pending until handed over;
   const k = job({ background: true });
   const r2 = runs.start(k);
   k.release("report");
-  await new Promise((res) => setTimeout(res, 5));
+  await waitFor(() => runs.pending(r2.id));
   assert.equal(runs.pending(r2.id), true);
   runs.delivered(r2.id);
   assert.equal(runs.pending(r2.id), false);
