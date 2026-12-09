@@ -1064,6 +1064,12 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .device-target-choice { min-width: 0; gap: 6px; }
 .device-target-choice button { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .device-target-lines .warn, .device-target-list .pill { overflow-wrap: anywhere; max-width: 100%; }
+.auto-setup p, .auto-setup label span { overflow-wrap: anywhere; min-width: 0; margin: 0; }
+.auto-setup label.row { align-items: flex-start; flex-wrap: wrap; }
+.auto-setup-sizes { flex-wrap: wrap; gap: 6px; }
+.auto-setup-sizes button { min-width: 44px; min-height: 36px; }
+.auto-setup-sizes button.active { font-weight: 600; outline: 2px solid var(--accent, #4c8dff); }
+.auto-setup p.warn { color: var(--warn, #c98a00); }
 .cluster-status p.warn, .device-target-lines span.warn, .device-target-choice .warn { color: var(--warn, #c98a00); margin: 0; }
 @media (max-width: 480px) { .device-badge { max-width: 120px; } }
 .block { display: block; }

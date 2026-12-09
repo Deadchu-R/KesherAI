@@ -62,6 +62,7 @@ const COURSE = { course: { id: "c1", name: LONG_HE, createdAt: now }, lectures: 
 
 /** Made-up API answers (first match wins; GET only unless the entry says `any`). */
 const MOCKS = [
+  [/\/api\/engines\/auto-setup/, () => ({ installOn: true, engineInstalled: true, consentGb: 40, model: "too-big", starter: { name: LONG_EN, sizeGb: 83.6 }, choices: [0, 8, 16, 32, 64, 84] })],
   [/\/api\/cluster\/status/, () => ({ rows: [
     { id: "me", name: LONG_EN, state: "self", role: "runs", capacityGb: 24, light: false, busy: false },
     { id: "d2", name: LONG_HE, state: "wired", role: "part", capacityGb: 48.5, rttMs: 2, light: false, busy: true },
@@ -145,6 +146,7 @@ const SCREENS = [
   { id: "chat-schedule-card", expect: /(שעות שקט|Quiet hours)/, label: "Chat: schedule card", chat: () => chatWith("schedule_status", "schedule", { at: now, which: "quiet" }), focus: ".item-card, .status-card" },
   { id: "chat-schedule-panel", expect: /(שעות עדכון|Update hours)/, label: "Chat: schedule panel", chat: () => chatWith("schedule_status", "schedule", { at: now, which: "updates" }), steps: async (p) => { await clickRole(p, "button", /(פתיחה|Open)/); await p.waitForTimeout(800); }, focus: ".artifact-panel" },
   { id: "model-menu-heavy", expect: /(עבודה כבדה|Heavy work)/, label: "Chat: model menu, Heavy work row", chat: () => ({ ...CHAT, session: SESSION, events: [{ seq: 1, at, type: "user", text: "hi" }] }), steps: async (p) => { await p.locator("button.model-chip").last().click({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(500); }, focus: ".model-menu, .model-pop, [role=listbox]" },
+  { id: "auto-setup", expect: /(התקנה אוטומטית|Set up by itself)/, label: "Settings > Computer: Set up by itself (engine + starter model)", hash: "#/settings/computer", focus: "[data-testid=auto-setup]" },
   { id: "my-computers", expect: /(Game running|משחק פעיל)/, label: "Settings > Computer: My computers + Game running", hash: "#/settings/computer", focus: ".cluster-status" },
   { id: "device-target-card", expect: /(איפה רצה עבודה כבדה|Where heavy work runs)/, label: "Chat: device-target card", chat: () => chatWith("device_target_status", "device-target", { at: now }), focus: ".item-card, .status-card" },
   { id: "device-target-panel", expect: /(איפה רצה עבודה כבדה|Where heavy work runs)/, label: "Chat: device-target panel", chat: () => chatWith("device_target_status", "device-target", { at: now }), steps: async (p) => { await clickRole(p, "button", /(פתיחה|Open)/); await p.waitForTimeout(800); }, focus: ".artifact-panel" },

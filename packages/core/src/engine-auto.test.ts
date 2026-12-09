@@ -50,4 +50,6 @@ test("no quiet model download when a model exists, the engine is missing or busy
   assert.equal(autoModelDue({ ...model, failedBefore: true }), false);
   assert.equal(autoModelDue({ ...model, freeGb: 9 }), false);
   assert.equal(autoModelDue({ ...model, freeGb: undefined }), false);
+  assert.equal(autoModelDue({ ...model, gameRunning: true }), false, "a download also loads the model: not during a game");
+  assert.equal(autoModelDue({ ...model, gameRunning: false }), true);
 });

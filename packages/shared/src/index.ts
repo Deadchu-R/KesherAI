@@ -81,6 +81,7 @@ export * from "./cluster-choice.js";
 export * from "./cluster-probe.js";
 export * from "./cluster-split.js";
 export * from "./cluster-status.js";
+export * from "./auto-setup.js";
 export * from "./drive-sync.js";
 export * from "./work-list.js";
 export * from "./autonomous-hours.js";

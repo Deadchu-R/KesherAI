@@ -1,0 +1,153 @@
+{
+  "group": "מודלים · Models",
+  "now": "2026-12-09T10:00:00Z",
+  "boards": [
+    {
+      "id": "AutoSetupAskFirst",
+      "title": "הגדרות: \"התקנה אוטומטית\" — מתג להתקנת המנוע ובחירת גודל; בלי בחירה שום מודל לא יורד מעצמו",
+      "titleEn": "Settings: \"Set up by itself\": engine install switch and a size choice; with no size nothing downloads by itself",
+      "route": "#/settings/computer",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 760,
+        "desktop": 560
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/engines/auto-setup",
+          "json": {
+            "installOn": true,
+            "engineInstalled": true,
+            "consentGb": 0,
+            "model": "ask-first",
+            "starter": {
+              "name": "Qwen3.6 9B",
+              "sizeGb": 5.2
+            },
+            "choices": [
+              0,
+              6,
+              8,
+              16,
+              32,
+              64
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "wait": "[data-testid=auto-setup]"
+        }
+      ]
+    },
+    {
+      "id": "AutoSetupReady",
+      "title": "הגדרות: \"התקנה אוטומטית\" — נבחרו 8 GB, מודל הפתיחה יורד בשקט בדקות הקרובות",
+      "titleEn": "Settings: \"Set up by itself\": 8 GB chosen, the starter model downloads quietly within minutes",
+      "route": "#/settings/computer",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 760,
+        "desktop": 560
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/engines/auto-setup",
+          "json": {
+            "installOn": true,
+            "engineInstalled": true,
+            "consentGb": 8,
+            "model": "ready",
+            "starter": {
+              "name": "Qwen3.6 9B",
+              "sizeGb": 5.2
+            },
+            "choices": [
+              0,
+              6,
+              8,
+              16,
+              32,
+              64
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "wait": "[data-testid=auto-setup]"
+        }
+      ]
+    },
+    {
+      "id": "AutoSetupGame",
+      "title": "הגדרות: \"התקנה אוטומטית\" — משחק רץ, ההורדה מחכה (אף מודל לא נטען בזמן משחק)",
+      "titleEn": "Settings: \"Set up by itself\": a game is running, the download waits (no model loads during a game)",
+      "route": "#/settings/computer",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 760,
+        "desktop": 560
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/engines/auto-setup",
+          "json": {
+            "installOn": true,
+            "engineInstalled": true,
+            "consentGb": 8,
+            "model": "game",
+            "starter": {
+              "name": "Qwen3.6 9B",
+              "sizeGb": 5.2
+            },
+            "choices": [
+              0,
+              6,
+              8,
+              16,
+              32,
+              64
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "wait": "[data-testid=auto-setup]"
+        }
+      ]
+    }
+  ]
+}
