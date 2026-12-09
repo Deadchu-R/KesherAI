@@ -31,6 +31,16 @@ class StatusTest {
         assertEquals(0L, s.freshForMs(10000))
     }
 
+    @Test fun tasksOnlyTextFollowsTheCountAndFreshness() {
+        val s = Status.parse(json)!!
+        assertEquals("2", s.tasksShort)
+        assertEquals("2", s.tasksText(9999))
+        assertEquals("-", s.tasksText(10000))
+        assertEquals("9+", Status.parse(json.replace("\"tasks\":2", "\"tasks\":30"))!!.tasksShort)
+        assertEquals("5", Status.parse(json.replace("\"short\"", "\"tasksShort\":\"5\",\"short\""))!!.tasksShort)
+        assertEquals("a saved status keeps it", s, Status.parse(s.toJson()))
+    }
+
     @Test fun refusesWhatItDoesNotKnow() {
         assertNull(Status.parse(json.replace("\"v\":1", "\"v\":2")))
         assertNull(Status.parse(json.replace("\"tasks\":2,", "")))

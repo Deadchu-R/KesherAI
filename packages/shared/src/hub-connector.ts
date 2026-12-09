@@ -26,6 +26,39 @@ export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "rese
  */
 export const CONNECTOR_RETRY_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "research", "research-move", "cancel"];
 
+/** The ops that change something on the PC (the rest only read). A timeout on one of these leaves the outcome unknown. */
+export const CONNECTOR_WRITE_OPS: readonly ConnectorOp[] = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "batch-claim", "batch-done"];
+
+/** What the connector says when a write was sent to the PC but no answer came back: "accepted, not yet received". */
+export interface SentUnconfirmed {
+  /** Always `sent_unconfirmed` (the hub put it on the PC's socket; the PC has not confirmed it did it). */
+  state: "sent_unconfirmed";
+  /** Whether Claude may repeat the call without doing the thing twice (`research` returns the number it already made). */
+  repeatSafe: boolean;
+  /** The words for Claude to pass on (English; Claude answers the owner in the owner's language). */
+  text: string;
+}
+
+/**
+ * The "accepted but not yet received" state of a write that timed out after the hub sent it: not a failure and not a
+ * success, so Claude neither says "done" nor queues it twice. Reads are never in this state (they are simply retried).
+ *
+ * @param op - The op that was sent.
+ * @param why - The hub's own reason (`busy: ...` or `offline: ...`), appended so the owner sees the cause.
+ * @returns The state, or null for a read (use the plain error).
+ */
+export function sentUnconfirmed(op: ConnectorOp, why = ""): SentUnconfirmed | null {
+  if (!CONNECTOR_WRITE_OPS.includes(op)) return null;
+  const repeatSafe = CONNECTOR_RETRY_OPS.includes(op);
+  const next = op === "research"
+    ? "Call kesher_add_research again with the same topic: a repeat within 30 minutes returns the number already made, nothing is queued twice."
+    : repeatSafe
+      ? "Repeating it is safe (it only sets a state)."
+      : "Do not repeat it yet: look in the list (kesher_tasks) first, it may already be there.";
+  const cause = why.replace(/^(busy|offline):\s*/, "").trim().slice(0, 240);
+  return { state: "sent_unconfirmed", repeatSafe, text: `Sent to the PC, not yet confirmed as received${cause ? ` (${cause})` : ""}. ${next}` };
+}
+
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
 export const CONNECTOR_LANE_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "jobs"];
 

@@ -243,6 +243,7 @@
             "wd": 1
           },
           "short": "2▶ 1!",
+          "tasksShort": "2",
           "line": {
             "he": "2 רצות · 1 ממתינות · שקט עד 07:00",
             "en": "2 running · 1 waiting · Quiet until 07:00"
@@ -254,6 +255,7 @@
           "approvals": 1,
           "quiet": true,
           "short": "2▶ 1!",
+          "tasksShort": "2",
           "lineEn": "2 running · 1 waiting · Quiet until 07:00",
           "lineHe": "2 רצות · 1 ממתינות · שקט עד 07:00",
           "until": 7000000
@@ -267,6 +269,7 @@
           "approvals": 0,
           "quiet": false,
           "short": "-",
+          "tasksShort": "0",
           "line": {
             "he": "שום דבר לא רץ",
             "en": "Nothing running"
@@ -278,6 +281,7 @@
           "approvals": 0,
           "quiet": false,
           "short": "-",
+          "tasksShort": "0",
           "lineEn": "Nothing running",
           "lineHe": "שום דבר לא רץ",
           "until": 9000000

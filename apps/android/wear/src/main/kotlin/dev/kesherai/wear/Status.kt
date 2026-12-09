@@ -8,7 +8,8 @@ import org.json.JSONObject
  * packages/shared/src/watch-status.ts), so the watch only picks the one for its own language and drops the status once
  * its time limit has passed. Nothing private: counts and a clock time. Pure, so it is unit-tested on the JVM.
  *
- * @property short - The complication's short text ("2▶ 1!").
+ * @property short - The first complication's short text ("2▶ 1!").
+ * @property tasksShort - The second complication's text: only the tasks running ("0", "2", "9+").
  * @property until - When to stop trusting it (ms since 1970).
  */
 data class Status(
@@ -16,6 +17,7 @@ data class Status(
     val approvals: Int,
     val quiet: Boolean,
     val short: String,
+    val tasksShort: String,
     val lineHe: String,
     val lineEn: String,
     val until: Long,
@@ -26,12 +28,18 @@ data class Status(
     /** Whether the status is still right: it is not shown after its time limit (the phone may be away). */
     fun fresh(now: Long): Boolean = now < until
 
+    /**
+     * The tasks-only complication's text: the running count while the status is fresh, "-" once it is not (the phone may
+     * be away, and a count that old would be a guess).
+     */
+    fun tasksText(now: Long): String = if (fresh(now)) tasksShort else "-"
+
     /** How long the Tile's picture stays right, in ms (at least a second); 0 once the status is no longer fresh. */
     fun freshForMs(now: Long): Long = if (fresh(now)) maxOf(1000L, until - now) else 0L
 
     /** The status as JSON again (saved on the watch so the Tile survives a restart). */
     fun toJson(): String = JSONObject()
-        .put("v", 1).put("tasks", tasks).put("approvals", approvals).put("quiet", quiet).put("short", short)
+        .put("v", 1).put("tasks", tasks).put("approvals", approvals).put("quiet", quiet).put("short", short).put("tasksShort", tasksShort)
         .put("line", JSONObject().put("he", lineHe).put("en", lineEn)).put("until", until).toString()
 
     companion object {
@@ -56,6 +64,8 @@ data class Status(
                     approvals,
                     o.getBoolean("quiet"),
                     o.optString("short").take(12),
+                    // An older phone has no tasksShort: count it here the same way the computer does.
+                    o.optString("tasksShort").take(2).ifEmpty { if (tasks > 9) "9+" else tasks.toString() },
                     line.optString("he").take(MAX_TEXT),
                     line.optString("en").take(MAX_TEXT),
                     until,

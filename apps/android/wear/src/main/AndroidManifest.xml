@@ -53,5 +53,16 @@
             <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT" />
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="300" />
         </service>
+        <!-- The second complication: only the tasks running (from the status line). Pushed by StatusStore on every new
+             status; the 5-minute period only catches a status that went stale in between. -->
+        <service android:name=".RunningComplicationService" android:exported="true" android:label="@string/running_label"
+            android:icon="@drawable/kesher_pending"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="300" />
+        </service>
     </application>
 </manifest>

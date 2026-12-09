@@ -118,6 +118,16 @@ export function watchShortText(s: WatchStatus): string {
 }
 
 /**
+ * The second complication's short text: only the tasks running ("0", "2", "9+"), for a watch face that wants the
+ * tasks apart from the approvals ({@link watchShortText} mixes both). At most 2 characters.
+ *
+ * @param s - The status.
+ */
+export function watchTasksText(s: WatchStatus): string {
+  return shown(s.tasks);
+}
+
+/**
  * The Tile's second line: when the next schedule change comes, in the phone's language. Empty without one.
  *
  * @param s - The status.
@@ -170,6 +180,8 @@ export function watchStatusFreshMs(s: WatchStatus, now: number): number {
 export interface WatchStatusMessage extends WatchStatus {
   /** The complication's short text ({@link watchShortText}). */
   short: string;
+  /** The tasks-only complication's text ({@link watchTasksText}). */
+  tasksShort: string;
   /** The Tile's line in each language ({@link watchStatusLine}); the watch shows the one for its own language. */
   line: { he: string; en: string };
   /** The moment (ms since 1970) the watch stops trusting it. */
@@ -183,5 +195,5 @@ export interface WatchStatusMessage extends WatchStatus {
  * @param now - The clock (ms).
  */
 export function watchStatusMessage(s: WatchStatus, now: number): WatchStatusMessage {
-  return { ...s, short: watchShortText(s), line: { he: watchStatusLine(s, "he"), en: watchStatusLine(s, "en") }, until: now + watchStatusFreshMs(s, now) };
+  return { ...s, short: watchShortText(s), tasksShort: watchTasksText(s), line: { he: watchStatusLine(s, "he"), en: watchStatusLine(s, "en") }, until: now + watchStatusFreshMs(s, now) };
 }

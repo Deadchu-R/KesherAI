@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONNECTOR_LIMITS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, GEMINI_CONNECTOR_OPS, mapConnectorText, parseConnectorAnswer, parseConnectorQuery } from "./hub-connector.js";
+import { CONNECTOR_LIMITS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, GEMINI_CONNECTOR_OPS, mapConnectorText, parseConnectorAnswer, parseConnectorQuery, sentUnconfirmed } from "./hub-connector.js";
 import { DEFAULT_OPT_IN, cleanOptIn, parseSealedBody } from "./hub-protocol.js";
 
 test("connector queries: only the listed ops and the hub page's actions; ids and fields checked", () => {
@@ -157,4 +157,18 @@ test("jobs and job-action: a checked job id and action; the answer keeps clean r
   assert.equal(a.jobs![0]!.title, "a fox");
   assert.equal(a.jobs![0]!.firstFile, "a.mp4");
   assert.equal(a.jobs![1]!.error!.length, 160);
+});
+
+test("sentUnconfirmed: a timed-out write is 'sent, not yet confirmed'; a read is not", () => {
+  assert.equal(sentUnconfirmed("tasks"), null);
+  const add = sentUnconfirmed("add", "busy: \"Desk\" is online but did not answer add within 8 s.")!;
+  assert.equal(add.state, "sent_unconfirmed");
+  assert.equal(add.repeatSafe, false);
+  assert.match(add.text, /^Sent to the PC, not yet confirmed as received \("Desk" is online/);
+  assert.match(add.text, /look in the list/);
+  const research = sentUnconfirmed("research")!;
+  assert.equal(research.repeatSafe, true);
+  assert.match(research.text, /same topic/);
+  assert.doesNotMatch(research.text, /\(\)/, "no empty parentheses without a reason");
+  assert.ok(sentUnconfirmed("add", "x".repeat(900))!.text.length < 500);
 });

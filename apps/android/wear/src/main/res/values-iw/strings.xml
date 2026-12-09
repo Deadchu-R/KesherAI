@@ -23,4 +23,7 @@
     <string name="complication_label">אישורי KesherAI</string>
     <string name="complication_title">קשר</string>
     <string name="complication_desc">%1$s אישורים ממתינים</string>
+    <string name="running_label">משימות KesherAI שרצות</string>
+    <string name="running_title">משימות</string>
+    <string name="running_desc">%1$s משימות רצות</string>
 </resources>

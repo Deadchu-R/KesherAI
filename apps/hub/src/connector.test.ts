@@ -505,6 +505,12 @@ test("kesher_* tools: disallowed requests are refused before sealing; another PC
   const w = await hub.connectorAsk({ op: "add", title: "x", goal: "y" }, "g1", "", 200);
   assert.ok("error" in w && /^busy: /.test(w.error) && !/tried twice/.test(w.error), JSON.stringify(w));
   assert.equal(seen.length, 1);
+  // ...and it says "sent, not yet confirmed" (it reached the PC's socket), never a plain failure.
+  assert.equal("error" in w && w.sent, true);
+  const viaTool = await tool(hub, access, "kesher_add_code", { title: "x", goal: "y", executor: "claude" });
+  assert.equal(viaTool.isError, true);
+  assert.match(viaTool.text, /^Sent to the PC, not yet confirmed as received/);
+  assert.match(viaTool.text, /Do not repeat it yet/);
   // A device cannot send the connector's query kind to a PC.
   const forged = await sealMessage({ from: other.id, to: pc.id, kind: "connector_query" }, { type: "connector_query", queryId: "q1", op: "tasks" } as never, other.keys.privateKey, pc.keys.publicKey);
   await hub.onFrame(other.id, JSON.stringify({ t: "send", env: forged }));

@@ -63,6 +63,7 @@ class CardContractTest {
             assertEquals(name, w.getInt("approvals"), s.approvals)
             assertEquals(name, w.getBoolean("quiet"), s.quiet)
             assertEquals(name, w.getString("short"), s.short)
+            assertEquals(name, w.getString("tasksShort"), s.tasksShort)
             assertEquals(name, w.getString("lineEn"), s.line(hebrew = false))
             assertEquals(name, w.getString("lineHe"), s.line(hebrew = true))
             assertEquals(name, w.getLong("until"), s.until)

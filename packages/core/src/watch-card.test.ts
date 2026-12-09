@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cardReplacesBridge, isWatchAnswerPath, watchCardOf, WATCH_ACK_TTL_MS, WATCH_PATHS } from "./watch-card.js";
-import { isWatchStatus, watchShortText, watchStatusLine, type WatchStatusMessage } from "@kesher/shared";
+import { isWatchStatus, watchShortText, watchTasksText, watchStatusLine, type WatchStatusMessage } from "@kesher/shared";
 import { phoneMessage, type PhoneMessage } from "./phone-push.js";
 
 const code = "a".repeat(32);
@@ -67,6 +67,7 @@ test("contract: the status messages' words are the shared functions' words", () 
   for (const c of contract.status.cases) {
     assert.equal(isWatchStatus(c.json), true, c.name);
     assert.equal(c.json.short, watchShortText(c.json), c.name);
+    assert.equal(c.json.tasksShort, watchTasksText(c.json), c.name);
     assert.deepEqual(c.json.line, { he: watchStatusLine(c.json, "he"), en: watchStatusLine(c.json, "en") }, c.name);
   }
 });

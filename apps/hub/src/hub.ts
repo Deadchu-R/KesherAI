@@ -1612,7 +1612,7 @@ export class Hub {
    * @param wait - How long to wait for the answer, in ms.
    * @returns The PC's answer and its name, or an error in words.
    */
-  async connectorAsk(query: Record<string, unknown>, grantId: string, device = "", wait: number = CONNECTOR_LIMITS.waitMs): Promise<{ answer: ConnectorAnswer; pc: string } | { error: string }> {
+  async connectorAsk(query: Record<string, unknown>, grantId: string, device = "", wait: number = CONNECTOR_LIMITS.waitMs): Promise<{ answer: ConnectorAnswer; pc: string } | { error: string; sent?: true }> {
     if (this.paused) return { error: "The hub is paused (hub page › Settings)." };
     const q = parseConnectorQuery({ ...query, queryId: randomB64url(12), at: this.now() });
     if (!q) return { error: "That request is not allowed." };
@@ -1665,7 +1665,7 @@ export class Hub {
    * `approve`, `job-action`) are tried once, because the first may have been done. The PC going offline between the
    * tries ends it at once with the offline reason.
    */
-  private async askPcRetry(pc: { id: string; name: string; publicKey: string }, q: ConnectorQuery, wait: number): Promise<{ answer: ConnectorAnswer; pc: string } | { error: string; timedOut?: true }> {
+  private async askPcRetry(pc: { id: string; name: string; publicKey: string }, q: ConnectorQuery, wait: number): Promise<{ answer: ConnectorAnswer; pc: string } | { error: string; timedOut?: true; sent?: true }> {
     const first = await this.askPc(pc, q, wait);
     const slow = "error" in first ? first.timedOut === true : first.answer.ok === false && /^busy:/.test(first.answer.text ?? "");
     if (!slow || !CONNECTOR_RETRY_OPS.includes(q.op)) return first;
@@ -1684,7 +1684,7 @@ export class Hub {
   }
 
   /** Seals one checked query to a PC over its open socket (never queued) and waits for its answer. */
-  private async askPc(pc: { id: string; name: string; publicKey: string }, q: ConnectorQuery, wait: number): Promise<{ answer: ConnectorAnswer; pc: string } | { error: string; timedOut?: true }> {
+  private async askPc(pc: { id: string; name: string; publicKey: string }, q: ConnectorQuery, wait: number): Promise<{ answer: ConnectorAnswer; pc: string } | { error: string; timedOut?: true; sent?: true }> {
     const key = await this.ownKey();
     if (!key) return { error: "The hub has no key yet." };
     const { queryId, ...rest } = q;
@@ -1699,7 +1699,8 @@ export class Hub {
           quiet !== undefined && quiet > 90
             ? `offline: "${pc.name}" has been silent for ${quiet} s (asleep, or its link is stale), so it did not answer in time; try again when it is awake.`
             : `busy: "${pc.name}" is online but did not answer ${q.op} within ${secs} s (its server is loaded, or an older KesherAI). Try again in a minute. A call that adds something may already have gone through: check the list before repeating.`;
-        resolve({ error, timedOut: true });
+        // `sent`: it was put on the PC's socket, so a write may have been done there (see sentUnconfirmed in shared).
+        resolve({ error, timedOut: true, sent: true });
       }, wait);
       this.asks.set(queryId, {
         pc: pc.id,

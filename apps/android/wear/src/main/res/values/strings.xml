@@ -23,4 +23,7 @@
     <string name="complication_label">KesherAI approvals</string>
     <string name="complication_title">Kesher</string>
     <string name="complication_desc">%1$s approvals waiting</string>
+    <string name="running_label">KesherAI tasks running</string>
+    <string name="running_title">Tasks</string>
+    <string name="running_desc">%1$s tasks running</string>
 </resources>

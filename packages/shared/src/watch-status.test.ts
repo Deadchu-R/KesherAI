@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WATCH_STATUS_MAX_AGE_MS, isWatchStatus, watchNextLine, watchShortText, watchStatusFreshMs, watchStatusLine, watchStatusMessage, watchStatusOf } from "./watch-status.js";
+import { WATCH_STATUS_MAX_AGE_MS, isWatchStatus, watchNextLine, watchShortText, watchStatusFreshMs, watchStatusLine, watchStatusMessage, watchStatusOf, watchTasksText } from "./watch-status.js";
 
 /** 2026-12-06 is a Sunday; local-time dates. */
 const at = (day: number, h: number, m = 0) => new Date(2026, 11, 6 + day, h, m, 0);
@@ -53,6 +53,13 @@ test("the short text: tasks, approvals with a bang, a dash for nothing, 9+ above
   assert.ok(watchShortText({ ...base, tasks: 12, approvals: 40 }).length <= 7);
 });
 
+test("the tasks-only complication text: a count, 9+ above nine", () => {
+  const base = { v: 1 as const, quiet: false, approvals: 3 };
+  assert.equal(watchTasksText({ ...base, tasks: 0 }), "0");
+  assert.equal(watchTasksText({ ...base, tasks: 4 }), "4");
+  assert.equal(watchTasksText({ ...base, tasks: 30 }), "9+");
+});
+
 test("the line in English and Hebrew, with the next change", () => {
   const s = watchStatusOf({ tasks: 2, approvals: 1, quietHours: night, now: at(1, 2) });
   assert.equal(watchStatusLine(s, "en"), "2 running · 1 waiting · Quiet until 07:00");
@@ -86,6 +93,7 @@ test("the message carries the words in both languages and when to stop trusting 
   const now = at(0, 22, 55).getTime();
   const m = watchStatusMessage(watchStatusOf({ tasks: 1, approvals: 0, quietHours: night, now }), now);
   assert.equal(m.short, "1▶");
+  assert.equal(m.tasksShort, "1");
   assert.equal(m.line.en, "1 running · Quiet from 23:00");
   assert.equal(m.line.he, "1 רצות · שקט מ-23:00");
   assert.equal(m.until, now + 5 * 60_000);

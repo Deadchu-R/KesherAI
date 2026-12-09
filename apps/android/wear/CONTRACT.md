@@ -32,7 +32,7 @@ Rules both sides keep:
 
 ## The status (`v: 1`, built by the computer: `watchStatusMessage` in packages/shared/src/watch-status.ts)
 
-`{v, tasks, approvals, quiet, next?: {use: "autonomous"|"quiet", active, at, hhmm, days, wd}, short (<=12), line: {he, en} (<=120), until (ms)}`.
+`{v, tasks, approvals, quiet, next?: {use: "autonomous"|"quiet", active, at, hhmm, days, wd}, short (<=12), tasksShort (<=2, optional: "0"…"9+", the tasks-only complication), line: {he, en} (<=120), until (ms)}`.
 The words are written by the computer in both languages; the watch picks one, shows it on the Tile only while
 `now < until`, and keeps nothing else. Counts and a clock time only: no titles, no text.
 

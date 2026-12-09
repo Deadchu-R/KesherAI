@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The newest status line from the phone ([Status]), kept in the app's private storage so the Tile still has it after the
- * watch restarts the app. A status past its time limit is never shown ([Status.fresh]). Every new status asks the Tile to
- * redraw (nothing polls).
+ * watch restarts the app. A status past its time limit is never shown ([Status.fresh]). Every new status asks the Tile and the
+ * tasks complication to redraw (nothing polls).
  */
 object StatusStore {
     private const val PREFS = "kesher_status"
@@ -41,5 +41,6 @@ object StatusStore {
         } catch (_: Exception) {
             // No Tile added: nothing to redraw.
         }
+        RunningComplicationService.refresh(c)
     }
 }

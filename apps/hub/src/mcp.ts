@@ -8,6 +8,7 @@
  * {@link Hub.sendConnectorTask}). Every call is written to the hub's activity log (tool name and connection only).
  */
 import { CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_KINDS, codeArgsFault, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
+import { sentUnconfirmed, type ConnectorOp } from "../../../packages/shared/src/hub-connector.js";
 import { parseResearchCall, RESEARCH_INPUT_SCHEMA, type ResearchSubmission } from "../../../packages/shared/src/research-submit.js";
 import { AGENT_LIMITS, batchCount, batchHowTo } from "../../../packages/shared/src/research-agents.js";
 import { designBatchHowTo } from "../../../packages/shared/src/design-agents.js";
@@ -505,7 +506,11 @@ export function connectorScrub(text: string): string {
  */
 async function viaPc(hub: Hub, grantId: string, args: Record<string, unknown>, query: Record<string, unknown>, shape: (a: ConnectorAnswer, pc: string) => { data: Record<string, unknown>; text: string }): Promise<Record<string, unknown>> {
   const r = await hub.connectorAsk(query, grantId, str(args.device, 64));
-  if ("error" in r) return toolError(r.error);
+  if ("error" in r) {
+    // A write that went out but got no answer is "sent, not yet confirmed", not a plain failure.
+    const sent = r.sent ? sentUnconfirmed(query.op as ConnectorOp, r.error) : null;
+    return sent ? { ...toolError(sent.text), structuredContent: { state: sent.state, repeatSafe: sent.repeatSafe } } : toolError(r.error);
+  }
   const a = mapConnectorText(r.answer, connectorScrub);
   if (!a.ok) return { ...toolError(a.text ?? "The PC refused."), structuredContent: { pc: r.pc, ok: false, error: a.text ?? "" } };
   const { data, text } = shape(a, r.pc);

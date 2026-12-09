@@ -10,7 +10,8 @@ API. Nothing is polled; the watch sleeps until a card arrives. A locked watch (o
 lock, refuses Approve; an expired card refuses both.
 
 An "Approvals waiting" Tile (`PendingTileService`) and a watch-face complication (`PendingComplicationService`, short
-text: the count, "!" when one needs the phone) show how many cards wait; both are redrawn when a card comes or goes.
+text: the count, "!" when one needs the phone) show how many cards wait; both are redrawn when a card comes or goes. A second complication (`RunningComplicationService`, short text: the tasks
+running, "-" once the status is stale) is redrawn on every new status line.
 
 The messages and the card format: [CONTRACT.md](CONTRACT.md), with a fixture both the computer's and the watch's tests
 read.
