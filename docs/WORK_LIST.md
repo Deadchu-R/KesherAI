@@ -1025,6 +1025,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ✅ Minecraft and Roblox modding (mod_new, mod_build) and UEFN / Verse files (FUTURE_FEATURES)
 - ✅ Fab search, installed Unreal plugins list and rebuild for another engine version (FUTURE_FEATURES)
 - ✅ Phone build targets chosen by phone model, known engine bugs checked before builds (FUTURE_FEATURES)
+- 🟨 One grounding resolver (CD-6): `ground-target.ts` returns `{rect, tier, confidence}` with tier 1 engine bridge (optional, CD-5), tier 2 UIA tree, tier 3 VLM screenshot; 8 unit tests cover every fallback and error path. ⬜ Wire into `computer_find` and the overlay bubble (needs CD-5 engine bridge + CD-2 overlay window); real run in Unity viewport vs Notepad on the PC.
 
 ## Backlog: Models and agents
 - [ ] (not urgent, Roee 8.12; research KesherAI#58 first, then build) Fast local MoE inference after a user's post (Qwen4-35B-A3B, 216 tok/s on a 12 GB RTX 5070 with Basalt 0.7.1; not verified): (a) speculative decoding (DFlash / MTP draft) for the local engine where llama-server supports it; (b) quantized KV cache (INT8/Q8) with a part of the context in VRAM and the rest in RAM, as a setting; (c) reading rarely used weights straight from the SSD (PLE) and expert offload to RAM for MoE models on his RTX 3090 24 GB + 96 GB RAM; (d) add Qwen4-35B-A3B to the model catalog (check the license: Apache 2.0, and what runs on Ampere). Basalt itself needs Blackwell (NVFP4), so it does not run on the 3090.
