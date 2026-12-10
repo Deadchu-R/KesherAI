@@ -1,0 +1,13 @@
+/* Step tiers (StepTiers.tsx): chips and long commands stay inside their box at 390 px and 1280 px. */
+.step-tier { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+.step-tier.always { color: var(--good); }
+.step-tier.blocked { color: var(--warn); }
+.step-key { overflow-wrap: anywhere; word-break: break-word; }
+.step-cmd { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.step-answers, .step-always .row { gap: 12px; }
+.step-answers button, .step-always button { min-height: 44px; max-width: 100%; white-space: normal; }
+.step-rule-text { min-width: 0; overflow-wrap: anywhere; }
+.step-rule-row button { min-height: 44px; }
+.step-task-title { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.step-approval { min-width: 0; }
+.step-approval .row > b { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }

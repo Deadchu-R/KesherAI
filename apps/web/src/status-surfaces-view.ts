@@ -23,13 +23,14 @@ export const STATUS_TOOL_KIND = {
   schedule_status: "schedule",
   computer_help_status: "computer-help",
   stuck_stop_status: "stuck-stop",
+  step_permissions_status: "step-permissions",
 } as const;
 
 /** One of the three surfaces' data kinds (also its surface id). */
 export type StatusKind = (typeof STATUS_TOOL_KIND)[keyof typeof STATUS_TOOL_KIND];
 
 /** The English titles of the items (the cards show the owner's language themselves). */
-const TITLE: Record<StatusKind, string> = { "stuck-stop": "Stop what is stuck", "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", "limit-fallback": "Limit fallback", dispatcher: "Task dispatcher", "agent-board": "All agents", logs: "Logs", "own-network": "My Tailscale network", processor: "Models in memory", "device-target": "Where heavy work runs", schedule: "Autonomous work hours", "computer-help": "After a Windows update" };
+const TITLE: Record<StatusKind, string> = { "stuck-stop": "Stop what is stuck", "step-permissions": "Agent approvals and permissions", "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", "limit-fallback": "Limit fallback", dispatcher: "Task dispatcher", "agent-board": "All agents", logs: "Logs", "own-network": "My Tailscale network", processor: "Models in memory", "device-target": "Where heavy work runs", schedule: "Autonomous work hours", "computer-help": "After a Windows update" };
 
 /**
  * The waiting tasks the dispatcher has placed, in its order (rank 1 first), at most `max` of them.

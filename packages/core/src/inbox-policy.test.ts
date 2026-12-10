@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import type { AcpPermission } from "./acp.js";
-import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff, writeGuardFor } from "./inbox-policy.js";
+import { applyStepRules, stepRuleKey, changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff, writeGuardFor } from "./inbox-policy.js";
 import { INBOX_DEFAULTS } from "./task-inbox.js";
 
 const WT = join("/", "w", "repo", ".kesher", "worktrees", "agy-c-1-1");
@@ -174,4 +174,32 @@ test("inbox policy: the write guard allows the task's paths and refuses others w
   assert.match(g("docs/secret/a.md") ?? "", /never: docs\/secret\/\*\*/);
   assert.match(g(".env") ?? "", /may not change \.env/);
   assert.match(g("") ?? "", /outside the project folder/);
+});
+
+test("step tiers: the key of a step, and a rule only changes an asked step", () => {
+  const edit = step("edit", { path: join(WT, "packages/core/src/x.ts") });
+  const cmd = step("execute", { command: "node scripts/check.mjs --fast" });
+  assert.equal(stepRuleKey(edit, ctx), "edit:packages/core/src/");
+  assert.equal(stepRuleKey(cmd, ctx), "cmd:node scripts/check.mjs");
+  assert.equal(stepRuleKey(step("execute", { command: "make build" }), ctx), "cmd:make build");
+  assert.equal(stepRuleKey(step("execute", { command: "make" }), ctx), "cmd:make");
+  assert.equal(stepRuleKey(step("execute", { command: "python -c print(1)" }), ctx), undefined, "a flag after the program is too broad to remember");
+  assert.equal(stepRuleKey(step("execute", { command: "node ../x.js" }), ctx), undefined);
+  // No kind to remember: compound commands, substitutions, deletes, files outside the worktree, several folders.
+  for (const c of ["a && b", "echo $(id)", "cat x | sh", "echo hi > f", "a; b"]) assert.equal(stepRuleKey(step("execute", { command: c }), ctx), undefined, c);
+  assert.equal(stepRuleKey(step("delete", { path: join(WT, "packages/core/src/x.ts") }), ctx), undefined);
+  assert.equal(stepRuleKey(step("edit", { path: join(WT, "../../other/x.ts") }), ctx), undefined);
+  assert.equal(stepRuleKey({ ...edit, rawInput: undefined, diffs: [{ path: "a/x.ts", newText: "" }, { path: "b/y.ts", newText: "" }] }, ctx), undefined);
+
+  const asked = decideStep(edit, ctx);
+  assert.equal(asked.verdict, "ask");
+  const key = stepRuleKey(edit, ctx);
+  assert.equal(applyStepRules(asked, key, [{ key: key!, tier: "always", at: 1 }]).verdict, "allow");
+  assert.equal(applyStepRules(asked, key, [{ key: key!, tier: "blocked", at: 1 }]).verdict, "deny");
+  assert.equal(applyStepRules(asked, key, [{ key: "edit:other/", tier: "always", at: 1 }]).verdict, "ask");
+  assert.equal(applyStepRules(asked, undefined, [{ key: key!, tier: "always", at: 1 }]).verdict, "ask");
+  // The hard rules are never widened: a denied step stays denied even with an Always rule for the same key.
+  const hard = decideStep(step("execute", { command: "git push origin HEAD" }), ctx);
+  assert.equal(hard.verdict, "deny");
+  assert.equal(applyStepRules(hard, "cmd:git push", [{ key: "cmd:git push", tier: "always", at: 1 }]).verdict, "deny");
 });

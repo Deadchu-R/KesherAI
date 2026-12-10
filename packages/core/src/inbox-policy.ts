@@ -1,6 +1,7 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import ignore from "ignore";
 import type { AcpPermission } from "./acp.js";
+import { STEP_RULE_KEY_MAX, type StepRule } from "@kesher/shared";
 import { isLocalSite } from "./control-policy.js";
 import { publicSite } from "./site-icon.js";
 
@@ -261,6 +262,55 @@ export function decideStep(p: AcpPermission, ctx: PolicyContext): PolicyVerdict 
     return { verdict: "ask", rule: "outside the allowed paths", what: shown };
   }
   return { verdict: "ask", rule: "an unknown kind of step", what: shown };
+}
+
+/**
+ * The kind of a step, for "Always allow this kind" and "Block this kind": a plain command by its program and, when
+ * it has one, its sub-command (`cmd:node script.js`, `cmd:make build`), or a file edit by its
+ * folder inside the worktree (`edit:docs/`). Compound commands (`&&`, pipes, redirects, substitutions), deletes and
+ * moves have no kind: they are always asked. Pure.
+ *
+ * @param p - The request, as acp.ts flattened it.
+ * @param ctx - The task's worktree.
+ * @returns The key, or undefined when this step cannot be remembered.
+ */
+export function stepRuleKey(p: AcpPermission, ctx: Pick<PolicyContext, "worktree">): string | undefined {
+  const f = fieldsOf(p.rawInput);
+  const kind = (p.toolKind ?? "").toLowerCase();
+  let key: string | undefined;
+  if (f.command || kind === "execute") {
+    const command = (f.command ?? p.title ?? "").trim();
+    if (!command || /[&|;<>`$()\n\r{}]/.test(command)) return undefined;
+    const words = command.split(/\s+/);
+    const head = words[0]!.toLowerCase();
+    if (!/^[\w./\\:-]{1,60}$/.test(head)) return undefined;
+    // A second word must be a clean sub-command or script path; a flag or anything odd there means no kind (too broad).
+    const sub = words[1];
+    if (sub && !(/^[\w.:/-]{1,60}$/.test(sub) && !sub.startsWith("-") && !sub.includes(".."))) return undefined;
+    key = `cmd:${sub ? `${head} ${sub}` : head}`;
+  } else if (kind === "edit") {
+    const rel = [...new Set([...f.paths, ...(p.diffs ?? []).map((d) => d.path)])].map((x) => insideWorktree(ctx.worktree, x));
+    if (!rel.length || rel.some((r) => r === undefined)) return undefined;
+    const dirs = new Set(rel.map((r) => (r!.includes("/") ? r!.slice(0, r!.lastIndexOf("/") + 1) : "./")));
+    if (dirs.size !== 1) return undefined;
+    key = `edit:${[...dirs][0]}`;
+  }
+  return key && key.length <= STEP_RULE_KEY_MAX ? key : undefined;
+}
+
+/**
+ * Applies the owner's remembered tiers to a verdict. Only a step the policy is unsure about (`ask`) can change: the
+ * hard rules (deny) and the plain allows are never touched, so a rule cannot widen what the policy forbids.
+ *
+ * @param v - The policy's verdict.
+ * @param key - The step's kind from {@link stepRuleKey}.
+ * @param rules - The owner's rules.
+ */
+export function applyStepRules(v: PolicyVerdict, key: string | undefined, rules: readonly StepRule[] | undefined): PolicyVerdict {
+  if (v.verdict !== "ask" || !key) return v;
+  const r = (rules ?? []).find((x) => x.key === key);
+  if (!r) return v;
+  return { verdict: r.tier === "always" ? "allow" : "deny", rule: r.tier === "always" ? "your rule: always allow this kind" : "your rule: blocked this kind", what: v.what };
 }
 
 /** A finding of the secrets and privacy scan. */

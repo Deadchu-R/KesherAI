@@ -114,6 +114,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "connector-tools": { fromResult: (tool, ok, _output, extra) => connectorToolsFromResult(tool, ok, extra) },
   "watch-notify-test": { fromResult: (tool, ok, _output, extra) => watchTestFromResult(tool, ok, extra) },
   "app-updates": { fromResult: (tool, ok, _output, extra) => statusFromResult("app-updates", tool, ok, extra) },
+  "step-permissions": { fromResult: (tool, ok, _output, extra) => statusFromResult("step-permissions", tool, ok, extra) },
   "stuck-stop": { fromResult: (tool, ok, _output, extra) => statusFromResult("stuck-stop", tool, ok, extra) },
   autonomy: { fromResult: (tool, ok, _output, extra) => statusFromResult("autonomy", tool, ok, extra) },
   "stale-move": { fromResult: (tool, ok, _output, extra) => statusFromResult("stale-move", tool, ok, extra) },

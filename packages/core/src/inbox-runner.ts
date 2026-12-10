@@ -1,6 +1,6 @@
 import { dataLayout } from "./data-drive.js";
 import { findLeftovers } from "./retention.js";
-import { designTaskKey, findOpenDesignProposal, findOpenDesignTask, mergeDesignGoal, planDesignDedupe } from "@kesher/shared";
+import { stepRulesOf, tierOfVerdict, withStepRule, type StepRule, designTaskKey, findOpenDesignProposal, findOpenDesignTask, mergeDesignGoal, planDesignDedupe } from "@kesher/shared";
 import { createHash, randomBytes } from "node:crypto";
 import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
@@ -12,7 +12,7 @@ import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
 import { attentionNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
-import { changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
+import { applyStepRules, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
 import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff, geminiChatRoom } from "./chat-code.js";
 import { buildChatCodeView, checkChatCodeFields, type ChatCodeCheck, type ChatCodeFields } from "./chat-code-view.js";
@@ -248,6 +248,8 @@ interface Saved {
   quota?: InboxState["quota"];
   /** The free Gemini key's limit ran out: no free-Gemini task starts before this (ms since epoch). */
   geminiUntil?: number;
+  /** The owner's remembered tiers for kinds of steps (step-tiers.ts); applied only to steps the policy is unsure about. */
+  stepRules?: StepRule[];
   /** Usage limits seen mid-run, by provider, each with its reset time (limit-fallback.ts): not tried again before then, kept over a restart. */
   limits?: LimitMemory;
   /** Every web-search backend came back empty (blocked) until this time (ms): research waits, or goes to an agent that searches by itself. */
@@ -1340,7 +1342,7 @@ export class TaskInbox {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
-      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
+      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(Array.isArray(raw.stepRules) && raw.stepRules.length ? { stepRules: stepRulesOf(raw.stepRules) } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
     } catch {
       this.saved = { tasks: [], today: { date: "", used: 0 } };
     }
@@ -1767,6 +1769,7 @@ export class TaskInbox {
       ...(quota ? { quota } : {}),
       ...(this.limitsView().length ? { limits: this.limitsView() } : {}),
       runHere: here,
+      ...(this.saved.stepRules?.length ? { stepRules: this.saved.stepRules } : {}),
       ...(this.s.repo ? { project: basename(this.s.repo) } : {}),
       models: pickableModels(this.saved.models),
       opencode: await this.opencodeState(),
@@ -4582,8 +4585,11 @@ export class TaskInbox {
 
   /** One permission request: the policy decides, or the user does (the task waits; denied after 30 minutes). */
   private async permission(t: InboxTaskView, a: Active, p: AcpPermission, ctx: Parameters<typeof decideStep>[1]): Promise<string | undefined> {
-    const v = decideStep(p, ctx);
-    const rec = { at: this.now(), verdict: v.verdict, what: v.what, rule: v.rule } as NonNullable<InboxTaskView["decisions"]>[number];
+    const base = decideStep(p, ctx);
+    // The owner's remembered tiers only decide a step the policy is unsure about; its hard rules stay as they are.
+    const ruleKey = base.verdict === "ask" ? stepRuleKey(p, ctx) : undefined;
+    const v = applyStepRules(base, ruleKey, this.saved.stepRules);
+    const rec = { at: this.now(), verdict: v.verdict, what: v.what, rule: v.rule, tier: tierOfVerdict(v.verdict) } as NonNullable<InboxTaskView["decisions"]>[number];
     t.decisions = [...(t.decisions ?? []), rec].slice(-60);
     if (v.verdict !== "ask") {
       void this.save();
@@ -4596,7 +4602,7 @@ export class TaskInbox {
       return optionFor(p, "deny");
     }
     const ms = this.d.approvalMs ?? 30 * 60_000;
-    const pending: InboxApprovalAsk = { requestId: `${t.id}-${t.decisions.length}`, what: v.what, ...(p.title ? { why: p.title.slice(0, 300) } : {}), where: t.branch, rule: v.rule, until: this.now() + ms };
+    const pending: InboxApprovalAsk = { requestId: `${t.id}-${t.decisions.length}`, what: v.what, ...(p.title ? { why: p.title.slice(0, 300) } : {}), where: t.branch, rule: v.rule, until: this.now() + ms, ...(ruleKey ? { ruleKey } : {}) };
     t.pending = pending;
     t.status = "needs-approval";
     await this.save();
@@ -4623,13 +4629,40 @@ export class TaskInbox {
    *
    * @param id - The task.
    * @param requestId - From its `pending`.
-   * @param decision - Allow once or deny.
+   * @param decision - Allow once or deny; `allow-always` / `deny-always` also remember the step's kind (Always-allow or
+   *   Blocked tier, see step-tiers.ts) when it has one.
    */
-  async answer(id: string, requestId: string, decision: "allow" | "deny"): Promise<boolean> {
+  async answer(id: string, requestId: string, decision: "allow" | "deny" | "allow-always" | "deny-always"): Promise<boolean> {
     await this.load();
     const t = this.find(id);
     if (!this.active || this.active.id !== id || t.pending?.requestId !== requestId || !this.active.answer) return false;
-    this.active.answer(decision === "allow" ? "allow" : "deny");
+    const key = t.pending.ruleKey;
+    if (key && (decision === "allow-always" || decision === "deny-always")) {
+      this.saved.stepRules = withStepRule(this.saved.stepRules, { key, tier: decision === "allow-always" ? "always" : "blocked", at: this.now() });
+    }
+    this.active.answer(decision === "allow" || decision === "allow-always" ? "allow" : "deny");
+    return true;
+  }
+
+  /** The owner's remembered tiers for kinds of steps. */
+  async stepRules(): Promise<StepRule[]> {
+    await this.load();
+    return [...(this.saved.stepRules ?? [])];
+  }
+
+  /**
+   * Takes a remembered tier back, so that kind of step is asked again.
+   *
+   * @param key - The rule's key.
+   * @returns Whether there was such a rule.
+   */
+  async removeStepRule(key: string): Promise<boolean> {
+    await this.load();
+    const before = this.saved.stepRules?.length ?? 0;
+    this.saved.stepRules = (this.saved.stepRules ?? []).filter((r) => r.key !== key);
+    if (!this.saved.stepRules.length) delete this.saved.stepRules;
+    if (before === (this.saved.stepRules?.length ?? 0)) return false;
+    await this.save();
     return true;
   }
 
