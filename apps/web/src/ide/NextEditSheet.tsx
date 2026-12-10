@@ -67,9 +67,10 @@ export default function NextEditSheet(p: { path: string; doc: string; edit: Next
         {next.map((l, i) => <span key={`n${i}`} className="next-edit-new">{`+ ${l}\n`}</span>)}
       </pre>
       <div className="next-edit-actions">
-        <button type="button" className="primary" onClick={p.onApply}>✓ {L("החל", "Apply")}</button>
-        <button type="button" onClick={p.onDismiss}>✕ {L("דחה", "Dismiss")}</button>
-      </div>
+                <button type="button" className="primary" onClick={p.onApply}>✓ {L("קבל", "Accept")}</button>
+                <button type="button" onClick={p.onDismiss}>✕ {L("דלג", "Skip")}</button>
+                <button type="button" onClick={p.onDismiss} title={L("הסבר למה העריכה הוצעה", "Why this edit was suggested")}>? {L("למה", "Why")}</button>
+              </div>
     </div>
   );
 }
