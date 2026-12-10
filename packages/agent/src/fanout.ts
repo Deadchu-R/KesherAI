@@ -2,8 +2,9 @@
  * `fanout_synthesize` (research 1.12, "models talking to each other"): a planner splits a request into 3-6 small
  * read-only questions, workers answer them in isolated contexts (each sees only its own question and the request, never
  * the chat history or each other), and a synthesizer writes one answer from their typed reports (role-report.ts).
- *  - local models share one GPU, so at most 2 workers run at once (default 1) and the caller can give each role its
- *    own model turn (a different family as worker and synthesizer catches more);
+ *  - a local model answers one worker at a time (one GPU, one RAM) while the cloud runs four — a Semaphore gates every
+ *    worker — and the caller can give each role its own model turn (a different family as worker and synthesizer
+ *    catches more);
  *  - nothing here gives a role tools: a caller that wants read-only tools wraps the worker's model turn;
  *  - every hop is reported through `onHop` so it can be stored and inspected, and a failing worker only loses its own hop.
  */
@@ -31,8 +32,10 @@ export interface FanoutOptions {
   synthesizer: ModelTurn;
   /** How many small questions to ask for, clamped to 3-6 (default 3). */
   workers?: number;
-  /** How many workers run at once, clamped to 1-2 (default 1: one local GPU). */
+  /** How many workers run at once, clamped to 1-4 (default 1 for a local model, 4 for the cloud). */
   concurrency?: number;
+  /** The workers' model id as provider/model, to tell a local model (Ollama, localhost) from a cloud one. */
+  workerModel?: string;
   /** Most tokens one worker may write (default 400). */
   workerTokens?: number;
   /** Called for every finished hop, in the order they finish. */
@@ -50,6 +53,37 @@ export interface FanoutResult {
 
 /** Clamps a count option to a range, with a default for anything that is not a number. */
 const clampInt = (v: number | undefined, lo: number, hi: number, dflt: number): number => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v!))) : dflt);
+
+/** The workers' model id as provider/model: a model that runs on this computer (Ollama, a server on localhost) answers one request at a time. */
+const LOCAL_MODEL = /ollama|localhost|11434/i;
+
+/** Runs at most `limit` calls at once: `acquire` waits for a slot and hands back the function that frees it. */
+class Semaphore {
+  /** How many calls run at once right now. */
+  private active = 0;
+  /** The calls waiting for a slot; each release wakes the first one. */
+  private readonly waiting: Array<() => void> = [];
+  /** How many calls may run at once. */
+  private readonly limit: number;
+
+  /** @param limit - The most calls that may run at once. */
+  constructor(limit: number) {
+    this.limit = limit;
+  }
+
+  /** Waits until a slot is free. @returns The function that frees the slot — call it in a `finally`. */
+  async acquire(): Promise<() => void> {
+    while (this.active >= this.limit) await new Promise<void>((free) => this.waiting.push(free));
+    this.active++;
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      this.active--;
+      this.waiting.shift()?.();
+    };
+  }
+}
 
 /**
  * Reads the planner's answer as a list of small questions: JSON `{"subtasks": [...]}`, else numbered or bulleted lines.
@@ -82,7 +116,11 @@ export function parseSubtasks(text: string, max: number): string[] {
  */
 export async function fanoutSynthesize(question: string, opts: FanoutOptions, signal: AbortSignal): Promise<FanoutResult> {
   const n = clampInt(opts.workers, 3, 6, 3);
-  const slots = clampInt(opts.concurrency, 1, 2, 1);
+  // One GPU answers one request at a time — a local model (Ollama, localhost), and an unknown id too, so a run never
+  // guesses its way into thrashing the RAM/VRAM — while the cloud's APIs take four (research 1.12, max_parallel).
+  const isLocal = !opts.workerModel || LOCAL_MODEL.test(opts.workerModel);
+  const gate = new Semaphore(isLocal ? 1 : 4);
+  const slots = clampInt(opts.concurrency, 1, 4, isLocal ? 1 : 4);
   const hops: FanoutHop[] = [];
   const hop = (h: FanoutHop) => { hops.push(h); opts.onHop?.(h); };
   const ask = async (model: ModelTurn, system: string, user: string, maxTokens: number, schema?: Record<string, unknown>): Promise<string> => {
@@ -108,6 +146,7 @@ export async function fanoutSynthesize(question: string, opts: FanoutOptions, si
       const i = next++;
       if (i >= subtasks.length) return;
       const subtask = subtasks[i]!;
+      const release = await gate.acquire();
       try {
         const text = await ask(opts.worker, `You are a researcher answering one small question for a larger request. You see only this question and the request. ${ROLE_REPORT_INSTRUCTION}`, `Request:\n${question}\n\nYour question:\n${subtask}`, opts.workerTokens ?? 400, ROLE_REPORT_SCHEMA);
         const report = roleReportOrText(text);
@@ -115,6 +154,8 @@ export async function fanoutSynthesize(question: string, opts: FanoutOptions, si
         hop({ role: "worker", index: i, subtask, text, report });
       } catch {
         hop({ role: "worker", index: i, subtask, text: "", failed: true });
+      } finally {
+        release();
       }
     }
   };

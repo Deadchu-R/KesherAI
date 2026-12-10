@@ -1,6 +1,7 @@
 import { fanoutSynthesize, type AgentTool, type FanoutHop } from "@kesher/agent";
 import { FANOUT_TRACE_KIND, parseFanoutTrace, type FanoutTrace } from "@kesher/shared";
-import type { DelegateOptions } from "./delegate.js";
+import type { DelegateOptions, HelperModel } from "./delegate.js";
+import type { HelperKind } from "./chat-helpers.js";
 
 /**
  * The lead's `fanout_synthesize` tool (research 1.12, "models talking to each other"): the chat's model hands a
@@ -65,7 +66,7 @@ export function fanoutTrace(question: string, hops: readonly { hop: FanoutHop; m
 /**
  * The `fanout_synthesize` tool.
  *
- * @param o - The chat's side, as for delegate: `currentModel` plans and writes, the research role's model (`modelFor`) works.
+ * @param o - The chat's side, as for delegate: `currentModel` runs a role with no model of its own, `modelFor` resolves each role's model ("build" for the planner and the synthesizer that signs the answer, "research" for the workers).
  * @returns The tool.
  */
 export function fanoutTool(o: Pick<DelegateOptions, "currentModel" | "turnFor" | "modelFor">): AgentTool {
@@ -88,20 +89,37 @@ export function fanoutTool(o: Pick<DelegateOptions, "currentModel" | "turnFor" |
       if (!question) throw new Error("Give the question.");
       const lead = o.currentModel();
       if (!lead) throw new Error("No model to run it.");
-      // The workers use the research role's model from Settings (the user's choice), else the chat's.
-      const workerId = o.modelFor ? (await o.modelFor({ kind: "research" })).modelId : lead;
+      // Every role resolves its own model from Settings (research 1.12): the planner and the synthesizer — the critic
+      // that signs the answer — take the strong "build" choice, the workers the "research" role's model. A model that
+      // still has to be loaded beside or instead of the chat's comes back with `prepare`, which this tool cannot run
+      // (it has no helper control), so the chat's model takes that role.
+      const roleModel = async (kind: HelperKind): Promise<string> => {
+        if (!o.modelFor) return lead;
+        let m: HelperModel | undefined;
+        try {
+          m = await o.modelFor({ kind });
+        } catch {
+          m = undefined;
+        }
+        return m && !m.prepare ? m.modelId : lead;
+      };
+      const plannerId = await roleModel("build");
+      const workerId = await roleModel("research");
+      const criticId = plannerId;
       const leadTurn = o.turnFor(lead);
+      const turnFor = (id: string) => (id === lead ? leadTurn : o.turnFor(id));
       const start = Date.now();
       const done: { hop: FanoutHop; model: string; ms: number }[] = [];
       const r = await fanoutSynthesize(
         question,
         {
-          planner: leadTurn,
-          worker: workerId === lead ? leadTurn : o.turnFor(workerId),
-          synthesizer: leadTurn,
+          planner: turnFor(plannerId),
+          worker: turnFor(workerId),
+          synthesizer: turnFor(criticId),
           ...(typeof input.workers === "number" ? { workers: input.workers } : {}),
+          workerModel: workerId,
           onHop: (h) => {
-            done.push({ hop: h, model: h.role === "worker" ? workerId : lead, ms: Date.now() - start });
+            done.push({ hop: h, model: h.role === "planner" ? plannerId : h.role === "worker" ? workerId : criticId, ms: Date.now() - start });
             ctx.progress?.(hopLine(h));
           },
         },

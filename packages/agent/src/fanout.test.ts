@@ -40,14 +40,25 @@ test("plan, isolated workers, synthesis; every hop is reported", async () => {
   assert.ok(seen[0]!.includes("what is X") && !seen[0]!.includes("what is Y"));
 });
 
-test("concurrency is capped at 2 and defaults to 1", async () => {
-  const run = async (concurrency?: number) => {
+test("concurrency is capped at 4 and defaults to 1 when no model id says otherwise", async () => {
+  const run = async (opts: { concurrency?: number; workerModel?: string } = {}) => {
     const gate = { now: 0, peak: 0 };
-    await fanoutSynthesize("q", { planner: model(() => '{"subtasks":["a","b","c","d","e"]}'), worker: model(() => report("f"), gate), synthesizer: model(() => "ok"), ...(concurrency ? { concurrency, workers: 5 } : { workers: 5 }) }, sig);
+    await fanoutSynthesize("q", { planner: model(() => '{"subtasks":["a","b","c","d","e"]}'), worker: model(() => report("f"), gate), synthesizer: model(() => "ok"), workers: 5, ...opts }, sig);
     return gate.peak;
   };
   assert.equal(await run(), 1);
-  assert.equal(await run(9), 2);
+  assert.equal(await run({ concurrency: 9 }), 1); // no model id: counts as local, one worker at a time
+  assert.equal(await run({ concurrency: 9, workerModel: "openai/gpt-5" }), 4);
+});
+
+test("four delayed workers: a local model answers one at a time, the cloud four at once", async () => {
+  const run = async (workerModel: string) => {
+    const gate = { now: 0, peak: 0 };
+    await fanoutSynthesize("q", { planner: model(() => '{"subtasks":["a","b","c","d"]}'), worker: model(() => report("f"), gate), synthesizer: model(() => "ok"), workers: 4, concurrency: 4, workerModel }, sig);
+    return gate.peak;
+  };
+  assert.equal(await run("ollama/qwen3"), 1);
+  assert.equal(await run("openai/gpt-5"), 4);
 });
 
 test("a failing worker loses only its hop; no usable report gives an empty answer", async () => {
