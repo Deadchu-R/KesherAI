@@ -66,7 +66,7 @@ export function unpackProject(bytes) {
   if (bytes.length > PROJECT_LIMITS.bytes) throw new Error("The project is too big.");
   if (new TextDecoder().decode(bytes.subarray(0, MAGIC.length)) !== MAGIC) throw new Error("Not a sound project.");
   const hl = new DataView(bytes.buffer, bytes.byteOffset, bytes.length).getUint32(MAGIC.length, true);
-  if (hl > PROJECT_LIMITS.header || MAGIC.length + 4 + hl > bytes.length) throw new Error("The project is damaged.");
+  if (hl > PROJECT_LIMITS.header || MAGIC.length + 4 + hl >= bytes.length) throw new Error("The project is damaged.");
   let h;
   try { h = JSON.parse(new TextDecoder().decode(bytes.subarray(MAGIC.length + 4, MAGIC.length + 4 + hl))); } catch { throw new Error("The project is damaged."); }
   if (!h || h.v !== 1 || !Array.isArray(h.layers) || h.layers.length > PROJECT_LIMITS.tracks) throw new Error("The project is damaged.");

@@ -157,7 +157,7 @@ export function rippleDelete<T extends TimelineClip & { id?: number }>(clips: re
     // The parts before and after the range, as played inside this clip.
     const head = lo > start ? lo - start : 0, tail = hi < end ? end - hi : 0;
     const piece = (from: number, to: number, ta: number, tb: number, cutStart: boolean): T | undefined => {
-      if (to - from < MIN_SOURCE - 1e-9) return undefined;
+      if (to - from < MIN_SOURCE - 1e-6) return undefined;
       const p = { ...c, from: round3(from), to: round3(to) } as T & Record<string, unknown>;
       if (cutStart) delete p.into;
       for (const k of ["opacity", "scale", "x", "y", "cb", "cc", "cs"] as const) if (c[k]?.length) p[k] = sliceKeys(c[k], ta, tb, 1);

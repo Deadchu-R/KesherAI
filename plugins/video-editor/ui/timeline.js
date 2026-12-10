@@ -84,7 +84,7 @@
       if (hi <= start || lo >= end) { out.push(c); continue; }
       const head = lo > start ? lo - start : 0, tail = hi < end ? end - hi : 0;
       const piece = (from, to, ta, tb, cutStart) => {
-        if (to - from < MIN_SOURCE - 1e-9) return undefined;
+        if (to - from < MIN_SOURCE - 1e-6) return undefined;
         const p = { ...c, from: round3(from), to: round3(to) };
         if (cutStart) delete p.into;
         for (const k of CURVES) if (c[k]?.length) p[k] = slice(c[k], ta, tb, 1);
