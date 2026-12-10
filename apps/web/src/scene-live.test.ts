@@ -9,6 +9,7 @@ import {
   modelSeesDefault,
   tokenProvider,
 } from "./scene-live";
+import { parseSceneLiveEngine } from "./SceneLiveSurface";
 
 test("downscale: the long edge is capped at 1024 and the proportions are kept", () => {
   const d = frameDownscale(1920, 1080);
@@ -58,4 +59,15 @@ test("defaults: model sees the view on for a local model, off for a cloud one", 
   assert.equal(modelSeesDefault("local"), true);
   assert.equal(modelSeesDefault("server"), true);
   assert.equal(modelSeesDefault("cloud"), false);
+});
+
+test("parseSceneLiveEngine: reads a valid engine from JSON data and falls back to unity", () => {
+  assert.equal(parseSceneLiveEngine('"unreal"'), "unreal");
+  assert.equal(parseSceneLiveEngine('"godot"'), "godot");
+  assert.equal(parseSceneLiveEngine('"unity"'), "unity");
+  // Missing, empty, invalid JSON or an unknown engine all fall back to unity.
+  assert.equal(parseSceneLiveEngine(undefined), "unity");
+  assert.equal(parseSceneLiveEngine(""), "unity");
+  assert.equal(parseSceneLiveEngine("not-json"), "unity");
+  assert.equal(parseSceneLiveEngine('"blender"'), "unity");
 });

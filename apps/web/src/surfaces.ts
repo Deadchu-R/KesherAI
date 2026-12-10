@@ -235,15 +235,27 @@ export const BUILT_IN: readonly ChatSurface[] = [
     tools: ["make_3d"],
   }),
   // Unity, Unreal and Godot scenes: the hierarchy and diff panel, one item per engine (ScenesPanel.tsx).
-  viewSurface({
-    id: "scenes",
-    title: { he: "סצנות", en: "Scenes" },
-    kinds: ["scene"],
-    card: () => import("./ScenesPanel").then((m) => ({ default: m.ScenesCard })),
-    panel: () => import("./ScenesPanel").then((m) => ({ default: m.ScenesPanel })),
-    panelClass: "scenes-panel",
-    tools: Object.keys(SCENE_TOOLS),
-  }),
+      viewSurface({
+        id: "scenes",
+        title: { he: "סצנות", en: "Scenes" },
+        kinds: ["scene"],
+        card: () => import("./ScenesPanel").then((m) => ({ default: m.ScenesCard })),
+        panel: () => import("./ScenesPanel").then((m) => ({ default: m.ScenesPanel })),
+        panelClass: "scenes-panel",
+        tools: Object.keys(SCENE_TOOLS),
+      }),
+      // Live scene view in the chat (research r-20261128-05 stage 1): a standalone card + panel that streams the
+      // engine's newest frame with "live view" and "model sees the view" switches. The engine is carried in the item's
+      // data field as a JSON-encoded SceneEngine; convId ties it to the current conversation. Phone defaults to off.
+      viewSurface({
+        id: "scene-live",
+        title: { he: "תצוגה חיה", en: "Live view" },
+        kinds: ["scene-live"],
+        card: () => import("./SceneLiveSurface").then((m) => ({ default: m.SceneLiveCard })),
+        panel: () => import("./SceneLiveSurface").then((m) => ({ default: m.SceneLivePanel })),
+        panelClass: "scenes-panel",
+        tools: [],
+      }),
   // Video and sound open in their own surface (player, waveform, ask); the editor plugins are its "Full editor". Each
   // trim is a new file in the chat's shared/ folder (MediaSurface.tsx).
   viewSurface({
