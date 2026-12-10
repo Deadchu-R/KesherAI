@@ -225,12 +225,12 @@ const SCREENS = [
   }, focus: ".tabpage[data-page=adjust]" },
   // The picture editor's Liquify tool bar (mode, strength, hint), opened by choosing the tool.
   { id: "image-liquify", plugin: "image-editor/ui/editor.html", expect: /(Strength|עוצמה)/, label: "Picture editor > Liquify bar", steps: async (p) => {
-    await p.locator("[data-tool=liquify]").first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.evaluate(() => (document.querySelector("[data-tool=liquify]"))?.click());
     await p.waitForTimeout(300);
   }, focus: "#context" },
   // The picture editor's Refine brush bar (range, shift, hint; size and hardness are shared with the brushes).
   { id: "image-refine-brush", plugin: "image-editor/ui/editor.html", expect: /(Shift edge|הזזת קצה)/, label: "Picture editor > Refine brush bar", steps: async (p) => {
-    await p.locator("[data-tool=refinebrush]").first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.evaluate(() => (document.querySelector("[data-tool=refinebrush]"))?.click());
     await p.waitForTimeout(300);
   }, focus: "#context" },
   // The picture editor's Export sizes dialog (preset list with long Hebrew / English names, colour, buttons).
