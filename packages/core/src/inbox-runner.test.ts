@@ -1286,14 +1286,16 @@ test("dispatcher on: an auto task goes to the top pick, waiting rows get their r
   }
 });
 
-test("dispatcher: the hard rules hold (a sensitive task never goes to GhostCLI or Claude), and off restores the old routing exactly", async () => {
+test("dispatcher: the hard rules hold (a sensitive task goes only to Claude, never GhostCLI or Gemini), and off restores the old routing exactly", async () => {
   const { root, inbox, log } = await dispatchInbox({ "r-20261128-93": DISPATCH_TASK("r-20261128-93", "high") });
   try {
     await inbox.sync();
     const t = await inbox.task("r-20261128-93");
-    assert.equal(t.runBy, "gemini", "nobody the rules allow is open: the routing table's pick waits, never GhostCLI");
-    const row = (await log.newest())[0]!;
-    assert.ok(row.excluded.some((e) => e.executor === "ghostcli") && row.excluded.some((e) => e.executor === "opus"));
+    // Sorted as sensitive when it was added (high risk): an "auto" task goes only to Claude, so neither the free Gemini
+    // key nor GhostCLI ever sees it, and the dispatcher's scorer is not asked.
+    assert.equal(t.runBy, "opus", "a sensitive auto task goes to Claude, never GhostCLI or Gemini");
+    assert.equal(t.sensitivity?.level, "sensitive");
+    assert.deepEqual(await log.newest(), []);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -116,6 +116,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "app-updates": { fromResult: (tool, ok, _output, extra) => statusFromResult("app-updates", tool, ok, extra) },
   "autonomy-budget": { fromResult: (tool, ok, _output, extra) => statusFromResult("autonomy-budget", tool, ok, extra) },
   "step-permissions": { fromResult: (tool, ok, _output, extra) => statusFromResult("step-permissions", tool, ok, extra) },
+  "task-sensitivity": { fromResult: (tool, ok, _output, extra) => statusFromResult("task-sensitivity", tool, ok, extra) },
   "stuck-stop": { fromResult: (tool, ok, _output, extra) => statusFromResult("stuck-stop", tool, ok, extra) },
   autonomy: { fromResult: (tool, ok, _output, extra) => statusFromResult("autonomy", tool, ok, extra) },
   "stale-move": { fromResult: (tool, ok, _output, extra) => statusFromResult("stale-move", tool, ok, extra) },

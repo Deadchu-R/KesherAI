@@ -8,7 +8,7 @@
  * pages/DispatcherSurface.tsx) read the live state and act through the pages' own API routes, without a model turn.
  */
 import type { AgentTool } from "@kesher/agent";
-import { agentBoardOf, type AgentBoard, type AgentTaskLike, type TaskReview } from "@kesher/shared";
+import { agentBoardOf, filterBySensitivity, sensitivityCounts, sensitivityReasonText, byCategoryOrder, type SensitivityLike, type AgentBoard, type AgentTaskLike, type TaskReview } from "@kesher/shared";
 import { JOB_KINDS, type DeviceProfile, type JobKind, type JobNeed, type JobTarget } from "./device-profile.js";
 import { downtimeText, cleanFailoverOrder, cleanRunChoice, dispatchConfigOf, FAILOVER_DEFAULTS, limitSwitchLine, isScheduleUse, nextScheduleChange, normalizeSchedule, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings, type LimitStatusRow, type RunChoice, type ScheduleUse } from "@kesher/shared";
 
@@ -251,6 +251,19 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
         const at = now();
         const tasks = (await d.tasks?.().catch(() => undefined)) ?? [];
         return { output: agentBoardText(agentBoardOf(tasks, at)), surface: { kind: "agent-board", data: { at } } };
+      },
+    },
+    {
+      risk: "read",
+      spec: { name: "task_sensitivity_status", description: "Shows which inbox tasks are sensitive (security words, high risk, a security path or private data) and which are clean, in the order of the work list's categories. Sensitive tasks go only to Claude or the local model; clean ones may go to the external pool. The card filters all / sensitive / clean and can check the labels again; nothing is moved from it.", inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["all", "sensitive", "clean"], description: "Which tasks to list (default sensitive)." } } } },
+      async run(input) {
+        const raw = (input as { filter?: unknown } | undefined)?.filter;
+        const filter = raw === "all" || raw === "clean" ? raw : "sensitive";
+        const tasks = ((await d.tasks?.().catch(() => undefined)) ?? []) as readonly (SensitivityLike & { id?: string; title?: string; status?: string })[];
+        const n = sensitivityCounts(tasks);
+        const rows = byCategoryOrder(filterBySensitivity(tasks, filter)).filter((t) => !["done", "failed", "declined", "skipped", "partial"].includes(t.status ?? "")).slice(0, 15);
+        const lines = rows.map((t) => `${t.id ?? "?"} [${t.category ?? "-"}] ${String(t.title ?? "").slice(0, 80)}${sensitivityReasonText(t) ? ` (${sensitivityReasonText(t)})` : ""}`);
+        return { output: `Tasks: ${n.sensitive} sensitive, ${n.clean} clean. Open ${filter === "all" ? "" : `${filter} `}tasks by category:\n${lines.join("\n") || "none"}`, surface: { kind: "task-sensitivity", data: { at: now() } } };
       },
     },
     {
