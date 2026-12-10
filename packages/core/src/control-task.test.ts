@@ -205,7 +205,7 @@ test("the routes run a task from this computer and refuse other devices and bad 
   const f = fake({ gemini: s.p });
   const tasks = new ControlTasks(f.host, Date.now, instant);
   const app = Fastify();
-  await controlTaskRoutes(app, { controlTasks: tasks } as unknown as KesherServices);
+  await controlTaskRoutes(app, { controlTasks: tasks, config: {} } as unknown as KesherServices);
   await app.ready();
   const away = { remoteAddress: "203.0.113.7", headers: { host: "x.trycloudflare.com", "cf-connecting-ip": "203.0.113.7" } };
   assert.equal((await app.inject({ method: "POST", url: "/api/control/tasks", ...away, payload: { goal: "open notepad" } })).statusCode, 403);
