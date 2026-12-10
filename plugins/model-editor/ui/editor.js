@@ -17,7 +17,7 @@ import { kindOfName, saveAs, setHebrew as setOpenHebrew, wireOpen } from "./open
 import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.js";
 import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
-import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
+import { BooleanError, booleanMeshesAsync, loadBoolean } from "./boolean-op.js";
 import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
 import { cleanMode, cleanPickMode, isAtOrigin, nearestVertex, originFromWords, originPoint, recentre } from "./origin.js";
 import { relaxUV, seamsByAngle, unwrapBySeams } from "./uv-unwrap.js";
@@ -2118,9 +2118,8 @@ async function booleanChosen() {
   $("boolWith").value = "";
   if (!a || !b || a === b || !b.parent) return msg(T("boolNeed", "Choose a part, then another part for the operation"), true);
   busy(T("boolBusy", "Working out the union / subtract / intersect…"));
-  try {
-    const wasm = await loadBoolean();
-    const r = booleanMeshes(wasm, op, worldMesh(a), worldMesh(b));
+      try {
+        const r = await booleanMeshesAsync(op, worldMesh(a), worldMesh(b));
     remember();
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));

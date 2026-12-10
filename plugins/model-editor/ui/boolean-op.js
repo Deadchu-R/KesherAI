@@ -28,7 +28,94 @@ export function loadBoolean(loader = defaultLoader) {
   return loading;
 }
 /** Forget the loaded library (tests). */
-export function resetBoolean() { loading = null; }
+export function resetBoolean() { loading = null; workerPool = null; }
+
+// ---------- Web Worker pool for non-destructive CSG off the main thread ----------
+let workerPool = null;
+const WORKER_URL = new URL("./boolean-worker.js", import.meta.url);
+
+/**
+ * Returns a ready worker, creating and initialising it once with the decoded WASM binary.
+ * The same worker is reused across calls so the WASM stays loaded between booleans.
+ */
+async function getWorker() {
+  if (typeof Worker === "undefined") throw new BooleanError("load", "Workers not supported");
+  workerPool ??= (async () => {
+    const w = new Worker(WORKER_URL, { type: "module" });
+    let initId = 0;
+    const [{ default: b64 }] = await Promise.all([import("./vendor/manifold/manifold-wasm.js")]);
+    const bin = Uint8Array.from(globalThis.atob(b64), (c) => c.charCodeAt(0));
+    await new Promise((resolve, reject) => {
+      const id = ++initId;
+      const onMsg = (e) => {
+        if (e.data?.id !== id) return;
+        w.removeEventListener("message", onMsg);
+        w.removeEventListener("error", onErr);
+        if (e.data.ok) resolve(); else reject(new BooleanError("load", e.data.error || "worker init failed"));
+      };
+      const onErr = (err) => {
+        w.removeEventListener("message", onMsg);
+        w.removeEventListener("error", onErr);
+        reject(new BooleanError("load", String(err?.message ?? err)));
+      };
+      w.addEventListener("message", onMsg);
+      w.addEventListener("error", onErr);
+      w.postMessage({ id, type: "init", wasmBinary: bin }, [bin.buffer]);
+    });
+    return w;
+  })();
+  try { return await workerPool; } catch (e) { workerPool = null; throw e; }
+}
+
+let nextReqId = 0;
+/**
+ * Runs a boolean through the Web Worker so the UI thread stays responsive. Falls back to the
+ * main-thread path when workers are unavailable or fail, so existing behaviour is preserved.
+ * @param {"union"|"subtract"|"intersect"} op
+ * @param {{ positions: ArrayLike<number>, index?: ArrayLike<number> | null }} a
+ * @param {{ positions: ArrayLike<number>, index?: ArrayLike<number> | null }} b
+ * @returns {Promise<{ positions: Float32Array, index: Uint32Array }>}
+ */
+export async function booleanMeshesAsync(op, a, b) {
+  if (!BOOLEAN_OPS.includes(op)) throw new BooleanError("input", `Unknown operation: ${op}`);
+  try {
+    const worker = await getWorker();
+    const id = ++nextReqId;
+    const aPos = a.positions instanceof Float32Array ? a.positions : Float32Array.from(a.positions);
+    const aIdx = a.index == null ? null : a.index instanceof Uint32Array ? a.index : Uint32Array.from(a.index);
+    const bPos = b.positions instanceof Float32Array ? b.positions : Float32Array.from(b.positions);
+    const bIdx = b.index == null ? null : b.index instanceof Uint32Array ? b.index : Uint32Array.from(b.index);
+    const transfer = [aPos.buffer, bPos.buffer];
+    if (aIdx) transfer.push(aIdx.buffer);
+    if (bIdx) transfer.push(bIdx.buffer);
+    return await new Promise((resolve, reject) => {
+      const onMsg = (e) => {
+        if (e.data?.id !== id) return;
+        worker.removeEventListener("message", onMsg);
+        worker.removeEventListener("error", onErr);
+        if (e.data.ok) resolve({ positions: e.data.positions, index: e.data.index });
+        else {
+          const err = String(e.data.error || "");
+          const code = err.startsWith("open:") ? "open" : err.startsWith("empty:") ? "empty" : "input";
+          reject(new BooleanError(code, err.replace(/^(open|empty):/, "")));
+        }
+      };
+      const onErr = (err) => {
+        worker.removeEventListener("message", onMsg);
+        worker.removeEventListener("error", onErr);
+        reject(new BooleanError("load", String(err?.message ?? err)));
+      };
+      worker.addEventListener("message", onMsg);
+      worker.addEventListener("error", onErr);
+      worker.postMessage({ id, type: "boolean", op, a: { positions: aPos, index: aIdx }, b: { positions: bPos, index: bIdx } }, transfer);
+    });
+  } catch (e) {
+    // Fall back to the synchronous main-thread path so the feature still works where workers cannot run.
+    if (e instanceof BooleanError && e.code !== "load") throw e;
+    const wasm = await loadBoolean();
+    return booleanMeshes(wasm, op, a, b);
+  }
+}
 
 async function defaultLoader() {
   const [{ default: init }, { default: b64 }] = await Promise.all([import("./vendor/manifold/manifold.js"), import("./vendor/manifold/manifold-wasm.js")]);
