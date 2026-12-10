@@ -96,7 +96,7 @@ export function crc32(bytes) { let c = 0xffffffff; for (let i = 0; i < bytes.len
  * @returns The ZIP's bytes.
  */
 export function makeZip(files) {
-  const enc = new TextEncoder(), chunks = [], central = [];
+  const enc = new globalThis.TextEncoder(), chunks = [], central = [];
   let offset = 0;
   const u16 = (v) => [v & 255, (v >>> 8) & 255], u32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
   for (const f of files) {
