@@ -2119,9 +2119,18 @@
     // The whole stack (blend modes, masks, opacity, lookup-table and matrix adjustment layers) is composed on the graphics
     // card when it can; blur and colour ranges (`glItem` answers null) keep the canvas path.
     const plain = nodes.filter((l) => l.visible && (!l.guide || guides));
-    const items = GLS && plain.length ? plain.map(glItem) : null;
-    const gpu = items && !items.includes(null) ? GLS.compose(doc.w, doc.h, items) : null;
-    if (gpu) { x.drawImage(gpu, 0, 0); return c; }
+          const items = (WGS || GLS) && plain.length ? plain.map(glItem) : null;
+          if (items && !items.includes(null)) {
+            // WebGPU is async: when it answers, repaint once with its result. Until then (or when it refuses), the
+            // synchronous WebGL2/canvas path below keeps the frame rate up so pan/zoom stays at 60 fps.
+            if (WGS) {
+              WGS.compose(doc.w, doc.h, items).then((gpu) => {
+                if (gpu) { x.drawImage(gpu, 0, 0); draw(); }
+              }).catch(() => undefined);
+            }
+            const gl = GLS ? GLS.compose(doc.w, doc.h, items) : null;
+            if (gl) { x.drawImage(gl, 0, 0); return c; }
+          }
     for (let i = 0; i < nodes.length; i++) {
       const l = nodes[i];
       // A guide (a model's UV layout) is shown while painting and never goes into the picture.
@@ -2571,7 +2580,9 @@
   let GL = null; // gl-adjust.js: lookup-table layers on the graphics card; null (or its null answers) = the canvas path
   import("./gl-adjust.js").then((m) => { GL = m.createGlLut(); draw(); }).catch(() => undefined);
   let GLS = null; // gl-blend.js: the layer stack composed on the graphics card; null (or its null answers) = the canvas path
-  import("./gl-blend.js").then((m) => { GLS = m.createGlStack(); }).catch(() => undefined);
+      import("./gl-blend.js").then((m) => { GLS = m.createGlStack(); }).catch(() => undefined);
+      let WGS = null; // gpu-composite.js: WebGPU/WGSL compositor; null (or its null answers) = the canvas/WebGL path
+      import("./gpu-composite.js").then((m) => { WGS = m.createGpuStack(); }).catch(() => undefined);
   let V = null; // versions.js, loaded the first time a repaint needs it (this page is a classic script)
   const loadVersions = async () => (V ||= await import("./versions.js"));
   /** The versions of the last repaint: the layer they live on, their pictures, and which one shows. */
