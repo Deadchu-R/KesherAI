@@ -130,6 +130,15 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
     }
   });
 
+  // Finish the last batch's Drive copy: only the files not in Drive yet go up (never twice); the same sign-in and scope.
+  app.post("/api/design-proposals/publish-folder/drive/retry", async (_req, reply) => {
+    try {
+      return await store.retryDrive();
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
   // "Publish all to folder": one batch (folder per design, index.json, batch id); also the older "all" path.
   app.post("/api/design-proposals/publish-folder/all", async (_req, reply) => {
     try {

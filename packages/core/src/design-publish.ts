@@ -12,6 +12,7 @@ import { access, constants, lstat, mkdir, readdir, readFile, rm, stat, writeFile
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, resolve, sep } from "node:path";
 import { replaceFile } from "./replace-file.js";
+import { INDEX_FILE, ledgerView, newLedger, relPath, type DriveLedger, type DriveView } from "./design-drive-ledger.js";
 
 /** One design to write. */
 export interface PublishEntry {
@@ -317,18 +318,27 @@ export interface DriveTarget {
   uploadFile(path: string, folderId: string, onProgress?: undefined, name?: string): Promise<{ id: string; link: string; size: number }>;
 }
 
-/** What the optional Drive upload of a batch did. */
+/** What the optional Drive upload of a batch did (this run only; the whole batch is in the ledger, `design-drive-ledger.ts`). */
 export interface DriveUpload {
-  /** Files uploaded. */
+  /** Files uploaded in this run. */
   uploaded: number;
   /** Files that did not go up, with the reason (the batch itself is already written locally). */
   failed: Array<{ file: string; error: string }>;
   /** The batch's folder in Drive, when it was made. */
   link?: string;
+  /** Files an earlier run had already put in Drive (a retry skips them). */
+  already?: number;
+  /** Each design's folder in Drive and its board page, for the designs that have a folder there. */
+  designs?: DriveView["designs"];
 }
 
 /** The top folder KesherAI makes in the user's Drive for design batches. */
 export const DRIVE_TOP_FOLDER = "KesherAI designs";
+
+/** A Drive link for a file: the one Google gave when it is a Drive page, else the file's own page. */
+function fileLink(id: string, link: string): string {
+  return /^https:\/\/drive\.google\.com\//.test(link) ? link : `https://drive.google.com/file/d/${id}/view`;
+}
 
 /**
  * Uploads a written batch to the user's own Google Drive with KesherAI's existing sign-in (`drive.file`: it only sees
@@ -336,38 +346,66 @@ export const DRIVE_TOP_FOLDER = "KesherAI designs";
  * and design folder is new, so nothing is overwritten or merged and nothing is deleted. Never throws: a failure is in
  * the result, because the local write already succeeded.
  *
+ * With a `ledger` the run is resumable: folders and files an earlier run already made are used and skipped (no second
+ * copy of a file, no second folder), and what this run does is written into the ledger for the next try.
+ *
  * @param drive - The signed-in Drive.
  * @param batch - The batch id, the publish folder and what was written (each design's folder name and files).
+ * @param ledger - The batch's record (changed in place); a throw-away one when none is given.
  */
-export async function uploadBatchToDrive(drive: DriveTarget, batch: { id: string; dir: string; folders: ReadonlyArray<{ folder: string; files: readonly string[] }> }): Promise<DriveUpload> {
+export async function uploadBatchToDrive(drive: DriveTarget, batch: { id: string; dir: string; folders: ReadonlyArray<{ folder: string; files: readonly string[] }> }, ledger: DriveLedger = newLedger(batch.id, "", batch.folders)): Promise<DriveUpload> {
   const out: DriveUpload = { uploaded: 0, failed: [] };
-  let batchFolder: string;
+  const done = (): DriveUpload => {
+    const v = ledgerView(ledger);
+    if (v.designs.length) out.designs = v.designs;
+    return out;
+  };
+  const fail = (file: string, e: unknown): void => {
+    const error = (e as Error).message;
+    out.failed.push({ file, error });
+    ledger.errors[file] = error.slice(0, 200);
+  };
   try {
-    const top = await drive.ensureFolder(DRIVE_TOP_FOLDER);
-    batchFolder = await drive.ensureFolder(batch.id, true, top);
-    out.link = `https://drive.google.com/drive/folders/${batchFolder}`;
+    if (!ledger.batchFolder) {
+      const top = await drive.ensureFolder(DRIVE_TOP_FOLDER);
+      ledger.batchFolder = await drive.ensureFolder(batch.id, true, top);
+    }
+    out.link = `https://drive.google.com/drive/folders/${ledger.batchFolder}`;
   } catch (e) {
     out.failed.push({ file: DRIVE_TOP_FOLDER, error: (e as Error).message });
     return out;
   }
+  const batchFolder = ledger.batchFolder;
+  let already = 0;
   const send = async (parent: string, rel: string[], file: string): Promise<void> => {
+    const key = rel.length ? relPath(rel.join("/"), file) : file;
+    if (ledger.files[key]) {
+      already++;
+      return;
+    }
     try {
-      await drive.uploadFile(join(batch.dir, ...rel, file), parent, undefined, file);
+      const r = await drive.uploadFile(join(batch.dir, ...rel, file), parent, undefined, file);
+      ledger.files[key] = { id: r.id, link: fileLink(r.id, r.link), size: r.size };
+      delete ledger.errors[key];
       out.uploaded++;
     } catch (e) {
-      out.failed.push({ file: [...rel, file].join("/"), error: (e as Error).message });
+      fail(key, e);
     }
   };
-  await send(batchFolder, [], "index.json");
+  await send(batchFolder, [], INDEX_FILE);
   for (const f of batch.folders) {
-    let sub: string;
-    try {
-      sub = await drive.ensureFolder(f.folder, true, batchFolder);
-    } catch (e) {
-      out.failed.push({ file: f.folder, error: (e as Error).message });
-      continue;
+    let sub = ledger.folders[f.folder];
+    if (!sub) {
+      try {
+        sub = await drive.ensureFolder(f.folder, true, batchFolder);
+        ledger.folders[f.folder] = sub;
+      } catch (e) {
+        fail(f.folder, e);
+        continue;
+      }
     }
     for (const file of f.files) await send(sub, [f.folder], file);
   }
-  return out;
+  if (already) out.already = already;
+  return done();
 }

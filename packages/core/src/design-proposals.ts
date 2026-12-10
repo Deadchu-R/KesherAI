@@ -20,6 +20,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { lockedPage, designIdOf, designKey, designKeyCounts, dupKeys, isApprovedState, resolveDuplicates, type DesignFolderRecord, type DesignProposalState, type DesignPublished, type DesignSubmission } from "@kesher/shared";
+import { cleanLedger, ledgerView, newLedger, pendingPaths, pruneLedgers, type DriveLedger, type DriveView } from "./design-drive-ledger.js";
 import { batchFolderName, uploadBatchToDrive, type DriveTarget, type DriveUpload, checkPublishDir, cleanPublishDir, defaultPublishDir, listIncoming, newBatchId, readIncoming, writeBatchIndex, writeBoardFolder, type BatchIndexItem, type IncomingBoard, type PublishDirCheck, type PublishResult } from "./design-publish.js";
 import { BOARD_WIDTH, boardHtml } from "./design-canvas.js";
 import { REVISION_PREFIX } from "./design-queue.js";
@@ -697,9 +698,62 @@ export class DesignProposals {
    * The folder setting with what is known about it, without writing anything: the check, the last batch and how many
    * approved designs wait. One call for the tab, the phone and the chat card.
    */
-  async publishStatus(): Promise<{ dir: string; isDefault: boolean; check: PublishDirCheck; approved: number; lastBatch?: BatchSummary; drive: { available: boolean; on: boolean } }> {
+  async publishStatus(): Promise<{ dir: string; isDefault: boolean; check: PublishDirCheck; approved: number; lastBatch?: BatchSummary; drive: { available: boolean; on: boolean }; lastDrive?: DriveView }> {
     const [where, st, all] = await Promise.all([this.publishDir(), this.readSettings(), this.list()]);
-    return { ...where, check: await checkPublishDir(where.dir), approved: designKeyCounts(all).publish, ...(st.lastBatch ? { lastBatch: st.lastBatch } : {}), drive: { available: !!this.deps.drive?.connected, on: st.drive === true } };
+    return { ...where, check: await checkPublishDir(where.dir), approved: designKeyCounts(all).publish, ...(st.lastBatch ? { lastBatch: st.lastBatch } : {}), drive: { available: !!this.deps.drive?.connected, on: st.drive === true }, ...(await this.lastDrive(st)) };
+  }
+
+  private get ledgerFile(): string {
+    return join(this.deps.dir, "design-drive-ledger.json");
+  }
+
+  /** The Drive records by batch id (checked field by field; a damaged file gives none). */
+  private async readLedgers(): Promise<Record<string, DriveLedger>> {
+    try {
+      const j = JSON.parse(await readFile(this.ledgerFile, "utf8")) as Record<string, unknown>;
+      const out: Record<string, DriveLedger> = {};
+      for (const v of Object.values(j && typeof j === "object" ? j : {})) {
+        const l = cleanLedger(v);
+        if (l) out[l.batchId] = l;
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+
+  private async saveLedger(l: DriveLedger): Promise<void> {
+    const all = await this.readLedgers();
+    all[l.batchId] = l;
+    await mkdir(this.deps.dir, { recursive: true });
+    await writeAtomic(this.ledgerFile, JSON.stringify(pruneLedgers(all), null, 1));
+  }
+
+  /** The last batch's Drive copy for the status (only when a Drive copy was tried for it). */
+  private async lastDrive(st: PublishSettings): Promise<{ lastDrive?: DriveView }> {
+    const id = st.lastBatch?.batchId;
+    const l = id ? (await this.readLedgers())[id] : undefined;
+    return l ? { lastDrive: ledgerView(l) } : {};
+  }
+
+  /**
+   * Tries again the files of the last batch that are not in Google Drive yet (a failed file, a folder that was not made).
+   * Files already there are skipped and never uploaded twice. It uses the same Google sign-in and `drive.file` scope as
+   * the batch and stores no new secret.
+   *
+   * @returns What this run did and the whole batch's Drive state.
+   * @throws With statusCode 409 when Google is not connected, there is no batch with a Drive copy or nothing is left to send.
+   */
+  async retryDrive(): Promise<{ run: DriveUpload; view: DriveView }> {
+    if (!this.deps.drive?.connected) throw Object.assign(new Error("Sign in to Google first (Settings › Google)."), { statusCode: 409 });
+    const st = await this.readSettings();
+    const id = st.lastBatch?.batchId;
+    const l = id ? (await this.readLedgers())[id] : undefined;
+    if (!st.lastBatch || !l) throw Object.assign(new Error("The last batch has no Google Drive copy to finish."), { statusCode: 409 });
+    if (!pendingPaths(l).length) throw Object.assign(new Error("Everything of the last batch is already in Google Drive."), { statusCode: 409 });
+    const run = await uploadBatchToDrive(this.deps.drive, { id: l.batchId, dir: st.lastBatch.dir, folders: l.plan }, l);
+    await this.saveLedger(l);
+    return { run, view: ledgerView(l) };
   }
 
   /**
@@ -799,7 +853,13 @@ export class DesignProposals {
     st.lastBatch = summary;
     await this.writeSettings(st);
     // Optional second copy in the user's own Google Drive; its failure never undoes the local batch.
-    const drive = st.drive && this.deps.drive?.connected ? await uploadBatchToDrive(this.deps.drive, { id: batchId, dir, folders: done.map((d) => ({ folder: d.folder, files: d.files })) }) : undefined;
+    let drive: DriveUpload | undefined;
+    if (st.drive && this.deps.drive?.connected) {
+      const folders = done.map((d) => ({ folder: d.folder, files: d.files }));
+      const ledger = newLedger(batchId, at, folders);
+      drive = await uploadBatchToDrive(this.deps.drive, { id: batchId, dir, folders }, ledger);
+      await this.saveLedger(ledger).catch(() => undefined); // the record only helps a later retry
+    }
     return { ...summary, indexPath, done, ...(drive ? { drive } : {}) };
   }
 
