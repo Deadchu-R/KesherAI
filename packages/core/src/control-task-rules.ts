@@ -36,9 +36,11 @@ export const TASK_LIMITS = { goalChars: 2000, apps: 8, maxSteps: 120, maxMinutes
  * Reads and checks a request body.
  *
  * @param body - The JSON body.
+ * @param budget - The owner's autonomy budget (Settings): the default step count, and the most a request may ask for
+ *   (a larger `maxSteps` is lowered to it, never raised). Defaults to the built-in 40.
  * @returns The request, or the reason it is refused (for a 400).
  */
-export function parseTaskRequest(body: unknown): ControlTaskRequest | { error: string } {
+export function parseTaskRequest(body: unknown, budget: number = TASK_LIMITS.defaultSteps): ControlTaskRequest | { error: string } {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const goal = typeof b.goal === "string" ? b.goal.trim() : "";
   if (!goal) return { error: "Send { goal }: what to do on the computer, in one sentence." };
@@ -50,7 +52,9 @@ export function parseTaskRequest(body: unknown): ControlTaskRequest | { error: s
   if (apps.some((a) => !/^[A-Za-z0-9 ._-]{1,60}$/.test(a))) return { error: "Each app is a process name: letters, digits, spaces, . _ -." };
   if (apps.length > TASK_LIMITS.apps) return { error: `At most ${TASK_LIMITS.apps} apps.` };
   const int = (v: unknown, def: number, max: number) => (v === undefined ? def : Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max ? (v as number) : NaN);
-  const maxSteps = int(b.maxSteps, TASK_LIMITS.defaultSteps, TASK_LIMITS.maxSteps);
+  const cap = Math.min(TASK_LIMITS.maxSteps, Math.max(1, Math.trunc(budget) || TASK_LIMITS.defaultSteps));
+  const asked = int(b.maxSteps, cap, TASK_LIMITS.maxSteps);
+  const maxSteps = Number.isNaN(asked) ? asked : Math.min(asked, cap);
   const maxMinutes = int(b.maxMinutes, TASK_LIMITS.defaultMinutes, TASK_LIMITS.maxMinutes);
   if (Number.isNaN(maxSteps)) return { error: `maxSteps is a whole number from 1 to ${TASK_LIMITS.maxSteps}.` };
   if (Number.isNaN(maxMinutes)) return { error: `maxMinutes is a whole number from 1 to ${TASK_LIMITS.maxMinutes}.` };

@@ -14,7 +14,7 @@ import { visionServiceOf } from "../vision-service.js";
  * Computer tasks (control-task.ts): one goal in, KesherAI does the steps on this computer, a summary and the last
  * screenshot out. For Claude, Roee or the phone (remote); only from this computer or a paired device.
  *
- * - POST /api/control/tasks `{ goal, apps?, maxSteps? (40), maxMinutes? (15), model? ("auto"|"gemini"|"local") }` → `{ id }`
+ * - POST /api/control/tasks `{ goal, apps?, maxSteps? (the Settings step budget, 40 unless changed; a larger one is lowered to it), maxMinutes? (15), model? ("auto"|"gemini"|"local") }` → `{ id }`
  * - GET  /api/control/tasks/:id → `{ status, step, steps, summary, lastShot, question? … }`
  * - POST /api/control/tasks/:id/stop
  * - POST /api/control/tasks/:id/answer `{ text }` (when status is needs-you)
@@ -37,7 +37,7 @@ export async function controlTaskRoutes(app: FastifyInstance, s: KesherServices)
   app.post<{ Body: unknown }>("/api/control/tasks", async (req, reply) => {
     const by = verifiedBy(req);
     if (!by) return reply.code(403).send(refuse);
-    const r = parseTaskRequest(req.body);
+    const r = parseTaskRequest(req.body, s.config.controlStepBudget);
     if ("error" in r) return reply.code(400).send({ error: r.error });
     try {
       return tasks.start(r, by);

@@ -55,6 +55,7 @@ const BUDGET_KB: Record<string, number> = {
   "app-updates": 11.3, // 2026-12-08 (perf scan after 0.6.608): measured 10.2 KB once the Updates page (PartsUpdateBox, UpdateWaitList) left the first paint (first paint 391.4 -> 381.0 KB); 2026-12-07: measured 4.1 KB (4185 B), budget ~10% above; 2026-12-06: AppUpdatesSurface.tsx + the shared StatusSurfaceShell.tsx and status-surfaces-view.ts; measured 4.0 KB (4125 B, just over 4)
   autonomy: 5, // 2026-12-06: pages/AutonomySurface.tsx + PrRow.tsx + the shared shell; measured 4.5 KB (6.1 before PrRow left CodeTab.tsx)
   "limit-fallback": 4, // 2026-12-09: settings/LimitFallbackSurface.tsx + the shared row; not measured yet (guess)
+  "autonomy-budget": 3.5, // 2026-12-10: settings/AutonomyBudgetSurface.tsx + AutonomyBudgetRow.tsx + the shared shell: estimate until `pnpm measure:surfaces` runs
   "step-permissions": 4, // 2026-12-10: settings/StepPermissionsSurface.tsx + pages/StepTiers.tsx (approval card, tier chips, rules list) + the shared shell: estimate until `pnpm measure:surfaces` runs
   "stuck-stop": 3.5, // 2026-12-10: settings/StuckStopSurface.tsx (card + panel around StuckStopRow) + the shared shell: estimate until `pnpm measure:surfaces` runs
   "stale-move": 5, // 2026-12-06: settings/StaleMoveSurface.tsx + the shared shell + the backup chain list; measured 4.5 KB
