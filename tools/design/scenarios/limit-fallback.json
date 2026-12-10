@@ -1,0 +1,402 @@
+{
+  "group": "הגדרות · Settings",
+  "now": "2026-12-10T23:30:00Z",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox/settings",
+      "method": "PUT",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 5,
+          "dailyCap": 10,
+          "maxMinutes": 120,
+          "model": "",
+          "allowedPaths": ["apps/**", "packages/**"],
+          "forbiddenPaths": [],
+          "commands": ["pnpm -s typecheck", "pnpm -s lint"],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "askBeforeNext": { "antigravity": true, "local": false },
+          "opencode": {
+            "enabled": true,
+            "small": "opencode-go/mimo-v2.6-flash",
+            "strong": "opencode-go/mimo-v2.6-pro",
+            "dailyCap": 15
+          },
+          "claude": {
+            "enabled": true,
+            "askRun": true,
+            "dailyCap": 5,
+            "fiveHourMax": 80,
+            "weekMax": 85,
+            "model": ""
+          },
+          "loop": true,
+          "moveStaleHours": 12,
+          "staleChain": ["opencode", "ghostcli", "auto", "claude"],
+          "failover": {
+            "enabled": true,
+            "code": ["gemini", "opencode", "ghostcli", "auto", "claude"]
+          }
+        },
+        "today": { "date": "2026-12-10", "used": 4 },
+        "busy": { "free": true, "reasons": [] },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": { "$agoMs": "1m" },
+        "models": [],
+        "opencode": {
+          "ready": true,
+          "used": 4,
+          "models": ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"]
+        },
+        "loop": { "state": "running" },
+        "limits": [
+          {
+            "provider": "gemini",
+            "name": "Gemini",
+            "kind": "quota",
+            "resetAt": { "$inMs": "3h" }
+          }
+        ],
+        "tasks": []
+      }
+    },
+    {
+      "url": "**/api/task-inbox?*",
+      "method": "GET",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 5,
+          "dailyCap": 10,
+          "maxMinutes": 120,
+          "model": "",
+          "allowedPaths": ["apps/**", "packages/**"],
+          "forbiddenPaths": [],
+          "commands": ["pnpm -s typecheck", "pnpm -s lint"],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "askBeforeNext": { "antigravity": true, "local": false },
+          "opencode": {
+            "enabled": true,
+            "small": "opencode-go/mimo-v2.6-flash",
+            "strong": "opencode-go/mimo-v2.6-pro",
+            "dailyCap": 15
+          },
+          "claude": {
+            "enabled": true,
+            "askRun": true,
+            "dailyCap": 5,
+            "fiveHourMax": 80,
+            "weekMax": 85,
+            "model": ""
+          },
+          "loop": true,
+          "moveStaleHours": 12,
+          "staleChain": ["opencode", "ghostcli", "auto", "claude"],
+          "failover": {
+            "enabled": true,
+            "code": ["gemini", "opencode", "ghostcli", "auto", "claude"]
+          }
+        },
+        "today": { "date": "2026-12-10", "used": 4 },
+        "busy": { "free": true, "reasons": [] },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": { "$agoMs": "1m" },
+        "models": [],
+        "opencode": {
+          "ready": true,
+          "used": 4,
+          "models": ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"]
+        },
+        "loop": { "state": "running" },
+        "limits": [
+          {
+            "provider": "gemini",
+            "name": "Gemini",
+            "kind": "quota",
+            "resetAt": { "$inMs": "3h" }
+          }
+        ],
+        "tasks": []
+      }
+    },
+    {
+      "url": "**/api/conversations/c401",
+      "method": "GET",
+      "json": {
+        "id": "c401",
+        "projectId": null,
+        "title": "מעבר אוטומטי כשמגיעים למגבלה",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "15m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 4,
+        "session": {
+          "id": "c401",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": { "$ago": "3m" },
+            "type": "user",
+            "text": "מה קורה כש-Gemini מגיע למגבלה?"
+          },
+          {
+            "seq": 2,
+            "at": { "$ago": "3m" },
+            "type": "tool_call",
+            "callId": "c401t",
+            "name": "limit_fallback_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": { "$ago": "3m" },
+            "type": "tool_result",
+            "callId": "c401t",
+            "name": "limit_fallback_status",
+            "ok": true,
+            "output": "Switch when a limit is hit: On. Waiting for reset: Gemini (quota, 03:30).",
+            "surface": {
+              "kind": "limit-fallback",
+              "data": { "at": { "$agoMs": "3m" } }
+            }
+          },
+          {
+            "seq": 4,
+            "at": { "$ago": "2m" },
+            "type": "assistant",
+            "turn": 1,
+            "text": "כש-Gemini מגיע למגבלה, המשימות עוברות לספק הבא ברשימה. עכשיו הוא מחכה לאיפוס ב-03:30. אפשר לשנות את הסדר בפאנל."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c401/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c402",
+      "method": "GET",
+      "json": {
+        "id": "c402",
+        "projectId": null,
+        "title": "Automatic fallback on limit",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "15m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 4,
+        "session": {
+          "id": "c402",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": { "$ago": "3m" },
+            "type": "user",
+            "text": "What happens when Gemini hits its limit?"
+          },
+          {
+            "seq": 2,
+            "at": { "$ago": "3m" },
+            "type": "tool_call",
+            "callId": "c402t",
+            "name": "limit_fallback_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": { "$ago": "3m" },
+            "type": "tool_result",
+            "callId": "c402t",
+            "name": "limit_fallback_status",
+            "ok": true,
+            "output": "Switch when a limit is hit: On. Waiting for reset: Gemini (quota, 03:30).",
+            "surface": {
+              "kind": "limit-fallback",
+              "data": { "at": { "$agoMs": "3m" } }
+            }
+          },
+          {
+            "seq": 4,
+            "at": { "$ago": "2m" },
+            "type": "assistant",
+            "turn": 1,
+            "text": "When Gemini hits its limit, tasks move to the next provider in the list. It's now waiting for a reset at 03:30. You can reorder them in the panel."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c402/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "ChatLimitFallbackCardHe",
+      "title": "צ'אט: כרטיס מעבר כשמגיעים למגבלה — פעיל, Gemini מחכה לאיפוס (quota, 03:30), אחרי limit_fallback_status",
+      "titleEn": "Chat: switch-on-limit card — On, Gemini waiting for reset (quota, 03:30), after limit_fallback_status",
+      "route": "#/c/c401",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 700, "phone": 900 },
+      "steps": [
+        { "wait": ".status-card" },
+        { "top": ".status-card" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "ChatLimitFallbackCardEn",
+      "title": "צ'אט באנגלית: כרטיס מעבר כשמגיעים למגבלה — On, Gemini waiting for reset (quota, 03:30)",
+      "titleEn": "Chat in English: switch-on-limit card — On, Gemini waiting for reset (quota, 03:30)",
+      "route": "#/c/c402",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 700, "phone": 900 },
+      "steps": [
+        { "wait": ".status-card" },
+        { "top": ".status-card" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "SettingsLimitFallbackPanelHe",
+      "title": "הגדרות › תיבת משימות: פאנל מעבר כשמגיעים למגבלה — מתג פעיל, סדר הספקים עם ▲▼, ו-Gemini מחכה לאיפוס",
+      "titleEn": "Settings › Task inbox: switch-on-limit panel — toggle on, provider order with ▲▼, and Gemini waiting for reset",
+      "route": "#/settings/inbox",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1200 },
+      "steps": [
+        { "wait": ".limit-fallback-panel" },
+        { "top": ".limit-fallback" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "SettingsLimitFallbackPanelEn",
+      "title": "הגדרות › תיבת משימות באנגלית: פאנל מעבר כשמגיעים למגבלה — מתג, סדר ספקים עם ▲▼, ו-Gemini מחכה",
+      "titleEn": "Settings › Task inbox in English: switch-on-limit panel — toggle, provider order with ▲▼, and Gemini waiting",
+      "route": "#/settings/inbox",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 900, "phone": 1200 },
+      "steps": [
+        { "wait": ".limit-fallback-panel" },
+        { "top": ".limit-fallback" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "SettingsLimitFallbackOffHe",
+      "title": "הגדרות › תיבת משימות: מעבר כשמגיעים למגבלה כבוי — המתג כבוי, הסדר אפור ו\"כבוי: משימות נשארות אצל הספק\"",
+      "titleEn": "Settings › Task inbox: switch-on-limit off — toggle off, order greyed out and \"Off: tasks stay with the provider\"",
+      "route": "#/settings/inbox",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1200 },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 5,
+              "dailyCap": 10,
+              "maxMinutes": 120,
+              "model": "",
+              "allowedPaths": ["apps/**", "packages/**"],
+              "forbiddenPaths": [],
+              "commands": ["pnpm -s typecheck", "pnpm -s lint"],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "askBeforeNext": { "antigravity": true, "local": false },
+              "opencode": {
+                "enabled": true,
+                "small": "opencode-go/mimo-v2.6-flash",
+                "strong": "opencode-go/mimo-v2.6-pro",
+                "dailyCap": 15
+              },
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "dailyCap": 5,
+                "fiveHourMax": 80,
+                "weekMax": 85,
+                "model": ""
+              },
+              "loop": true,
+              "moveStaleHours": 12,
+              "staleChain": ["opencode", "ghostcli", "auto", "claude"],
+              "failover": {
+                "enabled": false,
+                "code": ["gemini", "opencode", "ghostcli", "auto", "claude"]
+              }
+            },
+            "today": { "date": "2026-12-10", "used": 4 },
+            "busy": { "free": true, "reasons": [] },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": { "$agoMs": "1m" },
+            "models": [],
+            "opencode": {
+              "ready": true,
+              "used": 4,
+              "models": ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"]
+            },
+            "loop": { "state": "running" },
+            "limits": [],
+            "tasks": []
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".limit-fallback-panel" },
+        { "top": ".limit-fallback" },
+        { "waitMs": 400 }
+      ]
+    }
+  ]
+}
