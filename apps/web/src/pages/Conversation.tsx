@@ -23,6 +23,8 @@ import { dayBreaks, dayLabel } from "../chat-archive";
 import { deleteChatForever, setArchived } from "./ArchivedPage";
 import { TurnDoneLine, TurnStatusLine } from "../chat/TurnStatusLine";
 import { RunGuardLine } from "../chat/RunGuardLine";
+import { RerouteLine } from "../chat/RerouteLine";
+import { openRerouteOffer } from "../chat/reroute-line";
 import { ConnectorSignInCard } from "../chat/ConnectorSignInCard";
 import { currentGuardAdvice } from "../chat/run-guard-line";
 import { TodoCard } from "../chat/TodoCard";
@@ -1308,6 +1310,24 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                   setInput((v) => (v.trim() ? `${v.trimEnd()}\n${text}` : text));
                   requestAnimationFrame(() => (document.querySelector(".composer textarea") as HTMLTextAreaElement | null)?.focus());
                 }}
+              />
+            ) : null;
+          })()}
+          {/* The local model is busy, out of memory or off and a free cloud helper is ready (core reroute-offer.ts): one tap answers this turn through the cloud. */}
+          {(() => {
+            const reason = openRerouteOffer(events);
+            return reason ? (
+              <RerouteLine
+                reason={reason}
+                {...(busy ? { onStop: () => stopTurn() } : {})}
+                onReroute={() =>
+                  api(`/api/conversations/${id}/reroute-free`, { method: "POST" })
+                    .then(() => {
+                      setResync((n) => n + 1);
+                      return undefined;
+                    })
+                    .catch((e: Error) => e.message)
+                }
               />
             ) : null;
           })()}

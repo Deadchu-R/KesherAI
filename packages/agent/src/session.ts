@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import type {
   AgentEvent,
+  RerouteReason,
   RunGuardReason,
   AskItem,
   AgentMessage,
@@ -1057,6 +1058,15 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    */
   runGuardAdvice(reason: RunGuardReason): void {
     this.push({ type: "run_guard", reason });
+  }
+
+  /**
+   * Offers the user one tap to answer through the free cloud (the local model is slow, out of memory or off).
+   *
+   * @param reason - What happened.
+   */
+  rerouteOffer(reason: RerouteReason): void {
+    this.push({ type: "reroute_offer", reason });
   }
 
   /** Adds a short note to the conversation (shown in grey). */

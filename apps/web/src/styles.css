@@ -5157,6 +5157,13 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .run-guard-actions { display: flex; gap: 6px; flex: none; }
 .run-guard-actions button { min-height: 32px; padding: var(--sp-1) var(--sp-3); }
 @media (max-width: 760px) { .run-guard-actions { flex: 1 1 100%; } .run-guard-actions button { flex: 1; min-height: 44px; } }
+/* The one-tap reroute to the free cloud (chat/RerouteLine.tsx): wraps on a 390 px phone, buttons take the row. */
+.reroute-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 6px; padding: 6px 10px; border-radius: var(--r-2); background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); font-size: 13px; max-width: 100%; box-sizing: border-box; }
+.reroute-text { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.reroute-actions { display: flex; gap: 6px; flex: none; }
+.reroute-actions button { min-height: 32px; padding: var(--sp-1) var(--sp-3); }
+.reroute-error { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; color: var(--bad); }
+@media (max-width: 760px) { .reroute-actions { flex: 1 1 100%; } .reroute-actions button { flex: 1; min-height: 44px; } }
 /* Day separators in a long chat, the archive (chat-archive.ts, pages/ArchivedPage.tsx). */
 .day-sep { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; color: var(--muted); font-size: 12px; }
 .day-sep::before, .day-sep::after { content: ""; flex: 1; border-top: 1px solid var(--border); }

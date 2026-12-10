@@ -6,9 +6,10 @@
 import { isModelGone, markModelGone } from "./model-gone.js";
 import type { PersonaParams } from "./personas.js";
 import { type ModelTurn } from "@kesher/agent";
-import { OTHER_SCRIPTS_BIAS, isReasoningModel, samplingFor, thinkingLevels, type ModelLoadSettings, type ThinkingLevel } from "@kesher/shared";
+import { OTHER_SCRIPTS_BIAS, type RerouteReason, isReasoningModel, samplingFor, thinkingLevels, type ModelLoadSettings, type ThinkingLevel } from "@kesher/shared";
 import type { ProviderRegistry, SlotKind } from "@kesher/providers";
 import { isFreeCloudModel } from "./free-cloud.js";
+import { isOutOfMemory, watchFirstWord } from "./reroute-offer.js";
 import { guardMessages } from "./privacy-guard.js";
 
 /**
@@ -55,11 +56,15 @@ export function onModelSettings(fn: typeof settingsOf): void {
  * @param opts.thinking - The chat's thinking level, read at each call (it can change mid-chat; thinking.ts). Unset
  *   means a helper job: thinking is turned off for models that can (a short direct answer).
  * @param opts.unattended - No one watches the run (task inbox, self-work): read by the privacy guard at each call.
+ * @param opts.redirect - A turn to use instead of this model while it returns one (the user tapped "answer through the
+ *   free cloud", conversations.ts); never for a chat that may not go to the cloud.
+ * @param opts.offer - Called once when this (local) model is silent for 8 s or runs out of memory, so the chat can offer
+ *   the free cloud (reroute-offer.ts). It never changes the call itself.
  * @param opts.gone - Another model's turn to retry once on when this model is retired (404 "no longer available"); the
  *   model is remembered as gone either way (model-gone.ts).
  * @returns The turn function.
  */
-export function modelTurnFor(registry: ProviderRegistry, modelId: string, params?: PersonaParams, slotKind?: SlotKind, opts: { thinking?: () => ThinkingLevel | undefined; noCloud?: () => boolean; fallback?: () => ModelTurn | undefined; unattended?: () => boolean; gone?: (modelId: string) => Promise<ModelTurn | undefined> | ModelTurn | undefined } = {}): ModelTurn {
+export function modelTurnFor(registry: ProviderRegistry, modelId: string, params?: PersonaParams, slotKind?: SlotKind, opts: { thinking?: () => ThinkingLevel | undefined; noCloud?: () => boolean; fallback?: () => ModelTurn | undefined; unattended?: () => boolean; gone?: (modelId: string) => Promise<ModelTurn | undefined> | ModelTurn | undefined; redirect?: () => ModelTurn | undefined; offer?: (reason: RerouteReason) => void } = {}): ModelTurn {
   // Only the chat's own model passes a thinking level (the user's choice). Every other caller (router, inline code,
   // translator, titles, summaries, reports) wants a short direct answer, so a reasoning model gets thinking off.
   const inner = rawTurnFor(registry, modelId, params, slotKind, opts.thinking ?? (() => "off"));
@@ -67,21 +72,34 @@ export function modelTurnFor(registry: ProviderRegistry, modelId: string, params
     // A chat marked "never to the cloud" (incognito) is never sent to a free cloud provider, even when it is picked.
     if (isFreeCloudModel(modelId) && opts.noCloud?.()) throw new Error("This chat is private (incognito): it is never sent to the cloud. Choose a local model.");
     // A service that may train on what it is sent gets sensitive things hidden (or nothing at all): privacy-guard.ts.
+    // The user tapped "answer through the free cloud" for this turn (never for an incognito chat).
+    const moved = opts.noCloud?.() ? undefined : opts.redirect?.();
+    if (moved) return moved(req, signal, onText);
     const guarded = guardMessages(modelId, req.messages, { unattended: opts.unattended?.() === true });
     if (guarded.hidden) req = { ...req, messages: guarded.messages };
     let first = 0;
     let chars = 0;
-    const once = () =>
-      inner(req, signal, (t) => {
-        if (!first) first = Date.now();
-        chars += t.length;
-        onText(t);
-      });
+    // A local model that stays silent is offered a free cloud turn (the user decides; see reroute-offer.ts).
+    const offerable = !!opts.offer && !isFreeCloudModel(modelId) && !opts.noCloud?.();
+    const once = async () => {
+      const watch = offerable ? watchFirstWord(opts.offer!) : undefined;
+      try {
+        return await inner(req, signal, (t) => {
+          if (!first) first = Date.now();
+          chars += t.length;
+          watch?.word();
+          onText(t);
+        });
+      } finally {
+        watch?.stop();
+      }
+    };
     let r;
     try {
       r = await once();
     } catch (err) {
       const msg = (err as Error).message ?? "";
+      if (offerable && chars === 0 && !signal?.aborted && isOutOfMemory(msg)) opts.offer!("oom");
       // A retired model: never end the turn with it. Remember it, and retry once on the next model of the route.
       if (isModelGone(msg) && !signal?.aborted && chars === 0) {
         markModelGone(modelId);
@@ -96,6 +114,7 @@ export function modelTurnFor(registry: ProviderRegistry, modelId: string, params
         // The user allowed free cloud helpers when the local model is off (Settings), and this chat may go to the cloud.
         const alt = opts.noCloud?.() ? undefined : opts.fallback?.();
         if (alt) return alt(req, signal, onText);
+        if (offerable) opts.offer!("off");
       }
       if (code === "ECONNREFUSED" || /ECONNREFUSED/.test(msg)) {
         throw new Error(`The model server for ${modelId} is not running (nothing answers at its address). Start it (e.g. LM Studio or Ollama), or choose another model for this chat or routine.`);

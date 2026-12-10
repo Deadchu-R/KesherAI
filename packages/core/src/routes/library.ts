@@ -906,6 +906,16 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     }
   });
 
+  /** The one tap of a `reroute_offer`: stop the slow turn and answer the last message again through the free cloud (this turn only). */
+  app.post<{ Params: { id: string } }>("/api/conversations/:id/reroute-free", async (req, reply) => {
+    try {
+      await s.conversations.rerouteFree(req.params.id);
+      return { ok: true };
+    } catch (err) {
+      return reply.code(409).send({ error: (err as Error).message });
+    }
+  });
+
   /** Stop; with `after` ("next" or "clear") it also says what happens to the messages waiting in the queue. */
   app.post<{ Params: { id: string }; Body: { after?: unknown } | undefined }>("/api/conversations/:id/stop", async (req, reply) => {
     const opened = await s.conversations.open(req.params.id);

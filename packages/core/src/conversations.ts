@@ -20,7 +20,7 @@ import { homedir } from "node:os";
 import { LightCeiling, lightJob } from "./light-model.js";
 import { AgentSession, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
-import { stuckMinutes, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
+import { stuckMinutes, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
 import { heavyGate } from "./heavy-gate.js";
 import { localRuns } from "./local-runs.js";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
@@ -44,6 +44,7 @@ import { intentNote, isSimpleTurn, missingNote, musicNote, scheduleNote, SEARCH_
 import { READING_ACK_MIN_SEC, ackLoading, ackProgress, ackReading, readingSeconds, type ChatGate, type PlanChat } from "./gate/chat-gate.js";
 import { buildManifest, MEDIA_DEFAULTS } from "./gate/manifest.js";
 import { busyGateTurn } from "./gate/busy-turn.js";
+import { RerouteMarks, offerShown } from "./reroute-offer.js";
 import { OFFER_INSTALL_TOOL, offerInstallTool } from "./installables.js";
 import { analyzeChatTool } from "./chat-stats.js";
 import { taskBoardTool } from "./task-board-tool.js";
@@ -168,6 +169,8 @@ export class ConversationManager {
   /** Outside agents' session ids, saved with the chat. */
   private readonly agentSessions = new Map<string, string>();
   private readonly sessions = new Map<string, AgentSession>();
+  /** Chats whose running turn goes through the free cloud because the user tapped the offer. */
+  private readonly reroutes = new RerouteMarks();
   /** Opens in progress, by conversation id (see `open`). */
   private readonly opening = new Map<string, Promise<{ session: AgentSession; conversation: Conversation } | undefined>>();
   /** Routing by meaning (tool-router.ts): words, and a tiny call to the built-in engine when it runs. */
@@ -300,8 +303,18 @@ export class ConversationManager {
     }, () => debateOn(this.deps.library.summary(chatId)?.debate, cfg().on));
   }
 
-  private freeOpts(id: string): { noCloud: () => boolean; fallback: () => ModelTurn | undefined; unattended: () => boolean; gone: (failed: string) => Promise<ModelTurn | undefined> } {
+  private freeOpts(id: string): { noCloud: () => boolean; fallback: () => ModelTurn | undefined; unattended: () => boolean; gone: (failed: string) => Promise<ModelTurn | undefined>; redirect: () => ModelTurn | undefined; offer: (reason: RerouteReason) => void } {
     return {
+      // The user tapped "answer through the free cloud": this turn's calls go to the pool (reroute-offer.ts).
+      redirect: () => (this.reroutes.has(id) ? this.deps.freeCloud?.turn("pick") : undefined),
+      // The local model is slow, out of memory or off: one offer per turn, only where a free helper is ready, the chat
+      // may go to the cloud and no one is away (an unattended run never waits for a tap).
+      offer: (reason) => {
+        const s = this.sessions.get(id);
+        if (!s || this.reroutes.has(id) || s.isUnattended || this.deps.library.summary(id)?.incognito) return;
+        if (!this.deps.freeCloud?.candidates("pick").length || offerShown(s.events)) return;
+        s.rerouteOffer(reason);
+      },
       // A model the provider retired (404 "no longer available"): one retry on the best other ready model, and a note.
       gone: async (failed) => {
         const alt = await this.auto.alternativeTo(failed, !!this.deps.library.summary(id)?.incognito).catch(() => undefined);
@@ -2308,6 +2321,34 @@ export class ConversationManager {
       if (opened.session.busy) throw new Error("The chat did not stop. Try again in a moment.");
     }
     await this.regenerate(id);
+  }
+
+  /**
+   * "Answer through the free cloud" (the one-tap reroute of a `reroute_offer`): stops the slow turn, then answers the
+   * last message again through the free cloud pool, for this turn only (the chat keeps its own model).
+   *
+   * @param id - Conversation.
+   * @throws Error when the chat does not exist, may not go to the cloud, or no free helper is ready.
+   */
+  async rerouteFree(id: string): Promise<void> {
+    if (this.deps.library.summary(id)?.incognito) throw new Error("This chat is private (incognito): it is never sent to the cloud.");
+    if (!this.deps.freeCloud?.candidates("pick").length) throw new Error("No free cloud helper is ready. Add a key in Settings > Free cloud helpers.");
+    this.reroutes.mark(id);
+    const session = this.sessions.get(id);
+    // The mark ends with the turn it was made for, so the next message goes to the chat's own model again.
+    const done = (e: AgentEvent) => {
+      if (e.type !== "status" || (e.status !== "idle" && e.status !== "error")) return;
+      session?.off("event", done);
+      this.reroutes.clear(id);
+    };
+    try {
+      await this.retry(id);
+      session?.on("event", done);
+      session?.note("This answer goes through the free cloud (one turn).");
+    } catch (err) {
+      this.reroutes.clear(id);
+      throw err;
+    }
   }
 
   /**
