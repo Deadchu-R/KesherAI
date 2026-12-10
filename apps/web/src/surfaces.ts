@@ -198,19 +198,32 @@ export const BUILT_IN: readonly ChatSurface[] = [
     versions: "none",
   },
   // Pictures: `generate_image` / `edit_image` and any chat picture file (ImagePanel.tsx: zoom, compare, crop, resize,
-  // change an area, "Ask about this area"). Before the editor surfaces so a picture file opens here first.
-  {
-    id: "image",
-    title: { he: "תמונה", en: "Picture" },
-    kinds: ["image"],
-    fileTypes: IMAGE_FILES,
-    card: () => import("./ImagePanel").then((m) => ({ default: m.ImageCard })),
-    panel: () => import("./ImagePanel").then((m) => ({ default: m.ImagePanel })),
-    panelClass: "image-panel",
-    tools: ["generate_image", "edit_image"],
-    phone: "edit",
-    versions: "server",
-  },
+      // change an area, "Ask about this area"). Before the editor surfaces so a picture file opens here first.
+      {
+        id: "image",
+        title: { he: "תמונה", en: "Picture" },
+        kinds: ["image"],
+        fileTypes: IMAGE_FILES,
+        card: () => import("./ImagePanel").then((m) => ({ default: m.ImageCard })),
+        panel: () => import("./ImagePanel").then((m) => ({ default: m.ImagePanel })),
+        panelClass: "image-panel",
+        tools: ["generate_image", "edit_image"],
+        phone: "edit",
+        versions: "server",
+      },
+      // Desktop Chromium/Electron editor: layer stack inspector, properties panel and floating Contextual Task Bar driven
+      // by active selection state (DesktopEditor.tsx). Opens on picture items when the desktop editor part is on.
+      {
+        id: "desktop-editor",
+        title: { he: "עורך שולחני", en: "Desktop Editor" },
+        kinds: ["image"],
+        fileTypes: IMAGE_FILES,
+        panel: () => import("./DesktopEditor").then((m) => ({ default: m.DesktopEditorPanel })),
+        panelClass: "desktop-editor-panel",
+        tools: ["generate_image", "edit_image"],
+        phone: "open-on-pc",
+        versions: "server",
+      },
   // Visual scripts: `unreal_change_graph` / `unity_change_graph` and the graph files (BlueprintPanel.tsx; the accepted
   // changes go back through the same write tool with its approval).
   viewSurface({

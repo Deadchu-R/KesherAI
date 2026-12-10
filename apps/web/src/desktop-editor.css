@@ -1,0 +1,216 @@
+/* Desktop Chromium/Electron editor UI: layer inspector, properties panel, floating contextual task bar. */
+
+.desktop-editor {
+  display: grid;
+  grid-template-columns: 260px 1fr 280px;
+  gap: 12px;
+  height: 100%;
+  min-height: 480px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.editor-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--panel-2);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.icon-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.icon-btn:hover { background: var(--raised); color: var(--text); }
+
+/* Layer inspector */
+.editor-layer-inspector {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--panel-2);
+  overflow: hidden;
+}
+
+.layer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.layer-row {
+  display: grid;
+  grid-template-columns: 28px 24px 1fr 42px 24px;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+}
+.layer-row:hover { background: var(--raised); }
+.layer-row.selected { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.layer-row.hidden { opacity: 0.55; }
+
+.visibility-toggle {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 2px;
+}
+.visibility-toggle.off { opacity: 0.4; }
+
+.layer-kind { font-size: 12px; color: var(--muted); text-align: center; }
+.layer-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer-meta { font-size: 11px; text-align: right; }
+.layer-lock { font-size: 11px; color: var(--muted); text-align: center; }
+
+.layer-blend-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border-top: 1px solid var(--panel-2);
+  font-size: 12px;
+}
+.layer-blend-row select, .layer-blend-row input[type="range"] { width: 100%; }
+
+/* Canvas area */
+.editor-canvas-area {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--panel-2) 60%, transparent), var(--bg));
+  overflow: hidden;
+}
+
+.editor-canvas-frame {
+  position: relative;
+  width: min(90%, 720px);
+  aspect-ratio: 1 / 1;
+  background: repeating-conic-gradient(var(--panel-2) 0% 25%, transparent 0% 50%) 0 0 / 20px 20px;
+  border: 1px solid var(--panel-2);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.editor-canvas-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 20px;
+}
+
+.editor-selection-overlay {
+  position: absolute;
+  border: 1.5px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+  border-radius: 2px;
+}
+
+/* Floating contextual task bar */
+.context-task-bar {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--panel-2);
+  border-radius: 999px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+  z-index: 40;
+  transform: translate(-50%, -120%);
+  transition: left 160ms ease, top 160ms ease, opacity 160ms ease;
+}
+.context-task-bar.centered {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  top: auto;
+  transform: translateX(-50%);
+}
+.context-task-bar.anchored { transform: translate(-50%, -140%); }
+
+.context-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.context-action:hover { background: var(--raised); }
+.context-action.primary { background: var(--accent); color: #fff; }
+.context-action.primary:hover { filter: brightness(1.08); }
+.context-icon { font-size: 14px; line-height: 1; }
+.context-label { line-height: 1; }
+
+/* Properties panel */
+.editor-properties {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--panel-2);
+  overflow-y: auto;
+}
+
+.editor-empty { padding: 16px; line-height: 1.5; }
+
+.prop-section { padding: 12px; border-bottom: 1px solid var(--panel-2); }
+.prop-section h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+
+.prop-grid {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 6px 10px;
+  margin: 0;
+  font-size: 12px;
+}
+.prop-grid dt { color: var(--muted); }
+.prop-grid dd { margin: 0; }
+.prop-grid input[type="text"], .prop-grid input[type="number"] {
+  width: 100%;
+  background: var(--panel-2);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 6px;
+  color: var(--text);
+  font-size: 12px;
+}
+.prop-grid input[readonly] { opacity: 0.8; cursor: default; }
+
+@media (max-width: 1100px) {
+  .desktop-editor { grid-template-columns: 220px 1fr; }
+  .editor-properties { display: none; }
+}
+
+@media (max-width: 720px) {
+  .desktop-editor { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .editor-layer-inspector { max-height: 220px; border-right: none; border-bottom: 1px solid var(--panel-2); }
+  .context-task-bar.centered { bottom: 12px; }
+}

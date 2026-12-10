@@ -13,6 +13,7 @@ import "@fontsource/heebo/700.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "./styles.css";
 import "./a11y.css";
+import "./desktop-editor.css";
 import { startPhoneShare } from "./phone";
 import { installSlideMenus } from "./slideMenus";
 import { loadAppearance } from "./appearance";
