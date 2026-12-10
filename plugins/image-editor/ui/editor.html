@@ -301,6 +301,11 @@
     <form method="dialog" class="stack">
       <strong data-t="reT">Refine edge</strong>
       <span class="muted" data-t="reHint">Snaps the cut-out's edge to the real edge in the picture and cleans background colour from the rim</span>
+      <div id="rePreviewBox" class="stack re-preview" hidden>
+        <canvas id="rePreview" width="1" height="1" aria-label="Preview"></canvas>
+        <label class="row"><input type="checkbox" id="reBefore" /> <span data-t="reBefore">Before (original)</span></label>
+        <span class="muted" data-t="rePrevH">Live preview on a small copy</span>
+      </div>
       <label class="field"><span data-t="reRadius">Range</span><input type="range" id="reRadius" min="1" max="40" value="6" /></label>
       <label class="field"><span data-t="reDetail">Detail</span><input type="range" id="reDetail" min="0" max="100" value="70" /></label>
       <label class="field"><span data-t="reShift">Shift edge</span><input type="range" id="reShift" min="-100" max="100" value="0" /></label>

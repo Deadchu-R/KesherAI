@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { boxMean, guidedFilter, refineEdge, decontaminate, MAX_RADIUS } from "../../../plugins/image-editor/ui/refine.js";
+import { boxMean, guidedFilter, refineEdge, decontaminate, MAX_RADIUS, previewPlan, PREVIEW_SIDE } from "../../../plugins/image-editor/ui/refine.js";
 
 const W = 60, H = 20;
 /** A red object left of x = 30 on blue; the cut-out's alpha is a wide soft ramp from x = 26 (1) to x = 34 (0), and the colour in the ramp is the blend. */
@@ -104,4 +104,27 @@ test("refine_edge tool: refines, saves a new version, checks input", async () =>
   assert.match((await refineEdgeTool_({ image: "a1" }, io as never, api, solid)).output, /Nothing changed/);
   assert.match((await refineEdgeTool_({ image: "a1" }, io as never, api, { decode: async () => undefined, encode: async () => undefined })).output, /sharp/);
   assert.equal(typeof refineEdgeTool, "function");
+});
+
+test("previewPlan: a small copy with the range scaled down, a small layer is left alone", () => {
+  const big = previewPlan(1280, 640, { radius: 16, shift: 0.2 });
+  assert.deepEqual([big.w, big.h, big.k], [PREVIEW_SIDE, PREVIEW_SIDE / 2, 0.25]);
+  assert.equal(big.options.radius, 4);
+  assert.equal(big.options.shift, 0.2);
+  const tiny = previewPlan(100, 50, { radius: 10 });
+  assert.deepEqual([tiny.w, tiny.h, tiny.k, tiny.options.radius], [100, 50, 1, 10]);
+  assert.equal(previewPlan(5000, 100, { radius: 1 }).options.radius, 1); // never below 1
+  assert.equal(previewPlan(5000, 5000, {}).options.radius >= 1, true);
+  assert.equal(previewPlan(4000, 10, { radius: 999 }).options.radius, Math.round(MAX_RADIUS * 0.08) || 1);
+  assert.ok(previewPlan(9999, 3, {}).h >= 1);
+  assert.throws(() => previewPlan(0, 10));
+});
+
+test("previewPlan: refining the small copy still finds the soft edge", () => {
+  const d = softCutout();
+  const p = previewPlan(W, H, { radius: 6 }, 30); // half size
+  assert.deepEqual([p.w, p.h], [30, 10]);
+  const small = new Uint8ClampedArray(p.w * p.h * 4);
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) small.set(d.subarray(((y * 2) * W + x * 2) * 4, ((y * 2) * W + x * 2) * 4 + 4), (y * p.w + x) * 4);
+  assert.ok(refineEdge(small, p.w, p.h, p.options) > 0);
 });

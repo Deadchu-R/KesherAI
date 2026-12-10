@@ -138,3 +138,25 @@ export function decontaminate(data, w, h, alpha, r) {
   }
   return changed;
 }
+
+/** Longest side of the live preview copy (pixels): small enough to refine again at every slider move, even on a phone. */
+export const PREVIEW_SIDE = 320;
+
+/**
+ * The size of a downscaled copy for the live preview and how much the pixel-based options shrink with it, so the preview
+ * shows what the full-size run will do (a range of 12 px on a 1280 px layer is 3 px on a 320 px copy).
+ *
+ * @param w - Layer width.
+ * @param h - Layer height.
+ * @param o - The options of {@link refineEdge} (only `radius` is pixel-based).
+ * @param side - Longest side of the copy (default {@link PREVIEW_SIDE}).
+ * @returns `{ w, h, k, options }`: the copy's size, the scale (1 = no shrink; a layer is never enlarged) and the options for the
+ *   copy.
+ */
+export function previewPlan(w, h, o = {}, side = PREVIEW_SIDE) {
+  if (!(w > 0 && h > 0)) throw new Error("The layer has no size.");
+  const k = Math.min(1, side / Math.max(w, h));
+  const pw = Math.max(1, Math.round(w * k)), ph = Math.max(1, Math.round(h * k));
+  const radius = Math.max(1, Math.min(MAX_RADIUS, Math.round(num(o.radius, 1, MAX_RADIUS, 6) * k)));
+  return { w: pw, h: ph, k, options: { ...o, radius } };
+}

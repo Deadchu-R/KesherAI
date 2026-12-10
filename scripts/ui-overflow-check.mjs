@@ -240,7 +240,7 @@ const SCREENS = [
   }, focus: "#xpDialog" },
   // The picture editor's Refine edge dialog (four sliders, a tick, a long hint).
   { id: "image-refine-edge", plugin: "image-editor/ui/editor.html", expect: /(Refine edge|ליטוש קצה)/, label: "Picture editor > Refine edge dialog", steps: async (p) => {
-    await p.evaluate(() => document.getElementById("reDialog").showModal());
+    await p.evaluate(() => { document.getElementById("rePreviewBox").hidden = false; document.getElementById("reDialog").showModal(); });
     await p.waitForTimeout(300);
   }, focus: "#reDialog" },
   // The video editor's burned-caption look (size, colour, place, box and the small preview) in the send dialog. The dialog is

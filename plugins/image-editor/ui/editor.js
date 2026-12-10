@@ -21,7 +21,7 @@
     styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
     lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.",
     exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpCustom: "גודל משלך", xpWPh: "רוחב", xpHPh: "גובה", xpCover: "למלא ולחתוך", xpContain: "כל התמונה, עם שוליים", xpMax: "הצלע הארוכה", xpCustomHint: "רוחב ריק = בלי גודל משלך. גובה ריק = ריבוע.", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
-    reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
+    reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
     fxUnsharp: "חידוד (Unsharp mask)", fxVignette: "וינייטה", fxGrain: "גרעין פילם", fxLens: "טשטוש עדשה (לפי מסכה)", fxTilt: "טילט-שיפט", fxKindL: "אפקט", fAmount: "כמות", fRadius: "רדיוס", fThreshold: "סף", fSize: "גודל", fFeather: "ריכוך", fRound: "עגלגלות", fColour: "צבע", fCenter: "מיקום", fBand: "רצועה חדה", fAngle: "זווית", fxLensNote: "מסכת השכבה קובעת איפה מטשטשים: לבן = הכי הרבה טשטוש, שחור = חד. הוסף מסכה עם ◐ וצייר עליה. בלי מסכה הכול מטשטש באופן שווה.", fxTiltNote: "רצועה חדה לרוחב התמונה; ככל שמתרחקים ממנה הטשטוש גדל.", fxGrainNote: "אותו גרעין בכל פעם עבור דגם אחד; \"דגם חדש\" משנה אותו.", fxNewGrain: "דגם חדש", fxReset: "אפס", hFx: "שכבת אפקט", fxHint: "המחוונים משנים את השכבה הזו בזמן אמת. אפשר להסתיר, למסך או להגביל אותה בכל רגע.", fxAddT: "הוסף שכבת אפקט", fxAddB: "＋ אפקט",
     gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
@@ -2271,6 +2271,51 @@
     }
   }
   $("reGo").onclick = (ev) => { ev.preventDefault(); void applyRefine(); };
+  // Live preview: the layer is refined on a small copy (refine.js previewPlan) and shown on a checkerboard next to the sliders;
+  // "Before" holds the original beside it. Nothing changes in the picture until Apply.
+  let rePrevTimer = 0, rePrevSeq = 0, rePrevBase = null, rePrevLayer = null;
+  /** Draws the copy's pixels on the preview canvas over a light and grey checkerboard. */
+  function paintRePreview(img) {
+    const cv = $("rePreview"), g = cv.getContext("2d");
+    cv.width = img.width;
+    cv.height = img.height;
+    const t = document.createElement("canvas");
+    t.width = img.width;
+    t.height = img.height;
+    t.getContext("2d").putImageData(img, 0, 0);
+    for (let y = 0; y < cv.height; y += 8) for (let x = 0; x < cv.width; x += 8) { g.fillStyle = ((x + y) >> 3) % 2 ? "#cfcfcf" : "#f2f2f2"; g.fillRect(x, y, 8, 8); }
+    g.drawImage(t, 0, 0);
+  }
+  /** Re-runs the refine on the small copy a moment after the last slider move. */
+  function refinePreview() {
+    clearTimeout(rePrevTimer);
+    rePrevTimer = setTimeout(async () => {
+      const l = active(), mine = ++rePrevSeq;
+      const box = $("rePreviewBox");
+      if (!l || l.adj || l.canvas.width * l.canvas.height > 12e6) { box.hidden = true; return; }
+      box.hidden = false;
+      const RF = await import("./refine.js");
+      if (mine !== rePrevSeq) return;
+      const opts = { radius: +$("reRadius").value, detail: +$("reDetail").value / 100, shift: +$("reShift").value / 100, contrast: +$("reContrast").value / 100, decontaminate: $("reDecon").checked };
+      const plan = RF.previewPlan(l.canvas.width, l.canvas.height, opts);
+      if (rePrevLayer !== l || !rePrevBase || rePrevBase.width !== plan.w || rePrevBase.height !== plan.h) {
+        const c = document.createElement("canvas");
+        c.width = plan.w;
+        c.height = plan.h;
+        const g = c.getContext("2d", { willReadFrequently: true });
+        g.imageSmoothingQuality = "high";
+        g.drawImage(l.canvas, 0, 0, plan.w, plan.h);
+        rePrevBase = g.getImageData(0, 0, plan.w, plan.h);
+        rePrevLayer = l;
+      }
+      if ($("reBefore").checked) return paintRePreview(rePrevBase);
+      const copy = new ImageData(new Uint8ClampedArray(rePrevBase.data), plan.w, plan.h);
+      RF.refineEdge(copy.data, plan.w, plan.h, plan.options);
+      paintRePreview(copy);
+    }, 90);
+  }
+  for (const id of ["reRadius", "reDetail", "reShift", "reContrast", "reDecon", "reBefore"]) $(id).addEventListener("input", refinePreview);
+  $("reDialog").addEventListener("close", () => { rePrevBase = null; rePrevLayer = null; rePrevSeq++; });
   // ---------- export presets: sizes for social, web and icons, one ZIP (export-presets.js) ----------
   /** Fills the preset list of the export dialog (once, when the module has loaded). */
   function fillPresetList(XP) {
@@ -2941,7 +2986,7 @@
       ["duplicate", "Duplicate layer", "Ctrl+J", () => $("dupLayer").click()],
       ["hLayerClip", "Clip to the layer below", "Alt+Ctrl+G", toggleLayerClip],
       ["mergeDown", "Merge down", "Ctrl+E", () => $("mergeDown").click()],
-      ["reName", "Refine edge…", "", () => $("reDialog").showModal()],
+      ["reName", "Refine edge…", "", () => { $("reBefore").checked = false; $("reDialog").showModal(); refinePreview(); }],
       ["flattenAll", "Flatten image", "", flattenAll],
       ["h_lh", "Flip layer horizontally", "", () => flipLayer("h")],
       ["h_lv", "Flip layer vertically", "", () => flipLayer("v")],
