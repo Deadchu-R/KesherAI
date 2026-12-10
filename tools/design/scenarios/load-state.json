@@ -1,0 +1,66 @@
+{
+  "group": "ממשק · Interface",
+  "now": "2026-12-10T23:25:00+02:00",
+  "boards": [
+    {
+      "id": "LoadStateNormal",
+      "title": "LoadState: שורות שלד וטקסט \"טוען: העדכונים\" בזמן טעינה רגילה (לפני 5 שניות)",
+      "titleEn": "LoadState: skeleton rows and \"Loading updates\" text during a normal load (before 5 s)",
+      "route": "#/updates",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/updates**", "delayMs": 2000, "body": {} }
+      ],
+      "steps": [
+        { "wait": "[data-testid='loading-rows']" }
+      ]
+    },
+    {
+      "id": "LoadStateSlow",
+      "title": "LoadState: אחרי 5 שניות מופיעה הודעת \"המחשב עסוק\" וכפתור \"נסה עכשיו\"",
+      "titleEn": "LoadState: after 5 s the \"computer is busy\" line and \"Try now\" button appear",
+      "route": "#/updates",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/updates**", "delayMs": 8000, "body": {} }
+      ],
+      "steps": [
+        { "wait": ".load-slow" }
+      ]
+    },
+    {
+      "id": "LoadStateError",
+      "title": "LoadState: כשהבקשה נכשלת מופיעה הודעת שגיאה עם סיבה וכפתור \"נסה שוב\"",
+      "titleEn": "LoadState: when the request fails an error message with a reason and a Retry button appear",
+      "route": "#/updates",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/updates**", "status": 500, "body": {} }
+      ],
+      "steps": [
+        { "wait": "[data-testid='error-retry']" }
+      ]
+    },
+    {
+      "id": "LoadStateSlowEnPhone",
+      "title": "LoadState: מצב איטי באנגלית בטלפון 390 פיקסלים, הטקסט והכפתור בשורה אחת או שתיים",
+      "titleEn": "LoadState: slow state in English on a 390 px phone, text and button wrap to one or two lines",
+      "route": "#/updates",
+      "viewports": ["phone"],
+      "height": { "phone": 844 },
+      "locale": "en",
+      "mocks": [
+        { "url": "**/api/updates**", "delayMs": 8000, "body": {} }
+      ],
+      "steps": [
+        { "wait": ".load-slow" }
+      ]
+    }
+  ]
+}
