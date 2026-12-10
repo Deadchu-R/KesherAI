@@ -298,6 +298,16 @@ const SCREENS = [
     if (a && b) { await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 }); await p.mouse.up(); }
     await p.waitForTimeout(400);
   }, focus: "#stepBox" },
+  // The drum step grid's Nudge switch: a lit step is chosen and pushed late twice with the arrow buttons; the nudge row shows its words.
+  { id: "sound-steps-nudge", plugin: "sound-editor/ui/roll.html", expect: /(Nudge|הסטה)/, label: "Sound roll > Drum steps: Nudge row", steps: async (p) => {
+    await p.locator("#wave").selectOption("drums", { timeout: 3000 }).catch(() => undefined);
+    const cells = p.locator(".stepRow").last().locator(".stepCell");
+    await cells.nth(4).click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".stepNudgeBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await cells.nth(4).click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".stepNudge button").nth(1).click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(400);
+  }, focus: "#stepBox" },
   // The 3D editor's UV row after "Project UVs" and "Pack islands" on a cube: the layout box and the packed-islands line.
   { id: "model-uv-pack", plugin: "model-editor/ui/editor.html", expect: /(Pack islands|סידור האיים)/, label: "3D editor > UV: Project, Pack islands, layout", steps: async (p) => {
     await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);

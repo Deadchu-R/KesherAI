@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_ROWS, STEP, clearRow, cycleStep, gridOf, nextVel, offGrid, paintMode, paintSteps, rowVelocity, rowsFor, setRowVelocity, setStep, stepsFor } from "../../../plugins/sound-editor/ui/stepseq.js";
+import { DEFAULT_ROWS, NUDGE_MAX, STEP, clearRow, cycleStep, gridOf, nextVel, nudgeOf, nudgeStep, offGrid, stepOf, paintMode, paintSteps, rowVelocity, rowsFor, setRowVelocity, setStep, stepsFor } from "../../../plugins/sound-editor/ui/stepseq.js";
 import { parseSteps } from "./roll-tools.js";
 import { cleanNotes } from "../../../plugins/sound-editor/ui/synth.js";
 
@@ -117,4 +117,24 @@ test("paint by dragging: the range is clamped to the grid and a drag back from t
   assert.deepEqual(long.map((n: N) => n.at / STEP), [14, 15]);
   const back = paintSteps([], 42, 3, 1, "paint", 0.8, 16);
   assert.deepEqual(back.map((n: N) => n.at / STEP), [1, 2, 3]);
+});
+
+test("nudge pushes a hit early or late inside its own step, and the cell keeps it", () => {
+  let notes = setStep([], 38, 4, 0.8);
+  assert.equal(nudgeOf(notes, 38, 4), 0);
+  notes = nudgeStep(notes, 38, 4, 0.2);
+  assert.equal(nudgeOf(notes, 38, 4), 0.2);
+  assert.ok(Math.abs(notes[0].at - 4.2 * STEP) < 1e-9);
+  assert.equal(stepOf(notes[0]), 4, "still on its step");
+  assert.equal(gridOf(notes, 16, rowsFor(notes))[rowsFor(notes).indexOf(38)][4], 0.8);
+  assert.equal(nudgeOf(nudgeStep(notes, 38, 4, -9), 38, 4), -NUDGE_MAX, "never more than 45% either way");
+  assert.equal(nudgeOf(nudgeStep(notes, 38, 4, 9), 38, 4), NUDGE_MAX);
+  assert.equal(nudgeOf(nudgeStep(notes, 38, 4, Number.NaN), 38, 4), 0, "a bad number puts it back on the step");
+  assert.equal(nudgeStep(notes, 38, 5, 0.2), notes, "no hit there: the same list");
+  // changing the level (a tap) keeps the nudge; the first step cannot go before the start
+  const accent = cycleStep(notes, 38, 4, 0.8, 16, rowsFor(notes));
+  assert.equal(accent[0].vel, 1);
+  assert.equal(nudgeOf(accent, 38, 4), 0.2);
+  assert.equal(nudgeOf(nudgeStep(setStep([], 36, 0, 0.8), 36, 0, -0.4), 36, 0), 0);
+  assert.equal(nudgeOf(setStep(notes, 38, 4, 0), 38, 4), 0, "taking the hit away takes the nudge with it");
 });

@@ -55,7 +55,7 @@ export function gridOf(notes, steps, rows) {
   return cells;
 }
 
-/** How many hits do not sit on a step (a triplet or a free-hand note): they are kept as they are and shown on the nearest step. */
+/** How many hits do not sit on a step (a triplet, a nudged hit or a free-hand note): they are kept as they are and shown on the nearest step. */
 export function offGrid(notes) {
   return (notes || []).filter((n) => Math.abs(n.at / STEP - Math.round(n.at / STEP)) > 0.02).length;
 }
@@ -65,8 +65,35 @@ export function offGrid(notes) {
  * on that step is replaced, so a cell never holds two. Returns a new clean list; the old one is untouched.
  */
 export function setStep(notes, note, step, vel) {
+  const old = (notes || []).find((n) => n.note === note && stepOf(n) === step);
   const rest = (notes || []).filter((n) => !(n.note === note && stepOf(n) === step));
-  return cleanNotes(vel > 0 ? [...rest, { at: step * STEP, len: STEP, note, vel: Math.min(1, Math.max(0.05, vel)) }] : rest);
+  // A hit that is changed (accent, softer) keeps its nudge: only a new hit starts exactly on the step.
+  return cleanNotes(vel > 0 ? [...rest, { at: old ? old.at : step * STEP, len: STEP, note, vel: Math.min(1, Math.max(0.05, vel)) }] : rest);
+}
+
+/** The most a hit can be pushed off its step, as a share of a step: under half, so it always stays in its own cell. */
+export const NUDGE_MAX = 0.45;
+
+/**
+ * How far the hit of `note` on `step` is pushed off the grid, as a share of a step (-0.45 early … 0.45 late, 0 = on the
+ * step or no hit there), to two decimals.
+ */
+export function nudgeOf(notes, note, step) {
+  const n = (notes || []).find((x) => x.note === note && stepOf(x) === step);
+  return n ? Math.round(Math.max(-NUDGE_MAX, Math.min(NUDGE_MAX, n.at / STEP - step)) * 100) / 100 : 0;
+}
+
+/**
+ * Pushes the hit of `note` on `step` early (negative) or late (positive) by `frac` of a step, kept within ±NUDGE_MAX
+ * (the first step cannot go before the start): the swing and "push / lay back" of a drum machine. The hit keeps its
+ * cell, velocity and length; the piano roll shows it slightly off its grid line. Returns a new clean list (the very
+ * same list when there is no hit on that step).
+ */
+export function nudgeStep(notes, note, step, frac) {
+  const list = notes || [];
+  if (!list.some((n) => n.note === note && stepOf(n) === step)) return list;
+  const f = Number.isFinite(frac) ? Math.max(step === 0 ? 0 : -NUDGE_MAX, Math.min(NUDGE_MAX, frac)) : 0;
+  return cleanNotes(list.map((n) => (n.note === note && stepOf(n) === step ? { ...n, at: Math.max(0, (step + f) * STEP) } : n)));
 }
 
 /**

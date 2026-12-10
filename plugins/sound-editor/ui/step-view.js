@@ -4,7 +4,7 @@
 // notes as the piano roll through the maths in stepseq.js. Built from plain buttons and sliders (not a canvas) so a
 // finger or a screen reader gets a real control for every step, the grid scrolls sideways inside its own box instead of
 // pushing the page wider, and nothing can leave its box at 390 px.
-import { STEP_COUNTS, VEL, cycleStep, gridOf, paintMode, paintSteps, offGrid, rowVelocity, rowsFor, setRowVelocity, clearRow, stepsFor } from "./stepseq.js";
+import { STEP_COUNTS, VEL, cycleStep, gridOf, nudgeOf, nudgeStep, NUDGE_MAX, paintMode, paintSteps, offGrid, rowVelocity, rowsFor, setRowVelocity, clearRow, stepsFor } from "./stepseq.js";
 import { drumLabel } from "./drums.js";
 
 /**
@@ -34,11 +34,40 @@ export function mountSteps(host, h, L) {
   paint.textContent = L("✏ צביעה", "✏ Paint");
   paint.title = L("גרור על הצעדים כדי להדליק או לכבות כמה בבת אחת", "Drag across the steps to switch several on or off at once");
   paint.onclick = () => { const on = paint.getAttribute("aria-pressed") !== "true"; paint.setAttribute("aria-pressed", String(on)); host.classList.toggle("painting", on); };
-  bar.append(count, paint, info);
+  // Nudge: while it is on, a tap on a lit cell chooses it (instead of cycling it) and the row under the bar pushes that hit
+  // early or late by a share of a step (swing, push, lay back) without leaving its cell.
+  let nudging = false, pick = null; // pick = { note, step } of the chosen hit
+  const nudge = document.createElement("button");
+  nudge.type = "button"; nudge.className = "stepNudgeBtn"; nudge.setAttribute("aria-pressed", "false");
+  nudge.textContent = L("↔ הסטה", "↔ Nudge");
+  nudge.title = L("בחר צעד דולק והזז אותו מעט מוקדם או מאוחר", "Choose a lit step and push it a little early or late");
+  nudge.onclick = () => {
+    nudging = !nudging; pick = null;
+    nudge.setAttribute("aria-pressed", String(nudging)); host.classList.toggle("nudging", nudging);
+    if (nudging) { paint.setAttribute("aria-pressed", "false"); host.classList.remove("painting"); }
+    refresh();
+  };
+  const nbar = document.createElement("div");
+  nbar.className = "row stepNudge"; nbar.hidden = true;
+  const nName = document.createElement("span");
+  nName.className = "stepNudgeName muted small"; nName.setAttribute("role", "status");
+  const nSlide = document.createElement("input");
+  nSlide.type = "range"; nSlide.min = String(-NUDGE_MAX * 100); nSlide.max = String(NUDGE_MAX * 100); nSlide.step = "5"; nSlide.value = "0";
+  nSlide.setAttribute("aria-label", L("הסטת הצעד הנבחר (אחוז מצעד)", "Nudge of the chosen step (percent of a step)"));
+  const mkN = (txt, title, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = txt; b.title = b.ariaLabel = title; b.onclick = fn; return b; };
+  /** Sets the chosen hit's nudge to `pct` percent of a step (one edit, saved). */
+  const setNudge = (pct) => { if (pick) put(nudgeStep(h.notes(), pick.note, pick.step, pct / 100)); };
+  const nBy = (d) => () => { if (pick) setNudge(Math.round(nudgeOf(h.notes(), pick.note, pick.step) * 100) + d); };
+  nSlide.onchange = () => setNudge(+nSlide.value);
+  nSlide.oninput = () => { nName.textContent = nudgeText(+nSlide.value); };
+  nbar.append(nName, mkN("◀", L("מוקדם יותר", "Earlier"), nBy(-5)), nSlide, mkN("▶", L("מאוחר יותר", "Later"), nBy(5)), mkN(L("איפוס", "Reset"), L("בחזרה לצעד", "Back on the step"), () => setNudge(0)));
+  /** "Kick, step 5: 20% late" for the chosen hit. */
+  const nudgeText = (pct) => `${pick ? `${drumLabel(pick.note) || pick.note}, ${L("צעד", "step")} ${pick.step + 1}: ` : ""}${pct === 0 ? L("על הצעד", "on the step") : pct < 0 ? L(`${-pct}% מוקדם`, `${-pct}% early`) : L(`${pct}% מאוחר`, `${pct}% late`)}`;
+  bar.append(count, paint, nudge, info);
   const grid = document.createElement("div");
   grid.className = "stepGrid";
   grid.setAttribute("role", "grid");
-  host.append(bar, grid);
+  host.append(bar, nbar, grid);
 
   /** Applies one change of the notes, then repaints. */
   const put = (notes) => { h.set(notes, true); h.changed?.(); refresh(); };
@@ -62,7 +91,7 @@ export function mountSteps(host, h, L) {
     };
     strip.onpointerdown = (e) => {
       const b = e.target.closest?.(".stepCell");
-      if (!b || e.button > 0 || (e.pointerType === "touch" && !host.classList.contains("painting"))) return;
+      if (!b || nudging || e.button > 0 || (e.pointerType === "touch" && !host.classList.contains("painting"))) return;
       const base = h.notes(), s = +b.dataset.step;
       st = { base, from: s, mode: paintMode(gridOf(base, steps, rows)[r][s]), last: s, moved: false, notes: base };
     }; // no pointer capture yet: it would turn the click of a plain tap into a click on the strip, not the cell
@@ -110,14 +139,19 @@ export function mountSteps(host, h, L) {
       strip.className = "stepCells";
       cells[r].forEach((v, s) => {
         const b = document.createElement("button");
-        b.type = "button"; b.className = `stepCell${s % 4 === 0 ? " beat" : ""}${v > 0 ? " on" : ""}${v >= VEL.accent - 0.01 ? " accent" : ""}`;
+        const nu = v > 0 ? nudgeOf(notes, note, s) : 0, chosen = !!pick && pick.note === note && pick.step === s;
+        b.type = "button"; b.className = `stepCell${s % 4 === 0 ? " beat" : ""}${v > 0 ? " on" : ""}${v >= VEL.accent - 0.01 ? " accent" : ""}${nu ? " nudged" : ""}${chosen ? " sel" : ""}`;
         b.style.setProperty("--v", String(v));
         b.setAttribute("role", "gridcell");
         b.setAttribute("aria-pressed", String(v > 0));
-        b.setAttribute("aria-label", `${name.textContent} ${s + 1}${v > 0 ? ` (${Math.round(v * 100)}%)` : ""}`);
+        b.setAttribute("aria-label", `${name.textContent} ${s + 1}${v > 0 ? ` (${Math.round(v * 100)}%${nu ? `, ${nudgeText(Math.round(nu * 100)).replace(/^.*: /, "")}` : ""})` : ""}`);
         b.dataset.step = String(s);
         // A drag that painted more than one cell ends in a click on the last cell: `painted` swallows that one click.
-        b.onclick = () => { if (painted) { painted = false; return; } put(cycleStep(h.notes(), note, s, +vel.value / 100, steps, rows)); };
+        b.onclick = () => {
+          if (painted) { painted = false; return; }
+          if (nudging) { pick = v > 0 ? { note, step: s } : null; refresh(); return; } // choose the hit to push, change nothing
+          put(cycleStep(h.notes(), note, s, +vel.value / 100, steps, rows));
+        };
         strip.append(b);
       });
       drag(strip, note, r, rows, () => +vel.value / 100);
@@ -132,6 +166,13 @@ export function mountSteps(host, h, L) {
       row.append(head, strip);
       return row;
     }));
+    // The nudge row: shown while the switch is on; its slider follows the chosen hit.
+    if (pick && !(cells[rows.indexOf(pick.note)]?.[pick.step] > 0)) pick = null;
+    const pct = pick ? Math.round(nudgeOf(notes, pick.note, pick.step) * 100) : 0;
+    nbar.hidden = !nudging;
+    nSlide.value = String(pct);
+    nbar.querySelectorAll("input, button").forEach((x) => { x.disabled = !pick; });
+    nName.textContent = pick ? nudgeText(pct) : L("בחר צעד דולק", "Choose a lit step");
     const off = offGrid(notes);
     info.textContent = off ? L(`${off} תווים מחוץ לרשת נשמרים כמו שהם`, `${off} off-grid notes are kept as they are`) : notes.length ? L(`${notes.length} תווים`, `${notes.length} hits`) : L("הקש על ריבוע כדי להוסיף צליל; הקשה שנייה מחזקת, שלישית מוחקת", "Tap a square to add a hit; a second tap makes it an accent, a third removes it");
   }

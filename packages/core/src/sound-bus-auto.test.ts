@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the editor scripts are plain browser files with no types */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser scripts, they set globalThis.KMixer and globalThis.KAuto
