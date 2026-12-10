@@ -13,6 +13,7 @@ is polled. The same paths live in `WearPaths.kt`, `WearBridge.java` and `WATCH_P
 | `/kesher/answered` | phone -> watch | `{id, status}` | How it went: 2xx sent, 410 already answered (or not an open card), anything else failed. |
 | `/kesher/state` | watch -> phone | `{notif}` | Whether the watch app may show notifications now (permission and channel). While `notif` is false the phone does not hold its bridged note back, and the "Send test notification" check says so. |
 | `/kesher/status` | phone -> watch | a status (below) | The status line for the Tile: counts and the next schedule change, words already written. Silent. |
+| `/kesher/voice` | watch -> phone | DataClient asset (`audio`) | One-tap offline voice capture: raw PCM 16 kHz mono queued via `transferFile`; the phone saves it and routes it through the local transcription pipeline. Works offline; syncs when the Data Layer reconnects. |
 
 ## The card (`v: 1`, built by the computer: `watchCardOf` in packages/core/src/watch-card.ts)
 

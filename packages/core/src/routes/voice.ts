@@ -3,6 +3,14 @@ import { parseVoiceReply, shortSpoken, voiceSummaryPrompt, voiceTurnPrompt, VOIC
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { guestUntrusted } from "../shared-chat.js";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { Ideas } from "../ideas.js";
+import { IdeaAudio } from "../ideas-audio.js";
+import { toWav, transcribeWith } from "../speech-tools.js";
+import { ensureFfmpeg } from "../ffmpeg.js";
+import { modelTurnFor as modelTurnForLocal } from "../model-turn.js";
 
 /**
  * Voice mode's small local model (shared/voice-handoff.ts): it answers quick turns in one or two spoken sentences and
@@ -53,8 +61,57 @@ export function voiceRoutes(app: FastifyInstance, s: KesherServices): void {
     }
   });
 
-  // A finished main answer said in one or two sentences (the full answer stays on screen).
-  app.post<{ Params: { id: string }; Body: { text?: string; he?: boolean } }>("/api/voice/:id/summary", { bodyLimit: 256 * 1024 }, async (req, reply) => {
+  /**
+   * Offline-first wrist voice capture: the phone posts a raw PCM clip (base64) received from the watch via
+   * DataClient transferFile. The clip is saved under the OS temp dir and queued into the local transcription
+   * pipeline (Ideas.process) so the transcribed prompt enters KesherAI without cloud round-trips.
+   */
+   app.post<{ Body: { id?: string; data?: string } }>("/api/wear-voice", { bodyLimit: 8 * 1024 * 1024 }, async (req, reply) => {
+   const data = typeof req.body?.data === "string" ? req.body.data : "";
+   if (!data) return reply.code(400).send({ error: "Missing audio data." });
+   const id = String(req.body?.id ?? Date.now()).replace(/[^a-zA-Z0-9_-]/g, "");
+   const dir = join(tmpdir(), "kesher-wear-voice");
+   mkdirSync(dir, { recursive: true });
+   const file = join(dir, `${id}.pcm`);
+   try {
+   writeFileSync(file, Buffer.from(data, "base64"));
+   } catch (err) {
+   return reply.code(500).send({ error: (err as Error).message });
+   }
+   try {
+   const root = join(s.paths.root, "ideas");
+   const audio = new IdeaAudio(join(s.paths.root, "ideas-audio"));
+   const policy = () => ({ mode: s.config.ideas.keepAudio, days: s.config.ideas.keepAudioDays, capBytes: Math.round(s.config.ideas.audioCapGb * 1024 ** 3) });
+   const ideas = new Ideas(root, {
+   audio,
+   audioPolicy: policy,
+   ask: async (system, user, signal) => {
+   const chatId = s.config.activeModels.chat;
+   if (!chatId) throw Object.assign(new Error("Choose a chat model first."), { statusCode: 409 });
+   return (await modelTurnForLocal(s.registry, chatId)({ messages: [{ role: "system", content: system }, { role: "user", content: user }], tools: [] }, signal ?? AbortSignal.timeout(30 * 60_000), () => undefined)).text;
+   },
+   transcribe: async (f, lang, language) => {
+   const ffmpeg = () => ensureFfmpeg({ dir: s.paths.engines, downloads: s.downloads });
+   const wav = await toWav(f, ffmpeg);
+   const r = await transcribeWith({ whisper: s.whisper, speech: () => s.config.speech, providers: () => s.config.providers, ffmpeg }, wav, ".wav", language ?? s.config.speech?.language ?? "auto", false, { hint: lang });
+   return { text: r.text, ...(r.detected ? { language: r.detected.lang } : {}) };
+   },
+   projects: () => s.library.listProjects().map((p) => p.name),
+    search: (q) => s.conversationSearch.search(q, 6, { forModel: true }),
+    startResearch: async () => "",
+    settle: async () => "done",
+    saveNote: async () => "",
+    addTask: async () => "",
+    });
+    await ideas.process(id, file, 1, undefined, { keepAudio: true });
+   return { ok: true, file };
+   } catch (err) {
+   return reply.code(500).send({ error: (err as Error).message });
+   }
+   });
+
+      // A finished main answer said in one or two sentences (the full answer stays on screen).
+      app.post<{ Params: { id: string }; Body: { text?: string; he?: boolean } }>("/api/voice/:id/summary", { bodyLimit: 256 * 1024 }, async (req, reply) => {
     const text = String(req.body?.text ?? "").slice(0, 20_000);
     const he = req.body?.he === true;
     if (!text.trim()) return { say: "" };

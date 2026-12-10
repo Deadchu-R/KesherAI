@@ -19,4 +19,6 @@ object WearPaths {
     const val ANSWERED = "/kesher/answered"
     /** Watch -> phone: whether this app may show notifications ({notif}). */
     const val STATE = "/kesher/state"
+    /** Watch -> phone: a voice recording (DataClient file transfer, path in metadata). */
+    const val VOICE = "/kesher/voice"
 }
