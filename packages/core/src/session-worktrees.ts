@@ -13,7 +13,7 @@
  * - Removing: only when it holds no work (no changed or untracked files, no commits of its own),
  *   unless the user says to remove it anyway.
  */
-import { copyFile, mkdir, readFile, appendFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, readFile, appendFile } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import { readdir, rm, rmdir, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve, sep, win32 } from "node:path";
@@ -202,19 +202,22 @@ export async function createSessionWorktree(folder: string, name: string, git: G
   if (!worktreesRoot) await excludeWorktrees(repo, git);
   await mkdir(dirname(path), { recursive: true });
   const onBranch = await addWorktreeOnBranch(git, repo, path, branch, base);
-  // .worktreeinclude: ignored files (.env and the like) the new checkout needs.
-  const want = opts.copyIncluded !== false && existsSync(join(repo, ".worktreeinclude")) ? await readFile(join(repo, ".worktreeinclude"), "utf8") : "";
-  if (want.trim()) {
-    // --directory: an ignored folder (node_modules) is one line, so the list stays short and .env is not cut off.
-    const ignored = (await git(repo, ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory"]).catch(() => "")).split(/\r?\n/);
-    for (const f of includedFiles(want, ignored).filter((x) => !x.startsWith(".kesher/") && !x.startsWith(".kesher\\")).slice(0, 500)) {
-      const to = join(path, f);
-      await mkdir(dirname(to), { recursive: true });
-      await copyFile(join(repo, f), to).catch(() => undefined);
+      // .worktreeinclude: ignored files (.env and the like) the new checkout needs.
+      const want = opts.copyIncluded !== false && existsSync(join(repo, ".worktreeinclude")) ? await readFile(join(repo, ".worktreeinclude"), "utf8") : "";
+      if (want.trim()) {
+        // --directory: an ignored folder (node_modules) is one line, so the list stays short and .env is not cut off.
+        const ignored = (await git(repo, ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory"]).catch(() => "")).split(/\r?\n/);
+        for (const f of includedFiles(want, ignored).filter((x) => !x.startsWith(".kesher/") && !x.startsWith(".kesher\\")).slice(0, 500)) {
+          const to = join(path, f);
+          await mkdir(dirname(to), { recursive: true });
+          await copyFile(join(repo, f), to).catch(() => undefined);
+        }
+      }
+      // Hardening (r-20261203-37): verify the new worktree has its .git marker before handing it to a task, so a broken
+      // checkout fails here instead of mid-run.
+      if (!existsSync(join(path, ".git"))) throw new Error(`Worktree ${path} was created but has no .git marker; aborting.`);
+      return { repo, path, branch: onBranch, base };
     }
-  }
-  return { repo, path, branch: onBranch, base };
-}
 
 /** What a worktree holds that removing it would lose. */
 export async function worktreeWork(wt: SessionWorktree, git: Git): Promise<{ changed: number; commits: number; gone: boolean }> {
@@ -295,17 +298,62 @@ export async function sweepWorktrees(repo: string, git: Git, o: { isBusy?: (path
   }
   await git(repo, ["worktree", "prune"]).catch(() => "");
   // Orphans: folders directly under a worktrees folder that git has forgotten (a pushed branch kept the work).
-  for (const root of roots) {
-    for (const d of await readdir(root).catch(() => [])) {
-      const path = join(root, d);
-      if (known.has(real(path)) || o.isBusy?.(path)) continue;
-      const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
-      if (touched === undefined || now - touched < minAge) continue;
-      await rm(path, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
-      if (!existsSync(path)) removed.push({ path, orphan: true });
-    }
-  }
+      for (const root of roots) {
+        for (const d of await readdir(root).catch(() => [])) {
+          const path = join(root, d);
+          if (known.has(real(path)) || o.isBusy?.(path)) continue;
+          const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
+          if (touched === undefined || now - touched < minAge) continue;
+          // Hardening (r-20261203-37): never recurse through a link, and only delete inside the known roots with a .git marker.
+          await assertSafeWorktreePath(path, roots).catch(() => undefined);
+          if (!existsSync(join(path, ".git"))) continue;
+          await rm(path, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
+          if (!existsSync(path)) removed.push({ path, orphan: true });
+        }
+      }
   return removed;
+}
+
+/**
+ * Refuses to delete a worktree path that is unsafe: a symlink/junction, outside the expected worktrees root,
+ * or missing the `.git` marker that identifies a real worktree. Prevents recursive rm from following a link
+ * into the main checkout (the r-20261203-37 incident).
+ *
+ * @param path - The folder about to be removed.
+ * @param roots - Allowed parent roots (e.g. `<repo>/.kesher/worktrees` and `<worktreesRoot>/<repo>`).
+ * @throws When the path is a link, escapes the roots, or lacks a `.git` entry.
+ */
+export async function assertSafeWorktreePath(path: string, roots: readonly string[]): Promise<void> {
+  const st = await lstat(path).catch(() => undefined);
+  if (!st) return; // nothing to delete is safe
+  if (st.isSymbolicLink()) throw new Error(`Refusing to delete worktree ${path}: it is a symlink/junction.`);
+  const real = (p: string) => {
+    try {
+      return realpathSync.native(p).toLowerCase();
+    } catch {
+      return resolve(p).toLowerCase();
+    }
+  };
+  const rp = real(path);
+  if (!roots.some((r) => rp.startsWith(`${real(r)}${sep}`))) {
+    throw new Error(`Refusing to delete worktree ${path}: outside allowed roots.`);
+  }
+  // A real worktree always has a .git file or directory; without it this is not a worktree folder.
+  if (!existsSync(join(path, ".git"))) {
+    throw new Error(`Refusing to delete worktree ${path}: missing .git marker.`);
+  }
+}
+
+/**
+ * Checks that a worktree's root still holds the minimal markers of a git checkout (`.git` and one of `apps`,
+ * `packages`, `docs`). Returns false when the tree looks wiped (the r-20261203-37 failure mode) so callers can
+ * abort the task and alert instead of continuing in a broken workspace.
+ */
+export async function worktreeRootIntact(path: string): Promise<boolean> {
+  if (!existsSync(join(path, ".git"))) return false;
+  const markers = ["apps", "packages", "docs"];
+  for (const m of markers) if (existsSync(join(path, m))) return true;
+  return false;
 }
 
 /** Empty folders left under the worktrees folder after removals (`<root>/<repo name>`), best effort. */
