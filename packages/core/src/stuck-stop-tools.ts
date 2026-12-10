@@ -41,7 +41,9 @@ export function stuckStopTools(d: StuckStopToolDeps): AgentTool[] {
       risk: "read",
       spec: { name: "stuck_stop_status", description: "Says whether 'stop what is stuck' is on (Settings › Task inbox › Autonomous work hours): in autonomous mode a task or chat with no progress for X minutes is stopped by itself, goes back to the queue once, then is marked failed for review. Never stops a run waiting for an approval, a model load or an engine job.", inputSchema: { type: "object", properties: {} } },
       async run() {
-        return { output: stuckStopText(d.inbox(), now()) };
+        const at = now();
+        // `surface`: the chat shows the row as a card (settings/StuckStopSurface.tsx); it acts through the settings route.
+        return { output: stuckStopText(d.inbox(), at), surface: { kind: "stuck-stop", data: { at } } };
       },
     },
     {

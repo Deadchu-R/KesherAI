@@ -540,6 +540,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./settings/StaleMoveSurface").then((m) => ({ default: m.StaleMovePanel })),
     tools: ["stale_move_status"],
   }),
+  // "Stop what is stuck" (stuck_stop_status; settings/StuckStopSurface.tsx).
+  viewSurface({
+    id: "stuck-stop",
+    title: { he: "עצירה של מה שתקוע", en: "Stop what is stuck" },
+    kinds: ["stuck-stop"],
+    card: () => import("./settings/StuckStopSurface").then((m) => ({ default: m.StuckStopCard })),
+    panel: () => import("./settings/StuckStopSurface").then((m) => ({ default: m.StuckStopPanel })),
+    tools: ["stuck_stop_status"],
+  }),
   // Settings › Task inbox's "when a provider hits its limit" (limit_fallback_status): the switch, the order, who waits for a reset (settings/LimitFallbackSurface.tsx).
   viewSurface({
     id: "limit-fallback",

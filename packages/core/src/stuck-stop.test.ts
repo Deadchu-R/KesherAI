@@ -120,3 +120,10 @@ test("the chat tool changes the setting through the settings route and refuses a
   assert.deepEqual(sent, [{ stuckStop: { today: true, minutes: 20 } }]);
   await assert.rejects(() => set.run({}, {} as never), /Nothing to change/);
 });
+
+test("the status tool opens the chat card: it sets the stuck-stop surface with the read time", async () => {
+  const tools = stuckStopTools({ inbox: () => ({}), putInbox: async () => undefined, now: () => at(2) });
+  const out = await tools.find((x) => x.spec.name === "stuck_stop_status")!.run({}, {} as never);
+  assert.deepEqual(out.surface, { kind: "stuck-stop", data: { at: at(2) } });
+  assert.match(out.output, /on: .*15 minutes/);
+});
