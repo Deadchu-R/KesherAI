@@ -65,3 +65,14 @@ test("cacheKeepAlive sums the measured keep-alives and prune drops old rows", ()
   db.close();
   assert.deepEqual(db.cacheKeepAlive(), { keepAlives: 0, switches1h: 0, readTokens: 0, writeTokens: 0 });
 });
+
+test("cacheRead measures the real answers' cache reads and the controlled model switches", () => {
+  const db = new TelemetryDb(":memory:", () => 1_000);
+  db.log("main", { input_tokens: 1000, cache_read_input_tokens: 800, cache_creation_input_tokens: 100 });
+  db.log("helper", { input_tokens: 1000, cache_read_input_tokens: 0, cache_creation_input_tokens: 1000 });
+  db.log("cache-keep-alive", { cache_read_input_tokens: 5000 }, 5000);
+  db.log("model-switch", { from: "a", to: "b", reason: "limit", cache_creation_estimate: 1000 }, 0);
+  assert.deepEqual(db.cacheRead(), { calls: 2, promptTokens: 2000, readTokens: 800, writeTokens: 1100, hitRatio: 0.4, modelSwitches: 1, switchRewriteTokens: 1000 });
+  assert.equal(db.cacheRead(2_000).calls, 0);
+  assert.equal(db.cacheRead(2_000).hitRatio, 0);
+});

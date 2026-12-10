@@ -132,6 +132,39 @@ export class TelemetryDb {
   }
 
   /**
+   * The prompt-cache read measurement of the real answers (task r-20261203-41): of all prompt tokens the model
+   * calls carried (`input_tokens` is the whole prompt), how many were read from the cache and how many written,
+   * the hit ratio, and the controlled model switches (a quota ended and another model answered) with the prefix
+   * tokens they had to write again. Keep-alive and preflight rows are not counted here (see {@link cacheKeepAlive}).
+   * Measured, never estimated.
+   *
+   * @param since - Only rows logged at or after this time (ms since 1970); all when unset.
+   * @returns The sums, `hitRatio` (0..1, 0 when no prompt was seen), and the switch counts.
+   */
+  cacheRead(since = 0): { calls: number; promptTokens: number; readTokens: number; writeTokens: number; hitRatio: number; modelSwitches: number; switchRewriteTokens: number } {
+    const out = { calls: 0, promptTokens: 0, readTokens: 0, writeTokens: 0, hitRatio: 0, modelSwitches: 0, switchRewriteTokens: 0 };
+    try {
+      const found = this.db.prepare("SELECT surface, usage FROM telemetry WHERE surface IN ('main','helper','other','model-switch') AND at >= ?").all(since) as Array<{ surface: string; usage: string }>;
+      for (const r of found) {
+        const u = JSON.parse(r.usage) as Record<string, unknown>;
+        if (r.surface === "model-switch") {
+          out.modelSwitches++;
+          if (typeof u.cache_creation_estimate === "number") out.switchRewriteTokens += u.cache_creation_estimate;
+          continue;
+        }
+        out.calls++;
+        if (typeof u.input_tokens === "number") out.promptTokens += u.input_tokens;
+        if (typeof u.cache_read_input_tokens === "number") out.readTokens += u.cache_read_input_tokens;
+        if (typeof u.cache_creation_input_tokens === "number") out.writeTokens += u.cache_creation_input_tokens;
+      }
+      out.hitRatio = out.promptTokens > 0 ? Math.min(1, out.readTokens / out.promptTokens) : 0;
+    } catch {
+      // Best effort: a broken row or file reads as no measurement.
+    }
+    return out;
+  }
+
+  /**
    * Deletes rows older than a time, so the file stays small (best effort).
    *
    * @param before - Rows logged before this time (ms since 1970) are removed.

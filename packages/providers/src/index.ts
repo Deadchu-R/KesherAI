@@ -19,6 +19,7 @@ export * from "./rate-limit.js";
 export { OpenAICompatibleProvider, openAICompatibleFactory, toOpenAIMessages, llamaCppFields, readUsage, isOwnNetworkUrl, setOwnTailnet, getOwnTailnet, type UsageReport } from "./openai-compatible.js";
 export { AnthropicProvider, anthropicFactory, onUsageTelemetry, toAnthropicMessages, type UsageTelemetry } from "./anthropic.js";
 export { CacheKeeper, MAX_IDLE_KEEPALIVES, type KeepAliveResult } from "./cache-keeper.js";
+export { ModelSwitchGuard, isQuotaError, cooldownFrom, type ModelSwitch } from "./model-switch.js";
 export { parseToolArguments } from "./tool-args.js";
 export { GROUNDING_MODELS, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
 export { ComfyUIProvider, comfyUIFactory, defaultTextToImageWorkflow, type ComfyWorkflow } from "./comfyui.js";
