@@ -60,6 +60,8 @@ export interface DeviceView {
   asleepSince?: string;
   /** What was running on it when it went to sleep (counts). */
   asleepNote?: AwayNote;
+  /** Set when a Wake-on-LAN packet was sent to it (CH-16) and it has not come back yet. */
+  wakingSince?: string;
   /** Its memory, graphics memory and power, as it last published them. */
   profile?: DeviceProfile;
   /** MAC address of the network card, for Wake-on-LAN from another device on the same LAN. */
@@ -164,6 +166,31 @@ export async function sendWakeOnLan(mac: string, broadcast: string): Promise<voi
       });
     });
   });
+}
+
+/** An IPv4 address as a number, for the network math below. */
+const ipNum = (s: string): number => s.split(".").reduce((n, p) => ((n << 8) + (Number(p) & 255)) >>> 0, 0);
+/** A number back into an IPv4 address. */
+const ipStr = (n: number): string => [24, 16, 8, 0].map((sh) => (n >>> sh) & 255).join(".");
+
+/**
+ * This computer's own Wake-on-LAN address: the MAC of its network card and the broadcast address of its network,
+ * read from the operating system. Published with the device entry (sync), so another computer of the user's can
+ * wake this one and can tell it is on the same network. Point-to-point links (a VPN) and link-local addresses
+ * are skipped; when no netmask is given, 255.255.255.255 is used.
+ *
+ * @returns The MAC (as "AA:BB:CC:DD:EE:FF") and the broadcast address, or nothing when this computer has no
+ * usable network address.
+ */
+export function localWakeInfo(): { mac: string; broadcast: string } | undefined {
+  const all = Object.values(networkInterfaces())
+    .flatMap((l) => l ?? [])
+    .filter((a) => a.family === "IPv4" && !a.internal && !!a.mac && a.mac !== "00:00:00:00:00:00" && !a.address.startsWith("169.254."));
+  const a = all.find((x) => x.netmask && x.netmask !== "255.255.255.255") ?? all[0];
+  if (!a) return undefined;
+  const net = a.netmask ? ipNum(a.netmask) : 0;
+  const broadcast = net ? ipStr(((ipNum(a.address) & net) | (~net >>> 0)) >>> 0) : "255.255.255.255";
+  return { mac: a.mac, broadcast };
 }
 
 /**
