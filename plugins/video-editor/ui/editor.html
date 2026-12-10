@@ -135,6 +135,10 @@
         <!-- Markers, snapping and deleting a range with the gap closed (Premiere's markers, snap and Ripple Delete; CapCut's magnet) -->
         <div class="row"><b class="grow" data-t="markH">Markers and range</b></div>
         <div class="row wrap small"><button id="markAdd" data-t="markAdd" title="Marker at the playhead (B)">◆ Marker</button><button id="markPrev" title="Previous marker (,)" aria-label="Previous marker">‹</button><button id="markNext" title="Next marker (.)" aria-label="Next marker">›</button><button id="markDel" title="Remove the marker here" aria-label="Remove the marker here">✕</button></div>
+        <!-- A marker's name (Premiere's marker name, CapCut's marker note): shown on the timeline and written as a chapter in the exported file -->
+        <label class="row small"><span data-t="markName">Name</span> <input type="text" id="markName" maxlength="40" autocomplete="off" style="flex:1;min-width:0" /></label>
+        <div id="markList" class="row wrap small mk-list"></div>
+        <label class="row small"><input type="checkbox" id="chaptersOn" checked /> <span data-t="markChapters">Save the markers as chapters in the video</span></label>
         <div class="row wrap small"><button id="rangeIn" data-t="rangeIn" title="Range starts here (I)">⟦ In</button><button id="rangeOut" data-t="rangeOut" title="Range ends here (O)">Out ⟧</button><button id="rangeDel" class="primary" data-t="rangeDel" title="Cut the range out and close the gap (Shift+Delete)">Delete range</button><button id="rangeClear" title="Clear the range" aria-label="Clear the range">✕</button></div>
         <span id="rangeInfo" class="muted small"></span>
         <label class="row small"><input type="checkbox" id="snapOn" checked /> <span data-t="snapL">🧲 Stick to edges and markers</span></label>

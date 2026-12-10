@@ -67,6 +67,10 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 /* Markers (a thin line with a diamond on top) and the In-Out range (a tinted band) over the video lane. */
 .mbands { position: absolute; left: 56px; top: 0; bottom: 0; height: auto; width: 0; z-index: 2; pointer-events: none; }
 .mbands .mk { position: absolute; top: 0; bottom: 0; width: 2px; background: #f5b942; }
+.mbands .mk .mk-name { position: absolute; top: 12px; left: 8px; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; color: #f5b942; pointer-events: none; }
+.mk-list { max-height: 104px; overflow-y: auto; }
+.mk-list button { min-height: 36px; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-list button.on { border-color: #f5b942; }
 .mbands .mk b { position: absolute; top: -2px; left: -6px; width: 14px; height: 14px; line-height: 14px; font-size: 12px; text-align: center; color: #f5b942; pointer-events: auto; cursor: pointer; }
 .mbands .rng { position: absolute; top: 0; bottom: 0; background: rgba(88, 166, 255, .25); border-inline: 2px solid #58a6ff; }
 .qbands { position: absolute; left: 56px; top: 4px; width: 0; z-index: 2; pointer-events: none; }

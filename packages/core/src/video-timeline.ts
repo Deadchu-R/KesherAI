@@ -61,6 +61,29 @@ export function addMarker(markers: readonly Marker[], t: number, label = ""): Ma
 }
 
 /**
+ * The marker at `t` (within 0.1 s), or undefined.
+ *
+ * @param markers - A clean list.
+ * @param t - A moment (s of the edit).
+ */
+export function markerNear(markers: readonly Marker[], t: number): Marker | undefined {
+  return markers.find((m) => Math.abs(m.t - t) < SAME);
+}
+
+/**
+ * The markers with the name of the one at `t` (within 0.1 s) changed; the name is trimmed and cut to 40 characters, an empty
+ * name clears it. No marker there: the list comes back as it was.
+ *
+ * @param markers - A clean list.
+ * @param t - Where the marker is.
+ * @param label - Its new name.
+ */
+export function renameMarker(markers: readonly Marker[], t: number, label: string): Marker[] {
+  const at = markerNear(markers, t);
+  return at ? cleanMarkers(markers.map((m) => (m === at ? { t: m.t, label } : m))) : [...markers];
+}
+
+/**
  * The next (`dir` 1) or previous (-1) marker's time from `t`, or undefined when there is none that way.
  *
  * @param markers - A clean list.

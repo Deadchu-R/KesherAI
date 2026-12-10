@@ -1,6 +1,6 @@
 /**
  * Chat tools for the video editor's pro features, so what the editor does on a timeline the chat can do on a file in its
- * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch) `video_ripple_delete` (cut ranges out, the gap closes) `video_duck_music` (music under the voice) and `video_orient` (turn and flip) and `video_crop` (straighten by any angle, crop). Each reads a video in
+ * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch) `video_ripple_delete` (cut ranges out, the gap closes) `video_duck_music` (music under the voice) and `video_orient` (turn and flip), `video_crop` (straighten by any angle, crop) and `video_chapters` (markers as chapters). Each reads a video in
  * the chat's folder, never changes it, and writes a new .mp4 under `shared/` with the same export the editor uses
  * (video-cut.ts). No model is loaded; FFmpeg is found or fetched at the first call.
  */
@@ -16,6 +16,7 @@ import { cutVideo, probeMedia, type MusicTrack, type Segment } from "./video-cut
 import { cleanRamp, RAMP_PRESETS, rampPieces, piecesDuration } from "./video-ramp.js";
 import { keepAround } from "./video-timeline.js";
 import { cleanOrient } from "./video-orient.js";
+import { chaptersOf, writeChapters } from "./video-chapters.js";
 import { cleanCrop, insideRect, MAX_ANGLE } from "./video-crop.js";
 import { cleanDuck, cleanDuckTiming, DUCK_RANGE, DUCK_TIMING } from "./video-duck.js";
 
@@ -29,6 +30,8 @@ export interface VideoEditDeps {
   duration?: (ffmpeg: string, file: string) => Promise<number>;
   /** A video's picture size in pixels; read from FFmpeg's report by default. */
   size?: (ffmpeg: string, file: string) => Promise<{ w: number; h: number }>;
+  /** Writes a copy with chapters; the real stream copy by default (tests give a fake). */
+  chapters?: typeof writeChapters;
 }
 
 const VIDEO_FILE = /\.(mp4|webm|mov|m4v|mkv)$/i;
@@ -307,6 +310,38 @@ export function videoEditTools(d: VideoEditDeps): AgentTool[] {
         const path = await runCut(d, o, await newOutput(o.root, o.file, "-cropped", input.out), [{ from: 0, to: Math.round(o.seconds * 1000) / 1000, crop }]);
         const what = [crop.angle ? `straightened by ${crop.angle} degrees` : "", crop.w < 1 || crop.h < 1 ? `cropped to ${Math.round(crop.w * 100)}% by ${Math.round(crop.h * 100)}% of the picture` : ""].filter(Boolean).join(" and ");
         return { output: `Wrote ${path}: the video is ${what}.` };
+      },
+    },
+    {
+      risk: "write",
+      spec: {
+        name: "video_chapters",
+        description: "Put named chapters into a video (Premiere's markers exported as chapters, YouTube's chapter list): each marker has a `time` in seconds and a `name`, and starts a chapter that lasts until the next marker. Players such as VLC, QuickTime and phones then show the chapter list and skip between them. A \"Start\" chapter is added when the first marker is later than a second. Copies the video without re-encoding into a new .mp4 under shared/ and leaves the original as it is.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            video: { type: "string", description: "A video file in this chat's folder." },
+            markers: {
+              type: "array",
+              description: "The chapters: where each starts and what it is called (at most 200).",
+              items: { type: "object", properties: { time: { type: "number", description: "Seconds from the start." }, name: { type: "string", description: "The chapter's name (up to 40 characters)." } }, required: ["time"] },
+            },
+            out: { type: "string", description: "Name of the new file (default: the name with -chapters)." },
+          },
+          required: ["video", "markers"],
+        },
+      },
+      preview: async (input) => `Put chapters into ${String(input.video ?? "a video")} as a new file.`,
+      async run(input, ctx) {
+        const o = await openVideo(d, input, ctx.workspace, "video_chapters");
+        if (typeof o === "string") return { output: o };
+        const given = Array.isArray(input.markers) ? (input.markers as Array<Record<string, unknown> | null>) : [];
+        const marks = given.map((m) => ({ t: m?.time, label: m?.name }));
+        if (!marks.length) return { output: "Nothing to do: give `markers`, each with a `time` in seconds and a `name`." };
+        const out = await newOutput(o.root, o.file, "-chapters", input.out);
+        const n = await (d.chapters ?? writeChapters)(o.ffmpeg, o.file, out, marks, o.seconds);
+        if (!n) return { output: `Nothing to do: no marker falls inside the video (it is ${Math.round(o.seconds * 10) / 10} s long).` };
+        return { output: `Wrote ${relative(o.root, out).split(sep).join("/")}: ${n} chapter${n === 1 ? "" : "s"} (${chaptersOf(marks, o.seconds).map((c) => c.title).join(", ")}).` };
       },
     },
   ];

@@ -35,6 +35,15 @@
     return cleanMarkers([...markers.filter((m) => Math.abs(m.t - t) >= SAME), { t, label }]);
   }
 
+  /** The marker at `t` (within 0.1 s), or undefined. */
+  const markerNear = (markers, t) => markers.find((m) => Math.abs(m.t - t) < SAME);
+
+  /** The markers with the name of the one at `t` changed (trimmed, cut to 40 characters; empty clears it); no marker there: as it was. */
+  function renameMarker(markers, t, label) {
+    const at = markerNear(markers, t);
+    return at ? cleanMarkers(markers.map((m) => (m === at ? { t: m.t, label } : m))) : [...markers];
+  }
+
   /** The next (dir 1) or previous (-1) marker's time from `t`, or undefined. */
   function stepMarker(markers, t, dir) {
     const eps = 0.02;
@@ -91,5 +100,5 @@
     return { clips: out, removed: round3(total - editLength(out)) };
   }
 
-  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete };
+  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete };
 })();

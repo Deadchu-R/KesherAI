@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, rippleDelete, snap, stepMarker } from "./video-timeline.js";
+import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, markerNear, renameMarker, rippleDelete, snap, stepMarker } from "./video-timeline.js";
 import { sliceKeys } from "./video-ramp.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KKeyframes, KRamp and KTimeline
 import "../../../plugins/video-editor/ui/keyframes.js";
@@ -20,6 +20,19 @@ test("markers: junk dropped, sorted, near twins merged, names cut", () => {
   assert.equal(stepMarker([{ t: 1, label: "" }, { t: 4, label: "" }], 1, 1), 4);
   assert.equal(stepMarker([{ t: 1, label: "" }, { t: 4, label: "" }], 4, 1), undefined);
   assert.equal(stepMarker([{ t: 1, label: "" }, { t: 4, label: "" }], 4, -1), 1);
+});
+
+test("marker names: a marker is found within 0.1 s, renamed (trimmed, cut, cleared), and the page does the same", () => {
+  const list = [{ t: 2, label: "" }, { t: 8, label: "Intro" }];
+  assert.deepEqual(markerNear(list, 2.05), list[0]);
+  assert.equal(markerNear(list, 2.2), undefined);
+  assert.deepEqual(renameMarker(list, 2.04, "  The   start  "), [{ t: 2, label: "The start" }, list[1]]);
+  assert.equal(renameMarker(list, 8, "x".repeat(90))[1]!.label.length, 40);
+  assert.equal(renameMarker(list, 8, "")[1]!.label, "", "an empty name clears it");
+  assert.deepEqual(renameMarker(list, 5, "nowhere"), list, "no marker there: as it was");
+  assert.notEqual(renameMarker(list, 5, "nowhere"), list, "a new list, the old one untouched");
+  for (const [t, name] of [[2.04, "  The   start  "], [8, ""], [5, "z"]] as const) assert.deepEqual(P.KTimeline.renameMarker!(list, t, name), renameMarker(list, t, name));
+  assert.deepEqual(P.KTimeline.markerNear!(list, 7.95), markerNear(list, 7.95));
 });
 
 test("snap sticks to the nearest point within reach only", () => {

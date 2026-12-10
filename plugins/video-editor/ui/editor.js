@@ -27,6 +27,7 @@
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
     voiceH: "ניקוי קול", voiceNoise: "רעש רקע", vOff: "כבוי", vLight: "קל", vStrong: "חזק", voiceRumble: "חיתוך רעש נמוך (המהום)", voiceLevel: "איזון עוצמת הקול", voiceDeess: "ריכוך צלילי ס' חדים", voiceNote: "נשמע בייצוא, לא בנגן.",
     cropH: "יישור וחיתוך", cropAngle: "זווית", cropS0: "הכול", cropL: "שמאל", cropT: "למעלה", cropR: "ימין", cropB: "למטה", cropFit: "מלא, בלי פינות ריקות",
+    markName: "שם", markChapters: "לשמור את הסמנים כפרקים בסרטון", markUnnamed: "סמן ללא שם",
     orientH: "סיבוב והיפוך", orL: "⟲ שמאלה", orR: "⟳ ימינה", orFH: "⇋ מראה", orFV: "⇅ הפוך", orLT: "סיבוב שמאלה", orRT: "סיבוב ימינה", orFHT: "מראה ימין־שמאל", orFVT: "היפוך למעלה־למטה", opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
     nothing: "אין קליפ מתחת לראש הניגון", summary: (n, len) => `${n} קליפים · ${len}`, loading: "טוען את הווידאו…",
@@ -636,6 +637,7 @@
   let texts = [];
   // Markers (seconds of the edit; they stay where they are when a range is cut out), the In-Out range, and the magnet (timeline.js).
   let markers = [];
+  let markSig = ""; // what the marker chips were last built from
   let rangeA = null;
   let rangeB = null;
   let nextText = 1;
@@ -1434,8 +1436,16 @@
       b.title = m.label || fmt(m.t);
       b.onpointerdown = (e) => { e.stopPropagation(); seek(m.t); };
       d.append(b);
+      if (m.label) {
+        const nm = document.createElement("span");
+        nm.className = "mk-name";
+        nm.dir = "auto";
+        nm.textContent = m.label;
+        d.append(nm);
+      }
       return d;
     });
+    drawMarkList();
     if (rangeA !== null || rangeB !== null) {
       const r = document.createElement("div");
       r.className = "rng";
@@ -1449,6 +1459,41 @@
     $("rangeDel").disabled = !ok;
     $("rangeInfo").textContent = ok ? (he ? HE.rangeInfo(fmt(Math.min(rangeA, rangeB)), fmt(Math.max(rangeA, rangeB))) : `Range ${fmt(Math.min(rangeA, rangeB))} to ${fmt(Math.max(rangeA, rangeB))} (${Math.abs(rangeB - rangeA).toFixed(1)} s)`) : T("rangeNone", "Mark the range's start and end (I, O)");
   }
+  /** The marker chips under the buttons (tap one to go there) and the name box of the marker at the playhead. */
+  function drawMarkList() {
+    const here = window.KTimeline.markerNear(markers, now);
+    // The playhead calls this on every tick: only rebuild the chips when a marker, a name or the marker under the playhead changed.
+    const sig = `${markers.map((m) => `${m.t}:${m.label}`).join("|")}@${here?.t ?? ""}`;
+    if (sig !== markSig) {
+      markSig = sig;
+      buildMarkList(here);
+    }
+    if (document.activeElement !== $("markName")) $("markName").value = here?.label ?? "";
+  }
+  /** Builds the marker chips (one per marker, the one under the playhead marked). */
+  function buildMarkList(here) {
+    $("markList").replaceChildren(...markers.map((m) => {
+      const b = document.createElement("button");
+      b.dir = "auto";
+      b.className = m === here ? "on" : "";
+      b.textContent = `◆ ${fmt(m.t)}${m.label ? ` ${m.label}` : ""}`;
+      b.title = m.label || fmt(m.t);
+      b.onclick = () => seek(m.t);
+      return b;
+    }));
+    $("markList").hidden = !markers.length;
+  }
+  /** Names the marker at the playhead (an empty name clears it); typing a name where there is no marker makes one there. */
+  function nameMark() {
+    const label = $("markName").value;
+    const had = window.KTimeline.markerNear(markers, now);
+    if (!had && !label.trim()) return;
+    markers = had ? window.KTimeline.renameMarker(markers, now, label) : window.KTimeline.addMarker(markers, now, label);
+    void saveEdit();
+    render();
+  }
+  $("markName").onchange = nameMark;
+  $("markName").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); nameMark(); $("markName").blur(); } e.stopPropagation(); };
   function addMark() {
     markers = window.KTimeline.addMarker(markers, now);
     void saveEdit();
@@ -1608,6 +1653,7 @@
     exact.style.clipPath = glCanvas.style.clipPath = cv ? cv.clip(area.clientWidth, area.clientHeight) : "";
     syncOrient(clips[i]);
     syncCrop(clips[i]);
+    drawMarkList();
     drawColor();
     const { c, keys, at } = opacityNow();
     $("opacity").disabled = !c;
@@ -1983,7 +2029,7 @@
     busy(T("cutting", "Cutting on your computer… (FFmpeg)"));
     try {
       const withCaptions = parts.length > 0 && $("withCaptions").checked;
-      const r = await kesher.call("video.cut", { ...cutPlan(), ...(await textPlan()), send, text, ...(withCaptions ? { captions: captions(), burn: $("burnCaptions").checked, ...($("burnCaptions").checked && captionLook() ? { captionStyle: captionLook() } : {}) } : {}), ...($("shape").value ? { shape: $("shape").value } : {}), ...($("trans").value === "dip" ? { fade: Number($("transSec").value) } : $("trans").value ? { transition: { kind: $("trans").value, seconds: Number($("transSec").value) } } : {}), ...($("outSize").value ? { size: Number($("outSize").value) } : {}), quality: $("outQuality").value, ...(music ? { music: { path: music.path, start: music.start, ...musicSettings() } } : {}) });
+      const r = await kesher.call("video.cut", { ...cutPlan(), ...(await textPlan()), send, text, ...(withCaptions ? { captions: captions(), burn: $("burnCaptions").checked, ...($("burnCaptions").checked && captionLook() ? { captionStyle: captionLook() } : {}) } : {}), ...($("shape").value ? { shape: $("shape").value } : {}), ...($("trans").value === "dip" ? { fade: Number($("transSec").value) } : $("trans").value ? { transition: { kind: $("trans").value, seconds: Number($("transSec").value) } } : {}), ...($("outSize").value ? { size: Number($("outSize").value) } : {}), quality: $("outQuality").value, ...(music ? { music: { path: music.path, start: music.start, ...musicSettings() } } : {}), ...(markers.length && $("chaptersOn").checked ? { chapters: markers.map((m) => ({ t: m.t, label: m.label })) } : {}) });
       if (saveAs) {
         // "Save as…": the cut copied out where the person chooses (on a phone: Downloads).
         const bytes = await kesher.call("media.bytes", { id: `chat:${r.path}` });
