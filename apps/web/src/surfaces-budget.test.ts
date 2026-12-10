@@ -57,7 +57,7 @@ const BUDGET_KB: Record<string, number> = {
   "limit-fallback": 4, // 2026-12-09: settings/LimitFallbackSurface.tsx + the shared row; not measured yet (guess)
   "autonomy-budget": 3.5, // 2026-12-10: settings/AutonomyBudgetSurface.tsx + AutonomyBudgetRow.tsx + the shared shell: estimate until `pnpm measure:surfaces` runs
   "step-permissions": 4, // 2026-12-10: settings/StepPermissionsSurface.tsx + pages/StepTiers.tsx (approval card, tier chips, rules list) + the shared shell: estimate until `pnpm measure:surfaces` runs
-  "task-sensitivity": 3.5, // 2026-12-10: pages/TaskSensitivitySurface.tsx + SensitivityChip.tsx + the shared shell: estimate until `pnpm measure:surfaces` runs
+  "task-sensitivity": 5, // 2026-12-10: measured 4.6 KB; 2026-12-10: pages/TaskSensitivitySurface.tsx + SensitivityChip.tsx + the shared shell: estimate until `pnpm measure:surfaces` runs
   "stuck-stop": 3.5, // 2026-12-10: settings/StuckStopSurface.tsx (card + panel around StuckStopRow) + the shared shell: estimate until `pnpm measure:surfaces` runs
   "stale-move": 5, // 2026-12-06: settings/StaleMoveSurface.tsx + the shared shell + the backup chain list; measured 4.5 KB
   "agent-board": 4.5, // 2026-12-09: pages/AgentBoardSurface.tsx + AgentBoard.tsx + agent-board-view + css, budget guessed (measure after a web build)
@@ -69,7 +69,7 @@ const BUDGET_KB: Record<string, number> = {
   schedule: 8.5, // 2026-12-09 measured 8.1 (was an estimate of 6.5): new (settings/ScheduleSurface.tsx + WeeklyScheduleEditor.tsx + schedule-view.ts + css + the shared shell; the schedule maths is in @kesher/shared): estimate until `pnpm measure:surfaces` runs
   processor: 5, // 2026-12-07: new (ModelLifecycle.tsx, card + panel + the Processor card's section, + the shared shell): estimate until `pnpm measure:surfaces` runs
   logs: 7.6, // 2026-12-07: pages/LogsSurface.tsx + the shared shell + logs-view helpers + log-alert toggle + safe readers; measured 6.9 KB
-  companion: 5, // 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
+  companion: 6, // 2026-12-10: measured 5.6 KB after the connection card (CompanionConnection); 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
   "lead-status": 1.1, // 2026-12-07: measured 0.9 KB (938 B), budget ~10% above; 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage; measured 0.9 KB 2026-12-05
 };
 /**

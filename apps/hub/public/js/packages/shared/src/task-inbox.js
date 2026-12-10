@@ -162,6 +162,42 @@ export function touchesSecurity(t) {
         return true;
     return SECURITY_WORDS.test([t.title, t.goal, t.readFirst, t.acceptance, t.outOfScope].filter(Boolean).join("\n"));
 }
+/** The most reasons a stored sensitivity keeps (the chip's tooltip and the chat list stay short). */
+const MAX_SENSITIVITY_REASONS = 6;
+/**
+ * Classifies a task as sensitive or clean, from the same rules the relay and training guards use ({@link touchesSecurity}:
+ * high risk, a security or `.github`/`.env` path, or {@link SECURITY_WORDS} in its text, English or Hebrew), so a task is
+ * sorted when it is created and never has to be moved by hand later. Pure: it never weakens those rules, a task is
+ * `sensitive` exactly when {@link touchesSecurity} says so. The privacy scan of the prompt (personal data) is added by the
+ * caller, which has the owner's identity.
+ *
+ * @param t - The task (risk, paths and text).
+ * @returns The level and the matched reasons.
+ */
+export function taskSensitivity(t) {
+    const reasons = [];
+    if (t.risk === "high")
+        reasons.push("high-risk");
+    for (const g of t.allowedPaths ?? [])
+        if (SECURITY_PATH.test(g) || /^\.github(\/|$)|(^|\/)\.env/.test(g))
+            reasons.push(`path: ${g}`);
+    const text = [t.title, t.goal, t.readFirst, t.acceptance, t.outOfScope].filter(Boolean).join("\n");
+    const words = new Set();
+    for (const m of text.matchAll(new RegExp(SECURITY_WORDS.source, "gi")))
+        words.add(m[0].toLowerCase());
+    for (const w of words)
+        reasons.push(`word: ${w}`);
+    return { level: reasons.length ? "sensitive" : "clean", reasons: reasons.slice(0, MAX_SENSITIVITY_REASONS) };
+}
+/**
+ * Whether a stored value is a usable {@link TaskSensitivity} (a task file or a newer PC may carry anything).
+ *
+ * @param v - The value.
+ */
+export function isTaskSensitivity(v) {
+    const s = v;
+    return !!s && typeof s === "object" && (s.level === "sensitive" || s.level === "clean") && Array.isArray(s.reasons) && s.reasons.every((r) => typeof r === "string");
+}
 /** The free service a model id belongs to, when it is one of the free tier's models. */
 export const freeProviderOf = (id) => FREE_PROVIDERS.find((p) => p.allowed(id));
 /** Whether a model is a free one (the plan's Beam Free or a free service's): it does not count toward the daily cap. */
