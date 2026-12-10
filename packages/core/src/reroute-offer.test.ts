@@ -14,7 +14,7 @@ test("a silent model call makes one offer; a first word cancels it", async () =>
   const quick: string[] = [];
   const b = watchFirstWord((r) => quick.push(r), 20);
   b.word();
-  await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50)); // flake-scan-ok: proves a cancelled timer never fires (a negative check must wait past the limit)
   assert.deepEqual(quick, []);
 });
 
