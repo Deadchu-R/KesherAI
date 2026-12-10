@@ -61,6 +61,29 @@ export function addMarker(markers: readonly Marker[], t: number, label = ""): Ma
 }
 
 /**
+ * The marker at `t` (within 0.1 s), or undefined.
+ *
+ * @param markers - A clean list.
+ * @param t - A moment (s of the edit).
+ */
+export function markerNear(markers: readonly Marker[], t: number): Marker | undefined {
+  return markers.find((m) => Math.abs(m.t - t) < SAME);
+}
+
+/**
+ * The markers with the name of the one at `t` (within 0.1 s) changed; the name is trimmed and cut to 40 characters, an empty
+ * name clears it. No marker there: the list comes back as it was.
+ *
+ * @param markers - A clean list.
+ * @param t - Where the marker is.
+ * @param label - Its new name.
+ */
+export function renameMarker(markers: readonly Marker[], t: number, label: string): Marker[] {
+  const at = markerNear(markers, t);
+  return at ? cleanMarkers(markers.map((m) => (m === at ? { t: m.t, label } : m))) : [...markers];
+}
+
+/**
  * The next (`dir` 1) or previous (-1) marker's time from `t`, or undefined when there is none that way.
  *
  * @param markers - A clean list.
@@ -148,6 +171,66 @@ export function rippleDelete<T extends TimelineClip & { id?: number }>(clips: re
   }
   if (!out.length) return { clips: [...clips], removed: 0 };
   return { clips: out, removed: round3(total - editLength(out)) };
+}
+
+/** The fields of a clip that are curves in played seconds (cut and kept in step when an edge is trimmed). */
+const TRIM_CURVES = ["opacity", "scale", "x", "y", "cb", "cc", "cs"] as const;
+
+/** A copy of a clip with its edges moved by `dFrom` and `dTo` source seconds, its curves cut or held to follow. */
+function trimmed<T extends TimelineClip>(c: T, dFrom: number, dTo: number): T {
+  const speed = c.speed ?? 1, len = played(c);
+  const p = { ...c, from: round3(c.from + dFrom), to: round3(c.to + dTo) } as T & Record<string, unknown>;
+  const a = dFrom / speed, b = len + dTo / speed;
+  for (const k of TRIM_CURVES) if (c[k]?.length) p[k] = sliceKeys(c[k], a, b, 1);
+  return p;
+}
+
+/**
+ * Drags one edge of a clip (Premiere's ripple trim, CapCut's drag of a clip's end): the start moves later or earlier (the
+ * picture that was there is not moved: the clip just begins at another part of the video), the end longer or shorter; the
+ * clips after it follow, so there is never a gap. A clip keeps at least 0.1 s of the source and stays inside the file
+ * (from 0 to `sourceLen`). Its keyframe curves are cut, or held at their end values where the clip grows.
+ *
+ * @param clips - The clips in order.
+ * @param i - Which clip.
+ * @param edge - "start" or "end".
+ * @param dt - How far to drag the edge, in seconds as played (positive = to the right).
+ * @param sourceLen - The length of the file the clip comes from (`Infinity` for a picture).
+ * @returns The new clips and how far the edge really moved (s as played; 0 when it could not).
+ */
+export function trimEdge<T extends TimelineClip>(clips: readonly T[], i: number, edge: "start" | "end", dt: number, sourceLen: number): { clips: T[]; moved: number } {
+  const c = clips[i];
+  if (!c || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+  const speed = c.speed ?? 1;
+  const d = edge === "start"
+    ? Math.min(c.to - MIN_SOURCE - c.from, Math.max(-c.from, dt * speed))
+    : Math.max(c.from + MIN_SOURCE - c.to, Math.min(sourceLen - c.to, dt * speed));
+  if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+  const out = clips.map((x, j) => (j === i ? trimmed(x, edge === "start" ? d : 0, edge === "end" ? d : 0) : x));
+  return { clips: out, moved: round3(d / speed) };
+}
+
+/**
+ * Drags the cut between two clips (Premiere's rolling edit): the first clip's end and the second clip's start move together
+ * by the same time as played, so the edit's length stays the same. Limited by what both files and the 0.1 s minimum allow.
+ *
+ * @param clips - The clips in order.
+ * @param i - The first clip (the cut is between `i` and `i + 1`).
+ * @param dt - How far to drag the cut (s as played; positive = later).
+ * @param lens - The source length of the first and of the second clip's file (`Infinity` for a picture).
+ * @returns The new clips and how far the cut really moved (0 when it could not).
+ */
+export function rollEdge<T extends TimelineClip>(clips: readonly T[], i: number, dt: number, lens: readonly [number, number]): { clips: T[]; moved: number } {
+  const a = clips[i], b = clips[i + 1];
+  if (!a || !b || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+  const ka = a.speed ?? 1, kb = b.speed ?? 1;
+  // The cut may move as far as both clips allow, as played seconds.
+  const lo = Math.max((a.from + MIN_SOURCE - a.to) / ka, -b.from / kb);
+  const hi = Math.min((lens[0] - a.to) / ka, (b.to - MIN_SOURCE - b.from) / kb);
+  const d = lo > hi ? 0 : Math.min(hi, Math.max(lo, dt));
+  if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+  const out = clips.map((x, j) => (j === i ? trimmed(x, 0, d * ka) : j === i + 1 ? trimmed(x, d * kb, 0) : x));
+  return { clips: out, moved: round3(d) };
 }
 
 /**

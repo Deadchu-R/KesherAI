@@ -236,12 +236,31 @@ const SCREENS = [
     await p.evaluate((long) => { document.getElementById("rangeInfo").textContent = long; }, LONG_EN);
     await p.waitForTimeout(300);
   }, focus: ".inspector" },
+  // The video editor's marker names: the name box and the marker chips with very long names (filled in as the page would).
+  { id: "video-marker-names", plugin: "video-editor/ui/editor.html", expect: /(Save the markers as chapters|לשמור את הסמנים כפרקים)/, label: "Video editor > Markers: names and chapters", steps: async (p) => {
+    await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.evaluate((long) => {
+      const list = document.getElementById("markList");
+      if (!list) return;
+      list.hidden = false;
+      for (let i = 0; i < 4; i++) { const b = document.createElement("button"); b.className = i === 1 ? "on" : ""; b.textContent = `◆ 0:0${i} ${long}`; list.append(b); }
+      const n = document.getElementById("markName");
+      if (n) n.value = long.slice(0, 40);
+    }, LONG_EN);
+    await p.waitForTimeout(300);
+  }, focus: ".inspector" },
   // The video editor's Turn and flip box (four buttons and Reset), with the mirror button shown as switched on.
   { id: "video-orient", plugin: "video-editor/ui/editor.html", expect: /(Turn and flip|סיבוב והיפוך)/, label: "Video editor > Clip: turn and flip", steps: async (p) => {
     await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
     await p.evaluate(() => { document.getElementById("orFH")?.classList.add("on"); });
     await p.waitForTimeout(300);
   }, focus: "#orientBox" },
+  // The video editor's Straighten and crop box (angle, shapes, four sides, Fill the corners), with a shape button shown as switched on.
+  { id: "video-crop", plugin: "video-editor/ui/editor.html", expect: /(Straighten and crop|יישור וחיתוך)/, label: "Video editor > Clip: straighten and crop", steps: async (p) => {
+    await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.evaluate(() => { document.getElementById("cropS169")?.classList.add("on"); const a = document.getElementById("cropAngleV"); if (a) a.textContent = "-12.5°"; });
+    await p.waitForTimeout(300);
+  }, focus: "#cropBox" },
   // The video editor's music ducking rows (depth, voice level, goes down in, comes back in), shown as with music chosen.
   { id: "video-duck-timing", plugin: "video-editor/ui/editor.html", expect: /(Comes back in|חוזרת תוך)/, label: "Video editor > Music: ducking attack and release", steps: async (p) => {
     await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);

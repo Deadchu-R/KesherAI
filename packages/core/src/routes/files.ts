@@ -15,6 +15,8 @@ import { choiceNote, heavyRefusal, mayRunHere, readSendFile, runOnPeer, whyNotHe
 import { cubeText, parseCube } from "../video-lut.js";
 import { checkSegments, cutVideo, MAX_LUTS, EXPORT_HEIGHTS, TRANSITIONS, extractSound, findScenes, findSilences, SHAPES, srtOf, assOf, type MusicTrack, type TextOverlay } from "../video-cut.js";
 import { cleanCaptionStyle } from "../video-capstyle.js";
+import { addChapters } from "../video-chapters.js";
+import { editLength } from "../video-timeline.js";
 import { pickLanguage, toWav } from "../speech-tools.js";
 import { folderOutline, zipOutline } from "../attach-outline.js";
 import { searchFolder } from "../folder-search.js";
@@ -89,7 +91,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
    * The video editor's export: keeps the stretches of a video of the chat's folder, in their order, as a new .mp4 in
    * `shared/` (body `{ path, segments: [{ from, to }] }`, seconds). Returns the new file's path.
    */
-  app.post<{ Params: { id: string }; Body: { path?: string; segments?: unknown; name?: string; captions?: unknown; sound?: string; burn?: boolean; luts?: unknown; shape?: string; music?: { path?: string; start?: number; volume?: number; fadeIn?: number; fadeOut?: number; duck?: boolean; duckDepth?: number; duckThreshold?: number; duckAttack?: number; duckRelease?: number; duckKeys?: unknown }; clips?: unknown; fade?: number; texts?: unknown; size?: number; quality?: string; captionStyle?: unknown; transition?: { kind?: unknown; seconds?: unknown } } }>("/api/conversations/:id/files/cut", async (req, reply) => {
+  app.post<{ Params: { id: string }; Body: { path?: string; segments?: unknown; name?: string; captions?: unknown; sound?: string; burn?: boolean; luts?: unknown; shape?: string; music?: { path?: string; start?: number; volume?: number; fadeIn?: number; fadeOut?: number; duck?: boolean; duckDepth?: number; duckThreshold?: number; duckAttack?: number; duckRelease?: number; duckKeys?: unknown }; clips?: unknown; fade?: number; texts?: unknown; size?: number; quality?: string; captionStyle?: unknown; transition?: { kind?: unknown; seconds?: unknown }; chapters?: unknown } }>("/api/conversations/:id/files/cut", async (req, reply) => {
     const root = await folderOf(req.params.id);
     if (!root) return reply.code(404).send({ error: "Conversation not found" });
     let full: string;
@@ -171,6 +173,8 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
         luts: lutFiles,
         captionStyle: look,
       }, TRANSITIONS.includes(String(req.body?.transition?.kind)) ? { kind: String(req.body!.transition!.kind), seconds: Math.min(1.5, Math.max(0.1, Number(req.body?.transition?.seconds) || 0.5)) } : undefined);
+      // The timeline's named markers become the file's chapters (a stream copy); if that step fails the cut is still kept.
+      if (Array.isArray(req.body?.chapters) && req.body.chapters.length) await addChapters(await ensureFfmpeg({ dir: s.paths.engines, downloads: s.downloads }), out, req.body.chapters, editLength(segments)).catch(() => 0);
     } catch (err) {
       return reply.code(500).send({ error: `The video could not be cut: ${(err as Error).message}` });
     } finally {

@@ -113,3 +113,23 @@ test("video_duck_music hands the music track to the export", async () => {
     await rm(ws, { recursive: true, force: true });
   }
 });
+
+test("video_trim keeps the part between start and end in a new file; nothing to do and nothing left are said in words", async () => {
+  const seen: Array<{ segments: unknown }> = [];
+  const tools = videoEditTools({ ffmpeg: async () => "ffmpeg", duration: async () => 12, cut: (async (_f: string, _i: string, _o: string, segments: unknown) => { seen.push({ segments }); }) as never });
+  const tool = tools.find((t) => t.spec.name === "video_trim")!;
+  assert.ok(tool);
+  const ws = await mkdtemp(join(tmpdir(), "kesher-trim-"));
+  try {
+    await writeFile(join(ws, "clip.mp4"), "x");
+    const text = (r: unknown) => String((r as { output: string }).output);
+    assert.match(text(await tool.run({ video: "clip.mp4" }, { workspace: ws } as never)), /Nothing to do/);
+    assert.match(text(await tool.run({ video: "clip.mp4", start: -1 }, { workspace: ws } as never)), /cannot be before/);
+    assert.match(text(await tool.run({ video: "clip.mp4", start: 11.95 }, { workspace: ws } as never)), /Nothing would be left/);
+    assert.match(text(await tool.run({ video: "clip.mp4", start: 2, end: 9.5 }, { workspace: ws } as never)), /Wrote shared\/clip-trimmed\.mp4: the video now runs from 2 s to 9\.5 s of the original \(7\.5 s long\)/);
+    assert.deepEqual(seen[0]!.segments, [{ from: 2, to: 9.5 }]);
+    await tool.run({ video: "clip.mp4", end: 99 }, { workspace: ws } as never).then((r) => assert.match(text(r), /Nothing to do/));
+    await tool.run({ video: "clip.mp4", end: 5 }, { workspace: ws } as never);
+    assert.deepEqual(seen[1]!.segments, [{ from: 0, to: 5 }]);
+  } finally { await rm(ws, { recursive: true, force: true }); }
+});

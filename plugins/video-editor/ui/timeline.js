@@ -35,6 +35,15 @@
     return cleanMarkers([...markers.filter((m) => Math.abs(m.t - t) >= SAME), { t, label }]);
   }
 
+  /** The marker at `t` (within 0.1 s), or undefined. */
+  const markerNear = (markers, t) => markers.find((m) => Math.abs(m.t - t) < SAME);
+
+  /** The markers with the name of the one at `t` changed (trimmed, cut to 40 characters; empty clears it); no marker there: as it was. */
+  function renameMarker(markers, t, label) {
+    const at = markerNear(markers, t);
+    return at ? cleanMarkers(markers.map((m) => (m === at ? { t: m.t, label } : m))) : [...markers];
+  }
+
   /** The next (dir 1) or previous (-1) marker's time from `t`, or undefined. */
   function stepMarker(markers, t, dir) {
     const eps = 0.02;
@@ -91,5 +100,44 @@
     return { clips: out, removed: round3(total - editLength(out)) };
   }
 
-  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete };
+  /** A copy of a clip with its edges moved by `dFrom` and `dTo` source seconds, its curves cut (or held) to follow. */
+  function trimmed(c, dFrom, dTo, slice) {
+    const speed = c.speed ?? 1, len = played(c);
+    const p = { ...c, from: round3(c.from + dFrom), to: round3(c.to + dTo) };
+    const a = dFrom / speed, b = len + dTo / speed;
+    for (const k of CURVES) if (c[k]?.length) p[k] = slice(c[k], a, b, 1);
+    return p;
+  }
+
+  /**
+   * Drags one edge of clip `i` ("start" or "end") by `dt` seconds as played (ripple trim): the clips after it follow, a clip
+   * keeps at least 0.1 s of its source and stays inside the file (0 to `sourceLen`, Infinity for a picture), its curves are
+   * cut or held. { clips, moved } with `moved` the seconds the edge really moved.
+   */
+  function trimEdge(clips, i, edge, dt, sourceLen, slice) {
+    const c = clips[i];
+    if (!c || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+    const speed = c.speed ?? 1;
+    const d = edge === "start"
+      ? Math.min(c.to - MIN_SOURCE - c.from, Math.max(-c.from, dt * speed))
+      : Math.max(c.from + MIN_SOURCE - c.to, Math.min(sourceLen - c.to, dt * speed));
+    if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+    const out = clips.map((x, j) => (j === i ? trimmed(x, edge === "start" ? d : 0, edge === "end" ? d : 0, slice) : x));
+    return { clips: out, moved: round3(d / speed) };
+  }
+
+  /** Drags the cut between clips `i` and `i + 1` by `dt` seconds as played (rolling edit): the edit's length stays. `lens` are the two files' lengths. */
+  function rollEdge(clips, i, dt, lens, slice) {
+    const a = clips[i], b = clips[i + 1];
+    if (!a || !b || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+    const ka = a.speed ?? 1, kb = b.speed ?? 1;
+    const lo = Math.max((a.from + MIN_SOURCE - a.to) / ka, -b.from / kb);
+    const hi = Math.min((lens[0] - a.to) / ka, (b.to - MIN_SOURCE - b.from) / kb);
+    const d = lo > hi ? 0 : Math.min(hi, Math.max(lo, dt));
+    if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+    const out = clips.map((x, j) => (j === i ? trimmed(x, 0, d * ka, slice) : j === i + 1 ? trimmed(x, d * kb, 0, slice) : x));
+    return { clips: out, moved: round3(d) };
+  }
+
+  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge };
 })();
