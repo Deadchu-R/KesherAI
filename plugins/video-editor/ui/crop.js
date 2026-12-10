@@ -110,6 +110,51 @@
   };
 
   /**
+   * The crop after one drag of the box on the picture: "move" slides the whole box, a side handle ("n", "e", "s", "w") moves
+   * that side and a corner handle ("nw", "ne", "se", "sw") moves two. The box stays inside the picture and at least 10% each
+   * way; the angle is kept. (Photoshop's and CapCut's crop box.)
+   *
+   * @param c - The clip's current crop (or nothing, the whole picture).
+   * @param handle - "move" or a compass handle.
+   * @param dx - The drag across, as a fraction of the picture's width (in the crop's own frame, see `frameDelta`).
+   * @param dy - The drag down, as a fraction of the picture's height.
+   * @returns The new crop (undefined when it is back to untouched).
+   */
+  function drag(c, handle, dx, dy) {
+    const k = clean(c) ?? { x: 0, y: 0, w: 1, h: 1 };
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return clean(k);
+    let l = k.x, t = k.y, r = k.x + k.w, b = k.y + k.h;
+    if (handle === "move") {
+      const mx = clamp(dx, -l, 1 - r), my = clamp(dy, -t, 1 - b);
+      l += mx; r += mx; t += my; b += my;
+    } else {
+      const h = String(handle);
+      if (h.includes("w")) l = clamp(l + dx, 0, r - MIN_CROP);
+      if (h.includes("e")) r = clamp(r + dx, l + MIN_CROP, 1);
+      if (h.includes("n")) t = clamp(t + dy, 0, b - MIN_CROP);
+      if (h.includes("s")) b = clamp(b + dy, t + MIN_CROP, 1);
+    }
+    return clean({ x: l, y: t, w: r - l, h: b - t, ...(k.angle ? { angle: k.angle } : {}) });
+  }
+
+  /**
+   * A finger's or pointer's move on the screen as a move in the crop's own frame: turned back by the picture's angle and
+   * divided by the picture's size on screen, so `drag` can use it.
+   *
+   * @param px - Pixels across on the screen.
+   * @param py - Pixels down.
+   * @param angle - The crop's angle in degrees (0 when none).
+   * @param ow - The picture's width on screen after its quarter turn, in pixels.
+   * @param oh - Its height.
+   * @returns `{ dx, dy }` as fractions of the picture (0 when the size is not known yet).
+   */
+  function frameDelta(px, py, angle, ow, oh) {
+    if (!(ow > 0) || !(oh > 0)) return { dx: 0, dy: 0 };
+    const q = spin({ x: px, y: py }, -(angle || 0));
+    return { dx: q.x / ow, dy: q.y / oh };
+  }
+
+  /**
    * What the player needs to show a crop: the CSS transforms (after the move and before the quarter turn, all about the
    * middle of the player) and a clip-path for each of its pictures (the video, the exact-frame canvas, a still), so only
    * the cut rectangle shows, enlarged to fit the player (as the export fits it into the frame).
@@ -148,5 +193,5 @@
     };
   }
 
-  globalThis.KCrop = { MIN_CROP, MAX_ANGLE, clean, insideRect, straighten, shape, sides, setSide, view };
+  globalThis.KCrop = { MIN_CROP, MAX_ANGLE, clean, insideRect, straighten, shape, sides, setSide, drag, frameDelta, view };
 })();

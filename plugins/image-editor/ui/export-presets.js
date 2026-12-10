@@ -44,6 +44,21 @@ export function cleanPresetIds(ids) {
   return PRESETS.filter((p) => want.has(p.id)).map((p) => p.id).slice(0, MAX_PRESETS);
 }
 
+/**
+ * A preset with its own quality (the number next to each size in the export dialog). PNG has no quality and a number that is
+ * not a number leaves the preset as it is; the rest is rounded and kept within 1-100.
+ *
+ * @param preset - A preset of {@link PRESETS} or a custom one.
+ * @param quality - The wanted quality (anything).
+ * @returns The preset (a copy when the quality changed).
+ */
+export function withQuality(preset, quality) {
+  const q = Math.round(Number(quality));
+  if (!preset || preset.format === "png" || quality === "" || quality === null || quality === undefined || !Number.isFinite(q)) return preset;
+  const quality100 = Math.min(100, Math.max(1, q));
+  return quality100 === preset.quality ? preset : { ...preset, quality: quality100 };
+}
+
 /** Most custom sizes one export takes (they count against {@link MAX_PRESETS}). */
 export const MAX_CUSTOM = 4;
 /** Largest side of a custom size (same as the "full size" preset). */

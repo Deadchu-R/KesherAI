@@ -79,3 +79,36 @@ test("the tool is in the 3D chat group and the connector's 3D area", () => {
   assert.equal(groupOfTool("model_unwrap"), "bones");
   assert.ok(EXPOSURE_AREAS.find((a) => a.id === "3d")!.tools.test("model_unwrap"));
 });
+
+test("mark saves the seams in the node extras without changing the mesh; unwrap then uses them and re-saves them for the new corners", () => {
+  const marked = unwrapGlb(api, glb, cubeGlb(), { op: "mark", angle: 0, points: [[[0, 0, 0], [0, 0, 1]]] });
+  assert.ok(!("error" in marked));
+  if ("error" in marked) return;
+  assert.equal(marked.seams, 1);
+  const back = glb.readGlb(marked.bytes)!, json = back.json as unknown as Gltf & { nodes: Array<{ extras?: Record<string, { v: number; n: number; idx: number; e: number[] }> }> };
+  assert.deepEqual(json.nodes[0]!.extras!.kesherSeams, { v: 1, n: 8, idx: 36, e: [0, 4] });
+  assert.equal(json.accessors!.length, 3, "no geometry was added");
+  // The file's seam is used by an unwrap with no angle and no points: the one cut opens the cube, as in the points test above.
+  const un = unwrapGlb(api, glb, marked.bytes, { op: "unwrap", angle: 0 });
+  assert.ok(!("error" in un));
+  if ("error" in un) return;
+  assert.equal(un.islands, 1);
+  const again = glb.readGlb(un.bytes)!, j2 = again.json as unknown as typeof json;
+  const saved = j2.nodes[0]!.extras!.kesherSeams!;
+  assert.equal(saved.n, readAcc(j2, again.bin, j2.meshes![0]!.primitives![0]!.attributes!.POSITION, "float").length / 3, "tied to the new corners");
+  // `saved: false` ignores what the file holds, so the lone angle-0 unwrap has no seam of its own and opens the closed cube itself.
+  const ignored = unwrapGlb(api, glb, marked.bytes, { op: "unwrap", angle: 0, saved: false });
+  assert.ok(!("error" in ignored));
+  if (!("error" in ignored)) assert.ok(ignored.cut > 0);
+});
+
+test("seams saved for other corners are ignored", () => {
+  const marked = unwrapGlb(api, glb, cubeGlb(), { op: "mark", angle: 0, points: [[[0, 0, 0], [0, 0, 1]]] });
+  if ("error" in marked) throw new Error(marked.error);
+  const back = glb.readGlb(marked.bytes)!, json = back.json as unknown as { nodes: Array<{ extras?: Record<string, { n: number }> }> };
+  json.nodes[0]!.extras!.kesherSeams!.n = 9;
+  const edited = new Uint8Array(glb.writeGlb(back.json, back.bin));
+  const un = unwrapGlb(api, glb, edited, { op: "unwrap", angle: 0 });
+  assert.ok(!("error" in un));
+  if (!("error" in un)) assert.ok(un.cut > 0, "the stale seam is not used");
+});

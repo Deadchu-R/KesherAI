@@ -233,7 +233,7 @@ const SCREENS = [
     await p.evaluate(async () => {
       const XP = await import("./export-presets.js");
       const box = document.getElementById("xpList");
-      if (!box.childElementCount) for (const pr of XP.PRESETS) { const l = document.createElement("label"); l.className = "row"; l.innerHTML = `<input type="checkbox" value="${pr.id}"><span class="grow"></span>`; l.lastChild.textContent = document.documentElement.lang === "he" ? pr.he : pr.en; box.append(l); }
+      if (!box.childElementCount) for (const pr of XP.PRESETS) { const l = document.createElement("label"); l.className = "row"; l.innerHTML = `<input type="checkbox" value="${pr.id}"><span class="grow"></span>${pr.format === "png" ? "" : `<input type="number" class="xp-q" data-q="${pr.id}" value="${pr.quality}">`}`; l.children[1].textContent = document.documentElement.lang === "he" ? pr.he : pr.en; box.append(l); }
       document.getElementById("xpDialog").showModal();
     });
     await p.waitForTimeout(300);
@@ -291,7 +291,7 @@ const SCREENS = [
   // The video editor's Straighten and crop box (angle, shapes, four sides, Fill the corners), with a shape button shown as switched on.
   { id: "video-crop", plugin: "video-editor/ui/editor.html", expect: /(Straighten and crop|יישור וחיתוך)/, label: "Video editor > Clip: straighten and crop", steps: async (p) => {
     await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
-    await p.evaluate(() => { document.getElementById("cropS169")?.classList.add("on"); const a = document.getElementById("cropAngleV"); if (a) a.textContent = "-12.5°"; });
+    await p.evaluate(() => { document.getElementById("cropS169")?.classList.add("on"); document.getElementById("cropDrag")?.setAttribute("aria-pressed", "true"); const a = document.getElementById("cropAngleV"); if (a) a.textContent = "-12.5°"; });
     await p.waitForTimeout(300);
   }, focus: "#cropBox" },
   // The video editor's music ducking rows (depth, voice level, goes down in, comes back in), shown as with music chosen.
@@ -379,6 +379,14 @@ const SCREENS = [
     await p.locator("#relaxGo").click({ timeout: 3000 }).catch(() => undefined);
     await p.waitForTimeout(500);
   }, focus: "#seamInfo" },
+  // The 3D editor's seam path button (two taps) switched on, with its hint in the status line, beside the other seam buttons.
+  { id: "model-seam-path", plugin: "model-editor/ui/editor.html", expect: /(Seam path|נתיב תפר)/, label: "3D editor > UV: seam path (two taps)", steps: async (p) => {
+    await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".am-menu button", { hasText: /Cube|קובייה/ }).first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".phonebar [data-do=inspector]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.locator("#seamPathBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(500);
+  }, focus: "#seamPathBtn" },
   // The origin menu's tapped-corner option: it asks for a tap and says so in the status line.
   { id: "model-origin-pick", plugin: "model-editor/ui/editor.html", expect: /(Origin|ציר)/, label: "3D editor > Origin to a tapped corner or face", steps: async (p) => {
     await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);

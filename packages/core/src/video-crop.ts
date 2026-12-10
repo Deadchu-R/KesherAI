@@ -65,6 +65,33 @@ export function insideRect(angle: number, W: number, H: number, aspect: number):
 }
 
 /**
+ * The crop after one drag of the box on the picture: "move" slides the whole box, a side handle ("n", "e", "s", "w") moves
+ * that side and a corner handle ("nw", "ne", "se", "sw") moves two. The box stays inside the picture and at least 10% each
+ * way; the angle is kept. The page has its own copy (plugins/video-editor/ui/crop.js); a test keeps them equal.
+ *
+ * @param c - The current crop (or nothing, the whole picture).
+ * @param handle - "move" or a compass handle.
+ * @param dx - The drag across, as a fraction of the picture's width.
+ * @param dy - The drag down, as a fraction of the picture's height.
+ * @returns The new crop, or nothing when it is back to untouched.
+ */
+export function dragCrop(c: Crop | undefined, handle: string, dx: number, dy: number): Crop | undefined {
+  const k = cleanCrop(c) ?? { x: 0, y: 0, w: 1, h: 1 };
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return cleanCrop(k);
+  let l = k.x, t = k.y, r = k.x + k.w, b = k.y + k.h;
+  if (handle === "move") {
+    const mx = clamp(dx, -l, 1 - r), my = clamp(dy, -t, 1 - b);
+    l += mx; r += mx; t += my; b += my;
+  } else {
+    if (handle.includes("w")) l = clamp(l + dx, 0, r - MIN_CROP);
+    if (handle.includes("e")) r = clamp(r + dx, l + MIN_CROP, 1);
+    if (handle.includes("n")) t = clamp(t + dy, 0, b - MIN_CROP);
+    if (handle.includes("s")) b = clamp(b + dy, t + MIN_CROP, 1);
+  }
+  return cleanCrop({ x: l, y: t, w: r - l, h: b - t, ...(k.angle ? { angle: k.angle } : {}) });
+}
+
+/**
  * The FFmpeg filters for a crop, to put right after the clip's turn and flips: `rotate` about the middle (same size,
  * black corners) then `crop` (all numbers, at even sizes). Empty for none.
  *

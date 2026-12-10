@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { PRESETS, presetById, planExport, cleanPresetIds, customPreset, cleanCustomPresets, presetFileName, makeZip, crc32, mimeOf } from "../../../plugins/image-editor/ui/export-presets.js";
+import { PRESETS, presetById, planExport, cleanPresetIds, customPreset, cleanCustomPresets, presetFileName, withQuality, makeZip, crc32, mimeOf } from "../../../plugins/image-editor/ui/export-presets.js";
 
 test("planExport: cover cuts the overflow from the middle, to the exact size", () => {
   const p = planExport(4000, 3000, presetById("square-1080"));
@@ -140,4 +140,32 @@ test("export_image tool: custom sizes alone, or with presets, within the 12 in a
   await exportImage({ image: "a", presets: ["web-1600"], custom: [{ w: 10 }] }, io as never, api, render);
   assert.equal(seen.length, 2);
   assert.match((await exportImage({ image: "a", custom: [{ w: 0 }] }, io as never, api, render)).output, /Available/);
+});
+
+test("withQuality: a lossy size takes its own quality (1-100); PNG and non-numbers leave the preset as it is", () => {
+  const web = presetById("web-1600"), icon = presetById("icon-512");
+  assert.equal(web.quality, 85);
+  assert.equal(withQuality(web, 60).quality, 60);
+  assert.equal(withQuality(web, "72.4").quality, 72);
+  assert.equal(withQuality(web, 500).quality, 100);
+  assert.equal(withQuality(web, 0).quality, 1);
+  assert.equal(web.quality, 85, "the list of presets is never changed");
+  for (const none of ["", null, undefined, "x", NaN]) assert.equal(withQuality(web, none), web);
+  assert.equal(withQuality(web, 85), web, "the same quality gives the same preset");
+  assert.equal(withQuality(icon, 10), icon, "PNG has no quality");
+  assert.equal(withQuality(undefined, 10), undefined);
+});
+
+test("export_image tool: qualities gives a size its own quality and ignores junk", async () => {
+  const api = XP as ExportApi;
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0d, 0, 0, 0x0f, 0xa0, 0, 0, 0x0b, 0xb8, 0, 0, 0, 0]);
+  let n = 0;
+  const io = { load: async () => ({ data: png, mimeType: "image/png", parent: { id: "a1", meta: { version: 1 } } }), save: async () => ({ id: `n${++n}` }) };
+  const seen: string[] = [];
+  const render = async (_b: Uint8Array, _plan: unknown, p: { id: string; quality: number }) => { seen.push(`${p.id}:${p.quality}`); return new Uint8Array(3); };
+  await exportImage({ image: "a1", presets: ["web-1600", "square-1080", "icon-512"], qualities: { "web-1600": 55, "icon-512": 5, "square-1080": "high", __proto__: 1 } }, io as never, api, render as never);
+  assert.deepEqual(seen, ["web-1600:55", "square-1080:90", "icon-512:100"]);
+  seen.length = 0;
+  await exportImage({ image: "a1", presets: ["web-1600"], qualities: "all 10" }, io as never, api, render as never);
+  assert.deepEqual(seen, ["web-1600:85"]);
 });

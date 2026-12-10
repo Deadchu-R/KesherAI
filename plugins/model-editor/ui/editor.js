@@ -21,6 +21,7 @@ import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
 import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
 import { cleanMode, cleanPickMode, isAtOrigin, nearestVertex, originFromWords, originPoint, recentre } from "./origin.js";
 import { relaxUV, seamsByAngle, unwrapBySeams } from "./uv-unwrap.js";
+import { SEAMS_EXTRA, packSeams, tapSeamPath, unpackSeams } from "./seam-store.js";
 import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, packUV, projectUV, uvFromWords, uvStats } from "./uv-project.js";
 import { drawUv } from "./uv-view.js";
 import { CollisionError, collisionFromWords, collisionName, collisionShape, shapeMesh } from "./collision.js";
@@ -55,7 +56,7 @@ const HE = {
   solidL: "עובי הקיר", solid1: "עובי 1% מהחלק", solid2: "עובי 2%", solid5: "עובי 5%", solid10: "עובי 10%", solidOut: "החוצה", solidBtn: "🧱 עובי", solidNeed: "בחרו חלק", solidSkin: "בחלק יש עצמות; הוסיפו עובי לפני שמוסיפים עצמות", solidGroups: "בחלק יש כמה חומרים; פצלו אותו לפי חומר קודם", solidBad: "אי אפשר להוסיף עובי לחלק הזה", solidBig: "יותר מדי משולשים כאן; השתמשו בצ'אט", solidBusy: "מוסיף עובי…", solidDone: (x, y) => `נוסף עובי: ${x} ← ${y} משולשים`,
   lodL: "הפחתת משולשים", lod75: "75% מהמשולשים", lod50: "50% (חצי)", lod25: "25% (רבע)", lod10: "10% (עשירית)", lodBtn: "📉 הפחתה", lodBusy: "מפחית משולשים…", lodNeed: "בחרו חלק", lodSkin: "בחלק יש עצמות; הפחיתו משולשים לפני שמוסיפים עצמות", lodGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", lodBad: "אי אפשר להפחית את החלק הזה", lodBig: "יותר מדי משולשים להפחתה", lodSame: "אין מה להפחית: החלק כבר קל", lodDone: (a, b) => `הופחת: ${a} ← ${b} משולשים`, tLod: "הופחתו משולשים",
   cleanL: "ניקוי רשת", cleanMerge: "איחוד קודקודים כפולים וניקוי", cleanRecalc: "חישוב נורמלים מחדש (החוצה)", cleanFlip: "היפוך נורמלים", cleanFill: "סגירת חורים (מכסה)", cleanLoose: "הסרת חלקים מנותקים קטנים", fillNone: "אין חור לסגור (או שהחורים ארוכים מדי)", fillDone: (h, t) => `נסגרו ${h} חורים ב-${t} משולשים`, looseNone: "אין חלקים מנותקים קטנים", looseDone: (n, t) => `הוסרו ${n} חלקים מנותקים (${t} משולשים)`, cleanBtn: "🧹 ניקוי", cleanDistL: "מרחק איחוד (% מהחלק)", cleanNeed: "בחרו חלק", cleanSkin: "בחלק יש עצמות; נקו אותו לפני שמוסיפים עצמות", cleanGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", cleanBad: "אי אפשר לנקות את החלק הזה", cleanBig: "יותר מדי משולשים לניקוי", cleanNone: "אין מה לנקות: החלק כבר נקי", cleanDone: (m, d) => `נוקה: ${m} קודקודים אוחדו, ${d} משולשים ריקים הוסרו`, cleanRecalcDone: (n) => `${n} משולשים הופנו לכיוון אחיד`, cleanFlipDone: (n) => `${n} משולשים הופכו`, cleanInfo: (d, z, f) => `${d} כפולים · ${z} ריקים · ${f} הפוכים`, tClean: "נוקה",
-  seamMark: "✂ סימון תפר", seamUnmark: "ביטול סימון", seamAuto: "תפרים לפי זווית", seamClear: "ניקוי תפרים", unwrapGo: "🧩 פריסה לפי תפרים", relaxL: "סבבים", relaxGo: "〰 הרפיית UV",
+  seamMark: "✂ סימון תפר", seamUnmark: "ביטול סימון", seamAuto: "תפרים לפי זווית", seamClear: "ניקוי תפרים", unwrapGo: "🧩 פריסה לפי תפרים", seamPathBtn: "🧵 נתיב תפר (שתי הקשות)", seamPathStart: "הקישו על נקודת ההתחלה בחלק", seamPathEnd: "עכשיו הקישו על נקודת הסיום", seamPathSame: "הקישו על נקודה אחרת", seamPathNone: "אין נתיב קצוות בין שתי הנקודות", seamPathDone: (n) => `נוספו ${n} קצוות לתפר`, relaxL: "סבבים", relaxGo: "〰 הרפיית UV",
   unwrapMat: "בחלק כמה חומרים; פרסו אותו לפני פיצול החומרים",
   seamHint: "הקישו על קצוות החלק (כפתור \"בחירת קצוות\"), ואז \"סימון תפר\"", seamNeed: "בחרו חלק עם צורה", seamNone: "אין קצוות נבחרים לסימון", seamCount: (n) => `${n} תפרים מסומנים (באדום)`, seamNo: "אין תפרים בחלק",
   unwrapDone: (i, s, c) => `נפרס ל-${i} איים${c ? ` (נפתחו ${c} קצוות מעצמם)` : ""} · מתיחה ${s} (1 = בלי)`, unwrapBad: "אי אפשר לפרוס את החלק הזה",
@@ -261,9 +262,34 @@ async function load(bytes, fileName = "") {
   setModel(gltf.scene);
 }
 /** Puts an object in the scene in place of the model there. */
+/** Puts the seams a loaded file holds back on its parts (checked against each part's corners); anything else under the old names is dropped. */
+function adoptSeams(root) {
+  root.traverse((o) => {
+    if (!o.isMesh) { delete o.userData[SEAMS_EXTRA]; return; }
+    const raw = o.userData[SEAMS_EXTRA], pos = o.geometry?.getAttribute("position");
+    delete o.userData[SEAMS_EXTRA]; delete o.userData.seams;
+    const keys = raw && pos ? unpackSeams(raw, pos.count, o.geometry.index ? o.geometry.index.count : 0) : [];
+    if (keys.length) setSeams(o, new Set(keys));
+  });
+}
+/** Before the export: writes each part's seams under their own name in the file's extras (out of the working field). Returns what to undo. */
+function markSeams() {
+  const marked = [];
+  model.traverse((o) => {
+    if (!o.isMesh || !o.userData.seams) return;
+    const keys = seamsOf(o), pos = o.geometry.getAttribute("position"), packed = keys.size ? packSeams(keys, pos.count, o.geometry.index ? o.geometry.index.count : 0) : undefined;
+    marked.push([o, o.userData.seams]);
+    delete o.userData.seams;
+    if (packed) o.userData[SEAMS_EXTRA] = packed;
+  });
+  return marked;
+}
+/** After the export: puts the working seams back and takes the file's copy off. */
+function unmarkSeams(marked) { for (const [o, s] of marked) { delete o.userData[SEAMS_EXTRA]; o.userData.seams = s; } }
 function setModel(root) {
   if (model) { choose(null); model.removeFromParent(); }
   model = root; isolated = null; $("isolate").classList.remove("on");
+  adoptSeams(root);
   setBones(adoptBones(root), -1); // the bones this editor saved in the file come back as bones (not as extra parts)
   projectAsset = null;
   scene.add(model);
@@ -1314,14 +1340,15 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   const bone = pickBone(e);
   if (bone >= 0) { boneAt = bone; boneUpdate(); showTime(); return; } // a bone drawn in the view is chosen by a tap on it
   const ray = rayAt(e);
-  const hits = ray.intersectObjects(meshes.filter((p) => p.mesh.visible && (!(picking || edging || originArm) || !isGenerated(p.mesh))).map((p) => p.mesh), false);
+  const hits = ray.intersectObjects(meshes.filter((p) => p.mesh.visible && (!(picking || edging || seaming || originArm) || !isGenerated(p.mesh))).map((p) => p.mesh), false);
   // UI draws over the scene in its own order: the topmost drawn UI rect under the pointer wins.
   const ui = hits.filter((h) => h.object.userData.uiOrder !== undefined && h.object.material?.visible !== false);
-  const hit = picking || edging || originArm || !ui.length ? hits[0] : ui.reduce((a, b) => (b.object.userData.uiOrder > a.object.userData.uiOrder ? b : a));
+  const hit = picking || edging || seaming || originArm || !ui.length ? hits[0] : ui.reduce((a, b) => (b.object.userData.uiOrder > a.object.userData.uiOrder ? b : a));
   if (originArm) { // the origin menu asked for a tap: a corner or a face of the chosen part
     if (hit && hit.faceIndex !== undefined && hit.object === meshOfChosen()) { const m = originArm; originArm = null; originChosen(m, hit); } else msg(T("originTapMiss", "Tap the chosen part (or choose the option again)"), true);
     return;
   }
+  if (seaming) { if (hit && hit.faceIndex !== undefined) tapSeamAt(hit.object, hit); return; }
   if (edging) { if (hit && hit.faceIndex !== undefined) pickEdgeAt(hit.object, hit); return; }
   if (picking) { if (hit && hit.faceIndex !== undefined) pickAt(hit.object, hit.faceIndex, e.shiftKey); else { picked = null; showPicked(); } return; }
   let o = hit?.object ?? null;
@@ -1993,6 +2020,7 @@ $("paint").onclick = () => {
   $("paintTools").hidden = !painting;
   if (painting && picking) $("pickFaces").click();
   if (painting && edging) $("bevelEdges").click();
+  if (painting && seaming) $("seamPathBtn").click();
   if (painting) msg(T("paintHint", "Paint on the model; drag off it to turn the view"));
 };
 $("texEdit").onclick = () => editTexture(false);
@@ -2541,6 +2569,7 @@ $("bevelEdges").onclick = () => {
   $("bevelEdges").classList.toggle("on", edging);
   if (edging && picking) $("pickFaces").click();
   if (edging && painting) $("paint").click();
+  if (edging && seaming) $("seamPathBtn").click();
   if (!edging) edgePick = null;
   showEdges();
 };
@@ -2597,7 +2626,7 @@ function bevelChosen(plan) {
 $("bevelGo").onclick = () => bevelChosen();
 // ---------- seams and unwrap: cut edges (marked from the tapped ones or by angle), flatten the pieces, relax the inside (uv-unwrap.js) ----------
 // `var` so that choose() may call showSeams() before this part of the file has run (it does nothing until then).
-var seamOverlay = null, seamUiReady = false;
+var seamOverlay = null, seamUiReady = false, seaming = false, seamStart = null, seamDot = null; // seamStart: { mesh, corner } after the first tap of a seam path
 /** The chosen part's seams as edge names, or an empty set when none were marked or the part has changed since (another corner count). */
 function seamsOf(mesh) {
   const s = mesh?.userData.seams, pos = mesh?.geometry.getAttribute("position");
@@ -2614,6 +2643,7 @@ function showSeams() {
   if (!seamUiReady) return;
   seamOverlay?.removeFromParent();
   seamOverlay = null;
+  showSeamDot();
   const mesh = meshOfChosen(), data = mesh && !isGenerated(mesh) ? dataOf(mesh.geometry) : null, keys = data ? seamsOf(mesh) : new Set();
   const info = $("seamInfo");
   if (info) info.textContent = !data ? "" : keys.size ? (he ? HE.seamCount(keys.size) : `${keys.size} seams marked (red)`) : T("seamHint", "Tap edges of the part ('Choose edges'), then 'Mark seam'");
@@ -2624,6 +2654,47 @@ function showSeams() {
   seamOverlay.renderOrder = 998;
   seamOverlay.userData.generated = true;
   mesh.add(seamOverlay);
+}
+/** Draws the start of a seam path (after the first tap) as a yellow dot on the part. */
+function showSeamDot() {
+  seamDot?.removeFromParent();
+  seamDot = null;
+  if (!seamStart) return;
+  const data = dataOf(seamStart.mesh.geometry);
+  if (!data || seamStart.mesh !== meshOfChosen()) { seamStart = null; return; }
+  const g = new THREE.BufferGeometry(), c = seamStart.corner * 3;
+  g.setAttribute("position", new THREE.BufferAttribute(data.positions.slice(c, c + 3), 3));
+  seamDot = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe040, size: 10, sizeAttenuation: false, depthTest: false }));
+  seamDot.renderOrder = 999;
+  seamDot.userData.generated = true;
+  seamStart.mesh.add(seamDot);
+}
+/** The "seam path" button: taps on the part pick the start and then the end of a seam (the shortest way along the edges). */
+$("seamPathBtn").onclick = () => {
+  seaming = !seaming;
+  $("seamPathBtn").classList.toggle("on", seaming);
+  $("seamPathBtn").setAttribute("aria-pressed", String(seaming));
+  seamStart = null;
+  if (seaming && picking) $("pickFaces").click();
+  if (seaming && painting) $("paint").click();
+  if (seaming && edging) $("bevelEdges").click();
+  showSeams();
+  if (seaming) msg(T("seamPathStart", "Tap the start point on the part"));
+};
+/** A tap on the part while in seam-path mode: the first tap picks the start, the second adds the seam up to it. */
+function tapSeamAt(mesh, hit) {
+  const data = mesh === meshOfChosen() ? dataOf(mesh.geometry) : null;
+  if (!data) return msg(T("seamNeed", "Choose a part with a shape"), true);
+  const r = tapSeamPath(data, seamStart?.mesh === mesh ? seamStart.corner : null, mesh.worldToLocal(hit.point.clone()).toArray());
+  if (r.first !== undefined) { seamStart = { mesh, corner: r.first }; showSeams(); return msg(T("seamPathEnd", "Now tap the end point")); }
+  if (r.error) return msg(r.error === "same" ? T("seamPathSame", "Tap a different point") : T("seamPathNone", "No edge path joins the two points"), true);
+  const keys = seamsOf(mesh), before = keys.size;
+  for (const k of r.keys) keys.add(k);
+  setSeams(mesh, keys);
+  seamStart = null;
+  showSeams();
+  const added = keys.size - before;
+  msg(he ? HE.seamPathDone(added) : `${added} edges added to the seam`);
 }
 /** Changes the chosen part's seams: `how` is "add" or "remove" for the tapped edges, "angle" for all bends, "clear" for none. */
 function editSeams(how) {
@@ -2904,6 +2975,7 @@ $("pickFaces").onclick = () => {
   picking = !picking;
   $("pickFaces").classList.toggle("on", picking);
   if (picking && painting) $("paint").click();
+  if (picking && seaming) $("seamPathBtn").click();
   if (picking) msg(T("pickHint", "Click the model: the choice spreads until a sharp corner. Shift adds.")); else { picked = null; showPicked(); }
 };
 /** The chosen faces become a part of their own (Blender's Separate → Selection), the rest stays. */
@@ -3563,11 +3635,12 @@ async function glb() {
     model.traverse((o) => { if (o.userData.reference && o.visible) { refs.push(o); o.visible = false; } });
     try {
       const clip = bakeClip();
+      const seamed = markSeams(); // the seams go in the file's extras under their own name
       const marked = markSkin(); // the bones go in the file's extras, and the skinned parts are marked for the skin builder
       try {
         const out = await new GLTFExporter().parseAsync(model, { binary: true, onlyVisible: true, animations: clip ? [clip] : [] });
         return new Blob([addSkinToGlb(out, bones, { duration: duration() })], { type: "model/gltf-binary" });
-      } finally { unmarkSkin(marked); }
+      } finally { unmarkSkin(marked); unmarkSeams(seamed); }
     } finally { refs.forEach((o) => (o.visible = true)); }
   } finally { if (glow) scene.add(glow); if (document.querySelector('[data-shade="solid"].on')) scene.overrideMaterial = solidMat; }
 }
