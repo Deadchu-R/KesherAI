@@ -11,7 +11,7 @@ import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } f
 import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import type { AgentDef } from "./agents.js";
-import { insidePlugin, loadPlugin, withPluginRoot, type LoadedPlugin, type PluginCommand, type PluginMcp } from "./claude-plugin.js";
+import { insidePlugin, inlineParts, loadPlugin, withPluginRoot, type LoadedPlugin, type PluginCommand, type PluginMcp } from "./claude-plugin.js";
 import { checkDependencies, parseDependencies, planInstall, type DependencyRow, type PluginDependency } from "./plugin-deps.js";
 import { HOOK_EVENTS, type HookCommand } from "./plugin-hooks.js";
 import type { SandboxPlan, SandboxReason } from "./sandbox-plan.js";
@@ -35,6 +35,8 @@ export interface MarketplaceEntry {
   source: PluginSource;
   /** Other plugins of the same marketplace this one needs, when the entry says so (else only its own `plugin.json` does). */
   dependencies?: PluginDependency[];
+  /** Parts the entry defines itself (Claude's `strict: false` entries; skills, commands, agents, hooks, MCP servers), laid over `plugin.json`. */
+  inline?: Record<string, unknown>;
 }
 
 /** A parsed `marketplace.json`. */
@@ -141,6 +143,7 @@ export function parseMarketplace(json: unknown): Marketplace {
       ...(typeof p!.category === "string" ? { category: p!.category.slice(0, 40) } : {}),
       source: got.source,
       ...(parseDependencies(p!.dependencies).length ? { dependencies: parseDependencies(p!.dependencies) } : {}),
+      ...(inlineParts(p!) ? { inline: inlineParts(p!)! } : {}),
     });
   }
   return { name, ...(owner ? { owner } : {}), plugins, ...(skipped.length ? { skipped } : {}) };
@@ -196,6 +199,8 @@ interface PluginState {
   source: { kind: "folder" | "git" | "marketplace"; where: string; marketplace?: string; ref?: string; subdir?: string };
   /** The commit it was installed from (git). */
   commit?: string;
+  /** Parts its marketplace entry defines itself, laid over `plugin.json` each time it is read (a changed hook or server still needs approval). */
+  inline?: Record<string, unknown>;
   /** Stays at this version: no update until it is released. */
   pinned?: boolean;
   installedAt: string;
@@ -419,7 +424,7 @@ export class ClaudePluginStore {
 
   private async reread(name: string): Promise<LoadedPlugin | undefined> {
     try {
-      const p = await loadPlugin(this.pluginDir(name), name);
+      const p = await loadPlugin(this.pluginDir(name), name, this.state.plugins[name]?.inline);
       this.loaded.set(name, p);
       return p;
     } catch {
@@ -523,9 +528,9 @@ export class ClaudePluginStore {
    * @param origin - Where it came from, kept for the page.
    * @param opts - A name to use when the plugin has none; the commit; pin.
    */
-  private async installFrom(src: string, origin: PluginState["source"], opts: { name?: string; commit?: string; pinned?: boolean } = {}): Promise<PluginInfo> {
+  private async installFrom(src: string, origin: PluginState["source"], opts: { name?: string; commit?: string; pinned?: boolean; inline?: Record<string, unknown> } = {}): Promise<PluginInfo> {
     await this.load();
-    const probe = await loadPlugin(src, opts.name ?? basename(src));
+    const probe = await loadPlugin(src, opts.name ?? basename(src), opts.inline);
     if (!probe.skills.length && !probe.commands.length && !probe.agents.length && !probe.hooks.length && !Object.keys(probe.mcpServers).length) {
       throw new PluginError("This folder holds no Claude Code plugin: no skills, commands, agents, hooks or MCP servers were found.");
     }
@@ -542,6 +547,7 @@ export class ClaudePluginStore {
       ...(old?.hooksApproved ? { hooksApproved: old.hooksApproved } : {}),
       source: origin,
       ...(opts.commit ? { commit: opts.commit } : {}),
+      ...(opts.inline ? { inline: opts.inline } : {}),
       ...(opts.pinned || old?.pinned ? { pinned: true } : {}),
       ...(old?.config ? { config: old.config } : {}),
       installedAt: new Date().toISOString(),
@@ -616,14 +622,14 @@ export class ClaudePluginStore {
    * @param address - `owner/repo` (GitHub) or an https address.
    * @param opts - A branch or tag, a commit to stay at, a folder inside the repository.
    */
-  async installGit(address: string, opts: { ref?: string; sha?: string; subdir?: string; name?: string; marketplace?: string } = {}): Promise<PluginInfo> {
+  async installGit(address: string, opts: { ref?: string; sha?: string; subdir?: string; name?: string; marketplace?: string; inline?: Record<string, unknown> } = {}): Promise<PluginInfo> {
     const url = gitAddress(address);
     if (!url) throw new PluginError("Give an https address of a git repository, or owner/repo for GitHub.");
     const { dir, commit } = await this.checkout({ url, ...(opts.ref ? { ref: opts.ref } : {}), ...(opts.sha ? { sha: opts.sha } : {}) });
     try {
       const from = opts.subdir ? insidePlugin(dir, opts.subdir) : dir;
       if (!from) throw new PluginError("The plugin's folder is outside the repository.");
-      return await this.installFrom(from, { kind: opts.marketplace ? "marketplace" : "git", where: url.replace(/^https:\/\//, "").replace(/\.git$/, ""), ...(opts.marketplace ? { marketplace: opts.marketplace } : {}), ...(opts.ref ? { ref: opts.ref } : {}), ...(opts.subdir ? { subdir: opts.subdir } : {}) }, { ...(opts.name ? { name: opts.name } : {}), commit, ...(opts.sha ? { pinned: true } : {}) });
+      return await this.installFrom(from, { kind: opts.marketplace ? "marketplace" : "git", where: url.replace(/^https:\/\//, "").replace(/\.git$/, ""), ...(opts.marketplace ? { marketplace: opts.marketplace } : {}), ...(opts.ref ? { ref: opts.ref } : {}), ...(opts.subdir ? { subdir: opts.subdir } : {}) }, { ...(opts.name ? { name: opts.name } : {}), commit, ...(opts.inline ? { inline: opts.inline } : {}), ...(opts.sha ? { pinned: true } : {}) });
     } finally {
       await rm(dirname(dir), { recursive: true, force: true });
     }
@@ -826,7 +832,8 @@ export class ClaudePluginStore {
         ...(mk.skipped?.length ? { skipped: mk.skipped } : {}),
         plugins: mk.plugins.map((e) => {
           const inst = this.loaded.get(e.name);
-          return { ...e, installed: !!inst, ...(inst?.version ? { installedVersion: inst.version } : {}), update: !!inst && !!e.version && !!inst.version && e.version !== inst.version, ...(e.source.kind === "git" && e.source.sha ? { pinnedTo: e.source.sha.slice(0, 12) } : {}) };
+          const { inline: _inline, ...shown } = e; // the page does not need the entry's own definitions
+          return { ...shown, installed: !!inst, ...(inst?.version ? { installedVersion: inst.version } : {}), update: !!inst && !!e.version && !!inst.version && e.version !== inst.version, ...(e.source.kind === "git" && e.source.sha ? { pinnedTo: e.source.sha.slice(0, 12) } : {}) };
         }),
       });
     }
@@ -857,11 +864,11 @@ export class ClaudePluginStore {
   /** Installs one marketplace entry (no dependencies). */
   private async installOne(market: string, m: StateFile["marketplaces"][number], mk: Marketplace, plugin: string): Promise<PluginInfo> {
     const e = mk.plugins.find((p) => p.name === plugin)!;
-    if (e.source.kind === "git") return this.installGit(e.source.url, { ...(e.source.ref ? { ref: e.source.ref } : {}), ...(e.source.sha ? { sha: e.source.sha } : {}), ...(e.source.subdir ? { subdir: e.source.subdir } : {}), name: e.name, marketplace: market });
+    if (e.source.kind === "git") return this.installGit(e.source.url, { ...(e.source.ref ? { ref: e.source.ref } : {}), ...(e.source.sha ? { sha: e.source.sha } : {}), ...(e.source.subdir ? { subdir: e.source.subdir } : {}), name: e.name, marketplace: market, ...(e.inline ? { inline: e.inline } : {}) });
     if (m.kind !== "git") throw new PluginError("This marketplace is only a file, so a plugin in a folder of it cannot be fetched. Add the marketplace by its git address.");
     const from = insidePlugin(join(this.dir, "marketplaces", market), e.source.path);
     if (!from) throw new PluginError("The plugin's folder is outside the marketplace.");
-    return this.installFrom(from, { kind: "marketplace", where: `${market}/${e.source.path.replace(/^\.\//, "")}`, marketplace: market }, { name: e.name, ...(m.commit ? { commit: m.commit } : {}) });
+    return this.installFrom(from, { kind: "marketplace", where: `${market}/${e.source.path.replace(/^\.\//, "")}`, marketplace: market }, { name: e.name, ...(m.commit ? { commit: m.commit } : {}), ...(e.inline ? { inline: e.inline } : {}) });
   }
 
   /** The saved settings of a plugin, sealed ones opened. */

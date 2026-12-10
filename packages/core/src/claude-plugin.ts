@@ -26,6 +26,55 @@ const UNUSED_PARTS: ReadonlyArray<readonly [string, string, string]> = [
   ["lspServers", ".lsp.json", "Language servers (LSP)"],
 ];
 
+/** The manifest fields a marketplace entry may carry itself (Claude's `strict: false` entries, or ones that add to plugin.json). */
+const ENTRY_COMPONENT_KEYS = ["skills", "commands", "agents", "hooks", "mcpServers", "userConfig"] as const;
+const ENTRY_INFO_KEYS = ["version", "description", "author", "homepage"] as const;
+/** The biggest inline definition kept from one marketplace entry (as JSON text). */
+const MAX_INLINE = 200 * 1024;
+
+/**
+ * Picks the parts a marketplace entry defines itself: components (skills, commands, agents, hooks, MCP servers,
+ * settings) and plain information. Nothing else of the entry is taken, and an inline definition over 200 KB is dropped.
+ *
+ * @param entry - One entry of `marketplace.json`.
+ * @returns The parts to lay over the plugin's own `plugin.json`, or undefined when the entry has none.
+ */
+export function inlineParts(entry: Record<string, unknown>): Record<string, unknown> | undefined {
+  const out: Record<string, unknown> = {};
+  for (const k of [...ENTRY_COMPONENT_KEYS, ...ENTRY_INFO_KEYS]) if (entry[k] !== undefined) out[k] = entry[k];
+  if (!Object.keys(out).length) return undefined;
+  return JSON.stringify(out).length <= MAX_INLINE ? out : undefined;
+}
+
+/**
+ * Lays a marketplace entry's parts over a plugin manifest. What `plugin.json` already says stays the authority for the
+ * information fields; components add up: two lists (or paths) join, two objects merge (the entry wins on the same
+ * name), and a part only one side has is taken as it is. A path list on one side and an object on the other cannot
+ * be joined: plugin.json's stays and the entry's is reported.
+ *
+ * @param man - The manifest (`plugin.json`, or empty).
+ * @param inline - What `inlineParts` took from the entry.
+ * @param warn - Told about a part that could not be added.
+ */
+export function overlayManifest(man: Record<string, unknown>, inline: Record<string, unknown> | undefined, warn: (w: string) => void = () => undefined): Record<string, unknown> {
+  if (!inline) return man;
+  const out = { ...man };
+  for (const k of ENTRY_INFO_KEYS) if (out[k] === undefined && inline[k] !== undefined) out[k] = inline[k];
+  for (const k of ENTRY_COMPONENT_KEYS) {
+    const a = man[k];
+    const b = inline[k];
+    if (b === undefined) continue;
+    if (a === undefined) out[k] = b;
+    else if (obj(a) && obj(b)) out[k] = { ...a, ...b };
+    else if (!!obj(a) !== !!obj(b)) warn(`The marketplace entry's ${k} were not added: plugin.json already names ${k} in another form (a path or a list instead of an object).`);
+    else {
+      const list = (v: unknown) => (Array.isArray(v) ? v : typeof v === "string" ? [v] : []);
+      out[k] = [...list(a), ...list(b)].slice(0, 50);
+    }
+  }
+  return out;
+}
+
 /** A slash command from `commands/*.md`. */
 export interface PluginCommand {
   /** `plugin:name`. */
@@ -190,9 +239,11 @@ export function withPluginRoot(text: string, root: string): string {
  *
  * @param root - The plugin's folder.
  * @param fallbackName - The name when the manifest has none (the folder's or the marketplace's name).
+ * @param inline - Parts the marketplace entry defines itself (`inlineParts`), laid over the manifest. They go through the
+ *   same path checks, caps and approvals as the plugin's own files.
  * @returns Everything the plugin adds, and what was skipped.
  */
-export async function loadPlugin(root: string, fallbackName = basename(root)): Promise<LoadedPlugin> {
+export async function loadPlugin(root: string, fallbackName = basename(root), inline?: Record<string, unknown>): Promise<LoadedPlugin> {
   const warnings: string[] = [];
   const warn = (w: string) => void (warnings.length < 40 && warnings.push(w));
   let man: Record<string, unknown> = {};
@@ -204,6 +255,10 @@ export async function loadPlugin(root: string, fallbackName = basename(root)): P
       warn("plugin.json is not valid JSON, so the standard folders were used.");
     }
   }
+  // A part that only the marketplace entry gave as an object does not switch off the plugin's standard folder.
+  const own = new Set(Object.keys(man));
+  man = overlayManifest(man, inline, warn);
+  const alsoDefault = (k: string) => !own.has(k) && !!obj(man[k]);
   const name = (str(man.name, 60) ?? fallbackName).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "plugin";
   const author = str(man.author, 100) ?? str(obj(man.author)?.name, 100);
 
@@ -234,8 +289,9 @@ export async function loadPlugin(root: string, fallbackName = basename(root)): P
       if (body) addCommand(cname, body, str(c?.description, 120));
       else warn(`The command ${cname.slice(0, 40)} has no readable text, so it was skipped.`);
     }
-  } else {
-    for (const rel of pathsOf(cmds, "commands")) {
+  }
+  if (!obj(cmds) || alsoDefault("commands")) {
+    for (const rel of pathsOf(obj(cmds) ? undefined : cmds, "commands")) {
       for (const f of await markdownIn(root, rel, warn)) {
         const body = await readText(f.abs, warn, f.rel);
         if (body) addCommand(f.name, body);
@@ -258,8 +314,8 @@ export async function loadPlugin(root: string, fallbackName = basename(root)): P
   let hooks: HookCommand[] = [];
   const hk = man.hooks;
   if (obj(hk)) hooks = parseHooks(hk, name, root, warn);
-  else {
-    for (const rel of pathsOf(hk, "hooks/hooks.json")) {
+  if (!obj(hk) || alsoDefault("hooks")) {
+    for (const rel of pathsOf(obj(hk) ? undefined : hk, "hooks/hooks.json")) {
       const abs = insidePlugin(root, rel);
       const t = abs ? await readText(abs, warn, rel) : undefined;
       if (t === undefined) continue;
@@ -275,8 +331,8 @@ export async function loadPlugin(root: string, fallbackName = basename(root)): P
   let mcpServers: Record<string, PluginMcp> = {};
   const ms = man.mcpServers;
   if (obj(ms)) mcpServers = parseMcpServers(ms, warn);
-  else {
-    for (const rel of pathsOf(ms, ".mcp.json")) {
+  if (!obj(ms) || alsoDefault("mcpServers")) {
+    for (const rel of pathsOf(obj(ms) ? undefined : ms, ".mcp.json")) {
       const abs = insidePlugin(root, rel);
       const t = abs ? await readText(abs, warn, rel) : undefined;
       if (t === undefined) continue;

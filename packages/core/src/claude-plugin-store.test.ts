@@ -388,3 +388,41 @@ test("installing from a marketplace adds the listed dependencies first; a plugin
   await store.setEnabled("lib", false);
   assert.equal((await store.list()).find((p) => p.name === "app")!.dependencies[0]!.state, "disabled");
 });
+
+test("a marketplace entry that defines the plugin itself (strict: false) is installed, kept across restarts, and still needs approval for hooks and servers", async () => {
+  const market = { name: "sm", plugins: [
+    {
+      name: "inline", source: "./inline", strict: false, description: "From the entry", homepage: "https://example.com", unrelated: { x: 1 },
+      commands: { hi: { content: "Say hi to $ARGUMENTS", description: "Greets" } },
+      hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "echo hi" }] }] },
+      mcpServers: { api: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/api.js"] } },
+    },
+    // The plugin's own plugin.json is the authority for its information; the entry adds a command.
+    { name: "both", source: "./both", commands: { extra: { content: "Extra" } } },
+  ] };
+  const files = {
+    ".claude-plugin/marketplace.json": JSON.stringify(market),
+    "inline/README.md": "nothing else here",
+    "both/.claude-plugin/plugin.json": JSON.stringify({ name: "both", version: "2.0.0", description: "Own words" }),
+    "both/commands/own.md": "Own",
+  };
+  const { store, dir } = await setup({ "https://github.com/acme/sm.git": { files, commit: "bb22" } });
+  await store.addMarketplace("acme/sm");
+  assert.deepEqual(Object.keys(parseMarketplace(market).plugins[0]!.inline!).sort(), ["commands", "description", "homepage", "hooks", "mcpServers"]);
+  assert.ok(!("inline" in (await store.marketplaces())[0]!.plugins[0]!), "the page's list does not carry the definitions");
+  const inline = await store.installFromMarketplace("sm", "inline");
+  assert.deepEqual(inline.adds.commands.map((c) => c.command), ["inline:hi"]);
+  assert.equal(inline.description, "From the entry");
+  assert.equal(inline.adds.hooks.length, 1);
+  assert.equal(inline.hooks, "needs-approval", "an inline hook waits for the user like any other");
+  assert.equal(inline.mcp, "needs-approval");
+  const both = await store.installFromMarketplace("sm", "both");
+  assert.deepEqual(both.adds.commands.map((c) => c.command).sort(), ["both:extra", "both:own"]);
+  assert.equal(both.description, "Own words");
+  // Read again from disk (a new store on the same folder): the entry's parts are still there.
+  const host = { upsert: async () => undefined, remove: async () => undefined };
+  const again = new ClaudePluginStore(dir, host, fakeGit({}).git);
+  const back = (await again.list()).find((p) => p.name === "inline")!;
+  assert.deepEqual(back.adds.commands.map((c) => c.command), ["inline:hi"]);
+  assert.equal(back.adds.mcp.length, 1);
+});

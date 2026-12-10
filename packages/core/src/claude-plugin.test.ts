@@ -3,7 +3,7 @@ import { symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { folder } from "./claude-plugin-fixtures.js";
-import { insidePlugin, loadPlugin, parseHooks, parseMcpServers, withPluginRoot } from "./claude-plugin.js";
+import { insidePlugin, inlineParts, loadPlugin, overlayManifest, parseHooks, parseMcpServers, withPluginRoot } from "./claude-plugin.js";
 
 const SKILL = "---\nname: pdf-fill\ndescription: Fill in PDF forms\n---\nSteps here.\n";
 const AGENT = "---\nname: reviewer\ndescription: Reviews code\ntools: Read, Grep\nmodel: sonnet\n---\nYou review code.\n";
@@ -86,4 +86,20 @@ test("parseHooks and parseMcpServers read both file shapes and skip what they ca
   const servers = parseMcpServers({ a: { command: "node" }, b: { url: "ftp://x" }, c: { url: "https://x.test/mcp", headers: { A: "b" } } }, (w) => warns.push(w));
   assert.deepEqual(Object.keys(servers), ["a", "c"]);
   assert.equal(withPluginRoot("${CLAUDE_PLUGIN_ROOT}/a $CLAUDE_PLUGIN_ROOT/b", "/r"), "/r/a /r/b");
+});
+
+test("inlineParts takes only components and information from a marketplace entry; overlayManifest adds them to plugin.json", () => {
+  assert.equal(inlineParts({ name: "x", source: "./x", category: "dev", strict: false }), undefined);
+  assert.deepEqual(inlineParts({ name: "x", commands: { a: { content: "A" } }, version: "1", evil: 1 }), { commands: { a: { content: "A" } }, version: "1" });
+  assert.equal(inlineParts({ name: "x", commands: { a: { content: "x".repeat(250_000) } } }), undefined, "over 200 KB is dropped");
+  assert.equal(overlayManifest({ a: 1 }, undefined).a, 1);
+  const m = overlayManifest({ name: "p", version: "2", skills: "skills", commands: { a: { content: "own" } }, hooks: "hooks/h.json" }, { version: "9", description: "d", skills: ["extra"], commands: { a: { content: "entry" }, b: { content: "B" } }, hooks: { PreToolUse: [] }, mcpServers: { s: {} } });
+  assert.equal(m.version, "2", "plugin.json wins for information");
+  assert.equal(m.description, "d");
+  assert.deepEqual(m.skills, ["skills", "extra"]);
+  assert.deepEqual(m.commands, { a: { content: "entry" }, b: { content: "B" } });
+  assert.equal(m.hooks, "hooks/h.json", "a path and an object do not join: plugin.json's stays");
+  const said: string[] = [];
+  overlayManifest({ hooks: "hooks/h.json" }, { hooks: { PreToolUse: [] } }, (w) => said.push(w));
+  assert.match(said[0]!, /marketplace entry's hooks were not added/);
 });
