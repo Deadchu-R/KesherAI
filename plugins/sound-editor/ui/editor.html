@@ -44,10 +44,12 @@
           <button id="busFit" data-t="busFit" hidden>Fit</button>
           <button id="busFit14" data-t="busFit14" hidden>Fit −14 LUFS</button>
           <button id="busFit16" data-t="busFit16" hidden>Fit −16 LUFS</button>
+          <button id="busAuto" data-t="busAuto" aria-pressed="false" title="Master effects and automation">∿</button>
           <label class="bus-lim"><input type="checkbox" id="busLim" /> <span data-t="busLim" id="busLimT">Limiter −1 dB</span></label>
           <span class="live-meter" id="busLive" role="meter" aria-label="Live level" aria-valuemin="-60" aria-valuemax="0" aria-valuenow="-60"><i id="busLiveBar"></i></span>
           <span class="mono small muted" id="busGr" hidden></span>
         </div>
+        <div id="busPanel" hidden></div>
         <!-- The selection's tools (the task bar of the other editors) -->
         <div class="tools" id="tools">
           <button id="cut" data-t="cut">✂ Delete</button>

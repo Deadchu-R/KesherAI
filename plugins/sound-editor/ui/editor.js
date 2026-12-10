@@ -24,7 +24,7 @@
     instMix: "ערבב מעל הסאונד", withChords: "אקורדים מתחת", cPiano: "פסנתר", cGuitar: "גיטרה", cStrings: "כלי קשת", cChoir: "מקהלה", instReplace: "החלף בכלי", instS: "כלי", instHint: "זמזם או שרוק צלילים נפרדים (\"טה טה\" עוזר); ביטבוקס הופך לתופים. הכלים: FluidR3 (CC BY 3.0, Frank Wen).",
     found: (n) => `נמצאו ${n} תווים`, hitsFound: (n) => `נמצאו ${n} מכות`, none: "לא נמצאו תווים ברורים. נסה לזמזם חזק וברור יותר.", rendering: "מנגן את הכלי…", countIn: "ספירה…", recording: "מקליט… (R או עצור)", micNo: "אין גישה למיקרופון",
     keyName: (k) => `לסולם: ${k}`,
-    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", wDrums: "תופים", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", trackLevel: "עוצמת הרצועה", busFit: "התאם", busFit14: "התאם ל־14− LUFS", busFit16: "התאם ל־16− LUFS", busLufs: (v) => `עוצמה ${v} LUFS`, lufsHint: "עוצמה נתפסת (LUFS), כמו בסטרימינג", fitDone: (t, lim) => `הוגדר ל־${t} LUFS${lim ? " (המגביל הופעל)" : ""}`, fitShort: (v) => `הכי קרוב שאפשר: ${v} LUFS`, fitBusy: "מודד…", busLim: "מגביל −1 dB", busGr: (d) => `המגביל מנמיך עד ${d} dB`, liveLevel: "עוצמה חיה", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
+    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", wDrums: "תופים", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", trackLevel: "עוצמת הרצועה", busFit: "התאם", busFit14: "התאם ל־14− LUFS", busFit16: "התאם ל־16− LUFS", busLufs: (v) => `עוצמה ${v} LUFS`, lufsHint: "עוצמה נתפסת (LUFS), כמו בסטרימינג", fitDone: (t, lim) => `הוגדר ל־${t} LUFS${lim ? " (המגביל הופעל)" : ""}`, fitShort: (v) => `הכי קרוב שאפשר: ${v} LUFS`, fitBusy: "מודד…", busLim: "מגביל −1 dB", busLimDb: (d) => `מגביל ${d} dB`, busAuto: "∿", busAutoT: "אפקטים ואוטומציה של הערוץ הראשי (תקרה, רוחב, מקהלה)", busGr: (d) => `המגביל מנמיך עד ${d} dB`, liveLevel: "עוצמה חיה", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
     humLoading: "מוצא תווים… (בפעם הראשונה נטען המודל)", humPct: (p) => `מוצא תווים… ${p}%`, humTooLong: "הקטע ארוך מדקה. בחר קטע קצר יותר.", humSilent: "אין צליל בקטע הזה.",
     humBlocked: "משחק רץ עכשיו, אז המודל לא נטען. נסה שוב אחרי המשחק.", humLoad: "לא הצלחנו לטעון את מודל התווים. טען את העמוד מחדש ונסה שוב.", humOutput: "מודל התווים החזיר תשובה לא תקינה.", humCheck: "לא ניתן לבדוק אם משחק רץ, אז המודל לא נטען.",
     toVoice: "🗣 בקול אחר…", voiceH: "בקול אחר", voiceText: "מה להגיד (מהשורה שנבחרה, או לכתוב)", voicePick: "הקול", voiceNone: "אין עדיין קולות: צור קול משלך בקול ← \"קול משלך\", או הפעל את הקול הטבעי בהגדרות ← דיבור.",
@@ -59,7 +59,14 @@
   let master = 1; // the master bus volume (mixer.js): one level for the whole mix, before the clip
   let limitOn = false; // the master limiter (mixer.js makeLimiter): off until the Limiter box is ticked
   /** The limiter's settings for mixer.js (same for the player, the meter and the export), or null when it is off. */
-  const limitSet = () => (limitOn ? { rate, ceilingDb: -1, releaseMs: 80 } : null);
+  let ceilingDb = -1, busWidth = 1, busChorus = 0; // the master bus effects' sliders (bus-panel.js): limiter ceiling dB, stereo width factor, chorus mix
+  const busLane = { auto: undefined, at: 0, samples: [], autoKind: "master", autoSel: -1 }; // what the master panel's automation canvas edits (`auto` = the lanes of mixer.js makeBus)
+  const limitSet = () => {
+    const au = busLane.auto, ceil = !!au?.ceiling?.length;
+    return limitOn || ceil || busWidth !== 1 || busChorus > 0 || au
+      ? { rate, limiter: limitOn || ceil, ceilingDb, releaseMs: 80, width: busWidth, chorus: busChorus, ...(au ? { auto: au } : {}) }
+      : null;
+  };
   /** The sound with its tracks mixed in (what is played and exported); the maths is in mixer.js. */
   const mixed = () => window.KMixer.mixTracks(chans, layers, master, limitSet());
   function remember() {
@@ -1239,6 +1246,7 @@
     bus.hidden = !layers.length;
     $("busVol").value = String(Math.round(master * 100));
     $("busVal").textContent = `${Math.round(master * 100)}%`;
+    $("busLimT").textContent = he ? HE.busLimDb(ceilingDb.toFixed(1)) : `Limiter ${ceilingDb.toFixed(1)} dB`;
     $("busLufs").title = T("lufsHint", "Perceived loudness (LUFS), as streaming services measure it");
     clearTimeout(busTimer);
     if (!layers.length) return;
@@ -1285,6 +1293,27 @@
     gr.hidden = reset || !limitOn || grDb > -0.1;
     if (!gr.hidden) gr.textContent = he ? HE.busGr(Math.abs(grDb).toFixed(1)) : `Limiter −${Math.abs(grDb).toFixed(1)} dB`;
   }
+  $("busAuto").title = TT("busAutoT", "Master effects (ceiling, width, chorus) and automation of the whole mix");
+  let busPanel = null; // bus-panel.js, loaded the first time the "∿" button on the Mix row is pressed
+  $("busAuto").onclick = () => {
+    const host = $("busPanel"), open = host.hidden;
+    host.hidden = !open;
+    $("busAuto").setAttribute("aria-pressed", String(open));
+    if (!open || busPanel) return;
+    void Promise.all([import("./bus-panel.js"), import("./automation-view.js")]).then(([bp, av]) => {
+      busPanel = bp.mountBusPanel(host, {
+        get: () => ({ ceilingDb, width: busWidth, chorus: busChorus }),
+        set: (p) => {
+          if (p.ceilingDb !== undefined) { ceilingDb = p.ceilingDb; limitOn = true; $("busLim").checked = true; }
+          if (p.width !== undefined) busWidth = p.width;
+          if (p.chorus !== undefined) busChorus = p.chorus;
+          liveMix = null; busUpdate();
+        },
+        lane: busLane, setAuto: (a) => { busLane.auto = a; }, length: () => window.KMixer.mixLength(chans, layers),
+        view: () => view, rate: () => rate, changed: () => { liveMix = null; busUpdate(); }, mountAutomation: av.mountAutomation, he, L: (a, e) => (he ? a : e),
+      });
+    });
+  };
   $("busLim").onchange = () => { limitOn = $("busLim").checked; liveMix = null; busUpdate(); };
   $("busVol").oninput = () => { master = +$("busVol").value / 100; liveMix = null; busUpdate(); };
   $("busFit").onclick = () => { master = Math.max(0, Math.min(1.5, busFit)); liveMix = null; busUpdate(); };

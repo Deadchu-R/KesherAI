@@ -253,6 +253,13 @@ const SCREENS = [
     await p.evaluate(() => { const f = document.getElementById("fxBox"); if (f) f.scrollIntoView(); });
     await p.waitForTimeout(300);
   }, focus: "#fxBox" },
+  // The sound editor's master panel (Mix row "∿"): ceiling / width / chorus sliders and the lane buttons Volume, Ceiling, Width, Chorus over the canvas.
+  { id: "sound-master-bus", plugin: "sound-editor/ui/editor.html", expect: /(Limiter ceiling|תקרת המגביל)/, label: "Sound editor > Mix: master effects sliders and automation lanes", steps: async (p) => {
+    await p.evaluate(() => { const b = document.getElementById("bus"); if (b) b.hidden = false; });
+    await p.locator("#busAuto").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".bus-panel .auto-row button", { hasText: /Ceiling|תקרה/ }).first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(500);
+  }, focus: "#bus" },
   // The 3D editor's Subdivision modifier row (Levels) in the modifier stack, on a cube added the way a person adds one.
   { id: "model-subdiv-modifier", plugin: "model-editor/ui/editor.html", expect: /(Subdivision|חלוקה והחלקה)/, label: "3D editor > Modifiers: Subdivision", steps: async (p) => {
     await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);

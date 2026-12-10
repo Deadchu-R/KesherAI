@@ -170,4 +170,13 @@ select { background: var(--well); border: 1px solid var(--line); border-radius: 
 .bus .live-meter.hot i { background: #ff8a80; }
 .bus #busLufs { min-width: 0; overflow-wrap: anywhere; }
 .bus #busGr { overflow-wrap: anywhere; }
+/* The master panel (bus-panel.js): sliders that wrap, then the automation canvas; nothing is wider than its box. */
+.bus-panel { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; min-width: 0; max-width: 100%; padding: 6px 8px; background: var(--well); border-radius: 6px; }
+.bus-panel[hidden], #busPanel[hidden] { display: none; }
+.bus-sliders { display: flex; flex-wrap: wrap; gap: 6px 12px; min-width: 0; }
+.bus-slider { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; max-width: 100%; font-size: 12px; }
+.bus-slider > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.bus-slider input[type=range] { width: 120px; max-width: 40vw; }
+.bus #busAuto[aria-pressed=true] { background: var(--accent, #b9a6ff); color: #121213; }
+@media (max-width: 600px) { .bus-slider { flex: 1 1 100%; } .bus-slider input[type=range] { flex: 1 1 100px; max-width: 100%; min-height: 32px; } }
 @media (max-width: 600px) { .bus .bus-lim { min-height: 40px; } .bus button { min-height: 40px; } .bus input[type=range] { min-height: 32px; } }

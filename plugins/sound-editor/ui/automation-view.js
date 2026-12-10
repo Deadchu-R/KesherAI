@@ -14,7 +14,10 @@ const HEIGHT = 84;
  * through `h.set(auto)` (a cleaned `auto` or undefined), then `h.changed()` lets the page refresh the meters.
  *
  * @param {HTMLElement} host  An empty element to fill.
- * @param {{track: () => {auto?: object, at: number, samples: Float32Array[], autoKind?: string, autoSel?: number}, view: () => {start: number, perPx: number}, set: (auto: object | undefined) => void, changed: () => void, rate: () => number, he: boolean, L: (he: string, en: string) => string}} h
+ * The same panel serves the master bus: `h.kinds` lists the curves to choose from (default Volume and Pan; the master panel
+ * passes its own), `h.length()` is the stretch the curves run over in samples (default the track's own length) and
+ * `h.clean(auto, len)` cleans after an edit (default `KAuto.cleanAuto`; the master panel passes `KAuto.cleanBus`).
+ * @param {{track: () => {auto?: object, at: number, samples: Float32Array[], autoKind?: string, autoSel?: number}, view: () => {start: number, perPx: number}, set: (auto: object | undefined) => void, changed: () => void, rate: () => number, he: boolean, L: (he: string, en: string) => string, kinds?: {id: string, he: string, en: string, titleHe: string, titleEn: string}[], length?: () => number, clean?: (auto: object, len: number) => object | undefined}} h
  * @returns {{draw: () => void}} `draw` repaints (call it when the view scrolls or zooms).
  */
 export function mountAutomation(host, h) {
@@ -28,10 +31,13 @@ export function mountAutomation(host, h) {
     row.appendChild(b);
     return b;
   };
-  const kindBtns = {
-    vol: mk(L("עוצמה", "Volume"), L("עקומת עוצמה", "Volume curve"), () => pick("vol")),
-    pan: mk(L("מיקום", "Pan"), L("עקומת מיקום בין שמאל לימין", "Pan curve, left to right"), () => pick("pan")),
-  };
+  const KINDS = h.kinds ?? [
+    { id: "vol", he: "עוצמה", en: "Volume", titleHe: "עקומת עוצמה", titleEn: "Volume curve" },
+    { id: "pan", he: "מיקום", en: "Pan", titleHe: "עקומת מיקום בין שמאל לימין", titleEn: "Pan curve, left to right" },
+  ];
+  const kindBtns = {};
+  for (const K of KINDS) kindBtns[K.id] = mk(L(K.he, K.en), L(K.titleHe, K.titleEn), () => pick(K.id));
+  const cleaner = h.clean ?? ((auto, n) => A.cleanAuto(auto, n));
   const smooth = mk(L("חלק", "Smooth"), L("הקטע אחרי הנקודה הנבחרת: קו ישר או עקומה חלקה", "The stretch after the chosen point: straight or smooth"), () => {
     const t = h.track(), k = kind(), sel = t.autoSel ?? -1;
     if (sel < 0) return;
@@ -50,8 +56,8 @@ export function mountAutomation(host, h) {
   wrap.appendChild(cv);
   host.append(row, wrap);
 
-  const kind = () => (h.track().autoKind === "pan" ? "pan" : "vol");
-  const len = () => h.track().samples[0]?.length ?? 0;
+  const kind = () => (KINDS.some((K) => K.id === h.track().autoKind) ? h.track().autoKind : KINDS[0].id);
+  const len = () => (h.length ? h.length() : h.track().samples[0]?.length ?? 0);
   const pts = (k = kind()) => h.track().auto?.[k] ?? [];
   /** The track's box on the lane, in CSS pixels: where it starts (can be left of the screen) and how wide it is. */
   const geom = () => {
@@ -62,7 +68,7 @@ export function mountAutomation(host, h) {
   /** Stores a new list of points for curve `k` (cleaned) and repaints. */
   function commit(k, list) {
     const t = h.track(), next = { ...(t.auto ?? {}), [k]: list };
-    h.set(A.cleanAuto(next, len()));
+    h.set(cleaner(next, len()));
     h.changed();
     draw();
   }
@@ -100,7 +106,8 @@ export function mountAutomation(host, h) {
       g.lineWidth = 2; g.strokeStyle = i === (t.autoSel ?? -1) ? ink : accent; g.stroke();
     });
     g.fillStyle = ink; g.font = "10px system-ui, sans-serif"; g.textBaseline = "top";
-    g.fillText(k === "vol" ? L("עוצמה", "Volume") : L("מיקום", "Pan"), 4, 3);
+    const K = KINDS.find((x) => x.id === k);
+    g.fillText(L(K.he, K.en), 4, 3);
     for (const [name, b] of Object.entries(kindBtns)) b.setAttribute("aria-pressed", String(name === k));
     const sel = t.autoSel ?? -1;
     smooth.hidden = del.hidden = sel < 0;
@@ -148,7 +155,7 @@ export function mountAutomation(host, h) {
     drag = null;
     if (!d.moved && d.was) { removeSel(); return; }
     t.autoSel = Math.min(t.autoSel ?? -1, pts().length - 1);
-    h.set(A.cleanAuto(t.auto, len()));
+    h.set(cleaner(t.auto, len()));
     draw();
   };
   cv.addEventListener("pointerup", end);
