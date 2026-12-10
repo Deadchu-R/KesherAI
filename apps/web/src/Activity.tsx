@@ -68,6 +68,7 @@ export function stepLabel(step: Step): string {
     heal_image: "stepHealImage",
     effect_image: "stepEffectImage",
     liquify_image: "stepLiquifyImage",
+    export_image: "stepExportImage",
     request_access: "stepAccess",
     unreal_write_source: "stepWrite",
     unity_write_script: "stepWrite",

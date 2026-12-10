@@ -296,6 +296,16 @@
       <div class="row"><button value="cancel" data-t="cancel">Cancel</button><span class="grow"></span><button value="ok" class="primary" data-t="apply2">Apply</button></div>
     </form>
   </dialog>
+  <!-- Export sizes: social, web and icon presets, one ZIP -->
+  <dialog id="xpDialog">
+    <form method="dialog" class="stack">
+      <strong data-t="xpT">Export sizes</strong>
+      <span class="muted" data-t="xpHint">Tick sizes; one ZIP with all of them is downloaded</span>
+      <div id="xpList" class="stack xp-list"></div>
+      <label class="row"><span data-t="xpFill">Background for JPEG</span> <input type="color" id="xpFill" value="#ffffff" /></label>
+      <div class="row"><button value="cancel" data-t="cancel">Cancel</button><span class="grow"></span><button id="xpGo" class="primary" data-t="xpGo">Export</button></div>
+    </form>
+  </dialog>
   <!-- Send to the chat the picture came from: the flattened PNG, with an optional message (what to do next) -->
   <dialog id="chatDialog">
     <form method="dialog" class="stack">

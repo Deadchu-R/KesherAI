@@ -20,6 +20,7 @@
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
     lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.",
+    exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
     fxUnsharp: "חידוד (Unsharp mask)", fxVignette: "וינייטה", fxGrain: "גרעין פילם", fxLens: "טשטוש עדשה (לפי מסכה)", fxTilt: "טילט-שיפט", fxKindL: "אפקט", fAmount: "כמות", fRadius: "רדיוס", fThreshold: "סף", fSize: "גודל", fFeather: "ריכוך", fRound: "עגלגלות", fColour: "צבע", fCenter: "מיקום", fBand: "רצועה חדה", fAngle: "זווית", fxLensNote: "מסכת השכבה קובעת איפה מטשטשים: לבן = הכי הרבה טשטוש, שחור = חד. הוסף מסכה עם ◐ וצייר עליה. בלי מסכה הכול מטשטש באופן שווה.", fxTiltNote: "רצועה חדה לרוחב התמונה; ככל שמתרחקים ממנה הטשטוש גדל.", fxGrainNote: "אותו גרעין בכל פעם עבור דגם אחד; \"דגם חדש\" משנה אותו.", fxNewGrain: "דגם חדש", fxReset: "אפס", hFx: "שכבת אפקט", fxHint: "המחוונים משנים את השכבה הזו בזמן אמת. אפשר להסתיר, למסך או להגביל אותה בכל רגע.", fxAddT: "הוסף שכבת אפקט", fxAddB: "＋ אפקט",
     gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
@@ -2245,6 +2246,62 @@
     for (let i = 3; i < d.length; i += 64) if (d[i] && !(d[i - 3] === 255 && d[i - 2] === 255 && d[i - 1] === 255)) return false;
     return true;
   }
+  // ---------- export presets: sizes for social, web and icons, one ZIP (export-presets.js) ----------
+  /** Fills the preset list of the export dialog (once, when the module has loaded). */
+  function fillPresetList(XP) {
+    const box = $("xpList");
+    if (box.childElementCount) return;
+    for (const p of XP.PRESETS) {
+      const row = document.createElement("label");
+      row.className = "row";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.value = p.id;
+      const name = document.createElement("span");
+      name.className = "grow";
+      name.textContent = he ? p.he : p.en;
+      row.append(cb, name);
+      box.append(row);
+    }
+  }
+  /** Draws the flattened picture for one preset and encodes it (JPEG gets the background colour, never black). */
+  function renderPreset(XP, flat, p, fill) {
+    const plan = XP.planExport(flat.width, flat.height, p);
+    const c = document.createElement("canvas");
+    c.width = plan.w;
+    c.height = plan.h;
+    const g = c.getContext("2d");
+    if (p.format === "jpg") { g.fillStyle = fill; g.fillRect(0, 0, plan.w, plan.h); }
+    g.imageSmoothingQuality = "high";
+    g.drawImage(flat, plan.sx, plan.sy, plan.sw, plan.sh, plan.dx, plan.dy, plan.dw, plan.dh);
+    return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("encode"))), XP.mimeOf(p.format), p.quality / 100));
+  }
+  /** Writes the ticked presets into one ZIP and downloads it. */
+  async function exportPresets() {
+    const XP = await import("./export-presets.js");
+    const ids = XP.cleanPresetIds([...document.querySelectorAll("#xpList input:checked")].map((i) => i.value));
+    if (!ids.length) return msg(T("xpNone", "Tick at least one size"), true);
+    $("xpGo").disabled = true;
+    msg(T("xpBusy", "Exporting…"));
+    try {
+      const flat = flatten(), files = [];
+      for (const id of ids) {
+        const p = XP.presetById(id), b = await renderPreset(XP, flat, p, $("xpFill").value);
+        files.push({ name: XP.presetFileName(docName, p), data: new Uint8Array(await b.arrayBuffer()) });
+      }
+      download(`${docName}-sizes.zip`, new Blob([XP.makeZip(files)], { type: "application/zip" }));
+      msg(T("xpDone", "Exported {n} files").replace("{n}", String(files.length)));
+      $("xpDialog").close();
+    } catch {
+      msg(T("xpFail", "Could not write the file"), true);
+    } finally {
+      $("xpGo").disabled = false;
+    }
+  }
+  $("xpGo").onclick = (ev) => { ev.preventDefault(); void exportPresets(); };
+  function openExportPresets() {
+    void import("./export-presets.js").then((XP) => { fillPresetList(XP); $("xpDialog").showModal(); });
+  }
   const exportPng = () => flatten().toBlob((b) => download(`${docName}.png`, b), "image/png");
   const saveProject = () => {
     const project = { kesherImage: 1, w: doc.w, h: doc.h, active: doc.active, ...(doc.groups.length ? { groups: doc.groups.map((g) => ({ id: g.id, name: g.name, collapsed: g.collapsed, visible: g.visible, opacity: g.opacity, blend: g.blend, ...(g.mask ? { mask: g.mask.toDataURL("image/png") } : {}) })) } : {}), layers: doc.layers.map((l) => ({ name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.text ? { text: l.text } : {}), ...(l.adj ? { adj: l.adj } : {}), ...(l.styles ? { styles: l.styles } : {}), ...(l.clip ? { clip: true } : {}), ...(l.gid !== undefined ? { gid: l.gid } : {}), ...(l.mask ? { mask: l.mask.toDataURL("image/png") } : {}), png: l.canvas.toDataURL("image/png") })) };
@@ -2831,6 +2888,7 @@
       "-",
       ["saveProject", "Save project", "Ctrl+S", () => saveProject()],
       ["export", "Export PNG", "Ctrl+Shift+E", () => exportPng()],
+      ["exportSizes", "Export sizes…", "", () => openExportPresets()],
       ...(fromChat ? [["toChat", "Send to the chat", "Ctrl+Enter", sendToChat]] : []),
       "-",
       ["openAffinity", "Open in Affinity", "", () => openInAffinity()],
