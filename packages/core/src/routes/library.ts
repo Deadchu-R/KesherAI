@@ -1034,6 +1034,13 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     await s.saveConfig();
     return next;
   });
+  // Effort calibration (agent/effort.ts): low effort first, a local check, high effort only when it fails; off by default, any device may change it.
+  app.get("/api/chat/effort", async () => s.config.effortCalibration);
+  app.put<{ Body: { on?: boolean } }>("/api/chat/effort", async (req) => {
+    s.config.effortCalibration = { on: req.body?.on === true };
+    await s.saveConfig();
+    return s.config.effortCalibration;
+  });
   // The model team (design ModelTeam): which model translates an answer written in another language than the user's.
   // Also the token budget's per-turn tool cap (budget.ts in the agent package) and model size per turn.
   const team = () => ({ translator: s.config.translator ?? "main", toolCap: s.config.toolCap ?? DEFAULT_TOOL_CAP, smallTurns: s.config.smallTurns !== false, shortAnswers: s.config.shortAnswers !== false, shortAnswerLines: s.config.shortAnswerLines ?? 25, stopOnLowMemory: s.config.stopOnLowMemory !== false, runGuardAdvise: s.config.chat?.runGuardAdvise !== false, distill: s.config.distill?.on === true, distillModel: s.config.distill?.model ?? "" });

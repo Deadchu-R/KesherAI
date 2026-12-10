@@ -9,7 +9,7 @@ import { readAttachments, type ReadAttachments } from "./attachments.js";
 import { fileUndoStore } from "./undo-store.js";
 import { outsideAgent, type OutsideAgent } from "./acp-chat.js";
 import type { AcpOption } from "./acp.js";
-import { personaPrompt } from "./personas.js";
+import { personaPrompt, type PersonaParams } from "./personas.js";
 import { chatGuardOn, watchChatTurns } from "./chat-run-guard.js";
 import { createHash, randomUUID } from "node:crypto";
 import { importedChatId, type ImportedChat, type ImportedFile } from "./chat-import.js";
@@ -18,9 +18,9 @@ import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as res
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { LightCeiling, lightJob } from "./light-model.js";
-import { AgentSession, CODE_TOOLS, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
+import { AgentSession, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
-import { stuckMinutes, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
+import { stuckMinutes, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
 import { heavyGate } from "./heavy-gate.js";
 import { localRuns } from "./local-runs.js";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
@@ -232,6 +232,42 @@ export class ConversationManager {
    *
    * @param id - The chat.
    */
+  /** Low-effort outcomes per model and kind of step, kept for the life of the server (agent/effort.ts). */
+  private readonly effort = new EffortCalibrator();
+
+  /**
+   * The chat's main model turn, with effort calibration when Settings turned it on (config.effortCalibration, off by
+   * default, read at every turn). It applies only to a chat of its own model whose thinking the user left unset, and only
+   * for a model that takes an effort level (thinkingLevels): any other model, and every turn while it is off, goes through
+   * the plain turn exactly as before.
+   *
+   * @param modelId - The chat's model.
+   * @param chatId - The chat.
+   * @param params - The persona's sampling settings, if any.
+   */
+  private withEffort(modelId: string, chatId: string, params?: PersonaParams): ModelTurn {
+    const turnAt = (thinking: () => ThinkingLevel | undefined): ModelTurn => modelTurnFor(this.deps.registry, modelId, params, "main", { thinking, ...this.freeOpts(chatId) });
+    const own = () => this.deps.library.summary(chatId)?.thinking;
+    const supported = (): boolean => {
+      if (modelId.startsWith("agent/") || own()) return false;
+      try {
+        const { provider, providerModelId } = this.deps.registry.resolve(modelId);
+        return thinkingLevels(provider.id, providerModelId, provider.location).length > 0;
+      } catch {
+        return false;
+      }
+    };
+    return effortTurn({
+      enabled: () => this.deps.config.effortCalibration.on,
+      supported,
+      plain: turnAt(own),
+      forLevel: (level) => turnAt(() => level),
+      calibrator: this.effort,
+      keyFor: (r) => `${modelId}:${r.tools.length ? "tools" : "chat"}`,
+      onRerun: (reason) => console.warn(`[kesher] effort: ${modelId} low answer refused (${reason}); running again at high`),
+    });
+  }
+
   /**
    * Debate / critic mode (config.debate): wraps the chat's model turn with a planner and a critic (`model` "auto" = a loaded model of another family). The setting is read at
    * every turn, so turning it on or off applies to chats already open. Chats of an outside agent are not wrapped.
@@ -1102,7 +1138,7 @@ export class ConversationManager {
       id,
       modelId: conversation.modelId,
       ...(outside ? { external: outside } : {}),
-      model: this.withDebate(modelTurnFor(this.deps.registry, conversation.modelId, this.deps.personas?.get(conversation.personaId)?.params, "main", { thinking: () => this.deps.library.summary(id)?.thinking, ...this.freeOpts(id) }), conversation.modelId, id),
+      model: this.withDebate(this.withEffort(conversation.modelId, id, this.deps.personas?.get(conversation.personaId)?.params), conversation.modelId, id),
       mode: conversation.mode,
       ...(workspace ? { workspace } : {}),
       tools,

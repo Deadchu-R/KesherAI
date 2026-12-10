@@ -140,3 +140,29 @@ export function calibratedTurn(opts: CalibratedOptions): ModelTurn {
     return opts.forLevel("high")(request, signal, onText);
   };
 }
+
+/** What {@link effortTurn} needs besides the calibration options. */
+export interface EffortTurnOptions extends Omit<CalibratedOptions, "key"> {
+  /** The step's key for a request (for example the model id plus whether tools are offered). */
+  keyFor: (request: Parameters<ModelTurn>[0]) => string;
+  /** The setting: read at every turn, so switching it applies to chats already open. Off by default. */
+  enabled: () => boolean;
+  /** Whether this chat's model has a reasoning-effort field (a provider without one is never changed). */
+  supported: () => boolean;
+  /** The chat's turn as it is without calibration (it keeps the user's own thinking choice). */
+  plain: ModelTurn;
+}
+
+/**
+ * The switchable model turn the chat uses: the plain turn while calibration is off or the model cannot take an
+ * effort level, otherwise {@link calibratedTurn}. With the setting off the plain turn is called untouched.
+ *
+ * @param opts - The setting, support check, plain turn and calibration options.
+ * @returns A {@link ModelTurn} that can stand in for the plain one.
+ */
+export function effortTurn(opts: EffortTurnOptions): ModelTurn {
+  return (request, signal, onText) => {
+    if (!opts.enabled() || !opts.supported()) return opts.plain(request, signal, onText);
+    return calibratedTurn({ ...opts, key: opts.keyFor(request) })(request, signal, onText);
+  };
+}
