@@ -449,7 +449,7 @@ try {
   if (!up) throw new Error("The server did not start.");
   const filesKey = (await fetch(`${base}/api/plugins/ui`).then((r) => r.json(), () => ({}))).filesKey ?? "";
   const browser = await pw.chromium.launch({ ...(executablePath ? { executablePath } : {}), args: ["--no-sandbox"] });
-  for (const screen of SCREENS.filter((s) => !only || s.id === only)) {
+  for (const screen of SCREENS.filter((s) => !only || new RegExp(`^(?:${only})$`).test(s.id))) {
     const cells = [];
     await screen.seed?.();
     for (const lang of ["he", "en"]) {
