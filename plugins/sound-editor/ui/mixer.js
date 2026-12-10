@@ -99,6 +99,7 @@
     const len = Math.max(0, to - from);
     const m = Number.isFinite(master) ? Math.max(0, master) : 1;
     const lanes = live.map((t) => trackLane(t, from, to)); // the automation curves, once per block (not per channel)
+    const mv = limiter && limiter.volCurve ? limiter.volCurve(from, len) : null; // the master volume's lane, if any
     const outs = base.map((c, ch) => {
       const out = new Float32Array(len);
       for (let j = 0; j < len; j++) out[j] = c[from + j] ?? 0;
@@ -114,10 +115,10 @@
           out[i - from] += x[i - at] * g * v * p;
         }
       });
-      for (let j = 0; j < len; j++) out[j] *= m;
+      for (let j = 0; j < len; j++) out[j] *= mv ? m * mv[j] : m;
       return out;
     });
-    if (limiter) limiter.process(outs);
+    if (limiter) limiter.process(outs, from);
     if (clip) for (const out of outs) for (let j = 0; j < len; j++) out[j] = Math.max(-1, Math.min(1, out[j]));
     return outs;
   }
@@ -133,6 +134,8 @@
    *
    * @param rate - Sample rate in Hz.  @param ceilingDb - The highest level allowed (default -1 dBFS, never above 0).
    * @param releaseMs - How long the gain takes to recover (default 80 ms).
+   * `process(channels, ceilDb?)` may take a per-sample ceiling in dB (an array as long as the block, kept between -24 and 0)
+   * that replaces the fixed one, so the ceiling can be automated.
    */
   function makeLimiter(rate, ceilingDb = -1, releaseMs = 80) {
     const db = Number.isFinite(ceilingDb) ? Math.min(0, Math.max(-24, ceilingDb)) : -1;
@@ -141,12 +144,13 @@
     const coef = Math.exp(-1 / (Math.max(1, rate) * ms / 1000));
     let g = 1, low = 1;
     return {
-      process(chs) {
-        const n = chs[0]?.length ?? 0;
+      process(chs, ceilDb) {
+        const n = chs[0]?.length ?? 0, cd = ceilDb && ceilDb.length >= n ? ceilDb : null;
         for (let i = 0; i < n; i++) {
           let peak = 0;
           for (let c = 0; c < chs.length; c++) { const a = chs[c][i] < 0 ? -chs[c][i] : chs[c][i]; if (a > peak) peak = a; }
-          const need = peak > ceil ? ceil / peak : 1;
+          const top = cd ? Math.pow(10, Math.min(0, Math.max(-24, cd[i])) / 20) : ceil;
+          const need = peak > top ? top / peak : 1;
           g = Math.min(need, 1 - (1 - g) * coef);
           if (g < low) low = g;
           if (g < 1) for (let c = 0; c < chs.length; c++) chs[c][i] *= g;
@@ -156,8 +160,62 @@
     };
   }
 
-  /** A limiter from the settings `limit` ({ rate, ceilingDb?, releaseMs? }), or null when there is none. */
-  function limiterFor(limit) { return limit && limit.rate > 0 ? makeLimiter(limit.rate, limit.ceilingDb, limit.releaseMs) : null; }
+  /** The points of a bus lane, or null when it has none (a missing or empty list). */
+  function lane(auto, k) { return auto && Array.isArray(auto[k]) && auto[k].length ? auto[k] : null; }
+
+  /**
+   * The master bus after the track sum, from the settings `spec` ({ rate, limiter?, ceilingDb?, releaseMs?, width?, chorus?,
+   * auto? }): chorus (a delayed copy swaying about 20 ms, mixed in by `chorus` 0 … 1, a quarter turn later on the second
+   * channel), stereo width (mid/side, the side times `width`, two channels only) and the limiter (on unless `limiter` is
+   * false, or when a ceiling lane has points). `auto` holds the lanes `master`, `ceiling`, `width`, `chorus` (see the
+   * header). `volCurve(from, n)` is the master-volume lane over a block (null with no lane), `process(channels, from)` runs
+   * chorus, width and limiter in place for the block starting at mix sample `from`, `reductionDb()` is the limiter's.
+   * The chorus keeps a delay line, so blocks must be fed in order (as the limiter already needs).
+   */
+  function makeBus(spec) {
+    const rate = Math.max(1, spec.rate), A = spec.auto || {};
+    const lim = spec.limiter !== false || lane(A, "ceiling") ? makeLimiter(rate, spec.ceilingDb, spec.releaseMs) : null;
+    const num = (x, d, lo, hi) => (Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d);
+    const width = num(spec.width, 1, 0, 2), mixStatic = num(spec.chorus, 0, 0, 1);
+    const size = Math.ceil(0.04 * rate) + 4;
+    let delays = null, wr = 0;
+    const curve = (k, from, n, dflt) => { const p = lane(A, k); return p ? fillCurve(p, from, n, new Float32Array(n), dflt) : null; };
+    return {
+      volCurve(from, n) { return curve("master", from, n, 1); },
+      process(chs, from = 0) {
+        const n = chs[0]?.length ?? 0;
+        const cm = curve("chorus", from, n, mixStatic);
+        if (cm || mixStatic > 0) {
+          if (!delays) delays = chs.map(() => new Float32Array(size));
+          const base = 0.02 * rate, depth = 0.004 * rate;
+          for (let i = 0; i < n; i++) {
+            const mix = Math.min(1, Math.max(0, cm ? cm[i] : mixStatic));
+            for (let c = 0; c < chs.length; c++) {
+              const buf = delays[c], x = chs[c][i];
+              buf[(wr + i) % size] = x;
+              const pos = (wr + i) % size + size - (base + depth * Math.sin((2 * Math.PI * 0.8 * (from + i)) / rate + (c % 4) * (Math.PI / 2)));
+              const k = Math.floor(pos), f = pos - k, y0 = buf[k % size], y1 = buf[(k + 1) % size];
+              chs[c][i] = x * (1 - mix * 0.5) + (y0 + (y1 - y0) * f) * mix * 0.7;
+            }
+          }
+        }
+        wr = (wr + n) % size;
+        const cw = curve("width", from, n, width);
+        if (chs.length === 2 && (cw || width !== 1)) {
+          const l = chs[0], r = chs[1];
+          for (let i = 0; i < n; i++) {
+            const k = Math.min(2, Math.max(0, cw ? cw[i] : width)), mid = (l[i] + r[i]) / 2, side = ((l[i] - r[i]) / 2) * k;
+            l[i] = mid + side; r[i] = mid - side;
+          }
+        }
+        if (lim) lim.process(chs, curve("ceiling", from, n, Number.isFinite(spec.ceilingDb) ? spec.ceilingDb : -1));
+      },
+      reductionDb() { return lim ? lim.reductionDb() : 0; },
+    };
+  }
+
+  /** The master bus for the settings `limit` ({ rate, … }, see makeBus), or null when there are none. */
+  function limiterFor(limit) { return limit && limit.rate > 0 ? makeBus(limit) : null; }
 
   /** The whole mix (`limit` = { rate, ceilingDb?, releaseMs? } turns the master limiter on); with no heard track, the master at 1 and no limiter it is the base itself (not a copy), as the editor expects. */
   function mixTracks(base, tracks, master = 1, limit = null) {
@@ -278,7 +336,7 @@
    * also works inside the plugin page); if that is refused, the page plays through a buffer instead.
    */
   function workletSource() {
-    return [audible, panGain, trackGain, easeT, fillCurve, trackLane, makeLimiter, limiterFor, mixRange, blockLevel, player].map(String).join("\n") + `
+    return [audible, panGain, trackGain, easeT, fillCurve, trackLane, makeLimiter, lane, makeBus, limiterFor, mixRange, blockLevel, player].map(String).join("\n") + `
 registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletProcessor {
   constructor(o) {
     super();
@@ -303,5 +361,5 @@ registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletPro
 });`;
   }
 
-  globalThis.KMixer = { audible, panGain, trackGain, easeT, fillCurve, trackLane, gainBound, mixLength, mixRange, mixTracks, meterMix, meterTracks, toDb, makeLimiter, limiterFor, blockLevel, meterFall, meterFill, player, workletSource, WORKLET_NAME };
+  globalThis.KMixer = { audible, panGain, trackGain, easeT, fillCurve, trackLane, gainBound, mixLength, mixRange, mixTracks, meterMix, meterTracks, toDb, makeLimiter, makeBus, limiterFor, blockLevel, meterFall, meterFill, player, workletSource, WORKLET_NAME };
 })();

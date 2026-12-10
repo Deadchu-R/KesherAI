@@ -15,7 +15,14 @@
   const KINDS = {
     vol: { min: 0, max: 2, flat: 1 },
     pan: { min: -1, max: 1, flat: 0 },
+    // The master bus's lanes (mixer.js makeBus); their `t` counts from the start of the MIX, not of a track.
+    master: { min: 0, max: 2, flat: 1 }, // a factor on the master volume
+    ceiling: { min: -24, max: 0, flat: -1 }, // the limiter's ceiling, dB
+    width: { min: 0, max: 2, flat: 1 }, // stereo width (the side's gain)
+    chorus: { min: 0, max: 1, flat: 0 }, // the chorus' mix
   };
+  /** The master bus's lanes, in the order the panel lists them. */
+  const BUS_KINDS = ["master", "ceiling", "width", "chorus"];
   const MAX_POINTS = 200;
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
@@ -46,6 +53,17 @@
     const vol = clean(auto && auto.vol, len, "vol"), pan = clean(auto && auto.pan, len, "pan");
     if (!vol.length && !pan.length) return undefined;
     return { ...(vol.length ? { vol } : {}), ...(pan.length ? { pan } : {}) };
+  }
+
+  /**
+   * The master bus's `auto` (`{ master?, ceiling?, width?, chorus? }`), cleaned like a track's: bad points dropped, values
+   * clamped, `len` = the mix's length in samples; a lane with no points is left out; `undefined` when nothing is automated.
+   * Used on whatever comes from a saved file or a chat tool, and after every edit.
+   */
+  function cleanBus(auto, len) {
+    const out = {};
+    for (const k of BUS_KINDS) { const list = clean(auto && auto[k], len, k); if (list.length) out[k] = list; }
+    return Object.keys(out).length ? out : undefined;
   }
 
   /** A new list with a point put at (t, v); a point already at that time is replaced. */
@@ -128,9 +146,10 @@
     return out;
   }
 
-  /** A short readable value: volume as a percent ("80%"), balance as "L40" / "R40" / "C". `he` only changes the letters L, R, C. */
+  /** A short readable value: volume, width, chorus as a percent ("80%"), the ceiling in dB, balance as "L40" / "R40" / "C". `he` only changes the letters L, R, C. */
   function describe(kind, v, he) {
-    if (kind === "vol") return `${Math.round(v * 100)}%`;
+    if (kind === "vol" || kind === "master" || kind === "width" || kind === "chorus") return `${Math.round(v * 100)}%`;
+    if (kind === "ceiling") return `${(Math.round(v * 10) / 10).toFixed(1)} dB`;
     const n = Math.round(Math.abs(v) * 100);
     if (!n) return he ? "מרכז" : "C";
     return (v < 0 ? (he ? "ש" : "L") : (he ? "י" : "R")) + n;
@@ -138,12 +157,12 @@
 
   /**
    * Reads a chat tool's points: times in SECONDS and a level as a PERCENT (volume 0-200) or -100 … 100 (balance), into
-   * track points at `rate`. Bad entries are dropped. `ease` may be true or "ease".
+   * track points at `rate` (a `ceiling` level is in dB, as it is, not divided by 100). Bad entries are dropped. `ease` may be true or "ease".
    */
   function fromUser(list, kind, rate, len) {
     if (!Array.isArray(list)) return [];
-    return clean(list.map((p) => (p && typeof p === "object" ? { t: Number(p.t ?? p.at ?? p.time) * rate, v: Number(p.v ?? p.value ?? p.level) / 100, e: p.ease === true || p.ease === "ease" || p.e === "ease" ? "ease" : undefined } : null)), len, kind);
+    return clean(list.map((p) => (p && typeof p === "object" ? { t: Number(p.t ?? p.at ?? p.time) * rate, v: Number(p.v ?? p.value ?? p.level) / (kind === "ceiling" ? 1 : 100), e: p.ease === true || p.ease === "ease" || p.e === "ease" ? "ease" : undefined } : null)), len, kind);
   }
 
-  globalThis.KAuto = { KINDS, MAX_POINTS, clean, cleanAuto, addPoint, removePoint, movePoint, toggleEase, valueAt, toXY, fromXY, hitPoint, polyline, describe, fromUser };
+  globalThis.KAuto = { KINDS, BUS_KINDS, MAX_POINTS, clean, cleanAuto, cleanBus, addPoint, removePoint, movePoint, toggleEase, valueAt, toXY, fromXY, hitPoint, polyline, describe, fromUser };
 })();
