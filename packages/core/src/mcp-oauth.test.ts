@@ -4,7 +4,7 @@ import { createServer, request as httpRequest, type IncomingMessage, type Server
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { authorizeUrl, discoverAuth, isSafeAuthUrl, KESHER_CLIENT_ID_URL, mergeScopes, metadataDocumentClient, parseChallenge, pkceChallenge, pkcePair, registerClient, resourceMatches, startLoopback, stateMatches, type AuthDiscovery } from "./mcp-oauth.js";
+import { authorizeUrl, clientAuth, discoverAuth, isSafeAuthUrl, KESHER_CLIENT_ID_URL, mergeScopes, metadataDocumentClient, parseChallenge, pkceChallenge, pickAuthMethod, pkcePair, registerClient, resourceMatches, startLoopback, stateMatches, type AuthDiscovery } from "./mcp-oauth.js";
 import { McpManager, mcpResultText, readAuthStore, writeAuthStore } from "./mcp.js";
 import { useSecretBox } from "./config.js";
 import { fileSecretBox } from "./secret-file.js";
@@ -27,6 +27,8 @@ interface FakeOpts {
   expiresIn?: number;
   /** A tool that needs this scope; a token without it gets 403 insufficient_scope (step-up). */
   adminScope?: string;
+  /** Registration hands out a secret, and the token endpoint accepts it only as HTTP Basic (client_secret_basic). */
+  basicOnly?: boolean;
 }
 
 interface Fake {
@@ -40,6 +42,8 @@ interface Fake {
   refreshCalls: number;
   /** Every request's form body to /token. */
   tokenForms: URLSearchParams[];
+  /** The Authorization header of every request to /token ("" when none). */
+  tokenAuth: string[];
   /** The scope the current access token was granted. */
   scope: string;
   close(): void;
@@ -50,7 +54,7 @@ const bodyOf = (req: IncomingMessage) => new Promise<string>((ok) => { let b = "
 async function fake(o: FakeOpts = {}): Promise<Fake> {
   const codes = new Map<string, { challenge: string; redirect: string; resource: string; client: string; scope: string }>();
   let n = 0;
-  const f = { registered: 0, access: "", refreshes: [] as string[], refreshCalls: 0, tokenForms: [] as URLSearchParams[], scope: "" } as Fake;
+  const f = { registered: 0, access: "", refreshes: [] as string[], refreshCalls: 0, tokenForms: [] as URLSearchParams[], tokenAuth: [] as string[], scope: "" } as Fake;
   const json = (res: import("node:http").ServerResponse, v: unknown, status = 200) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
   const issue = (res: import("node:http").ServerResponse) => {
     n++;
@@ -63,8 +67,8 @@ async function fake(o: FakeOpts = {}): Promise<Fake> {
     const base = f.base;
     const url = new URL(req.url!, base);
     const p = url.pathname;
-    const prm = o.prm === null ? null : { resource: `${base}/mcp`, authorization_servers: [base], scopes_supported: ["tools"], ...o.prm };
-    const as = o.as === null ? null : { issuer: base, authorization_endpoint: `${base}/authorize`, token_endpoint: `${base}/token`, registration_endpoint: `${base}/register`, code_challenge_methods_supported: ["S256"], ...(o.iss ? { authorization_response_iss_parameter_supported: true } : {}), ...o.as };
+    const prm = o.prm === null ? null : (JSON.parse(JSON.stringify({ resource: `${base}/mcp`, authorization_servers: [base], scopes_supported: ["tools"], ...o.prm }).replaceAll("$BASE", base)) as Record<string, unknown>);
+    const as = o.as === null ? null : { issuer: base, authorization_endpoint: `${base}/authorize`, token_endpoint: `${base}/token`, registration_endpoint: `${base}/register`, code_challenge_methods_supported: ["S256"], ...(o.iss ? { authorization_response_iss_parameter_supported: true } : {}), ...(o.basicOnly ? { token_endpoint_auth_methods_supported: ["client_secret_basic"] } : {}), ...o.as };
     if (p === "/.well-known/oauth-protected-resource/mcp" && prm && !o.prmAtRootOnly) return json(res, prm);
     if (p === "/.well-known/oauth-protected-resource" && prm && o.prmAtRootOnly) return json(res, prm);
     if (p === "/.well-known/oauth-authorization-server" && as && !o.oidcOnly) return json(res, as);
@@ -74,7 +78,7 @@ async function fake(o: FakeOpts = {}): Promise<Fake> {
       assert.match(r.redirect_uris[0]!, /^http:\/\/127\.0\.0\.1:\d+\/callback$/);
       assert.equal(r.token_endpoint_auth_method, "none");
       f.registered++;
-      return json(res, { client_id: `client-${f.registered}` }, 201);
+      return json(res, { client_id: `client-${f.registered}`, ...(o.basicOnly ? { client_secret: "reg-secret" } : {}) }, 201);
     }
     if (p === "/authorize") {
       // The "browser": the user approves at once; back to the loopback with the code.
@@ -90,10 +94,12 @@ async function fake(o: FakeOpts = {}): Promise<Fake> {
     if (p === "/token" && req.method === "POST") {
       const form = new URLSearchParams(await bodyOf(req));
       f.tokenForms.push(form);
+      f.tokenAuth.push(req.headers.authorization ?? "");
+      if (o.basicOnly && (req.headers.authorization !== `Basic ${Buffer.from(`client-${f.registered}:reg-secret`).toString("base64")}` || form.has("client_secret") || form.has("client_id"))) return json(res, { error: "invalid_client" }, 401);
       if (form.get("grant_type") === "authorization_code") {
         const c = codes.get(form.get("code")!);
         codes.delete(form.get("code")!);
-        if (!c || pkceChallenge(form.get("code_verifier") ?? "") !== c.challenge || c.redirect !== form.get("redirect_uri") || c.resource !== form.get("resource") || c.client !== form.get("client_id")) return json(res, { error: "invalid_grant" }, 400);
+        if (!c || pkceChallenge(form.get("code_verifier") ?? "") !== c.challenge || c.redirect !== form.get("redirect_uri") || c.resource !== form.get("resource") || c.client !== (form.get("client_id") ?? `client-${f.registered}`)) return json(res, { error: "invalid_grant" }, 400);
         f.scope = c.scope;
         return issue(res);
       }
@@ -471,6 +477,58 @@ test("a chat tool call that needs a sign-in waits for it and runs again by itsel
   } finally {
     useSecretBox(undefined);
     mcp.close();
+    f.close();
+  }
+});
+
+test("client authentication: post by default, basic when the server lists only that, and the registration answer wins", async () => {
+  assert.equal(pickAuthMethod(undefined), "post");
+  assert.equal(pickAuthMethod([]), "post");
+  assert.equal(pickAuthMethod(["client_secret_basic", "client_secret_post"]), "post");
+  assert.equal(pickAuthMethod(["client_secret_basic"]), "basic");
+  assert.equal(pickAuthMethod(["private_key_jwt"]), "post");
+  assert.deepEqual(clientAuth({ clientId: "a", clientSecret: "b" }), { headers: {}, fields: { client_id: "a", client_secret: "b" } });
+  assert.deepEqual(clientAuth({ clientId: "a" }), { headers: {}, fields: { client_id: "a" } });
+  // Basic: id and secret form-encoded first (a space is +, a colon is %3A), nothing in the body.
+  const b = clientAuth({ clientId: "a b", clientSecret: "x:y", authMethod: "basic" });
+  assert.deepEqual(b.fields, {});
+  assert.equal(b.headers.authorization, `Basic ${Buffer.from("a+b:x%3Ay").toString("base64")}`);
+  // A public client never sends a header, whatever the method.
+  assert.deepEqual(clientAuth({ clientId: "a", authMethod: "basic" }).headers, {});
+});
+
+test("a client secret goes in an Authorization header when the server lists only client_secret_basic (sign-in, refresh, sign-out)", async () => {
+  const f = await fake({ basicOnly: true });
+  const dir = await mkdtemp(join(tmpdir(), "kesher-oauth-"));
+  const mcp = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
+  try {
+    await mcp.load();
+    await mcp.upsert({ id: "b", name: "B", transport: "http", url: `${f.base}/mcp`, enabled: false });
+    const { url, done } = await mcp.startSignIn("b");
+    await approve(url);
+    await done;
+    const basic = `Basic ${Buffer.from("client-1:reg-secret").toString("base64")}`;
+    assert.equal(f.tokenAuth[0], basic);
+    assert.equal(f.tokenForms[0]!.has("client_secret"), false);
+    // The refresh uses the saved method too (an expired access token on the service).
+    await mcp.connect("b");
+    f.access = "expired";
+    await mcp.call("b", "kesher_tasks", {});
+    assert.equal(f.refreshCalls, 1);
+    assert.equal(f.tokenAuth[f.tokenAuth.length - 1], basic);
+    assert.equal(f.tokenForms[f.tokenForms.length - 1]!.has("client_secret"), false);
+  } finally {
+    mcp.close();
+    f.close();
+  }
+});
+
+test("discovery takes the first listed sign-in server that is secure and answers", async () => {
+  // An insecure first entry and a silent second one are skipped; the third answers.
+  const f = await fake({ prm: { authorization_servers: ["http://insecure.example", "$BASE/nothing-here", "$BASE"] } });
+  try {
+    assert.equal((await discoverAuth(`${f.base}/mcp`)).issuer, f.base);
+  } finally {
     f.close();
   }
 });

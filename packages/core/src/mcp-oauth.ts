@@ -60,12 +60,45 @@ export interface AuthDiscovery {
   issInResponse: boolean;
   /** Whether the server accepts an https address as the client id (CIMD), so no registration is needed. */
   clientIdMetadata: boolean;
+  /** `token_endpoint_auth_methods_supported`: how a client with a secret may prove itself at the token endpoint. */
+  tokenAuthMethods?: string[];
 }
 
 /** A registered (or user-given) OAuth client. */
 export interface OAuthClient {
   clientId: string;
   clientSecret?: string;
+  /** How the secret goes to the token endpoint: `post` (in the form body, the default) or `basic` (an Authorization header). */
+  authMethod?: ClientAuthMethod;
+}
+
+/** How a client with a secret proves itself at the token and revocation endpoints (RFC 6749 §2.3.1). */
+export type ClientAuthMethod = "post" | "basic";
+
+/**
+ * Picks how a client with a secret authenticates: the form body when the server allows it (what most accept, and what
+ * KesherAI always did), the Authorization header when that is the only one it lists, else the body.
+ *
+ * @param supported - `token_endpoint_auth_methods_supported` from the server's metadata, when it sent one.
+ */
+export function pickAuthMethod(supported?: readonly string[]): ClientAuthMethod {
+  if (supported?.includes("client_secret_post")) return "post";
+  return supported?.includes("client_secret_basic") ? "basic" : "post";
+}
+
+/**
+ * The request pieces that carry the client's identity: for `basic` an `Authorization` header (id and secret
+ * form-encoded first, RFC 6749 §2.3.1) and nothing in the body; otherwise the id (and secret) in the body.
+ *
+ * @param client - The client.
+ * @returns The extra header and body fields.
+ */
+export function clientAuth(client: OAuthClient): { headers: Record<string, string>; fields: Record<string, string> } {
+  if (client.clientSecret && client.authMethod === "basic") {
+    const enc = (v: string) => encodeURIComponent(v).replace(/%20/g, "+");
+    return { headers: { authorization: `Basic ${Buffer.from(`${enc(client.clientId)}:${enc(client.clientSecret)}`).toString("base64")}` }, fields: {} };
+  }
+  return { headers: {}, fields: { client_id: client.clientId, ...(client.clientSecret ? { client_secret: client.clientSecret } : {}) } };
 }
 
 /** The tokens from a token endpoint. */
@@ -235,6 +268,7 @@ export async function discoverAuth(serverUrl: string, challenge: AuthChallenge =
   let prm: Record<string, unknown> | undefined;
   for (const u of prmUrls) if ((prm = await getJson(u))) break;
   let resource = serverUrl;
+  let as: Record<string, unknown> | undefined;
   let issuer = url.origin; // an older server without resource metadata: its own origin signs in (MCP 2025-03-26)
   if (prm) {
     if (typeof prm.resource === "string" && prm.resource) {
@@ -243,10 +277,18 @@ export async function discoverAuth(serverUrl: string, challenge: AuthChallenge =
     }
     const servers = Array.isArray(prm.authorization_servers) ? prm.authorization_servers.filter((x): x is string => typeof x === "string") : [];
     if (servers[0]) issuer = servers[0];
+    // Several sign-in servers may be listed (RFC 9728 §3): the first secure one that answers with its details is used.
+    for (const cand of servers.slice(0, 5)) {
+      if (!isSafeAuthUrl(cand)) continue;
+      for (const u of asMetadataUrls(cand)) if ((as = await getJson(u))) break;
+      if (as) {
+        issuer = cand;
+        break;
+      }
+    }
   }
   if (!isSafeAuthUrl(issuer)) throw new Error("This service's sign-in server is not secure (https), so KesherAI did not use it.");
-  let as: Record<string, unknown> | undefined;
-  for (const u of asMetadataUrls(issuer)) if ((as = await getJson(u))) break;
+  if (!as) for (const u of asMetadataUrls(issuer)) if ((as = await getJson(u))) break;
   if (!as || typeof as.authorization_endpoint !== "string" || typeof as.token_endpoint !== "string") {
     throw new Error("This service does not say how to sign in. If it gives you a token, add it as a header (Authorization: Bearer …) instead.");
   }
@@ -267,6 +309,7 @@ export async function discoverAuth(serverUrl: string, challenge: AuthChallenge =
     ...(scope ? { scope } : {}),
     issInResponse: as.authorization_response_iss_parameter_supported === true,
     clientIdMetadata: as.client_id_metadata_document_supported === true,
+    ...(Array.isArray(as.token_endpoint_auth_methods_supported) ? { tokenAuthMethods: as.token_endpoint_auth_methods_supported.filter((x): x is string => typeof x === "string") } : {}),
   };
 }
 
@@ -310,9 +353,12 @@ export async function registerClient(d: AuthDiscovery, redirectUri: string): Pro
     signal: AbortSignal.timeout(REQUEST_MS),
   });
   if (!r.ok) throw new Error(`The service refused to register KesherAI (${(await serviceError(r)).text}).`);
-  const j = (await r.json()) as { client_id?: unknown; client_secret?: unknown };
+  const j = (await r.json()) as { client_id?: unknown; client_secret?: unknown; token_endpoint_auth_method?: unknown };
   if (typeof j.client_id !== "string" || !j.client_id) throw new Error("The service did not give KesherAI a client id.");
-  return { clientId: j.client_id, ...(typeof j.client_secret === "string" && j.client_secret ? { clientSecret: j.client_secret } : {}) };
+  if (typeof j.client_secret !== "string" || !j.client_secret) return { clientId: j.client_id };
+  // The registration answer says which method the service set for this client; else what its metadata lists.
+  const authMethod: ClientAuthMethod = j.token_endpoint_auth_method === "client_secret_basic" ? "basic" : j.token_endpoint_auth_method === "client_secret_post" ? "post" : pickAuthMethod(d.tokenAuthMethods);
+  return { clientId: j.client_id, clientSecret: j.client_secret, authMethod };
 }
 
 /**
@@ -345,10 +391,11 @@ function accountOf(idToken: unknown): string | undefined {
 /** Posts to the token endpoint and reads the tokens. */
 async function tokenRequest(endpoint: string, client: OAuthClient, form: Record<string, string>): Promise<TokenSet> {
   if (!isSafeAuthUrl(endpoint)) throw new TokenError("The sign-in server's address is not secure (https).", false);
+  const auth = clientAuth(client);
   const res = await fetch(endpoint, {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-    body: new URLSearchParams({ ...form, client_id: client.clientId, ...(client.clientSecret ? { client_secret: client.clientSecret } : {}) }),
+    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", ...auth.headers },
+    body: new URLSearchParams({ ...form, ...auth.fields }),
     signal: AbortSignal.timeout(REQUEST_MS),
   });
   if (!res.ok) {
@@ -490,7 +537,7 @@ export type RevokeResult = "revoked" | "no-endpoint" | "failed";
  * @param a - The saved sign-in.
  * @param fetcher - For tests.
  */
-export async function revokeSignIn(a: { issuer?: string; tokenEndpoint: string; clientId: string; clientSecret?: string; accessToken: string; refreshToken?: string }, fetcher: typeof fetch = fetch): Promise<RevokeResult> {
+export async function revokeSignIn(a: { issuer?: string; tokenEndpoint: string; clientId: string; clientSecret?: string; authMethod?: ClientAuthMethod; accessToken: string; refreshToken?: string }, fetcher: typeof fetch = fetch): Promise<RevokeResult> {
   try {
     const issuer = a.issuer ?? new URL(a.tokenEndpoint).origin;
     if (!isSafeAuthUrl(issuer)) return "failed";
@@ -499,9 +546,9 @@ export async function revokeSignIn(a: { issuer?: string; tokenEndpoint: string; 
     const endpoint = typeof meta?.revocation_endpoint === "string" ? meta.revocation_endpoint : undefined;
     if (!endpoint) return "no-endpoint";
     if (!isSafeAuthUrl(endpoint)) return "failed";
-    const body = new URLSearchParams({ token: a.refreshToken ?? a.accessToken, token_type_hint: a.refreshToken ? "refresh_token" : "access_token", client_id: a.clientId });
-    if (a.clientSecret) body.set("client_secret", a.clientSecret);
-    const r = await fetcher(endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(10_000) });
+    const auth = clientAuth({ clientId: a.clientId, ...(a.clientSecret ? { clientSecret: a.clientSecret } : {}), ...(a.authMethod ? { authMethod: a.authMethod } : {}) });
+    const body = new URLSearchParams({ token: a.refreshToken ?? a.accessToken, token_type_hint: a.refreshToken ? "refresh_token" : "access_token", ...auth.fields });
+    const r = await fetcher(endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", ...auth.headers }, body, redirect: "error", signal: AbortSignal.timeout(10_000) });
     return r.ok ? "revoked" : "failed";
   } catch {
     return "failed";

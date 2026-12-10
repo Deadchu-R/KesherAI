@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
 import { childEnv } from "./child-env.js";
 import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
-import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocumentClient, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type OAuthClient } from "./mcp-oauth.js";
+import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocumentClient, pickAuthMethod, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type ClientAuthMethod, type OAuthClient } from "./mcp-oauth.js";
 import { sealText, unsealText } from "./config.js";
 import { remoteBridge } from "./mcp-import.js";
 
@@ -129,6 +129,8 @@ export interface SavedAuth {
   tokenEndpoint: string;
   clientId: string;
   clientSecret?: string;
+  /** How the secret goes to the token endpoint (default `post`). */
+  authMethod?: ClientAuthMethod;
   resource: string;
   issuer?: string;
   /** A display name for the account, when the service sent one. */
@@ -154,6 +156,7 @@ export interface CachedClient {
   issuer: string;
   clientId: string;
   clientSecret?: string;
+  authMethod?: ClientAuthMethod;
   /** The loopback address it was registered with; reused only when that port is free again. */
   redirectUri: string;
 }
@@ -724,7 +727,7 @@ export class McpManager {
     const a = this.auth[id];
     if (!a?.refreshToken) return false;
     try {
-      const t = await refreshTokens(a.tokenEndpoint, { clientId: a.clientId, ...(a.clientSecret ? { clientSecret: a.clientSecret } : {}) }, a.refreshToken, a.resource);
+      const t = await refreshTokens(a.tokenEndpoint, { clientId: a.clientId, ...(a.clientSecret ? { clientSecret: a.clientSecret } : {}), ...(a.authMethod ? { authMethod: a.authMethod } : {}) }, a.refreshToken, a.resource);
       const { expiresAt: _old, ...rest } = a;
       // Rotation: a new refresh token replaces the old one; the old one is kept only when none came.
       this.auth[id] = { ...rest, accessToken: t.accessToken, refreshToken: t.refreshToken ?? a.refreshToken, ...(t.expiresAt ? { expiresAt: t.expiresAt } : {}), ...(t.scope ? { scope: t.scope } : {}) };
@@ -782,10 +785,10 @@ export class McpManager {
     try {
       const secret = this.clientSecrets[id];
       const cimd = metadataDocumentClient(d);
-      if (cfg.oauth?.clientId) client = { clientId: cfg.oauth.clientId, ...(secret ? { clientSecret: secret } : {}) };
+      if (cfg.oauth?.clientId) client = { clientId: cfg.oauth.clientId, ...(secret ? { clientSecret: secret, authMethod: pickAuthMethod(d.tokenAuthMethods) } : {}) };
       // The server accepts KesherAI's metadata document address as its id (CIMD): nothing to register or keep.
       else if (cimd) client = cimd;
-      else if (cached) client = { clientId: cached.clientId, ...(cached.clientSecret ? { clientSecret: cached.clientSecret } : {}) };
+      else if (cached) client = { clientId: cached.clientId, ...(cached.clientSecret ? { clientSecret: cached.clientSecret, authMethod: cached.authMethod ?? pickAuthMethod(d.tokenAuthMethods) } : {}) };
       else {
         client = await registerClient(d, lb.redirectUri);
         this.clients[id] = { issuer: d.issuer, ...client, redirectUri: lb.redirectUri };
@@ -808,7 +811,7 @@ export class McpManager {
           ...(t.expiresAt ? { expiresAt: t.expiresAt } : {}),
           tokenEndpoint: d.tokenEndpoint,
           clientId: client.clientId,
-          ...(client.clientSecret ? { clientSecret: client.clientSecret } : {}),
+          ...(client.clientSecret ? { clientSecret: client.clientSecret, ...(client.authMethod ? { authMethod: client.authMethod } : {}) } : {}),
           resource: d.resource,
           issuer: d.issuer,
           ...(t.account ? { account: t.account } : {}),
