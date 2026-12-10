@@ -71,7 +71,29 @@ test("pick + load: a song's lyrics swap to DictaLM, the next turn of the task st
   assert.equal(c.pick.why, "general");
 });
 
-test("Settings › Models › Auto: saved, checked, and a family's defaults put back", async () => {
+test("pick: uses the CPU pool's gate role when poolAsk is provided, falls back when it throws PoolNotReady", async () => {
+    const { auto } = setup();
+    // Wire a fake poolAsk that answers once, then throws PoolNotReady to exercise the fallback path.
+    let calls = 0;
+    const { PoolNotReady } = await import("./auto-pool-ask.js");
+    (auto as unknown as { deps: { poolAsk?: () => import("./tool-router.js").AskJson | undefined } }).deps.poolAsk = () =>
+      async (_system, _user, _schema, signal) => {
+        if (signal?.aborted) throw new Error("aborted");
+        calls++;
+        if (calls === 1) return JSON.stringify({ need: "code", words: "ts" });
+        throw new PoolNotReady("test: pool gone");
+      };
+    const msg = { groups: [], current: "llamacpp/Qwen3.6-27B-Q4_K_M", noCloud: false };
+    const first = await auto.pick("c-pool", { ...msg, text: "write a ts function" });
+    assert.equal(calls, 1, "the pool was asked");
+    assert.ok(first.pick.modelId, "a model was picked from the pool answer");
+    // Second call: pool throws, classifier falls back to the next asker (none here → words-only), still picks.
+    const second = await auto.pick("c-pool-fb", { ...msg, text: "just chat" });
+    assert.equal(calls, 2, "the pool was asked again");
+    assert.ok(second.pick.modelId, "fallback still produces a pick");
+  });
+
+  test("Settings › Models › Auto: saved, checked, and a family's defaults put back", async () => {
   const { mkdtemp } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
