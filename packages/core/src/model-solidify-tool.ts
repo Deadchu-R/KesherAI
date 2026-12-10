@@ -49,7 +49,8 @@ export function solidifyGlb(api: SolidifyApi, glbApi: GlbApi, glb: Uint8Array, o
     for (const prim of prims) {
       const src = readPlainPrim(json, read.bin, prim);
       if (typeof src === "string") { notes.push(`${label}: ${src}`); fine = false; break; }
-      if ((src.index?.length ?? src.positions.length / 3) / 3 > api.LIMITS.tris) { notes.push(`${label}: too many triangles (the most is ${api.LIMITS.tris})`); fine = false; break; }
+      const tris = src.index ? src.index.length / 3 : src.positions.length / 9;
+        if (tris > api.LIMITS.tris) { notes.push(`${label}: too many triangles (the most is ${api.LIMITS.tris})`); fine = false; break; }
       try { made.push(api.solidify(src, o.thickness, { outward: o.outward === true })); } catch (e) { notes.push(`${label}: ${e instanceof Error ? e.message : "could not be solidified"}`); fine = false; break; }
     }
     if (!fine || !made.length) continue;
