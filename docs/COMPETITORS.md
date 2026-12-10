@@ -65,6 +65,7 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 | --- | --- | --- | --- |
 | Projects with conversations (Bionic, Jan) | — | Projects carry a folder and instructions every conversation inherits | ✅ |
 | Cloud backup | Usually needs the vendor's cloud and an account | Any synced folder (Google Drive for desktop, OneDrive, Dropbox), no account | ✅ |
+| Resumable cloud upload (Google Drive resumable uploads, rclone, Dropbox sessions) | A broken transfer starts again or is left half done without a list | A per-batch ledger of Drive ids: a retry sends only the missing files, never twice; a link per design | 🟨 code done |
 | Google sign-in backup (Claude-style connector) | — | `drive.file` only: KesherAI sees just its own folder, never the rest of your Drive | ✅ Google · ✅ OneDrive (`Files.ReadWrite.AppFolder`: only its own app folder) |
 | Document chat with cited sources (Off Grid, AnythingLLM) | — | PDF and Word by page with page citations (also from Drive); a Knowledge page over whole folders and web pages, with the `search_knowledge` tool | ✅ |
 | Search across all conversations | — | Full-text search over conversations and the day journal (My day → Search) | ✅ |

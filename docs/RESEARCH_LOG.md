@@ -5922,3 +5922,8 @@ Language and weight: plain JS in the page (a dab touches only its box; export is
 with running sums, about 12 float copies, so layers are capped at 12 MP); the chat tools run the same modules and use sharp
 only to decode, resize and encode. Measure first: refine on a 12 MP layer on a phone; liquify dab time at radius 200.
 Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Stopped at: all three built, waiting for a check.
+
+## 2026-12-10 Drive batch follow-ups: resume and a link per design (build note, branch night/plat3; no new research)
+- Follows the WORK_LIST "Drive upload follow-ups" item. Resumable-upload practice (Google Drive's own resumable sessions, rclone, Dropbox upload sessions): keep ids of what is already remote and send only the difference; never delete on a retry. Taken: a per-batch record of Drive ids. Left out: reuse of one Drive folder per design across batches (changes the layout Claude reads, needs `files.update`).
+- Language and weight: TypeScript in core, no new dependency; the record is a small JSON (ids, links, sizes), read only when the status or a retry asks.
+- Stopped at: built; cross-batch reuse waits for a layout decision.
