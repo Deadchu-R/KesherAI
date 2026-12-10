@@ -62,3 +62,27 @@ test("commandArg passes a boolean or a small plain object and drops everything e
   assert.deepEqual(commandArg(null), {});
   assert.deepEqual(commandArg({ text: "x".repeat(8000) }), {});
 });
+
+test("the connection route gives the address, never the key; the key goes only to this computer and is not cached", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-comp-route-"));
+  const app = Fastify();
+  await companionRoutes(app, root);
+  const none = await app.inject({ method: "GET", url: "/api/companion/connection" });
+  assert.deepEqual(none.json(), { available: false, canReveal: true });
+  assert.equal((await app.inject({ method: "POST", url: "/api/companion/connection/key" })).statusCode, 503);
+  await writeFile(join(root, "companion.json"), JSON.stringify({ port: 47831, token: TOKEN }));
+  const info = await app.inject({ method: "GET", url: "/api/companion/connection" });
+  assert.deepEqual(info.json(), { available: true, address: "http://127.0.0.1:47831", canReveal: true });
+  assert.ok(!info.body.includes(TOKEN), "the key is not in the address answer");
+  assert.equal(info.headers["cache-control"], "no-store");
+  const key = await app.inject({ method: "POST", url: "/api/companion/connection/key" });
+  assert.deepEqual(key.json(), { key: TOKEN });
+  assert.equal(key.headers["cache-control"], "no-store");
+  // Through a tunnel (remote): the address may show, the key is refused.
+  const remote = { "x-forwarded-for": "203.0.113.9" };
+  assert.equal((await app.inject({ method: "GET", url: "/api/companion/connection", headers: remote })).json().canReveal, false);
+  const refused = await app.inject({ method: "POST", url: "/api/companion/connection/key", headers: remote });
+  assert.equal(refused.statusCode, 403);
+  assert.ok(!refused.body.includes(TOKEN));
+  await app.close();
+});

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
+import { isLocalRequest } from "../request-origin.js";
 
 /** What the Companion wrote to `companion.json` in the data folder: where it listens and its key. */
 export interface CompanionInfo {
@@ -99,6 +100,23 @@ export async function companionRoutes(app: FastifyInstance, root: string, call: 
       return { code: 503, body: { error: "Kesher Companion did not answer. / ה-Companion לא ענה.", companion: false } };
     }
   };
+  /**
+   * Where the Companion listens on this computer, for the page that shows it. Never carries the key (only whether
+   * the key may be shown from this device), so it is safe to answer to the phone as well.
+   */
+  app.get("/api/companion/connection", async (req, reply) => {
+    const info = await readCompanionInfo(root);
+    reply.header("cache-control", "no-store");
+    return info ? { available: true, address: `http://127.0.0.1:${info.port}`, canReveal: isLocalRequest(req) } : { available: false, canReveal: isLocalRequest(req) };
+  });
+  /** The key itself, to copy: only to a request made on this computer (never over remote), never cached. */
+  app.post("/api/companion/connection/key", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "The key is shown only on the computer itself. / המפתח מוצג רק במחשב עצמו." });
+    const info = await readCompanionInfo(root);
+    if (!info) return reply.code(503).send({ error: "Kesher Companion is not running on this PC. / ה-Companion לא רץ במחשב." });
+    return { key: info.token };
+  });
   /** The Companion's status (KesherAI, version, free space, watchdog, update). */
   app.get("/api/companion/status", async (_req, reply) => {
     const r = await forward("/api/companion/status", { method: "GET" });

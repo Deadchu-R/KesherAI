@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ToolSpec } from "@kesher/shared";
-import { EffortCalibrator, calibratedTurn, verifyTurn, type TurnResult } from "./effort.js";
+import { EffortCalibrator, calibratedTurn, effortTurn, verifyTurn, type TurnResult } from "./effort.js";
 import type { ModelTurn } from "./session.js";
 
 const tools: ToolSpec[] = [{ name: "read_file", description: "", inputSchema: { type: "object", required: ["path"], properties: { path: { type: "string" } } } }];
@@ -61,4 +61,21 @@ test("calibratedTurn: starts at high where low keeps failing (no wasted low atte
   const turn = calibratedTurn({ forLevel: (l) => async () => { levels.push(l); return good; }, calibrator: c, key: "k" });
   await turn({ messages: [], tools }, new AbortController().signal, () => {});
   assert.deepEqual(levels, ["high"]);
+});
+
+test("effortTurn: off or unsupported calls the plain turn untouched; on calibrates", async () => {
+  const seen: string[] = [];
+  const plain: ModelTurn = async () => { seen.push("plain"); return good; };
+  const forLevel = (level: "off" | "low" | "high"): ModelTurn => async () => { seen.push(level); return level === "low" ? { text: "", toolCalls: [] } : good; };
+  let on = false;
+  let supported = true;
+  const turn = effortTurn({ enabled: () => on, supported: () => supported, plain, forLevel, calibrator: new EffortCalibrator(), keyFor: () => "k" });
+  const run = () => turn({ messages: [], tools: [] }, new AbortController().signal, () => undefined);
+  await run();
+  on = true; supported = false;
+  await run();
+  assert.deepEqual(seen, ["plain", "plain"], "off by default and never for a provider without an effort field");
+  supported = true;
+  await run();
+  assert.deepEqual(seen.slice(2), ["low", "high"], "an empty low answer re-runs at high");
 });

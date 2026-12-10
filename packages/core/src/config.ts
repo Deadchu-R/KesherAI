@@ -484,6 +484,11 @@ export const KesherConfigSchema = z.object({
    */
   debate: z.object({ on: z.boolean().default(false), model: z.string().max(200).default("auto"), tokenBudget: z.number().int().min(300).max(8000).default(1500), maxRevisions: z.number().int().min(0).max(2).default(1) }).prefault({}),
   /**
+   * Effort calibration (agent/effort.ts): a chat step first runs at low thinking effort, plain code checks the answer, and
+   * a failed one runs again at high. Only for local models that take an effort level; off by default.
+   */
+  effortCalibration: z.object({ on: z.boolean().default(false) }).prefault({}),
+  /**
    * The model team's translator (answer-language.ts): when a final answer is in another language than the user wrote
    * in (or mixes alphabets), its prose is translated. "main" uses the chat's own model, a model id a small translation
    * model (TranslateGemma), "off" turns it off. Unset: "main".
