@@ -51,9 +51,19 @@ export interface PhoneMessage {
    */
   pg?: { v: number; max: number };
   /** The same ask as a card for the Wear OS app (watch-card.ts); the phone app passes it on over the Data Layer. */
-  wear?: WatchCard;
-  /** For `t: "status"`: the counts and next schedule change the phone passes to the watch (shared/watch-status.ts). */
-  status?: WatchStatusMessage;
+      wear?: WatchCard;
+      /**
+       * Dismissal id for notification sync across devices (iOS Time-Sensitive, Wear OS bridged): when one device
+       * dismisses or answers this notification, every other device clears the same id. Matches the note's `ref`.
+       */
+      dismissalId?: string;
+      /**
+       * RemoteInput key for Wear OS voice reply: when present, the watch shows a microphone button that posts the
+       * spoken text to the action's path under this key. Only set on approval asks with Allow/Deny buttons.
+       */
+      remoteInput?: { key: string; label: string };
+      /** For `t: "status"`: the counts and next schedule change the phone passes to the watch (shared/watch-status.ts). */
+      status?: WatchStatusMessage;
   /** The watch test's id: the phone app reports under it what it did with this note (`POST /api/phone-push/report`). */
   probe?: string;
   /** On the live connection: the phone confirms it with POST /api/phone-push/ack (a sleeping phone's connection can look open). */
@@ -152,7 +162,11 @@ export function phoneMessage(n: Note): PhoneMessage {
   // A tagged category picks its Android channel (approvals, tasks to run and reminders pop up; research has its own);
   // otherwise the note's kind and tags decide as before.
   const ch = n.test || n.tags?.includes("raised_hand") || (n.priority ?? 3) >= 4 ? "waiting" : n.kind === "research" ? "research" : n.kind === "code" ? "code" : n.category ? channelOfCategory(n.category) : n.tags?.includes("inbox_tray") || n.path === "#/models" ? "downloads" : "done";
-  const m: PhoneMessage = { t: "show", id, ch, title: n.title.slice(0, 120), body: n.body.slice(0, 600), path: n.path?.startsWith("#/") ? n.path : "#/inbox", ...(n.actions?.length ? { actions: n.actions } : {}), ...(n.question ? { q: n.question.slice(0, 120) } : {}), ...(n.risk ? { risk: n.risk } : {}), ...(n.ttl && n.actions?.length ? { ttl: n.ttl } : {}), ...(n.probe && /^[\w-]{1,64}$/.test(n.probe) ? { probe: n.probe } : {}), ...(n.progress ? { pg: { v: Math.max(0, Math.round(n.progress.v)), max: Math.max(0, Math.round(n.progress.max)) } } : {}) };
+  // Approval asks on the waiting channel get dismissalId sync and a RemoteInput key for Wear OS voice reply;
+    // iOS uses dismissalId as the thread/group id for Time-Sensitive delivery, Wear OS posts the spoken text
+    // under this key to the first action's path (the phone app maps it to quick-approve with decision from text).
+    const isApprovalAsk = ch === "waiting" && !!n.actions?.length && n.actions.some((a) => /quick-approve\//.test(a.path));
+    const m: PhoneMessage = { t: "show", id, ch, title: n.title.slice(0, 120), body: n.body.slice(0, 600), path: n.path?.startsWith("#/") ? n.path : "#/inbox", ...(n.actions?.length ? { actions: n.actions } : {}), ...(n.question ? { q: n.question.slice(0, 120) } : {}), ...(n.risk ? { risk: n.risk } : {}), ...(n.ttl && n.actions?.length ? { ttl: n.ttl } : {}), ...(n.probe && /^[\w-]{1,64}$/.test(n.probe) ? { probe: n.probe } : {}), ...(n.progress ? { pg: { v: Math.max(0, Math.round(n.progress.v)), max: Math.max(0, Math.round(n.progress.max)) } } : {}), ...(isApprovalAsk ? { dismissalId: id, remoteInput: { key: "approval_reply", label: "Reply" } } : {}) };
   const card = watchCardOf(m);
   if (card) m.wear = card;
   while (Buffer.byteLength(JSON.stringify(m)) > MAX_PLAIN && (m.body ?? "").length > 0) m.body = (m.body ?? "").slice(0, Math.floor((m.body ?? "").length / 2));
