@@ -510,6 +510,11 @@ export const KesherConfigSchema = z.object({
    * one), `minChars` (the threshold, default 3000).
    */
   distill: z.object({ on: z.boolean().optional(), model: z.string().max(1000).optional(), minChars: z.number().int().min(1000).max(100_000).optional() }).optional(),
+  /**
+   * Light jobs for the small non-reasoning local model (light-model.ts): a better chat title after the first message.
+   * Uses the distill model (above). Off unless `on`; `perHour` caps the calls (default 30).
+   */
+  light: z.object({ on: z.boolean().optional(), perHour: z.number().int().min(1).max(600).optional() }).optional(),
   /** Background commands are stopped (newest first) when the computer runs low on memory (background-commands.ts). On unless false. */
   stopOnLowMemory: z.boolean().optional(),
   /**

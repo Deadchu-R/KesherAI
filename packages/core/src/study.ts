@@ -5,6 +5,7 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { renderPdfPages } from "./pdf-pages.js";
+import { mergePlan, planPdf } from "./pdf-router.js";
 import { ocrText } from "./ocr.js";
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -887,6 +888,11 @@ export class Study {
     }
     if (![".pdf", ".pptx", ".docx", ".epub", ".odt", ".odp", ".txt", ".md", ".srt", ".vtt"].includes(ext)) throw bad("This kind of file cannot be read: send a PDF, PowerPoint, Word, an EPUB book, a LibreOffice file, text or a photo.");
     const doc = await documentText(data, name);
+    // A PDF with text on some pages and none on others: text as Markdown, pictures only where needed.
+    if (ext === ".pdf") {
+      const routed = await this.readRoutedPdf(data, doc.pages, signal);
+      if (routed) return { title, text: routed };
+    }
     // Each page or slide keeps its number (a lecture's "slide 12" can be found again).
     const text = doc.pages.map((p, i) => [i + 1, p.trim()] as const).filter(([, p]) => p).map(([n, p]) => (doc.pages.length > 1 ? `— ${n} —\n${p}` : p)).join("\n\n");
     if (!text.trim() && ext === ".pdf") return { title, text: await this.readScannedPdf(data, signal) };
@@ -902,26 +908,57 @@ export class Study {
     const bad = (msg: string) => Object.assign(new Error(msg), { statusCode: 400 });
     const r = await renderPdfPages(data, 60);
     if (!r) throw bad("This PDF has no text in it (a scan), and it could not be opened as pictures here. Send photos of its pages instead.");
-    const out: string[] = [];
+    const { read, vision } = await this.readPageImages(r.pages, r.numbers, signal);
+    if (!read.size) throw bad("No text was found on the PDF's pages.");
+    const out = [...read].map(([n, text]) => `— ${n} —\n${text}`);
+    const count = vision ? Math.min(r.pages.length, 15) : r.pages.length;
+    const note = r.total > count ? `\n\n(${count} of ${r.total} pages were read.)` : "";
+    return `${out.join("\n\n")}${note}`.slice(0, 400_000);
+  }
+
+  /**
+   * The PDF router (pdf-router.ts): a PDF with a text layer on some pages and none on others (a book with scanned
+   * plates) keeps the text as Markdown and reads only the picture pages (OCR, or the vision model). Windows only, as
+   * rendering is; elsewhere, or when nothing can be rendered, the text pages alone are returned.
+   *
+   * @param data - The PDF.
+   * @param pages - Its pages' text layers.
+   * @returns The text, or undefined when the router has nothing to add (every page has text, or none does).
+   */
+  private async readRoutedPdf(data: Buffer, pages: string[], signal?: AbortSignal): Promise<string | undefined> {
+    const plan = planPdf(data, pages);
+    if (!plan.imagePages.length || plan.imagePages.length + plan.skipped === plan.pages.length) return undefined;
+    const r = await renderPdfPages(data, plan.imagePages.length, plan.imagePages).catch(() => undefined);
+    const { read } = r ? await this.readPageImages(r.pages, r.numbers, signal) : { read: new Map<number, string>() };
+    return mergePlan(plan, read).slice(0, 400_000);
+  }
+
+  /**
+   * Reads page pictures: Windows' Hebrew OCR when its language pack is there, else the vision model (slower, so only
+   * the first 15). Shared by the scanned-PDF path and the PDF router.
+   *
+   * @param pictures - The page pictures.
+   * @param numbers - The page number of each picture.
+   * @returns The text per page number (pages that gave none are left out) and whether the vision model was used.
+   */
+  private async readPageImages(pictures: Buffer[], numbers: number[], signal?: AbortSignal): Promise<{ read: Map<number, string>; vision: boolean }> {
+    const read = new Map<number, string>();
     let vision = false;
-    for (let i = 0; i < r.pages.length; i++) {
+    for (let i = 0; i < pictures.length; i++) {
       if (signal?.aborted) break;
       let text: string | undefined;
       if (!vision) {
-        const o = await ocrText(r.pages[i]!, true);
+        const o = await ocrText(pictures[i]!, true);
         if (o.why === "no-language") vision = true;
         else text = o.text;
       }
       if (vision) {
         if (i >= 15) break;
-        text = (await this.extract(`page-${i + 1}.png`, r.pages[i]!, signal).catch(() => undefined))?.text;
+        text = (await this.extract(`page-${numbers[i]}.png`, pictures[i]!, signal).catch(() => undefined))?.text;
       }
-      if (text?.trim()) out.push(`— ${i + 1} —\n${text.trim()}`);
+      if (text?.trim()) read.set(numbers[i]!, text.trim());
     }
-    if (!out.length) throw bad("No text was found on the PDF's pages.");
-    const read = vision ? Math.min(r.pages.length, 15) : r.pages.length;
-    const note = r.total > read ? `\n\n(${read} of ${r.total} pages were read.)` : "";
-    return `${out.join("\n\n")}${note}`.slice(0, 400_000);
+    return { read, vision };
   }
 
   /** Her group project board for a course (design GroupProject). */

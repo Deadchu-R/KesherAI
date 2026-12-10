@@ -17,6 +17,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as resolvePath } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
+import { LightCeiling, lightJob } from "./light-model.js";
 import { AgentSession, CODE_TOOLS, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
 import { stuckMinutes, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
@@ -175,6 +176,8 @@ export class ConversationManager {
     return this.deps.travelTools?.() ?? [];
   }
 
+  /** Hourly ceiling on small-model light jobs (light-model.ts). */
+  private lightCeiling?: LightCeiling;
   private readonly router = new ToolRouter({ ask: () => this.deps.routeAsk?.() });
   /** "Auto" as a chat model (auto-model.ts): per message, which of the user's models answers. */
   private readonly auto = new AutoModel({
@@ -1645,6 +1648,7 @@ export class ConversationManager {
     session.systemPrompt = await this.promptFor(conversation, notes);
     if (session.messages.length === 0 && /^New (chat|code session)$/.test(conversation.title)) {
       await this.deps.library.saveConversation({ ...conversation, title: titleFrom(text), messages: session.messages, events: session.events });
+      void this.refineTitle(id, titleFrom(text), text);
     }
     // "Search the web" in the composer: KesherAI searches first and gives the model the results, so even
     // models without tool calling answer from current information (models with tools can also search themselves).
@@ -1936,6 +1940,25 @@ export class ConversationManager {
       modelId = await this.auto.load(row.path, sum?.title ?? "chat");
     } else session.routed(modelId, pick.why);
     if (modelId !== session.modelId) await this.update(id, { modelId });
+  }
+
+  /**
+   * A better title for a new chat from the small local model (light-model.ts), when Settings turn it on and a model is
+   * there. The title is replaced only if it is still the one made from the first line, so a rename is never undone.
+   * Fire and forget: any failure keeps the first-line title.
+   *
+   * @param id - The chat.
+   * @param first - The title made from the first line.
+   * @param text - The first message.
+   */
+  private async refineTitle(id: string, first: string, text: string): Promise<void> {
+    const ask = this.deps.distillAsk;
+    const light = this.deps.config.light;
+    if (!ask || light?.on !== true) return;
+    this.lightCeiling ??= new LightCeiling(light.perHour);
+    const title = await lightJob({ ask, ceiling: this.lightCeiling, kind: "title", text, signal: AbortSignal.timeout(60_000) });
+    if (!title || title === first || this.deps.library.summary(id)?.title !== first) return;
+    await this.update(id, { title }).catch(() => undefined);
   }
 
   /**
