@@ -96,3 +96,32 @@ test("a short Hebrew message keeps the other-alphabets bias though KesherAI's En
   await modelTurnFor(llamaRegistry("Qwen3.5-9B", seen as Array<{ thinking?: string }>), "llamacpp/x")({ messages: [{ role: "user", content }], tools: [] }, new AbortController().signal, () => undefined);
   assert.ok(seen[0]?.logitBias, "the bias is sent");
 });
+
+test("a local model that runs out of memory offers the free cloud and still fails as before", async () => {
+  const registry = {
+    resolve: () => ({ provider: { id: "llamacpp", location: "local", chatWithTools: async () => Promise.reject(new Error("CUDA error: out of memory")) }, providerModelId: "m" }),
+  } as unknown as ProviderRegistry;
+  const offers: string[] = [];
+  const turn = modelTurnFor(registry, "llamacpp/m", undefined, "main", { offer: (r) => offers.push(r) });
+  await assert.rejects(turn(ask, new AbortController().signal, () => undefined), /out of memory/);
+  assert.deepEqual(offers, ["oom"]);
+});
+
+test("a model server that is off offers the free cloud when nothing answers for it automatically", async () => {
+  const refused = Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+  const registry = { resolve: () => ({ provider: { id: "lmstudio", chatWithTools: async () => Promise.reject(refused) }, providerModelId: "q" }) } as unknown as ProviderRegistry;
+  const offers: string[] = [];
+  const turn = modelTurnFor(registry, "lmstudio/q", undefined, "main", { offer: (r) => offers.push(r) });
+  await assert.rejects(turn(ask, new AbortController().signal, () => undefined), /not running/);
+  assert.deepEqual(offers, ["off"]);
+});
+
+test("the tapped reroute sends the call to the other turn, but never from a private chat", async () => {
+  const seen: Array<{ thinking?: string }> = [];
+  const via = async () => ({ text: "from cloud", toolCalls: [] });
+  const redirected = modelTurnFor(llamaRegistry("m", seen), "llamacpp/m", undefined, "main", { redirect: () => via as never });
+  assert.equal((await redirected(ask, new AbortController().signal, () => undefined)).text, "from cloud");
+  assert.equal(seen.length, 0);
+  const priv = modelTurnFor(llamaRegistry("m", seen), "llamacpp/m", undefined, "main", { redirect: () => via as never, noCloud: () => true });
+  assert.equal((await priv(ask, new AbortController().signal, () => undefined)).text, "ok");
+});

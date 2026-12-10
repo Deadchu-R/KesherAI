@@ -331,6 +331,9 @@ export interface SignInInfo {
   browser: "pane" | "chrome";
 }
 
+/** Why the chat offers to answer through the free cloud: the local model gave no word for a while, ran out of memory, or is off. */
+export type RerouteReason = "slow" | "oom" | "off";
+
 /** Why the run guard (agent-watch.ts) thinks an agent may be stuck: a hard rule it reached, or the watchdog's verdict. */
 export type RunGuardReason = "stall" | "repeat" | "budget" | "ceiling" | "stuck" | "off-task";
 
@@ -481,6 +484,12 @@ export type AgentEvent = EventBase &
      * most once per turn.
      */
     | { type: "run_guard"; reason: RunGuardReason }
+    /**
+     * The chat's local model is slow, out of memory or off, and a free cloud helper is ready (core reroute-offer.ts): the
+     * chat shows "Main PC busy: answer through the free cloud?" with a one-tap button. Never in what the model sees;
+     * at most once per turn. Nothing is sent to the cloud until the user taps.
+     */
+    | { type: "reroute_offer"; reason: RerouteReason }
     /**
      * "Auto" picked the model for the reply that follows (model-router.ts): its id, why (a strength id or `general`),
      * and with `loadSec` the big local model is being swapped for it (about that many seconds).
