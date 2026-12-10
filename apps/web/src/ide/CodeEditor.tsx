@@ -88,7 +88,7 @@ export default function CodeEditor(p: EditorProps) {
     setNextEdit(null);
     try {
       const doc = p.value;
-      const r = await api<{ edit: NextEdit | null; off?: boolean }>("/api/code/next-edit", { method: "POST", body: { text: doc, line: h.line(), language: p.language ?? "", path: p.path } });
+      const r = await api<{ edit: NextEdit | null; off?: boolean }>("/api/code/next-edit", { method: "POST", body: { text: doc, line: h.line(), language: p.language ?? "", path: p.path, locale: getLocale() } });
       if (r.off) toast(L("בחרו מודל להצעות קוד בהגדרות ← מודלים פעילים ← \"הצעות קוד תוך כדי כתיבה\".", "Choose a model for code suggestions in Settings → Active models → \"Code suggestions while typing\"."));
       else if (r.edit) {
         setNextEdit({ edit: r.edit, doc });

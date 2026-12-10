@@ -5,11 +5,12 @@
  * `endLine = startLine - 1` inserts before `startLine`).
  */
 
-/** One suggested edit from `/api/code/next-edit`. */
+/** One suggested edit from `/api/code/next-edit`; `why` is the model's own one-sentence reason for it, when it sent one. */
 export interface NextEdit {
   startLine: number;
   endLine: number;
   text: string;
+  why?: string;
 }
 
 /**
@@ -45,4 +46,23 @@ export function editPreview(doc: string, e: NextEdit, maxLines = 6): { old: stri
 export function isSwipeDown(x0: number, y0: number, x1: number, y1: number): boolean {
   const dy = y1 - y0;
   return dy > 48 && dy > Math.abs(x1 - x0) * 1.5;
+}
+
+/**
+ * What the "Why" button shows under a suggested edit: the model's own reason when it sent one (one short line, cut
+ * to 300 characters), otherwise a local sentence in the interface language that says what such an edit follows from.
+ *
+ * @param e - The suggested edit, whose line range says what it touches.
+ * @param why - The model's reason, when the answer carried one.
+ * @param L - The interface's Hebrew/English chooser.
+ * @returns The explanation to show.
+ */
+export function editWhy(e: NextEdit, why: string | undefined, L: (he: string, en: string) => string): string {
+  const w = (why ?? "").replace(/\s+/g, " ").trim();
+  if (w) return w.slice(0, 300);
+  const range = e.startLine === e.endLine ? String(e.startLine) : `${e.startLine}–${e.endLine}`;
+  return L(
+    `המודל מציע לעדכן את השורות ${range} אחרי השינוי האחרון שלך בסביבה: קורא, טסט, ייבוא או שורה סמוכה שצריכות להתאים.`,
+    `The model proposes updating lines ${range} after your recent change nearby: a caller, a test, an import or a sibling line that should follow it.`,
+  );
 }

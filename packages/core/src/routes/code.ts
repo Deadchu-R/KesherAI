@@ -46,7 +46,7 @@ export function codeRoutes(app: FastifyInstance, s: KesherServices): void {
    * The next small edit the model suggests (shown as a card with Apply / Dismiss; on a phone a bottom sheet).
    * Same model as the inline suggestions. Answers `{ edit: null }` when there is none, `{ off: true }` without a model.
    */
-  app.post<{ Body: { text?: string; line?: number; language?: string; path?: string; model?: string } }>("/api/code/next-edit", async (req, reply) => {
+  app.post<{ Body: { text?: string; line?: number; language?: string; path?: string; model?: string; locale?: string } }>("/api/code/next-edit", async (req, reply) => {
     const model = pickCodeModel(s.registry, req.body?.model, s.config.activeModels.codeInline);
     if (!model) return { edit: null, off: true };
     const text = String(req.body?.text ?? "").slice(0, 200_000);
@@ -58,7 +58,7 @@ export function codeRoutes(app: FastifyInstance, s: KesherServices): void {
     const timer = setTimeout(() => stop.abort(), 25_000);
     req.raw.on("close", () => stop.abort());
     try {
-      const r = await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: nextEditPrompt({ language: String(req.body?.language ?? "code").slice(0, 40), path: String(req.body?.path ?? "").slice(0, 300), text, cursorLine: line }) }], tools: [] }, stop.signal, () => undefined);
+      const r = await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: nextEditPrompt({ language: String(req.body?.language ?? "code").slice(0, 40), path: String(req.body?.path ?? "").slice(0, 300), text, cursorLine: line, locale: req.body?.locale === "he" ? "he" : "en" }) }], tools: [] }, stop.signal, () => undefined);
       return { edit: parseNextEdit(r.text, text), model };
     } catch (err) {
       if (stop.signal.aborted) return { edit: null };
