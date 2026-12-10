@@ -36,6 +36,8 @@ import { MODEL_CLEAN_NOTE, modelCleanTool } from "./model-clean-tool.js";
 import { MODEL_LOD_NOTE, modelLodTool } from "./model-lod-tool.js";
 import { MODEL_SOLIDIFY_NOTE, modelSolidifyTool } from "./model-solidify-tool.js";
 import { MODEL_COLLISION_NOTE, modelCollisionTool } from "./model-collision-tool.js";
+import { MODEL_PRINT_CHECK_NOTE, modelPrintCheckTool } from "./model-print-check-tool.js";
+import { MODEL_EXPORT_3MF_NOTE, modelExport3mfTool } from "./model-export-3mf-tool.js";
 import { findGameProjects } from "./game-projects.js";
 import { homedir } from "node:os";
 import type { GameCheckpoints, GameEngine } from "./game-checkpoints.js";
@@ -175,12 +177,24 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
       notes.push(MODEL_SOLIDIFY_NOTE);
     }
     // Collision shapes for a GLB's meshes (the editor's Collision row), same guard.
-    const colMod = deps.plugins.fileOf("model-editor", "ui/collision.js");
-    if (colMod) {
-      tools.push(modelCollisionTool({ load: async () => ({ col: (await import((await import("node:url")).pathToFileURL(colMod).href)) as never, glb: await loadSkin(skinMod) }) }));
-      notes.push(MODEL_COLLISION_NOTE);
-    }
-  }
+          const colMod = deps.plugins.fileOf("model-editor", "ui/collision.js");
+          if (colMod) {
+            tools.push(modelCollisionTool({ load: async () => ({ col: (await import((await import("node:url")).pathToFileURL(colMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+            notes.push(MODEL_COLLISION_NOTE);
+          }
+          // Printability inspector (non-manifold, holes, bounds in mm) and one-click watertight repair.
+          const printMod = deps.plugins.fileOf("model-editor", "ui/printability.js");
+          if (printMod && cleanMod) {
+            tools.push(modelPrintCheckTool({ load: async () => ({ print: (await import((await import("node:url")).pathToFileURL(printMod).href)) as never, clean: (await import((await import("node:url")).pathToFileURL(cleanMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+            notes.push(MODEL_PRINT_CHECK_NOTE);
+          }
+          // Multi-color unit-locked 3MF export for 3D printing.
+          const exp3mfMod = deps.plugins.fileOf("model-editor", "ui/export-3mf.js");
+          if (exp3mfMod) {
+            tools.push(modelExport3mfTool({ load: async () => ({ exp: (await import((await import("node:url")).pathToFileURL(exp3mfMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+            notes.push(MODEL_EXPORT_3MF_NOTE);
+          }
+        }
   // Minecraft and Roblox projects (two small tools, one line).
   tools.push(...modTools(join(deps.outputsDir, "..", "engines")));
   notes.push(MOD_NOTE);
