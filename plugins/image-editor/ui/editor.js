@@ -20,7 +20,7 @@
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
     lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.",
-    exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpCustom: "גודל משלך", xpWPh: "רוחב", xpHPh: "גובה", xpCover: "למלא ולחתוך", xpContain: "כל התמונה, עם שוליים", xpMax: "הצלע הארוכה", xpCustomHint: "רוחב ריק = בלי גודל משלך. גובה ריק = ריבוע.", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
+    exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpQ: "איכות", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpCustom: "גודל משלך", xpWPh: "רוחב", xpHPh: "גובה", xpCover: "למלא ולחתוך", xpContain: "כל התמונה, עם שוליים", xpMax: "הצלע הארוכה", xpCustomHint: "רוחב ריק = בלי גודל משלך. גובה ריק = ריבוע.", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
     reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
     fxUnsharp: "חידוד (Unsharp mask)", fxVignette: "וינייטה", fxGrain: "גרעין פילם", fxLens: "טשטוש עדשה (לפי מסכה)", fxTilt: "טילט-שיפט", fxKindL: "אפקט", fAmount: "כמות", fRadius: "רדיוס", fThreshold: "סף", fSize: "גודל", fFeather: "ריכוך", fRound: "עגלגלות", fColour: "צבע", fCenter: "מיקום", fBand: "רצועה חדה", fAngle: "זווית", fxLensNote: "מסכת השכבה קובעת איפה מטשטשים: לבן = הכי הרבה טשטוש, שחור = חד. הוסף מסכה עם ◐ וצייר עליה. בלי מסכה הכול מטשטש באופן שווה.", fxTiltNote: "רצועה חדה לרוחב התמונה; ככל שמתרחקים ממנה הטשטוש גדל.", fxGrainNote: "אותו גרעין בכל פעם עבור דגם אחד; \"דגם חדש\" משנה אותו.", fxNewGrain: "דגם חדש", fxReset: "אפס", hFx: "שכבת אפקט", fxHint: "המחוונים משנים את השכבה הזו בזמן אמת. אפשר להסתיר, למסך או להגביל אותה בכל רגע.", fxAddT: "הוסף שכבת אפקט", fxAddB: "＋ אפקט",
@@ -2331,6 +2331,14 @@
       name.className = "grow";
       name.textContent = he ? p.he : p.en;
       row.append(cb, name);
+      if (p.format !== "png") {
+        // Each lossy size has its own quality (JPEG / WebP), starting at the size's usual one.
+        const q = document.createElement("input");
+        q.type = "number"; q.min = "1"; q.max = "100"; q.value = String(p.quality); q.inputMode = "numeric"; q.className = "xp-q";
+        q.dataset.q = p.id;
+        q.setAttribute("aria-label", T("xpQ", "Quality"));
+        row.append(q);
+      }
       box.append(row);
     }
   }
@@ -2356,7 +2364,8 @@
     msg(T("xpBusy", "Exporting…"));
     try {
       const flat = flatten(), files = [];
-      for (const p of [...ids.map((id) => XP.presetById(id)), ...own]) {
+      const qualityOf = (id) => document.querySelector(`#xpList input[data-q="${id}"]`)?.value;
+      for (const p of [...ids.map((id) => XP.withQuality(XP.presetById(id), qualityOf(id))), ...own]) {
         const b = await renderPreset(XP, flat, p, $("xpFill").value);
         files.push({ name: XP.presetFileName(docName, p), data: new Uint8Array(await b.arrayBuffer()) });
       }

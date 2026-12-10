@@ -24,6 +24,8 @@ export interface ExportApi {
   /** Typed sizes to presets (clamped); room = presets already used. */
   cleanCustomPresets(list: unknown, room?: number): ExportPreset[];
   presetById(id: string): ExportPreset | undefined;
+  /** A preset with its own quality (JPEG / WebP only; anything not a number leaves it as it is). */
+  withQuality(p: ExportPreset, quality: unknown): ExportPreset;
   planExport(w: number, h: number, p: ExportPreset): ExportPlan;
   presetFileName(base: string, p: ExportPreset): string;
   mimeOf(format: string): string;
@@ -74,7 +76,8 @@ export async function exportImage(input: Record<string, unknown>, io: ImageToolI
   if (!size) return { output: "Could not read the picture's size; it must be a PNG, JPEG or WebP." };
   if (size.width * size.height > MAX_TEXTURE_PIXELS * 4) return { output: `The picture is too big (${size.width} x ${size.height}).` };
   const made: string[] = [], lines: string[] = [];
-  const jobs = [...ids.map((id) => api.presetById(id)!), ...customs];
+  const own = input.qualities && typeof input.qualities === "object" ? (input.qualities as Record<string, unknown>) : {};
+  const jobs = [...ids.map((id) => api.withQuality(api.presetById(id)!, Object.hasOwn(own, id) ? own[id] : undefined)), ...customs];
   for (const preset of jobs) {
     const id = preset.id;
     const plan = api.planExport(size.width, size.height, preset);
@@ -116,6 +119,7 @@ export function exportImageTool(deps: ConversationDeps, d: ExportImageDeps): Age
           image: { type: "string", description: "The picture: the id of a picture shown in the chat, or a file in this chat's folder." },
           presets: { type: "array", maxItems: 12, items: { type: "string" }, description: "Preset ids, e.g. square-1080, story-1080x1920, share-1200x630, web-1600, icon-512." },
           custom: { type: "array", maxItems: 4, items: { type: "object", properties: { w: { type: "number" }, h: { type: "number" }, fit: { type: "string", enum: ["cover", "contain", "max"] }, format: { type: "string", enum: ["png", "jpg", "webp"] }, quality: { type: "number" } }, required: ["w"] }, description: "Own sizes in pixels (1-8192): cover cuts from the middle, contain pads, max keeps the proportions with w as the longest side and never enlarges. Counts with presets (12 in all). Presets may then be empty." },
+          qualities: { type: "object", additionalProperties: { type: "number" }, description: "Own quality 1-100 for a preset id (JPEG and WebP sizes), e.g. {\"web-1600\": 70}. Others keep their usual quality." },
           background: { type: "string", description: "JPEG background colour, #rrggbb (default #ffffff)." },
         },
         required: ["image"],

@@ -233,7 +233,7 @@ const SCREENS = [
     await p.evaluate(async () => {
       const XP = await import("./export-presets.js");
       const box = document.getElementById("xpList");
-      if (!box.childElementCount) for (const pr of XP.PRESETS) { const l = document.createElement("label"); l.className = "row"; l.innerHTML = `<input type="checkbox" value="${pr.id}"><span class="grow"></span>`; l.lastChild.textContent = document.documentElement.lang === "he" ? pr.he : pr.en; box.append(l); }
+      if (!box.childElementCount) for (const pr of XP.PRESETS) { const l = document.createElement("label"); l.className = "row"; l.innerHTML = `<input type="checkbox" value="${pr.id}"><span class="grow"></span>${pr.format === "png" ? "" : `<input type="number" class="xp-q" data-q="${pr.id}" value="${pr.quality}">`}`; l.children[1].textContent = document.documentElement.lang === "he" ? pr.he : pr.en; box.append(l); }
       document.getElementById("xpDialog").showModal();
     });
     await p.waitForTimeout(300);
