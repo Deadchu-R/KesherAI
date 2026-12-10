@@ -210,6 +210,26 @@ const SCREENS = [
     await p.evaluate(() => { for (const id of ["dnProg", "dnCancel"]) document.getElementById(id).hidden = false; });
     await p.waitForTimeout(900);
   }, focus: ".tabpage[data-page=adjust]" },
+  // The picture editor's Liquify tool bar (mode, strength, hint), opened by choosing the tool.
+  { id: "image-liquify", plugin: "image-editor/ui/editor.html", expect: /(Strength|עוצמה)/, label: "Picture editor > Liquify bar", steps: async (p) => {
+    await p.locator("[data-tool=liquify]").first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(300);
+  }, focus: "#context" },
+  // The picture editor's Export sizes dialog (preset list with long Hebrew / English names, colour, buttons).
+  { id: "image-export-sizes", plugin: "image-editor/ui/editor.html", expect: /(Export sizes|ייצוא לפי גדלים)/, label: "Picture editor > Export sizes dialog", steps: async (p) => {
+    await p.evaluate(async () => {
+      const XP = await import("./export-presets.js");
+      const box = document.getElementById("xpList");
+      if (!box.childElementCount) for (const pr of XP.PRESETS) { const l = document.createElement("label"); l.className = "row"; l.innerHTML = `<input type="checkbox" value="${pr.id}"><span class="grow"></span>`; l.lastChild.textContent = document.documentElement.lang === "he" ? pr.he : pr.en; box.append(l); }
+      document.getElementById("xpDialog").showModal();
+    });
+    await p.waitForTimeout(300);
+  }, focus: "#xpDialog" },
+  // The picture editor's Refine edge dialog (four sliders, a tick, a long hint).
+  { id: "image-refine-edge", plugin: "image-editor/ui/editor.html", expect: /(Refine edge|ליטוש קצה)/, label: "Picture editor > Refine edge dialog", steps: async (p) => {
+    await p.evaluate(() => document.getElementById("reDialog").showModal());
+    await p.waitForTimeout(300);
+  }, focus: "#reDialog" },
   // The video editor's burned-caption look (size, colour, place, box and the small preview) in the send dialog. The dialog is
   // opened as it is with a transcript (the two caption rows shown, burn ticked) and a long sample line to try the wrapping.
   { id: "video-caption-style", plugin: "video-editor/ui/editor.html", expect: /(Caption size|גודל כתוביות)/, label: "Video editor > Send: caption look", steps: async (p) => {

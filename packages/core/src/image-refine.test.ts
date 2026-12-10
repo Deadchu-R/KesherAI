@@ -1,0 +1,107 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+// @ts-expect-error plain browser JS, no types
+import { boxMean, guidedFilter, refineEdge, decontaminate, MAX_RADIUS } from "../../../plugins/image-editor/ui/refine.js";
+
+const W = 60, H = 20;
+/** A red object left of x = 30 on blue; the cut-out's alpha is a wide soft ramp from x = 26 (1) to x = 34 (0), and the colour in the ramp is the blend. */
+function softCutout(): Uint8ClampedArray {
+  const d = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const real = x < 30 ? 1 : 0; // the true object
+    const a = Math.min(1, Math.max(0, (34 - x) / 8));
+    d.set([200 * real, 0, 200 * (1 - real), Math.round(a * 255)], (y * W + x) * 4);
+  }
+  return d;
+}
+const alphaAt = (d: Uint8ClampedArray, x: number, y = 10) => d[(y * W + x) * 4 + 3]!;
+const ramp = (d: Uint8ClampedArray) => { let n = 0; for (let x = 0; x < W; x++) if (alphaAt(d, x) > 25 && alphaAt(d, x) < 230) n++; return n; };
+const half = (d: Uint8ClampedArray) => { for (let x = 0; x < W; x++) if (alphaAt(d, x) < 128) return x; return W; };
+
+test("boxMean averages a window and handles the edges", () => {
+  const src = new Float32Array([0, 0, 3, 0, 0, 0, 0, 0, 0]);
+  const m = boxMean(src, 3, 3, 1);
+  assert.ok(Math.abs(m[1]! - 3 / 6) < 1e-6, "top middle: 6 pixels in its window");
+  assert.ok(Math.abs(m[4]! - 3 / 9) < 1e-6);
+  const flat = boxMean(new Float32Array(25).fill(0.4), 5, 5, 2);
+  assert.ok(flat.every((v) => Math.abs(v - 0.4) < 1e-6));
+});
+
+test("guidedFilter follows the guide's edge, not the soft ramp", () => {
+  const n = W * H, guide = new Float32Array(n), p = new Float32Array(n);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { guide[y * W + x] = x < 30 ? 0.8 : 0.1; p[y * W + x] = Math.min(1, Math.max(0, (34 - x) / 8)); }
+  const q = guidedFilter(guide, p, W, H, 8, 0.001);
+  const at = (x: number) => q[10 * W + x]!;
+  assert.ok(at(27) > 0.8 && at(33) < 0.25, "solid inside, clear outside");
+  assert.ok(at(29) - at(30) > 0.5, "the drop sits on the picture's edge (x = 30), not in the middle of the ramp");
+});
+
+test("refineEdge snaps a soft cut-out to the real edge and cleans the rim colour", () => {
+  const d = softCutout();
+  const before = ramp(d);
+  const changed = refineEdge(d, W, H, { radius: 10, detail: 1, contrast: 0.5 });
+  assert.ok(changed > 0);
+  assert.ok(ramp(d) < before / 2, `ramp ${ramp(d)} vs ${before}`);
+  assert.ok(Math.abs(half(d) - 30) <= 2, `half-way at ${half(d)}`);
+  // no blue left in the part that stays visible
+  for (let x = 0; x < 30; x++) if (alphaAt(d, x) > 25) assert.ok(d[(10 * W + x) * 4 + 2]! < 30, `blue at ${x}`);
+});
+
+test("shift takes the edge in or lets it out", () => {
+  const inward = softCutout(), outward = softCutout(), plain = softCutout();
+  refineEdge(plain, W, H, { radius: 10, detail: 1, contrast: 0.5 });
+  refineEdge(inward, W, H, { radius: 10, detail: 1, contrast: 0.5, shift: -0.6 });
+  refineEdge(outward, W, H, { radius: 10, detail: 1, contrast: 0.5, shift: 0.6 });
+  assert.ok(half(inward) <= half(plain) && half(outward) >= half(plain));
+  assert.ok(half(outward) - half(inward) >= 1);
+});
+
+test("a fully opaque or fully clear picture is left alone, and bad numbers fall back", () => {
+  const solid = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) solid.set([10, 20, 30, 255], i * 4);
+  const copy = new Uint8ClampedArray(solid);
+  assert.equal(refineEdge(solid, W, H, {}), 0);
+  assert.deepEqual(solid, copy);
+  const d = softCutout();
+  assert.doesNotThrow(() => refineEdge(d, W, H, { radius: "x", detail: NaN, shift: 99, contrast: -4 }));
+  assert.ok(MAX_RADIUS >= 16);
+});
+
+test("decontaminate only recolours the not-solid pixels", () => {
+  const d = new Uint8ClampedArray(5 * 1 * 4);
+  d.set([200, 0, 0, 255, 200, 0, 0, 255, 10, 10, 200, 128, 0, 0, 255, 0, 0, 0, 255, 0], 0);
+  const alpha = new Float32Array([1, 1, 0.5, 0, 0]);
+  const n = decontaminate(d, 5, 1, alpha, 2);
+  assert.ok(n > 0);
+  assert.deepEqual([d[0], d[1], d[2]], [200, 0, 0]);
+  assert.deepEqual([d[8], d[9], d[10]], [200, 0, 0], "the half-clear pixel took the solid red");
+});
+
+import { refineEdge as refineEdgeTool_, refineEdgeTool, type RefineApi } from "./image-refine-tools.js";
+import type { PixelCodec } from "./texture-tools.js";
+// @ts-expect-error plain browser JS, no types
+import * as RF from "../../../plugins/image-editor/ui/refine.js";
+
+test("refine_edge tool: refines, saves a new version, checks input", async () => {
+  const api = RF as RefineApi;
+  const saved: Array<{ meta: Record<string, unknown> }> = [];
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0d, 0, 0, 0, 60, 0, 0, 0, 20, 0, 0, 0, 0]);
+  const io = {
+    load: async (ref: string) => (ref === "a1" ? { data: png, mimeType: "image/png", parent: { id: "a1", meta: { version: 1 } } } : undefined),
+    save: async (_d: Uint8Array, _m: string, meta: Record<string, unknown>) => { saved.push({ meta }); return { id: "new1" }; },
+  };
+  let out: Uint8ClampedArray | undefined;
+  const codec: PixelCodec = { decode: async () => ({ data: softCutout(), width: W, height: H }), encode: async (d) => { out = d; return new Uint8Array(4); } };
+  const r = await refineEdgeTool_({ image: "a1", radius: 10, detail: 1, contrast: 0.5 }, io as never, api, codec);
+  assert.deepEqual(r.assetIds, ["new1"]);
+  assert.ok(Math.abs(half(out!) - 30) <= 2);
+  assert.equal(saved[0]!.meta.version, 2);
+  const bad = async (i: Record<string, unknown>) => (await refineEdgeTool_({ image: "a1", ...i }, io as never, api, codec)).output;
+  assert.match(await bad({ radius: 999 }), /radius is a number from 1 to/);
+  assert.match(await bad({ shift: "a" }), /shift is a number/);
+  assert.match((await refineEdgeTool_({ image: "zz" }, io as never, api, codec)).output, /No picture/);
+  const solid: PixelCodec = { decode: async () => ({ data: new Uint8ClampedArray(W * H * 4).fill(255), width: W, height: H }), encode: async () => new Uint8Array(1) };
+  assert.match((await refineEdgeTool_({ image: "a1" }, io as never, api, solid)).output, /Nothing changed/);
+  assert.match((await refineEdgeTool_({ image: "a1" }, io as never, api, { decode: async () => undefined, encode: async () => undefined })).output, /sharp/);
+  assert.equal(typeof refineEdgeTool, "function");
+});
