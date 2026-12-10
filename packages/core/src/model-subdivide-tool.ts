@@ -29,7 +29,7 @@ export interface Acc { bufferView?: number; byteOffset?: number; componentType: 
 /** A glTF buffer view. */
 export interface View { buffer?: number; byteOffset?: number; byteLength?: number; byteStride?: number; target?: number }
 /** The glTF JSON as far as these tools read it. */
-export interface Gltf { meshes?: Array<{ name?: string; primitives?: Prim[] }>; accessors?: Acc[]; bufferViews?: View[]; buffers?: Array<{ byteLength: number }>; nodes?: Array<{ name?: string; mesh?: number; skin?: number; children?: number[]; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }>; animations?: Array<{ channels?: Array<{ target?: { node?: number } }> }> }
+export interface Gltf { meshes?: Array<{ name?: string; primitives?: Prim[] }>; accessors?: Acc[]; bufferViews?: View[]; buffers?: Array<{ byteLength: number }>; nodes?: Array<{ name?: string; extras?: Record<string, unknown>; mesh?: number; skin?: number; children?: number[]; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }>; animations?: Array<{ channels?: Array<{ target?: { node?: number } }> }> }
 
 /** The bytes per component of a glTF componentType. */
 const SIZE: Record<number, number> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };

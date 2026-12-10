@@ -379,6 +379,14 @@ const SCREENS = [
     await p.locator("#relaxGo").click({ timeout: 3000 }).catch(() => undefined);
     await p.waitForTimeout(500);
   }, focus: "#seamInfo" },
+  // The 3D editor's seam path button (two taps) switched on, with its hint in the status line, beside the other seam buttons.
+  { id: "model-seam-path", plugin: "model-editor/ui/editor.html", expect: /(Seam path|נתיב תפר)/, label: "3D editor > UV: seam path (two taps)", steps: async (p) => {
+    await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".am-menu button", { hasText: /Cube|קובייה/ }).first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".phonebar [data-do=inspector]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.locator("#seamPathBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(500);
+  }, focus: "#seamPathBtn" },
   // The origin menu's tapped-corner option: it asks for a tap and says so in the status line.
   { id: "model-origin-pick", plugin: "model-editor/ui/editor.html", expect: /(Origin|ציר)/, label: "3D editor > Origin to a tapped corner or face", steps: async (p) => {
     await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
