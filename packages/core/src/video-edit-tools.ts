@@ -1,6 +1,6 @@
 /**
  * Chat tools for the video editor's pro features, so what the editor does on a timeline the chat can do on a file in its
- * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch) `video_ripple_delete` (cut ranges out, the gap closes) `video_duck_music` (music under the voice) and `video_orient` (turn and flip). Each reads a video in
+ * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch) `video_ripple_delete` (cut ranges out, the gap closes) `video_duck_music` (music under the voice) and `video_orient` (turn and flip) and `video_crop` (straighten by any angle, crop). Each reads a video in
  * the chat's folder, never changes it, and writes a new .mp4 under `shared/` with the same export the editor uses
  * (video-cut.ts). No model is loaded; FFmpeg is found or fetched at the first call.
  */
@@ -12,10 +12,11 @@ import type { AgentTool } from "@kesher/agent";
 import { resolveInWorkspace } from "@kesher/agent";
 import { ffInput } from "./ffmpeg-input.js";
 import { parseDuration } from "./storage.js";
-import { cutVideo, type MusicTrack, type Segment } from "./video-cut.js";
+import { cutVideo, probeMedia, type MusicTrack, type Segment } from "./video-cut.js";
 import { cleanRamp, RAMP_PRESETS, rampPieces, piecesDuration } from "./video-ramp.js";
 import { keepAround } from "./video-timeline.js";
 import { cleanOrient } from "./video-orient.js";
+import { cleanCrop, insideRect, MAX_ANGLE } from "./video-crop.js";
 import { cleanDuck, cleanDuckTiming, DUCK_RANGE, DUCK_TIMING } from "./video-duck.js";
 
 /** What the tools need (tests give fakes). */
@@ -26,6 +27,8 @@ export interface VideoEditDeps {
   cut?: typeof cutVideo;
   /** A video's length in seconds; read from FFmpeg's report by default. */
   duration?: (ffmpeg: string, file: string) => Promise<number>;
+  /** A video's picture size in pixels; read from FFmpeg's report by default. */
+  size?: (ffmpeg: string, file: string) => Promise<{ w: number; h: number }>;
 }
 
 const VIDEO_FILE = /\.(mp4|webm|mov|m4v|mkv)$/i;
@@ -261,6 +264,48 @@ export function videoEditTools(d: VideoEditDeps): AgentTool[] {
         if (!orient) return { output: "Nothing to do: give a `turn` of 90, 180 or 270, or `flip_h` / `flip_v`." };
         const path = await runCut(d, o, await newOutput(o.root, o.file, "-turned", input.out), [{ from: 0, to: Math.round(o.seconds * 1000) / 1000, orient }]);
         const what = [orient.flipH ? "mirrored left and right" : "", orient.flipV ? "turned upside down by a flip" : "", orient.turn ? `turned ${orient.turn * 90} degrees clockwise` : ""].filter(Boolean).join(", ");
+        return { output: `Wrote ${path}: the video is ${what}.` };
+      },
+    },
+    {
+      risk: "write",
+      spec: {
+        name: "video_crop",
+        description: "Straighten and/or crop a whole video (Premiere's Crop effect, CapCut's Crop and Rotate, Photoshop's Straighten): `angle` turns the picture by any angle up to 45 degrees clockwise (negative = counter-clockwise; for a tilted horizon), `ratio` keeps the biggest centred part of that shape (16:9, 9:16, 1:1, 4:5, 4:3, 3:4), or `left` / `top` / `right` / `bottom` trim that many percent from each side. After a turn the crop is made as big as it can be without an empty corner (unless `fill` is false). The new video has the cropped picture's own shape. Writes a new .mp4 under shared/ and leaves the original as it is.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            video: { type: "string", description: "A video file in this chat's folder." },
+            angle: { type: "number", description: "Degrees clockwise, -45 to 45. Default 0." },
+            ratio: { type: "string", description: "Keep the biggest centred part of this shape: 16:9, 9:16, 1:1, 4:5, 4:3 or 3:4." },
+            left: { type: "number", description: "Percent to trim from the left edge (0 to 90)." },
+            top: { type: "number", description: "Percent to trim from the top edge." },
+            right: { type: "number", description: "Percent to trim from the right edge." },
+            bottom: { type: "number", description: "Percent to trim from the bottom edge." },
+            fill: { type: "boolean", description: "With an angle, shrink the crop so no empty corner shows (default true)." },
+            out: { type: "string", description: "Name of the new file (default: the name with -cropped)." },
+          },
+          required: ["video"],
+        },
+      },
+      preview: async (input) => `Straighten or crop ${String(input.video ?? "a video")} into a new file.`,
+      async run(input, ctx) {
+        const o = await openVideo(d, input, ctx.workspace, "video_crop");
+        if (typeof o === "string") return { output: o };
+        const angle = num(input.angle) ?? 0;
+        if (Math.abs(angle) > MAX_ANGLE) return { output: `\`angle\` is at most ${MAX_ANGLE} degrees either way (use video_orient for quarter turns).` };
+        const sides = [num(input.left), num(input.top), num(input.right), num(input.bottom)].map((v) => Math.min(90, Math.max(0, v ?? 0)) / 100) as [number, number, number, number];
+        const ratio = typeof input.ratio === "string" ? /^(\d{1,2}):(\d{1,2})$/.exec(input.ratio.trim()) : null;
+        if (typeof input.ratio === "string" && (!ratio || !Number(ratio[1]) || !Number(ratio[2]))) return { output: "`ratio` is like 16:9, 9:16, 1:1, 4:5, 4:3 or 3:4." };
+        const { w, h } = await (d.size ?? ((f, file) => probeMedia(f, file)))(o.ffmpeg, o.file);
+        if (!(w > 0 && h > 0)) return { output: "Could not read that video's picture size." };
+        let rect = { x: sides[0], y: sides[1], w: 1 - sides[0] - sides[2], h: 1 - sides[1] - sides[3] };
+        if (ratio) rect = insideRect(angle, w, h, Number(ratio[1]) / Number(ratio[2]));
+        else if (angle && input.fill !== false) rect = insideRect(angle, w, h, (rect.w * w) / Math.max(1e-6, rect.h * h));
+        const crop = cleanCrop({ ...rect, angle });
+        if (!crop) return { output: "Nothing to do: give an `angle`, a `ratio`, or sides to trim (`left`, `top`, `right`, `bottom`)." };
+        const path = await runCut(d, o, await newOutput(o.root, o.file, "-cropped", input.out), [{ from: 0, to: Math.round(o.seconds * 1000) / 1000, crop }]);
+        const what = [crop.angle ? `straightened by ${crop.angle} degrees` : "", crop.w < 1 || crop.h < 1 ? `cropped to ${Math.round(crop.w * 100)}% by ${Math.round(crop.h * 100)}% of the picture` : ""].filter(Boolean).join(" and ");
         return { output: `Wrote ${path}: the video is ${what}.` };
       },
     },

@@ -26,6 +26,7 @@
     transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", capSize: "גודל כתוביות", capS: "קטן", capM: "בינוני", capL: "גדול", capColor: "צבע", capWhite: "לבן", capYellow: "צהוב", capCyan: "תכלת", capGreen: "ירוק", capPos: "מיקום", capBottom: "למטה", capMiddle: "באמצע", capTop: "למעלה", capBox: "תיבה כהה מאחור", capKaraoke: "הדגשת כל מילה כשאומרים אותה", capKaraokeNo: "בתמלול הזה אין זמנים למילים, ולכן הכתוביות ייצרבו רגילות.", capKaraokeYes: "יש זמני מילים: המילה שנאמרת תודגש בצהוב (בלבן על קו צהוב).", capSample: "ככה ייראו הכתוביות", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `סמן ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
     voiceH: "ניקוי קול", voiceNoise: "רעש רקע", vOff: "כבוי", vLight: "קל", vStrong: "חזק", voiceRumble: "חיתוך רעש נמוך (המהום)", voiceLevel: "איזון עוצמת הקול", voiceDeess: "ריכוך צלילי ס' חדים", voiceNote: "נשמע בייצוא, לא בנגן.",
+    cropH: "יישור וחיתוך", cropAngle: "זווית", cropS0: "הכול", cropL: "שמאל", cropT: "למעלה", cropR: "ימין", cropB: "למטה", cropFit: "מלא, בלי פינות ריקות",
     orientH: "סיבוב והיפוך", orL: "⟲ שמאלה", orR: "⟳ ימינה", orFH: "⇋ מראה", orFV: "⇅ הפוך", orLT: "סיבוב שמאלה", orRT: "סיבוב ימינה", orFHT: "מראה ימין־שמאל", orFVT: "היפוך למעלה־למטה", opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
     nothing: "אין קליפ מתחת לראש הניגון", summary: (n, len) => `${n} קליפים · ${len}`, loading: "טוען את הווידאו…",
@@ -1544,6 +1545,43 @@
   $("orFH").onclick = () => changeOrient((o) => window.KOrient.flip(o, "h"));
   $("orFV").onclick = () => changeOrient((o) => window.KOrient.flip(o, "v"));
   $("orientReset").onclick = () => changeOrient(() => undefined);
+  // ---------- straighten and crop (crop.js) ----------
+  /** The slider of each side (a function declaration, so the player can draw before this section has run). */
+  function cropSides() { return { l: "cropL", t: "cropT", r: "cropR", b: "cropB" }; }
+  /** The chosen clip's picture size in pixels after its quarter turn (0 by 0 until the video has loaded). */
+  function pictureSize(c) {
+    const el = still.hidden ? video : still;
+    const w = el.videoWidth || el.naturalWidth || 0, h = el.videoHeight || el.naturalHeight || 0;
+    return window.KOrient.sideways(window.KOrient.clean(c?.orient)) ? { w: h, h: w } : { w, h };
+  }
+  /** Shows the chosen clip's crop in the sliders and enables the buttons. */
+  function syncCrop(c) {
+    const k = window.KCrop.clean(c?.crop), sd = window.KCrop.sides(k), ready = !!c && pictureSize(c).w > 0;
+    $("cropAngle").value = String(k?.angle ?? 0);
+    $("cropAngleV").textContent = `${k?.angle ?? 0}°`;
+    for (const [s, id] of Object.entries(cropSides())) { $(id).value = String(sd[s]); $(id + "V").textContent = `${sd[s]}%`; $(id).disabled = !ready; }
+    for (const id of ["cropAngle", "cropS0", "cropS169", "cropS916", "cropS11", "cropS45", "cropS43", "cropFit"]) $(id).disabled = !ready;
+    $("cropReset").disabled = !k;
+  }
+  /** Changes the chosen clip's crop by `f` (a slider drag is one undo step), then redraws; `done` saves it. */
+  function changeCrop(f, done = true) {
+    const c = clips[chosen];
+    if (!c) return;
+    if (done) remember(); else if (!sliding) { remember(); sliding = true; }
+    const k = f(c.crop, pictureSize(c));
+    if (k) c.crop = k; else delete c.crop;
+    if (done) { after(); void saveEdit(); } else drawOpacity();
+  }
+  const cropDone = () => { sliding = false; void saveEdit(); render(); };
+  $("cropAngle").oninput = () => changeCrop((k, p) => window.KCrop.straighten(k, Number($("cropAngle").value), p.w, p.h), false);
+  $("cropAngle").onchange = cropDone;
+  for (const [s, id] of Object.entries(cropSides())) {
+    $(id).oninput = () => changeCrop((k) => window.KCrop.setSide(k, s, Number($(id).value)), false);
+    $(id).onchange = cropDone;
+  }
+  for (const [id, r] of [["cropS0", "free"], ["cropS169", "16:9"], ["cropS916", "9:16"], ["cropS11", "1:1"], ["cropS45", "4:5"], ["cropS43", "4:3"]]) $(id).onclick = () => changeCrop((k, p) => window.KCrop.shape(k, r, p.w, p.h));
+  $("cropFit").onclick = () => changeCrop((k, p) => window.KCrop.straighten(k, window.KCrop.clean(k)?.angle ?? 0, p.w, p.h));
+  $("cropReset").onclick = () => changeCrop(() => undefined);
   // ---------- opacity keys (keyframes.js) ----------
   /** The chosen clip's opacity keys, and the playhead's time inside it. */
   const opacityNow = () => {
@@ -1560,8 +1598,16 @@
     // Turn and flip (orient.js): after the move, so the clip turns around its own middle; shrunk to fit when on its side.
     const move = sc === 1 && !px && !py ? "" : `translate(${(px * 100).toFixed(2)}%, ${(py * 100).toFixed(2)}%) scale(${sc})`;
     const turned = window.KOrient.css(clips[i]?.orient, video.clientWidth || still.clientWidth, video.clientHeight || still.clientHeight);
-    video.style.transform = exact.style.transform = glCanvas.style.transform = still.style.transform = [move, turned].filter(Boolean).join(" ");
+    // Straighten and crop (crop.js): the picture turns by its angle and the cut rectangle is enlarged to the player; each
+    // picture is clipped to that rectangle (canvases fill the player, the video and the still are as big as their picture).
+    const area = video.parentElement, shown = still.hidden ? video : still;
+    const cv = window.KCrop.view(clips[i]?.crop, window.KOrient.clean(clips[i]?.orient), { w: shown.clientWidth, h: shown.clientHeight }, { w: area.clientWidth, h: area.clientHeight });
+    video.style.transform = exact.style.transform = glCanvas.style.transform = still.style.transform = [move, cv?.scale, cv?.turn, turned].filter(Boolean).join(" ");
+    video.style.clipPath = cv ? cv.clip(video.clientWidth, video.clientHeight) : "";
+    still.style.clipPath = cv ? cv.clip(still.clientWidth, still.clientHeight) : "";
+    exact.style.clipPath = glCanvas.style.clipPath = cv ? cv.clip(area.clientWidth, area.clientHeight) : "";
     syncOrient(clips[i]);
+    syncCrop(clips[i]);
     drawColor();
     const { c, keys, at } = opacityNow();
     $("opacity").disabled = !c;
@@ -1847,7 +1893,7 @@
           return bytes ? { ...md, url: URL.createObjectURL(new Blob([bytes])) } : null;
         }));
         media = [media[0], ...back.map((b) => b ?? { kind: "gone" })];
-        clips = kept.clips.filter((c) => media[mOf(c)] && media[mOf(c)].kind !== "gone").map((c) => ({ ...c, color: window.KColor.clean(c.color), voice: window.KVoice.clean(c.voice), grade: window.KGrade.clean(c.grade), orient: window.KOrient.clean(c.orient), ...Object.fromEntries(Object.entries(window.KKeyframes.PROPS).filter(([n]) => c[n]).map(([n, r]) => [n, window.KKeyframes.clean(c[n], r.min, r.max)])) }));
+        clips = kept.clips.filter((c) => media[mOf(c)] && media[mOf(c)].kind !== "gone").map((c) => ({ ...c, color: window.KColor.clean(c.color), voice: window.KVoice.clean(c.voice), grade: window.KGrade.clean(c.grade), orient: window.KOrient.clean(c.orient), crop: window.KCrop.clean(c.crop), ...Object.fromEntries(Object.entries(window.KKeyframes.PROPS).filter(([n]) => c[n]).map(([n, r]) => [n, window.KKeyframes.clean(c[n], r.min, r.max)])) }));
         luts = Array.isArray(kept.luts) ? kept.luts.filter((l) => typeof l?.cube === "string" && typeof l.name === "string").slice(0, window.KGrade.MAX_LUTS) : [];
         texts = Array.isArray(kept.texts) ? kept.texts.filter((t) => typeof t?.text === "string") : [];
         nextText = Math.max(0, ...texts.map((t) => t.id)) + 1;
@@ -1923,7 +1969,7 @@
     const used = [];
     const lutOrder = []; // the project's LUTs the stretches use, in the order first used: that is the order they are sent in
     const segments = clips.map((c) => {
-      const sp = { ...(spd(c) !== 1 ? { speed: spd(c) } : {}), ...((c.vol ?? 1) !== 1 ? { volume: c.vol } : {}), ...Object.fromEntries(Object.entries(KF.PROPS).filter(([n, r]) => c[n]?.some((k) => k.v !== r.def)).map(([n]) => [n, c[n]])), ...(c.into ? { into: c.into } : {}), ...(window.KVoice.clean(c.voice) ? { voice: window.KVoice.clean(c.voice) } : {}), ...(window.KColor.clean(c.color) ? { color: window.KColor.clean(c.color) } : {}), ...(window.KGrade.clean(c.grade) ? { grade: window.KGrade.clean(c.grade) } : {}), ...(window.KOrient.clean(c.orient) ? { orient: window.KOrient.clean(c.orient) } : {}), ...(c.lut !== undefined && luts[c.lut] ? { lut: lutOrder.indexOf(c.lut) < 0 ? lutOrder.push(c.lut) - 1 : lutOrder.indexOf(c.lut) } : {}) };
+      const sp = { ...(spd(c) !== 1 ? { speed: spd(c) } : {}), ...((c.vol ?? 1) !== 1 ? { volume: c.vol } : {}), ...Object.fromEntries(Object.entries(KF.PROPS).filter(([n, r]) => c[n]?.some((k) => k.v !== r.def)).map(([n]) => [n, c[n]])), ...(c.into ? { into: c.into } : {}), ...(window.KVoice.clean(c.voice) ? { voice: window.KVoice.clean(c.voice) } : {}), ...(window.KColor.clean(c.color) ? { color: window.KColor.clean(c.color) } : {}), ...(window.KGrade.clean(c.grade) ? { grade: window.KGrade.clean(c.grade) } : {}), ...(window.KOrient.clean(c.orient) ? { orient: window.KOrient.clean(c.orient) } : {}), ...(window.KCrop.clean(c.crop) ? { crop: window.KCrop.clean(c.crop) } : {}), ...(c.lut !== undefined && luts[c.lut] ? { lut: lutOrder.indexOf(c.lut) < 0 ? lutOrder.push(c.lut) - 1 : lutOrder.indexOf(c.lut) } : {}) };
       if (!mOf(c)) return { from: c.from, to: c.to, ...sp };
       let k = used.indexOf(mOf(c));
       if (k < 0) k = used.push(mOf(c)) - 1;

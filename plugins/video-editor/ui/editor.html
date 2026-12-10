@@ -57,6 +57,24 @@
             <button id="orFV" data-t="orFV" title="Flip top and bottom" class="grow">⇅ Flip</button>
           </div>
         </div>
+        <!-- Straighten and crop (Premiere's Crop with a rotation, CapCut's Crop, Photoshop's Straighten): one setting per clip, shown in the player and applied in the export -->
+        <div id="cropBox" class="stack">
+          <div class="row"><b data-t="cropH">Straighten and crop</b><button id="cropReset" data-t="colorReset" class="grow">Reset</button></div>
+          <label class="row"><span data-t="cropAngle">Angle</span> <input type="range" id="cropAngle" min="-45" max="45" step="0.5" value="0" style="flex:1;min-width:0" /> <span id="cropAngleV" class="mono" dir="ltr">0°</span></label>
+          <div class="row crop-row">
+            <button id="cropS0" data-t="cropS0" class="grow" title="The whole picture">Whole</button>
+            <button id="cropS169" class="grow" title="16:9" dir="ltr">16:9</button>
+            <button id="cropS916" class="grow" title="9:16" dir="ltr">9:16</button>
+            <button id="cropS11" class="grow" title="1:1" dir="ltr">1:1</button>
+            <button id="cropS45" class="grow" title="4:5" dir="ltr">4:5</button>
+            <button id="cropS43" class="grow" title="4:3" dir="ltr">4:3</button>
+          </div>
+          <label class="row"><span data-t="cropL">Left</span> <input type="range" id="cropL" min="0" max="90" step="1" value="0" style="flex:1;min-width:0" /> <span id="cropLV" class="mono" dir="ltr">0%</span></label>
+          <label class="row"><span data-t="cropT">Top</span> <input type="range" id="cropT" min="0" max="90" step="1" value="0" style="flex:1;min-width:0" /> <span id="cropTV" class="mono" dir="ltr">0%</span></label>
+          <label class="row"><span data-t="cropR">Right</span> <input type="range" id="cropR" min="0" max="90" step="1" value="0" style="flex:1;min-width:0" /> <span id="cropRV" class="mono" dir="ltr">0%</span></label>
+          <label class="row"><span data-t="cropB">Bottom</span> <input type="range" id="cropB" min="0" max="90" step="1" value="0" style="flex:1;min-width:0" /> <span id="cropBV" class="mono" dir="ltr">0%</span></label>
+          <div class="row"><button id="cropFit" data-t="cropFit" class="grow" title="Make the crop as big as it can be without an empty corner">Fill the corners</button></div>
+        </div>
         <!-- Colour correction (Resolve's primary controls, CapCut's Adjust): one setting per clip, shown in the player and applied in the export -->
         <div id="colorBox" class="stack">
           <div class="row"><b data-t="colorH">Colour</b><button id="colorReset" data-t="colorReset" class="grow">Reset</button></div>
@@ -232,6 +250,7 @@
   <script src="quiet.js"></script>
   <script src="color.js"></script>
   <script src="orient.js"></script>
+  <script src="crop.js"></script>
   <script src="grade.js"></script>
   <script src="glgrade.js"></script>
   <script src="duck.js"></script>

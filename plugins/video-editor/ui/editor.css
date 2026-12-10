@@ -132,4 +132,6 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 /* Turn and flip: four buttons that wrap on a narrow phone instead of leaving the box. */
 .orient-row { flex-wrap: wrap; }
 .orient-row button { min-height: 40px; min-width: 0; flex: 1 1 40%; white-space: normal; overflow-wrap: anywhere; }
+.crop-row { flex-wrap: wrap; }
+.crop-row button { min-height: 40px; min-width: 0; flex: 1 1 28%; white-space: normal; overflow-wrap: anywhere; }
 .orient-row button.on { border-color: var(--accent, #a5b4ff); background: var(--panel); }
