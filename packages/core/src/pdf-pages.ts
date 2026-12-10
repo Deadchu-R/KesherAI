@@ -13,8 +13,10 @@ import { join } from "node:path";
  *
  * @param pdf - The PDF's bytes.
  * @param max - Pages at most.
+ * @param only - Only these pages (numbers from 1, the PDF router's picture pages); `max` still caps how many.
+ *   `numbers` of the answer says which page each picture is.
  */
-export async function renderPdfPages(pdf: Buffer, max = 40): Promise<{ pages: Buffer[]; total: number } | undefined> {
+export async function renderPdfPages(pdf: Buffer, max = 40, only?: readonly number[]): Promise<{ pages: Buffer[]; total: number; numbers: number[] } | undefined> {
   if (process.platform !== "win32") return undefined;
   const dir = await mkdtemp(join(tmpdir(), "kesher-pdf-"));
   try {
@@ -37,7 +39,9 @@ export async function renderPdfPages(pdf: Buffer, max = 40): Promise<{ pages: Bu
       "$doc=Await ([Windows.Data.Pdf.PdfDocument]::LoadFromFileAsync($f)) ([Windows.Data.Pdf.PdfDocument])",
       "$dir=Await ([Windows.Storage.StorageFolder]::GetFolderFromPathAsync($env:KESHER_OUT)) ([Windows.Storage.StorageFolder])",
       `$n=[Math]::Min([int]$doc.PageCount,${Math.max(1, Math.floor(max))})`,
-      "for($i=0;$i -lt $n;$i++){$p=$doc.GetPage($i);$o=[Windows.Data.Pdf.PdfPageRenderOptions]::new();$w=[double]$p.Size.Width;if($w -gt 0){$o.DestinationWidth=[uint32]1600;$o.DestinationHeight=[uint32]([double]$p.Size.Height*1600/$w)};$out=Await ($dir.CreateFileAsync(\"p$i.png\",[Windows.Storage.CreationCollisionOption]::ReplaceExisting)) ([Windows.Storage.StorageFile]);$s=Await ($out.OpenAsync([Windows.Storage.FileAccessMode]::ReadWrite)) ([Windows.Storage.Streams.IRandomAccessStream]);AwaitA ($p.RenderToStreamAsync($s,$o));$s.Dispose();$p.Dispose()}",
+      // The pages to draw: the router's list (0-based, only integers reach the script) or the first $n.
+      `$ids=@(${only ? only.filter((p) => Number.isInteger(p) && p >= 1).slice(0, Math.max(1, Math.floor(max))).map((p) => p - 1).join(",") || "-1" : "0..($n-1)"})`,
+      "foreach($i in $ids){if($i -lt 0 -or $i -ge [int]$doc.PageCount){continue};$p=$doc.GetPage($i);$o=[Windows.Data.Pdf.PdfPageRenderOptions]::new();$w=[double]$p.Size.Width;if($w -gt 0){$o.DestinationWidth=[uint32]1600;$o.DestinationHeight=[uint32]([double]$p.Size.Height*1600/$w)};$out=Await ($dir.CreateFileAsync(\"p$i.png\",[Windows.Storage.CreationCollisionOption]::ReplaceExisting)) ([Windows.Storage.StorageFile]);$s=Await ($out.OpenAsync([Windows.Storage.FileAccessMode]::ReadWrite)) ([Windows.Storage.Streams.IRandomAccessStream]);AwaitA ($p.RenderToStreamAsync($s,$o));$s.Dispose();$p.Dispose()}",
       "[Console]::Out.Write([string]$doc.PageCount)",
     ].join(";");
     const out = await new Promise<string>((resolve, reject) =>
@@ -46,11 +50,16 @@ export async function renderPdfPages(pdf: Buffer, max = 40): Promise<{ pages: Bu
     const total = Number(out.trim());
     if (!Number.isInteger(total) || total < 1) return undefined;
     const pages: Buffer[] = [];
-    for (let i = 0; i < Math.min(total, max); i++) {
-      const png = await readFile(join(dir, `p${i}.png`)).catch(() => undefined);
-      if (png) pages.push(png);
+    const numbers: number[] = [];
+    const wanted = only ? only.filter((p) => Number.isInteger(p) && p >= 1 && p <= total).slice(0, max) : Array.from({ length: Math.min(total, max) }, (_, i) => i + 1);
+    for (const n of wanted) {
+      const png = await readFile(join(dir, `p${n - 1}.png`)).catch(() => undefined);
+      if (png) {
+        pages.push(png);
+        numbers.push(n);
+      }
     }
-    return pages.length ? { pages, total } : undefined;
+    return pages.length ? { pages, total, numbers } : undefined;
   } catch {
     return undefined;
   } finally {
