@@ -9,11 +9,17 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.wear.remote.interactions.RemoteActivityHelper
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 
-/** The one screen: the open approval cards (ApprovalScreen). Answers go to the phone over the Data Layer. */
+/** Navigation destinations in the watch app. */
+private enum class Screen { HUB, APPROVALS, JOBS, CHAT }
+
+/** The one activity: hosts the Control Hub and its sub-screens. Answers go to the phone over the Data Layer. */
 class MainActivity : ComponentActivity() {
     /** Wear OS 4+ shows no notification of an app that was never allowed to: ask once, then tell the phone the answer. */
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { Notices.report(this, it) }
@@ -21,16 +27,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CardStore.attach(this)
+        StatusStore.attach(this)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         else Notices.report(this, Notices.allowed(this, "approvals"))
         val keyguard = getSystemService(KeyguardManager::class.java)
         setContent {
-            ApprovalScreen(
-                locked = { keyguard.isDeviceLocked },
-                secure = { keyguard.isDeviceSecure },
-                send = { card, button -> send(card, button) },
-                openOnPhone = { card -> openOnPhone(card) },
-            )
+            var screen by mutableStateOf(Screen.HUB)
+            when (screen) {
+                Screen.HUB -> ControlHubScreen(
+                    onApprovals = { screen = Screen.APPROVALS },
+                    onActiveJobs = { screen = Screen.JOBS },
+                    onGlanceableChat = { screen = Screen.CHAT },
+                )
+                Screen.APPROVALS -> ApprovalScreen(
+                    locked = { keyguard.isDeviceLocked },
+                    secure = { keyguard.isDeviceSecure },
+                    send = { card, button -> send(card, button) },
+                    openOnPhone = { card -> openOnPhone(card) },
+                )
+                Screen.JOBS -> ActiveJobsScreen(onBack = { screen = Screen.HUB })
+                Screen.CHAT -> GlanceableChatScreen(onBack = { screen = Screen.HUB })
+            }
         }
     }
 

@@ -26,4 +26,12 @@
     <string name="running_label">משימות KesherAI שרצות</string>
     <string name="running_title">משימות</string>
     <string name="running_desc">%1$s משימות רצות</string>
+    <string name="nav_approvals">אישורים</string>
+    <string name="nav_active_jobs">משימות פעילות</string>
+    <string name="nav_glanceable_chat">צ׳אט</string>
+    <string name="back">חזרה</string>
+    <string name="pending_count">%1$d ממתינים</string>
+    <string name="tasks_running">%1$d משימות רצות</string>
+    <string name="no_status">אין סטטוס מהטלפון</string>
+    <string name="chat_placeholder">סיכום הצ׳אט האחרון יופיע כאן</string>
 </resources>
