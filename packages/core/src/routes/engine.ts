@@ -12,7 +12,8 @@ import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type Loa
 import { insideAny, looksLikeGguf, matchRecommended, scanComputer, scanFolder, type FoundModel } from "../model-scan.js";
 import { bySpeed, planGpus, type Gpu } from "../gpus.js";
 import { RECOMMENDED_VIDEO_MODEL, comfyWanStatus, ensureImageModel, ensureVideoModel, setupComfyWan, videoStatus } from "../sdcpp.js";
-import { HarnessJobs, runOnEngine } from "../harness-run.js";
+import { HarnessJobs, engineHarnessChat, readVramUsedGb, runOnEngine } from "../harness-run.js";
+import { runBenchmark4Stage, type BenchmarkResult } from "../benchmark-4stage.js";
 import { BENCH_SET, BENCH_SYSTEM, benchRight } from "../bench-set.js";
 import { SideEngine, sideEngineOf } from "../side-engine.js";
 import { statfs } from "node:fs/promises";
@@ -472,15 +473,43 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     return reply.code(202).send(harness.get(name));
   });
   app.get<{ Querystring: { path?: string } }>("/api/models/harness", async (req, reply) => {
-    const path = req.query.path ?? "";
-    if (!allowedModelPath(s, path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added can be tested" });
-    return harness.get(basename(path));
-  });
+        const path = req.query.path ?? "";
+        if (!allowedModelPath(s, path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added can be tested" });
+        return harness.get(basename(path));
+      });
 
-  /**
-   * How many chats the engine answers at once, and multi-token prediction's guesses ahead (`mtpDraft`: a number,
-   * 0 for off, null for llama.cpp's own). A running model is loaded again with them.
-   */
+      /**
+       * 4-stage local benchmark (POST /api/models/benchmark-4stage): PP/TG tok/s at 512/8K/32K, TTFVT, JSON tool-call
+       * pass rate, Hebrew score and peak VRAM with nvidia-smi spill detection. Runs in the background; GET returns state.
+       */
+      const bench4 = new HarnessJobs();
+      app.post<{ Body: { modelPath?: string } }>("/api/models/benchmark-4stage", async (req, reply) => {
+        const path = req.body?.modelPath ?? "";
+        if (!allowedModelPath(s, path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added can be tested" });
+        if (!(await looksLikeGguf(path))) return reply.code(400).send({ error: "The benchmark runs on GGUF files" });
+        if (engineBusy(s)) return reply.code(409).send({ error: "The engine is busy. Wait for the current step to finish." });
+        const name = basename(path);
+        const started = bench4.start(name, async () => {
+          if (s.engine.status().modelPath !== path || !s.engine.status().running) await loadModel(s, path, undefined, { kind: "benchmark" });
+          s.guard.touch("llamacpp");
+          const total = (await readVramUsedGb())?.totalGb;
+          const reader = async () => (await readVramUsedGb())?.usedGb;
+          const limit = total ? Math.round(total * 0.95 * 10) / 10 : undefined;
+          return runBenchmark4Stage(name, engineHarnessChat(s.engine.baseUrl, s.engine.apiKey), undefined, total ? reader : undefined, limit);
+        });
+        if (!started) return reply.code(409).send({ error: "Another benchmark is running. Wait for it to finish." });
+        return reply.code(202).send(bench4.get(name));
+      });
+      app.get<{ Querystring: { path?: string } }>("/api/models/benchmark-4stage", async (req, reply) => {
+        const path = req.query.path ?? "";
+        if (!allowedModelPath(s, path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added can be tested" });
+        return bench4.get(basename(path));
+      });
+
+      /**
+       * How many chats the engine answers at once, and multi-token prediction's guesses ahead (`mtpDraft`: a number,
+       * 0 for off, null for llama.cpp's own). A running model is loaded again with them.
+       */
   app.put<{ Body: { parallel?: number; mtpDraft?: number | null; lookup?: boolean | null; ramCache?: boolean | null; kindSlots?: boolean | null; fitTargetMiB?: number | null; kvType?: "f16" | "q8_0" | "q4_0" | null } }>("/api/engines/llamacpp/settings", async (req, reply) => {
     const b = req.body ?? {};
     let reload = false;
