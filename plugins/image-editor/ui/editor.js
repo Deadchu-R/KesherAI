@@ -21,6 +21,7 @@
     styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
     lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.",
     exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
+    reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", reDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
     fxUnsharp: "חידוד (Unsharp mask)", fxVignette: "וינייטה", fxGrain: "גרעין פילם", fxLens: "טשטוש עדשה (לפי מסכה)", fxTilt: "טילט-שיפט", fxKindL: "אפקט", fAmount: "כמות", fRadius: "רדיוס", fThreshold: "סף", fSize: "גודל", fFeather: "ריכוך", fRound: "עגלגלות", fColour: "צבע", fCenter: "מיקום", fBand: "רצועה חדה", fAngle: "זווית", fxLensNote: "מסכת השכבה קובעת איפה מטשטשים: לבן = הכי הרבה טשטוש, שחור = חד. הוסף מסכה עם ◐ וצייר עליה. בלי מסכה הכול מטשטש באופן שווה.", fxTiltNote: "רצועה חדה לרוחב התמונה; ככל שמתרחקים ממנה הטשטוש גדל.", fxGrainNote: "אותו גרעין בכל פעם עבור דגם אחד; \"דגם חדש\" משנה אותו.", fxNewGrain: "דגם חדש", fxReset: "אפס", hFx: "שכבת אפקט", fxHint: "המחוונים משנים את השכבה הזו בזמן אמת. אפשר להסתיר, למסך או להגביל אותה בכל רגע.", fxAddT: "הוסף שכבת אפקט", fxAddB: "＋ אפקט",
     gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
@@ -2246,6 +2247,30 @@
     for (let i = 3; i < d.length; i += 64) if (d[i] && !(d[i - 3] === 255 && d[i - 2] === 255 && d[i - 1] === 255)) return false;
     return true;
   }
+  // ---------- refine edge: snap a cut-out's soft edge to the picture's real edge (refine.js) ----------
+  /** Refines the alpha edge of the active picture layer with the dialog's settings (one undo step). */
+  async function applyRefine() {
+    const l = active();
+    if (!l || l.adj) return msg(T("noLayer", "No active layer"), true);
+    if (l.canvas.width * l.canvas.height > 12e6) return msg(T("reBig", "The layer is too big to refine (over 12 megapixels)"), true);
+    $("reGo").disabled = true;
+    try {
+      const RF = await import("./refine.js");
+      const img = l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height);
+      const changed = RF.refineEdge(img.data, img.width, img.height, { radius: +$("reRadius").value, detail: +$("reDetail").value / 100, shift: +$("reShift").value / 100, contrast: +$("reContrast").value / 100, decontaminate: $("reDecon").checked });
+      if (!changed) return msg(T("reNothing", "There is no soft edge to refine on this layer"));
+      remember(T("reT", "Refine edge"));
+      delete l.text;
+      l.ctx.putImageData(img, 0, 0);
+      renderLayers();
+      draw();
+      msg(T("reDone", "Edge refined"));
+      $("reDialog").close();
+    } finally {
+      $("reGo").disabled = false;
+    }
+  }
+  $("reGo").onclick = (ev) => { ev.preventDefault(); void applyRefine(); };
   // ---------- export presets: sizes for social, web and icons, one ZIP (export-presets.js) ----------
   /** Fills the preset list of the export dialog (once, when the module has loaded). */
   function fillPresetList(XP) {
@@ -2915,6 +2940,7 @@
       ["duplicate", "Duplicate layer", "Ctrl+J", () => $("dupLayer").click()],
       ["hLayerClip", "Clip to the layer below", "Alt+Ctrl+G", toggleLayerClip],
       ["mergeDown", "Merge down", "Ctrl+E", () => $("mergeDown").click()],
+      ["reName", "Refine edge…", "", () => $("reDialog").showModal()],
       ["flattenAll", "Flatten image", "", flattenAll],
       ["h_lh", "Flip layer horizontally", "", () => flipLayer("h")],
       ["h_lv", "Flip layer vertically", "", () => flipLayer("v")],

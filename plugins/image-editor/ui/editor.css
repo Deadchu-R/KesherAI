@@ -238,3 +238,5 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .xp-list { max-height: 50vh; overflow-y: auto; }
 .xp-list .grow { min-width: 0; overflow-wrap: anywhere; }
 #xpDialog { max-width: min(92vw, 420px); }
+#reDialog { max-width: min(92vw, 420px); }
+#reDialog .muted { overflow-wrap: anywhere; }

@@ -18,6 +18,7 @@ import { TEXTURE_DENOISE_NOTE, textureDenoiseTool } from "./texture-tools.js";
 import { EFFECT_IMAGE_NOTE, effectImageTool } from "./image-effect-tools.js";
 import { STYLE_IMAGE_NOTE, styleImageTool } from "./image-style-tools.js";
 import { HEAL_IMAGE_NOTE, healImageTool } from "./image-retouch-tools.js";
+import { REFINE_EDGE_NOTE, refineEdgeTool } from "./image-refine-tools.js";
 import { EXPORT_IMAGE_NOTE, exportImageTool } from "./image-export-tools.js";
 import { LIQUIFY_IMAGE_NOTE, liquifyImageTool } from "./image-liquify-tools.js";
 import { guardHeavyTools } from "./heavy-route.js";
@@ -181,6 +182,12 @@ export function mediaTools(deps: ConversationDeps, quick: () => QuickServices = 
     if (exportMod) {
       tools.push(exportImageTool(deps, { load: async () => (await import((await import("node:url")).pathToFileURL(exportMod).href)) as never }));
       notes.push(EXPORT_IMAGE_NOTE);
+    }
+    // The editor's Refine edge (cut-out edge clean-up), same rule.
+    const refineMod = deps.plugins?.fileOf("image-editor", "ui/refine.js");
+    if (refineMod) {
+      tools.push(refineEdgeTool(deps, { load: async () => (await import((await import("node:url")).pathToFileURL(refineMod).href)) as never }));
+      notes.push(REFINE_EDGE_NOTE);
     }
     // The editor's live effects (unsharp, vignette, grain, lens blur, tilt-shift), same rule.
     const effectsMod = deps.plugins?.fileOf("image-editor", "ui/effects.js");

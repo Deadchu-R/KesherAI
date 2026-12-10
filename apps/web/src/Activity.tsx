@@ -69,6 +69,7 @@ export function stepLabel(step: Step): string {
     effect_image: "stepEffectImage",
     liquify_image: "stepLiquifyImage",
     export_image: "stepExportImage",
+    refine_edge: "stepRefineEdge",
     request_access: "stepAccess",
     unreal_write_source: "stepWrite",
     unity_write_script: "stepWrite",

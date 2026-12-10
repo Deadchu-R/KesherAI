@@ -225,6 +225,11 @@ const SCREENS = [
     });
     await p.waitForTimeout(300);
   }, focus: "#xpDialog" },
+  // The picture editor's Refine edge dialog (four sliders, a tick, a long hint).
+  { id: "image-refine-edge", plugin: "image-editor/ui/editor.html", expect: /(Refine edge|ליטוש קצה)/, label: "Picture editor > Refine edge dialog", steps: async (p) => {
+    await p.evaluate(() => document.getElementById("reDialog").showModal());
+    await p.waitForTimeout(300);
+  }, focus: "#reDialog" },
   // The video editor's burned-caption look (size, colour, place, box and the small preview) in the send dialog. The dialog is
   // opened as it is with a transcript (the two caption rows shown, burn ticked) and a long sample line to try the wrapping.
   { id: "video-caption-style", plugin: "video-editor/ui/editor.html", expect: /(Caption size|גודל כתוביות)/, label: "Video editor > Send: caption look", steps: async (p) => {
