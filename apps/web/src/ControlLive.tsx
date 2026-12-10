@@ -9,6 +9,9 @@ import { ControlTaskCard } from "./ControlTaskCard";
 import { liveSources, pickSource, type LiveSource, type LiveState } from "./control-live-view";
 import "./control-card.css";
 
+/** CD-7: how long a pending bubble sits unseen before the phone gets a push (ms). */
+const BUBBLE_PUSH_MS = 10_000;
+
 /**
  * "What the agent is doing" (browser and computer control, Phase 7 of docs/research/browser-computer-control.md): the
  * phone's view of the PC while a model uses KesherAI's browser, the user's Chrome or the computer. A picture that
@@ -113,6 +116,22 @@ export function ControlLive() {
 
   const giveBack = () => run(() => api<{ takenOver: boolean }>("/api/browser/takeover", { method: "POST", body: { on: false } }).then((r) => setSt((s) => (s ? { ...s, takenOver: r.takenOver } : s))));
 
+    // CD-7: when a pending bubble sits unseen for 10 s, ask the server to push it to the phone (once per bubble text).
+    const bubbleRef = useRef<string | null>(null);
+    useEffect(() => {
+      const txt = st?.bubble?.pending ? st.bubble.text : null;
+      if (!txt) {
+        bubbleRef.current = null;
+        return;
+      }
+      if (bubbleRef.current === txt) return;
+      bubbleRef.current = txt;
+      const id = setTimeout(() => {
+        void api("/api/control/bubble-seen", { method: "POST", body: { text: txt } }).catch(() => undefined);
+      }, BUBBLE_PUSH_MS);
+      return () => clearTimeout(id);
+    }, [st?.bubble?.pending, st?.bubble?.text]);
+
   if (!st) return <section className="stack">{error ? <p className="error small">{error}</p> : <p className="muted">{L("טוען…", "Loading…")}</p>}</section>;
   const sources = liveSources(st);
   return (
@@ -158,11 +177,29 @@ export function ControlLive() {
       <ControlTaskCard task={st.task} enabled={st.computer.enabled} onChange={() => setKick((k) => k + 1)} />
 
       {st.approvals.map((a) => (
-        <div key={(a.ev as ApprovalEv).requestId} className="cl-approval">
-          <a className="small" href={`#/c/${a.conversationId}`} dir="auto">{a.title || L("צ׳אט", "Chat")}</a>
-          <ControlApproval convId={a.conversationId} ev={a.ev as ApprovalEv} pending />
-        </div>
-      ))}
+                <div key={(a.ev as ApprovalEv).requestId} className="cl-approval">
+                  <a className="small" href={`#/c/${a.conversationId}`} dir="auto">{a.title || L("צ׳אט", "Chat")}</a>
+                  <ControlApproval convId={a.conversationId} ev={a.ev as ApprovalEv} pending />
+                </div>
+              ))}
+
+              {/* CD-7: mirror of the overlay's pending yes/no bubble, with Stop. The phone sees this card while away. */}
+              {st.bubble?.pending && (
+                <div className="cl-approval cl-bubble" role="status" dir="auto">
+                  <p className="cl-bubble-text">{st.bubble.text}</p>
+                  <div className="cl-bubble-actions">
+                    <button type="button" className="primary" disabled={busy} onClick={() => void run(() => api("/api/control/tasks/answer", { method: "POST", body: { answer: "yes" } }), L("אושר", "Approved"))}>
+                      {L("כן", "Yes")}
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => void run(() => api("/api/control/tasks/answer", { method: "POST", body: { answer: "no" } }), L("נדחה", "Denied"))}>
+                      {L("לא", "No")}
+                    </button>
+                    <button type="button" className="cl-stop small" disabled={busy} onClick={() => void stopAll()}>
+                      ■ {L("עצור", "Stop")}
+                    </button>
+                  </div>
+                </div>
+              )}
 
       {sources.length > 0 ? (
         <div className="cl-view">

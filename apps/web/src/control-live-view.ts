@@ -19,6 +19,8 @@ export interface LiveState {
   approvals: Array<{ conversationId: string; title: string; ev: unknown }>;
   /** The computer task, running or ended in the last 10 minutes (routes/control-tasks.ts); null when none. */
   task?: ControlTaskView | null;
+  /** CD-7: the overlay's pending yes/no bubble, mirrored to the phone; null when none. */
+  bubble?: { text: string; pending: boolean } | null;
 }
 
 /** A computer task as the server gives it (packages/core/src/control-task.ts). */

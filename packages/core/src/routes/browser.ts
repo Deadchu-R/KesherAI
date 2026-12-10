@@ -186,15 +186,17 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
       log: mergeControlLog(b.log, c.log, lite ? 1 : 40),
       approvals: lite ? [] : s.conversations.pendingControl(),
       // The computer task (control-task.ts), running or ended in the last 10 minutes; lite: without its pictures.
-      task: (() => {
-        const t = s.controlTasks?.current();
-        if (!t) return null;
-        if (!lite) return t;
-        const { lastShot: _shot, ...rest } = t;
-        return { ...rest, steps: rest.steps.slice(-1).map(({ shotThumb: _t, ...st }) => st) };
-      })(),
-    };
-  });
+              task: (() => {
+                const t = s.controlTasks?.current();
+                if (!t) return null;
+                if (!lite) return t;
+                const { lastShot: _shot, ...rest } = t;
+                return { ...rest, steps: rest.steps.slice(-1).map(({ shotThumb: _t, ...st }) => st) };
+              })(),
+              // CD-7: the overlay's pending yes/no bubble (null when none), mirrored to the phone.
+               bubble: lite ? null : (s.controlTasks?.current()?.overlay?.bubble ?? null),
+            };
+          });
   /** A screen shows these chats' browser/computer approval cards now (`{ chats }`): their notification waits. */
   app.post<{ Body: { chats?: unknown } }>("/api/control/seen", async (req) => {
     const chats = Array.isArray(req.body?.chats) ? req.body.chats.filter((x): x is string => typeof x === "string") : [];
