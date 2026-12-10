@@ -19,4 +19,16 @@ object WearPaths {
     const val ANSWERED = "/kesher/answered"
     /** Watch -> phone: whether this app may show notifications ({notif}). */
     const val STATE = "/kesher/state"
+
+    // --- DataClient paths (persistent state, survives reconnect) ---
+
+    /** Phone -> watch: the status line as a DataItem ([WearDataClient]). */
+    const val DATA_STATUS = "/kesher/data/status"
+    /** Watch -> phone: the notification state as a DataItem ([WearDataClient]). */
+    const val DATA_STATE = "/kesher/data/state"
+
+    // --- ChannelClient paths (streaming audio) ---
+
+    /** Bidirectional audio stream ([WearChannelClient]). */
+    const val CHANNEL_AUDIO = "/kesher/channel/audio"
 }
