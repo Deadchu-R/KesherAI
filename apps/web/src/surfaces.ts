@@ -421,7 +421,7 @@ export const BUILT_IN: readonly ChatSurface[] = [
     kinds: ["design-publish"],
     card: () => import("./pages/DesignPublishFolder").then((m) => ({ default: m.PublishStatusCard })),
     panel: () => import("./pages/DesignPublishFolder").then((m) => ({ default: m.PublishStatusPanel })),
-    tools: ["design_publish_status"],
+    tools: ["design_publish_status", "design_drive_retry"],
   }),
   // The Designs approvals canvas (design_canvas_status): the canvas in the card (short) and the panel; its Approve / Reject / Publish buttons act directly (pages/DesignCanvas.tsx).
   viewSurface({

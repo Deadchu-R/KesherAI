@@ -151,8 +151,9 @@ test("design_publish_status opens the design-publish surface (only its own succe
   assert.equal(designPublishFromResult("design_publish_status", false, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: 1 } } }), undefined);
   assert.equal(designPublishFromResult("lead_status", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: 1 } } }), undefined);
   assert.equal(designPublishFromResult("design_publish_status", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: "x" } } }), undefined);
+  assert.equal(designPublishFromResult("design_drive_retry", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: 2 } } })?.id, "design-publish-2", "the Drive retry shows the same card, now with the new Drive state");
   const s = BUILT_IN.find((x) => x.id === "design-publish")!;
-  assert.deepEqual([s.kinds, s.tools, s.phone], [["design-publish"], ["design_publish_status"], "view+ask"]);
+  assert.deepEqual([s.kinds, s.tools, s.phone], [["design-publish"], ["design_publish_status", "design_drive_retry"], "view+ask"]);
 });
 
 import { COMPANION_DATA_KIND, companionFromResult } from "./companion-surface.js";

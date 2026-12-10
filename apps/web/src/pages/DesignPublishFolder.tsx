@@ -44,6 +44,15 @@ export interface BatchSummary {
   failed: Array<{ id: string; error: string }>;
 }
 
+/** A batch's copy in Google Drive as the PC keeps it (design-drive-ledger.ts `DriveView`): what is up, what is left, the links. */
+export interface DriveCopyView {
+  uploaded: number;
+  total: number;
+  pending: Array<{ file: string; error?: string }>;
+  link?: string;
+  designs: Array<{ folder: string; link: string; board?: string }>;
+}
+
 /** The answer of "Publish all to folder" (`POST .../publish-folder/all`). */
 interface BatchResult extends BatchSummary {
   indexPath: string;
@@ -60,6 +69,8 @@ interface FolderInfo {
   lastBatch?: BatchSummary;
   /** The optional copy to the user's Google Drive: whether the Google sign-in exists and whether the switch is on. */
   drive: { available: boolean; on: boolean };
+  /** The last batch's copy in Drive, when one was tried. */
+  lastDrive?: DriveCopyView;
   incoming: IncomingItem[];
 }
 
@@ -89,7 +100,7 @@ function CheckLine({ check }: { check: DirCheck }) {
  *
  * @param r - The batch (just run, or the last one kept on the PC; `done` is only on a fresh one).
  */
-function BatchLine({ r }: { r: BatchSummary & Pick<BatchResult, "drive"> }) {
+function BatchLine({ r, driveShown = false }: { r: BatchSummary & Pick<BatchResult, "drive">; driveShown?: boolean }) {
   return (
     <div className="stack dpub-result" role="status" aria-live="polite">
       <span className={`dpub-linetext ${r.failed.length ? "dpub-bad" : ""}`} dir="auto">
@@ -97,7 +108,7 @@ function BatchLine({ r }: { r: BatchSummary & Pick<BatchResult, "drive"> }) {
       </span>
       {r.failed.slice(0, 5).map((f) => <span key={f.id} className="small dpub-bad dpub-linetext" dir="auto"><bdi dir="ltr">{f.id}</bdi>: {f.error}</span>)}
       {r.failed.length > 5 && <span className="small muted">{L(`ועוד ${r.failed.length - 5}`, `and ${r.failed.length - 5} more`)}</span>}
-      {r.drive && (
+      {r.drive && !driveShown && (
         <span className={`small dpub-linetext ${r.drive.failed.length ? "dpub-bad" : "muted"}`} dir="auto">
           ☁ {L(`Google Drive: הועלו ${r.drive.uploaded} קבצים`, `Google Drive: ${r.drive.uploaded} files uploaded`)}{r.drive.failed.length ? `, ${L("נכשלו", "failed")} ${r.drive.failed.length}: ${r.drive.failed[0]!.error}` : ""}
           {r.drive.link && <> · <a href={r.drive.link} target="_blank" rel="noreferrer">{L("פתח ב-Drive", "Open in Drive")}</a></>}
@@ -108,6 +119,44 @@ function BatchLine({ r }: { r: BatchSummary & Pick<BatchResult, "drive"> }) {
         <PathText path={r.dir} />
         <button type="button" className="ghost dpub-copy" aria-label={L("העתק נתיב", "Copy path")} onClick={() => copyPath(r.dir)}>⧉</button>
       </span>
+    </div>
+  );
+}
+
+/**
+ * The last batch's copy in Google Drive: how many files are up, a link to the batch folder, a link per design (its
+ * folder and its board page), and, when some files are not up yet, the reason and one button that sends only those.
+ * The button is this page's own API call (no chat message, no model turn), so it works from the phone and in the chat.
+ *
+ * @param view - What the PC kept of the Drive copy.
+ * @param reload - Reloads the folder info after a retry.
+ */
+export function DriveCopy({ view, reload }: { view: DriveCopyView; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const retry = () => {
+    setBusy(true);
+    void api<{ run: { uploaded: number; failed: unknown[] } }>(`${INFO_URL}/drive/retry`, { method: "POST", body: {} })
+      .then((r) => toast(L(`הועלו ${r.run.uploaded} קבצים`, `${r.run.uploaded} files uploaded`)), (e) => toast((e as Error).message))
+      .finally(() => { setBusy(false); reload(); });
+  };
+  const left = view.pending.length;
+  return (
+    <div className="stack dpub-drivecopy" role="status" aria-live="polite">
+      <span className={`small dpub-linetext ${left ? "dpub-bad" : "muted"}`} dir="auto">
+        ☁ {L(`Google Drive: ${view.uploaded} מתוך ${view.total} קבצים`, `Google Drive: ${view.uploaded} of ${view.total} files`)}
+        {view.link && <> · <a href={view.link} target="_blank" rel="noreferrer">{L("פתח ב-Drive", "Open in Drive")}</a></>}
+      </span>
+      {view.designs.slice(0, 6).map((d) => (
+        <span key={d.folder} className="row wrap small dpub-linetext dpub-design">
+          <bdi dir="ltr" className="dpub-linetext">{d.folder}</bdi>
+          <a href={d.link} target="_blank" rel="noreferrer">{L("תיקייה", "Folder")}</a>
+          {d.board && <a href={d.board} target="_blank" rel="noreferrer">{L("הלוח", "Board")}</a>}
+        </span>
+      ))}
+      {view.designs.length > 6 && <span className="small muted">{L(`ועוד ${view.designs.length - 6}`, `and ${view.designs.length - 6} more`)}</span>}
+      {view.pending.slice(0, 3).map((f) => <span key={f.file} className="small dpub-bad dpub-linetext" dir="auto"><bdi dir="ltr">{f.file}</bdi>{f.error ? `: ${f.error}` : ""}</span>)}
+      {left > 3 && <span className="small muted">{L(`ועוד ${left - 3} שלא עלו`, `and ${left - 3} more not up`)}</span>}
+      {left > 0 && <button type="button" disabled={busy} onClick={retry}>☁ {busy ? L("מעלה…", "Uploading…") : L(`שלח את ${left} הקבצים שנשארו`, `Send the ${left} files left`)}</button>}
     </div>
   );
 }
@@ -141,7 +190,8 @@ export function PublishAllBox({ approved, reload }: { approved: number; reload: 
         {info && !info.check.writable && <CheckLine check={info.check} />}
       </div>
       {err && <span className="small dpub-bad dpub-linetext" role="alert" dir="auto">⚠ {err}</span>}
-      {last && <BatchLine r={last} />}
+      {last && <BatchLine r={last} driveShown={!!info?.lastDrive} />}
+      {info?.lastDrive && <DriveCopy view={info.lastDrive} reload={load} />}
     </div>
   );
 }
@@ -272,7 +322,7 @@ export function PublishFolderPanel({ approved, reload, withBatch = true }: { app
  * where the batch button acts directly (no chat message, no model turn).
  */
 export function PublishStatusCard() {
-  const { info } = useFolderInfo();
+  const { info, load } = useFolderInfo();
   return (
     <div className="item-card dpub-card" dir="auto">
       <div className="row">
@@ -285,7 +335,8 @@ export function PublishStatusCard() {
       </div>
       {info && <PathText path={info.dir} />}
       {info && <CheckLine check={info.check} />}
-      {info?.lastBatch && <BatchLine r={info.lastBatch} />}
+      {info?.lastBatch && <BatchLine r={info.lastBatch} driveShown={!!info.lastDrive} />}
+      {info?.lastDrive && <DriveCopy view={info.lastDrive} reload={load} />}
     </div>
   );
 }

@@ -105,6 +105,19 @@ const MOCKS = [
   [new RegExp(`/api/conversations/${CHAT.id}-(sched|device)$`), null], // placeholder, replaced below per screen
 ];
 
+/** The publish folder's answer with a half-uploaded Drive copy: long design names, long errors, many designs (check for overflow). */
+const PUBLISH_DRIVE_MOCK = [
+  [/\/api\/design-proposals\/publish-folder$/, () => ({
+    dir: `C:\\Users\\someone\\${"very-long-folder-name-".repeat(4)}`, isDefault: false, check: { exists: true, writable: true, reason: "", looksLikeDrive: false }, approved: 3,
+    lastBatch: { batchId: "b-20261210-1", at, dir: "C:\\x\\publish", written: 8, failed: [] }, drive: { available: true, on: true }, incoming: [],
+    lastDrive: {
+      uploaded: 20, total: 34, link: "https://drive.google.com/drive/folders/top1",
+      designs: Array.from({ length: 8 }, (_, i) => ({ folder: `${i % 2 ? "ScreenWithAVeryLongNameThatMustWrap" : LONG_EN.slice(0, 50)}-t${i}`, link: "https://drive.google.com/drive/folders/f" + i, board: "https://drive.google.com/file/d/b" + i + "/view" })),
+      pending: Array.from({ length: 5 }, (_, i) => ({ file: `Design-t${i}/${"long-file-name-".repeat(3)}.png`, error: i % 2 ? LONG_HE : LONG_EN })),
+    },
+  })],
+];
+
 /** The weekly editor's real server answers need no mock; these are the POSTs the study quiz makes. */
 const POSTS = [
   [/\/api\/study\/courses\/c1\/quiz$/, () => QUIZ],
@@ -369,6 +382,7 @@ const SCREENS = [
   { id: "processor-card", expect: /(מעבד|Processor)/i, label: "Settings > Computer: Processor card (models in memory, Stop, warning)", hash: "#/settings/computer", mocks: PROC_MOCKS, scroll: /(מעבד|Processor)/, focus: ".card" },
   // The chat's status cards on the shared `.card-head` (18 px title): the longest titles and states at 390 px.
   { id: "chat-stale-card", expect: /(משימות שמחכות יותר מדי|Tasks waiting too long)/, label: "Chat: stale-move card (card head, 18 px title)", chat: () => chatWith("stale_move_status", "stale-move", { at: now }), focus: ".item-card, .status-card" },
+  { id: "chat-design-publish-card", expect: /(Google Drive)/, label: "Chat: design publish card with a half-uploaded Drive copy (links per design, Send the rest)", chat: () => chatWith("design_publish_status", "design-publish", { at: now }), mocks: PUBLISH_DRIVE_MOCK, focus: ".item-card, .status-card" },
   { id: "chat-processor-card", expect: /(מעבד|Processor|מודלים|models)/i, label: "Chat: processor card (card head, models in memory)", chat: () => chatWith("processor_status", "processor", { at: now }), mocks: PROC_MOCKS, focus: ".item-card, .status-card" },
   { id: "chat-dispatcher-card", expect: /(מתזמן המשימות|Task dispatcher)/, label: "Chat: dispatcher card (card head)", chat: () => chatWith("dispatcher_status", "dispatcher", { at: now }), seed: seedInbox, focus: ".item-card, .status-card" },
   { id: "health-app-memory", expect: /(זיכרון|memory)/i, label: "Health: App memory (opened)", hash: "#/health", mocks: MEM_MOCK, steps: async (p) => { await click(p, /(זיכרון של KesherAI|KesherAI.s memory|App memory|זיכרון האפליקציה)/i); await p.waitForTimeout(600); }, focus: ".card" },
