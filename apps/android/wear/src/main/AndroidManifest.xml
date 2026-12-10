@@ -64,5 +64,13 @@
             <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT" />
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="300" />
         </service>
+        <!-- Glance widget (dual-service with PendingTileService): renders on Wear OS 4-7 alongside the Tile. -->
+        <receiver android:name=".GlanceWearWidgetReceiver" android:exported="true" android:label="@string/tile_label"
+            android:icon="@drawable/kesher_pending">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/glance_wear_widget" />
+        </receiver>
     </application>
 </manifest>

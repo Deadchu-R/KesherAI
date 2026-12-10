@@ -70,16 +70,21 @@ data class Status(
                 val tasks = o.getInt("tasks")
                 val approvals = o.getInt("approvals")
                 if (tasks < 0 || approvals < 0) null else Status(
-                    tasks,
-                    approvals,
-                    o.getBoolean("quiet"),
-                    o.optString("short").take(12),
-                    // An older phone has no tasksShort: count it here the same way the computer does.
-                    o.optString("tasksShort").take(2).ifEmpty { if (tasks > 9) "9+" else tasks.toString() },
-                    line.optString("he").take(MAX_TEXT),
-                    line.optString("en").take(MAX_TEXT),
-                    until,
-                )
+                                      tasks,
+                                      approvals,
+                                      o.getBoolean("quiet"),
+                                      // Wear OS SHORT_TEXT complications allow at most 7 characters; truncate anything longer so the
+                                      // watch face never rejects or truncates the value itself.
+                                      o.optString("short").take(Pending.MAX_SHORT_CHARS),
+                                      // An older phone has no tasksShort: count it here the same way the computer does, still capped
+                                      // to the complication's limit.
+                                      o.optString("tasksShort").take(Pending.MAX_SHORT_CHARS).ifEmpty {
+                                          (if (tasks > 9) "9+" else tasks.toString()).take(Pending.MAX_SHORT_CHARS)
+                                      },
+                                      line.optString("he").take(MAX_TEXT),
+                                      line.optString("en").take(MAX_TEXT),
+                                      until,
+                                  )
             }
         } catch (e: Exception) {
             null

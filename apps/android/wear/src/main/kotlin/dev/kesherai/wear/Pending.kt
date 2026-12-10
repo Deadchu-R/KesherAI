@@ -26,9 +26,12 @@ object Pending {
     fun freshForMs(cards: List<Card>, now: Long): Long =
         cards.mapNotNull { it.expiresAt }.filter { it > now }.minOrNull()?.let { maxOf(1000L, it - now) } ?: IDLE_REFRESH_MS
 
+    /** The longest text Wear OS allows in a SHORT_TEXT complication slot. */
+    const val MAX_SHORT_CHARS = 7
+
     /**
      * The complication's short text: the count, "9+" above nine, and a "!" when a high-risk ask is among them (it needs
-     * the phone).
+     * the phone). Always at most [MAX_SHORT_CHARS] characters so the watch face never truncates or rejects it.
      *
      * @param cards - The open cards.
      * @param now - The time (ms).
@@ -36,7 +39,8 @@ object Pending {
     fun shortText(cards: List<Card>, now: Long): String {
         val open = cards.filter { !it.expired(now) }
         val n = if (open.size > 9) "9+" else open.size.toString()
-        return if (open.any { it.high }) "$n!" else n
+        val raw = if (open.any { it.high }) "$n!" else n
+        return raw.take(MAX_SHORT_CHARS)
     }
 
     /** The newest waiting card (the one the Tile names), or null. */
