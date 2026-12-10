@@ -1,0 +1,303 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-10T21:30:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "ReviewSurfaceCard",
+   "title": "סקירת שינויים בכרטיס הצ'אט: דיף, קבצים ואישור / דחייה / בקשת שינויים",
+   "titleEn": "Review surface in chat card: diff, files and Approve / Reject / Ask for changes",
+   "route": "#/c/rv1",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": ".review-pane"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations/rv1",
+     "json": {
+      "id": "rv1",
+      "projectId": null,
+      "title": "תיקון באג ב-parser",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "18m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "rv1",
+       "status": "waiting",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "user",
+        "text": "תקן את הבאג ב-parser שלא מטפל בשורות ריקות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "12m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הוספתי בדיקה לשורה ריקה ועדכנתי את הטסט."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_result",
+        "callId": "k1",
+        "name": "task_review_status",
+        "input": {
+         "task_id": "c-20261210-07"
+        },
+        "result": {
+         "ok": true
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "surface",
+        "surface": "review",
+        "data": {
+         "taskId": "c-20261210-07"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/rv1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/rv1/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/task-inbox/tasks/c-20261210-07/review",
+     "method": "GET",
+     "json": {
+      "id": "c-20261210-07",
+      "title": "Parser: skip empty lines before trim",
+      "branch": "gcli/c-20261210-07-parser-empty",
+      "base": "main",
+      "source": "git",
+      "added": 6,
+      "removed": 1,
+      "totalFiles": 2,
+      "truncated": false,
+      "actions": {
+       "approve": true,
+       "reject": true,
+       "changes": true
+      },
+      "prNumber": 87,
+      "files": [
+       {
+        "path": "packages/core/src/parser.ts",
+        "status": "modified",
+        "added": 4,
+        "removed": 1,
+        "binary": false,
+        "patch": "@@ -42,7 +42,10 @@ export function parseBlock(text: string) {\n   const lines = text.split(/\\r?\\n/);\n   const out: string[] = [];\n   for (const raw of lines) {\n-    const line = raw.trim();\n+    if (!raw.trim()) continue;\n+    const line = raw.trim();\n     if (line.startsWith(\"#\")) continue;\n     out.push(line);\n   }\n"
+       },
+       {
+        "path": "packages/core/src/parser.test.ts",
+        "status": "modified",
+        "added": 2,
+        "removed": 0,
+        "binary": false,
+        "patch": "@@ -18,6 +18,8 @@ test(\"parseBlock skips comments\", () => {\n   expect(parseBlock(\"# hi\\nok\")).toEqual([\"ok\"]);\n });\n \n+test(\"parseBlock skips empty lines\", () => {\n+  expect(parseBlock(\"a\\n\\n  \\nb\")).toEqual([\"a\", \"b\"]);\n+});\n"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox/tasks/c-20261210-07/review/*",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "ReviewSurfacePanel",
+   "title": "סקירת שינויים בפאנל צד: דיף מלא עם אישור, דחייה ובקשת שינויים",
+   "titleEn": "Review surface side panel: full diff with Approve, Reject and Ask for changes",
+   "route": "#/c/rv2",
+   "height": {
+    "desktop": 1200,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".review-pane"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations/rv2",
+     "json": {
+      "id": "rv2",
+      "projectId": null,
+      "title": "Fix parser empty-line bug",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "25m"
+      },
+      "updatedAt": {
+       "$ago": "4m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "rv2",
+       "status": "waiting",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "25m"
+        },
+        "type": "user",
+        "text": "Fix the parser bug that crashes on blank lines"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "16m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Added an empty-line guard and a regression test."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "k1",
+        "name": "task_review_status",
+        "input": {
+         "task_id": "c-20261210-08"
+        },
+        "result": {
+         "ok": true
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "surface",
+        "surface": "review",
+        "data": {
+         "taskId": "c-20261210-08"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/rv2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/rv2/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/task-inbox/tasks/c-20261210-08/review",
+     "method": "GET",
+     "json": {
+      "id": "c-20261210-08",
+      "title": "Parser: skip empty lines before trim",
+      "branch": "gcli/c-20261210-08-parser-empty",
+      "base": "main",
+      "source": "git",
+      "added": 6,
+      "removed": 1,
+      "totalFiles": 2,
+      "truncated": false,
+      "actions": {
+       "approve": true,
+       "reject": true,
+       "changes": true
+      },
+      "prNumber": 88,
+      "files": [
+       {
+        "path": "packages/core/src/parser.ts",
+        "status": "modified",
+        "added": 4,
+        "removed": 1,
+        "binary": false,
+        "patch": "@@ -42,7 +42,10 @@ export function parseBlock(text: string) {\n   const lines = text.split(/\\r?\\n/);\n   const out: string[] = [];\n   for (const raw of lines) {\n-    const line = raw.trim();\n+    if (!raw.trim()) continue;\n+    const line = raw.trim();\n     if (line.startsWith(\"#\")) continue;\n     out.push(line);\n   }\n"
+       },
+       {
+        "path": "packages/core/src/parser.test.ts",
+        "status": "modified",
+        "added": 2,
+        "removed": 0,
+        "binary": false,
+        "patch": "@@ -18,6 +18,8 @@ test(\"parseBlock skips comments\", () => {\n   expect(parseBlock(\"# hi\\nok\")).toEqual([\"ok\"]);\n });\n \n+test(\"parseBlock skips empty lines\", () => {\n+  expect(parseBlock(\"a\\n\\n  \\nb\")).toEqual([\"a\", \"b\"]);\n+});\n"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox/tasks/c-20261210-08/review/*",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ]
+  }
+ ]
+}
