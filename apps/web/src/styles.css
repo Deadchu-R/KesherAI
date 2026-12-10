@@ -539,7 +539,23 @@ html, body { overflow-x: hidden; }
   .bar-seg { margin-inline-start: 6px; }
 }
 
-/* A chat that is working (pulsing) or waiting for you (amber), shown in the sidebar. */
+/* The live VRAM/RAM allocation bar and loaded-model chips in the header (MemoryBar.tsx). */
+.mem-bar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mem-meter { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mem-label { font-weight: 600; letter-spacing: .02em; }
+.mem-track { width: 72px; height: 6px; border-radius: 3px; background: var(--panel-2); border: 1px solid var(--border); overflow: hidden; flex: none; }
+.mem-fill { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .6s ease; }
+.mem-fill.ram { background: var(--muted); }
+.mem-val { color: var(--text); }
+.mem-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 200px; padding: 2px 4px 2px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel-2); font-size: 11.5px; color: var(--text); }
+[dir="rtl"] .mem-chip { padding: 2px 8px 2px 4px; }
+.mem-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mem-chip-x { flex: none; width: 18px; height: 18px; padding: 0; display: inline-grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 13px; line-height: 1; cursor: pointer; }
+.mem-chip-x:hover:not(:disabled) { background: var(--raised); color: var(--bad); }
+.mem-chip-x:disabled { opacity: .5; cursor: default; }
+/* Narrow screens: keep the bar to one compact line. */
+@media (max-width: 760px) { .mem-track { width: 44px; } .mem-chip { max-width: 120px; } }
+@media (max-width: 420px) { .mem-val { display: none; } }
 .conv-link { display: flex; align-items: center; gap: 6px; }
 .conv-link .conv-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conv-live { flex: none; width: 8px; height: 8px; border-radius: 50%; }

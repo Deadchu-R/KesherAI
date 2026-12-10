@@ -7,6 +7,7 @@ import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 import { useAppMenu } from "./AppMenu";
 import { categoryStyle } from "./category-hue";
 import { LeadBadge } from "./pages/LeadLive";
+import { MemoryBar } from "./MemoryBar";
 import { desktop } from "./library";
 import { api, appHome, disconnectComputer, isRemote } from "./api";
 import { getLocale, setLocale, t } from "./i18n";
@@ -176,6 +177,7 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="4.8" stroke="currentColor" strokeWidth="1.6" fill="none" /><path d="M11.2 11.2 15 15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
         </button>
         <ComputerTabs host={host} />
+        <MemoryBar />
         <UpdateButton />
         <DesignAssistant />
         <InboxBell />
