@@ -5,6 +5,7 @@ import { toast } from "../library";
 import { closePanel, openSurface } from "../ArtifactPanel";
 import { CompanionChat } from "./CompanionChat";
 import { CompanionPhoneLink } from "./CompanionPhoneLink";
+import { CompanionConnection } from "./CompanionConnection";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { startPolling } from "../poll";
 
@@ -124,6 +125,10 @@ export function CompanionPage() {
 function CompanionBody() {
   const { s, setS, gone } = useCompanion();
   const [busy, setBusy] = useState("");
+  const [connection, setConnection] = useState<{ available: boolean; address?: string; canReveal: boolean } | null>(null);
+  useEffect(() => {
+    void api<{ available: boolean; address?: string; canReveal: boolean }>("/api/companion/connection").then(setConnection, () => undefined);
+  }, []);
 
   /** Sends one command and shows the Companion's own answer in the page's language. */
   async function run(name: string, arg?: boolean) {
@@ -168,6 +173,7 @@ function CompanionBody() {
           <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{autostartLabel(s.system)}</span>
         </label>
       )}
+      <CompanionConnection connection={connection} live={s ? s.app.apiAnswering : gone ? false : null} />
       {!gone && <CompanionPhoneLink />}
       {/* The tray icon is Windows-only (tray.ts pickTray); macOS and Linux have no tray menu to describe. */}
       {(!s?.system || s.system === "win32") && <section className="card stack">
