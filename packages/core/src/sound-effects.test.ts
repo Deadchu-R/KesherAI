@@ -95,7 +95,7 @@ test("the new effects work in a track's chain too", () => {
 });
 
 test("the threshold sliders: values are clamped, and a higher gate threshold mutes louder sound", () => {
-  assert.deepEqual(cleanFxOpts(undefined), { gate: { threshold: -45 }, deess: { threshold: -30 } });
+  assert.deepEqual(cleanFxOpts(undefined), { gate: { threshold: -45 }, deess: { threshold: -30 }, limiter: { ceiling: -1 }, chorus: { mix: 50 }, widen: { amount: 160 } });
   assert.equal(cleanFxOpts({ gate: { threshold: -500 } }).gate.threshold, FX_RANGE.gate.min);
   assert.equal(cleanFxOpts({ deess: { threshold: 99 } }).deess.threshold, FX_RANGE.deess.max);
   assert.equal(cleanFxOpts({ gate: { threshold: NaN }, deess: { threshold: "x" } }).gate.threshold, -45);
@@ -159,4 +159,26 @@ test("widen scales only the side: mono stays the same, opposite channels get lou
   widen(one, 0, RATE, 2);
   assert.deepEqual(one[0], keep);
   assert.ok(["limiter", "chorus", "widen"].every((n) => EFFECTS.includes(n)));
+});
+
+test("the ceiling, chorus and width sliders reach their effects, and bad values fall back to the defaults", () => {
+  const sine = () => [Float32Array.from({ length: 2000 }, (_, i) => 1.5 * Math.sin(i / 20))];
+  const peak = (c: Float32Array) => c.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+  const a = sine(), b = sine();
+  applyEffect("limiter", a, 0, 2000, 44100, { limiter: { ceiling: -6 } });
+  applyEffect("limiter", b, 0, 2000, 44100);
+  assert.ok(peak(a[0]!) <= Math.pow(10, -6 / 20) + 1e-4, "the slider's ceiling is kept");
+  assert.ok(peak(b[0]!) > peak(a[0]!) && peak(b[0]!) <= Math.pow(10, -1 / 20) + 1e-4, "no slider: the -1 dB default");
+  const wide = [new Float32Array(100).fill(0.4), new Float32Array(100).fill(0.2)];
+  applyEffect("widen", wide, 0, 100, 44100, { widen: { amount: 0 } });
+  assert.ok(Math.abs(wide[0]![5]! - 0.3) < 1e-6 && Math.abs(wide[1]![5]! - 0.3) < 1e-6, "width 0 is mono");
+  const w2 = [new Float32Array(100).fill(0.4), new Float32Array(100).fill(0.2)];
+  applyEffect("widen", w2, 0, 100, 44100, { widen: { amount: 200 } });
+  assert.ok(Math.abs(w2[0]![5]! - 0.5) < 1e-6, "width 200 doubles the side");
+  const dry = [Float32Array.from({ length: 4000 }, (_, i) => 0.5 * Math.sin(i / 10))], same = [Float32Array.from(dry[0]!)];
+  applyEffect("chorus", same, 0, 4000, 44100, { chorus: { mix: 0 } });
+  assert.deepEqual(Array.from(same[0]!), Array.from(dry[0]!), "mix 0 leaves the sound alone");
+  assert.equal(cleanFxOpts({ limiter: { ceiling: -90 }, chorus: { mix: 500 }, widen: { amount: "x" } }).limiter.ceiling, FX_RANGE.limiter.min);
+  assert.equal(cleanFxOpts({ chorus: { mix: 500 } }).chorus.mix, 100);
+  assert.equal(cleanFxOpts({ widen: { amount: "x" } }).widen.amount, 160);
 });
