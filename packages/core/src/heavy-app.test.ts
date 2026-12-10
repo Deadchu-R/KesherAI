@@ -268,10 +268,10 @@ test("the model processes run at a lower priority while heavy and get theirs bac
   assert.equal(calls.filter((c) => c === "back").length, 1);
 });
 
-test("graphics rule on Windows (WDDM, memory not reported): 3D use alone at 60% or more counts", () => {
+test("graphics rule on Windows (WDDM, memory not reported): 3D use alone at 30% or more counts", () => {
   const gpu = (vramMb: number, gpuPct: number, name = "GTA5.exe") => ({ games: [], gpu: [{ name, vramMb, gpuPct }] });
   assert.deepEqual(heavyHits(gpu(0, 75), {}), ["GTA5"]);
-  assert.deepEqual(heavyHits(gpu(0, 50), {}), [], "under 60% with unknown memory");
+  assert.deepEqual(heavyHits(gpu(0, 20), {}), [], "under 30% with unknown memory");
   assert.deepEqual(heavyHits(gpu(0, 95, "llama-server"), {}), [], "never KesherAI's own");
 });
 
@@ -335,7 +335,7 @@ test("LosslessScaling alone is not a game, but a rule can still make it count", 
 
 test("thresholds: the defaults are today's numbers, CPU and RAM rules are off, a missing or broken saved value falls back", () => {
   assert.deepEqual(resolveThresholds(), THRESHOLD_DEFAULTS);
-  assert.deepEqual([THRESHOLD_DEFAULTS.vramMb, THRESHOLD_DEFAULTS.gpuPct, THRESHOLD_DEFAULTS.gpuPctAlone, THRESHOLD_DEFAULTS.cpuOn, THRESHOLD_DEFAULTS.ramOn], [500, 30, 60, false, false]);
+  assert.deepEqual([THRESHOLD_DEFAULTS.vramMb, THRESHOLD_DEFAULTS.gpuPct, THRESHOLD_DEFAULTS.gpuPctAlone, THRESHOLD_DEFAULTS.cpuOn, THRESHOLD_DEFAULTS.ramOn], [500, 15, 30, false, false]);
   const t = resolveThresholds({ gpuPct: 500, vramMb: -5, cpuSeconds: Number.NaN, ramGb: 16.4, cpuOn: "yes" as unknown as boolean });
   assert.deepEqual([t.gpuPct, t.vramMb, t.cpuSeconds, t.ramGb, t.cpuOn], [100, 0, 60, 16, false]);
 });
@@ -375,8 +375,8 @@ test("why: each hit names the program, the rule and the number that tripped it",
   const by = Object.fromEntries(why.map((r) => [r.app, r]));
   assert.equal(by["Slay the Spire 2"]?.kind, "game");
   assert.equal(by["Blender"]?.kind, "fullscreen");
-  assert.deepEqual(by["render"], { app: "render", kind: "gpu", value: 72, limit: 30, vramMb: 2100 });
-  assert.deepEqual(by["wddm"], { app: "wddm", kind: "gpu", value: 65, limit: 60, vramMb: 0 });
+  assert.deepEqual(by["render"], { app: "render", kind: "gpu", value: 72, limit: 15, vramMb: 2100 });
+  assert.deepEqual(by["wddm"], { app: "wddm", kind: "gpu", value: 65, limit: 30, vramMb: 0 });
   assert.deepEqual(by["sim"], { app: "sim", kind: "cpu", value: 55, limit: 40, seconds: 61 });
   assert.deepEqual(by["big"], { app: "big", kind: "ram", value: 7, limit: 6 });
 });
@@ -452,4 +452,10 @@ test("GPU counters: broken lines and unknown processes do not break the reading"
   assert.deepEqual(six, { name: "pid 6", vramMb: 2, gpuPct: 15 }, "only 3D engines count, and they add up");
   assert.equal(out.find((p) => p.name === "pid 5")!.vramMb, 0, "a number that cannot be read counts as 0");
   assert.equal(out.length, 2, "lines without a process id are dropped");
+});
+
+test("a game at 27.6% 3D use with its memory known counts (MiniXS froze a game at the old 30% limit, 2026-12-10)", () => {
+  const gpu = (vramMb: number, gpuPct: number) => ({ games: [], gpu: [{ name: "MiniXS.exe", vramMb, gpuPct }] });
+  assert.deepEqual(heavyHits(gpu(4096, 27.6), {}), ["MiniXS"]);
+  assert.deepEqual(heavyHits(gpu(4096, 5), {}), [], "idle: not a game");
 });

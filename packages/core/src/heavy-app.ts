@@ -121,12 +121,12 @@ export const NOT_HEAVY = new Set([
 
 /** The gate for the graphics rule: more than this much video memory and more than this much 3D use (the defaults). */
 export const GPU_VRAM_MB = 500;
-export const GPU_PCT = 30;
+export const GPU_PCT = 15; // 2026-12-10: was 30; a game (MiniXS) at 27.6% 3D use was missed and froze (Roee 23:08)
 /**
  * Windows (WDDM) drivers often do not report a process's video memory ("-" in pmon, read as 0): a process whose
  * memory is unknown counts when its 3D use alone is this high.
  */
-export const GPU_PCT_ALONE = 60;
+export const GPU_PCT_ALONE = 30; // 2026-12-10: was 60
 
 /**
  * What counts as a game by how much a program takes (Roee, 8.12: "what counts as a game is by how much it takes").
