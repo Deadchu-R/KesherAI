@@ -140,6 +140,8 @@ export interface EngineAgentCard {
   artifacts: string[];
   /** The scene diffs or previews of its changes. */
   diffs: string[];
+  /** Visual captures (snapshot + local-model summary) linked to engine tool executions. */
+  captures: VisualCapture[];
   verification: VerifyCheck[];
   /** The checks failed once and the job went back to the same agent. */
   retried: boolean;
@@ -148,11 +150,24 @@ export interface EngineAgentCard {
   report?: string;
 }
 
+/** A viewport/scene snapshot plus a local-model summary linked to one engine tool execution. */
+export interface VisualCapture {
+  /** The tool that triggered the capture. */
+  tool: string;
+  /** Snapshot image id or path (empty when the snapshot failed). */
+  snapshot?: string;
+  /** Local-model summary of the snapshot (empty when unavailable). */
+  summary?: string;
+  /** ISO timestamp of the capture. */
+  at: string;
+}
+
 /** What changes the step card while the job runs. */
 export type EngineAgentEvent =
   | { type: "start"; agent: SpecialistId; engine?: GameEngineId; job: string }
   | { type: "step"; line: string }
   | { type: "change"; artifact?: string; diff?: string }
+  | { type: "visual"; capture: VisualCapture }
   | { type: "verify"; checks: VerifyCheck[] }
   | { type: "retry" }
   | { type: "end"; report: string };
@@ -170,14 +185,16 @@ const keep = (list: string[], v: string) => (v && !list.includes(v) ? [...list, 
  * @returns The new card (the old one is not changed).
  */
 export function reduceEngineAgent(s: EngineAgentCard | undefined, e: EngineAgentEvent): EngineAgentCard | undefined {
-  if (e.type === "start") return { agent: e.agent, ...(e.engine ? { engine: e.engine } : {}), job: e.job.slice(0, 300), steps: [], artifacts: [], diffs: [], verification: [], retried: false, state: "running" };
-  if (!s) return s;
-  switch (e.type) {
-    case "step":
-      return { ...s, steps: [...s.steps, e.line.slice(0, 160)].slice(-MAX_LINES) };
-    case "change":
-      return { ...s, artifacts: keep(s.artifacts, (e.artifact ?? "").slice(0, 200)), diffs: keep(s.diffs, (e.diff ?? "").slice(0, 2000)) };
-    case "verify":
+  if (e.type === "start") return { agent: e.agent, ...(e.engine ? { engine: e.engine } : {}), job: e.job.slice(0, 300), steps: [], artifacts: [], diffs: [], captures: [], verification: [], retried: false, state: "running" };
+      if (!s) return s;
+      switch (e.type) {
+        case "step":
+          return { ...s, steps: [...s.steps, e.line.slice(0, 160)].slice(-MAX_LINES) };
+        case "change":
+          return { ...s, artifacts: keep(s.artifacts, (e.artifact ?? "").slice(0, 200)), diffs: keep(s.diffs, (e.diff ?? "").slice(0, 2000)) };
+        case "visual":
+          return { ...s, captures: [...s.captures, e.capture].slice(-MAX_LINES) };
+        case "verify":
       return { ...s, verification: e.checks, state: "verifying" };
     case "retry":
       return { ...s, retried: true, state: "running" };
@@ -213,7 +230,10 @@ export function parseEngineAgentCard(v: unknown): EngineAgentCard | undefined {
     steps: strings(v.steps),
     artifacts: strings(v.artifacts),
     diffs: strings(v.diffs),
-    verification: (Array.isArray(v.verification) ? v.verification : [])
+          captures: Array.isArray(v.captures)
+            ? v.captures.filter((c): c is Record<string, unknown> => isObj(c) && typeof c.tool === "string" && typeof c.at === "string").map((c) => ({ tool: String(c.tool), ...(typeof c.snapshot === "string" ? { snapshot: c.snapshot } : {}), ...(typeof c.summary === "string" ? { summary: c.summary } : {}), at: String(c.at) }))
+            : [],
+          verification: (Array.isArray(v.verification) ? v.verification : [])
       .filter((c): c is Record<string, unknown> => isObj(c) && steps.includes(c.step as VerifyStep))
       .map((c) => ({ step: c.step as VerifyStep, ok: c.ok === true, detail: typeof c.detail === "string" ? c.detail : "", ...(c.skipped === true ? { skipped: true } : {}) })),
     retried: v.retried === true,

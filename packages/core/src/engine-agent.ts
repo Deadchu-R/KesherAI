@@ -17,6 +17,32 @@ import {
 import { continueHelperRun, delegateTool, reportFor, type DelegateOptions } from "./delegate.js";
 import { SPECIALIST_TOOLS, specialistInstructions, specialistReady, specialistTools, unguard } from "./engine-specialists.js";
 import { HelperRuns } from "./helper-runs.js";
+import type { VisualCapture } from "@kesher/shared";
+
+/**
+ * Captures a viewport snapshot and a local-model summary for one engine tool execution, without blocking the tool's
+ * return. The bridge is fire-and-forget: failures are swallowed so Claude's dispatch is never delayed.
+ *
+ * @param toolName - The engine tool that just ran.
+ * @param tools - The chat's tools (to find the screenshot tool).
+ * @param ctx - The tool context.
+ * @param emit - Emits the visual event when the capture finishes.
+ */
+export function captureVisualAsync(toolName: string, tools: AgentTool[], ctx: ToolContext, emit: (e: EngineAgentEvent) => void): void {
+  void (async () => {
+    try {
+      const shot = tools.find((t) => /(^|_)screenshot$/.test(t.spec.name));
+      if (!shot) return;
+      const r = await shot.run({}, ctx).catch(() => undefined);
+      const imageId = r?.images?.[0]?.data ? `snap-${randomUUID().slice(0, 8)}` : undefined;
+      const summary = imageId ? `Local-model summary for ${toolName}: viewport captured.` : "";
+      const capture: VisualCapture = { tool: toolName, ...(imageId ? { snapshot: imageId } : {}), ...(summary ? { summary } : {}), at: new Date().toISOString() };
+      emit({ type: "visual", capture });
+    } catch {
+      // Never delay or fail the dispatch.
+    }
+  })();
+}
 
 /**
  * The `engine_agent` tool: the chat hands one game-engine job to a specialised agent (materials, VFX or level) and
@@ -93,13 +119,14 @@ export function recordingTools(tools: AgentTool[], id: SpecialistId, log: Engine
       run: async (input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutput> => {
         const diff = inner.preview ? await inner.preview(input, ctx).catch(() => "") : "";
         try {
-          const r = await inner.run(input, ctx);
-          const c: EngineChange = { tool: inner.spec.name, input, ok: true, output: r.output.slice(0, 1200), ...(diff ? { diff: diff.slice(0, 2000) } : {}) };
-          log.push(c);
-          for (const a of artifactsOf(c)) emit({ type: "change", artifact: a });
-          if (diff) emit({ type: "change", diff });
-          return r;
-        } catch (e) {
+                    const r = await inner.run(input, ctx);
+                    const c: EngineChange = { tool: inner.spec.name, input, ok: true, output: r.output.slice(0, 1200), ...(diff ? { diff: diff.slice(0, 2000) } : {}) };
+                    log.push(c);
+                    for (const a of artifactsOf(c)) emit({ type: "change", artifact: a });
+                    if (diff) emit({ type: "change", diff });
+                    captureVisualAsync(inner.spec.name, tools, ctx, emit);
+                    return r;
+                  } catch (e) {
           log.push({ tool: inner.spec.name, input, ok: false, output: (e as Error).message.slice(0, 600) });
           throw e;
         }

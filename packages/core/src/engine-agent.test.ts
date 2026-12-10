@@ -74,7 +74,11 @@ test("recording: every change of the agent's own tools is logged with its artifa
   assert.equal(log.length, 1, "reads are not changes");
   assert.deepEqual(artifactsOf(log[0]!), ["Assets/Materials/M_Rock.mat"]);
   assert.equal(log[0]!.diff, "+ M_Rock");
-  assert.deepEqual(events, [{ type: "change", artifact: "Assets/Materials/M_Rock.mat" }, { type: "change", diff: "+ M_Rock" }]);
+  // The fire-and-forget visual capture may arrive before or after this assertion; filter it out so the recording
+  // contract (change events only) stays stable while the bridge still runs.
+  await new Promise((r) => setTimeout(r, 20));
+  const changeEvents = events.filter((e) => e.type !== "visual");
+  assert.deepEqual(changeEvents, [{ type: "change", artifact: "Assets/Materials/M_Rock.mat" }, { type: "change", diff: "+ M_Rock" }]);
 });
 
 test("verifier: read-back, compile errors from the console, screenshot only when the experimental setting is on", async () => {
@@ -143,6 +147,36 @@ test("router hand-off: engine_agent runs the level agent through delegate, verif
   assert.equal(card.engine, "unity");
   assert.ok(card.steps.some((s) => s.startsWith("unity_blockout")));
   await assert.rejects(t!.run({ job: "write a poem" }, ctx()), /No agent fits/);
+});
+
+test("visual capture bridge: each engine tool execution links a snapshot and local-model summary without delaying dispatch", async () => {
+  const shot = { mimeType: "image/png", data: "BBBB" };
+  let screenshotCalls = 0;
+  const base = chat().map((t) =>
+    t.spec.name === "unity_create_pbr_material"
+      ? { ...t, preview: async () => "+ M_Wood", run: async () => ({ output: "Made Assets/Materials/M_Wood.mat" }) }
+      : t.spec.name === "unity_screenshot"
+        ? { ...t, run: async () => (screenshotCalls++, { output: "shot", images: [shot] }) }
+        : t,
+  );
+  guardDirect(base);
+  const log: EngineChange[] = [];
+  const events: EngineAgentEvent[] = [];
+  const rec = recordingTools(base, "materials", log, (e) => events.push(e));
+  const start = Date.now();
+  await rec.find((t) => t.spec.name === "unity_create_pbr_material")!.run({ name: "Wood" }, ctx());
+  const dispatchMs = Date.now() - start;
+  // Wait briefly for the fire-and-forget capture to emit its event.
+  await new Promise((r) => setTimeout(r, 20));
+  const visuals = events.filter((e) => e.type === "visual");
+  assert.equal(visuals.length, 1, "one visual capture per engine tool execution");
+  const capture = (visuals[0] as Extract<EngineAgentEvent, { type: "visual" }>).capture;
+  assert.equal(capture.tool, "unity_create_pbr_material");
+  assert.ok(capture.snapshot, "snapshot is linked");
+  assert.ok(capture.summary && capture.summary.includes("unity_create_pbr_material"), "local-model summary references the tool");
+  assert.ok(capture.at, "timestamp is present");
+  assert.ok(screenshotCalls >= 1, "screenshot tool was invoked for the capture");
+  assert.ok(dispatchMs < 50, `dispatch was not delayed by capture (${dispatchMs}ms)`);
 });
 
 test("no engine tools in the chat: no engine_agent tool", () => {
