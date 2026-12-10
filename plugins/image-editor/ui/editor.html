@@ -28,7 +28,7 @@
     <!-- Context bar: the chosen tool's options (Photoshop's options bar / Affinity's context toolbar) -->
     <div class="context" id="context">
       <span class="ctx-tool" id="ctxTool">🖌</span>
-      <div class="ctx" data-for="brush eraser retouch liquify">
+      <div class="ctx" data-for="brush eraser retouch liquify refinebrush">
         <label><span data-t="size">Size</span> <input type="range" id="size" min="1" max="400" value="24" /> <output id="sizeOut">24</output></label>
         <label><span data-t="hardness">Hardness</span> <input type="range" id="hardness" min="0" max="100" value="80" /></label>
         <label><span data-t="flow">Opacity</span> <input type="range" id="flow" min="1" max="100" value="100" /></label>
@@ -37,6 +37,11 @@
         <label><span data-t="rtMode">Mode</span> <select id="rtMode"><option value="spot" data-t="rtSpot">Spot healing (automatic)</option><option value="heal" data-t="rtHeal">Healing brush (from a source)</option><option value="clone" data-t="rtClone">Clone stamp</option></select></label>
         <span id="rtModeOnly" hidden><button id="rtSource" data-t="rtSetSource">Set source</button> <label><input type="checkbox" id="rtAligned" checked /> <span data-t="rtAligned">Aligned</span></label></span>
         <span class="muted" data-t="rtHint">Spot healing: tap a blemish · Healing and clone: set a source, then paint</span>
+      </div>
+      <div class="ctx" data-for="refinebrush">
+        <label><span data-t="rbRange">Range</span> <input type="range" id="rbRange" min="1" max="32" value="8" /></label>
+        <label><span data-t="rbShift">Shift edge</span> <input type="range" id="rbShift" min="-100" max="100" value="0" /></label>
+        <span class="muted" data-t="rbHint">Paint over a cut-out's soft edge to snap it to the real edge · going over a place again changes nothing more</span>
       </div>
       <div class="ctx" data-for="liquify">
         <label><span data-t="lqMode">Mode</span> <select id="lqMode"><option value="push" data-t="lqPush">Push</option><option value="bloat" data-t="lqBloat">Bloat</option><option value="pucker" data-t="lqPucker">Pucker</option><option value="twirl" data-t="lqTwirl">Twirl</option></select></label>
@@ -119,6 +124,7 @@
       <button data-tool="lasso" title="Lasso (L)">➰</button>
       <button data-tool="wand" title="Magic wand (W): select the area of a similar colour. Shift adds, Alt removes">🪄</button>
       <button data-tool="retouch" title="Clone stamp / Healing brush / Spot healing (S, J): paint over a blemish">🩹</button>
+      <button data-tool="refinebrush" title="Refine brush: paint over a cut-out's soft edge to snap it to the real edge">🖍</button>
       <button data-tool="liquify" title="Liquify (F): push, bloat, pucker or twirl the picture">🌀</button>
       <button data-tool="tapsel" title="Select an object by tapping it (AI, on your computer; Shift adds)">🎯</button>
       <hr />

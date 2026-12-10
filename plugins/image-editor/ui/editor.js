@@ -19,7 +19,7 @@
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
-    lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.",
+    lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.", rbT: "מברשת ליטוש קצה", rbRange: "טווח", rbShift: "הזזת קצה", rbHint: "צבע על הקצה הרך של החיתוך כדי להצמיד אותו לקצה האמיתי · אפשר לחזור על אותו מקום", rbNoMask: "אי אפשר ללטש מסכה.",
     exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpQ: "איכות", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpCustom: "גודל משלך", xpWPh: "רוחב", xpHPh: "גובה", xpCover: "למלא ולחתוך", xpContain: "כל התמונה, עם שוליים", xpMax: "הצלע הארוכה", xpCustomHint: "רוחב ריק = בלי גודל משלך. גובה ריק = ריבוע.", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
     reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
@@ -352,6 +352,7 @@
     tool = t;
     if (t === "retouch" && !RT) void import("./retouch.js").then((m) => { RT = m; });
     if (t === "liquify" && !LQ) void import("./liquify.js").then((m) => { LQ = m; });
+    if (t === "refinebrush" && !RFB) void import("./refine.js").then((m) => { RFB = m; });
     document.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("on", b.dataset.tool === t));
     // The phone bar shows it too, whether it was chosen there or by a key.
     const phone = t === "rect" || t === "lasso" || t === "wand" ? "select" : t === "brush" || t === "crop" || t === "text" || t === "shape" ? t : "";
@@ -421,6 +422,47 @@
     if (mode !== "push") liquifyStroke(l, p, p, mode);
     renderLayers();
     draw();
+  }
+  // ---------- refine brush: refine the edge only where the finger or mouse paints (refine.js refineBrush) ----------
+  /**
+   * Redraws the refine brush's stroke from the layer as it was before the stroke (`st.base`), so a longer stroke never refines
+   * the same place twice; the changed box is put back inside the selection.
+   */
+  function refineBrushPaint(l, st) {
+    const r = RFB.refineBrush(st.base.data, st.base.width, st.base.height, st.points, { size: +$("size").value, hardness: +$("hardness").value / 100, radius: +$("rbRange").value, detail: 0.7, shift: +$("rbShift").value / 100, contrast: 0.3, decontaminate: true });
+    if (!r) return false;
+    const tmp = document.createElement("canvas");
+    tmp.width = r.w;
+    tmp.height = r.h;
+    tmp.getContext("2d").putImageData(new ImageData(r.data, r.w, r.h), 0, 0);
+    const g = l.ctx;
+    g.save();
+    clipToSelection(g, l);
+    g.clearRect(r.x0, r.y0, r.w, r.h);
+    g.drawImage(tmp, r.x0, r.y0);
+    g.restore();
+    return true;
+  }
+  /** Pointer down with the refine brush: keeps a copy of the layer and refines under the first touch. */
+  function refineBrushDown(p, l) {
+    if (!l) return msg(T("noLayer", "No active layer"));
+    if (l.adj) return msg(T("adjOnAdj", "This is an adjustment layer."), true);
+    if (onMask && l.mask) return msg(T("rbNoMask", "You cannot refine a mask."), true);
+    if (l.canvas.width * l.canvas.height > 12e6) return msg(T("reBig", "The layer is too big to refine (over 12 megapixels)"), true);
+    if (!RFB) return msg(T("reWork", "Working…"));
+    delete l.text;
+    remember(T("rbT", "Refine brush"));
+    drag.refineBrush = { base: l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height), points: [{ x: p.x - l.x, y: p.y - l.y }] };
+    refineBrushPaint(l, drag.refineBrush);
+    renderLayers();
+    draw();
+  }
+  /** The next point of the refine brush's stroke (points closer than a fifth of the brush are skipped, so a long stroke stays quick). */
+  function refineBrushMove(l, p) {
+    const st = drag.refineBrush, q = { x: p.x - l.x, y: p.y - l.y }, last = st.points[st.points.length - 1];
+    if (Math.hypot(q.x - last.x, q.y - last.y) < Math.max(1, +$("size").value / 10)) return false;
+    st.points.push(q);
+    return refineBrushPaint(l, st);
   }
   // ---------- retouch: Clone Stamp, Healing Brush and Spot Healing (retouch.js) ----------
   let retouchSrc = null; // where the clone / heal samples from (picture coordinates), set by Alt+tap or the Set source button
@@ -604,6 +646,7 @@
     else if (t === "picker") pick(p);
     else if (t === "retouch") { drag.retouch = null; retouchDown(e, p, l); }
     else if (t === "liquify") { drag.liquify = null; liquifyDown(p, l); }
+    else if (t === "refinebrush") { drag.refineBrush = null; refineBrushDown(p, l); }
     else if (t === "tapsel") tapSelect(p, e.shiftKey);
     else if (t === "wand") wandSelect(p, e);
     else if (t === "gradient") { if (!l) { drag = null; return msg(T("noLayer", "No active layer")); } }
@@ -620,6 +663,8 @@
       stroke(drag.last, p);
     } else if (drag.t === "liquify" && drag.liquify && l) {
       if (liquifyStroke(l, drag.last, p, drag.liquify.mode)) draw();
+    } else if (drag.t === "refinebrush" && drag.refineBrush && l) {
+      if (refineBrushMove(l, p)) draw();
     } else if (drag.t === "retouch" && drag.retouch && l) {
       if (retouchStroke(l, drag.last, p, drag.retouch.mode, drag.retouch.off)) draw();
     } else if (drag.t === "move" && l) {
@@ -667,7 +712,7 @@
       draw();
     }
     if (drag.t === "gradient") { draftPath = null; applyGradientDrag(drag.start, drag.last); }
-    if (drag.t === "move" || drag.t === "retouch" || drag.t === "liquify") renderLayers();
+    if (drag.t === "move" || drag.t === "retouch" || drag.t === "liquify" || drag.t === "refinebrush") renderLayers();
     drag = null;
   });
   // ---------- crop ----------
@@ -2512,6 +2557,7 @@
     return out;
   }
   const RESTORE_KINDS = ["denoise-median", "denoise-bilateral", "autostraighten"]; // restore.js kinds (same list as there)
+  let RFB = null; // refine.js: the refine brush (loaded at the first use of the tool)
   let LQ = null; // liquify.js: push, bloat, pucker, twirl (loaded at the first use of the tool)
   let RT = null; // retouch.js: clone, heal and spot heal (loaded at the first use of the tool)
   let A = null; // adjust.js, loaded at start (draw needs it at once)

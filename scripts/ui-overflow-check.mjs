@@ -228,6 +228,11 @@ const SCREENS = [
     await p.locator("[data-tool=liquify]").first().click({ timeout: 3000 }).catch(() => undefined);
     await p.waitForTimeout(300);
   }, focus: "#context" },
+  // The picture editor's Refine brush bar (range, shift, hint; size and hardness are shared with the brushes).
+  { id: "image-refine-brush", plugin: "image-editor/ui/editor.html", expect: /(Shift edge|הזזת קצה)/, label: "Picture editor > Refine brush bar", steps: async (p) => {
+    await p.locator("[data-tool=refinebrush]").first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(300);
+  }, focus: "#context" },
   // The picture editor's Export sizes dialog (preset list with long Hebrew / English names, colour, buttons).
   { id: "image-export-sizes", plugin: "image-editor/ui/editor.html", expect: /(Export sizes|ייצוא לפי גדלים)/, label: "Picture editor > Export sizes dialog", steps: async (p) => {
     await p.evaluate(async () => {

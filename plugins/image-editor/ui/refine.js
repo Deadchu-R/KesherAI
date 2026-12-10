@@ -160,3 +160,84 @@ export function previewPlan(w, h, o = {}, side = PREVIEW_SIDE) {
   const radius = Math.max(1, Math.min(MAX_RADIUS, Math.round(num(o.radius, 1, MAX_RADIUS, 6) * k)));
   return { w: pw, h: ph, k, options: { ...o, radius } };
 }
+
+/**
+ * How much a brush stroke covers each pixel of the box round it (Photoshop's Refine Edge brush: the effect is painted where
+ * the user brushes, with a soft rim).
+ *
+ * @param w - Layer width.
+ * @param h - Layer height.
+ * @param points - The stroke's points `{ x, y }` in layer pixels (one point = a tap; consecutive points are joined by a straight line).
+ * @param radius - Brush radius in pixels (at least 1).
+ * @param hardness - 0-1: the share of the radius that is fully covered (default 0.5); the rest fades out.
+ * @returns `{ x0, y0, w, h, cov }`: the box (clipped to the layer) and its coverage 0..1 (Float32Array w*h); `null` when the stroke
+ *   is empty or lies wholly outside the layer.
+ */
+export function brushCoverage(w, h, points, radius, hardness = 0.5) {
+  const r = Math.max(1, Number(radius) || 1), hard = num(hardness, 0, 1, 0.5);
+  const pts = (Array.isArray(points) ? points : []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+  if (!pts.length || !(w > 0 && h > 0)) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of pts) { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
+  const x0 = Math.max(0, Math.floor(minX - r)), y0 = Math.max(0, Math.floor(minY - r));
+  const x1 = Math.min(w, Math.ceil(maxX + r) + 1), y1 = Math.min(h, Math.ceil(maxY + r) + 1);
+  if (x1 <= x0 || y1 <= y0) return null;
+  const bw = x1 - x0, bh = y1 - y0, cov = new Float32Array(bw * bh);
+  const inner = r * hard;
+  for (let s = 0; s < pts.length; s++) {
+    const a = pts[s], b = pts[Math.min(s + 1, pts.length - 1)];
+    const sx0 = Math.max(x0, Math.floor(Math.min(a.x, b.x) - r)), sx1 = Math.min(x1, Math.ceil(Math.max(a.x, b.x) + r) + 1);
+    const sy0 = Math.max(y0, Math.floor(Math.min(a.y, b.y) - r)), sy1 = Math.min(y1, Math.ceil(Math.max(a.y, b.y) + r) + 1);
+    const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy;
+    for (let y = sy0; y < sy1; y++) for (let x = sx0; x < sx1; x++) {
+      const px = x + 0.5, py = y + 0.5;
+      const t = len2 ? Math.min(1, Math.max(0, ((px - a.x) * dx + (py - a.y) * dy) / len2)) : 0;
+      const d = Math.hypot(px - (a.x + dx * t), py - (a.y + dy * t));
+      if (d > r) continue;
+      const c = d <= inner ? 1 : (r - d) / Math.max(1e-6, r - inner);
+      const i = (y - y0) * bw + (x - x0);
+      if (c > cov[i]) cov[i] = c;
+    }
+  }
+  return { x0, y0, w: bw, h: bh, cov };
+}
+
+/**
+ * Refines the edge only where a brush stroke passed. `base` is never changed: the whole stroke is worked again from it on every call,
+ * so a longer stroke gives the same result as one pass (and going over a place twice does not harden it twice).
+ *
+ * @param base - RGBA bytes of the layer before the stroke, w*h*4 (not changed).
+ * @param w - Layer width.
+ * @param h - Layer height.
+ * @param points - The stroke's points, see {@link brushCoverage}.
+ * @param o - {@link refineEdge}'s options, plus `size` (brush diameter in pixels, default 40) and `hardness` (0-1, default 0.5).
+ * @returns `{ x0, y0, w, h, data, changed }`: the box of the stroke and its new RGBA bytes (the base blended with the refined copy by the
+ *   brush's coverage), and how many pixels differ from the base; `null` when the stroke is empty or off the layer.
+ */
+export function refineBrush(base, w, h, points, o = {}) {
+  const radius = Math.max(1, num(o.size, 2, 800, 40) / 2);
+  const box = brushCoverage(w, h, points, radius, num(o.hardness, 0, 1, 0.5));
+  if (!box) return null;
+  // The filter needs the picture round the stroke, so it works on a copy a little bigger than the brush's box.
+  const reach = Math.round(num(o.radius, 1, MAX_RADIUS, 6)) + 4;
+  const cx0 = Math.max(0, box.x0 - reach), cy0 = Math.max(0, box.y0 - reach);
+  const cx1 = Math.min(w, box.x0 + box.w + reach), cy1 = Math.min(h, box.y0 + box.h + reach);
+  const cw = cx1 - cx0, ch = cy1 - cy0;
+  const crop = new Uint8ClampedArray(cw * ch * 4);
+  for (let y = 0; y < ch; y++) crop.set(base.subarray(((cy0 + y) * w + cx0) * 4, ((cy0 + y) * w + cx0 + cw) * 4), y * cw * 4);
+  refineEdge(crop, cw, ch, o);
+  const data = new Uint8ClampedArray(box.w * box.h * 4);
+  let changed = 0;
+  for (let y = 0; y < box.h; y++) for (let x = 0; x < box.w; x++) {
+    const bi = ((box.y0 + y) * w + box.x0 + x) * 4, ci = ((box.y0 + y - cy0) * cw + box.x0 + x - cx0) * 4, di = (y * box.w + x) * 4;
+    const c = box.cov[y * box.w + x];
+    let diff = false;
+    for (let k = 0; k < 4; k++) {
+      const v = c >= 1 ? crop[ci + k] : Math.round(base[bi + k] + (crop[ci + k] - base[bi + k]) * c);
+      data[di + k] = c > 0 ? v : base[bi + k];
+      if (data[di + k] !== base[bi + k]) diff = true;
+    }
+    if (diff) changed++;
+  }
+  return { x0: box.x0, y0: box.y0, w: box.w, h: box.h, data, changed };
+}

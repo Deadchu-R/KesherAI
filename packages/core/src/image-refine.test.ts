@@ -128,3 +128,64 @@ test("previewPlan: refining the small copy still finds the soft edge", () => {
   for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) small.set(d.subarray(((y * 2) * W + x * 2) * 4, ((y * 2) * W + x * 2) * 4 + 4), (y * p.w + x) * 4);
   assert.ok(refineEdge(small, p.w, p.h, p.options) > 0);
 });
+
+// ---------- refine brush: paint where the edge is refined ----------
+import { brushCoverage, refineBrush } from "../../../plugins/image-editor/ui/refine.js";
+
+test("brushCoverage: full inside, fading rim, nothing outside, clipped to the layer", () => {
+  const b = brushCoverage(100, 100, [{ x: 50, y: 50 }], 10, 0.5)!;
+  const at = (x: number, y: number) => b.cov[(y - b.y0) * b.w + (x - b.x0)]!;
+  assert.equal(at(50, 50), 1);
+  assert.ok(at(57, 50) > 0 && at(57, 50) < 1, "on the rim");
+  assert.equal(b.x0, 40);
+  assert.ok(b.x0 + b.w <= 62 && b.y0 + b.h <= 62);
+  const edge = brushCoverage(100, 100, [{ x: 2, y: 2 }], 10)!;
+  assert.equal(edge.x0, 0);
+  assert.equal(brushCoverage(100, 100, [{ x: 500, y: 500 }], 10), null, "off the layer");
+  assert.equal(brushCoverage(100, 100, [], 10), null);
+  const line = brushCoverage(100, 100, [{ x: 20, y: 50 }, { x: 80, y: 50 }], 5, 1)!;
+  assert.equal(line.cov[(50 - line.y0) * line.w + (50 - line.x0)], 1, "the line between two points is covered");
+});
+
+test("refineBrush changes the edge only under the brush and leaves the base alone", () => {
+  const base = softCutout();
+  const copy = base.slice();
+  // Brush over the left half of the picture's rows near the edge only (x 20-40, rows 0-9).
+  const r = refineBrush(base, W, H, [{ x: 30, y: 4 }], { size: 20, hardness: 1, radius: 6, detail: 1 })!;
+  assert.deepEqual(base, copy, "the base is not changed");
+  assert.ok(r.changed > 0);
+  // Inside the brush the ramp is narrower than before; far away from it nothing differs.
+  const out = base.slice();
+  for (let y = 0; y < r.h; y++) out.set(r.data.subarray(y * r.w * 4, (y + 1) * r.w * 4), ((r.y0 + y) * W + r.x0) * 4);
+  assert.ok(ramp(out) <= ramp(base), "the soft band got narrower");
+  assert.deepEqual(out.subarray(((H - 1) * W) * 4, H * W * 4), base.subarray(((H - 1) * W) * 4, H * W * 4), "the bottom row is outside the brush");
+  assert.ok(alphaAt(out, 20, 4) === alphaAt(base, 20, 4), "left of the brush box is the same");
+});
+
+test("refineBrush: a longer stroke over the same place gives the same result (no double hardening)", () => {
+  const base = softCutout();
+  const once = refineBrush(base, W, H, [{ x: 30, y: 10 }], { size: 30, hardness: 1 })!;
+  const twice = refineBrush(base, W, H, [{ x: 30, y: 10 }, { x: 30, y: 10 }, { x: 30, y: 10 }], { size: 30, hardness: 1 })!;
+  assert.deepEqual(once.data, twice.data);
+  assert.equal(refineBrush(base, W, H, [], {}), null);
+});
+
+test("refine_edge tool with a brush: only the stroke's place changes; bad strokes are told", async () => {
+  const api = RF as RefineApi;
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0d, 0, 0, 0, 60, 0, 0, 0, 20, 0, 0, 0, 0]);
+  const io = { load: async () => ({ data: png, mimeType: "image/png" }), save: async () => ({ id: "n2" }) };
+  const orig = softCutout();
+  let out: Uint8ClampedArray | undefined;
+  const codec: PixelCodec = { decode: async () => ({ data: softCutout(), width: W, height: H }), encode: async (d) => { out = d; return new Uint8Array(4); } };
+  const r = await refineEdgeTool_({ image: "a1", detail: 1, brush: { points: [[30, 4]], size: 16, hardness: 1 } }, io as never, api, codec);
+  assert.deepEqual(r.assetIds, ["n2"]);
+  assert.ok(out && alphaAt(out, 30, 19) === alphaAt(orig, 30, 19), "a row far from the stroke is untouched");
+  assert.ok(out && ramp(out) < ramp(orig), "the band got narrower at the stroke");
+  const bad = async (brush: unknown) => (await refineEdgeTool_({ image: "a1", brush }, io as never, api, codec)).output;
+  assert.match(await bad({ points: [] }), /brush.points/);
+  assert.match(await bad({ points: [["x", 1]] }), /\[x, y\]/);
+  assert.match(await bad({ points: [[1, 1]], size: 5000 }), /size/);
+  assert.match(await bad({ points: [[1, 1]], hardness: 3 }), /hardness/);
+  assert.match(await bad({ points: [[900, 900]] }), /outside/);
+  assert.match((await refineEdgeTool_({ image: "a1", brush: { points: [[1, 1]] } }, io as never, { MAX_RADIUS: 64, refineEdge: api.refineEdge }, codec)).output, /not available/);
+});
