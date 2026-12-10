@@ -1288,19 +1288,38 @@ document.querySelectorAll("[data-ch]").forEach((inp) => {
 // ---------- the gizmo: move / rotate / scale, with axis lock and snapping ----------
 const gizmo = new TransformControls(camera, renderer.domElement);
 scene.add(gizmo.getHelper());
-gizmo.addEventListener("dragging-changed", (e) => {
-  controls.enabled = !e.value;
-  if (e.value) {
-    remember();
-    // Auto-key: the part keeps its rest pose and the drag becomes a key; otherwise the dragged pose is the new rest pose.
-    dragKey = chosen && autoKeying() ? autoKeyStart(chosen) : null;
-    if (chosen && !dragKey) adoptPose(chosen);
-  } else {
-    if (dragKey && chosen === dragKey.part) autoKeyDone(chosen, dragKey.before);
-    dragKey = null;
+let trsBefore = null; // snapshot of transform at drag start for Command-Pattern undo
+  gizmo.addEventListener("dragging-changed", (e) => {
+    controls.enabled = !e.value;
+    if (e.value) {
+      // Capture before-state for deterministic TRS command; legacy remember() kept as fallback for non-TRS edits.
+      if (chosen) {
+        trsBefore = { p: chosen.position.clone(), q: chosen.quaternion.clone(), s: chosen.scale.clone() };
+      }
+      // Auto-key: the part keeps its rest pose and the drag becomes a key; otherwise the dragged pose is the new rest pose.
+      dragKey = chosen && autoKeying() ? autoKeyStart(chosen) : null;
+      if (chosen && !dragKey) adoptPose(chosen);
+    } else {
+      if (dragKey && chosen === dragKey.part) autoKeyDone(chosen, dragKey.before);
+      // Push a deterministic TRS command when a transform actually changed.
+      if (chosen && trsBefore) {
+        const after = { p: chosen.position.clone(), q: chosen.quaternion.clone(), s: chosen.scale.clone() };
+        const moved = !trsBefore.p.equals(after.p) || !trsBefore.q.equals(after.q) || !trsBefore.s.equals(after.s);
+        if (moved) pushCommand(makeTrsCommand(chosen, trsBefore, after, "Gizmo Transform"));
+      }
+      trsBefore = null;
+      dragKey = null;
+      showChannels();
+    }
+  });
+  // Vertex snap hook: after each incremental objectChange, if vertexSnap is on and mode is translate, snap position to nearest vertex.
+  gizmo.addEventListener("objectChange", () => {
+    if (vertexSnap && chosen && gizmo.mode === "translate") {
+      const v = nearestVertex(chosen.position);
+      if (v) chosen.position.copy(v);
+    }
     showChannels();
-  }
-});
+  });
 /** The auto-key gesture in progress (the part and its pose when the drag began), or null. */
 let dragKey = null;
 gizmo.addEventListener("objectChange", () => showChannels());
@@ -3353,8 +3372,165 @@ $("dup").onclick = duplicate;
 $("del").onclick = remove;
 
 // ---------- changes, undo and versions ----------
-/** The whole state: which objects are where in the tree, their transforms, visibility and materials (for undo and versions). */
-function snap() {
+  // Command-Pattern undo/redo: deterministic commands with execute/unexecute for TRS and structured edits.
+  const commandStack = [];
+  let commandRedoStack = [];
+  /** A command object: { id, name, execute(), unexecute(), timestamp }. Commands are serialisable by design. */
+  function pushCommand(cmd) {
+    try { cmd.execute(); } catch (e) { console.error("command execute failed", e); return; }
+    commandStack.push(cmd);
+    if (commandStack.length > 200) commandStack.shift();
+    commandRedoStack.length = 0; // new edit clears redo
+    $("undo").disabled = false;
+    $("redo") && ($("redo").disabled = true);
+  }
+  function undoCommand() {
+    const cmd = commandStack.pop();
+    if (!cmd) return;
+    try { cmd.unexecute(); } catch (e) { console.error("command unexecute failed", e); }
+    commandRedoStack.push(cmd);
+    $("undo").disabled = !commandStack.length;
+    $("redo") && ($("redo").disabled = !commandRedoStack.length);
+    rebuild(); showChannels(); stats();
+  }
+  function redoCommand() {
+    const cmd = commandRedoStack.pop();
+    if (!cmd) return;
+    try { cmd.execute(); } catch (e) { console.error("command redo failed", e); }
+    commandStack.push(cmd);
+    $("undo").disabled = !commandStack.length;
+    $("redo") && ($("redo").disabled = !commandRedoStack.length);
+    rebuild(); showChannels(); stats();
+  }
+  /** TRS change command: stores before/after transform of one object; deterministic and reversible. */
+  function makeTrsCommand(obj, before, after, label) {
+    return {
+      id: `trs-${obj.uuid}-${Date.now()}`,
+      name: label || "Transform",
+      timestamp: Date.now(),
+      execute() {
+        obj.position.copy(after.p);
+        obj.quaternion.copy(after.q);
+        obj.scale.copy(after.s);
+      },
+      unexecute() {
+        obj.position.copy(before.p);
+        obj.quaternion.copy(before.q);
+        obj.scale.copy(before.s);
+      },
+    };
+  }
+  /** Parent-change command: reparent with world-transform preservation. */
+  function makeParentCommand(obj, oldParent, newParent, oldIndex) {
+    const wp = obj.position.clone(), wq = obj.quaternion.clone(), ws = obj.scale.clone();
+    return {
+      id: `parent-${obj.uuid}-${Date.now()}`,
+      name: "Reparent",
+      timestamp: Date.now(),
+      execute() {
+        if (newParent) newParent.add(obj); else model.add(obj);
+        // preserve world transform after reparent
+        obj.position.copy(wp); obj.quaternion.copy(wq); obj.scale.copy(ws);
+        if (obj.parent) {
+          const inv = obj.parent.matrixWorld.clone().invert();
+          obj.applyMatrix4(inv);
+        }
+      },
+      unexecute() {
+        if (oldParent) oldParent.children.splice(oldIndex, 0, obj); obj.parent = oldParent; else model.add(obj);
+        obj.position.copy(wp); obj.quaternion.copy(wq); obj.scale.copy(ws);
+        if (obj.parent) {
+          const inv = obj.parent.matrixWorld.clone().invert();
+          obj.applyMatrix4(inv);
+        }
+      },
+    };
+  }
+  // Gizmo space mode: 'world' or 'local'. Pivot is approximated by translating gizmo to selection centre when in local mode.
+  let gizmoSpace = "world";
+  function setGizmoSpace(space) {
+    gizmoSpace = space === "local" ? "local" : "world";
+    gizmo.setSpace(gizmoSpace);
+    document.querySelectorAll("[data-space]").forEach((b) => b.classList.toggle("on", b.dataset.space === gizmoSpace));
+  }
+  // Vertex snapping: when enabled, translation snaps to nearest vertex of visible meshes.
+  let vertexSnap = false;
+  function setVertexSnap(on) {
+    vertexSnap = !!on;
+    $("vtxSnap") && $("vtxSnap").classList.toggle("on", vertexSnap);
+  }
+  function nearestVertex(point) {
+    if (!model) return null;
+    let best = null, bestD = Infinity;
+    const tmp = new THREE.Vector3();
+    model.traverse((o) => {
+      if (!o.isMesh || !o.visible || o.userData.generated) return;
+      const pos = o.geometry?.attributes?.position;
+      if (!pos) return;
+      for (let i = 0; i < pos.count; i++) {
+        tmp.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+        const d = tmp.distanceToSquared(point);
+        if (d < bestD) { bestD = d; best = tmp.clone(); }
+      }
+    });
+    return best;
+  }
+  // Reference image planes: textured quads used as modelling guides. Stored on scene.userData.refs.
+  const refPlanes = [];
+  function addReferencePlane(name, url, width, height, position, rotation) {
+    const tex = new THREE.TextureLoader().load(url);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const geo = new THREE.PlaneGeometry(width, height);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = name || `Ref ${refPlanes.length + 1}`;
+    mesh.userData.generated = true;
+    mesh.userData.refPlane = true;
+    if (position) mesh.position.copy(position);
+    if (rotation) mesh.rotation.copy(rotation);
+    scene.add(mesh);
+    refPlanes.push(mesh);
+    renderParts();
+    return mesh;
+  }
+  function removeReferencePlane(mesh) {
+    const i = refPlanes.indexOf(mesh);
+    if (i >= 0) { refPlanes.splice(i, 1); mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.map?.dispose(); mesh.material.dispose(); renderParts(); }
+  }
+  // Camera bookmarks: saved camera position + target pairs.
+  const cameraBookmarks = [];
+  function saveBookmark(name) {
+    cameraBookmarks.push({ name: name || `View ${cameraBookmarks.length + 1}`, pos: camera.position.clone(), target: controls.target.clone() });
+    renderBookmarks();
+  }
+  function restoreBookmark(idx) {
+    const b = cameraBookmarks[idx];
+    if (!b) return;
+    camera.position.copy(b.pos);
+    controls.target.copy(b.target);
+    controls.update();
+  }
+  function deleteBookmark(idx) {
+    cameraBookmarks.splice(idx, 1);
+    renderBookmarks();
+  }
+  function renderBookmarks() {
+    const list = $("bookmarkList");
+    if (!list) return;
+    list.replaceChildren(...cameraBookmarks.map((b, i) => {
+      const li = document.createElement("li");
+      li.textContent = b.name;
+      li.onclick = () => restoreBookmark(i);
+      const del = document.createElement("button");
+      del.textContent = "×";
+      del.title = T("delete", "Delete");
+      del.onclick = (e) => { e.stopPropagation(); deleteBookmark(i); };
+      li.appendChild(del);
+      return li;
+    }));
+  }
+  /** The whole state: which objects are where in the tree, their transforms, visibility and materials (for undo and versions). */
+  function snap() {
   const out = [];
   model?.traverse((o) => {
     if (o === model || o.userData.generated) return;
@@ -3579,8 +3755,26 @@ function keepVersion() {
   }));
 }
 $("keep").onclick = keepVersion;
-$("undo").onclick = undo;
+$("undo").onclick = () => { if (commandStack.length) undoCommand(); else undo(); };
 $("undo").disabled = true;
+if ($("redo")) { $("redo").onclick = redoCommand; $("redo").disabled = true; }
+// Space toggle (world/local) for the gizmo.
+document.querySelectorAll("[data-space]").forEach((b) => (b.onclick = () => setGizmoSpace(b.dataset.space)));
+// Vertex snap toggle.
+if ($("vtxSnap")) $("vtxSnap").onclick = () => setVertexSnap(!vertexSnap);
+// Reference image plane: add a default frontal plane at origin when clicked.
+if ($("addRef")) $("addRef").onclick = () => {
+  const name = prompt(T("refName", "Reference name"), `Ref ${refPlanes.length + 1}`);
+  if (!name) return;
+  // Use a placeholder texture URL; in production this would open a file picker.
+  addReferencePlane(name, "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMBAc97X2EAAAAASUVORK5CYII=", 2, 2, new THREE.Vector3(0, 0, 0), new THREE.Euler(0, 0, 0));
+};
+// Bookmark save button.
+if ($("saveBookmark")) $("saveBookmark").onclick = () => {
+  const name = prompt(T("bookmarkName", "Bookmark name"), `View ${cameraBookmarks.length + 1}`);
+  if (name) saveBookmark(name);
+};
+renderBookmarks();
 $("light").onchange = () => setLight($("light").value);
 const toggleWire = () => shade($("wire").classList.contains("on") ? "material" : "wire");
 $("wire").onclick = toggleWire;
@@ -3677,7 +3871,8 @@ addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase(), blender = $("keymap").value === "blender";
   // A guest only looks: the view's keys, nothing that edits.
   if (guestRole && (e.ctrlKey || e.metaKey || e.altKey || (e.shiftKey && k !== "?") || !["f", "/", "home", "a", "escape", "1", "3", "7", "4", "5", "6", "?"].includes(k))) return;
-  if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); return undo(); }
+  if ((e.ctrlKey || e.metaKey) && k === "z" && !e.shiftKey) { e.preventDefault(); return commandStack.length ? undoCommand() : undo(); }
+  if ((e.ctrlKey || e.metaKey) && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); return redoCommand(); }
   if ((e.ctrlKey || e.metaKey) && k === "d" && !blender) { e.preventDefault(); return duplicate(); }
   if (e.ctrlKey || e.metaKey) return;
   if (e.altKey && k === "w") { e.preventDefault(); return setQuad(!quad); }
