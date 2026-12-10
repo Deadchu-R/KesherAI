@@ -135,11 +135,12 @@ export function soundMasterTools(plugins: { fileOf(id: string, rel: string): str
   if (!mixer || !auto) return [];
   return [soundMasterTool({
     load: async () => {
-      const { pathToFileURL } = await import("node:url");
-      await import(pathToFileURL(mixer).href);
-      await import(pathToFileURL(auto).href);
-      const g = globalThis as unknown as { KMixer: { mixTracks(b: Float32Array[], t: unknown[], master: number, limit: unknown): Float32Array[] }; KAuto: Pick<MasterApi, "fromUser"> };
-      return { fromUser: g.KAuto.fromUser, mix: (base, limit) => g.KMixer.mixTracks(base, [], 1, limit) };
-    },
+            const { pathToFileURL } = await import("node:url");
+            await import(pathToFileURL(mixer).href);
+            await import(pathToFileURL(auto).href);
+            const g = globalThis as unknown as { KMixer?: { mixTracks(b: Float32Array[], t: unknown[], master: number, limit: unknown): Float32Array[] }; KAuto?: Pick<MasterApi, "fromUser"> };
+                if (!g.KMixer?.mixTracks || !g.KAuto?.fromUser) throw new Error("Sound editor mixer or automation module did not load");
+                return { fromUser: g.KAuto.fromUser, mix: (base, limit) => g.KMixer!.mixTracks(base, [], 1, limit) };
+          },
   })];
 }
