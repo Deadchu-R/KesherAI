@@ -4831,7 +4831,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .tinbox-legend { gap: 14px; color: var(--text-2); }
 .tinbox-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 .tinbox-cols h2, .tinbox-task h2 { margin: 0; font-size: 16px; }
-.tinbox-task h1 { margin: 0; font-size: var(--fs-6); }
+.tinbox-task h1 { margin: 0; font-size: var(--fs-6); flex: 1 1 24ch; min-width: min(24ch, 100%); } /* min width: the open "Who does it" list used to squeeze the title to one letter per line */
 .tinbox-plan { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--sp-1); font-size: 13.5px; }
 .tinbox-plan .completed { color: var(--text-2); }
 .tinbox-plan .in_progress { color: var(--accent); }
