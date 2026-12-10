@@ -139,5 +139,28 @@
     return { clips: out, moved: round3(d) };
   }
 
-  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge };
+  /** Where a moment of the edit lands after a change `ch` ({ kind: "gap", lo, hi } = a range was cut out, { kind: "open", at, by } = seconds were added): a moment inside a cut goes to where it closes, one at or after an opening moves on (an end exactly at the opening stays). */
+  function mapTime(t, ch, isEnd = false) {
+    if (ch.kind === "gap") {
+      const lo = Math.min(ch.lo, ch.hi), hi = Math.max(ch.lo, ch.hi);
+      return round3(Math.max(0, t <= lo ? t : t < hi ? lo : t - (hi - lo)));
+    }
+    return round3(Math.max(0, (isEnd ? t > ch.at : t >= ch.at) ? t + ch.by : t));
+  }
+
+  /** The change a ripple trim makes: the clip that ended at `clipEnd` is `delta` seconds longer (or shorter) and everything after follows. Undefined when nothing moved. */
+  function trimChange(clipEnd, delta) {
+    if (!Number.isFinite(clipEnd) || !Number.isFinite(delta) || Math.abs(delta) < 0.0005) return undefined;
+    return delta < 0 ? { kind: "gap", lo: clipEnd + delta, hi: clipEnd } : { kind: "open", at: clipEnd, by: delta };
+  }
+
+  /** Spans { start, end } moved along with a change; a span wholly inside a cut (or shorter than `minLen` after it) becomes null. */
+  function moveSpans(spans, ch, minLen = 0.05) {
+    return spans.map((s) => {
+      const start = mapTime(s.start, ch), end = mapTime(s.end, ch, true);
+      return end - start < minLen ? null : { ...s, start, end };
+    });
+  }
+
+  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans };
 })();

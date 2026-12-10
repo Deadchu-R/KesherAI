@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, markerNear, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimEdge } from "./video-timeline.js";
+import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveSpans, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimChange, trimEdge } from "./video-timeline.js";
 import { sliceKeys } from "./video-ramp.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KKeyframes, KRamp and KTimeline
 import "../../../plugins/video-editor/ui/keyframes.js";
@@ -153,4 +153,31 @@ test("the page's trim and roll give the same answers", () => {
   const slice = P.KRamp.slice;
   for (const [i, edge, dt, len] of [[0, "end", -3, 60], [1, "start", 2, 60], [1, "end", 40, 33], [0, "start", -1, 60]] as const) assert.deepEqual(P.KTimeline.trimEdge!(clips, i, edge, dt, len, slice), trimEdge(clips, i, edge, dt, len));
   for (const dt of [3, -4, 99, -99]) assert.deepEqual(P.KTimeline.rollEdge!(clips, 0, dt, [30, 60], slice), rollEdge(clips, 0, dt, [30, 60]));
+});
+
+test("mapTime / moveSpans: texts follow a ripple delete and a ripple trim; the page copy agrees", () => {
+  const gap = { kind: "gap", lo: 10, hi: 14 } as const;
+  assert.equal(mapTime(5, gap), 5);
+  assert.equal(mapTime(12, gap), 10, "inside the cut: where it closes");
+  assert.equal(mapTime(20, gap), 16);
+  const spans = [{ id: 1, start: 2, end: 6 }, { id: 2, start: 8, end: 12 }, { id: 3, start: 10.5, end: 13 }, { id: 4, start: 11, end: 18 }, { id: 5, start: 15, end: 20 }];
+  const out = moveSpans(spans, gap);
+  assert.deepEqual(out.map((s) => s && [s.id, s.start, s.end]), [[1, 2, 6], [2, 8, 10], null, [4, 10, 14], [5, 11, 16]]);
+  assert.deepEqual(spans[0], { id: 1, start: 2, end: 6 }, "the input is untouched");
+  // A trim: a clip that ended at 30 is 5 s longer / 5 s shorter.
+  assert.deepEqual(trimChange(30, 5), { kind: "open", at: 30, by: 5 });
+  assert.deepEqual(trimChange(30, -5), { kind: "gap", lo: 25, hi: 30 });
+  assert.equal(trimChange(30, 0), undefined);
+  assert.equal(trimChange(NaN, 1), undefined);
+  const open = trimChange(30, 5)!;
+  assert.equal(mapTime(30, open), 35, "a text that starts where the clip ended follows");
+  assert.equal(mapTime(30, open, true), 30, "a text that ended there does not grow");
+  assert.equal(mapTime(10, open), 10);
+  assert.deepEqual(moveSpans([{ start: 25, end: 40 }], open), [{ start: 25, end: 45 }], "a text over the clip's end grows with it");
+  assert.equal(mapTime(2, { kind: "gap", lo: 0, hi: 5 }), 0, "never below 0");
+  for (const ch of [gap, open, trimChange(30, -5)!]) {
+    for (const t of [0, 9, 10, 12, 14, 29.9, 30, 31, 100]) for (const e of [false, true]) assert.equal(P.KTimeline.mapTime!(t, ch, e), mapTime(t, ch, e));
+    assert.deepEqual(P.KTimeline.moveSpans!(spans, ch), moveSpans(spans, ch));
+  }
+  assert.deepEqual(P.KTimeline.trimChange!(30, -5), trimChange(30, -5));
 });

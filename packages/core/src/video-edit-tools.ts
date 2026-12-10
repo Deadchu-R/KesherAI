@@ -14,7 +14,7 @@ import { ffInput } from "./ffmpeg-input.js";
 import { parseDuration } from "./storage.js";
 import { cutVideo, probeMedia, type MusicTrack, type Segment } from "./video-cut.js";
 import { cleanRamp, RAMP_PRESETS, rampPieces, piecesDuration } from "./video-ramp.js";
-import { keepAround, MIN_SOURCE } from "./video-timeline.js";
+import { keepAround, MIN_SOURCE, moveSpans, type TimeChange } from "./video-timeline.js";
 import { cleanOrient } from "./video-orient.js";
 import { chaptersOf, writeChapters } from "./video-chapters.js";
 import { cleanCrop, insideRect, MAX_ANGLE } from "./video-crop.js";
@@ -143,6 +143,58 @@ export function duckTrack(file: string, input: Record<string, unknown>): MusicTr
   const d = cleanDuck({ depth: input.depth, threshold: input.threshold }), t = cleanDuckTiming({ attack: input.attack, release: input.release });
   const n = (x: unknown, lo: number, hi: number, def: number): number => (typeof x === "number" && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : def);
   return { file, start: n(input.start, 0, 86_400, 0), volume: n(input.volume, 0, 1.5, 0.6), fadeIn: n(input.fade_in, 0, 10, 1), fadeOut: n(input.fade_out, 0, 10, 2), duck: true, duckDepth: d.depth, duckThreshold: d.threshold, duckAttack: t.attack, duckRelease: t.release };
+}
+
+/** Most spans `video_retime` takes in one call. */
+export const MAX_RETIME_SPANS = 500;
+
+/**
+ * Moves timed items (subtitle lines, titles, a music start) along with cuts and inserts, the way the video editor's texts and music
+ * follow a ripple delete or a ripple trim. Pure: no file is read or written.
+ *
+ * @param input - The model's input (untrusted): `spans` [{ start, end, text? }] in seconds, `removed` [{ start, end }] ranges cut out (in the original's time, any order), `inserted` [{ at, seconds }] time opened (original time).
+ * @returns The moved spans (and the ones that fell wholly inside a cut, dropped) as text, or the problem in words.
+ */
+export function retimeSpans(input: Record<string, unknown>): string {
+  const list = (v: unknown, what: string): Array<Record<string, unknown>> | string => {
+    if (v === undefined) return [];
+    if (!Array.isArray(v) || v.length > MAX_RETIME_SPANS) return `\`${what}\` is a list of at most ${MAX_RETIME_SPANS} items.`;
+    return v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object");
+  };
+  const spans = list(input.spans, "spans"), removed = list(input.removed, "removed"), inserted = list(input.inserted, "inserted");
+  for (const x of [spans, removed, inserted]) if (typeof x === "string") return x;
+  const sp = spans as Array<Record<string, unknown>>;
+  if (!sp.length) return "Give `spans`: [{ start, end, text }] in seconds.";
+  const n = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 86_400 ? v : undefined);
+  const changes: Array<{ at: number; ch: TimeChange }> = [];
+  for (const r of removed as Array<Record<string, unknown>>) {
+    const a = n(r.start), b = n(r.end);
+    if (a === undefined || b === undefined || b - a <= 0.001) return "Every `removed` range has a `start` and a later `end` in seconds.";
+    changes.push({ at: a, ch: { kind: "gap", lo: a, hi: b } });
+  }
+  for (const r of inserted as Array<Record<string, unknown>>) {
+    const at = n(r.at), by = n(r.seconds);
+    if (at === undefined || by === undefined || by <= 0.001) return "Every `inserted` item has `at` and `seconds` (more than 0).";
+    changes.push({ at, ch: { kind: "open", at, by } });
+  }
+  if (!changes.length) return "Give `removed` ranges and/or `inserted` stretches to move the spans along with.";
+  // Latest first: the earlier cuts keep their place in the original's time.
+  changes.sort((x, y) => y.at - x.at);
+  let cur: Array<{ start: number; end: number; text?: string } | null> = [];
+  for (const x of sp) {
+    const start = n(x.start), end = n(x.end);
+    if (start === undefined || end === undefined || end < start) return "Every span has a `start` and an `end` (not before the start) in seconds.";
+    cur.push({ start, end, ...(typeof x.text === "string" ? { text: x.text.slice(0, 500) } : {}) });
+  }
+  for (const { ch } of changes) {
+    const live = cur.filter((x): x is { start: number; end: number; text?: string } => !!x);
+    const moved = moveSpans(live, ch);
+    let k = 0;
+    cur = cur.map((x) => (x ? moved[k++]! : null));
+  }
+  const kept = cur.filter(Boolean).length;
+  const lines = cur.map((x, i) => (x ? `${i + 1}. ${x.start} - ${x.end}${x.text ? `  ${x.text}` : ""}` : `${i + 1}. dropped (it lay wholly inside a cut)`));
+  return `${kept} of ${cur.length} moved:\n${lines.join("\n")}`;
 }
 
 /**
@@ -370,6 +422,25 @@ export function videoEditTools(d: VideoEditDeps): AgentTool[] {
         if (to - from < MIN_SOURCE) return { output: `Nothing would be left: the video is ${Math.round(o.seconds * 10) / 10} s long and the part kept must be at least ${MIN_SOURCE} s.` };
         const path = await runCut(d, o, await newOutput(o.root, o.file, "-trimmed", input.out), [{ from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000 }]);
         return { output: `Wrote ${path}: the video now runs from ${Math.round(from * 100) / 100} s to ${Math.round(to * 100) / 100} s of the original (${Math.round((to - from) * 100) / 100} s long).` };
+      },
+    },
+    {
+      risk: "safe",
+      spec: {
+        name: "video_retime",
+        description: "Move timed items (subtitle lines, titles, a music start) along with cuts made in a video, the way the video editor's texts and music follow a ripple delete or a ripple trim: give the items as `spans` (seconds), the `removed` ranges (original time) and/or `inserted` stretches. Items wholly inside a cut are dropped. Changes no file; returns the new times.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            spans: { type: "array", description: "The items: [{start, end, text?}] in seconds.", items: { type: "object", properties: { start: { type: "number" }, end: { type: "number" }, text: { type: "string" } }, required: ["start", "end"] } },
+            removed: { type: "array", description: "Ranges that were cut out: [{start, end}] in the original's seconds.", items: { type: "object", properties: { start: { type: "number" }, end: { type: "number" } }, required: ["start", "end"] } },
+            inserted: { type: "array", description: "Time that was opened: [{at, seconds}] in the original's seconds.", items: { type: "object", properties: { at: { type: "number" }, seconds: { type: "number" } }, required: ["at", "seconds"] } },
+          },
+          required: ["spans"],
+        },
+      },
+      async run(input) {
+        return { output: retimeSpans(input) };
       },
     },
   ];

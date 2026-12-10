@@ -233,6 +233,53 @@ export function rollEdge<T extends TimelineClip>(clips: readonly T[], i: number,
   return { clips: out, moved: round3(d) };
 }
 
+/** A change to the edit's length that texts, music and other things on the timeline must follow: `gap` = the range `lo`..`hi` was cut out; `open` = `by` seconds were added at `at`. */
+export type TimeChange = { kind: "gap"; lo: number; hi: number } | { kind: "open"; at: number; by: number };
+
+/**
+ * Where a moment of the edit lands after a change. A moment inside a cut range goes to where the cut closes; a moment at or after an
+ * opening moves on by its length (an end exactly at the opening stays: a thing that ended there does not grow).
+ *
+ * @param t - The moment (s).
+ * @param ch - The change.
+ * @param isEnd - True for the end of a span (it stays before an opening that starts right there).
+ * @returns The new moment (s, never below 0).
+ */
+export function mapTime(t: number, ch: TimeChange, isEnd = false): number {
+  if (ch.kind === "gap") {
+    const lo = Math.min(ch.lo, ch.hi), hi = Math.max(ch.lo, ch.hi);
+    return round3(Math.max(0, t <= lo ? t : t < hi ? lo : t - (hi - lo)));
+  }
+  return round3(Math.max(0, (isEnd ? t > ch.at : t >= ch.at) ? t + ch.by : t));
+}
+
+/**
+ * The change a ripple trim makes: the clip's end moves by `delta` and everything after follows.
+ *
+ * @param clipEnd - Where the clip ended before the trim (s of the edit).
+ * @param delta - How much the clip's length changed (negative = shorter).
+ * @returns The change, or undefined when nothing moved.
+ */
+export function trimChange(clipEnd: number, delta: number): TimeChange | undefined {
+  if (!Number.isFinite(clipEnd) || !Number.isFinite(delta) || Math.abs(delta) < 0.0005) return undefined;
+  return delta < 0 ? { kind: "gap", lo: clipEnd + delta, hi: clipEnd } : { kind: "open", at: clipEnd, by: delta };
+}
+
+/**
+ * Moves spans (texts, `start` to `end`) along with a change; one that falls wholly inside a cut range is dropped (`null`).
+ *
+ * @param spans - The spans (s of the edit).
+ * @param ch - The change.
+ * @param minLen - A span shorter than this after the change is dropped (default 0.05 s).
+ * @returns One result per span, in order: the moved span, or null when nothing of it is left.
+ */
+export function moveSpans<T extends { start: number; end: number }>(spans: readonly T[], ch: TimeChange, minLen = 0.05): Array<T | null> {
+  return spans.map((s) => {
+    const start = mapTime(s.start, ch), end = mapTime(s.end, ch, true);
+    return end - start < minLen ? null : { ...s, start, end };
+  });
+}
+
 /**
  * The stretches to keep of one video of `seconds` when the listed ranges are cut out (the chat tool's plain case): the
  * gaps between the ranges, each at least 0.1 s, in order.

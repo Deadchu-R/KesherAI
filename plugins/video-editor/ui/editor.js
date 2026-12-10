@@ -27,7 +27,7 @@
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
     voiceH: "ניקוי קול", voiceNoise: "רעש רקע", vOff: "כבוי", vLight: "קל", vStrong: "חזק", voiceRumble: "חיתוך רעש נמוך (המהום)", voiceLevel: "איזון עוצמת הקול", voiceDeess: "ריכוך צלילי ס' חדים", voiceNote: "נשמע בייצוא, לא בנגן.",
     cropH: "יישור וחיתוך", cropAngle: "זווית", cropS0: "הכול", cropL: "שמאל", cropT: "למעלה", cropR: "ימין", cropB: "למטה", cropFit: "מלא, בלי פינות ריקות", cropDrag: "גרירה על התמונה",
-    trimDragS: "גרור כדי לקצר את ההתחלה", trimDragE: "גרור כדי לקצר את הסוף", rollL: "גלגול: להזיז את החיתוך ולשמור על האורך",
+    ovL: "להזיז איתם טקסטים ומוזיקה כשמקצרים או גוזרים טווח", trimDragS: "גרור כדי לקצר את ההתחלה", trimDragE: "גרור כדי לקצר את הסוף", rollL: "גלגול: להזיז את החיתוך ולשמור על האורך",
     markName: "שם", markChapters: "לשמור את הסמנים כפרקים בסרטון", markUnnamed: "סמן ללא שם",
     orientH: "סיבוב והיפוך", orL: "⟲ שמאלה", orR: "⟳ ימינה", orFH: "⇋ מראה", orFV: "⇅ הפוך", orLT: "סיבוב שמאלה", orRT: "סיבוב ימינה", orFHT: "מראה ימין־שמאל", orFVT: "היפוך למעלה־למטה", opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
@@ -142,22 +142,55 @@
   const startOf = (i) => clips.slice(0, i).reduce((s, c) => s + len(c), 0);
   const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
-  function remember() {
-    undoStack.push(JSON.stringify(clips));
+  /** Texts, the music's start and the ducking points as one copy: undo gives them back after a trim or a ripple delete moved them. */
+  const overlaySnap = () => ({ t: JSON.parse(JSON.stringify(texts)), m: music ? music.start : null, k: duckKeys.map((k) => ({ ...k })) });
+  /** Puts a copy made by {@link overlaySnap} back (the copy itself is not kept, so it can be used again). */
+  function overlaysRestore(o) {
+    texts = JSON.parse(JSON.stringify(o.t));
+    if (music && o.m !== null) music.start = o.m;
+    duckKeys = o.k.map((k) => ({ ...k }));
+    if (chosenText !== null && !texts.some((x) => x.id === chosenText)) { chosenText = null; showTextTools(); }
+    syncDuckKeys();
+  }
+  /** The state undo and redo keep: the clips, and the texts and music too when `withOverlays` (the step moved them). */
+  const undoState = (withOverlays) => JSON.stringify({ c: clips, o: withOverlays ? overlaySnap() : undefined });
+  /** Saves a step for undo; pass true when this step also moves texts and music (a ripple), so undo puts them back. */
+  function remember(withOverlays = false) {
+    undoStack.push(undoState(withOverlays));
     if (undoStack.length > 200) undoStack.shift();
     redoStack.length = 0;
   }
   function undo() {
     if (!undoStack.length) return;
-    redoStack.push(JSON.stringify(clips));
-    clips = JSON.parse(undoStack.pop());
+    const s = JSON.parse(undoStack.pop());
+    redoStack.push(undoState(!!s.o));
+    clips = s.c;
+    if (s.o) overlaysRestore(s.o);
     after();
   }
   function redo() {
     if (!redoStack.length) return;
-    undoStack.push(JSON.stringify(clips));
-    clips = JSON.parse(redoStack.pop());
+    const s = JSON.parse(redoStack.pop());
+    undoStack.push(undoState(!!s.o));
+    clips = s.c;
+    if (s.o) overlaysRestore(s.o);
     after();
+  }
+  /**
+   * Moves the texts, the music's start and the ducking points of `base` (an {@link overlaySnap}) along with a change of the edit's
+   * length (window.KTimeline.moveSpans / mapTime); with the "move along" tick off, or no change, they go back to `base`. A text that
+   * falls wholly inside a cut range is removed (undo gives it back).
+   */
+  function moveOverlays(base, ch) {
+    if (!ch || !$("ovOn").checked) return overlaysRestore(base);
+    const K = window.KTimeline;
+    overlaysRestore(base);
+    const moved = K.moveSpans(texts, ch);
+    texts = texts.map((x, j) => moved[j]).filter(Boolean);
+    if (music) music.start = Math.min(K.mapTime(music.start, ch), Math.max(0, total() - 0.5));
+    duckKeys = duckKeys.map((k) => ({ ...k, t: K.mapTime(k.t, ch) })).filter((k, j, a) => !a.slice(j + 1).some((n) => n.t === k.t));
+    if (chosenText !== null && !texts.some((x) => x.id === chosenText)) { chosenText = null; showTextTools(); }
+    syncDuckKeys();
   }
   function after() {
     chosen = Math.min(chosen, clips.length - 1);
@@ -240,6 +273,7 @@
     const left = roll && edge === "start" ? i - 1 : i;
     const edgeAt = (list) => (edge === "start" && !roll ? startOf(i) : list.slice(0, (roll ? left + 1 : i + 1)).reduce((t, c) => t + len(c), 0));
     const t0 = edgeAt(base);
+    const baseO = overlaySnap(), clipEnd = base.slice(0, i + 1).reduce((t, c) => t + len(c), 0);
     let remembered = false;
     grip.onpointermove = (ev) => {
       clips.splice(0, clips.length, ...base.map((c) => ({ ...c })));
@@ -249,8 +283,10 @@
       const r = roll
         ? window.KTimeline.rollEdge(clips, left, to - t0, [sourceLen(clips[left]), sourceLen(clips[left + 1])], window.KRamp.slice)
         : window.KTimeline.trimEdge(clips, i, edge, to - t0, sourceLen(clips[i]), window.KRamp.slice);
-      if (r.moved && !remembered) { clips.splice(0, clips.length, ...base); remember(); remembered = true; }
+      if (r.moved && !remembered) { clips.splice(0, clips.length, ...base); remember($("ovOn").checked && !roll); remembered = true; }
       clips.splice(0, clips.length, ...r.clips);
+      // Ripple: the texts and music after the clip's end follow it (a roll keeps the length, so nothing moves).
+      if (!roll) moveOverlays(baseO, window.KTimeline.trimChange(clipEnd, edge === "end" ? r.moved : -r.moved));
       layoutClips();
     };
     const done = () => {
@@ -1577,13 +1613,15 @@
     if (end === "in") rangeA = now; else rangeB = now;
     render();
   }
-  /** Cuts the In-Out range out of every clip and closes the gap; one undo step (texts, music and markers stay where they are, as when a clip is deleted). */
+  /** Cuts the In-Out range out of every clip and closes the gap; one undo step (texts, music and the ducking points move along unless the tick is off; markers stay where they are). */
   function deleteRange() {
     if (rangeA === null || rangeB === null) return msg(T("rangeNone", "Mark the range's start and end (I, O)"), true);
     const r = window.KTimeline.rippleDelete(clips, rangeA, rangeB, () => nextId++, window.KRamp.slice);
     if (!r.removed) return msg(T("rangeMiss", "The range does not touch the edit"), true);
-    remember();
+    const baseO = overlaySnap();
+    remember($("ovOn").checked);
     clips = r.clips;
+    moveOverlays(baseO, { kind: "gap", lo: Math.min(rangeA, rangeB), hi: Math.max(rangeA, rangeB) });
     for (const c of clips) for (const [n, p] of Object.entries(window.KKeyframes.PROPS)) if (c[n]?.length) c[n] = window.KKeyframes.clean(c[n], p.min, p.max);
     now = Math.min(Math.min(rangeA, rangeB), Math.max(0, total() - 0.01));
     rangeA = rangeB = null;

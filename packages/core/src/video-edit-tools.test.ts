@@ -133,3 +133,24 @@ test("video_trim keeps the part between start and end in a new file; nothing to 
     assert.deepEqual(seen[1]!.segments, [{ from: 0, to: 5 }]);
   } finally { await rm(ws, { recursive: true, force: true }); }
 });
+
+test("video_retime moves subtitle lines along with cuts and inserts, and says what is wrong", async () => {
+  const { retimeSpans } = await import("./video-edit-tools.js");
+  const spans = [{ start: 1, end: 3, text: "a" }, { start: 8, end: 12, text: "b" }, { start: 10.5, end: 11.5, text: "gone" }, { start: 20, end: 25, text: "c" }];
+  // Two cuts given in any order: 10-14 (4 s) and 4-6 (2 s); later items move by both.
+  const out = retimeSpans({ spans, removed: [{ start: 4, end: 6 }, { start: 10, end: 14 }] });
+  assert.match(out, /3 of 4 moved/);
+  assert.match(out, /1\. 1 - 3\s+a/);
+  assert.match(out, /2\. 6 - 8\s+b/, "8-12 loses the first cut before it (2 s) and its tail to the second (2 s)");
+  assert.match(out, /3\. dropped/);
+  assert.match(out, /4\. 14 - 19\s+c/, "20-25 moves up by 6 s");
+  assert.match(retimeSpans({ spans: [{ start: 5, end: 6 }], inserted: [{ at: 2, seconds: 3 }] }), /1\. 8 - 9/);
+  assert.match(retimeSpans({ spans: [] }), /Give `spans`/);
+  assert.match(retimeSpans({ spans: [{ start: 1, end: 2 }] }), /Give `removed`/);
+  assert.match(retimeSpans({ spans: [{ start: 1, end: 2 }], removed: [{ start: 5, end: 4 }] }), /later `end`/);
+  assert.match(retimeSpans({ spans: [{ start: "x", end: 2 }], removed: [{ start: 1, end: 4 }] }), /Every span/);
+  assert.match(retimeSpans({ spans: "no" }), /list of at most/);
+  const tool = videoEditTools({}).find((t) => t.spec.name === "video_retime")!;
+  assert.equal(tool.risk, "safe");
+  assert.match(String((await tool.run({ spans: [{ start: 9, end: 10 }], removed: [{ start: 0, end: 2 }] }, {} as never) as { output: string }).output), /1\. 7 - 8/);
+});
