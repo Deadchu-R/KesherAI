@@ -84,8 +84,9 @@ export function satisfies(version: string | undefined, range: string): boolean {
     let ok = true;
     switch (m[1]) {
       case "^":
-        ok = cmp(have, want) >= 0 && have[0] === want[0] && (want[0] !== 0 || have[1] === want[1] || text.split(".").length < 2);
-        break;
+                // ^0.x.y pins the minor (semver: 0.x means "no stability until 1.0").
+                ok = cmp(have, want) >= 0 && have[0] === want[0] && (want[0] !== 0 || have[1] === want[1]);
+                break;
       case "~":
         ok = cmp(have, want) >= 0 && have[0] === want[0] && have[1] === want[1];
         break;

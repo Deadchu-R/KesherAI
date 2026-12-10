@@ -13,10 +13,14 @@ test("dependencies: names, name@market and {name, version} are read; junk and du
 });
 
 test("semver subset: caret, tilde, comparators, wildcards, exact; unreadable means fits", () => {
-  assert.ok(satisfies("1.4.0", "^1.2.0"));
-  assert.ok(!satisfies("2.0.0", "^1.2.0"));
-  assert.ok(!satisfies("1.1.9", "^1.2.0"));
-  assert.ok(!satisfies("0.3.1", "^0.2.0"));
+    assert.ok(satisfies("1.4.0", "^1.2.0"));
+    assert.ok(!satisfies("2.0.0", "^1.2.0"));
+    assert.ok(!satisfies("1.1.9", "^1.2.0"));
+    assert.ok(!satisfies("0.3.1", "^0.2.0"));
+    // ^0.x.y pins the minor (semver: 0.x means no stability until 1.0).
+    assert.ok(satisfies("0.1.5", "^0.1.3"));
+    assert.ok(!satisfies("0.2.0", "^0.1.3"));
+    assert.ok(!satisfies("0.1.2", "^0.1.3"));
   assert.ok(satisfies("1.2.9", "~1.2.0"));
   assert.ok(!satisfies("1.3.0", "~1.2.0"));
   assert.ok(satisfies("1.5.0", ">=1.0.0 <2"));
