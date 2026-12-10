@@ -96,3 +96,24 @@ test("model_clean writes a new file, never over a file, and is in the 3D area", 
   assert.equal(groupOfTool("model_clean"), "bones");
   assert.ok(EXPOSURE_AREAS.find((a) => a.id === "3d")!.tools.test("model_clean"));
 });
+
+test("fill closes the missing top of a cube and loose removes a floating triangle", async () => {
+  // The cube without its last two triangles (a hole), plus a far-away triangle.
+  const open = Array.from(CUBE_I.slice(0, 30));
+  const holeOnly = await meshGlb({ positions: [...CUBE_P], index: open });
+  const r = cleanGlb(api, glb, holeOnly, "fill");
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.equal(r.filled, 1);
+  assert.equal(r.added, 2);
+  assert.equal(readBack(r.bytes).idx.length, 36);
+  const again = cleanGlb(api, glb, r.bytes, "fill");
+  assert.ok("error" in again && /no hole/.test(again.error), "a closed mesh has no hole to close");
+  const withBit = await meshGlb({ positions: [...CUBE_P, 9, 9, 9, 10, 9, 9, 9, 10, 9], index: [...CUBE_I, 8, 9, 10] });
+  const l = cleanGlb(api, glb, withBit, "loose");
+  assert.ok(!("error" in l));
+  if ("error" in l) return;
+  assert.equal(l.removed, 1);
+  assert.equal(readBack(l.bytes).idx.length, 36);
+  assert.ok("error" in cleanGlb(api, glb, await meshGlb({ positions: [...CUBE_P], index: [...CUBE_I] }), "loose"));
+});

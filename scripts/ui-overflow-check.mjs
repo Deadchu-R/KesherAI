@@ -369,6 +369,33 @@ const SCREENS = [
     await p.locator("#uvPack").click({ timeout: 3000 }).catch(() => undefined);
     await p.waitForTimeout(500);
   }, focus: "#uvBox" },
+  // The 3D editor's seam row after "Seams by angle", "Unwrap by seams" and "Relax UVs" on a cube: the buttons, the sweeps box and the seam/unwrap lines.
+  { id: "model-uv-unwrap", plugin: "model-editor/ui/editor.html", expect: /(Unwrap by seams|פריסה לפי תפרים)/, label: "3D editor > UV: seams, Unwrap by seams, Relax", steps: async (p) => {
+    await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".am-menu button", { hasText: /Cube|קובייה/ }).first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".phonebar [data-do=inspector]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.locator("#seamAuto").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator("#unwrapGo").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator("#relaxGo").click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(500);
+  }, focus: "#seamInfo" },
+  // The origin menu's tapped-corner option: it asks for a tap and says so in the status line.
+  { id: "model-origin-pick", plugin: "model-editor/ui/editor.html", expect: /(Origin|ציר)/, label: "3D editor > Origin to a tapped corner or face", steps: async (p) => {
+    await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".am-menu button", { hasText: /Cube|קובייה/ }).first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".phonebar [data-do=inspector]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.locator("#originTo").selectOption("vertex", { timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(400);
+  }, focus: "#originTo" },
+  // The clean-up row's new close-holes option on a cube (nothing to close: the status line says so).
+  { id: "model-clean-fill", plugin: "model-editor/ui/editor.html", expect: /(Close holes|סגירת חורים)/, label: "3D editor > Clean-up: Close holes", steps: async (p) => {
+    await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".am-menu button", { hasText: /Cube|קובייה/ }).first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".phonebar [data-do=inspector]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.locator("#cleanOp").selectOption("fill", { timeout: 3000 }).catch(() => undefined);
+    await p.locator("#cleanBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(400);
+  }, focus: "#cleanBtn" },
   { id: "updates-waiting", expect: /(ממתין לרגע פנוי|Waiting for a free moment)/, label: "Updates: waiting-for row, named list, failed update in parts, rollback", hash: "#/updates", focus: "#root" },
   { id: "health", expect: /(בריאות|Health)/, label: "Health page (Hebrew 390 px was never checked)", hash: "#/health", focus: "#root" },
   { id: "tools-all", expect: /(כל הכלים|All tools)/, label: "All tools: colour-coded tiles", hash: "#/apps", focus: "#root" },

@@ -50,3 +50,28 @@ test("words about the origin, Hebrew and English", () => {
   assert.deepEqual(MODES.map(cleanMode), MODES);
   assert.equal(cleanMode("x"), null);
 });
+
+test("origin to a vertex, a face or a point, and the nearest ones to a tap", async () => {
+  const { PICK_MODES, cleanPickMode, nearestFace, nearestVertex } = await import("../../../plugins/model-editor/ui/origin.js");
+  const pos = Float32Array.from([0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2]);
+  const idx = Uint32Array.from([0, 1, 2, 0, 2, 3]);
+  assert.deepEqual(originPoint(pos, "vertex", { vertex: 1 }), [2, 0, 0]);
+  assert.equal(originPoint(pos, "vertex", { vertex: 4 }), null);
+  assert.equal(originPoint(pos, "vertex", {}), null);
+  const mid = originPoint(pos, "face", { face: 0, index: idx })!;
+  assert.ok(Math.abs(mid[0]! - 2 / 3) < 1e-6 && Math.abs(mid[1]! - 2 / 3) < 1e-6 && mid[2] === 0);
+  assert.deepEqual(originPoint(pos, "face", { face: 1, index: idx })!.map((v) => Math.round(v * 3)), [0, 2, 2]);
+  assert.equal(originPoint(pos, "face", { face: 2, index: idx }), null);
+  assert.deepEqual(originPoint(pos, "point", { point: [1, 2, 3] }), [1, 2, 3]);
+  assert.equal(originPoint(pos, "point", { point: [1, NaN, 3] }), null);
+  assert.equal(nearestVertex(pos, [1.9, 0.1, 0]), 1);
+  assert.equal(nearestVertex(pos, [0, 0, 1.8], { tri: 1, index: idx }), 3);
+  assert.equal(nearestVertex(pos, [1.9, 0, 0], { tri: 1, index: idx }), 0, "only the tapped triangle's corners count");
+  assert.equal(nearestFace(pos, idx, [0, 0.1, 1.5]), 1);
+  assert.equal(nearestFace(new Float32Array(3), null, [0, 0, 0]), -1);
+  assert.deepEqual(PICK_MODES.map(cleanPickMode), PICK_MODES);
+  assert.equal(cleanPickMode("center"), null);
+  // recentre on a picked point leaves the shape where it was
+  const p = originPoint(pos, "vertex", { vertex: 3 })!;
+  assert.deepEqual(Array.from(recentre(pos, p).subarray(9)), [0, 0, 0]);
+});

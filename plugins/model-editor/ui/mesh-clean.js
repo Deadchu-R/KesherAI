@@ -276,19 +276,160 @@ export function orientNormals(normals, positions, index) {
   return out;
 }
 
+/**
+ * Closes the holes of a mesh (Blender's Fill Holes, Max's Cap Holes): every loop of open border edges that is `maxEdges` long
+ * or shorter gets a cap of triangles (ear clipping on the loop's own plane, so a concave hole is capped without folding;
+ * a fan when clipping cannot go on). The cap faces the way the mesh's front side needs it to close the surface (its edges
+ * run the opposite way to the border's). The cap's corners are new (so it can be shaded flat): they copy the border corners'
+ * place and uv, and take the cap's own normal. Borders that touch themselves, or loops that are too long, are left open and
+ * counted. Pure: the old arrays are untouched.
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
+ * @param {{maxEdges?: number}} [o]  `maxEdges` 3-1000, default 64.
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, filled: number, added: number, left: number}}
+ *   `filled` holes closed, `added` triangles added, `left` loops not closed
+ * @throws {CleanError} for an unusable or too big mesh
+ */
+export function fillHoles(mesh, o = {}) {
+  const idx = check(mesh), n = mesh.positions.length / 3, pos = mesh.positions, w = weld(pos, n);
+  const maxEdges = Math.min(1000, Math.max(3, Math.round(Number(o.maxEdges) || 64)));
+  // Edges as undirected counts, and directed border edges (those used once overall).
+  const count = new Map();
+  const key = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  for (let t = 0; t < idx.length; t += 3) for (let j = 0; j < 3; j++) {
+    const a = w[idx[t + j]], b = w[idx[t + (j + 1) % 3]];
+    if (a !== b) count.set(key(a, b), (count.get(key(a, b)) ?? 0) + 1);
+  }
+  const next = new Map(), corner = new Map(); // welded a -> list of [welded b, corner of a]
+  for (let t = 0; t < idx.length; t += 3) for (let j = 0; j < 3; j++) {
+    const ca = idx[t + j], cb = idx[t + (j + 1) % 3], a = w[ca], b = w[cb];
+    if (a === b || count.get(key(a, b)) !== 1) continue;
+    (next.get(a) ?? next.set(a, []).get(a)).push(b);
+    if (!corner.has(a)) corner.set(a, ca);
+  }
+  const used = new Set(), loops = [];
+  let left = 0;
+  for (const start of [...next.keys()]) {
+    for (const first of next.get(start)) {
+      if (used.has(`${start}>${first}`)) continue;
+      const loop = [start];
+      let cur = first, ok = true;
+      used.add(`${start}>${first}`);
+      while (cur !== start) {
+        loop.push(cur);
+        const outs = next.get(cur);
+        if (!outs || outs.length !== 1 || loop.length > count.size) { ok = false; break; } // a pinch (two ways on)
+        used.add(`${cur}>${outs[0]}`);
+        cur = outs[0];
+        if (loop.includes(cur) && cur !== start) { ok = false; break; }
+      }
+      if (ok && loop.length >= 3 && loop.length <= maxEdges) loops.push(loop); else left++; // too long loops stay open
+    }
+  }
+  const outPos = [], outUv = mesh.uv ? [] : null, outNm = mesh.normals ? [] : null, tris = Array.from(idx);
+  let nextCorner = n, added = 0;
+  for (const loop of loops) {
+    // The cap runs against the border: reversed loop.
+    const poly = [...loop].reverse(), P = poly.map((v) => [pos[corner.get(v) * 3], pos[corner.get(v) * 3 + 1], pos[corner.get(v) * 3 + 2]]);
+    // Newell normal of the cap polygon: the way its front side faces.
+    let nx = 0, ny = 0, nz = 0;
+    for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]); }
+    const nl = Math.hypot(nx, ny, nz);
+    if (!(nl > 1e-20)) { left++; continue; }
+    const N = [nx / nl, ny / nl, nz / nl], ax = Math.abs(N[0]) > Math.abs(N[1]) && Math.abs(N[0]) > Math.abs(N[2]) ? 0 : Math.abs(N[1]) > Math.abs(N[2]) ? 1 : 2;
+    const [iu, iv] = ax === 0 ? [1, 2] : ax === 1 ? [2, 0] : [0, 1], flip = N[ax] < 0 ? -1 : 1;
+    const Q = P.map((p) => [p[iu] * flip, p[iv]]); // 2D, counter-clockwise for the cap's front side
+    const cross2 = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const rest = P.map((_, i) => i), cap = [];
+    let guard = 0;
+    while (rest.length > 3 && guard++ < 4 * P.length) {
+      let clipped = false;
+      for (let r = 0; r < rest.length; r++) {
+        const i0 = rest[(r + rest.length - 1) % rest.length], i1 = rest[r], i2 = rest[(r + 1) % rest.length];
+        if (cross2(Q[i0], Q[i1], Q[i2]) <= 1e-12) continue; // a reflex or flat corner is no ear
+        const inside = rest.some((k) => k !== i0 && k !== i1 && k !== i2 && cross2(Q[i0], Q[i1], Q[k]) >= 0 && cross2(Q[i1], Q[i2], Q[k]) >= 0 && cross2(Q[i2], Q[i0], Q[k]) >= 0);
+        if (inside) continue;
+        cap.push([i0, i1, i2]); rest.splice(r, 1); clipped = true; break;
+      }
+      if (!clipped) break;
+    }
+    if (rest.length > 3) for (let k = 1; k + 1 < rest.length; k++) cap.push([rest[0], rest[k], rest[k + 1]]); // stuck: a fan
+    else if (rest.length === 3) cap.push([rest[0], rest[1], rest[2]]);
+    const base = nextCorner;
+    nextCorner += poly.length;
+    poly.forEach((v, i) => {
+      outPos.push(P[i][0], P[i][1], P[i][2]);
+      const c = corner.get(v);
+      if (outUv) outUv.push(mesh.uv[c * 2], mesh.uv[c * 2 + 1]);
+      if (outNm) outNm.push(N[0], N[1], N[2]);
+    });
+    for (const [a, b, c] of cap) { tris.push(base + a, base + b, base + c); added++; }
+  }
+  const positions = new Float32Array(pos.length + outPos.length);
+  positions.set(pos); positions.set(outPos, pos.length);
+  const out = { positions, index: Uint32Array.from(tris), filled: loops.length, added, left };
+  if (outUv) { const uv = new Float32Array(mesh.uv.length + outUv.length); uv.set(mesh.uv); uv.set(outUv, mesh.uv.length); out.uv = uv; }
+  if (outNm) { const nm = new Float32Array(mesh.normals.length + outNm.length); nm.set(mesh.normals); nm.set(outNm, mesh.normals.length); out.normals = nm; }
+  return out;
+}
+
+/**
+ * Removes loose pieces (Blender's Select Loose + Delete, Max's Remove Isolated): the groups of triangles that touch nothing
+ * else (joined through corners at the same place) and have fewer than `minTris` triangles, or less than `minShare` of the
+ * biggest piece's triangles, go; corners no triangle uses go with them. The biggest piece always stays.
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
+ * @param {{minTris?: number, minShare?: number}} [o]  `minTris` default 0 (off), `minShare` 0-1 default 0.1 (pieces under 10% of the biggest)
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, pieces: number, removed: number, trisRemoved: number}}
+ *   `pieces` before, `removed` pieces dropped
+ * @throws {CleanError} for an unusable or too big mesh
+ */
+export function removeLoose(mesh, o = {}) {
+  const idx = check(mesh), n = mesh.positions.length / 3, w = weld(mesh.positions, n), tc = idx.length / 3;
+  const parent = new Int32Array(n).map((_, i) => i);
+  const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  const join = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); };
+  for (let t = 0; t < tc; t++) { join(w[idx[t * 3]], w[idx[t * 3 + 1]]); join(w[idx[t * 3 + 1]], w[idx[t * 3 + 2]]); }
+  const size = new Map();
+  for (let t = 0; t < tc; t++) { const r = find(w[idx[t * 3]]); size.set(r, (size.get(r) ?? 0) + 1); }
+  const biggest = Math.max(0, ...size.values()), minTris = Math.max(0, Math.round(Number(o.minTris) || 0));
+  const minShare = Math.min(1, Math.max(0, Number.isFinite(Number(o.minShare)) ? Number(o.minShare) : 0.1));
+  const limit = Math.max(minTris, Math.ceil(biggest * minShare));
+  const drop = new Set();
+  for (const [r, c] of size) if (c < limit && c < biggest) drop.add(r);
+  if (!drop.size) return { positions: mesh.positions, index: Uint32Array.from(idx), ...(mesh.uv ? { uv: mesh.uv } : {}), ...(mesh.normals ? { normals: mesh.normals } : {}), pieces: size.size, removed: 0, trisRemoved: 0 };
+  const keepTris = [];
+  let trisRemoved = 0;
+  for (let t = 0; t < tc; t++) { if (drop.has(find(w[idx[t * 3]]))) trisRemoved++; else keepTris.push(idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]); }
+  const keep = new Int32Array(n).fill(-1);
+  let count = 0;
+  for (const i of keepTris) if (keep[i] < 0) keep[i] = count++;
+  const positions = new Float32Array(count * 3), uv = mesh.uv ? new Float32Array(count * 2) : null, nm = mesh.normals ? new Float32Array(count * 3) : null;
+  for (let i = 0; i < n; i++) {
+    const k = keep[i];
+    if (k < 0) continue;
+    positions.set(mesh.positions.subarray(i * 3, i * 3 + 3), k * 3);
+    if (uv) uv.set(mesh.uv.subarray(i * 2, i * 2 + 2), k * 2);
+    if (nm) nm.set(mesh.normals.subarray(i * 3, i * 3 + 3), k * 3);
+  }
+  return { positions, index: Uint32Array.from(keepTris, (i) => keep[i]), ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), pieces: size.size, removed: drop.size, trisRemoved };
+}
+
 /** The operations the panel and the chat tool offer, in the order of the panel. */
-export const OPS = ["clean", "recalc", "flip"];
+export const OPS = ["clean", "recalc", "flip", "fill", "loose"];
 
 /**
  * The operation a sentence asks for ("merge by distance", "flip normals", "fix the normals", "אחד קודקודים"), or null
  * when it is not about clean-up. Hebrew and English.
  * @param {string} words
- * @returns {string | null} one of OPS
+ * @returns {string | null} one of OPS ("fill" for "fill holes", "loose" for "remove loose pieces")
  */
 export function opFromWords(words) {
   const w = String(words).toLowerCase();
   if (/flip|invert|reverse|הפוך|היפוך|הפך/.test(w) && /normal|face|side|winding|נורמל|פאה|פאות|כיוון/.test(w)) return "flip";
   if (/recalc|recompute|fix|unify|consistent|outside|outward|תקן|חשב מחדש|אחד.*נורמל|נורמלים.*(החוצה|תקינ)/.test(w) && /normal|face|winding|נורמל|פאות|כיוון/.test(w)) return "recalc";
+  if (/fill (the )?holes?|cap (the )?holes?|close (the )?holes?|סגור (את ה)?חור|מלא (את ה)?חור|חורים/.test(w)) return "fill";
+  if (/loose|isolated|floating|stray|debris|מנותק|צף|פסולת/.test(w)) return "loose";
   if (/merge|weld|clean ?up|cleanup|remove doubles|degenerate|duplicate (vert|corner)|מזג|איחוד קודקודים|אחד קודקודים|ניקוי|נקה|כפולים/.test(w)) return "clean";
   return null;
 }

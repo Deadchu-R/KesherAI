@@ -37,7 +37,7 @@ export interface UvResult { bytes: Uint8Array; primitives: number; triangles: nu
  *
  * @param json - The glTF.  @param bin - The binary chunk.  @param at - The accessor.
  */
-function rawElements(json: Gltf, bin: Uint8Array, at: number): { bytes: Uint8Array; size: number; acc: Acc } | string {
+export function rawElements(json: Gltf, bin: Uint8Array, at: number): { bytes: Uint8Array; size: number; acc: Acc } | string {
   const acc = json.accessors?.[at];
   if (!acc || acc.bufferView === undefined) return "an attribute has no data of its own";
   const view = json.bufferViews?.[acc.bufferView], w = WIDTH[acc.type], c = SIZE[acc.componentType];

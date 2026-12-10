@@ -88,3 +88,30 @@ test("the tool writes a new file beside the original and refuses to overwrite", 
     assert.equal(groupOfTool("model_origin"), "bones");
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("vertex, face and point origins keep the shape and the child in place", () => {
+  const before = worldOf(cubeGlb());
+  for (const [mode, where] of [["vertex", { near: [0.9, 0.9, 0.1] }], ["face", { near: [0.5, 0.5, 1] }], ["point", { point: [0.25, 0.5, 0.75] }]] as const) {
+    const r = originGlb(origin, glb, cubeGlb(), mode, undefined, where);
+    assert.ok(!("error" in r), mode);
+    if ("error" in r) return;
+    assert.equal(r.moved, 1);
+    const after = worldOf(r.bytes);
+    close(after.corners, before.corners);
+    close([after.child], [before.child]);
+  }
+  // the vertex mode really lands on a corner: the nearest corner to (0.9, 0.9, 0.1) is (1, 1, 0) = corner 2
+  const v = originGlb(origin, glb, cubeGlb(), "vertex", undefined, { near: [0.9, 0.9, 0.1] });
+  if ("error" in v) throw new Error(v.error);
+  const w = worldOf(v.bytes), t = (w.json.nodes![0]!.translation as number[]);
+  assert.ok(Math.hypot(t[0]! - 5, t[1]! - 1, t[2]! + 2) > 0.1, "the node moved to the corner's place");
+  const r = glb.readGlb(v.bytes)!, pos = readAcc(r.json as unknown as Gltf, r.bin, (r.json as unknown as Gltf).meshes![0]!.primitives![0]!.attributes!.POSITION, "float") as Float32Array;
+  assert.deepEqual(Array.from(pos.subarray(6, 9)), [0, 0, 0], "corner 2 is the origin now");
+});
+
+test("vertex, face and point need their place", () => {
+  assert.match((originGlb(origin, glb, cubeGlb(), "vertex") as { error: string }).error, /near/);
+  assert.match((originGlb(origin, glb, cubeGlb(), "face", undefined, { near: [0, 0] }) as { error: string }).error, /near/);
+  assert.match((originGlb(origin, glb, cubeGlb(), "point") as { error: string }).error, /point/);
+  assert.match((originGlb(origin, glb, cubeGlb(), "nope") as { error: string }).error, /vertex, face, point/);
+});
