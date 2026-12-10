@@ -15,13 +15,16 @@ import { readAcc, type Acc, type Gltf } from "./model-subdivide-tool.js";
 /** The part of the editor's origin module this tool uses (a plain browser module, so it has no types of its own). */
 export interface OriginApi {
   MODES: string[];
-  originPoint(positions: ArrayLike<number>, mode: string, o?: { world?: number[]; index?: ArrayLike<number> | null }): number[] | null;
+  PICK_MODES: string[];
+  originPoint(positions: ArrayLike<number>, mode: string, o?: { world?: number[]; index?: ArrayLike<number> | null; vertex?: number; face?: number; point?: number[] }): number[] | null;
+  nearestVertex(positions: ArrayLike<number>, point: number[], o?: { tri?: number; index?: ArrayLike<number> | null }): number;
+  nearestFace(positions: ArrayLike<number>, index: ArrayLike<number> | null, point: number[]): number;
   recentre(positions: ArrayLike<number>, point: number[]): Float32Array;
   isAtOrigin(positions: ArrayLike<number>, point: number[]): boolean;
 }
 
 /** The one line the model gets when the tool is offered. */
-export const MODEL_ORIGIN_NOTE = "model_origin moves the origin (pivot) of the meshes of a .glb in this chat's folder to the center, bottom, top, the average of the corners or world zero without moving the shape, and writes a new .glb; the user can do the same in the 3D editor's Origin menu.";
+export const MODEL_ORIGIN_NOTE = "model_origin moves the origin (pivot) of the meshes of a .glb in this chat's folder to the center, bottom, top, the average of the corners, world zero, the corner or triangle nearest to a point (`near`) or an exact `point`, without moving the shape, and writes a new .glb; the user can do the same in the 3D editor's Origin menu.";
 
 const MAX_GLB_BYTES = 64 * 1024 * 1024;
 
@@ -43,10 +46,16 @@ export interface OriginResult { bytes: Uint8Array; moved: number; skipped: strin
  * @param glb - The file's bytes (never changed).
  * @param mode - One of the module's MODES.
  * @param mesh - A node or mesh name (every mesh when empty).
+ * @param where - For modes vertex and face: `near`, a point [x,y,z] in the mesh's own units (the nearest corner or the triangle
+ *   whose middle is nearest becomes the origin); for mode point: `point`, the exact place in the mesh's own units.
  * @returns The new file and counts, or a reason nothing could be done.
  */
-export function originGlb(api: OriginApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb">, glb: Uint8Array, mode: string, mesh?: string): OriginResult | { error: string } {
-  if (!api.MODES.includes(mode)) return { error: `mode must be one of ${api.MODES.join(", ")}.` };
+export function originGlb(api: OriginApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb">, glb: Uint8Array, mode: string, mesh?: string, where: { near?: number[]; point?: number[] } = {}): OriginResult | { error: string } {
+  const picks = api.PICK_MODES ?? [];
+  if (!api.MODES.includes(mode) && !picks.includes(mode)) return { error: `mode must be one of ${[...api.MODES, ...picks].join(", ")}.` };
+  const isPoint = (v?: number[]) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+  if ((mode === "vertex" || mode === "face") && !isPoint(where.near)) return { error: `mode ${mode} needs near: [x, y, z], a point in the mesh's own units; the nearest ${mode === "vertex" ? "corner" : "triangle"} becomes the origin.` };
+  if (mode === "point" && !isPoint(where.point)) return { error: "mode point needs point: [x, y, z] in the mesh's own units." };
   const read = glbApi.readGlb(glb);
   if (!read) return { error: "That is not a GLB file." };
   const json = read.json as unknown as Gltf, bin = read.bin, nodes = json.nodes ?? [];
@@ -90,7 +99,24 @@ export function originGlb(api: OriginApi, glbApi: Pick<SkinApi, "readGlb" | "wri
     const joined = new Float32Array(all.reduce((n, a) => n + a.length, 0));
     let at = 0;
     for (const a of all) { joined.set(a, at); at += a.length; }
-    const point = api.originPoint(joined, mode, { world });
+    let pick: { vertex?: number; face?: number; point?: number[] } = {}, joinedIndex: Uint32Array | null = null;
+    if (mode === "vertex") pick = { vertex: api.nearestVertex(joined, where.near!) };
+    else if (mode === "point") pick = { point: where.point! };
+    else if (mode === "face") {
+      // The triangles of every primitive in one list, numbered over the joined corners.
+      const parts: number[] = [];
+      let base = 0;
+      for (let i = 0; i < prims.length; i++) {
+        const ix = prims[i]!.indices === undefined ? null : readAcc(json, bin, prims[i]!.indices, "index");
+        if (typeof ix === "string") return void skipped.push(`${label}: ${ix}`);
+        const n = all[i]!.length / 3;
+        if (ix) for (const v of ix as Uint32Array) parts.push(v + base); else for (let v = 0; v < n; v++) parts.push(v + base);
+        base += n;
+      }
+      joinedIndex = Uint32Array.from(parts);
+      pick = { face: api.nearestFace(joined, joinedIndex, where.near!) };
+    }
+    const point = api.originPoint(joined, mode, { world, index: joinedIndex, ...pick });
     if (!point) return void skipped.push(`${label}: the origin could not be worked out`);
     if (api.isAtOrigin(joined, point)) return void skipped.push(`${label}: the origin is already there`);
     prims.forEach((p, i) => {
@@ -137,12 +163,14 @@ export function modelOriginTool(d: ModelOriginDeps): AgentTool {
     risk: "write",
     spec: {
       name: "model_origin",
-      description: "Move the origin (pivot) of the meshes of a 3D model without moving the shape: `mode` center (middle of the box), bottom (middle of the lowest face: the part then stands on y = 0 when placed there), top, mass (average of the corners) or world (the scene's zero). Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one node or mesh (all when empty). Skinned, animated, shared-mesh and matrix-placed meshes are left alone and listed.",
+      description: "Move the origin (pivot) of the meshes of a 3D model without moving the shape: `mode` center (middle of the box), bottom (middle of the lowest face: the part then stands on y = 0 when placed there), top, mass (average of the corners) or world (the scene's zero); vertex or face put it at the corner or triangle middle nearest to `near`, point at an exact `point` (both in the mesh's own units, as the editor's tapped-vertex and tapped-face origin). Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one node or mesh (all when empty). Skinned, animated, shared-mesh and matrix-placed meshes are left alone and listed.",
       inputSchema: {
         type: "object",
         properties: {
           glb: { type: "string", description: "A .glb file in this chat's folder." },
-          mode: { type: "string", enum: ["center", "bottom", "top", "mass", "world"] },
+          mode: { type: "string", enum: ["center", "bottom", "top", "mass", "world", "vertex", "face", "point"], description: "vertex / face: the corner / triangle nearest to `near` becomes the origin; point: exactly `point`." },
+          near: { type: "array", items: { type: "number" }, description: "[x, y, z] in the mesh's own units (before the node's transform), for mode vertex or face." },
+          point: { type: "array", items: { type: "number" }, description: "[x, y, z] in the mesh's own units, for mode point." },
           mesh: { type: "string", description: "The node or mesh name (every mesh when empty)." },
           out: { type: "string", description: "Name of the new .glb (default: the name with .origin.glb)." },
         },
@@ -157,7 +185,7 @@ export function modelOriginTool(d: ModelOriginDeps): AgentTool {
       if (!path || !info?.isFile()) return { output: `Could not find ${input.glb} in this chat's folder.` };
       if (info.size > MAX_GLB_BYTES) return { output: "That GLB is too big to read here." };
       const { origin, glb } = await d.load();
-      const r = originGlb(origin, glb, await readFile(path), String(input.mode ?? ""), typeof input.mesh === "string" && input.mesh ? input.mesh : undefined);
+      const r = originGlb(origin, glb, await readFile(path), String(input.mode ?? ""), typeof input.mesh === "string" && input.mesh ? input.mesh : undefined, { ...(Array.isArray(input.near) ? { near: input.near.map(Number) } : {}), ...(Array.isArray(input.point) ? { point: input.point.map(Number) } : {}) });
       if ("error" in r) return { output: r.error };
       const rel = typeof input.out === "string" && /\.glb$/i.test(input.out) ? input.out : `${join(dirname(input.glb), basename(input.glb, extname(input.glb)))}.origin.glb`;
       const target = await resolveInWorkspace(ctx.workspace, rel).catch(() => undefined);

@@ -366,6 +366,14 @@ const SCREENS = [
     await p.locator("#relaxGo").click({ timeout: 3000 }).catch(() => undefined);
     await p.waitForTimeout(500);
   }, focus: "#seamInfo" },
+  // The origin menu's tapped-corner option: it asks for a tap and says so in the status line.
+  { id: "model-origin-pick", plugin: "model-editor/ui/editor.html", expect: /(Origin|ציר)/, label: "3D editor > Origin to a tapped corner or face", steps: async (p) => {
+    await p.locator("#addBtn").click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".am-menu button", { hasText: /Cube|קובייה/ }).first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.locator(".phonebar [data-do=inspector]").click({ timeout: 2000 }).catch(() => undefined);
+    await p.locator("#originTo").selectOption("vertex", { timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(400);
+  }, focus: "#originTo" },
   { id: "updates-waiting", expect: /(ממתין לרגע פנוי|Waiting for a free moment)/, label: "Updates: waiting-for row, named list, failed update in parts, rollback", hash: "#/updates", focus: "#root" },
   { id: "health", expect: /(בריאות|Health)/, label: "Health page (Hebrew 390 px was never checked)", hash: "#/health", focus: "#root" },
   { id: "tools-all", expect: /(כל הכלים|All tools)/, label: "All tools: colour-coded tiles", hash: "#/apps", focus: "#root" },

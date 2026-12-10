@@ -19,7 +19,7 @@ import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
 import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
-import { cleanMode, isAtOrigin, originFromWords, originPoint, recentre } from "./origin.js";
+import { cleanMode, cleanPickMode, isAtOrigin, nearestVertex, originFromWords, originPoint, recentre } from "./origin.js";
 import { relaxUV, seamsByAngle, unwrapBySeams } from "./uv-unwrap.js";
 import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, packUV, projectUV, uvFromWords, uvStats } from "./uv-project.js";
 import { drawUv } from "./uv-view.js";
@@ -48,7 +48,7 @@ const HE = {
   sceneH: "מבנה הסצנה", cMove: "מיקום", cRotate: "סיבוב°", cScale: "גודל", dup: "שכפל", del: "מחק", vFront: "חזית", vRight: "ימין", vTop: "עליון", vPersp: "פרספקטיבה",
   kMove: "הזזה / סיבוב / שינוי גודל", kAxis: "נעילה לציר (אחרי מקש הכלי)", kDup: "שכפול", kDel: "מחיקה", kViews: "חזית / ימין / עליון", kShade: "תיל / מוצק / חומר", kSnap: "הצמדה", kEsc: "ביטול בחירה",
   texH: "טקסטורה", toUnity: "שמור ל-Unity", standInUnity: "תחליף של סצנת Unity: מזיזים, ואז \"שמור ל-Unity\"; Unity מכניס את זה כשהסצנה פתוחה", unityQueued: "מחכה ל-Unity", unityHow: "Unity מכניס את זה כשהסצנה פתוחה (Ctrl+Z אחד)", toGodot: "שמור לסצנה", standIn: "תחליף של סצנת Godot: מזיזים, ואז \"שמור לסצנה\" (כש-Godot סגור)", noMoves: "עוד לא זז כלום", savingScene: "שומר לסצנה…", clash: "אלה זזו גם ב-Godot:", keepMine: "לשמור את ההזזות שלך?", sceneSaved: "נשמר לסצנה", notFound: "לא נמצאו", quadT: "ארבעה מבטים (Alt+W)", blender: "פתח ב-Blender", fromBlender: "⟲ להביא מ-Blender", toBlender: "פותח ב-Blender…", noBlender: "Blender לא מותקן במחשב (blender.org, חינם).", inBlender: "נפתח ב-Blender. שמור שם (Ctrl+S) והוא חוזר לכאן.", fromBlenderDone: "המודל חזר מ-Blender", taskPh: "מה לעשות עם החלק? (עץ אלון ישן, אדום מבריק, פצל אותו…)", taskThinking: "מבין מה לעשות…", tColour: "המראה", tTexture: "טקסטורה", tHide: "הוסתר", tDup: "עותק", tSplit: "פיצול", tDone: "בוצע", tNone: "לא ברור מה לעשות; נסה צבע, חומר או \"פצל אותו\"", stop: "עצור", paint: "🖌 ציור על המודל", paintColorL: "צבע המכחול", paintSizeL: "גודל", paintHint: "צייר על המודל; גרירה מחוץ לו מסובבת את המבט", madeUv: "לחלק הזה לא היו UV: נוצרו (הטלת קופסה)", texKindL: "סוג הטקסטורה", kMap: "צבע", kRough: "חספוס", kNormal: "נורמל (בליטות)", texDerive: "◐ ליצור מטקסטורת הצבע", noColorTex: "אין לחלק טקסטורת צבע ליצור ממנה", derived: "נוצר מטקסטורת הצבע", noTex: "אין טקסטורה", texEdit: "✎ עריכה בעורך התמונות", texNew: "＋ טקסטורה חדשה", texRemove: "✕", texSent: "פותח את הטקסטורה בעורך התמונות…", texBack: "הטקסטורה חזרה מעורך התמונות", needMesh: "בחר חלק עם צורה", noUv: "לחלק הזה אין UV, אז אין קווים מנחים",
-  originL: "📍 ציר החלק אל…", oCenter: "מרכז", oBottom: "תחתית (על הרצפה)", oTop: "חלק עליון", oMass: "ממוצע הפינות", oWorld: "אפס העולם",
+  originL: "📍 ציר החלק אל…", oCenter: "מרכז", oBottom: "תחתית (על הרצפה)", oTop: "חלק עליון", oMass: "ממוצע הפינות", oWorld: "אפס העולם", oVertex: "פינה שאקיש עליה…", oFace: "מרכז משטח שאקיש עליו…", originTap: "הקישו על החלק במקום שבו יהיה הציר", originTapMiss: "הקישו על החלק הנבחר (או בחרו שוב באפשרות)",
   originNeed: "בחרו חלק", originSkin: "בחלק יש עצמות, אי אפשר להזיז את הציר", originKeys: "לחלק יש מפתחות אנימציה; מחקו אותם לפני הזזת הציר", originBad: "אי אפשר להזיז את הציר של החלק הזה",
   originSame: "הציר כבר שם", originDone: "הציר הועבר; החלק נשאר במקומו", tOrigin: "ציר הועבר",
   colL: "צורת התנגשות", colAuto: "אוטומטי (הפשוטה שמתאימה)", colBox: "קופסה", colSphere: "כדור", colCapsule: "קפסולה", colHull: "מעטפת קמורה", colEngL: "שמות למנוע", colGeneric: "כללי", colBtn: "🧱 הוספת התנגשות", colNeed: "בחרו חלק", colAlready: "זה כבר חלק התנגשות", colSkin: "בחלק יש עצמות; לא מוסיפים לו התנגשות", colBad: "אי אפשר להוסיף התנגשות לחלק הזה", colFlat: "החלק שטוח, אין לו נפח למעטפת קמורה; נסו קופסה", colBig: "יותר מדי קודקודים להתנגשות", colDone: (n, k) => `נוסף ${n} (${k})`, tCol: "נוספה התנגשות",
@@ -1314,10 +1314,14 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   const bone = pickBone(e);
   if (bone >= 0) { boneAt = bone; boneUpdate(); showTime(); return; } // a bone drawn in the view is chosen by a tap on it
   const ray = rayAt(e);
-  const hits = ray.intersectObjects(meshes.filter((p) => p.mesh.visible && (!(picking || edging) || !isGenerated(p.mesh))).map((p) => p.mesh), false);
+  const hits = ray.intersectObjects(meshes.filter((p) => p.mesh.visible && (!(picking || edging || originArm) || !isGenerated(p.mesh))).map((p) => p.mesh), false);
   // UI draws over the scene in its own order: the topmost drawn UI rect under the pointer wins.
   const ui = hits.filter((h) => h.object.userData.uiOrder !== undefined && h.object.material?.visible !== false);
-  const hit = picking || edging || !ui.length ? hits[0] : ui.reduce((a, b) => (b.object.userData.uiOrder > a.object.userData.uiOrder ? b : a));
+  const hit = picking || edging || originArm || !ui.length ? hits[0] : ui.reduce((a, b) => (b.object.userData.uiOrder > a.object.userData.uiOrder ? b : a));
+  if (originArm) { // the origin menu asked for a tap: a corner or a face of the chosen part
+    if (hit && hit.faceIndex !== undefined && hit.object === meshOfChosen()) { const m = originArm; originArm = null; originChosen(m, hit); } else msg(T("originTapMiss", "Tap the chosen part (or choose the option again)"), true);
+    return;
+  }
   if (edging) { if (hit && hit.faceIndex !== undefined) pickEdgeAt(hit.object, hit); return; }
   if (picking) { if (hit && hit.faceIndex !== undefined) pickAt(hit.object, hit.faceIndex, e.shiftKey); else { picked = null; showPicked(); } return; }
   let o = hit?.object ?? null;
@@ -2343,9 +2347,10 @@ $("colBtn").onclick = () => collisionChosen($("colShape").value, $("colEngine").
  * shifted and the part's position moves by the same amount through its own matrix, so it looks the same and now turns,
  * scales and is placed from the new point. The part is replaced by a copy (so Undo brings the old one back); its
  * children keep their world place. A part with bones or animation keys is refused (they point at the old origin).
- * @param {string} mode one of origin.js MODES
+ * @param {string} mode one of origin.js MODES, or "vertex" / "face" with the tap that chose it
+ * @param {{point: THREE.Vector3, faceIndex: number} | null} [hit] the raycast hit of that tap (for "vertex" and "face")
  */
-function originChosen(mode) {
+function originChosen(mode, hit) {
   const a = meshOfChosen();
   if (!a || !a.parent || isGenerated(a)) return msg(T("originNeed", "Choose a part"), true);
   const g = a.geometry, pos = g.getAttribute("position");
@@ -2355,7 +2360,9 @@ function originChosen(mode) {
   const raw = pos.array.slice(0, pos.count * 3);
   a.updateMatrix();
   const world = new THREE.Vector3().applyMatrix4(new THREE.Matrix4().copy(a.matrix).invert()); // the parent's origin, in the part's own coordinates
-  const point = originPoint(raw, mode, { world: world.toArray(), index: g.index ? g.index.array : null });
+  const index = g.index ? g.index.array : null;
+  const pick = hit ? (mode === "vertex" ? { vertex: nearestVertex(raw, a.worldToLocal(hit.point.clone()).toArray(), { tri: hit.faceIndex, index }) } : { face: hit.faceIndex }) : {};
+  const point = originPoint(raw, mode, { world: world.toArray(), index, ...pick });
   if (!point) return msg(T("originBad", "This part's origin cannot be moved"), true);
   if (isAtOrigin(raw, point)) return msg(T("originSame", "The origin is already there"));
   remember();
@@ -2376,7 +2383,17 @@ function originChosen(mode) {
   stats();
   msg(T("originDone", "Origin moved; the part stayed in place"));
 }
-$("originTo").onchange = () => { const m = cleanMode($("originTo").value); $("originTo").value = ""; if (m) originChosen(m); };
+/** "vertex" or "face" once the origin menu has asked for a tap on the part; the next tap in the view does the move. */
+var originArm = null;
+$("originTo").onchange = () => {
+  const v = $("originTo").value, m = cleanMode(v), pm = cleanPickMode(v);
+  $("originTo").value = "";
+  if (m) { originArm = null; originChosen(m); } else if (pm === "vertex" || pm === "face") {
+    if (!meshOfChosen()) return msg(T("originNeed", "Choose a part"), true);
+    originArm = pm;
+    msg(T("originTap", "Tap the part where the origin should go"));
+  }
+};
 // ---------- UV projection: new picture coordinates for the chosen part, its layout, and a checker to see them (uv-project.js) ----------
 /**
  * Replaces the chosen part's UVs by a projection (box, planar or cylindrical; Blender's Project from Box / Cylinder). The shape
