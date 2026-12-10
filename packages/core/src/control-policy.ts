@@ -33,6 +33,12 @@ export interface PolicySettings {
   helperMode: "manual" | "auto";
   /** The owner's explicit "yes" for Skip (with a warning); without it Skip works as Manual. */
   skipAllowed: boolean;
+  /**
+   * Risk bucket 2 of Skip: the owner's second, separate yes for clicking, typing, submitting forms and running scripts
+   * without asking. Without it Skip covers only the look bucket (reading and opening pages) and every act still asks.
+   * Absent counts as off.
+   */
+  skipActs?: boolean;
   /** JS policy for browser_eval. */
   js: JsPolicy;
   /** The user's own sensitive sites ("mybank.example"): ask every time, like the built-in list. */
@@ -271,7 +277,11 @@ export function decideControl(c: PolicyCall, s: PolicySettings): PolicyDecision 
     return { action: "ask", reason: `${c.site} is outside this task's sites (${c.taskSites.slice(0, 3).join(", ")}), so leaving them is asked.`, why: ["origin"], noAlways: helperNoAlways };
   const mode = effectiveMode(s, c.kind, !!c.helper);
   if (c.always && !helperNoAlways) return { action: "allow", reason: `"Always" is on for ${where}.`, why: ["always"], noAlways: false };
-  if (mode === "skip") return { action: "allow", reason: "Skip mode: runs without asking.", why: ["skip"], noAlways: false };
+  if (mode === "skip") {
+    // Two risk buckets: looking (read, open) runs on Skip; acting (click, type, forms, scripts) needs the second yes.
+    if (c.action === "navigate" || s.skipActs === true) return { action: "allow", reason: "Skip mode: runs without asking.", why: ["skip"], noAlways: false };
+    return { action: "ask", reason: "Skip covers only looking and opening pages; clicks, typing and forms are still asked (Settings → Browser and computer → Skip also acts).", why: ["skip-acts"], noAlways: false };
+  }
   if (mode === "auto") return { action: "review", reason: "Auto mode: the local reviewer looks at it first.", why: ["review"], noAlways: helperNoAlways };
   return { action: "ask", reason: c.helper ? `${c.helper} asks before every action (Manual mode).` : "Manual mode: every action is asked.", why: ["manual"], noAlways: helperNoAlways };
 }

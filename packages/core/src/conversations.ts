@@ -472,6 +472,7 @@ export class ConversationManager {
         mode: cfg.controlMode ?? "manual",
         helperMode: cfg.controlHelperMode ?? "manual",
         skipAllowed: cfg.controlSkipAllowed === true,
+        skipActs: cfg.controlSkipActs === true,
         js: cfg.controlJs ?? "ask",
         sensitive: cfg.controlSensitive ?? [],
         blocked: cfg.controlBlocked ?? [],
