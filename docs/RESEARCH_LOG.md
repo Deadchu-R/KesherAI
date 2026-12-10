@@ -5911,3 +5911,14 @@ Short check before two small editor items (no web search; from what the tools ar
 - **Tasks**: none new; the "refresh research" left item of the personas line is done. Maybe later: a "refresh all" for personas older than 90 days (needs a choice from Roee).
 - **Stopped at**: both built (code, tests, overflow check at 390 and 1280 px, boards personas-refresh-research and downloads-state-filter not rendered); needs a look on the phone and in remote, and one real refresh with a chat model.
 
+
+## 2026-12-10 Picture editor: liquify, export sizes, refine edge (build note, night/pics3)
+Photoshop: Liquify (Forward Warp, Bloat, Pucker, Twirl, Reconstruct, Freeze Mask), Export As / Save for Web (format,
+quality, scale), Select and Mask (Smart Radius, Shift Edge, Contrast, Decontaminate Colors). Affinity: Liquify persona,
+Export persona with slices, Refine Selection. Canva: Resize and download. Take: the push / bloat / pucker / twirl modes as
+local re-sampling, ready-made sizes in one ZIP, a guided-filter edge refine. Leave: Reconstruct and Freeze Mask, custom
+sizes and slices, a live refine preview and a hair-aware model.
+Language and weight: plain JS in the page (a dab touches only its box; export is canvas drawImage; the guided filter is O(n)
+with running sums, about 12 float copies, so layers are capped at 12 MP); the chat tools run the same modules and use sharp
+only to decode, resize and encode. Measure first: refine on a 12 MP layer on a phone; liquify dab time at radius 200.
+Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Stopped at: all three built, waiting for a check.
