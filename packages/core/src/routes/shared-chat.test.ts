@@ -156,6 +156,7 @@ test("allow replies: a guest's turn sends the model none of the owner's memory, 
     type: "recording",
     create: (config) => ({
       ...scripted.create(config),
+      location: "cloud", // a roomy context: the many tool definitions must not make the chat compact itself before /compact is asked
       chatWithTools: async (req, _signal, onText) => {
         seen.push(JSON.stringify(req));
         const last = req.messages.at(-1) as AgentMessage;
