@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cleanCrop, cropFilter, croppedFrame, insideRect } from "./video-crop.js";
+import { cleanCrop, cropFilter, croppedFrame, dragCrop, insideRect } from "./video-crop.js";
 import { checkSegments, cutArgs, cutVideo, probeMedia } from "./video-cut.js";
 import { videoEditTools } from "./video-edit-tools.js";
 // @ts-expect-error plain browser script, it sets globalThis.KCrop
@@ -12,7 +12,7 @@ import "../../../plugins/video-editor/ui/crop.js";
 
 type C = { x: number; y: number; w: number; h: number; angle?: number };
 type View = { turn: string; scale: string; clip(w: number, h: number): string };
-const K = (globalThis as unknown as { KCrop: { clean(x: unknown): C | undefined; insideRect: typeof insideRect; straighten(c: C | undefined, a: number, W: number, H: number): C | undefined; shape(c: C | undefined, r: string, W: number, H: number): C | undefined; sides(c: C | undefined): { l: number; t: number; r: number; b: number }; setSide(c: C | undefined, s: string, p: number): C | undefined; view(c: unknown, o: unknown, pic: { w: number; h: number }, box: { w: number; h: number }): View | undefined } }).KCrop;
+const K = (globalThis as unknown as { KCrop: { clean(x: unknown): C | undefined; insideRect: typeof insideRect; straighten(c: C | undefined, a: number, W: number, H: number): C | undefined; shape(c: C | undefined, r: string, W: number, H: number): C | undefined; sides(c: C | undefined): { l: number; t: number; r: number; b: number }; setSide(c: C | undefined, s: string, p: number): C | undefined; drag(c: C | undefined, h: string, dx: number, dy: number): C | undefined; frameDelta(px: number, py: number, a: number, ow: number, oh: number): { dx: number; dy: number }; view(c: unknown, o: unknown, pic: { w: number; h: number }, box: { w: number; h: number }): View | undefined } }).KCrop;
 
 test("cleanCrop keeps the rectangle inside the picture, at least 10%, the angle within 45; 'as it is' comes out as nothing", () => {
   assert.deepEqual(cleanCrop({ x: 0.1, y: 0.2, w: 0.5, h: 0.5 }), { x: 0.1, y: 0.2, w: 0.5, h: 0.5 });
@@ -154,3 +154,25 @@ test("a real FFmpeg run: a straightened and cropped clip comes out in the croppe
 function hasFfmpeg(): boolean {
   try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); return true; } catch { return false; }
 }
+
+test("dragCrop: the box moves and its sides and corners resize, always inside the picture and at least 10%; the page copy agrees", () => {
+  const start: C = { x: 0.2, y: 0.2, w: 0.4, h: 0.4, angle: 5 };
+  assert.deepEqual(dragCrop(start, "move", 0.1, -0.1), { x: 0.3, y: 0.1, w: 0.4, h: 0.4, angle: 5 });
+  assert.deepEqual(dragCrop(start, "move", 5, 5), { x: 0.6, y: 0.6, w: 0.4, h: 0.4, angle: 5 }, "stops at the edge");
+  assert.deepEqual(dragCrop(start, "e", 0.1, 9), { x: 0.2, y: 0.2, w: 0.5, h: 0.4, angle: 5 }, "a side moves only its own way");
+  assert.deepEqual(dragCrop(start, "nw", 0.1, 0.1), { x: 0.3, y: 0.3, w: 0.3, h: 0.3, angle: 5 });
+  assert.deepEqual(dragCrop(start, "se", -9, -9), { x: 0.2, y: 0.2, w: 0.1, h: 0.1, angle: 5 }, "never under 10%");
+  assert.deepEqual(dragCrop(undefined, "w", -1, 0), undefined, "nothing to change on the whole picture");
+  assert.equal(dragCrop(start, "move", NaN, 0)?.x, 0.2);
+  for (const h of ["move", "n", "e", "s", "w", "ne", "nw", "se", "sw"]) for (const [dx, dy] of [[0.07, -0.13], [-3, 2], [0, 0]]) {
+    assert.deepEqual(K.drag(start, h, dx, dy), dragCrop(start, h, dx, dy), `${h} ${dx} ${dy}`);
+    assert.deepEqual(K.drag(undefined, h, dx, dy), dragCrop(undefined, h, dx, dy));
+  }
+});
+
+test("frameDelta turns a screen drag back by the angle and divides by the picture's size", () => {
+  assert.deepEqual(K.frameDelta(100, 50, 0, 400, 200), { dx: 0.25, dy: 0.25 });
+  const q = K.frameDelta(0, 100, 90, 100, 100);
+  assert.ok(Math.abs(q.dx - 1) < 1e-9 && Math.abs(q.dy) < 1e-9, "a drag down on a picture turned 90 degrees is across in its own frame");
+  assert.deepEqual(K.frameDelta(10, 10, 0, 0, 0), { dx: 0, dy: 0 });
+});

@@ -291,7 +291,7 @@ const SCREENS = [
   // The video editor's Straighten and crop box (angle, shapes, four sides, Fill the corners), with a shape button shown as switched on.
   { id: "video-crop", plugin: "video-editor/ui/editor.html", expect: /(Straighten and crop|יישור וחיתוך)/, label: "Video editor > Clip: straighten and crop", steps: async (p) => {
     await p.locator(".phonebar [data-do=words]").click({ timeout: 2000 }).catch(() => undefined);
-    await p.evaluate(() => { document.getElementById("cropS169")?.classList.add("on"); const a = document.getElementById("cropAngleV"); if (a) a.textContent = "-12.5°"; });
+    await p.evaluate(() => { document.getElementById("cropS169")?.classList.add("on"); document.getElementById("cropDrag")?.setAttribute("aria-pressed", "true"); const a = document.getElementById("cropAngleV"); if (a) a.textContent = "-12.5°"; });
     await p.waitForTimeout(300);
   }, focus: "#cropBox" },
   // The video editor's music ducking rows (depth, voice level, goes down in, comes back in), shown as with music chosen.

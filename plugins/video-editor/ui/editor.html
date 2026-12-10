@@ -26,6 +26,8 @@
         <video id="video" playsinline preload="auto"></video>
         <canvas id="exact" class="exact" hidden></canvas>
         <canvas id="glgrade" class="exact" hidden></canvas>
+        <!-- The crop box over the picture while "Drag on the picture" is on: eight handles and the box itself (crop.js drag) -->
+        <div id="cropOver" class="crop-over" hidden dir="ltr"><div id="cropRect" class="crop-rect" data-h="move"><i data-h="nw"></i><i data-h="n"></i><i data-h="ne"></i><i data-h="e"></i><i data-h="se"></i><i data-h="s"></i><i data-h="sw"></i><i data-h="w"></i></div></div>
         <div class="empty" id="empty" data-t="empty">Open a video from a chat: "Edit in the video editor" on its preview.</div>
         <div class="busy" id="busy" hidden><span id="busyText">…</span></div>
       </section>
@@ -73,6 +75,7 @@
           <label class="row"><span data-t="cropT">Top</span> <input type="range" id="cropT" min="0" max="90" step="1" value="0" style="flex:1;min-width:0" /> <span id="cropTV" class="mono" dir="ltr">0%</span></label>
           <label class="row"><span data-t="cropR">Right</span> <input type="range" id="cropR" min="0" max="90" step="1" value="0" style="flex:1;min-width:0" /> <span id="cropRV" class="mono" dir="ltr">0%</span></label>
           <label class="row"><span data-t="cropB">Bottom</span> <input type="range" id="cropB" min="0" max="90" step="1" value="0" style="flex:1;min-width:0" /> <span id="cropBV" class="mono" dir="ltr">0%</span></label>
+          <div class="row"><button id="cropDrag" data-t="cropDrag" class="grow" aria-pressed="false" title="Show the whole picture and drag the box">Drag on the picture</button></div>
           <div class="row"><button id="cropFit" data-t="cropFit" class="grow" title="Make the crop as big as it can be without an empty corner">Fill the corners</button></div>
         </div>
         <!-- Colour correction (Resolve's primary controls, CapCut's Adjust): one setting per clip, shown in the player and applied in the export -->

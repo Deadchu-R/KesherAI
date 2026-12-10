@@ -26,7 +26,7 @@
     transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", capSize: "גודל כתוביות", capS: "קטן", capM: "בינוני", capL: "גדול", capColor: "צבע", capWhite: "לבן", capYellow: "צהוב", capCyan: "תכלת", capGreen: "ירוק", capPos: "מיקום", capBottom: "למטה", capMiddle: "באמצע", capTop: "למעלה", capBox: "תיבה כהה מאחור", capKaraoke: "הדגשת כל מילה כשאומרים אותה", capKaraokeNo: "בתמלול הזה אין זמנים למילים, ולכן הכתוביות ייצרבו רגילות.", capKaraokeYes: "יש זמני מילים: המילה שנאמרת תודגש בצהוב (בלבן על קו צהוב).", capSample: "ככה ייראו הכתוביות", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `סמן ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
     voiceH: "ניקוי קול", voiceNoise: "רעש רקע", vOff: "כבוי", vLight: "קל", vStrong: "חזק", voiceRumble: "חיתוך רעש נמוך (המהום)", voiceLevel: "איזון עוצמת הקול", voiceDeess: "ריכוך צלילי ס' חדים", voiceNote: "נשמע בייצוא, לא בנגן.",
-    cropH: "יישור וחיתוך", cropAngle: "זווית", cropS0: "הכול", cropL: "שמאל", cropT: "למעלה", cropR: "ימין", cropB: "למטה", cropFit: "מלא, בלי פינות ריקות",
+    cropH: "יישור וחיתוך", cropAngle: "זווית", cropS0: "הכול", cropL: "שמאל", cropT: "למעלה", cropR: "ימין", cropB: "למטה", cropFit: "מלא, בלי פינות ריקות", cropDrag: "גרירה על התמונה",
     trimDragS: "גרור כדי לקצר את ההתחלה", trimDragE: "גרור כדי לקצר את הסוף", rollL: "גלגול: להזיז את החיתוך ולשמור על האורך",
     markName: "שם", markChapters: "לשמור את הסמנים כפרקים בסרטון", markUnnamed: "סמן ללא שם",
     orientH: "סיבוב והיפוך", orL: "⟲ שמאלה", orR: "⟳ ימינה", orFH: "⇋ מראה", orFV: "⇅ הפוך", orLT: "סיבוב שמאלה", orRT: "סיבוב ימינה", orFHT: "מראה ימין־שמאל", orFVT: "היפוך למעלה־למטה", opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
@@ -117,6 +117,7 @@
   const PR = () => KF.PROPS[prop];
   let keySel = -1; // the chosen key of the chosen clip
   let keyClip = 0; // the clip that key belongs to
+  let cropEdit = false; // the crop box is shown over the picture ("Drag on the picture")
   let sliding = false; // one undo step for a whole drag of the slider
 
   // A clip's speed (CapCut's Speed: 0.25× to 4×): it lasts its stretch of the file divided by its speed.
@@ -1678,6 +1679,50 @@
     if (k) c.crop = k; else delete c.crop;
     if (done) { after(); void saveEdit(); } else drawOpacity();
   }
+  /** The picture's size after its quarter turn on screen, the frame the crop box lives in (as crop.js `view` computes it). */
+  function cropFrameSize(c, pic) {
+    const side = window.KOrient.sideways(window.KOrient.clean(c?.orient));
+    const fit = side ? Math.min(pic.w, pic.h) / Math.max(pic.w, pic.h) : 1;
+    return side ? { w: pic.h * fit, h: pic.w * fit } : { w: pic.w, h: pic.h };
+  }
+  /** Places the crop box over the picture (same move and angle as the picture), or hides it when `c` is nothing. */
+  function drawCropBox(c, pic, move, angle) {
+    const over = $("cropOver");
+    over.hidden = !c;
+    $("cropDrag").setAttribute("aria-pressed", String(cropEdit));
+    if (!c) return;
+    const f = cropFrameSize(c, pic), k = window.KCrop.clean(c.crop) ?? { x: 0, y: 0, w: 1, h: 1 };
+    Object.assign(over.style, { left: "50%", top: "50%", width: `${f.w}px`, height: `${f.h}px`, marginLeft: `${-f.w / 2}px`, marginTop: `${-f.h / 2}px`, transform: [move, angle ? `rotate(${angle}deg)` : ""].filter(Boolean).join(" ") });
+    Object.assign($("cropRect").style, { left: `${k.x * 100}%`, top: `${k.y * 100}%`, width: `${k.w * 100}%`, height: `${k.h * 100}%` });
+  }
+  $("cropDrag").onclick = () => { cropEdit = !cropEdit; drawOpacity(); };
+  // One drag of the box or a handle is one undo step; the pointer's move is turned back by the picture's angle.
+  $("cropOver").addEventListener("pointerdown", (e) => {
+    const c = clips[chosen], handle = e.target.closest?.("[data-h]")?.dataset.h;
+    if (!c || !handle) return;
+    e.preventDefault();
+    const f = cropFrameSize(c, { w: (still.hidden ? video : still).clientWidth, h: (still.hidden ? video : still).clientHeight });
+    const angle = window.KCrop.clean(c.crop)?.angle ?? 0, base = window.KCrop.clean(c.crop), x0 = e.clientX, y0 = e.clientY;
+    remember();
+    const grab = e.target;
+    grab.setPointerCapture?.(e.pointerId);
+    const onMove = (m) => {
+      const d = window.KCrop.frameDelta(m.clientX - x0, m.clientY - y0, angle, f.w, f.h);
+      const k = window.KCrop.drag(base, handle, d.dx, d.dy);
+      if (k) c.crop = k; else delete c.crop;
+      drawOpacity();
+    };
+    const onUp = () => {
+      grab.removeEventListener("pointermove", onMove);
+      grab.removeEventListener("pointerup", onUp);
+      grab.removeEventListener("pointercancel", onUp);
+      void saveEdit();
+      render();
+    };
+    grab.addEventListener("pointermove", onMove);
+    grab.addEventListener("pointerup", onUp);
+    grab.addEventListener("pointercancel", onUp);
+  });
   const cropDone = () => { sliding = false; void saveEdit(); render(); };
   $("cropAngle").oninput = () => changeCrop((k, p) => window.KCrop.straighten(k, Number($("cropAngle").value), p.w, p.h), false);
   $("cropAngle").onchange = cropDone;
@@ -1708,10 +1753,15 @@
     // picture is clipped to that rectangle (canvases fill the player, the video and the still are as big as their picture).
     const area = video.parentElement, shown = still.hidden ? video : still;
     const cv = window.KCrop.view(clips[i]?.crop, window.KOrient.clean(clips[i]?.orient), { w: shown.clientWidth, h: shown.clientHeight }, { w: area.clientWidth, h: area.clientHeight });
-    video.style.transform = exact.style.transform = glCanvas.style.transform = still.style.transform = [move, cv?.scale, cv?.turn, turned].filter(Boolean).join(" ");
-    video.style.clipPath = cv ? cv.clip(video.clientWidth, video.clientHeight) : "";
-    still.style.clipPath = cv ? cv.clip(still.clientWidth, still.clientHeight) : "";
-    exact.style.clipPath = glCanvas.style.clipPath = cv ? cv.clip(area.clientWidth, area.clientHeight) : "";
+    // While the crop box is being dragged on the picture, the whole picture shows (turned by the angle, not cut or enlarged).
+    const editing = cropEdit && !!clips[i] && pictureSize(clips[i]).w > 0;
+    const angleNow = window.KCrop.clean(clips[i]?.crop)?.angle ?? 0;
+    const shownView = editing ? { scale: "", turn: angleNow ? `rotate(${angleNow}deg)` : "", clip: () => "" } : cv;
+    video.style.transform = exact.style.transform = glCanvas.style.transform = still.style.transform = [move, shownView?.scale, shownView?.turn, turned].filter(Boolean).join(" ");
+    video.style.clipPath = shownView ? shownView.clip(video.clientWidth, video.clientHeight) : "";
+    still.style.clipPath = shownView ? shownView.clip(still.clientWidth, still.clientHeight) : "";
+    exact.style.clipPath = glCanvas.style.clipPath = shownView ? shownView.clip(area.clientWidth, area.clientHeight) : "";
+    drawCropBox(editing ? clips[i] : undefined, { w: shown.clientWidth, h: shown.clientHeight }, move, angleNow);
     syncOrient(clips[i]);
     syncCrop(clips[i]);
     drawMarkList();
