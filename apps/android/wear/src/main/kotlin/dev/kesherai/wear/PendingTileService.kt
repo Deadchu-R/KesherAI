@@ -34,6 +34,7 @@ class PendingTileService : TileService() {
                     .setResourcesVersion(RESOURCES)
                     .setFreshnessIntervalMillis(minOf(Pending.freshForMs(cards, now), status?.freshForMs(now) ?: Long.MAX_VALUE))
                     .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(layout(cards, status, now)))
+                    .setGroup(GROUP)
                     .build(),
             )
             "kesher-tile"
@@ -92,8 +93,10 @@ class PendingTileService : TileService() {
             .setFontStyle(LayoutElementBuilders.FontStyle.Builder().setSize(sp(size)).setColor(argb(colour)).build())
             .build()
 
-    private companion object {
-        const val RESOURCES = "1"
+    companion object {
+        /** Shared group ID for Tiles and Glance widgets (Wear OS 7+). */
+        const val GROUP = "kesher_tiles"
+        private const val RESOURCES = "1"
         val GOLD = 0xFFF2C14E.toInt()
         val WHITE = 0xFFFFFFFF.toInt()
         val GREY = 0xFFB0B0B0.toInt()
