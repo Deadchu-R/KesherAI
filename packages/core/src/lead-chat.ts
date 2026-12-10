@@ -73,12 +73,12 @@ const T = {
   noContext: { he: "אין לי עדיין הקשר על הפרויקט במחשב הזה (אין HANDOFF או רשימת עבודה). המצב של הלוח:", en: "I have no project context on this PC yet (no HANDOFF or work list). The board:" },
 } as const;
 
-/**
- * The lead chat's desk on one PC.
- */
 /** A model answer that takes longer than this (a paused or busy pool) falls back to the pack. */
 const ASK_MODEL_MS = 30_000;
 
+/**
+ * The lead chat's desk on one PC.
+ */
 export class LeadDesk {
   private pack?: { at: number; ctx: LeadContext; input: LeadContextInput };
   private busy = false;
