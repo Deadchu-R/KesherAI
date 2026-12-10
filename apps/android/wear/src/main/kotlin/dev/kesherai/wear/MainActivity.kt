@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
         else Notices.report(this, Notices.allowed(this, "approvals"))
         val keyguard = getSystemService(KeyguardManager::class.java)
         setContent {
-            ApprovalScreen(
+            WearApp(
                 locked = { keyguard.isDeviceLocked },
                 secure = { keyguard.isDeviceSecure },
                 send = { card, button -> send(card, button) },

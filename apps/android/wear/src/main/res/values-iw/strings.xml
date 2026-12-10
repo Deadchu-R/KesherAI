@@ -26,4 +26,11 @@
     <string name="running_label">משימות KesherAI שרצות</string>
     <string name="running_title">משימות</string>
     <string name="running_desc">%1$s משימות רצות</string>
+    <string name="screen_queue">תור</string>
+    <string name="screen_voice">קול</string>
+    <string name="screen_pinned">פעולות</string>
+    <string name="voice_hint">הקש כדי להכתיב תשובה</string>
+    <string name="action_stop_all">עצור הכל</string>
+    <string name="action_refresh">רענן סטטוס</string>
+    <string name="action_open_inbox">פתח דואר בטלפון</string>
 </resources>

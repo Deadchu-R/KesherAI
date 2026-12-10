@@ -26,4 +26,11 @@
     <string name="running_label">KesherAI tasks running</string>
     <string name="running_title">Tasks</string>
     <string name="running_desc">%1$s tasks running</string>
+    <string name="screen_queue">Queue</string>
+    <string name="screen_voice">Voice</string>
+    <string name="screen_pinned">Actions</string>
+    <string name="voice_hint">Tap to dictate a reply</string>
+    <string name="action_stop_all">Stop all tasks</string>
+    <string name="action_refresh">Refresh status</string>
+    <string name="action_open_inbox">Open inbox on phone</string>
 </resources>
