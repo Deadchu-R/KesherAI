@@ -91,6 +91,7 @@ export * from "./schedule.js";
 export * from "./schedule-uses.js";
 export * from "./watch-status.js";
 export * from "./task-inbox.js";
+export * from "./task-sensitivity-view.js";
 export * from "./inbox-summary.js";
 export * from "./design-tab.js";
 export * from "./design-canvas.js";

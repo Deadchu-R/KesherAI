@@ -540,6 +540,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./settings/StaleMoveSurface").then((m) => ({ default: m.StaleMovePanel })),
     tools: ["stale_move_status"],
   }),
+  // Sensitive or clean tasks (task_sensitivity_status): the all / sensitive / clean filter in category order, "Check again" (pages/TaskSensitivitySurface.tsx).
+  viewSurface({
+    id: "task-sensitivity",
+    title: { he: "משימות רגישות", en: "Sensitive tasks" },
+    kinds: ["task-sensitivity"],
+    card: () => import("./pages/TaskSensitivitySurface").then((m) => ({ default: m.TaskSensitivityCard })),
+    panel: () => import("./pages/TaskSensitivitySurface").then((m) => ({ default: m.TaskSensitivityPanel })),
+    tools: ["task_sensitivity_status"],
+  }),
   // "Stop what is stuck" (stuck_stop_status; settings/StuckStopSurface.tsx).
   viewSurface({
     id: "stuck-stop",

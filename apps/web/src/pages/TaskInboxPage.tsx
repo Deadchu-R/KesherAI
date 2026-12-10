@@ -14,7 +14,7 @@ import { CodeTab } from "./CodeTab";
 import { GeminiCodeTab } from "./GeminiCodeTab";
 import { GeminiBatchTabCard } from "./GeminiBatch";
 import { DesignsTab, useDesignProposals } from "./DesignsTab";
-import { hasReview, isStuckNote, TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
+import { hasReview, isStuckNote, TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, filterBySensitivity, sensitivityCounts, type SensitivityFilter, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -22,6 +22,7 @@ import { toast } from "../library";
 import { AgentLabelEditor, AgentLabelLines } from "../AgentLabel";
 import { AssignPicker, ModelPick } from "../AssignPicker";
 import { CategoryChip } from "../CategoryChip";
+import { SensitivityChip, SensitivityFilterRow } from "../SensitivityChip";
 import { ChipRow } from "../ui/ChipRow";
 import { statusTone } from "../task-status-tone";
 import { RunUndoButton } from "./RunUndoButton";
@@ -288,6 +289,8 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
   }, [dq]);
   /** A category chip's filter ("" = every category). */
   const [cat, setCat] = useState<TaskCategory | "">("");
+  /** The sensitivity filter (all / sensitive / clean); it keeps the list's category order. */
+  const [sens, setSens] = useState<SensitivityFilter>("all");
   /** Tasks, Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx) or Code ("קוד": the PRs, CodeTab.tsx). */
   const [view, setView] = useState<"tasks" | "research" | "deep" | "code" | "gcode" | "design" | "usage">(() => (location.hash.includes("?usage") ? "usage" : location.hash.includes("?deep") ? "deep" : location.hash.includes("research") ? "research" : location.hash.includes("?gcode") ? "gcode" : location.hash.includes("?code") ? "code" : location.hash.includes("?design") ? "design" : "tasks"));
   const designs = useDesignProposals();
@@ -391,7 +394,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
     const c = t.category && Object.hasOwn(TASK_CATEGORY_NAMES, t.category) ? TASK_CATEGORY_NAMES[t.category] : undefined;
     return matchesQuery(taskSearchText(t, [statusChip(t).text, executorChip(t.runBy, t.kind).text, exName(t.runBy), ...(c ? [c.he, c.en] : [])]), dq);
   };
-  const shown = searching ? rankSlots(s.tasks.filter(found)) : rankSlots(s.tasks.filter((t) => inFilter(t, filter) && (!prov || providerOf(t) === prov) && (!cat || t.category === cat)));
+  const shown = searching ? rankSlots(s.tasks.filter(found)) : rankSlots(filterBySensitivity(s.tasks.filter((t) => inFilter(t, filter) && (!prov || providerOf(t) === prov) && (!cat || t.category === cat)), sens));
   // "Waiting for my approval": Antigravity tasks that start only on Roee's own Run tap (never by themselves).
   const toApprove = waitingForRun(s.tasks);
   const asks = s.tasks.filter((t) => t.runAsk && t.runAsk.until > Date.now());
@@ -504,6 +507,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       <div className="row wrap tinbox-filters">
         <ChipRow label={L("סינון לפי מצב", "Filter by status")} selected={[filter]} onToggle={(k) => setFilter(k as typeof filter)}
           options={([["open", "פתוחות", "Open"], ["all", "הכול", "All"], ["waiting", "ממתינות", "Waiting"], ["running", "רצות", "Running"], ["ask", "צריך אישור", "Needs approval"], ["ended", "הסתיימו", "Ended"]] as const).map(([k, he, en]) => ({ id: k, label: L(he, en), count: counts[k] }))} />
+        <SensitivityFilterRow value={sens} counts={sensitivityCounts(s.tasks.filter((t) => inFilter(t, filter)))} onChange={setSens} />
         <label className="row small">
           {L("ספק", "Provider")}
           <select value={prov} onChange={(e) => setProv(e.target.value)} aria-label={L("סינון לפי ספק", "Filter by provider")}>
@@ -523,7 +527,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
         {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
         {/* A row that still throws shows a small card with "Try again" here, and the rest of the page keeps working. */}
         <PageBoundary page="task-inbox:rows" compact>
-          <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${dq}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} starting={startingNow(t)} clearBusy={clearBusyRun} />} />
+          <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${sens}|${dq}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} starting={startingNow(t)} clearBusy={clearBusyRun} />} />
         </PageBoundary>
       </div>
 
@@ -690,7 +694,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
     <div className={`tinbox-row stripe-start tone-${statusTone(t.status)}`}>
       <span className="tinbox-id small muted" dir="ltr">{t.id}</span>
       <div className="tinbox-title">
-        <RankBadge t={t} /><button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button> <CategoryChip t={t} onDone={onAssigned} />
+        <RankBadge t={t} /><button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button> <CategoryChip t={t} onDone={onAssigned} /> <SensitivityChip t={t} />
         {t.label?.name && <div className="small muted alab-sub" dir="auto">{t.title}</div>}
         {orderLine(t.order, getLocale() === "he") && <div className="small muted tinbox-order" dir="auto">{orderLine(t.order, getLocale() === "he")}</div>}
         {t.label?.note && <div className="small alab-note" dir="auto">📝 {t.label.note}</div>}

@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
@@ -1074,6 +1074,33 @@ export class TaskInbox {
   }
 
   /**
+   * A task's sensitivity: {@link taskSensitivity} (security words, paths, risk) plus the privacy scan of what would be
+   * sent (personal data found in its text). Never weaker than the shared rules.
+   *
+   * @param t - The task (or its spec).
+   */
+  private sensitivityOf(t: InboxTaskSpec): TaskSensitivity {
+    const base = taskSensitivity(t);
+    const text = [t.title, t.goal, t.readFirst, t.acceptance, t.outOfScope].filter(Boolean).join("\n");
+    if (!scanDiff(text.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return base;
+    return { level: "sensitive", reasons: [...base.reasons.slice(0, 5), "private data"] };
+  }
+
+  /**
+   * Stores a task's sensitivity again after its text changed (or when it has none yet).
+   *
+   * @param t - The task.
+   * @returns Whether the stored value changed.
+   */
+  private refreshSensitivity(t: InboxTaskView): boolean {
+    const now = this.sensitivityOf(t);
+    const was = t.sensitivity;
+    if (isTaskSensitivity(was) && was.level === now.level && was.reasons.join("|") === now.reasons.join("|")) return false;
+    t.sensitivity = now;
+    return true;
+  }
+
+  /**
    * The executor for a new task: the routing table, then the gap filler: an S/M code task that would wait for
    * Antigravity goes to OpenCode Go while Antigravity is out (quota or cap) and OpenCode Go can take it. L tasks stay.
    *
@@ -1081,6 +1108,9 @@ export class TaskInbox {
    */
   private routeFor(spec: InboxTaskSpec): Exclude<InboxTaskSpec["executor"], "auto"> {
     const runBy = routeTask(spec);
+    // A sensitive task the user did not assign by hand goes only to Claude or the local model; a clean one keeps the table's
+    // pick (the external pool: Antigravity, GhostCLI, OpenCode) and the quota failover. A hand-picked executor is never moved.
+    if (spec.executor === "auto" && this.sensitivityOf(spec).level === "sensitive" && !(["claude", "opus", "local"] as const).some((x) => x === runBy)) return "opus";
     // Big work stays with Antigravity and its one Run tap (Roee, 21.11), and so does a task OpenCode Go can't take
     // (no connection, or turned off).
     if (spec.executor === "auto" && runBy === "opencode" && (taskSize(spec) === "L" || !this.d.coder?.ready() || this.oc.enabled === false)) return "antigravity";
@@ -1373,7 +1403,10 @@ export class TaskInbox {
         categorized = true;
       }
     }
-    if (categorized) await this.save().catch(() => undefined);
+    // Tasks from before the sensitivity chip, and any whose text changed outside the app: worked out again and saved.
+    let sorted = false;
+    for (const t of this.saved.tasks) if (this.refreshSensitivity(t)) sorted = true;
+    if (categorized || sorted) await this.save().catch(() => undefined);
     // Research that failed only because the web search found nothing (before the search retry): back once, by itself.
     requeueSearchFailures(this.saved.tasks, this.now());
     // Starts that failed on a left-over branch (fixed 2026-11-30): back in their line once, by themselves.
@@ -2167,9 +2200,12 @@ export class TaskInbox {
   private async enqueue(spec: InboxTaskSpec, boardId?: string): Promise<InboxTaskView> {
     // The routing table; with the dispatcher on, an "auto" task goes to the scorer's top pick instead (D4).
     const routed = this.routeFor(spec);
-    const runBy = spec.executor === "auto" && this.dc.on ? await this.autoPick(spec, routed) : routed;
+    // The dispatcher's scorer may only move a clean task: a sensitive one stays where routeFor put it (Claude or local).
+    const sensitivity = this.sensitivityOf(spec);
+    const runBy = spec.executor === "auto" && this.dc.on && sensitivity.level === "clean" ? await this.autoPick(spec, routed) : routed;
     const t: InboxTaskView = {
       ...spec,
+      sensitivity,
       category: categoryOf(spec),
       addedAt: this.now(),
       runBy,
@@ -2342,6 +2378,7 @@ export class TaskInbox {
       const merged = mergeDesignGoal(same.goal, goal, sha);
       if (merged !== same.goal) {
         same.goal = merged;
+        this.refreshSensitivity(same);
         await this.save();
         this.mirror([[`tasks/${same.id}.md`, taskFileText(same)]], `inbox: ${same.id} also takes a new change of its screen`, "the task");
       }
@@ -2363,7 +2400,10 @@ export class TaskInbox {
     if (!folds.length) return [];
     for (const [id, goal] of goals) {
       const t = this.saved.tasks.find((x) => x.id === id);
-      if (t) t.goal = goal;
+      if (t) {
+        t.goal = goal;
+        this.refreshSensitivity(t);
+      }
     }
     for (const f of folds) {
       const t = this.saved.tasks.find((x) => x.id === f.id);
@@ -4471,6 +4511,21 @@ export class TaskInbox {
     t.resultWritten = false;
     await this.save();
     return t;
+  }
+
+  /**
+   * Works out every task's sensitivity again (the chat card's "Check again"; useful after the word list changed). Only
+   * the stored label changes: no task is moved or restarted.
+   *
+   * @returns How many tasks changed, and the totals now.
+   */
+  async recheckSensitivity(): Promise<{ changed: number; sensitive: number; clean: number }> {
+    await this.load();
+    let changed = 0;
+    for (const t of this.saved.tasks) if (this.refreshSensitivity(t)) changed++;
+    if (changed) await this.save();
+    const sensitive = this.saved.tasks.filter((t) => t.sensitivity?.level === "sensitive").length;
+    return { changed, sensitive, clean: this.saved.tasks.length - sensitive };
   }
 
   /**

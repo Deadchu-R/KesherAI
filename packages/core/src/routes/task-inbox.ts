@@ -362,6 +362,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     return inbox.setModel(req.params.id, model).catch((e) => failed(reply, e));
   });
   /** "Only this executor" on or off (the failover never moves a task that has it). */
+  // Sensitive / clean labels worked out again for every task (the chat card's "Check again"); labels only, nothing moves.
+  app.post("/api/task-inbox/sensitivity/recheck", async (_req, reply) => inbox.recheckSensitivity().catch((e) => failed(reply, e)));
   app.put<{ Params: { id: string }; Body: { category?: unknown } }>("/api/task-inbox/tasks/:id/category", async (req, reply) => inbox.setCategory(req.params.id, String(req.body?.category ?? "")).catch((e) => failed(reply, e)));
   app.put<{ Params: { id: string }; Body: { on?: unknown } }>("/api/task-inbox/tasks/:id/only-this", async (req, reply) => inbox.setOnlyThis(req.params.id, req.body?.on === true).catch((e) => failed(reply, e)));
   // Settings › Connections › Claude Code: check the install and the login again (Claude Code's own `auth status`).

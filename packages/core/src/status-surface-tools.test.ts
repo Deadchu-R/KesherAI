@@ -42,10 +42,10 @@ test("the dispatcher text: off, on with defaults, the small model and the game r
 
 test("each tool opens its own surface and is read only", async () => {
   const tools = statusSurfaceTools({ version: async () => ({ version: "1.0.0" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({ moveStaleHours: 3 }), ownTailnet: () => "tail1234.ts.net", now: () => 42 });
-  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["limit_fallback_status", "read"], ["dispatcher_status", "read"], ["agent_board_status", "read"], ["task_review_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"], ["device_target_status", "read"], ["schedule_status", "read"], ["computer_help_status", "read"]]);
+  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["limit_fallback_status", "read"], ["dispatcher_status", "read"], ["agent_board_status", "read"], ["task_sensitivity_status", "read"], ["task_review_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"], ["device_target_status", "read"], ["schedule_status", "read"], ["computer_help_status", "read"]]);
   const out = await Promise.all(tools.map((t) => t.run({}, {} as never)));
-  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "limit-fallback", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "agent-board", data: { at: 42 } }, undefined, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }, { kind: "device-target", data: { at: 42, job: "image" } }, { kind: "schedule", data: { at: 42 } }, { kind: "computer-help", data: { at: 42 } }]);
-  assert.match(out[8]!.output, /tail1234\.ts\.net/);
+  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "limit-fallback", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "agent-board", data: { at: 42 } }, { kind: "task-sensitivity", data: { at: 42 } }, undefined, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }, { kind: "device-target", data: { at: 42, job: "image" } }, { kind: "schedule", data: { at: 42 } }, { kind: "computer-help", data: { at: 42 } }]);
+  assert.match(out[9]!.output, /tail1234\.ts\.net/);
   assert.equal(out[1]!.output, "The autonomy loop is not running.");
 });
 
@@ -60,6 +60,20 @@ test("agent_board_status reads the tasks: counts, who waits for the person, and 
   const none = statusSurfaceTools({ version: async () => ({ version: "1" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({}) });
   assert.match((await none.find((x) => x.spec.name === "agent_board_status")!.run({}, {} as never)).output, /0 working, 0 waiting for you/);
   assert.equal(agentBoardText({ counts: { working: 0, "needs-you": 0, done: 0, failed: 0, queued: 0, idle: 0 }, rows: [], overlaps: [] }).split("\n").length, 1);
+});
+
+test("task_sensitivity_status lists the open tasks of a kind in category order, with the matched words", async () => {
+  const sens = { level: "sensitive", reasons: ["word: token"] };
+  const task = (id: string, status: string, category: string, sensitivity: unknown) => ({ id, title: `T ${id}`, status, category, allowedPaths: [], sensitivity });
+  const tools = statusSurfaceTools({ version: async () => ({ version: "1" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({}), now: () => 9, tasks: async () => [task("a", "waiting", "5", sens), task("b", "waiting", "0a", { level: "clean", reasons: [] }), task("c", "queued", "0a", sens), task("d", "done", "0a", sens)] as never });
+  const tool = tools.find((x) => x.spec.name === "task_sensitivity_status")!;
+  const out = await tool.run({}, {} as never);
+  assert.deepEqual(out.surface, { kind: "task-sensitivity", data: { at: 9 } });
+  assert.match(out.output, /^Tasks: 3 sensitive, 1 clean\./);
+  assert.ok(out.output.indexOf("c [0a]") < out.output.indexOf("a [5]"), "category order");
+  assert.ok(!out.output.includes("d [0a]"), "an ended task is not listed");
+  assert.match(out.output, /c \[0a\] T c \(token\)/);
+  assert.match((await tool.run({ filter: "clean" }, {} as never)).output, /b \[0a\]/);
 });
 
 test("device_target_status says where heavy work goes and why", async () => {
