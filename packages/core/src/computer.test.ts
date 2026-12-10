@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ComputerControl,
+  MAX_ACTIONS_PER_TURN,
   appKind,
+  cursorPath,
   isSensitiveWindow,
   sendKeysCombo,
   sendKeysText,
@@ -117,6 +119,35 @@ test("watching the screen: only while computer control is on", async () => {
   await assert.rejects(cc.watch(), /off/);
   on = true;
   assert.equal((await cc.watch(800)).toString(), "png");
+});
+
+test("CD-3: eased cursor path and the per-turn action cap", async () => {
+  // The pure path: 4-6 waypoints ending exactly on the target, easing off the straight line.
+  const far = cursorPath([0, 0], [900, 600]);
+  assert.ok(far.points.length >= 4 && far.points.length <= 6, `waypoints ${far.points.length}`);
+  assert.deepEqual(far.points[far.points.length - 1], [900, 600]);
+  assert.ok(far.ms > 0 && far.ms <= 240, `pace ${far.ms} ms`);
+  const near = cursorPath([100, 100], [130, 110]);
+  assert.equal(near.ms, 0, "a short hop needs no pace");
+  const same = cursorPath([50, 50], [50, 50]);
+  assert.equal(same.ms, 0);
+
+  // The cap: MAX_ACTIONS_PER_TURN actions run, the next one is refused with the "ask the user" message.
+  const f = fake({ app: "notepad", title: "x" });
+  const cc = new ComputerControl(() => true, () => undefined, f.be);
+  const ctx = { signal: new AbortController().signal, recordChange: () => undefined };
+  const tool = (n: string) => cc.tools("c1").find((t) => t.spec.name === n)!;
+  await tool("computer_use_app").run({ app: "notepad" }, ctx);
+  for (let i = 0; i < MAX_ACTIONS_PER_TURN; i++)
+    await tool("computer_screenshot").run({}, ctx);
+  await tool("computer_click").run({ x: 10, y: 10 }, ctx);
+  await assert.rejects(
+    tool("computer_click").run({ x: 10, y: 10 }, ctx),
+    /Stop here and ask the user/,
+    "screenshots do not count, the cap bites on the next action"
+  );
+  // A fresh tools() (a new model turn) resets the budget.
+  await cc.tools("c1").find((t) => t.spec.name === "computer_click")!.run({ x: 10, y: 10 }, ctx);
 });
 
 test("batch, zoom, other monitors and bringing an app to the front", async () => {

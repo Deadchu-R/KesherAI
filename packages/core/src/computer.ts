@@ -135,6 +135,12 @@ export interface Backend {
   placeForeground?(rect: WindowRect, maximize: boolean): Promise<boolean>;
   /** Where the mouse cursor is now (the input code's units), or undefined where it cannot be read. */
   cursor?(): Promise<[number, number] | undefined>;
+  /**
+   * Draws on the desktop where the cursor is about to go (CD-3): the overlay paints the eased
+   * path in `points`, in physical screen pixels. Optional: a backend without it just moves the
+   * real cursor. Errors are swallowed by the caller.
+   */
+  showCursorPath?(points: readonly (readonly [number, number])[], ms: number): Promise<void>;
   click(
     x: number,
     y: number,
@@ -733,6 +739,52 @@ function backend(): Backend {
       : linux;
 }
 
+/** How many computer actions one model turn may take before it must stop and ask the user (CD-3). */
+export const MAX_ACTIONS_PER_TURN = 15;
+
+/**
+ * The eased cursor path from `from` to `to` (CD-3): 4-6 waypoints along a cubic Bézier with its
+ * control points offset perpendicular to the line, so the cursor arcs like a human's instead of
+ * teleporting. A short hop skips the arc (the straight line, already "human" at that distance).
+ *
+ * @param from - Where the cursor is now, physical screen pixels.
+ * @param to - Where it is going, physical screen pixels.
+ * @returns The waypoints (the last is exactly `to`) and the total pace in milliseconds.
+ */
+export function cursorPath(
+  from: readonly [number, number],
+  to: readonly [number, number],
+): { points: [number, number][]; ms: number } {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const dist = Math.hypot(dx, dy);
+  const count = dist < 40 ? 1 : Math.min(6, Math.max(4, Math.round(dist / 150)));
+  // Control points bow the path off the straight line by up to a quarter of the distance.
+  const bow = Math.min(120, dist * 0.25) * (Math.random() < 0.5 ? -1 : 1);
+  const nx = dist ? -dy / dist : 0;
+  const ny = dist ? dx / dist : 0;
+  const c1: [number, number] = [from[0] + dx * 0.3 + nx * bow * 0.4, from[1] + dy * 0.3 + ny * bow * 0.4];
+  const c2: [number, number] = [from[0] + dx * 0.7 + nx * bow, from[1] + dy * 0.7 + ny * bow];
+  const points: [number, number][] = [];
+  for (let i = 1; i <= count; i++) {
+    // Ease-out cubic in the curve's own parameter: fast at the start, settling onto the target.
+    const t = 1 - Math.pow(1 - i / count, 3);
+    const u = 1 - t;
+    const b = (p: number) =>
+      u * u * u * from[p]! + 3 * u * u * t * c1[p]! + 3 * u * t * t * c2[p]! + t * t * t * to[p]!;
+    points.push([Math.round(b(0)), Math.round(b(1))]);
+  }
+  if (points.length) points[points.length - 1] = [to[0], to[1]];
+  // About 80 ms for a normal move, a little more for a long one; a combined batch is paced by its parts.
+  const ms = dist < 40 ? 0 : Math.min(240, 80 + dist * 0.05);
+  return { points, ms };
+}
+
+/** The message a model gets when its per-turn computer budget is spent (CD-3). */
+function turnCapMessage(): string {
+  return `You have taken ${MAX_ACTIONS_PER_TURN} computer actions in this turn. Stop here and ask the user how to continue.`;
+}
+
 /** One logged action. */
 export interface ComputerAction {
   at: string;
@@ -763,6 +815,10 @@ export class ComputerControl {
   private readonly uiaRefs = new Map<string, Map<string, UiaRef>>();
   /** Per conversation: the app in front as last seen (for rules that must answer at once). */
   private readonly front = new Map<string, Foreground>();
+  /** Per conversation: computer actions taken this turn (CD-3 pacing; reset by tools()). */
+  private readonly turnActions = new Map<string, number>();
+  /** Where the last paced action left the cursor (CD-3): reading it back would spawn a process per click. */
+  private lastCursor: [number, number] | undefined;
   /** The local vision models for computer_find (Phase 6); set later by the server when it has them. */
   vision: (() => Grounding | undefined) | undefined;
 
@@ -875,6 +931,14 @@ export class ComputerControl {
   }
 
   private record(a: Omit<ComputerAction, "at">): void {
+    // CD-3 pacing: a turn may take at most MAX_ACTIONS_PER_TURN computer actions. The counter is
+    // per conversation and reset at the start of tools() (each model turn builds its tools again);
+    // observing (screenshot) and stopping do not count.
+    if (a.action !== "stop" && a.action !== "screenshot" && a.conversationId !== "-") {
+      const n = (this.turnActions.get(a.conversationId) ?? 0) + 1;
+      this.turnActions.set(a.conversationId, n);
+      if (n > MAX_ACTIONS_PER_TURN) throw new Error(turnCapMessage());
+    }
     this.log.push({ at: new Date().toISOString(), ...a });
     if (this.log.length > 300) this.log.splice(0, this.log.length - 300);
     this.lastActionAt = Date.now();
@@ -955,6 +1019,10 @@ export class ComputerControl {
    */
   tools(conversationId: string): AgentTool[] {
     if (!this.enabled()) return [];
+    // A new model turn starts with a fresh pacing budget (CD-3). tools() is rebuilt per turn, so
+    // this also runs on every direct call (a test, or the UI automation tools) — harmless there.
+    this.turnActions.set(conversationId, 0);
+    this.lastCursor = undefined;
     const view = () =>
       this.scales.get(conversationId) ?? {
         scale: 1,
@@ -1010,6 +1078,30 @@ export class ComputerControl {
         .catch(() => ({ app: "", title: "" }));
       if (fg.app) this.front.set(conversationId, fg);
       return { shot, fg };
+    };
+    /**
+     * CD-3 pacing, applied before a pointer action: walk the real cursor along the eased
+     * {@link cursorPath}, tell the overlay to draw the same path, then wait the path's pace. A
+     * backend without a readable cursor starts from the target, so the move is skipped and only
+     * the overlay path (if the backend can draw one) shows.
+     *
+     * @param to - Where the cursor is going, physical screen pixels.
+     */
+    const pace = async (to: readonly [number, number]) => {
+      const from =
+        this.lastCursor ??
+        (await this.be.cursor?.().catch(() => undefined)) ??
+        to;
+      const { points, ms } = cursorPath(from, to);
+      this.lastCursor = [to[0], to[1]];
+      if (!points.length || ms === 0) return;
+      await this.be.showCursorPath?.(points, ms).catch(() => undefined);
+      try {
+        for (const [x, y] of points) await this.be.move(x, y);
+      } catch {
+        /* A failed walk leaves the click/drag to land at the target anyway. */
+      }
+      await new Promise((r) => setTimeout(r, ms));
     };
     const act = async (
       name: string,
@@ -1137,6 +1229,7 @@ export class ComputerControl {
         },
         run: async (input) => {
           const p = pt(input);
+          await pace([p.x, p.y]);
           return act(
             "click",
             "click",
@@ -1224,6 +1317,7 @@ export class ComputerControl {
         },
         run: async (input) => {
           const p = pt(input);
+          await pace([p.x, p.y]);
           return act(
             "scroll",
             "click",
@@ -1352,6 +1446,7 @@ export class ComputerControl {
               const kind = String(a.action ?? "");
               if (kind === "click") {
                 const p = pt(a);
+                await pace([p.x, p.y]);
                 await act(
                   "click",
                   "click",
@@ -1389,6 +1484,7 @@ export class ComputerControl {
                 );
               } else if (kind === "scroll") {
                 const p = pt(a);
+                await pace([p.x, p.y]);
                 await act(
                   "scroll",
                   "click",
@@ -1403,6 +1499,7 @@ export class ComputerControl {
                   throw new Error(
                     "Dragging is not supported on this computer.",
                   );
+                await pace([q.x, q.y]);
                 await act(
                   "drag",
                   "type",
