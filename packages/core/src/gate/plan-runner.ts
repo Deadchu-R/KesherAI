@@ -18,7 +18,7 @@
  * - One GPU model at a time: when a step's model fits only after unloading KesherAI's own models (the chat model),
  *   they are unloaded first, and the chat model is loaded again when the plan ends (a `reload` line on the card).
  */
-import type { GateBusyChoices, GatePlanStep, GatePlanUpdate, GateStepResult, GateText } from "@kesher/shared";
+import type { GateBusyChoices, GatePlanStep, GatePlanUpdate, GateStepKind, GateStepResult, GateText } from "@kesher/shared";
 import type { HeavyLabel } from "../heavy-gate.js";
 import { MEDIA_KINDS, pickSmaller, preflight, type ManifestEntry } from "./manifest.js";
 import { checkOrder, planOrder, type GatePlan } from "./plan.js";
@@ -44,6 +44,14 @@ export interface PlanRunnerDeps {
   unload(entry: ManifestEntry): Promise<void>;
   /** Runs one step with the results of the steps it depends on. */
   run(step: GatePlanStep, inputs: Record<string, GateStepResult>, signal: AbortSignal): Promise<GateStepResult>;
+  /**
+   * The stronger model a failed step escalates to (a manifest name): the plan tries it once, after two attempts on
+   * the step's own model failed. Undefined: none configured — a twice-failed step goes straight to the review queue.
+   *
+   * @param kind - The kind of the step that failed.
+   * @returns The model's manifest name, or undefined when there is no stronger model.
+   */
+  leadModel?(kind: GateStepKind): string | undefined;
   /** Why the PC cannot take a heavy step now (a game, a heavy app, a hot card), or undefined when it can. */
   busy(): Promise<GateBusy | undefined>;
   /** Free graphics memory now (MB); undefined when unknown (the load is let through). */
@@ -103,7 +111,7 @@ export interface PlanWait {
 }
 
 /** One step's state in a plan. */
-export type StepState = "pending" | "running" | "done" | "failed" | "skipped";
+export type StepState = "pending" | "running" | "done" | "failed" | "skipped" | "escalated";
 
 /** A pause that ends early when the signal aborts. */
 function pause(ms: number, signal: AbortSignal): Promise<void> {
