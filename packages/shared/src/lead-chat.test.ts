@@ -116,3 +116,8 @@ test("design title: at most 160 characters, Hebrew prefix, the verb dropped", ()
   assert.ok(t.length <= LEAD_LIMITS.designTitleChars, String(t.length));
   assert.ok(t.startsWith("עיצוב: "));
 });
+
+test("a question about the status of the categories goes to the category list, not the task chat", () => {
+  assert.equal(classifyLead("מה סטטוס הקטגוריות?"), "next");
+  assert.equal(classifyLead("where are we per category"), "next");
+});

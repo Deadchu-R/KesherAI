@@ -76,6 +76,8 @@ export function classifyLead(text: string): LeadRoute {
   if (COMPANION.test(` ${t} `)) return "companion";
   if (RESEARCH.test(t)) return "research";
   if (DESIGN.test(t) && !/משימ|\btasks?\b/i.test(t)) return "design";
+  // "What is the status of the categories": the category list with its counts (Roee, 10.12), not the task chat's one-line list of names.
+  if (/קטגור|categor/i.test(t) && /סטטוס|מצב|status|איפה|where|התקדמות|progress|עומד|how far/i.test(t)) return "next";
   if (NEXT.test(t) && !/משימ|\btasks?\b/i.test(t)) return "next";
   if (STATUS.test(t)) return "status";
   // The task chat's own instant sentences ("add a task", "move X to the top", "what waits for me", "undo").

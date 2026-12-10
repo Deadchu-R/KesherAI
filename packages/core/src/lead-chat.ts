@@ -140,7 +140,7 @@ export class LeadDesk {
       case "design": return this.missing(await this.design(ask, text, he), he);
       case "code": return this.missing(await this.code(ask, text, he), he);
       case "status": return this.reply(ask, route, await this.statusText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
-      case "next": return this.reply(ask, route, await this.nextText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
+      case "next": return this.reply(ask, route, await this.nextText(he, /קטגור|categor/i.test(text)), { worker: he ? "הקשר הפרויקט" : "Project context" });
       case "ask": return this.ask(ask, text, he, onPartial, signal);
       default: return this.tagged(await this.deps.tasks.handle(ask, onPartial, signal), "tasks", he ? "צ'אט משימות" : "Task chat", "#/task-inbox");
     }
@@ -236,10 +236,10 @@ export class LeadDesk {
   }
 
   /** "What is next": the categories with the most open items and the first item of each, without the model. */
-  private async nextText(he: boolean): Promise<string> {
+  private async nextText(he: boolean, all = false): Promise<string> {
     const p = (await this.context()).parts;
-    const top = p.work.split("\n").slice(0, 4).join("\n");
-    return top ? `${he ? "הבא בתור, לפי קטגוריות (✅ בוצע ⬜ נשאר):" : "Next in line, by category (✅ done ⬜ open):"}\n${top}` : `${he ? T.noContext.he : T.noContext.en} ${p.board}`;
+    const top = p.work.split("\n").slice(0, all ? 30 : 4).join("\n");
+    return top ? `${he ? "הבא בתור, לפי קטגוריות (✅ בוצע ⬜ נשאר):" : "Next in line, by category (✅ done ⬜ open):"}\n${top}${all ? `\n${he ? "לוח" : "Board"}: ${p.board}` : ""}` : `${he ? T.noContext.he : T.noContext.en} ${p.board}`;
   }
 
   /** A question about the project: the small model answers from the whole pack; without it the status is the answer. */
@@ -247,7 +247,7 @@ export class LeadDesk {
     const worker = he ? "מודל קטן על המעבד" : "Small model on the CPU";
     // Without the model (off, busy, paused while a game runs, too slow) the answer comes from the pack: a question about
     // categories gets the category list, anything else the status. Roee 10.12: "Working on it…" never ended while a game paused the model.
-    const fallback = async (): Promise<TaskChatAnswer> => this.reply(ask, "ask", /קטגור|categor/i.test(text) ? await this.nextText(he) : await this.statusText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
+    const fallback = async (): Promise<TaskChatAnswer> => this.reply(ask, "ask", /קטגור|categor/i.test(text) ? await this.nextText(he, true) : await this.statusText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
     if (!this.deps.complete || this.deps.hasModel?.() === false || this.busy) return fallback();
     this.busy = true;
     const stop = new AbortController();
