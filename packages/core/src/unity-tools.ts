@@ -8,6 +8,7 @@ import { readResult, type UnityCli } from "./unity-cli.js";
 import { targetFps, unityFrameRateScript, type Phone } from "./phones.js";
 import { clampInt, hierarchyCs, unityEditTools, type UnityEditDeps } from "./unity-edit-tools.js";
 import { unityBuildTools } from "./engine-build-tools.js";
+import { unityBuildScenesCheckTools } from "./unity-build-scenes-check.js";
 import { unityMetaCheckTools } from "./unity-meta-check.js";
 import { unityProjectCheckTools } from "./unity-project-check.js";
 import { unityVfxReadTools } from "./unity-vfx-read.js";
@@ -43,6 +44,7 @@ export const UNITY_TOOL_NAMES = [
   "unity_asset_write",
   "unity_build",
   "unity_build_and_preview",
+  "unity_build_scenes_check",
   "unity_command",
   "unity_console",
   "unity_create_gameobject",
@@ -590,6 +592,8 @@ return "Changed " + PathOf(go.transform) + report + " (not saved yet: unity_scen
     ...unityProjectCheckTools(project, need),
     // Assets without a .meta, left-over .meta files and duplicate GUIDs (unity-meta-check.ts).
     ...unityMetaCheckTools(project, need),
+    // The build scene list: missing, duplicate, switched-off and unlisted scenes (unity-build-scenes-check.ts).
+    ...unityBuildScenesCheckTools(project, need),
     // A generated file plus a .meta with a stable GUID, Unity closed or open (unity-asset-write.ts).
     ...unityAssetWriteTools(project, need),
     {
