@@ -129,7 +129,7 @@ export function checkExtension(x: ExtensionInfo): CompatItem {
   if (x.type !== "node") reasons.push({ code: "runtime", level: "limit", detail: x.type === "python" ? `python${x.runtimes.python ? ` ${x.runtimes.python}` : ""}` : x.type });
   if (x.signature?.status === "invalid") reasons.push({ code: "signature-invalid", level: "limit", ...(oneLine(x.signature.reason) ? { detail: oneLine(x.signature.reason)! } : {}) });
   else if (x.signature?.status === "untrusted" || x.signature?.status === "self-signed") reasons.push({ code: "signature-untrusted", level: "info", detail: x.signature.status });
-  if (x.sandbox.state !== "on") reasons.push({ code: "no-sandbox", level: "info", detail: x.sandbox.state });
+  if (x.sandbox.state !== "on") reasons.push({ code: "no-sandbox", level: x.sandbox.state === "off" ? "limit" : "info", detail: x.sandbox.state });
   if (!x.approved) todo.push("approve-extension");
   if (!x.ready) todo.push("fill-settings");
   return { kind: "extension", id: x.id, name: x.displayName, verdict: verdictOf(reasons, false), reasons, todo, counts: { tools: x.tools?.length ?? 0 } };

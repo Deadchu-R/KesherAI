@@ -793,52 +793,52 @@ export class ComputerControl {
     this.peer = opts.peer;
   }
 
-  /** @returns Whether it is on, whether it acted in the last 15 s, the app, and the last 30 actions. */
-  status(): {
-    enabled: boolean;
-    active: boolean;
-    app: string;
-    log: ComputerAction[];
-    uia: "none" | "idle" | "running";
-  } {
-    return {
-      enabled: this.enabled(),
-      active: Date.now() - this.lastActionAt < 15_000,
-      app: this.lastApp,
-      log: this.log.slice(-30),
-      uia: !this.uia ? "none" : this.uia.running() ? "running" : "idle",
-    };
-  }
-
-  /**
-   * A picture of the screen for the user to watch (from the phone, say),
-   * only while computer control is on.
-   *
-   * @param maxWidth - Width at most.
-   * @returns PNG bytes.
-   */
-  async watch(maxWidth = 960): Promise<Buffer> {
-    if (!this.enabled()) throw new Error("Computer control is off.");
-    if (Date.now() - this.lastWatch < 400)
-      return this.lastShot ?? (await this.be.screenshot(maxWidth)).png;
-    this.lastWatch = Date.now();
-    this.lastShot = (
-      await this.be.screenshot(Math.min(1600, Math.max(320, maxWidth)))
-    ).png;
-    return this.lastShot;
-  }
-
-  /**
-   * The app and window in front now (computer tasks check it before each step: UAC, allowed apps).
-   *
-   * @returns The process name and title; empty strings when it cannot be read.
-   */
-  async foregroundNow(): Promise<Foreground> {
-    return this.be.foreground().catch(() => ({ app: "", title: "" }));
-  }
-
   private lastWatch = 0;
-  private lastShot?: Buffer;
+      private lastShot?: Buffer;
+
+      /** @returns Whether it is on, whether it acted in the last 15 s, the app, and the last 30 actions. */
+      status(): {
+        enabled: boolean;
+        active: boolean;
+        app: string;
+        log: ComputerAction[];
+        uia: "none" | "idle" | "running";
+      } {
+        return {
+          enabled: this.enabled(),
+          active: Date.now() - this.lastActionAt < 15_000,
+          app: this.lastApp,
+          log: this.log.slice(-30),
+          uia: !this.uia ? "none" : this.uia.running() ? "running" : "idle",
+        };
+      }
+
+      /**
+       * A picture of the screen for the user to watch (from the phone, say),
+       * only while computer control is on.
+       *
+       * @param maxWidth - Width at most.
+       * @returns PNG bytes.
+       */
+      async watch(maxWidth = 960): Promise<Buffer> {
+        if (!this.enabled()) throw new Error("Computer control is off.");
+        if (Date.now() - this.lastWatch < 400)
+          return this.lastShot ?? (await this.be.screenshot(maxWidth)).png;
+        this.lastWatch = Date.now();
+        this.lastShot = (
+          await this.be.screenshot(Math.min(1600, Math.max(320, maxWidth)))
+        ).png;
+        return this.lastShot;
+      }
+
+      /**
+       * The app and window in front now (computer tasks check it before each step: UAC, allowed apps).
+       *
+       * @returns The process name and title; empty strings when it cannot be read.
+       */
+      async foregroundNow(): Promise<Foreground> {
+        return this.be.foreground().catch(() => ({ app: "", title: "" }));
+      }
 
   /**
    * Stops every conversation that controls the computer, ends the UI Automation worker, and refuses actions for 10

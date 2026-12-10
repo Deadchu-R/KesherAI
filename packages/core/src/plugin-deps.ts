@@ -179,6 +179,6 @@ export function planInstall(wanted: string, entries: readonly PlanEntry[], insta
   };
   visit(wanted);
   if (cycle) return { order: [], unavailable, cycle };
-  if (order.length > MAX_PLAN) return { order: [], unavailable, cycle: order.slice(0, 3) };
-  return { order, unavailable };
+  if (order.length > MAX_PLAN) return { order: [], unavailable, cycle: [`too-many-deps (${order.length} > ${MAX_PLAN})`] };
+      return { order, unavailable };
 }
