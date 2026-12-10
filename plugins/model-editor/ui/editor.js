@@ -33,6 +33,7 @@ import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQ
 import { SubdivideError, maxLevels, subdivide } from "./subdivide.js";
 import { BevelError, bevel, bevelFromWords, cleanBevelPlan, edgeAt, edgeLines, sharpEdges, toggleEdge, widthFor } from "./bevel.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, subdivStep, toggleModifier, updateModifier } from "./modifier-stack.js";
+import { applyShadingMode, checkThreeVersion, createRenderer, probeBackend, RenderHUD, restoreMaterials, SHADING_MODES } from "./webgpu-renderer.js";
 
 const $ = (id) => document.getElementById(id);
 const kesher = window.kesher;
@@ -85,11 +86,34 @@ const T = (k, en) => (he && HE[k]) || en;
 
 // ---------- the scene ----------
 const host = $("view");
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-host.prepend(renderer.domElement);
+// WebGPURenderer scaffold with verified WebGL 2 fallback (Three.js r187+ required for TSL).
+// The renderer is created asynchronously; until it is ready, `renderer` stays null and the
+// render loop skips frames gracefully. Shading modes and the FPS/poly HUD live alongside.
+let renderer = null;
+let rendererBackend = "loading";
+let rendererIsWebGPU = false;
+/** @type {import('./webgpu-renderer.js').RenderHUD|null} */
+let hud = null;
+/** @type {import('./webgpu-renderer.js').ShadingMode} */
+let shadingMode = "pbr";
+
+const versionCheck = checkThreeVersion(THREE);
+if (!versionCheck.ok) console.warn("[kesher-3d]", versionCheck.message);
+
+(async () => {
+  try {
+    const handle = await createRenderer(host, THREE, { antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer = handle.renderer;
+    rendererBackend = handle.backend;
+    rendererIsWebGPU = handle.isWebGPU;
+    if (hud) hud.setStats(0, 0, `${handle.backend}${versionCheck.ok ? "" : " · " + versionCheck.revision}`);
+    resize();
+  } catch (e) {
+    console.error("[kesher-3d] renderer init failed:", e);
+    rendererBackend = "error";
+  }
+})();
+
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1000);
 camera.position.set(2, 1.5, 2.5);
@@ -127,11 +151,13 @@ const versions = [];
 
 function resize() {
   const w = host.clientWidth, h = host.clientHeight;
-  renderer.setSize(w, h, false);
+  if (renderer) renderer.setSize(w, h, false);
   camera.aspect = quad ? w / Math.max(1, h) : w / Math.max(1, h);
   camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(host);
+// The FPS/poly-count HUD updates every frame once the renderer is ready.
+hud = new RenderHUD($("stats"));
 // ---------- four views (3ds Max's and Maya's default layout): Top, Front, Left and the perspective ----------
 // The three flat views look at the same point as the perspective one and frame what is there; turning and picking
 // stay in each view; a double-click on a view makes it the only one (Max's Alt+W), and the button brings the four back.
@@ -153,8 +179,9 @@ function aimFlat() {
 }
 /** Which view a point on the canvas is in, its camera, and the point in that view (−1…1). */
 function viewAt(e) {
+  if (!renderer) return { name: "persp", cam: camera, ndc: new THREE.Vector2(0, 0) };
   const r = renderer.domElement.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  const x = (e.clientX - r.left) / Math.max(1, r.width), y = (e.clientY - r.top) / Math.max(1, r.height);
   if (!quad) return { name: "persp", cam: camera, ndc: new THREE.Vector2(x * 2 - 1, -y * 2 + 1) };
   const col = x < 0.5 ? 0 : 1, row = y < 0.5 ? 1 : 0;
   const q = QUADS.find(([, c, rr]) => c === col && rr === row);
@@ -180,25 +207,28 @@ function setQuad(on) {
 // The UV checker view (see swapChecker below): declared before the first frame is drawn.
 let checkerOn = false, checkerMat = null;
 (function loop() {
-  controls.update();
-  matGraph.tick(performance.now() / 1000);
-  const giveBack = swapChecker();
-  if (!quad) renderer.render(scene, camera);
-  else {
-    aimFlat();
-    gizmo.getHelper().visible = false;
-    const w = host.clientWidth / 2, h = host.clientHeight / 2;
-    renderer.setScissorTest(true);
-    for (const [k, col, row] of QUADS) {
-      renderer.setViewport(col * w, row * h, w, h);
-      renderer.setScissor(col * w, row * h, w, h);
-      renderer.render(scene, k === "persp" ? camera : flat[k]);
-    }
-    renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, host.clientWidth, host.clientHeight);
-  }
-  giveBack();
-  requestAnimationFrame(loop);
+ controls.update();
+ matGraph.tick(performance.now() / 1000);
+ const giveBack = swapChecker();
+ if (renderer) {
+ if (!quad) renderer.render(scene, camera);
+ else {
+ aimFlat();
+ gizmo.getHelper().visible = false;
+ const w = host.clientWidth / 2, h = host.clientHeight / 2;
+ renderer.setScissorTest(true);
+ for (const [k, col, row] of QUADS) {
+ renderer.setViewport(col * w, row * h, w, h);
+ renderer.setScissor(col * w, row * h, w, h);
+ renderer.render(scene, k === "persp" ? camera : flat[k]);
+ }
+ renderer.setScissorTest(false);
+ renderer.setViewport(0, 0, host.clientWidth, host.clientHeight);
+ }
+ }
+ if (hud) hud.tick();
+ giveBack();
+ requestAnimationFrame(loop);
 })();
 
 // ---------- open ----------
@@ -1130,7 +1160,24 @@ function rebuild() {
 }
 function tris(obj) { let n = 0; obj.traverse((o) => { if (o.isMesh) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3; } }); return Math.round(n); }
 const isGenerated = (o) => { for (let x = o; x; x = x.parent) if (x.userData.generated) return true; return false; };
-function stats() { $("stats").textContent = model ? `${meshes.filter((p) => !isGenerated(p.mesh)).length} ${T("parts", "parts")} · ${tris(model).toLocaleString()} ${T("tris", "triangles")}` : ""; }
+function stats() {
+  const parts = meshes.filter((p) => !isGenerated(p.mesh)).length;
+  const t = model ? tris(model) : 0;
+  if (hud) hud.setStats(t, parts, rendererBackend);
+  else $("stats").textContent = model ? `${parts} ${T("parts", "parts")} · ${t.toLocaleString()} ${T("tris", "triangles")}` : "";
+}
+/**
+ * Switches every mesh's material to a shading preview (PBR / Matcap / Wireframe / Normals).
+ * The original materials are kept in `mesh.userData._origMat` and restored when mode is "pbr".
+ * @param {import('./webgpu-renderer.js').ShadingMode} mode
+ */
+function setShadingMode(mode) {
+  shadingMode = mode;
+  if (!model) return;
+  if (mode === "pbr") restoreMaterials(model);
+  else applyShadingMode(model, mode, THREE);
+  stats();
+}
 /** Groups that hold a single mesh and nothing else are shown as that mesh (files often wrap each mesh in a node). */
 const shown = (o) => (o.children.length === 1 && !o.isMesh && o.children[0].isMesh && !o.children[0].children.length && !o.children[0].userData.generated ? o.children[0] : o);
 function renderParts() {
