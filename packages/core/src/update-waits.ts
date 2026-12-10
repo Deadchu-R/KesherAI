@@ -23,7 +23,7 @@ import { unityCompilingCount } from "./unity-fast.js";
 export async function readUpdateFacts(s: KesherServices): Promise<UpdateWaitFacts> {
   const activity = s.conversations.activitySince();
   // Every open chat that works or waits, by name; only the working ones hold (update-waits.ts in @kesher/shared).
-  const chats = Object.entries(activity).map(([id, a]) => ({ id, name: s.library.summary(id)?.title ?? id, status: a.status, since: a.since }));
+  const chats = Object.entries(activity).map(([id, a]) => ({ id, name: s.library.summary(id)?.title ?? id, status: a.status, since: a.since, ...(a.model ? { model: a.model } : {}) }));
   const run = (await localCall<{ run?: { status?: string; goal?: string } | null }>(s.config.port, "GET", "/api/self-work").catch(() => ({ json: { run: null } }))).json.run;
   const jobs = await s.conversations.jobs().running().catch(() => []);
   const agent = s.taskInbox?.runningTask();

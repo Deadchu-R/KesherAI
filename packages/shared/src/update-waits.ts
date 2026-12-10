@@ -21,6 +21,8 @@ export interface UpdateWaitItem {
   kind: UpdateWaitKind;
   /** Its name as the user knows it (a chat title, a download, a task); absent when it has none. */
   name?: string;
+  /** The model a working chat runs on (its id), when known; shown next to the name so the provider is not the only thing named. */
+  model?: string;
   /** What its own Stop button acts on (a chat, a download or an agent task id); absent when it has no Stop of its own. */
   id?: string;
   /** How many, for kinds counted without names (study calls, compiling editors). */
@@ -51,7 +53,7 @@ export interface UpdateWaitFacts {
    * Open chats that work or wait for the user, with their titles. Only working chats hold the update: a chat that waits
    * for an answer runs nothing, and "Continue what was running" brings it back after the restart.
    */
-  chats: Array<{ id?: string; name: string; status: "running" | "waiting"; since?: number }>;
+  chats: Array<{ id?: string; name: string; status: "running" | "waiting"; since?: number; model?: string }>;
   /**
    * Self-work's running run (its goal), when it runs. `ownProcess`: it runs in the window-less worker, which keeps
    * running through the update and moves to the new version after its current item, so it does not hold the update.
@@ -97,7 +99,7 @@ export function updateWaitsOf(f: UpdateWaitFacts, now: number): UpdateWaits {
   const chats = [...f.chats].sort((a, b) => (a.status === b.status ? 0 : a.status === "running" ? -1 : 1));
   for (const c of chats.slice(0, PER_KIND)) {
     const working = c.status === "running";
-    items.push({ kind: working ? "chat" : "waiting-chat", name: short(c.name), ...(c.id ? { id: c.id } : {}), ...(c.since !== undefined ? { since: c.since } : {}), holds: working, forceable: true });
+    items.push({ kind: working ? "chat" : "waiting-chat", name: short(c.name), ...(c.id ? { id: c.id } : {}), ...(c.since !== undefined ? { since: c.since } : {}), ...(c.model ? { model: short(c.model) } : {}), holds: working, forceable: true });
   }
   const moreWorking = chats.slice(PER_KIND).filter((c) => c.status === "running").length;
   if (moreWorking > 0) items.push({ kind: "chat", count: moreWorking, holds: true, forceable: true });
@@ -126,7 +128,8 @@ export function updateWaitsOf(f: UpdateWaitFacts, now: number): UpdateWaits {
  * @returns `what` (a short label with the name) and `why` (one sentence).
  */
 export function updateWaitText(i: UpdateWaitItem, he: boolean): { what: string; why: string } {
-  const n = i.name ? `: ${i.name}` : "";
+  // A chat's model goes right after its name (the provider is already in the name), so "which model" is never hidden.
+  const n = i.name ? `: ${i.name}${i.model ? ` · ${i.model}` : ""}` : "";
   const more = (heWord: string, enWord: string) => (i.count !== undefined && !i.name ? (he ? ` (${i.count} ${heWord})` : ` (${i.count} ${enWord})`) : "");
   switch (i.kind) {
     case "chat":

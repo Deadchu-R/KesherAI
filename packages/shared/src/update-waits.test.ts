@@ -112,3 +112,8 @@ test("update waits: a self-work goal that is blank gets no name, and a waiting c
   assert.ok(order.indexOf("chat") < order.indexOf("waiting-chat"));
   assert.equal(w.items.find((i) => i.kind === "waiting-chat")?.holds, false);
 });
+
+test("a working chat names its model after its name", () => {
+  const w = updateWaitsOf({ chats: [{ id: "c1", name: "GhostCLI · Usage page", status: "running", model: "claude-fable-5.2" }], downloads: [], updating: false, study: 0, engineBusy: 0, builds: [] }, 1);
+  assert.equal(updateWaitText(w.items[0]!, false).what, "Chat working: GhostCLI · Usage page · claude-fable-5.2");
+});

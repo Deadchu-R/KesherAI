@@ -2549,11 +2549,11 @@ export class ConversationManager {
    *
    * @returns Working or waiting chats with their status and its start (ms).
    */
-  activitySince(): Record<string, { status: "running" | "waiting"; since: number }> {
-    const out: Record<string, { status: "running" | "waiting"; since: number }> = {};
+  activitySince(): Record<string, { status: "running" | "waiting"; since: number; model?: string }> {
+    const out: Record<string, { status: "running" | "waiting"; since: number; model?: string }> = {};
     for (const [id, s] of this.sessions) {
       const i = s.info();
-      if (i.status === "running" || i.status === "waiting") out[id] = { status: i.status, since: i.statusSince ?? Date.now() };
+      if (i.status === "running" || i.status === "waiting") out[id] = { status: i.status, since: i.statusSince ?? Date.now(), ...(i.modelId ? { model: i.modelId } : {}) };
     }
     return out;
   }
