@@ -300,7 +300,7 @@ export function designTaskGoal(f: { screen: string; change: string; refs: string
     `Design the screen "${f.screen.replace(/\s+/g, " ").replace(/"/g, "'").trim().slice(0, 120)}" as a design-doc board (a scenario under ${DESIGN_TASK_PATH}), in the style of the other boards.`,
     `What to change: ${f.change.trim()}`,
     ...(refs.length ? [`Reference boards: ${refs.join(", ")}`] : []),
-    "Hebrew and English, 390 px phone and the in-chat view; every board title is at most 160 characters. Claude only reviews and publishes.",
+    "Hebrew and English, 390 px phone and the in-chat view; every board title is at most 160 characters. Style: like Gemini's approved boards (read docs/DESIGN_RULES.md and copy docs/design-prompts/ boards; use tokens only). Claude only reviews and publishes.",
   ].join("\n");
 }
 
