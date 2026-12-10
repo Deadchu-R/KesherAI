@@ -119,6 +119,7 @@ export * from "./task-chat-starters.js";
 export * from "./agent-overlay.js";
 export * from "./sentence-stream.js";
 export * from "./task-handoff.js";
+export * from "./game-handoff.js";
 export * from "./autonomy.js";
 export * from "./inbox-models.js";
 export * from "./task-steps.js";
