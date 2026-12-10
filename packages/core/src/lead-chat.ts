@@ -76,6 +76,9 @@ const T = {
 /**
  * The lead chat's desk on one PC.
  */
+/** A model answer that takes longer than this (a paused or busy pool) falls back to the pack. */
+const ASK_MODEL_MS = 30_000;
+
 export class LeadDesk {
   private pack?: { at: number; ctx: LeadContext; input: LeadContextInput };
   private busy = false;
@@ -242,16 +245,27 @@ export class LeadDesk {
   /** A question about the project: the small model answers from the whole pack; without it the status is the answer. */
   private async ask(ask: TaskChatAsk, text: string, he: boolean, onPartial?: (text: string) => void, signal?: AbortSignal): Promise<TaskChatAnswer> {
     const worker = he ? "מודל קטן על המעבד" : "Small model on the CPU";
-    if (!this.deps.complete || this.deps.hasModel?.() === false || this.busy) return this.reply(ask, "ask", await this.statusText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
+    // Without the model (off, busy, paused while a game runs, too slow) the answer comes from the pack: a question about
+    // categories gets the category list, anything else the status. Roee 10.12: "Working on it…" never ended while a game paused the model.
+    const fallback = async (): Promise<TaskChatAnswer> => this.reply(ask, "ask", /קטגור|categor/i.test(text) ? await this.nextText(he) : await this.statusText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
+    if (!this.deps.complete || this.deps.hasModel?.() === false || this.busy) return fallback();
     this.busy = true;
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), ASK_MODEL_MS);
+    const onAbort = (): void => stop.abort();
+    signal?.addEventListener("abort", onAbort, { once: true });
     try {
       const ctx = await this.context();
-      const raw = await this.deps.complete([{ role: "system", content: `${ASK_SYSTEM}\n\nContext:\n${sliceFor(ctx, "ask")}` }, { role: "user", content: text.slice(0, 600) }], { maxTokens: 260, temperature: 0.2, ...(onPartial ? { onText: (s: string) => onPartial(s.replace(/[`*#]/g, "")) } : {}), ...(signal ? { signal } : {}) });
+      const run = this.deps.complete([{ role: "system", content: `${ASK_SYSTEM}\n\nContext:\n${sliceFor(ctx, "ask")}` }, { role: "user", content: text.slice(0, 600) }], { maxTokens: 260, temperature: 0.2, ...(onPartial ? { onText: (s: string) => onPartial(s.replace(/[`*#]/g, "")) } : {}), signal: stop.signal });
+      const timedOut = new Promise<string>((_, no) => stop.signal.addEventListener("abort", () => no(new Error("slow")), { once: true }));
+      const raw = await Promise.race([run, timedOut]);
       const out = raw.replace(/[`*#]/g, "").replace(/\s*\n+\s*/g, " ").trim();
-      return out ? this.reply(ask, "ask", out, { worker }) : this.reply(ask, "ask", await this.statusText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
+      return out ? this.reply(ask, "ask", out, { worker }) : fallback();
     } catch {
-      return this.reply(ask, "ask", await this.statusText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
+      return fallback();
     } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       this.busy = false;
     }
   }
