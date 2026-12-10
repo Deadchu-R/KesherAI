@@ -549,6 +549,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./settings/StuckStopSurface").then((m) => ({ default: m.StuckStopPanel })),
     tools: ["stuck_stop_status"],
   }),
+  // The Task Inbox's approval cards and the three permission tiers (step_permissions_status; settings/StepPermissionsSurface.tsx).
+  viewSurface({
+    id: "step-permissions",
+    title: { he: "אישורי סוכנים והרשאות", en: "Agent approvals and permissions" },
+    kinds: ["step-permissions"],
+    card: () => import("./settings/StepPermissionsSurface").then((m) => ({ default: m.StepPermissionsCard })),
+    panel: () => import("./settings/StepPermissionsSurface").then((m) => ({ default: m.StepPermissionsPanel })),
+    tools: ["step_permissions_status"],
+  }),
   // Settings › Task inbox's "when a provider hits its limit" (limit_fallback_status): the switch, the order, who waits for a reset (settings/LimitFallbackSurface.tsx).
   viewSurface({
     id: "limit-fallback",

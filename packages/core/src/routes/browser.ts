@@ -129,6 +129,7 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
     mode: s.config.controlMode,
     helperMode: s.config.controlHelperMode,
     skipAllowed: s.config.controlSkipAllowed === true,
+    skipActs: s.config.controlSkipAllowed === true && s.config.controlSkipActs === true,
     js: s.config.controlJs,
     sensitive: s.config.controlSensitive ?? [],
     blocked: s.config.controlBlocked ?? [],
@@ -136,7 +137,7 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
     browserPreferred: s.config.browserPreferred,
   });
   app.get("/api/control/settings", async () => controlSettings());
-  app.put<{ Body: { browserPreferred?: string; mode?: string; helperMode?: string; skipAllowed?: boolean; js?: string; sensitive?: unknown; blocked?: unknown } }>("/api/control/settings", async (req, reply) => {
+  app.put<{ Body: { browserPreferred?: string; mode?: string; helperMode?: string; skipAllowed?: boolean; skipActs?: boolean; js?: string; sensitive?: unknown; blocked?: unknown } }>("/api/control/settings", async (req, reply) => {
     const b = req.body ?? {};
     const sites = (v: unknown) =>
       Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string").map((x) => x.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0]!).filter((x) => /^[a-z0-9.*:-]{1,253}$/.test(x)))].slice(0, 200) : undefined;
@@ -146,6 +147,10 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (b.browserPreferred !== undefined && !["pane", "chrome", "auto"].includes(b.browserPreferred)) return reply.code(400).send({ error: "browserPreferred is pane, chrome or auto" });
     if (b.browserPreferred) s.config.browserPreferred = b.browserPreferred as "pane" | "chrome" | "auto";
     if (typeof b.skipAllowed === "boolean") s.config.controlSkipAllowed = b.skipAllowed;
+    // The second bucket (click, type, forms) is its own yes, and only on top of the first; taking the first back takes both.
+    if (b.skipActs === true && !s.config.controlSkipAllowed) return reply.code(400).send({ error: "Turn on 'Allow Skip' first." });
+    if (typeof b.skipActs === "boolean") s.config.controlSkipActs = b.skipActs;
+    if (!s.config.controlSkipAllowed) s.config.controlSkipActs = false;
     // Skip only after the owner's yes: asking for it without that yes is refused, not silently kept.
     if (b.mode === "skip" && !s.config.controlSkipAllowed) return reply.code(400).send({ error: "Turn on 'Allow Skip' first (it shows the warning)." });
     if (b.mode) s.config.controlMode = b.mode as "manual" | "auto" | "skip";

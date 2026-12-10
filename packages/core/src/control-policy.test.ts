@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ControlLog, actionClassOf, decideControl, effectiveMode, hostMatches, isLocalSite, sensitiveKind, sitesInText, type PolicyCall, type PolicySettings } from "./control-policy.js";
 
-const base: PolicySettings = { mode: "manual", helperMode: "manual", skipAllowed: false, js: "ask", sensitive: [], blocked: [], helperAlways: false };
+const base: PolicySettings = { mode: "manual", helperMode: "manual", skipAllowed: false, skipActs: true, js: "ask", sensitive: [], blocked: [], helperAlways: false };
 const call = (c: Partial<PolicyCall>): PolicyCall => ({ kind: "browser", tool: "browser_click", action: "act", site: "shop.example", always: false, taskSites: [], ...c });
 
 /** Each row: what is asked, under which settings, and the expected action, tag and whether "Always" is hidden. */
@@ -14,6 +14,10 @@ const rows: Array<{ name: string; c: Partial<PolicyCall>; s?: Partial<PolicySett
   { name: "skip without the owner's yes is manual", c: {}, s: { mode: "skip" }, action: "ask", why: "manual", noAlways: false },
   { name: "skip with the owner's yes runs", c: {}, s: { mode: "skip", skipAllowed: true }, action: "allow", why: "skip", noAlways: false },
   { name: "skip never covers computer control (auto)", c: { kind: "computer", tool: "computer_click", site: undefined, app: "notepad" }, s: { mode: "skip", skipAllowed: true }, action: "review", why: "review", noAlways: false },
+  { name: "skip without the second yes: a click still asks", c: {}, s: { mode: "skip", skipAllowed: true, skipActs: false }, action: "ask", why: "skip-acts", noAlways: false },
+  { name: "skip without the second yes: typing still asks", c: { tool: "browser_type" }, s: { mode: "skip", skipAllowed: true, skipActs: undefined }, action: "ask", why: "skip-acts", noAlways: false },
+  { name: "skip without the second yes: scripts ask", c: { tool: "browser_eval", action: "eval", site: "localhost:5173" }, s: { js: "local", mode: "skip", skipAllowed: true, skipActs: false }, action: "ask", why: "skip-acts", noAlways: false },
+  { name: "skip without the second yes: opening a page runs", c: { tool: "browser_navigate", action: "navigate" }, s: { mode: "skip", skipAllowed: true, skipActs: false }, action: "allow", why: "skip", noAlways: false },
   { name: "helper is manual even when the chat skips", c: { helper: "Researcher" }, s: { mode: "skip", skipAllowed: true }, action: "ask", why: "manual", noAlways: true },
   { name: "helper with Always on the site still asks (setting off)", c: { helper: "Researcher", always: true }, action: "ask", why: "manual", noAlways: true },
   { name: "helper with Always and the setting on runs", c: { helper: "Researcher", always: true }, s: { helperAlways: true }, action: "allow", why: "always", noAlways: false },

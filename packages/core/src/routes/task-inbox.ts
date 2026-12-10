@@ -392,11 +392,27 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     return s.assignTask(req.params.id, to, req.body?.confirm === true);
   });
 
-  /** Allow once or deny an agent's step that the policy asked about. */
+  /**
+   * Allow once or deny an agent's step that the policy asked about; `allow-always` / `deny-always` also remember the
+   * step's kind (the Always-allow or Blocked tier). Anything else counts as deny.
+   */
   app.post<{ Params: { id: string }; Body: { requestId?: string; decision?: string } }>("/api/task-inbox/tasks/:id/answer", async (req, reply) => {
     if (!verifiedBy(req)) return reply.code(403).send({ error: "Only your paired phone or this computer can answer." });
-    const ok = await inbox.answer(req.params.id, String(req.body?.requestId ?? ""), req.body?.decision === "allow" ? "allow" : "deny").catch(() => false);
+    const d = req.body?.decision;
+    const decision = d === "allow" || d === "allow-always" || d === "deny-always" ? d : "deny";
+    const ok = await inbox.answer(req.params.id, String(req.body?.requestId ?? ""), decision).catch(() => false);
     return ok ? { ok } : reply.code(410).send({ error: "That step is no longer waiting." });
+  });
+
+  /** The remembered tiers of kinds of steps (Always-allow / Blocked); a paired phone may read them. */
+  app.get("/api/task-inbox/step-rules", async () => ({ rules: await inbox.stepRules() }));
+  /** Takes one remembered tier back (`?key=`), so that kind of step is asked again. Only the computer or a paired phone. */
+  app.delete<{ Querystring: { key?: string } }>("/api/task-inbox/step-rules", async (req, reply) => {
+    if (!verifiedBy(req)) return reply.code(403).send({ error: "Only your paired phone or this computer can change this." });
+    const key = String(req.query.key ?? "");
+    if (!key || key.length > 120) return reply.code(400).send({ error: "Which rule?" });
+    if (!(await inbox.removeStepRule(key))) return reply.code(404).send({ error: "There is no such rule." });
+    return { rules: await inbox.stepRules() };
   });
 
   // The usage log (usage-log.ts): read only, so a paired phone may read it too. Filters: level, executor, task, since (ms), grep.

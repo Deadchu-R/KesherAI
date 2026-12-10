@@ -579,6 +579,8 @@ export interface InboxDecision {
   rule: string;
   /** For `ask`: the user's answer. */
   answer?: "allow" | "deny" | "timeout";
+  /** The tier this step met (always / ask / blocked); absent on older records (read it from the verdict). */
+  tier?: import("./step-tiers.js").StepTier;
 }
 
 /** An agent step waiting for the user's answer. */
@@ -593,6 +595,8 @@ export interface InboxApprovalAsk {
   rule: string;
   /** When it is denied without an answer (ms since epoch). */
   until: number;
+  /** The step's kind for "Always allow this kind" / "Block this kind" (see step-tiers.ts); absent: the step has no kind to remember. */
+  ruleKey?: string;
 }
 
 /** One check KesherAI ran on the work. */
@@ -1178,6 +1182,8 @@ export interface InboxState {
   lastError?: string;
   /** The plan's quota ran out: Antigravity can run again after this time. */
   quota?: { until: number; taskId?: string; estimated: boolean };
+  /** The owner's remembered tiers for kinds of steps (step-tiers.ts), newest last. */
+  stepRules?: import("./step-tiers.js").StepRule[];
   /** Providers inside a remembered usage limit (limit-fallback.ts), soonest reset first; empty or absent: none. */
   limits?: Array<{ provider: string; name: string; kind: "rate" | "quota" | "session"; until: number; estimated: boolean }>;
   /** The page runs on this computer itself (Run starts at once); elsewhere Run answers the PC's ask. */

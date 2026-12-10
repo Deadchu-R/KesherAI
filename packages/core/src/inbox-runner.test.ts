@@ -173,6 +173,8 @@ test("inbox run: Run on the PC, the policy, KesherAI's checks, one agy branch an
     assert.deepEqual(t.files, [{ path: "apps/a.ts", added: 1, removed: 1 }]);
     assert.ok(t.checks?.every((c) => c.ok));
     assert.ok(t.decisions?.some((d) => d.verdict === "deny" && /only KesherAI/.test(d.rule)));
+    assert.ok(t.decisions?.some((d) => d.verdict === "deny" && d.tier === "blocked"), "each decision carries its tier");
+    assert.ok(t.decisions?.some((d) => d.verdict === "ask" && d.tier === "ask"), "an unsure step is on the Needs-approval tier");
     assert.ok(t.decisions?.some((d) => d.verdict === "ask" && d.answer === "timeout"));
     // On origin: the work branch (by KesherAI's own identity) and the result file; main untouched.
     const remote = await sh(origin, "branch", "--list");
@@ -1549,6 +1551,25 @@ test("inbox: a fresh sync (Refresh now) reads Antigravity's quota again after 20
     await settle();
     assert.equal(reads, 2, "taps within 20 s do not read again");
     await inbox.idle();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("inbox tiers: remembered rules load, show in the state and can be taken back; an answer for no task remembers nothing", async () => {
+  const { root, repo } = await setup({ "c-20261119-02": TASK("c-20261119-02") });
+  writeFileSync(join(root, "inbox.json"), JSON.stringify({ tasks: [], today: { date: "", used: 0 }, stepRules: [{ key: "cmd:make build", tier: "always", at: 1 }, { key: "", tier: "always", at: 2 }, { key: "edit:docs/", tier: "blocked", at: 3 }] }));
+  const { inbox } = await inboxFor(repo, root, {}, { prompts: 0 });
+  try {
+    assert.deepEqual((await inbox.stepRules()).map((r) => r.key), ["cmd:make build", "edit:docs/"], "a malformed rule is dropped");
+    assert.deepEqual((await inbox.state(true)).stepRules?.map((r) => r.tier), ["always", "blocked"]);
+    await assert.rejects(inbox.answer("none", "x", "allow-always"), "no such task: nothing is remembered");
+    assert.equal((await inbox.stepRules()).length, 2);
+    assert.equal(await inbox.removeStepRule("nope"), false);
+    assert.equal(await inbox.removeStepRule("cmd:make build"), true);
+    assert.deepEqual((await inbox.stepRules()).map((r) => r.key), ["edit:docs/"]);
+    assert.equal(await inbox.removeStepRule("edit:docs/"), true);
+    assert.equal((await inbox.state(true)).stepRules, undefined, "no rules: the field is absent");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

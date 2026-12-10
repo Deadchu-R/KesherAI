@@ -10,6 +10,8 @@ interface ControlSettings {
   mode: "manual" | "auto" | "skip";
   helperMode: "manual" | "auto";
   skipAllowed: boolean;
+  /** Skip's second bucket: also click, type and submit forms without asking. */
+  skipActs?: boolean;
   js: "ask" | "local" | "off";
   sensitive: string[];
   blocked: string[];
@@ -45,6 +47,7 @@ const sitesOf = (text: string) => text.split(/[\n,]+/).map((s) => s.trim()).filt
 export function ControlSafetySection() {
   const [s, setS] = useState<ControlSettings | null>(null);
   const [warn, setWarn] = useState(false);
+  const [warnActs, setWarnActs] = useState(false);
   const [sens, setSens] = useState("");
   const [blk, setBlk] = useState("");
   const [log, setLog] = useState<Decision[]>([]);
@@ -88,13 +91,13 @@ export function ControlSafetySection() {
         choices={[
           ["manual", L("ידני", "Manual"), L("שואל לפני כל פעולה, חוץ מאתרים שבחרת בהם \"תמיד\".", "Asks before each action, except on sites where you chose \"Always\".")],
           ["auto", L("אוטומטי עם בודק", "Auto with a reviewer"), L("מודל מקומי בודק כל פעולה (רואה רק מה ביקשת, הפעולה והאתר, אף פעם לא את הדף). מה שהוא לא בטוח בו — נשאל אותך.", "A local model checks each action (it sees only what you asked, the action and the site, never the page). Anything it is unsure of is asked.")],
-          ["skip", L("בלי לשאול", "Skip"), s.skipAllowed ? L("רץ בלי לשאול, חוץ מאתרים רגישים. אף פעם לא לסוכני עזר ולא לשליטה במחשב.", "Runs without asking, except sensitive sites. Never for helpers or computer control.") : L("נעול: הדלק למטה \"אפשר מצב בלי לשאול\".", "Locked: turn on \"Allow Skip\" below.")],
+          ["skip", L("בלי לשאול", "Skip"), s.skipAllowed ? L("קורא ופותח דפים בלי לשאול; לחיצות והקלדות נשאלות, אלא אם הדלקת למטה את הדלי השני. אף פעם לא לסוכני עזר ולא לשליטה במחשב.", "Reads and opens pages without asking; clicks and typing are still asked unless you turn on the second bucket below. Never for helpers or computer control.") : L("נעול: הדלק למטה \"אפשר מצב בלי לשאול\".", "Locked: turn on \"Allow Skip\" below.")],
         ]}
         disabled={(v) => v === "skip" && !s.skipAllowed}
         onPick={(mode) => save({ mode })}
       />
       <label className="row">
-        <input type="checkbox" checked={s.skipAllowed} onChange={(e) => (e.target.checked ? setWarn(true) : save({ skipAllowed: false }))} />
+        <input type="checkbox" checked={s.skipAllowed} onChange={(e) => (e.target.checked ? setWarn(true) : save({ skipAllowed: false, skipActs: false }))} />
         <span dir="auto">{L("אפשר מצב \"בלי לשאול\"", "Allow Skip mode")}</span>
       </label>
       {warn && !s.skipAllowed && (
@@ -108,6 +111,28 @@ export function ControlSafetySection() {
             <button type="button" onClick={() => setWarn(false)}>{L("ביטול", "Cancel")}</button>
           </div>
         </div>
+      )}
+
+      {s.skipAllowed && (
+        <>
+          <label className="row">
+            <input type="checkbox" checked={s.skipActs === true} onChange={(e) => (e.target.checked ? setWarnActs(true) : save({ skipActs: false }))} />
+            <span dir="auto">{L("דלי שני: \"בלי לשאול\" גם ללחיצות, הקלדה ושליחת טפסים", "Second bucket: Skip also clicks, types and submits forms")}</span>
+          </label>
+          <p className="muted small" dir="auto">{L("כבוי כברירת מחדל: \"בלי לשאול\" קורא ופותח דפים בלבד.", "Off by default: Skip only reads and opens pages.")}</p>
+          {warnActs && !s.skipActs && (
+            <div className="cs-warning" role="alert">
+              <p dir="auto">⚠ {L(
+                "פעולות כמו לחיצה, הקלדה ושליחת טפסים ישתנו בדף בלי אישור. דף זדוני יכול לנסות להשפיע על המודל. סיסמאות והורדות עדיין לא, ואתרים רגישים עדיין שואלים.",
+                "Clicks, typing and form submits will change things on the page without asking. A malicious page can try to sway the model. Passwords and downloads still never, and sensitive sites still ask.",
+              )}</p>
+              <div className="row">
+                <button type="button" className="danger-btn" onClick={() => { setWarnActs(false); save({ skipActs: true }); }}>{L("הבנתי, אפשר", "I understand, allow it")}</button>
+                <button type="button" onClick={() => setWarnActs(false)}>{L("ביטול", "Cancel")}</button>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       <h3>{L("סוכני עזר", "Helper agents")}</h3>

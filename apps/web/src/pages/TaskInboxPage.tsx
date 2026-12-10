@@ -25,6 +25,7 @@ import { CategoryChip } from "../CategoryChip";
 import { ChipRow } from "../ui/ChipRow";
 import { statusTone } from "../task-status-tone";
 import { RunUndoButton } from "./RunUndoButton";
+import { StepApprovalCard, TierChip } from "./StepTiers";
 import { AgentBoardStrip } from "./AgentBoardStrip";
 import { ReviewPane } from "./ReviewPane";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
@@ -243,6 +244,8 @@ function ruleText(rule: string): string {
     "a forbidden path": "נתיב אסור",
     "an unknown kind of step": "סוג צעד לא מוכר",
     "not allowed in a task": "לא מותר במשימה",
+    "your rule: always allow this kind": "הכלל שלך: מאושר תמיד לסוג הזה",
+    "your rule: blocked this kind": "הכלל שלך: הסוג הזה חסום",
   };
   return getLocale() === "he" ? he$(he[rule] ?? rule) : rule;
 }
@@ -904,17 +907,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
       )}
 
       {t.pending && (
-        <section className="card stack tinbox-approve">
-          <div className="row wrap"><b className="grow">🔔 {L("Antigravity רוצה להריץ צעד שלא ברשימה המותרת", "Antigravity wants a step that is not on the allowed list")}</b><span className="small muted">{ago(Date.now() - t.pending.until)}</span></div>
-          <pre className="tinbox-cmd" dir="ltr">$ {t.pending.what}{"\n"}# {L("ענף", "branch")}: {t.pending.where}</pre>
-          {t.pending.why && <p className="small"><b>{L("למה הוא מבקש:", "Why it asks:")}</b> “{t.pending.why}”</p>}
-          <p className="small"><b>{L("מה KesherAI אומר:", "What KesherAI says:")}</b> {ruleText(t.pending.rule)} → {L("נשאל אותך.", "so you are asked.")}</p>
-          <div className="row wrap">
-            <button type="button" className="primary" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/answer`, { requestId: t.pending!.requestId, decision: "allow" })}>✓ {L("אשר פעם אחת", "Allow once")}</button>
-            <button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/answer`, { requestId: t.pending!.requestId, decision: "deny" })}>✕ {L("דחה", "Deny")}</button>
-          </div>
-          <p className="small muted">{L("בלי תשובה תוך 30 דקות: נדחה אוטומטית והמשימה ממשיכה בלי הצעד.", "No answer within 30 minutes: denied, and the task goes on without the step.")}</p>
-        </section>
+        <StepApprovalCard pending={t.pending} ruleText={ruleText(t.pending.rule)} left={ago(Date.now() - t.pending.until)} busy={busy} onAnswer={(decision) => void act(`/api/task-inbox/tasks/${t.id}/answer`, { requestId: t.pending!.requestId, decision })} />
       )}
 
       <div className="tinbox-cols">
@@ -949,7 +942,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
               {t.watchLog.slice(-6).map((w, i) => <p key={i} className="small" dir="ltr">{w.text}</p>)}
             </div>
           ) : null}
-          {(t.decisions ?? []).filter((d) => d.verdict === "ask").map((d, i) => <p key={`a${i}`} className="small"><span className="tinbox-st ask">{L("נשאל", "Asked")}</span> <code dir="ltr">{d.what}</code> → {d.answer === "allow" ? L("אושר", "allowed") : d.answer === "timeout" ? L("נדחה (אין תשובה)", "denied (no answer)") : d.answer ? L("נדחה", "denied") : L("מחכה", "waiting")}</p>)}
+          {(t.decisions ?? []).filter((d) => d.verdict === "ask").map((d, i) => <p key={`a${i}`} className="small"><TierChip tier="ask" /> <code dir="ltr">{d.what}</code> → {d.answer === "allow" ? L("אושר", "allowed") : d.answer === "timeout" ? L("נדחה (אין תשובה)", "denied (no answer)") : d.answer ? L("נדחה", "denied") : L("מחכה", "waiting")}</p>)}
         </section>
       </div>
 

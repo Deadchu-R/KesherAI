@@ -898,6 +898,8 @@ export const KesherConfigSchema = z.object({
   controlHelperMode: z.enum(["manual", "auto"]).default("manual"),
   /** The owner's explicit yes for Skip mode, given after a warning; without it Skip works as Manual. */
   controlSkipAllowed: z.boolean().default(false),
+  /** Skip's second risk bucket: also click, type and submit without asking (a separate yes; off keeps those asked). */
+  controlSkipActs: z.boolean().default(false),
   controlJs: z.enum(["ask", "local", "off"]).default("ask"),
   controlSensitive: z.array(z.string()).default([]),
   controlBlocked: z.array(z.string()).default([]),

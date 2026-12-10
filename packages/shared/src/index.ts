@@ -120,6 +120,7 @@ export * from "./agent-overlay.js";
 export * from "./sentence-stream.js";
 export * from "./task-handoff.js";
 export * from "./autonomy.js";
+export * from "./step-tiers.js";
 export * from "./inbox-models.js";
 export * from "./task-steps.js";
 export * from "./task-failure.js";
