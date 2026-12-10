@@ -21,6 +21,7 @@ export { AnthropicProvider, anthropicFactory, onUsageTelemetry, toAnthropicMessa
 export { CacheKeeper, MAX_IDLE_KEEPALIVES, type KeepAliveResult } from "./cache-keeper.js";
 export { ModelSwitchGuard, isQuotaError, cooldownFrom, type ModelSwitch } from "./model-switch.js";
 export { parseToolArguments } from "./tool-args.js";
+export { routeRequest, type RouteProfile, type RouterInput } from "./router.js";
 export { GROUNDING_MODELS, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
 export { ComfyUIProvider, comfyUIFactory, defaultTextToImageWorkflow, type ComfyWorkflow } from "./comfyui.js";
 
