@@ -8,6 +8,7 @@ import { readResult, type UnityCli } from "./unity-cli.js";
 import { targetFps, unityFrameRateScript, type Phone } from "./phones.js";
 import { clampInt, hierarchyCs, unityEditTools, type UnityEditDeps } from "./unity-edit-tools.js";
 import { unityBuildTools } from "./engine-build-tools.js";
+import { unityMetaCheckTools } from "./unity-meta-check.js";
 import { unityProjectCheckTools } from "./unity-project-check.js";
 import { unityVfxReadTools } from "./unity-vfx-read.js";
 import { unityAssetWriteTools } from "./unity-asset-write.js";
@@ -52,6 +53,7 @@ export const UNITY_TOOL_NAMES = [
   "unity_inspect_object",
   "unity_install_platform",
   "unity_list_scripts",
+  "unity_meta_check",
   "unity_modify_scene",
   "unity_performance",
   "unity_project_check",
@@ -586,6 +588,8 @@ return "Changed " + PathOf(go.transform) + report + " (not saved yet: unity_scen
     ...unityVfxReadTools(project, need),
     // References to deleted or moved assets in scenes and prefabs, Unity closed or open (unity-project-check.ts).
     ...unityProjectCheckTools(project, need),
+    // Assets without a .meta, left-over .meta files and duplicate GUIDs (unity-meta-check.ts).
+    ...unityMetaCheckTools(project, need),
     // A generated file plus a .meta with a stable GUID, Unity closed or open (unity-asset-write.ts).
     ...unityAssetWriteTools(project, need),
     {

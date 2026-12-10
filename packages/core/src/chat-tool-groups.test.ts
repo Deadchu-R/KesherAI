@@ -74,7 +74,7 @@ test("every engine tool registered in the source belongs to its engine's group, 
     if (!f.endsWith(".ts") || f.endsWith(".test.ts")) continue;
     for (const m of readFileSync(new URL(f, dir), "utf8").matchAll(/\bname: "((?:unity|unreal|uefn|godot)_[a-z0-9_]+)"/g)) found.set(m[1]!, f);
   }
-  for (const n of ["unity_asset_write", "unity_vfx_read", "unity_project_check", "unreal_niagara_check", "godot_project_check", "unreal_project_check"]) assert.ok(found.has(n), `${n} is registered`);
+  for (const n of ["unity_asset_write", "unity_vfx_read", "unity_project_check", "unity_meta_check", "unreal_niagara_check", "godot_project_check", "unreal_project_check"]) assert.ok(found.has(n), `${n} is registered`);
   for (const [name, file] of found) {
     const want = name.startsWith("unity_") ? "unity" : name.startsWith("godot_") ? "godot" : "unreal";
     assert.equal(groupOfTool(name), want, `${name} (${file})`);
