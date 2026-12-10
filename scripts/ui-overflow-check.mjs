@@ -210,6 +210,11 @@ const SCREENS = [
     await p.evaluate(() => { for (const id of ["dnProg", "dnCancel"]) document.getElementById(id).hidden = false; });
     await p.waitForTimeout(900);
   }, focus: ".tabpage[data-page=adjust]" },
+  // The picture editor's Liquify tool bar (mode, strength, hint), opened by choosing the tool.
+  { id: "image-liquify", plugin: "image-editor/ui/editor.html", expect: /(Strength|עוצמה)/, label: "Picture editor > Liquify bar", steps: async (p) => {
+    await p.locator("[data-tool=liquify]").first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(300);
+  }, focus: "#context" },
   // The video editor's burned-caption look (size, colour, place, box and the small preview) in the send dialog. The dialog is
   // opened as it is with a transcript (the two caption rows shown, burn ticked) and a long sample line to try the wrapping.
   { id: "video-caption-style", plugin: "video-editor/ui/editor.html", expect: /(Caption size|גודל כתוביות)/, label: "Video editor > Send: caption look", steps: async (p) => {

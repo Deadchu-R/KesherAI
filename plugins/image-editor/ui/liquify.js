@@ -1,0 +1,128 @@
+// Liquify-lite for the image editor: push, bloat, pucker and twirl (Photoshop's Forward Warp, Bloat, Pucker and Twirl
+// Clockwise tools; Affinity's Liquify persona). Pure logic on plain RGBA byte arrays, so it is tested without a browser and
+// the `liquify_image` chat tool runs the very same code. The editor hands `liquifyDab` a small patch (a dab's box), never a
+// whole picture; every dab is a smooth, local re-sampling (each output pixel reads the picture from a nearby place, bilinear
+// on premultiplied colour so a transparent edge does not bleed), which is why a stroke can be undone as one step.
+
+/** Most radius (pixels) one dab may have; keeps a dab fast on a phone. */
+export const MAX_RADIUS = 200;
+/** The modes, in the order of the editor's list. */
+export const MODES = ["push", "bloat", "pucker", "twirl"];
+/** A push moves the picture at most this share of the radius per dab (more would fold it over itself). */
+const MAX_PUSH = 0.6;
+
+/** Falloff of a dab: 1 at the centre, 0 at the rim, flat at both ends (no visible disc edge). */
+function falloff(d, r) {
+  const q = 1 - (d * d) / (r * r);
+  return q <= 0 ? 0 : q * q;
+}
+
+/** Bilinear read of premultiplied colour at (x, y), clamped to the patch; writes the straight RGBA into `out`. */
+function sample(src, w, h, x, y, out) {
+  x = x < 0 ? 0 : x > w - 1 ? w - 1 : x;
+  y = y < 0 ? 0 : y > h - 1 ? h - 1 : y;
+  const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
+  const fx = x - x0, fy = y - y0;
+  let r = 0, g = 0, b = 0, a = 0;
+  for (const [px, py, wt] of [[x0, y0, (1 - fx) * (1 - fy)], [x1, y0, fx * (1 - fy)], [x0, y1, (1 - fx) * fy], [x1, y1, fx * fy]]) {
+    if (!wt) continue;
+    const i = (py * w + px) * 4, al = src[i + 3] * wt;
+    r += src[i] * al; g += src[i + 1] * al; b += src[i + 2] * al; a += al;
+  }
+  if (a <= 0) { out[0] = out[1] = out[2] = out[3] = 0; return; }
+  out[0] = r / a; out[1] = g / a; out[2] = b / a; out[3] = a;
+}
+
+/**
+ * One liquify dab on a patch of RGBA bytes: inside the disc each pixel is read from where the mode says it came from.
+ * Push drags the picture along (dx, dy); bloat swells it from the centre; pucker pulls it to the centre; twirl turns it
+ * clockwise. The disc's rim does not move, so the outside is untouched.
+ *
+ * @param data - RGBA bytes of the patch (changed in place), w*h*4.
+ * @param w - Patch width.
+ * @param h - Patch height.
+ * @param cx - The dab's centre x in the patch.
+ * @param cy - The dab's centre y in the patch.
+ * @param r - Radius in pixels (1 to {@link MAX_RADIUS}).
+ * @param mode - One of {@link MODES}.
+ * @param strength - 0 to 1, how much one dab does.
+ * @param dx - Push only: how far the picture moves right in this dab (pixels).
+ * @param dy - Push only: how far it moves down.
+ * @returns How many pixels changed.
+ */
+export function liquifyDab(data, w, h, cx, cy, r, mode, strength = 0.5, dx = 0, dy = 0) {
+  if (!(r >= 1) || !MODES.includes(mode)) return 0;
+  r = Math.min(MAX_RADIUS, r);
+  const s = Math.max(0, Math.min(1, strength));
+  let mx = 0, my = 0;
+  if (mode === "push") {
+    const len = Math.hypot(dx, dy), cap = r * MAX_PUSH;
+    const k = len > cap ? cap / len : 1;
+    mx = dx * k; my = dy * k;
+    if (Math.hypot(mx, my) < 0.05) return 0;
+  }
+  const src = new Uint8ClampedArray(data); // the dab reads the untouched copy
+  const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(w - 1, Math.ceil(cx + r));
+  const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(h - 1, Math.ceil(cy + r));
+  const px = [0, 0, 0, 0];
+  let changed = 0;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const ox = x - cx, oy = y - cy, d = Math.hypot(ox, oy);
+      if (d >= r) continue;
+      const f = falloff(d, r);
+      let sx, sy;
+      if (mode === "push") { sx = x - mx * f; sy = y - my * f; }
+      else if (mode === "bloat") { const k = 1 - 0.8 * s * f; sx = cx + ox * k; sy = cy + oy * k; }
+      else if (mode === "pucker") { const k = 1 + 0.8 * s * f; sx = cx + ox * k; sy = cy + oy * k; }
+      else { const a = -s * f * 0.6, c = Math.cos(a), sn = Math.sin(a); sx = cx + ox * c - oy * sn; sy = cy + ox * sn + oy * c; }
+      sample(src, w, h, sx, sy, px);
+      const i = (y * w + x) * 4;
+      if (data[i] !== Math.round(px[0]) || data[i + 1] !== Math.round(px[1]) || data[i + 2] !== Math.round(px[2]) || data[i + 3] !== Math.round(px[3])) changed++;
+      data[i] = px[0]; data[i + 1] = px[1]; data[i + 2] = px[2]; data[i + 3] = px[3];
+    }
+  }
+  return changed;
+}
+
+/**
+ * The dabs of one stroke: a push is a run of small dabs along the line, each carrying the step it moves the picture; the
+ * other modes are the same dab at the start, `repeat` times (a tap and hold), or along the line when it has an end.
+ *
+ * @param s - `{mode, x, y, toX?, toY?, radius, strength?, repeat?}` in picture pixels.
+ * @returns The dabs `{x, y, dx, dy}` in order (at most 400).
+ */
+export function strokeDabs(s) {
+  const r = Math.max(1, Math.min(MAX_RADIUS, +s.radius || 20));
+  const x = +s.x, y = +s.y, tx = s.toX === undefined ? x : +s.toX, ty = s.toY === undefined ? y : +s.toY;
+  const len = Math.hypot(tx - x, ty - y), step = Math.max(1, r / 4);
+  const n = Math.min(400, Math.max(1, Math.ceil(len / step)));
+  const dabs = [];
+  if (s.mode === "push") {
+    if (!len) return dabs;
+    for (let i = 0; i < n; i++) dabs.push({ x: x + ((tx - x) * i) / n, y: y + ((ty - y) * i) / n, dx: (tx - x) / n, dy: (ty - y) / n });
+    return dabs;
+  }
+  const times = len ? n : Math.max(1, Math.min(20, Math.round(+s.repeat || 1)));
+  for (let i = 0; i < times; i++) dabs.push({ x: len ? x + ((tx - x) * i) / n : x, y: len ? y + ((ty - y) * i) / n : y, dx: 0, dy: 0 });
+  return dabs;
+}
+
+/**
+ * Runs whole strokes on a picture (what the chat tool does).
+ *
+ * @param data - RGBA bytes of the picture (changed in place).
+ * @param w - Width.
+ * @param h - Height.
+ * @param strokes - Strokes as for {@link strokeDabs}, each also with `mode`, `radius`, `strength`.
+ * @returns The number of dabs that changed something.
+ */
+export function liquifyStrokes(data, w, h, strokes) {
+  let used = 0;
+  for (const s of strokes) {
+    if (!MODES.includes(s.mode)) continue;
+    const r = Math.max(1, Math.min(MAX_RADIUS, +s.radius || 20));
+    for (const d of strokeDabs(s)) if (liquifyDab(data, w, h, d.x, d.y, r, s.mode, s.strength ?? 0.5, d.dx, d.dy)) used++;
+  }
+  return used;
+}

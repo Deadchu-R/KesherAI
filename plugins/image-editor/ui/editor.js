@@ -19,6 +19,7 @@
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
+    lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
     fxUnsharp: "חידוד (Unsharp mask)", fxVignette: "וינייטה", fxGrain: "גרעין פילם", fxLens: "טשטוש עדשה (לפי מסכה)", fxTilt: "טילט-שיפט", fxKindL: "אפקט", fAmount: "כמות", fRadius: "רדיוס", fThreshold: "סף", fSize: "גודל", fFeather: "ריכוך", fRound: "עגלגלות", fColour: "צבע", fCenter: "מיקום", fBand: "רצועה חדה", fAngle: "זווית", fxLensNote: "מסכת השכבה קובעת איפה מטשטשים: לבן = הכי הרבה טשטוש, שחור = חד. הוסף מסכה עם ◐ וצייר עליה. בלי מסכה הכול מטשטש באופן שווה.", fxTiltNote: "רצועה חדה לרוחב התמונה; ככל שמתרחקים ממנה הטשטוש גדל.", fxGrainNote: "אותו גרעין בכל פעם עבור דגם אחד; \"דגם חדש\" משנה אותו.", fxNewGrain: "דגם חדש", fxReset: "אפס", hFx: "שכבת אפקט", fxHint: "המחוונים משנים את השכבה הזו בזמן אמת. אפשר להסתיר, למסך או להגביל אותה בכל רגע.", fxAddT: "הוסף שכבת אפקט", fxAddB: "＋ אפקט",
     gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
@@ -348,6 +349,7 @@
   function setTool(t) {
     tool = t;
     if (t === "retouch" && !RT) void import("./retouch.js").then((m) => { RT = m; });
+    if (t === "liquify" && !LQ) void import("./liquify.js").then((m) => { LQ = m; });
     document.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("on", b.dataset.tool === t));
     // The phone bar shows it too, whether it was chosen there or by a key.
     const phone = t === "rect" || t === "lasso" || t === "wand" ? "select" : t === "brush" || t === "crop" || t === "text" || t === "shape" ? t : "";
@@ -370,6 +372,53 @@
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // ---------- liquify: push, bloat, pucker, twirl (liquify.js) ----------
+  /** One liquify dab on layer `l` at picture point `d` (a {@link LQ.strokeDabs} item): reads a small patch, warps it, puts it back inside the disc and the selection. */
+  function liquifyDabAt(l, d, mode, r, strength) {
+    const cx = d.x - l.x, cy = d.y - l.y;
+    const pad = Math.ceil(r) + 3;
+    const x0 = Math.max(0, Math.floor(cx) - pad), y0 = Math.max(0, Math.floor(cy) - pad);
+    const pw = Math.min(l.canvas.width, Math.floor(cx) + pad + 1) - x0, ph = Math.min(l.canvas.height, Math.floor(cy) + pad + 1) - y0;
+    if (pw < 3 || ph < 3) return false;
+    const img = l.ctx.getImageData(x0, y0, pw, ph);
+    if (!LQ.liquifyDab(img.data, pw, ph, cx - x0, cy - y0, r, mode, strength, d.dx, d.dy)) return false;
+    const tmp = document.createElement("canvas");
+    tmp.width = pw;
+    tmp.height = ph;
+    tmp.getContext("2d").putImageData(img, 0, 0);
+    const g = l.ctx;
+    g.save();
+    clipToSelection(g, l);
+    g.beginPath();
+    g.arc(cx, cy, r + 1, 0, Math.PI * 2);
+    g.clip();
+    g.clearRect(x0, y0, pw, ph);
+    g.drawImage(tmp, x0, y0);
+    g.restore();
+    return true;
+  }
+  /** The liquify stroke from picture point `from` to `to` on layer `l`; returns whether anything changed. */
+  function liquifyStroke(l, from, to, mode) {
+    const r = Math.min(LQ.MAX_RADIUS, Math.max(1, +$("size").value / 2));
+    const strength = +$("lqStrength").value / 100;
+    let any = false;
+    for (const d of LQ.strokeDabs({ mode, x: from.x, y: from.y, toX: to.x, toY: to.y, radius: r })) any = liquifyDabAt(l, d, mode, r, strength) || any;
+    return any;
+  }
+  /** Pointer down with the liquify tool: a tap bloats, puckers or twirls at once; a push waits for the drag. */
+  function liquifyDown(p, l) {
+    if (!l) return msg(T("noLayer", "No active layer"));
+    if (l.adj) return msg(T("adjOnAdj", "This is an adjustment layer."), true);
+    if (onMask && l.mask) return msg(T("lqNoMask", "You cannot liquify a mask."), true);
+    if (!LQ) return msg(T("reWork", "Working…"));
+    const mode = $("lqMode").value;
+    delete l.text;
+    remember(T("hLiquify", "Liquify"));
+    drag.liquify = { mode };
+    if (mode !== "push") liquifyStroke(l, p, p, mode);
+    renderLayers();
+    draw();
   }
   // ---------- retouch: Clone Stamp, Healing Brush and Spot Healing (retouch.js) ----------
   let retouchSrc = null; // where the clone / heal samples from (picture coordinates), set by Alt+tap or the Set source button
@@ -552,6 +601,7 @@
     }
     else if (t === "picker") pick(p);
     else if (t === "retouch") { drag.retouch = null; retouchDown(e, p, l); }
+    else if (t === "liquify") { drag.liquify = null; liquifyDown(p, l); }
     else if (t === "tapsel") tapSelect(p, e.shiftKey);
     else if (t === "wand") wandSelect(p, e);
     else if (t === "gradient") { if (!l) { drag = null; return msg(T("noLayer", "No active layer")); } }
@@ -566,6 +616,8 @@
       draw();
     } else if (drag.t === "brush" || drag.t === "eraser") {
       stroke(drag.last, p);
+    } else if (drag.t === "liquify" && drag.liquify && l) {
+      if (liquifyStroke(l, drag.last, p, drag.liquify.mode)) draw();
     } else if (drag.t === "retouch" && drag.retouch && l) {
       if (retouchStroke(l, drag.last, p, drag.retouch.mode, drag.retouch.off)) draw();
     } else if (drag.t === "move" && l) {
@@ -613,7 +665,7 @@
       draw();
     }
     if (drag.t === "gradient") { draftPath = null; applyGradientDrag(drag.start, drag.last); }
-    if (drag.t === "move" || drag.t === "retouch") renderLayers();
+    if (drag.t === "move" || drag.t === "retouch" || drag.t === "liquify") renderLayers();
     drag = null;
   });
   // ---------- crop ----------
@@ -2323,6 +2375,7 @@
     return out;
   }
   const RESTORE_KINDS = ["denoise-median", "denoise-bilateral", "autostraighten"]; // restore.js kinds (same list as there)
+  let LQ = null; // liquify.js: push, bloat, pucker, twirl (loaded at the first use of the tool)
   let RT = null; // retouch.js: clone, heal and spot heal (loaded at the first use of the tool)
   let A = null; // adjust.js, loaded at start (draw needs it at once)
   let LS = null; // layer-styles.js: drop shadow, glow, stroke, overlay (loaded at start; a layer with styles needs it at once)
@@ -2703,7 +2756,7 @@
     if ((e.ctrlKey || e.metaKey) && k === "d") { e.preventDefault(); $("selNone").click(); return; }
     if (k === " ") { spaceDown = true; stage.style.cursor = "grab"; e.preventDefault(); return; }
     if (k === "delete" || k === "backspace") return clearSelection();
-    const map = { u: "shape", t: "text", c: "crop", r: "gradient", b: "brush", e: "eraser", m: "rect", w: "wand", l: "lasso", v: "move", g: "fill", i: "picker", h: "hand", s: "retouch", j: "retouch" };
+    const map = { u: "shape", t: "text", c: "crop", r: "gradient", b: "brush", e: "eraser", m: "rect", w: "wand", l: "lasso", v: "move", g: "fill", i: "picker", h: "hand", s: "retouch", j: "retouch", f: "liquify" };
     if (k === "j" || k === "s") { $("rtMode").value = k === "j" ? "spot" : "clone"; $("rtMode").onchange(); }
     if (map[k]) setTool(map[k]);
     if (k === "[") $("size").value = String(Math.max(1, +$("size").value - 5));
@@ -3091,7 +3144,7 @@
   }));
 
   // ---------- "?": the shortcuts ----------
-  const KEYS = [["U", "hShape", "Shape (Shift: square, circle, 45°)"], ["T", "hText", "Text"], ["B", "hBrush", "Brush"], ["E", "hEraser", "Eraser"], ["M", "rect", "Rectangle selection"], ["L", "lasso", "Lasso"], ["W", "hWand", "Magic wand"], ["V", "hMove2", "Move"], ["C", "crop", "Crop"], ["G", "hFill", "Fill"], ["R", "hGradient", "Gradient on the layer mask"], ["S / J", "hRetouch", "Clone stamp / Spot healing (the mode is in the bar)"], ["I", "picker", "Color picker"], ["H / Space", "hand", "Pan"], ["[  ]", "size", "Size"], ["X", "swap", "Swap colors"], ["Ctrl+Z / Ctrl+Y", "undo", "Undo / redo"], ["Ctrl+A / Ctrl+D", "selAll", "Select all / deselect"], ["Ctrl+J", "duplicate", "Duplicate layer"], ["Ctrl+E", "mergeDown", "Merge down"], ["Ctrl+S", "saveProject", "Save project"], ["Ctrl+Shift+E", "export", "Export PNG"], ["Ctrl+0", "fit", "Fit"], ["Ctrl+Enter", "toChat", "Send to the chat"], ["Del", "clear", "Clear"]];
+  const KEYS = [["U", "hShape", "Shape (Shift: square, circle, 45°)"], ["T", "hText", "Text"], ["B", "hBrush", "Brush"], ["E", "hEraser", "Eraser"], ["M", "rect", "Rectangle selection"], ["L", "lasso", "Lasso"], ["W", "hWand", "Magic wand"], ["V", "hMove2", "Move"], ["C", "crop", "Crop"], ["G", "hFill", "Fill"], ["R", "hGradient", "Gradient on the layer mask"], ["S / J", "hRetouch", "Clone stamp / Spot healing (the mode is in the bar)"], ["F", "hLiquify", "Liquify (push, bloat, pucker, twirl)"], ["I", "picker", "Color picker"], ["H / Space", "hand", "Pan"], ["[  ]", "size", "Size"], ["X", "swap", "Swap colors"], ["Ctrl+Z / Ctrl+Y", "undo", "Undo / redo"], ["Ctrl+A / Ctrl+D", "selAll", "Select all / deselect"], ["Ctrl+J", "duplicate", "Duplicate layer"], ["Ctrl+E", "mergeDown", "Merge down"], ["Ctrl+S", "saveProject", "Save project"], ["Ctrl+Shift+E", "export", "Export PNG"], ["Ctrl+0", "fit", "Fit"], ["Ctrl+Enter", "toChat", "Send to the chat"], ["Del", "clear", "Clear"]];
   function showKeys() {
     $("keysTable").replaceChildren(...KEYS.map(([k, key, en]) => {
       const tr = document.createElement("tr");
