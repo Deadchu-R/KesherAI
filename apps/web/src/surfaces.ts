@@ -558,6 +558,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./settings/StepPermissionsSurface").then((m) => ({ default: m.StepPermissionsPanel })),
     tools: ["step_permissions_status"],
   }),
+  // Settings › Browser and computer › Autonomy budget (autonomy_budget_status; settings/AutonomyBudgetSurface.tsx).
+  viewSurface({
+    id: "autonomy-budget",
+    title: { he: "תקציב צעדים לאוטונומיה", en: "Autonomy budget" },
+    kinds: ["autonomy-budget"],
+    card: () => import("./settings/AutonomyBudgetSurface").then((m) => ({ default: m.AutonomyBudgetCard })),
+    panel: () => import("./settings/AutonomyBudgetSurface").then((m) => ({ default: m.AutonomyBudgetPanel })),
+    tools: ["autonomy_budget_status"],
+  }),
   // Settings › Task inbox's "when a provider hits its limit" (limit_fallback_status): the switch, the order, who waits for a reset (settings/LimitFallbackSurface.tsx).
   viewSurface({
     id: "limit-fallback",

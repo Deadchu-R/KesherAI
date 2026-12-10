@@ -41,6 +41,19 @@ test("a request gets its defaults and its limits", () => {
   assert.ok("error" in parseTaskRequest({ goal: "x", apps: ["../evil;rm"] }));
 });
 
+test("the autonomy budget is the default step count and the ceiling of a request", () => {
+  const steps = (body: object, budget?: number) => {
+    const r = parseTaskRequest({ goal: "open the notes", ...body }, budget);
+    return "error" in r ? r.error : r.maxSteps;
+  };
+  assert.equal(steps({}, 12), 12);
+  assert.equal(steps({ maxSteps: 8 }, 12), 8);
+  assert.equal(steps({ maxSteps: 100 }, 12), 12);
+  assert.equal(steps({ maxSteps: 100 }), 40);
+  assert.equal(steps({ maxSteps: 100 }, 500), 100);
+  assert.match(String(steps({ maxSteps: 0 }, 12)), /maxSteps/);
+});
+
 test("goals that type secrets, buy or delete for good are refused before anything runs", () => {
   assert.match(goalRefusal("log in to Steam and type my password hunter2") ?? "", /passwords/);
   assert.match(goalRefusal("buy the Megascans pack") ?? "", /buys or pays/);

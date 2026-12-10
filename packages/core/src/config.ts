@@ -900,6 +900,8 @@ export const KesherConfigSchema = z.object({
   controlSkipAllowed: z.boolean().default(false),
   /** Skip's second risk bucket: also click, type and submit without asking (a separate yes; off keeps those asked). */
   controlSkipActs: z.boolean().default(false),
+  /** Autonomy budget: the most steps one autonomous computer task may take (its default, and the ceiling for a request). */
+  controlStepBudget: z.number().int().min(5).max(120).default(40),
   controlJs: z.enum(["ask", "local", "off"]).default("ask"),
   controlSensitive: z.array(z.string()).default([]),
   controlBlocked: z.array(z.string()).default([]),

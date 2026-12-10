@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
+import { AutonomyBudgetRow } from "./AutonomyBudgetRow";
 import "../control-card.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -13,6 +14,8 @@ interface ControlSettings {
   /** Skip's second bucket: also click, type and submit forms without asking. */
   skipActs?: boolean;
   js: "ask" | "local" | "off";
+  /** Autonomy budget: most steps for one autonomous computer task. */
+  stepBudget: number;
   sensitive: string[];
   blocked: string[];
 }
@@ -134,6 +137,9 @@ export function ControlSafetySection() {
           )}
         </>
       )}
+
+      <h3>{L("תקציב צעדים לאוטונומיה", "Autonomy budget")}</h3>
+      <AutonomyBudgetRow value={s.stepBudget ?? 40} save={(stepBudget) => save({ stepBudget })} />
 
       <h3>{L("סוכני עזר", "Helper agents")}</h3>
       <Radios

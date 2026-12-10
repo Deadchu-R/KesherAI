@@ -131,19 +131,22 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
     skipAllowed: s.config.controlSkipAllowed === true,
     skipActs: s.config.controlSkipAllowed === true && s.config.controlSkipActs === true,
     js: s.config.controlJs,
+    stepBudget: s.config.controlStepBudget,
     sensitive: s.config.controlSensitive ?? [],
     blocked: s.config.controlBlocked ?? [],
     helperAlways: s.config.browserHelperAlways === true,
     browserPreferred: s.config.browserPreferred,
   });
   app.get("/api/control/settings", async () => controlSettings());
-  app.put<{ Body: { browserPreferred?: string; mode?: string; helperMode?: string; skipAllowed?: boolean; skipActs?: boolean; js?: string; sensitive?: unknown; blocked?: unknown } }>("/api/control/settings", async (req, reply) => {
+  app.put<{ Body: { browserPreferred?: string; mode?: string; helperMode?: string; skipAllowed?: boolean; skipActs?: boolean; stepBudget?: number; js?: string; sensitive?: unknown; blocked?: unknown } }>("/api/control/settings", async (req, reply) => {
     const b = req.body ?? {};
     const sites = (v: unknown) =>
       Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string").map((x) => x.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0]!).filter((x) => /^[a-z0-9.*:-]{1,253}$/.test(x)))].slice(0, 200) : undefined;
     if (b.mode !== undefined && !["manual", "auto", "skip"].includes(b.mode)) return reply.code(400).send({ error: "mode is manual, auto or skip" });
     if (b.helperMode !== undefined && !["manual", "auto"].includes(b.helperMode)) return reply.code(400).send({ error: "helperMode is manual or auto" });
     if (b.js !== undefined && !["ask", "local", "off"].includes(b.js)) return reply.code(400).send({ error: "js is ask, local or off" });
+    if (b.stepBudget !== undefined && !(Number.isInteger(b.stepBudget) && b.stepBudget >= 5 && b.stepBudget <= 120)) return reply.code(400).send({ error: "stepBudget is a whole number from 5 to 120" });
+    if (b.stepBudget !== undefined) s.config.controlStepBudget = b.stepBudget;
     if (b.browserPreferred !== undefined && !["pane", "chrome", "auto"].includes(b.browserPreferred)) return reply.code(400).send({ error: "browserPreferred is pane, chrome or auto" });
     if (b.browserPreferred) s.config.browserPreferred = b.browserPreferred as "pane" | "chrome" | "auto";
     if (typeof b.skipAllowed === "boolean") s.config.controlSkipAllowed = b.skipAllowed;
