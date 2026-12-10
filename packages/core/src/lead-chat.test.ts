@@ -33,17 +33,13 @@ function setup(o: { quota?: ClaudeQuota; model?: string } = {}) {
   return { lead, ask, did, asked, tick: (ms: number) => (now += ms) };
 }
 
-test("research: a confirm card first, then the prompt joins the queue, and Undo takes it out", async () => {
+test("research: the prompt joins the queue at once (no Apply), and Undo takes it out", async () => {
   const s = setup();
   const a = await s.ask("say", { text: "תחקור איך Photoshop עושה בחירת נושא" });
-  assert.equal(a.kind, "reply");
+  assert.deepEqual([a.kind, a.done], ["applied", 1]);
   assert.equal(a.lead?.route, "research");
   assert.equal(a.lead?.worker, "Gemini");
-  assert.deepEqual(s.did, [], "nothing before Apply");
-  assert.equal(a.proposal?.actions[0]?.op, "research");
-  assert.deepEqual(a.lead?.estimate, { size: "M", priority: "noise", why: "new" }, "the proposal carries the lead's size and priority guess");
-  const r = await s.ask("apply", { proposalId: a.proposal!.id });
-  assert.deepEqual([r.kind, r.done], ["applied", 1]);
+  assert.deepEqual(a.lead?.estimate, { size: "M", priority: "noise", why: "new" }, "the answer carries the lead's size and priority guess");
   assert.deepEqual(s.did, ["research:איך Photoshop עושה בחירת נושא"]);
   const u = await s.ask("undo");
   assert.equal(u.kind, "undone");
@@ -54,9 +50,7 @@ test("design: a design task with a title of at most 160 characters", async () =>
   const s = setup();
   const a = await s.ask("say", { text: `עצב מסך ${"הגדרות ".repeat(40)}` });
   assert.equal(a.lead?.route, "design");
-  const act = a.proposal!.actions[0]!;
-  assert.equal(act.op, "add");
-  await s.ask("apply", { proposalId: a.proposal!.id });
+  assert.equal(a.kind, "applied");
   assert.match(s.did[0]!, /^add:עיצוב: .*:auto:design:/);
   assert.match(s.asked[0]!, /every board title is at most 160 characters/);
 });
@@ -66,7 +60,6 @@ test("code: M non-sensitive work goes to Gemini code with only the code slice of
   const a = await s.ask("say", { text: "add an export button to the notes page" });
   assert.equal(a.lead?.route, "code");
   assert.match(a.text, /Gemini/i);
-  await s.ask("apply", { proposalId: a.proposal!.id });
   assert.match(s.did[0]!, /:gemini-code::M$/);
   assert.match(s.asked[0]!, /Project context \(titles and counts only\):\nSTATE: /);
   assert.ok(!s.asked[0]!.includes("WORK LIST"), "the work list is not in a code task's slice");
@@ -77,7 +70,6 @@ test("code: big or security work goes to Claude Code, which waits for the owner'
   const a = await s.ask("say", { text: "rewrite the architecture of the engine plugins" });
   assert.equal(a.lead?.worker, "Claude Code");
   assert.match(a.text, /Run|הרצה/);
-  await s.ask("apply", { proposalId: a.proposal!.id });
   assert.match(s.did[0]!, /:claude::L$/);
 });
 
@@ -88,7 +80,7 @@ test("quota guard: at 95% of the week Claude Code gets nothing; other executors 
   assert.match(a.text, /95%/);
   assert.equal(a.lead?.worker, "Claude Code");
   const b = await s.ask("say", { text: "add an export button to the notes page" });
-  assert.ok(b.proposal, "free executors are not blocked");
+  assert.equal(b.kind, "applied", "free executors are not blocked");
 });
 
 test("companion: confirmed first; repair runs the Companion command", async () => {

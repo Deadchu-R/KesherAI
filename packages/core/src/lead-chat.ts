@@ -171,6 +171,22 @@ export class LeadDesk {
     return estimate && a.lead ? { ...a, lead: { ...a.lead, estimate } } : a;
   }
 
+  /**
+   * Adds a task or research at once (Roee, 10.12: "not independent enough" when every add waited for Apply). Adding only
+   * puts a card on the board, so it goes through the task chat's own apply (action log, 24-hour Undo) and the reply says
+   * it was added and can be undone. Anything that runs or changes something else (Companion, bulk) still asks first.
+   */
+  private async addNow(ask: TaskChatAsk, route: LeadRoute, text: string, action: TaskChatAction, worker: string, link: string, he: boolean, estimate?: LeadEstimate): Promise<TaskChatAnswer> {
+    const p = this.deps.tasks.proposeActions(ask, text, [action]);
+    const id = p.proposal?.id;
+    if (!id) return this.tagged(p, route, worker, link);
+    const r = await this.deps.tasks.handle({ ...ask, op: "apply", proposalId: id });
+    const ok = r.kind === "applied" && !r.failed;
+    const msg = ok ? `${text} ${he ? "נוסף. אפשר לבטל עם \"Undo last\"." : "Added. \"Undo last\" takes it back."}` : `${text} ${r.text}`;
+    const a = this.tagged({ ...r, text: shortTitle(msg, 700) }, route, worker, link);
+    return estimate && a.lead ? { ...a, lead: { ...a.lead, estimate } } : a;
+  }
+
   /** Kesher Companion: open, update, repair, restart or stop KesherAI (confirmed first). */
   private companion(ask: TaskChatAsk, text: string, he: boolean): TaskChatAnswer {
     const command = companionCommandOf(text);
@@ -180,16 +196,16 @@ export class LeadDesk {
   }
 
   /** Research: a Gemini prompt in the queue, which orders it by category. */
-  private research(ask: TaskChatAsk, text: string, he: boolean): TaskChatAnswer {
+  private async research(ask: TaskChatAsk, text: string, he: boolean): Promise<TaskChatAnswer> {
     const topic = text.replace(/^(?:תחקור|חקור|מחקר|תעשה מחקר|הוסף מחקר|תוסיף מחקר|research|investigate|look into|find out how)\s*(?:על|ב|את|about|on|into)?\s*/i, "").trim() || text;
-    return this.propose(ask, "research", he ? "אוסיף הנחיית מחקר לתור של Gemini (מסודר לפי קטגוריות). אשרו." : "I will add a research prompt to the Gemini queue (ordered by category). Confirm.", { op: "research", title: shortTitle(topic, 100), topic: topic.slice(0, 300) }, "Gemini", "#/task-inbox?research", this.estimate(text, "research"));
+    return this.addNow(ask, "research", he ? "הנחיית מחקר בתור של Gemini (מסודר לפי קטגוריות)." : "A research prompt in the Gemini queue (ordered by category).", { op: "research", title: shortTitle(topic, 100), topic: topic.slice(0, 300) }, "Gemini", "#/task-inbox?research", he, this.estimate(text, "research"));
   }
 
   /** Design: a design task for the Designs tab (the board's title is at most 160 characters). */
-  private design(ask: TaskChatAsk, text: string, he: boolean): TaskChatAnswer {
+  private async design(ask: TaskChatAsk, text: string, he: boolean): Promise<TaskChatAnswer> {
     const title = leadDesignTitle(text);
     const what = title.replace(/^עיצוב:\s*/, "");
-    return this.propose(ask, "design", he ? "אוסיף משימת עיצוב ללשונית העיצובים. אשרו." : "I will add a design task to the Designs tab. Confirm.", { op: "add", title, goal: designTaskGoal({ screen: shortTitle(what, 80), change: text, refs: "" }), executor: "auto", kind: "design" }, he ? "לשונית העיצובים" : "Designs tab", "#/design", this.estimate(text, "design"));
+    return this.addNow(ask, "design", he ? "משימת עיצוב בלשונית העיצובים." : "A design task in the Designs tab.", { op: "add", title, goal: designTaskGoal({ screen: shortTitle(what, 80), change: text, refs: "" }), executor: "auto", kind: "design" }, he ? "לשונית העיצובים" : "Designs tab", "#/design", he, this.estimate(text, "design"));
   }
 
   /** Code work: a task for the right executor, with only the code route's slice of the context. */
@@ -203,7 +219,7 @@ export class LeadDesk {
     const goal = `${text}${slice ? `\n\nProject context (titles and counts only):\n${slice}` : ""}`;
     const worker = pick.executor === "local" ? (he ? "מודל מקומי" : "Local model") : EXECUTOR_NAMES[pick.executor as keyof typeof EXECUTOR_NAMES] ?? pick.executor;
     const note = pick.claude ? (he ? " Claude Code ירוץ רק אחרי לחיצה על הרצה." : " Claude Code runs only after you press Run.") : "";
-    return this.propose(ask, "code", (he ? `אוסיף משימת קוד (${pick.size}) ל-${worker}.` : `I will add a code task (${pick.size}) for ${worker}.`) + note + (he ? " אשרו." : " Confirm."), { op: "add", title: shortTitle(text, 120), goal, size: pick.size, executor: pick.executor }, worker, "#/task-inbox", this.estimate(text, "code"));
+    return this.addNow(ask, "code", (he ? `משימת קוד (${pick.size}) ל-${worker}.` : `A code task (${pick.size}) for ${worker}.`) + note, { op: "add", title: shortTitle(text, 120), goal, size: pick.size, executor: pick.executor }, worker, "#/task-inbox", he, this.estimate(text, "code"));
   }
 
   /** "Where are we": counts and state from the pack, without the model. */
@@ -211,7 +227,9 @@ export class LeadDesk {
     const c = await this.context();
     const p = c.parts;
     if (!p.state && !p.work) return `${he ? T.noContext.he : T.noContext.en} ${p.board}`;
-    return [p.state && `${he ? "מצב" : "State"}: ${shortTitle(p.state, 260)}`, `${he ? "לוח" : "Board"}: ${p.board}`, p.quotas && `${he ? "מכסות" : "Quotas"}: ${p.quotas}`, p.releases && `${he ? "גרסאות" : "Releases"}: ${p.releases}`].filter(Boolean).join("\n");
+    // Live numbers first (board, quotas, releases); the HANDOFF note is a written snapshot that can be days old, so it
+    // comes last, labelled, and in its own direction isolate so Hebrew and English in it do not shuffle (Roee, 10.12).
+    return [`${he ? "לוח" : "Board"}: ${p.board}`, p.quotas && `${he ? "מכסות" : "Quotas"}: ${p.quotas}`, p.releases && `${he ? "גרסאות" : "Releases"}: ${p.releases}`, p.state && `${he ? "הערת HANDOFF (כתובה, עלולה להיות ישנה)" : "HANDOFF note (written, may be old)"}: \u2068${shortTitle(p.state, 200)}\u2069`].filter(Boolean).join("\n");
   }
 
   /** "What is next": the categories with the most open items and the first item of each, without the model. */
