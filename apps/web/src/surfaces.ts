@@ -360,15 +360,25 @@ export const BUILT_IN: readonly ChatSurface[] = [
     tools: ["research_reader_status"],
   }),
   // A specialised engine agent's job (engine_agent): the step card with its verification (EngineAgentCard.tsx).
-  viewSurface({
-    id: "engine-agent",
-    title: { he: "סוכן מנוע", en: "Engine agent" },
-    kinds: ["engine-agent"],
-    card: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentStepCard })),
-    panel: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentPanel })),
-    panelClass: "ea-panel",
-    tools: ["engine_agent"],
-  }),
+      viewSurface({
+        id: "engine-agent",
+        title: { he: "סוכן מנוע", en: "Engine agent" },
+        kinds: ["engine-agent"],
+        card: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentStepCard })),
+        panel: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentPanel })),
+        panelClass: "ea-panel",
+        tools: ["engine_agent"],
+      }),
+      // Game-Dev Studio mode: engine/path isolation, tabular-nums metrics, rigor/role controls (GameDevStudioCard.tsx).
+      viewSurface({
+        id: "game-dev-studio",
+        title: { he: "סטודיו משחקים", en: "Game Dev Studio" },
+        kinds: ["game-dev-studio"],
+        card: () => import("./GameDevStudioCard").then((m) => ({ default: m.GameDevStudioCard })),
+        panel: () => import("./GameDevStudioPanel").then((m) => ({ default: m.GameDevStudioPanel })),
+        panelClass: "gds-panel",
+        tools: [],
+      }),
   // A team answer (fanout_synthesize): the planner, workers and synthesizer hops stored with the step (FanoutTrace.tsx).
   viewSurface({
     id: "fanout-trace",
