@@ -151,6 +151,7 @@ import { terminalRoutes } from "../routes/terminal.js";
 import websocket from "@fastify/websocket";
 import { googleRoutes } from "../routes/google.js";
 import { onedriveRoutes } from "../routes/onedrive.js";
+import { createLanDirectServer, registerLanDirectRoutes } from "../lan-direct-server.js";
 
 /**
  * Registers the routes of every area, and starts Telegram once its routes are in.
@@ -286,7 +287,10 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await roomRoutes(app, (services.sceneRooms ??= new SceneRooms()));
   await googleRoutes(app, services);
   await onedriveRoutes(app, services);
-  await guardRoutes(app, services);
+      // LAN Direct: watches on home Wi-Fi connect directly over mTLS, fall back to phone proxy when away.
+      const lanServer = createLanDirectServer();
+      await registerLanDirectRoutes(app, lanServer);
+      await guardRoutes(app, services);
   await lightProfileRoutes(app, services);
   await cpuPoolRoutes(app, services);
   await gateRoutes(app, services);
