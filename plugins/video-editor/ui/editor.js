@@ -27,6 +27,7 @@
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
     voiceH: "ניקוי קול", voiceNoise: "רעש רקע", vOff: "כבוי", vLight: "קל", vStrong: "חזק", voiceRumble: "חיתוך רעש נמוך (המהום)", voiceLevel: "איזון עוצמת הקול", voiceDeess: "ריכוך צלילי ס' חדים", voiceNote: "נשמע בייצוא, לא בנגן.",
     cropH: "יישור וחיתוך", cropAngle: "זווית", cropS0: "הכול", cropL: "שמאל", cropT: "למעלה", cropR: "ימין", cropB: "למטה", cropFit: "מלא, בלי פינות ריקות",
+    trimDragS: "גרור כדי לקצר את ההתחלה", trimDragE: "גרור כדי לקצר את הסוף", rollL: "גלגול: להזיז את החיתוך ולשמור על האורך",
     markName: "שם", markChapters: "לשמור את הסמנים כפרקים בסרטון", markUnnamed: "סמן ללא שם",
     orientH: "סיבוב והיפוך", orL: "⟲ שמאלה", orR: "⟳ ימינה", orFH: "⇋ מראה", orFV: "⇅ הפוך", orLT: "סיבוב שמאלה", orRT: "סיבוב ימינה", orFHT: "מראה ימין־שמאל", orFVT: "היפוך למעלה־למטה", opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
@@ -220,6 +221,57 @@
     after();
     void saveEdit();
   }
+  /** The length of the file a clip comes from, in seconds (a picture can be as long as you like; unknown: no growing). */
+  const sourceLen = (c) => (media[mOf(c)]?.kind === "image" ? Infinity : media[mOf(c)]?.duration > 0 ? media[mOf(c)].duration : c.to);
+  /**
+   * Dragging a clip's edge (Premiere's ripple trim, CapCut's drag of a clip's end). The clips go back to how they were and the
+   * move is worked out again from the pointer on every step, so it never adds up errors; the edge sticks to other edges and
+   * markers when the magnet is on; one undo step. With Alt or the Roll tick the cut between two clips moves instead and the
+   * edit keeps its length. Only the clip bars are redrawn while dragging; the whole timeline is drawn when the finger lets go.
+   */
+  function dragTrim(e, grip, i, edge) {
+    e.stopPropagation();
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    const base = clips.map((c) => ({ ...c })), x0 = e.clientX;
+    const roll = (e.altKey || $("rollOn").checked) && (edge === "start" ? i > 0 : i < base.length - 1);
+    // Rolling always works on the cut between two clips: the end of the left one and the start of the right one.
+    const left = roll && edge === "start" ? i - 1 : i;
+    const edgeAt = (list) => (edge === "start" && !roll ? startOf(i) : list.slice(0, (roll ? left + 1 : i + 1)).reduce((t, c) => t + len(c), 0));
+    const t0 = edgeAt(base);
+    let remembered = false;
+    grip.onpointermove = (ev) => {
+      clips.splice(0, clips.length, ...base.map((c) => ({ ...c })));
+      // The edge sticks to other edges and markers when it is the one that moves on screen (an end, or a cut); a start edge
+      // keeps its place on the timeline while the clip shrinks, so there is nothing to stick to.
+      const raw = t0 + (ev.clientX - x0) / zoom, to = edge === "start" && !roll ? raw : snapT(raw, [t0]);
+      const r = roll
+        ? window.KTimeline.rollEdge(clips, left, to - t0, [sourceLen(clips[left]), sourceLen(clips[left + 1])], window.KRamp.slice)
+        : window.KTimeline.trimEdge(clips, i, edge, to - t0, sourceLen(clips[i]), window.KRamp.slice);
+      if (r.moved && !remembered) { clips.splice(0, clips.length, ...base); remember(); remembered = true; }
+      clips.splice(0, clips.length, ...r.clips);
+      layoutClips();
+    };
+    const done = () => {
+      grip.onpointermove = grip.onpointerup = grip.onpointercancel = null;
+      if (!remembered) { clips.splice(0, clips.length, ...base); return; }
+      chosen = roll ? left + (edge === "start" ? 1 : 0) : i;
+      now = Math.min(now, Math.max(0, total() - 0.01));
+      after();
+      void saveEdit();
+    };
+    grip.onpointerup = grip.onpointercancel = done;
+  }
+  /** Moves and resizes the clip bars to the clips as they are now (while a trim is dragged, without redrawing everything). */
+  function layoutClips() {
+    const box = $("clips");
+    box.style.width = `${total() * zoom + 40}px`;
+    [...box.children].forEach((d, j) => {
+      if (!clips[j]) return;
+      d.style.left = `${startOf(j) * zoom}px`;
+      d.style.width = `${Math.max(4, len(clips[j]) * zoom - 2)}px`;
+    });
+  }
   function trim(edge) {
     const { i, src, start } = locate(now);
     const c = clips[i];
@@ -344,6 +396,15 @@
       const marks = [(c.speed ?? 1) !== 1 ? `${c.speed}×` : "", (c.vol ?? 1) !== 1 ? `🔊${Math.round(c.vol * 100)}%` : "", c.opacity?.length ? "◐" : "", window.KVoice.mark(c.voice), c.scale?.length || c.x?.length || c.y?.length ? "⤢" : ""].filter(Boolean).join(" ");
       s.textContent = `${fmt(c.from)}–${fmt(c.to)}${marks ? ` · ${marks}` : ""}`;
       d.append(s);
+      // The two ends of the clip are handles: drag one to trim (the clips after it follow; Alt or the Roll tick moves the cut instead).
+      for (const edge of ["start", "end"]) {
+        const g = document.createElement("span");
+        g.className = `trim-h ${edge === "start" ? "l" : "r"}`;
+        g.setAttribute("aria-hidden", "true");
+        g.title = T(edge === "start" ? "trimDragS" : "trimDragE", edge === "start" ? "Drag to trim the start" : "Drag to trim the end");
+        g.onpointerdown = (e) => dragTrim(e, g, i, edge);
+        d.append(g);
+      }
       d.onpointerdown = (e) => {
         e.stopPropagation();
         chosen = i;

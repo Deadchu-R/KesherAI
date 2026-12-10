@@ -1,6 +1,6 @@
 /**
  * Chat tools for the video editor's pro features, so what the editor does on a timeline the chat can do on a file in its
- * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch) `video_ripple_delete` (cut ranges out, the gap closes) `video_duck_music` (music under the voice) and `video_orient` (turn and flip), `video_crop` (straighten by any angle, crop) and `video_chapters` (markers as chapters). Each reads a video in
+ * folder (the "every page works in chat" rule): `video_speed_ramp` (a speed curve over a stretch) `video_ripple_delete` (cut ranges out, the gap closes) `video_duck_music` (music under the voice) and `video_orient` (turn and flip), `video_crop` (straighten by any angle, crop), `video_chapters` (markers as chapters) and `video_trim` (start and end). Each reads a video in
  * the chat's folder, never changes it, and writes a new .mp4 under `shared/` with the same export the editor uses
  * (video-cut.ts). No model is loaded; FFmpeg is found or fetched at the first call.
  */
@@ -14,7 +14,7 @@ import { ffInput } from "./ffmpeg-input.js";
 import { parseDuration } from "./storage.js";
 import { cutVideo, probeMedia, type MusicTrack, type Segment } from "./video-cut.js";
 import { cleanRamp, RAMP_PRESETS, rampPieces, piecesDuration } from "./video-ramp.js";
-import { keepAround } from "./video-timeline.js";
+import { keepAround, MIN_SOURCE } from "./video-timeline.js";
 import { cleanOrient } from "./video-orient.js";
 import { chaptersOf, writeChapters } from "./video-chapters.js";
 import { cleanCrop, insideRect, MAX_ANGLE } from "./video-crop.js";
@@ -342,6 +342,34 @@ export function videoEditTools(d: VideoEditDeps): AgentTool[] {
         const n = await (d.chapters ?? writeChapters)(o.ffmpeg, o.file, out, marks, o.seconds);
         if (!n) return { output: `Nothing to do: no marker falls inside the video (it is ${Math.round(o.seconds * 10) / 10} s long).` };
         return { output: `Wrote ${relative(o.root, out).split(sep).join("/")}: ${n} chapter${n === 1 ? "" : "s"} (${chaptersOf(marks, o.seconds).map((c) => c.title).join(", ")}).` };
+      },
+    },
+    {
+      risk: "write",
+      spec: {
+        name: "video_trim",
+        description: "Trim the start and/or the end of a whole video (what dragging a clip's edge does in the video editor, Premiere's trim, CapCut's split and delete): `start` is the second where the video should now begin, `end` the second where it should now stop. Writes a new .mp4 under shared/ and leaves the original as it is.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            video: { type: "string", description: "A video file in this chat's folder." },
+            start: { type: "number", description: "Seconds from the start where the new video begins. Default 0." },
+            end: { type: "number", description: "Seconds from the start where the new video ends. Default: the end." },
+            out: { type: "string", description: "Name of the new file (default: the name with -trimmed)." },
+          },
+          required: ["video"],
+        },
+      },
+      preview: async (input) => `Trim ${String(input.video ?? "a video")} into a new file.`,
+      async run(input, ctx) {
+        const o = await openVideo(d, input, ctx.workspace, "video_trim");
+        if (typeof o === "string") return { output: o };
+        const from = num(input.start) ?? 0, to = Math.min(o.seconds, num(input.end) ?? o.seconds);
+        if (from < 0) return { output: "`start` cannot be before the beginning of the video." };
+        if (from < 0.001 && o.seconds - to < 0.001) return { output: "Nothing to do: give a `start` after the beginning and/or an `end` before the end." };
+        if (to - from < MIN_SOURCE) return { output: `Nothing would be left: the video is ${Math.round(o.seconds * 10) / 10} s long and the part kept must be at least ${MIN_SOURCE} s.` };
+        const path = await runCut(d, o, await newOutput(o.root, o.file, "-trimmed", input.out), [{ from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000 }]);
+        return { output: `Wrote ${path}: the video now runs from ${Math.round(from * 100) / 100} s to ${Math.round(to * 100) / 100} s of the original (${Math.round((to - from) * 100) / 100} s long).` };
       },
     },
   ];

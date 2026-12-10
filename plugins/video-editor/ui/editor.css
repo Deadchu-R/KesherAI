@@ -39,6 +39,12 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; }
 .clips { position: relative; height: 48px; flex: none; }
 .clip { position: absolute; top: 0; height: 48px; border-radius: 6px; background: var(--clip); color: var(--accent-ink); font-size: 11.5px; font-weight: 600; padding: 4px 8px; overflow: hidden; white-space: nowrap; cursor: pointer; border: 2px solid transparent; background-size: auto 100%; background-blend-mode: soft-light; }
 .clip.on { border-color: #fff; }
+/* The ends of a clip, dragged to trim it: a thin grip on the computer, wider on a touch screen. */
+.clip .trim-h { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize; touch-action: none; background: rgb(0 0 0 / .22); }
+.clip .trim-h.l { left: 0; border-radius: 4px 0 0 4px; }
+.clip .trim-h.r { right: 0; border-radius: 0 4px 4px 0; }
+.clip .trim-h:hover { background: rgb(0 0 0 / .42); }
+@media (pointer: coarse) { .clip .trim-h { width: 18px; } }
 .clip.snd { background: #7fe0c0; height: 34px; }
 .clip.mus { background: #c9a0ff; height: 34px; cursor: grab; touch-action: none; }
 #sounds { height: 34px; }

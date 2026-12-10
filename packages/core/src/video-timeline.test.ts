@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, markerNear, renameMarker, rippleDelete, snap, stepMarker } from "./video-timeline.js";
+import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, markerNear, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimEdge } from "./video-timeline.js";
 import { sliceKeys } from "./video-ramp.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KKeyframes, KRamp and KTimeline
 import "../../../plugins/video-editor/ui/keyframes.js";
@@ -95,4 +95,62 @@ test("keepAround: the gaps between the removed ranges", () => {
   assert.deepEqual(keepAround(20, [{ start: 0, end: 20 }]), []);
   assert.deepEqual(keepAround(20, [{ start: 3, end: 10 }, { start: 8, end: 12 }]), [{ from: 0, to: 3 }, { from: 12, to: 20 }]);
   assert.deepEqual(keepAround(10, [{ start: 9.95, end: 12 }]), [{ from: 0, to: 9.95 }]);
+});
+
+test("trimEdge: the start or end moves, the clips after follow, limits hold, the curves follow", () => {
+  const clips: Clip[] = [
+    { id: 1, from: 0, to: 10 },
+    { id: 2, from: 20, to: 30, speed: 2, opacity: [{ t: 0, v: 1 }, { t: 5, v: 0 }] },
+    { id: 3, from: 40, to: 50 },
+  ];
+  // The end of the first clip: 3 s shorter, the others come up by 3 s.
+  const a = trimEdge(clips, 0, "end", -3, 60);
+  assert.deepEqual(a.clips.map((c) => [c.from, c.to]), [[0, 7], [20, 30], [40, 50]]);
+  assert.equal(a.moved, -3);
+  assert.deepEqual(edgeTimes(a.clips), [0, 7, 12, 22]);
+  assert.deepEqual(clips[0], { id: 1, from: 0, to: 10 }, "the input is untouched");
+  // It cannot grow past the end of the file, nor shrink below 0.1 s of source.
+  assert.deepEqual(trimEdge(clips, 0, "end", 99, 12).clips[0], { id: 1, from: 0, to: 12 });
+  assert.equal(trimEdge(clips, 0, "end", 99, 12).moved, 2);
+  assert.equal(trimEdge(clips, 0, "end", -99, 60).clips[0]!.to, 0.1);
+  assert.equal(trimEdge(clips, 0, "start", 99, 60).clips[0]!.from, 9.9);
+  assert.equal(trimEdge(clips, 0, "start", -5, 60).clips[0]!.from, 0, "not before the start of the file");
+  assert.equal(trimEdge(clips, 0, "start", -5, 60).moved, 0);
+  // The start of the fast clip: 1 s as played is 2 s of the source; the curve is cut to match (value at 1 s kept as a key).
+  const b = trimEdge(clips, 1, "start", 1, 60);
+  assert.deepEqual([b.clips[1]!.from, b.clips[1]!.to, b.moved], [22, 30, 1]);
+  assert.deepEqual(b.clips[1]!.opacity, [{ t: 0, v: 0.8 }, { t: 4, v: 0 }]);
+  // Growing the end holds the curve's last value.
+  const c = trimEdge(clips, 1, "end", 2, 60);
+  assert.deepEqual([c.clips[1]!.to, c.moved], [34, 2]);
+  assert.deepEqual(c.clips[1]!.opacity!.at(-1), { t: 7, v: 0 });
+  // Pictures have no end of file.
+  assert.equal(trimEdge(clips, 2, "end", 100, Infinity).clips[2]!.to, 150);
+  for (const bad of [NaN, Infinity]) assert.equal(trimEdge(clips, 0, "end", bad, 60).moved, 0);
+  assert.equal(trimEdge(clips, 7, "end", 1, 60).moved, 0);
+});
+
+test("rollEdge: the cut moves, the length of the edit does not, both clips set the limit", () => {
+  const clips: Clip[] = [{ from: 0, to: 10 }, { from: 20, to: 30, speed: 2 }, { from: 40, to: 50 }];
+  const total = editLength(clips);
+  const r = rollEdge(clips, 0, 2, [60, 60]);
+  assert.deepEqual(r.clips.slice(0, 2).map((c) => [c.from, c.to]), [[0, 12], [24, 30]], "the second clip starts later by 2 played s = 4 s of source");
+  assert.equal(r.moved, 2);
+  assert.equal(editLength(r.clips), total);
+  const back = rollEdge(clips, 1, -1, [60, 60]);
+  assert.deepEqual(back.clips.slice(1).map((c) => [c.from, c.to]), [[20, 28], [39, 50]]);
+  assert.equal(editLength(back.clips), total);
+  // Limited by the first file's length and by the second clip's own length (0.1 s of source is left).
+  assert.equal(rollEdge(clips, 0, 99, [11, 60]).moved, 1);
+  assert.equal(rollEdge(clips, 0, 99, [60, 60]).clips[1]!.from, 29.9);
+  assert.equal(rollEdge(clips, 0, -99, [60, 60]).clips[0]!.to, 0.1);
+  assert.equal(rollEdge(clips, 0, -99, [60, 60]).clips[1]!.from, 0.2, "the first clip keeps 0.1 s, so the second (twice as fast) starts 19.8 s of source earlier");
+  assert.equal(rollEdge(clips, 2, 1, [60, 60]).moved, 0, "no clip after the last");
+});
+
+test("the page's trim and roll give the same answers", () => {
+  const clips: Clip[] = [{ id: 1, from: 0, to: 10, opacity: [{ t: 0, v: 1 }, { t: 10, v: 0.2 }] }, { id: 2, from: 20, to: 30, speed: 2 }];
+  const slice = P.KRamp.slice;
+  for (const [i, edge, dt, len] of [[0, "end", -3, 60], [1, "start", 2, 60], [1, "end", 40, 33], [0, "start", -1, 60]] as const) assert.deepEqual(P.KTimeline.trimEdge!(clips, i, edge, dt, len, slice), trimEdge(clips, i, edge, dt, len));
+  for (const dt of [3, -4, 99, -99]) assert.deepEqual(P.KTimeline.rollEdge!(clips, 0, dt, [30, 60], slice), rollEdge(clips, 0, dt, [30, 60]));
 });
