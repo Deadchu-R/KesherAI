@@ -237,6 +237,10 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 /* Export sizes dialog: the list scrolls inside the dialog, names wrap, nothing leaves the box */
 .xp-list { max-height: 50vh; overflow-y: auto; }
 .xp-list .grow { min-width: 0; overflow-wrap: anywhere; }
+.xp-custom { border: 1px solid var(--line, #444); border-radius: 8px; padding: 8px; min-width: 0; }
+.xp-custom .muted { overflow-wrap: anywhere; }
+.xp-size { flex-wrap: wrap; align-items: center; }
+.xp-size input, .xp-size select { flex: 1 1 5rem; min-width: 0; max-width: 100%; }
 #xpDialog { max-width: min(92vw, 420px); }
 #reDialog { max-width: min(92vw, 420px); }
 #reDialog .muted { overflow-wrap: anywhere; }

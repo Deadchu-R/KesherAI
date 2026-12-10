@@ -44,6 +44,56 @@ export function cleanPresetIds(ids) {
   return PRESETS.filter((p) => want.has(p.id)).map((p) => p.id).slice(0, MAX_PRESETS);
 }
 
+/** Most custom sizes one export takes (they count against {@link MAX_PRESETS}). */
+export const MAX_CUSTOM = 4;
+/** Largest side of a custom size (same as the "full size" preset). */
+export const MAX_CUSTOM_SIDE = 8192;
+/** Most pixels in one custom file (keeps memory small on a phone). */
+export const MAX_CUSTOM_PIXELS = 36e6;
+const FITS = ["cover", "contain", "max"];
+
+/**
+ * Makes one preset from a typed size (Photoshop's Image Size box, Canva's "Custom size"). Everything is clamped, so a typo
+ * or an untrusted model value can never give a huge or empty file.
+ *
+ * @param spec - Anything: `{w, h, fit, format, quality}`. `w` and `h` are whole pixels 1-8192 (a missing `h` = `w`); `fit`
+ *   is cover / contain / max (default cover); `format` png / jpg / webp (default jpg); `quality` 1-100 (default 90).
+ * @returns The preset (id `custom-WxH-fit-format`, so a file name is unique and says what it is), or undefined when the
+ *   width is not a positive number.
+ */
+export function customPreset(spec) {
+  if (!spec || typeof spec !== "object") return undefined;
+  const side = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 1 ? Math.min(n, MAX_CUSTOM_SIDE) : undefined; };
+  const w = side(spec.w ?? spec.width);
+  if (!w) return undefined;
+  let h = side(spec.h ?? spec.height) ?? w;
+  h = Math.max(1, Math.min(h, Math.floor(MAX_CUSTOM_PIXELS / w))); // a file of at most 36 megapixels
+  const fit = FITS.includes(spec.fit) ? spec.fit : "cover";
+  const format = spec.format === "png" || spec.format === "webp" ? spec.format : "jpg";
+  const q = Math.round(Number(spec.quality));
+  const quality = format === "png" ? 100 : Number.isFinite(q) ? Math.min(100, Math.max(1, q)) : 90;
+  const label = fit === "max" ? `max ${w}` : `${w}x${h}`;
+  return { id: `custom-${fit === "max" ? w : `${w}x${h}`}-${fit}-${format}`, he: `מותאם, ${label}`, en: `Custom, ${label}`, w, h: fit === "max" ? w : h, fit, format, quality };
+}
+
+/**
+ * Cleans a list of typed sizes.
+ *
+ * @param list - Anything (the page's or the model's input).
+ * @param room - How many presets the ticked ones already use (so the whole export stays within {@link MAX_PRESETS}).
+ * @returns The valid presets, once each, at most {@link MAX_CUSTOM} and what is left of the room.
+ */
+export function cleanCustomPresets(list, room = 0) {
+  const seen = new Set(), out = [];
+  for (const spec of Array.isArray(list) ? list : []) {
+    const p = customPreset(spec);
+    if (!p || seen.has(p.id)) continue;
+    seen.add(p.id);
+    out.push(p);
+  }
+  return out.slice(0, Math.max(0, Math.min(MAX_CUSTOM, MAX_PRESETS - room)));
+}
+
 /**
  * Where a picture goes inside a preset's size.
  *

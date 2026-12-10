@@ -315,6 +315,16 @@
       <strong data-t="xpT">Export sizes</strong>
       <span class="muted" data-t="xpHint">Tick sizes; one ZIP with all of them is downloaded</span>
       <div id="xpList" class="stack xp-list"></div>
+      <fieldset class="stack xp-custom">
+        <legend data-t="xpCustom">Own size</legend>
+        <div class="row xp-size"><input type="number" id="xpW" min="1" max="8192" inputmode="numeric" data-tp="xpWPh" placeholder="Width" aria-label="Width" /><span>×</span><input type="number" id="xpH" min="1" max="8192" inputmode="numeric" data-tp="xpHPh" placeholder="Height" aria-label="Height" /><span class="muted">px</span></div>
+        <div class="row xp-size">
+          <select id="xpFit" aria-label="Fit"><option value="cover" data-t="xpCover">Fill and cut</option><option value="contain" data-t="xpContain">Whole picture, pad</option><option value="max" data-t="xpMax">Longest side</option></select>
+          <select id="xpFmt" aria-label="Format"><option value="jpg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option></select>
+          <input type="number" id="xpQ" min="1" max="100" value="90" inputmode="numeric" aria-label="Quality" />
+        </div>
+        <span class="muted" data-t="xpCustomHint">Leave the width empty to skip. Height empty = square.</span>
+      </fieldset>
       <label class="row"><span data-t="xpFill">Background for JPEG</span> <input type="color" id="xpFill" value="#ffffff" /></label>
       <div class="row"><button value="cancel" data-t="cancel">Cancel</button><span class="grow"></span><button id="xpGo" class="primary" data-t="xpGo">Export</button></div>
     </form>

@@ -21,6 +21,8 @@ export interface ExportApi {
   PRESETS: ExportPreset[];
   MAX_PRESETS: number;
   cleanPresetIds(ids: unknown): string[];
+  /** Typed sizes to presets (clamped); room = presets already used. */
+  cleanCustomPresets(list: unknown, room?: number): ExportPreset[];
   presetById(id: string): ExportPreset | undefined;
   planExport(w: number, h: number, p: ExportPreset): ExportPlan;
   presetFileName(base: string, p: ExportPreset): string;
@@ -59,8 +61,9 @@ export const sharpRenderer: ExportRenderer = async (bytes, plan, preset, backgro
 export async function exportImage(input: Record<string, unknown>, io: ImageToolIo, api: ExportApi, render: ExportRenderer, workspace?: string): Promise<{ output: string; assetIds?: string[] }> {
   const asked = Array.isArray(input.presets) ? input.presets : [];
   const ids = api.cleanPresetIds(asked);
-  if (!asked.length) return { output: `Give presets (up to ${api.MAX_PRESETS}). Available: ${api.PRESETS.map((p) => `${p.id} (${p.en})`).join("; ")}.` };
-  if (!ids.length) return { output: `No known preset in the list. Available: ${api.PRESETS.map((p) => p.id).join(", ")}.` };
+  const customs = api.cleanCustomPresets(input.custom, ids.length);
+  if (!asked.length && !customs.length) return { output: `Give presets (up to ${api.MAX_PRESETS}) or custom sizes {w, h, fit, format, quality}. Available: ${api.PRESETS.map((p) => `${p.id} (${p.en})`).join("; ")}.` };
+  if (!ids.length && !customs.length) return { output: `No known preset in the list. Available: ${api.PRESETS.map((p) => p.id).join(", ")}.` };
   const bg = input.background === undefined ? "#ffffff" : String(input.background);
   if (!/^#[0-9a-f]{6}$/i.test(bg)) return { output: "background is a colour like #ffffff." };
   const ref = String(input.image ?? "").replace(/^\[?Attached:\s*/i, "").replace(/\]$/, "").trim();
@@ -71,8 +74,9 @@ export async function exportImage(input: Record<string, unknown>, io: ImageToolI
   if (!size) return { output: "Could not read the picture's size; it must be a PNG, JPEG or WebP." };
   if (size.width * size.height > MAX_TEXTURE_PIXELS * 4) return { output: `The picture is too big (${size.width} x ${size.height}).` };
   const made: string[] = [], lines: string[] = [];
-  for (const id of ids) {
-    const preset = api.presetById(id)!;
+  const jobs = [...ids.map((id) => api.presetById(id)!), ...customs];
+  for (const preset of jobs) {
+    const id = preset.id;
     const plan = api.planExport(size.width, size.height, preset);
     let bytes: Uint8Array | undefined;
     try { bytes = await render(src.data, plan, preset, bg); } catch (err) { return { output: `Not exported: ${(err as Error).message}` }; }
@@ -111,9 +115,10 @@ export function exportImageTool(deps: ConversationDeps, d: ExportImageDeps): Age
         properties: {
           image: { type: "string", description: "The picture: the id of a picture shown in the chat, or a file in this chat's folder." },
           presets: { type: "array", maxItems: 12, items: { type: "string" }, description: "Preset ids, e.g. square-1080, story-1080x1920, share-1200x630, web-1600, icon-512." },
+          custom: { type: "array", maxItems: 4, items: { type: "object", properties: { w: { type: "number" }, h: { type: "number" }, fit: { type: "string", enum: ["cover", "contain", "max"] }, format: { type: "string", enum: ["png", "jpg", "webp"] }, quality: { type: "number" } }, required: ["w"] }, description: "Own sizes in pixels (1-8192): cover cuts from the middle, contain pads, max keeps the proportions with w as the longest side and never enlarges. Counts with presets (12 in all). Presets may then be empty." },
           background: { type: "string", description: "JPEG background colour, #rrggbb (default #ffffff)." },
         },
-        required: ["image", "presets"],
+        required: ["image"],
       },
     },
     run: async (input, ctx) => exportImage(input, io, await d.load(), d.render ?? sharpRenderer, ctx.workspace),

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { PRESETS, presetById, planExport, cleanPresetIds, presetFileName, makeZip, crc32, mimeOf } from "../../../plugins/image-editor/ui/export-presets.js";
+import { PRESETS, presetById, planExport, cleanPresetIds, customPreset, cleanCustomPresets, presetFileName, makeZip, crc32, mimeOf } from "../../../plugins/image-editor/ui/export-presets.js";
 
 test("planExport: cover cuts the overflow from the middle, to the exact size", () => {
   const p = planExport(4000, 3000, presetById("square-1080"));
@@ -95,4 +95,49 @@ test("export_image tool: lists presets, writes each size as a new picture, check
   assert.match((await exportImage({ image: "zz", presets: ["web-1600"] }, io as never, api, render)).output, /No picture/);
   assert.match((await exportImage({ image: "a1", presets: ["web-1600"] }, io as never, api, async () => undefined)).output, /sharp/);
   assert.equal(typeof exportImageTool, "function");
+});
+
+test("customPreset clamps every value and names the file by what it is", () => {
+  assert.deepEqual(customPreset({ w: 1200, h: 800, fit: "contain", format: "webp", quality: 70 }), { id: "custom-1200x800-contain-webp", he: "מותאם, 1200x800", en: "Custom, 1200x800", w: 1200, h: 800, fit: "contain", format: "webp", quality: 70 });
+  const sq = customPreset({ w: "300" });
+  assert.deepEqual([sq.w, sq.h, sq.fit, sq.format, sq.quality], [300, 300, "cover", "jpg", 90]);
+  assert.equal(customPreset({ w: 0 }), undefined);
+  assert.equal(customPreset({ w: -5 }), undefined);
+  assert.equal(customPreset({ w: "abc" }), undefined);
+  assert.equal(customPreset(null), undefined);
+  const big = customPreset({ w: 99999, h: 99999 });
+  assert.ok(big.w <= 8192 && big.w * big.h <= 36e6);
+  assert.equal(customPreset({ w: 100, format: "png", quality: 5 }).quality, 100);
+  assert.equal(customPreset({ w: 100, quality: 500 }).quality, 100);
+  assert.equal(customPreset({ w: 100, quality: 0 }).quality, 1);
+  const mx = customPreset({ w: 800, h: 10, fit: "max" });
+  assert.equal(mx.id, "custom-800-max-jpg");
+  assert.equal(planExport(4000, 2000, mx).w, 800);
+  assert.equal(presetFileName("a.png", mx), "a-custom-800-max-jpg.jpg");
+  const cv = planExport(4000, 3000, customPreset({ w: 500, h: 500 }));
+  assert.deepEqual([cv.w, cv.h, cv.sx, cv.sw], [500, 500, 500, 3000]);
+});
+
+test("cleanCustomPresets drops duplicates and junk and respects the room", () => {
+  assert.equal(cleanCustomPresets([{ w: 10 }, { w: 10 }, { w: 0 }, 5, { w: 20 }]).length, 2);
+  assert.equal(cleanCustomPresets([{ w: 1 }, { w: 2 }, { w: 3 }, { w: 4 }, { w: 5 }]).length, 4);
+  assert.equal(cleanCustomPresets([{ w: 1 }, { w: 2 }, { w: 3 }], 11).length, 1);
+  assert.equal(cleanCustomPresets([{ w: 1 }], 12).length, 0);
+  assert.deepEqual(cleanCustomPresets("x"), []);
+});
+
+test("export_image tool: custom sizes alone, or with presets, within the 12 in all", async () => {
+  const api = XP as ExportApi;
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0d, 0, 0, 0x0f, 0xa0, 0, 0, 0x0b, 0xb8, 0, 0, 0, 0]); // 4000 x 3000
+  let n = 0;
+  const io = { load: async () => ({ data: png, mimeType: "image/png" }), save: async () => ({ id: `c${++n}` }) };
+  const seen: string[] = [];
+  const render = async (_b: Uint8Array, plan: { w: number; h: number }, p: { id: string }) => { seen.push(`${p.id}:${plan.w}x${plan.h}`); return new Uint8Array(2); };
+  const r = await exportImage({ image: "a", custom: [{ w: 640, h: 480, format: "webp" }, { w: 300, fit: "max" }, { w: 0 }] }, io as never, api, render);
+  assert.deepEqual(seen, ["custom-640x480-cover-webp:640x480", "custom-300-max-jpg:300x225"]);
+  assert.deepEqual(r.assetIds, ["c1", "c2"]);
+  seen.length = 0;
+  await exportImage({ image: "a", presets: ["web-1600"], custom: [{ w: 10 }] }, io as never, api, render);
+  assert.equal(seen.length, 2);
+  assert.match((await exportImage({ image: "a", custom: [{ w: 0 }] }, io as never, api, render)).output, /Available/);
 });
