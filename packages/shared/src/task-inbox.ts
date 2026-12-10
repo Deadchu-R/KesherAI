@@ -305,8 +305,8 @@ export interface RelayProvider {
   pick: (listed: readonly string[]) => string[];
 }
 
-/** Opus first, then Sonnet, then GLM 5.x and the rest; Haiku-size models are skipped (heavy tasks only). */
-const relayRank = (id: string): number => (/opus/i.test(id) ? 0 : /sonnet/i.test(id) ? 1 : /fable/i.test(id) ? 2 : /glm-5/i.test(id) ? 3 : 4);
+/** Fable / Mythos first (Roee, 10.12), then Opus, then Sonnet, then GLM 5.x and the rest; Haiku-size models are skipped (heavy tasks only). */
+const relayRank = (id: string): number => (/fable|mythos/i.test(id) ? 0 : /opus/i.test(id) ? 1 : /sonnet/i.test(id) ? 2 : /glm-5/i.test(id) ? 3 : 4);
 
 /** The relays the task inbox can use. */
 export const RELAY_PROVIDERS: readonly RelayProvider[] = [

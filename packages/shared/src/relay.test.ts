@@ -107,3 +107,11 @@ test("hour bands: Israel's offset (getTimezoneOffset() = -120) puts 23:30 UTC in
   assert.equal(r.byHour[0]!.ok, 1);
   assert.equal(summarizeHourBand([{ at, executor: "ghostcli", ok: true, status: "done", cls: "code", minutes: 1 } as never], -120, 0)[0]?.ok, 1);
 });
+
+test("GhostCLI's automatic order puts Fable before Opus and Sonnet", async () => {
+  const { RELAY_PROVIDERS } = await import("./task-inbox.js");
+  const r = RELAY_PROVIDERS.find((p) => p.id === "ghostcli")!;
+  const got = r.pick(["ghostcli/claude-sonnet-5", "ghostcli/claude-opus-5-5", "ghostcli/claude-sonnet-5-5", "ghostcli/claude-fable-5-2", "ghostcli/z-ai/glm-5.3"]);
+  assert.equal(got[0], "ghostcli/claude-fable-5-2");
+  assert.equal(got[1], "ghostcli/claude-opus-5-5");
+});
