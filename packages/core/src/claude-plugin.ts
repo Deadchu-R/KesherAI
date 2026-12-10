@@ -194,10 +194,13 @@ export function parseHooks(json: unknown, plugin: string, root: string, warn: (w
       for (const h of Array.isArray(group?.hooks) ? group!.hooks.slice(0, 50) : []) {
         const hook = obj(h);
         // A prompt hook asks the local model (plugin-hooks.ts); only on the events where KesherAI acts on its answer.
-        const isPrompt = hook?.type === "prompt" && !!str(hook.prompt, 8000) && PROMPT_HOOK_EVENTS.includes(event as HookEvent);
+        // An agent hook (Claude Code lets it use tools to check) runs as the same plain question: no tools, said so.
+        const asks = (hook?.type === "prompt" || hook?.type === "agent") && !!str(hook.prompt, 8000) && PROMPT_HOOK_EVENTS.includes(event as HookEvent);
+        if (asks && hook?.type === "agent") warn(`A ${event} agent hook runs here as a question to the local model, without the tools Claude Code gives it.`);
+        const isPrompt = asks;
         const command = isPrompt ? str(hook!.prompt, 8000) : str(hook?.command, 4000);
         if ((hook?.type !== "command" && !isPrompt) || !command) {
-          warn(hook?.type === "prompt" ? `A ${event} prompt hook was skipped (prompt hooks are used on ${PROMPT_HOOK_EVENTS.join(", ")}).` : `A ${event} hook that is not a command was skipped.`);
+          warn(hook?.type === "prompt" || hook?.type === "agent" ? `A ${event} ${hook.type} hook was skipped (prompt hooks are used on ${PROMPT_HOOK_EVENTS.join(", ")}).` : `A ${event} hook that is not a command was skipped.`);
           continue;
         }
         // `timeout` is in seconds (Claude Code); `timeoutMs` is accepted too.

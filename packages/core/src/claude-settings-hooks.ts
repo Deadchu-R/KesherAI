@@ -121,7 +121,7 @@ async function readRaw(home: string): Promise<RawHook[]> {
       for (const h of Array.isArray(group?.hooks) ? (group!.hooks as unknown[]).slice(0, 50) : []) {
         const hook = h as { type?: unknown; command?: unknown; prompt?: unknown; timeout?: unknown } | null;
         // A prompt hook is kept only where KesherAI acts on its answer (the same events as a plugin's prompt hook).
-        const isPrompt = hook?.type === "prompt" && (PROMPT_HOOK_EVENTS as readonly string[]).includes(event);
+        const isPrompt = (hook?.type === "prompt" || hook?.type === "agent") && (PROMPT_HOOK_EVENTS as readonly string[]).includes(event);
         const text = isPrompt ? hook?.prompt : hook?.command;
         if ((hook?.type !== "command" && !isPrompt) || typeof text !== "string" || !text.trim() || text.length > (isPrompt ? 8000 : 4000)) continue;
         const timeoutMs = typeof hook!.timeout === "number" && hook!.timeout > 0 ? Math.round(hook!.timeout * 1000) : HOOK_DEFAULT_MS;

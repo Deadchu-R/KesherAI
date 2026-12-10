@@ -119,3 +119,9 @@ test("prompt hooks on PreToolUse, PostToolUse, UserPromptSubmit and Stop are imp
   assert.equal(p.hooks, "needs-approval");
   assert.ok((await scanSettingsHooks(w.d)).find((r) => r.id === pre.id)!.have, "found again after the import");
 });
+
+test("an agent hook in settings.json is imported as a question to the local model (no tools), like a prompt hook", async () => {
+  const w = await world({ hooks: { Stop: [{ hooks: [{ type: "agent", prompt: "Did the tests pass?" }] }], SessionStart: [{ hooks: [{ type: "agent", prompt: "x" }] }] } });
+  const rows = await scanSettingsHooks(w.d);
+  assert.deepEqual(rows.map((r) => [r.event, r.type, r.preview]), [["Stop", "prompt", "Did the tests pass?"]]);
+});
