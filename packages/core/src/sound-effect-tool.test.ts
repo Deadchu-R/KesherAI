@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -40,7 +41,7 @@ test("sound_effect limits a file into a new one, the original untouched, and say
 test("effectPcm refuses bad input in plain words, limits a stretch, and skips widen on mono", async () => {
   const [tool] = soundEffectTools(plugins);
   assert.ok(tool);
-  const api = await import(join(UI, "effects.js")) as never;
+  const api = await import(pathToFileURL(join(UI, "effects.js")).href) as never;
   const pcm = loud(8000, 1, 1);
   assert.deepEqual(effectPcm(api, pcm, {}), { error: "give at least one effect in `effects` (lowCut, highCut, bass, treble, voice, compress, reverb, gate, deess, limiter, chorus, widen)" });
   assert.match((effectPcm(api, pcm, { effects: ["boom"] }) as { error: string }).error, /unknown effect boom/);
