@@ -10,6 +10,7 @@
 import { cleanAgentLabel } from "./agent-label.js";
 import { parseAssignTo } from "./task-assign.js";
 import { cleanAwayNote } from "./device-status.js";
+import { cleanDowntime, cleanQuietHint } from "./pc-downtime.js";
 import { cleanTailscaleDirect } from "./direct-path.js";
 import { cleanRelayKeys } from "./relay-keys.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
@@ -327,7 +328,9 @@ export function parseDeviceFrame(raw) {
         case "hello": {
             const optIn = cleanOptIn(x.optIn);
             const direct = cleanTailscaleDirect(x.direct);
-            return { t: "hello", version: str(x.version, 40), ...(typeof x.platform === "string" ? { platform: str(x.platform, 40) } : {}), busy: x.busy === true, optIn, agents: cleanAgents(x.agents, optIn.reportLinks), ...(direct ? { direct } : {}) };
+            const down = cleanDowntime(x.down);
+            const quiet = cleanQuietHint(x.quiet);
+            return { t: "hello", version: str(x.version, 40), ...(typeof x.platform === "string" ? { platform: str(x.platform, 40) } : {}), busy: x.busy === true, optIn, agents: cleanAgents(x.agents, optIn.reportLinks), ...(direct ? { direct } : {}), ...(down ? { down } : {}), ...(quiet ? { quiet } : {}) };
         }
         case "beat": {
             const optIn = x.optIn === undefined ? undefined : cleanOptIn(x.optIn);

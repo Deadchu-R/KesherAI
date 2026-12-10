@@ -20,6 +20,7 @@ import { isGoing, runWait, shownState, sortedCards } from "../../../packages/sha
 import { agentDoing, AGENT_LABEL_LIMITS } from "../../../packages/shared/src/agent-label.js";
 import { isSafeLink } from "../../../packages/shared/src/hub-protocol.js";
 import { awayText } from "../../../packages/shared/src/device-status.js";
+import { downtimeText } from "../../../packages/shared/src/pc-downtime.js";
 import { deviceIcon, getLocale, h, L, when } from "./dom.js";
 import { SNAPSHOT_SOURCE } from "./drive-view.js";
 import { assignBox } from "./assign.js";
@@ -218,7 +219,9 @@ function groupHead(name, icon, pc, count) {
     if (pc?.kind === "claude-chat") {
         return h("div", { class: "row head wrap" }, h("span", { "aria-hidden": "true" }, icon), h("b", null, name), pc.lastSeen ? h("span", { class: "sm mut" }, L("דיווח אחרון ", "last report ") + when(pc.lastSeen)) : null, h("span", { class: "grow" }), h("span", { class: "tag t-off" }, String(count)));
     }
-    return h("div", { class: "row head wrap" }, h("span", { "aria-hidden": "true" }, icon), h("b", null, name), pc ? h("span", { class: `dot ${on ? (pc.busy ? "busy" : "on") : "off"}`, "aria-hidden": "true" }) : null, pc ? h("span", { class: `sm ${on ? "ok" : "mut"}` }, on ? L("מחובר", "Online") : pc.away ? (pc.away.note?.update ? "🔄 " : pc.away.note?.off ? "⏻ " : "💤 ") + awayText({ at: pc.away.at, note: pc.away.note }, Date.now(), getLocale() === "he") : L("כבוי", "Off") + (pc.lastSeen ? L(" · נראה לאחרונה ", " · last seen ") + when(pc.lastSeen) : "")) : null, h("span", { class: "grow" }), h("span", { class: "tag t-off" }, String(count)));
+    return h("div", { class: "row head wrap" }, h("span", { "aria-hidden": "true" }, icon), h("b", null, name), pc ? h("span", { class: `dot ${on ? (pc.busy ? "busy" : "on") : "off"}`, "aria-hidden": "true" }) : null, pc ? h("span", { class: `sm ${on ? "ok" : "mut"}` }, on ? L("מחובר", "Online") : pc.away ? (pc.away.note?.update ? "🔄 " : pc.away.note?.off ? "⏻ " : "💤 ") + awayText({ at: pc.away.at, note: pc.away.note }, Date.now(), getLocale() === "he") : L("כבוי", "Off") + (pc.lastSeen ? L(" · נראה לאחרונה ", " · last seen ") + when(pc.lastSeen) : "")) : null, 
+    // "The PC was down 01:29 – 08:47 (7 h): ..." for three days after it came back (the PC told it in its hello).
+    pc?.down && Date.now() - Date.parse(pc.down.to) < 3 * 86_400_000 ? h("span", { class: "sm mut", dir: "auto", style: "flex-basis:100%;min-width:0;overflow-wrap:anywhere" }, "🪟 " + downtimeText(pc.down, Date.now(), getLocale() === "he")) : null, h("span", { class: "grow" }), h("span", { class: "tag t-off" }, String(count)));
 }
 /**
  * The agents list (HubAgents / PhoneHubAgents), or the open run's detail.
