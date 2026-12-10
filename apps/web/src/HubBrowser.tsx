@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { BUILT_IN_CATEGORIES } from "@kesher/shared";
 import { api } from "./api";
+import { MOE_BUNDLE, bundleBadges, bundleFile, bundleOn } from "./moe-bundle";
 import { getLocale, t, type StringKey, he$ } from "./i18n";
 import { RatingBadge, type Estimate } from "./Estimate";
 import { DownloadBar, useDownloads } from "./Downloads";
@@ -102,6 +103,52 @@ export function HubBrowser({ onDownloaded, fixedCategory, initialQuery }: { onDo
   useEffect(() => {
     void api<Hw>("/api/hardware").then(setHw).catch(() => undefined);
   }, []);
+  // The curated MoE starter bundle (the 24 GB class): which model is already queued, and the card's error line.
+  const [bundleQueued, setBundleQueued] = useState<Record<string, "busy" | "started">>({});
+  const [bundleError, setBundleError] = useState("");
+  /** Starts one bundle model's download: find its file in the repository, then hand it to the DownloadManager. */
+  const downloadBundle = async (id: string) => {
+    const item = MOE_BUNDLE.find((m) => m.id === id);
+    if (!item) return;
+    setBundleError("");
+    setBundleQueued((q) => ({ ...q, [id]: "busy" }));
+    try {
+      const files = await api<Array<{ path: string; size?: number }>>(`/api/hub/files?repo=${encodeURIComponent(item.repo)}`);
+      const path = bundleFile(files, item);
+      if (!path) throw new Error(L("הקובץ לא נמצא במאגר", "The file was not found in the repository"));
+      await api("/api/downloads", { method: "POST", body: { repo: item.repo, path, category: item.category ?? "chat" } });
+      setBundleQueued((q) => ({ ...q, [id]: "started" }));
+      onDownloaded?.();
+    } catch (e) {
+      setBundleQueued((q) => {
+        const next = { ...q };
+        delete next[id];
+        return next;
+      });
+      setBundleError((e as Error)?.message || L("ההורדה לא התחילה", "The download did not start"));
+    }
+  };
+  /** Sets the chosen bundle model to the default chat model (an app setting, no download), then refreshes the list. */
+  const chooseBundle = async (id: string) => {
+    setBundleError("");
+    setBundleQueued((q) => ({ ...q, [id]: "busy" }));
+    try {
+      await api("/api/settings", { method: "PATCH", body: { key: "activeModels.chat", value: id } });
+      onDownloaded?.();
+      setBundleQueued((q) => {
+        const next = { ...q };
+        delete next[id];
+        return next;
+      });
+    } catch (e) {
+      setBundleQueued((q) => {
+        const next = { ...q };
+        delete next[id];
+        return next;
+      });
+      setBundleError((e as Error)?.message || L("לא ניתן לבחור את המודל", "The model could not be chosen"));
+    }
+  };
   const chooseFilter = (v: "all" | "runs" | "fast") => {
     setFitFilter(v);
     try {
@@ -158,6 +205,45 @@ export function HubBrowser({ onDownloaded, fixedCategory, initialQuery }: { onDo
     <section className="card stack hub">
       <h2>{t("hubTitle")}</h2>
       <p className="muted small">{t("hubHint")}</p>
+      {category === "chat" && hw && bundleOn(hw) && (
+        <div className="stack">
+          <h3 style={{ margin: 0 }}>{L("ערכת התחלה לכרטיס 24 GB", "24 GB starter bundle")}</h3>
+          <p className="muted small" style={{ margin: 0 }}>
+            {L(
+              "ארבעה מודלים שנבחרו למחשב עם 24 GB זיכרון גרפי ו-RAM רב. כל שורה מראה כמה כל קובץ צריך בפועל במחשב הזה.",
+              "Four models picked for a computer with 24 GB of graphics memory and lots of RAM. Each row shows exactly what this computer needs for that file.",
+            )}
+          </p>
+          {bundleError && <p className="error">{bundleError}</p>}
+          <div className="list">
+            {MOE_BUNDLE.map((item) => {
+              const b = bundleBadges(item, hw);
+              const state = bundleQueued[item.id];
+              return (
+                <div key={item.id} className="row" style={{ flexWrap: "wrap", gap: 6 }}>
+                  <span className="grow" dir="auto" style={{ minWidth: 140 }}>
+                    <strong>{item.name}</strong>{" "}
+                    <span className="muted" dir="ltr" style={{ fontSize: "smaller" }}>{gb(item.sizeGb * 1024 ** 3)}</span>
+                  </span>
+                  {b && (
+                    <>
+                      <span className={`pill ${b.vram.cls}`} dir="ltr" title={L(b.vram.titleHe, b.vram.titleEn)}>{b.vram.text}</span>
+                      <span className={`pill ${b.ram.cls}`} dir="ltr" title={L(b.ram.titleHe, b.ram.titleEn)}>{b.ram.text}</span>
+                    </>
+                  )}
+                  {state === "started" ? (
+                    <span className="pill good">{L("יורד ברקע", "Downloading…")}</span>
+                  ) : (
+                    <button type="button" className="chip" disabled={state === "busy"} onClick={() => void downloadBundle(item.id)}>
+                      {state === "busy" ? L("מתחיל…", "Starting…") : L("הורדה", "Download")}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <form className="hub-filters" onSubmit={(e) => { e.preventDefault(); void search(); }}>
         <input className="grow" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchHub")} aria-label={t("searchHub")} />
         <Select value={category} onChange={(e) => { setCategory(e.target.value); setTask(""); }} aria-label={t("category")}>
