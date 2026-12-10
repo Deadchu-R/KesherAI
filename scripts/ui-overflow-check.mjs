@@ -310,6 +310,11 @@ const SCREENS = [
     await p.evaluate(() => { const f = document.getElementById("fxBox"); if (f) f.scrollIntoView(); });
     await p.waitForTimeout(300);
   }, focus: "#fxBox" },
+  // The sound editor's Add menu with the two new rows (Record over the sound, Recording delay): long labels and hints inside the menu.
+  { id: "sound-add-overdub", plugin: "sound-editor/ui/editor.html", expect: /(Record over the sound|הקלטה מעל הצליל)/, label: "Sound editor > Add menu: record over the sound", steps: async (p) => {
+    await p.locator("#addBtn").first().click({ timeout: 3000 }).catch(() => undefined);
+    await p.waitForTimeout(400);
+  }, focus: ".am-menu" },
   // The sound editor's master panel (Mix row "∿"): ceiling / width / chorus sliders and the lane buttons Volume, Ceiling, Width, Chorus over the canvas.
   { id: "sound-master-bus", plugin: "sound-editor/ui/editor.html", expect: /(Limiter ceiling|תקרת המגביל)/, label: "Sound editor > Mix: master effects sliders and automation lanes", steps: async (p) => {
     await p.evaluate(() => { const b = document.getElementById("bus"); if (b) b.hidden = false; });
