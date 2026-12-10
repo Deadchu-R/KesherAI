@@ -27,6 +27,20 @@ export interface WatchNext {
   wd: number;
 }
 
+/** A single active run's live progress, shown on Apple Watch Smart Stack (Live Activity) and Wear OS (Live Update / Status Chip). */
+export interface WatchActiveRun {
+  /** Short title (already cleaned; max 60 chars). */
+  title: string;
+  /** Steps done so far. */
+  step: number;
+  /** Total steps expected (when known). */
+  of?: number;
+  /** Current state (never "stale"; that is derived from heartbeat loss). */
+  state: "queued" | "running" | "waiting";
+  /** Current step label (tool name, max 30 chars). */
+  label?: string;
+}
+
 /** What the phone passes to the watch (`/kesher/status`, apps/android/wear/CONTRACT.md). */
 export interface WatchStatus {
   v: 1;
@@ -38,6 +52,8 @@ export interface WatchStatus {
   quiet: boolean;
   /** The soonest change of the autonomous hours or the quiet hours; missing when neither is on or none is coming. */
   next?: WatchNext;
+  /** The most relevant active run for live progress displays (iOS Live Activity / Wear OS Live Update). Missing when idle. */
+  activeRun?: WatchActiveRun;
 }
 
 /** What {@link watchStatusOf} reads. */
@@ -52,6 +68,8 @@ export interface WatchStatusInput {
   quietHours?: unknown;
   /** The clock (a `Date` or epoch ms). */
   now: Date | number;
+  /** The most relevant active run for live progress (iOS Live Activity / Wear OS Live Update); omitted when idle. */
+  activeRun?: WatchActiveRun;
 }
 
 /** Counts above this show as "9+" on the watch. */
@@ -85,14 +103,34 @@ export function watchStatusOf(i: WatchStatusInput): WatchStatus {
     if (!c || (next && c.at.getTime() >= next.at)) continue;
     next = { use, active: c.active, at: c.at.getTime(), hhmm: hhmmOf(c.at), days: c.daysAhead, wd: c.at.getDay() };
   }
-  return { v: 1, tasks: count(i.tasks), approvals: count(i.approvals), quiet, ...(next ? { next } : {}) };
-}
-
-/** Whether a value is a status the phone may pass on (the shape {@link watchStatusOf} makes; nothing else). */
-export function isWatchStatus(v: unknown): v is WatchStatus {
-  const s = v as Partial<WatchStatus> | null;
-  return !!s && s.v === 1 && Number.isInteger(s.tasks) && Number.isInteger(s.approvals) && typeof s.quiet === "boolean";
-}
+  return {
+        v: 1,
+        tasks: count(i.tasks),
+        approvals: count(i.approvals),
+        quiet,
+        ...(next ? { next } : {}),
+        ...(i.activeRun ? { activeRun: i.activeRun } : {}),
+      };
+    }
+  
+    /** Whether a value is a status the phone may pass on (the shape {@link watchStatusOf} makes; nothing else). */
+    export function isWatchStatus(v: unknown): v is WatchStatus {
+      const s = v as Partial<WatchStatus> | null;
+      if (!s || s.v !== 1 || !Number.isInteger(s.tasks) || !Number.isInteger(s.approvals) || typeof s.quiet !== "boolean") return false;
+      if (s.activeRun !== undefined) {
+        const r = s.activeRun as Partial<WatchActiveRun> | null;
+        if (
+          !r ||
+          typeof r.title !== "string" ||
+          !Number.isInteger(r.step) ||
+          (r.of !== undefined && !Number.isInteger(r.of)) ||
+          (r.state !== "queued" && r.state !== "running" && r.state !== "waiting") ||
+          (r.label !== undefined && typeof r.label !== "string")
+        )
+          return false;
+      }
+      return true;
+    }
 
 const DAYS = {
   he: ["יום א׳", "יום ב׳", "יום ג׳", "יום ד׳", "יום ה׳", "יום ו׳", "שבת"],
