@@ -36,6 +36,10 @@ export interface DeviceEntry {
   profile?: DeviceProfile;
   version?: string;
   updatedAt: string;
+  /** MAC address of the network card, for Wake-on-LAN from another device on the same LAN. */
+  mac?: string;
+  /** Broadcast address of the network, for Wake-on-LAN. */
+  broadcast?: string;
 }
 
 /** What the settings page shows about another computer. */
@@ -58,6 +62,10 @@ export interface DeviceView {
   asleepNote?: AwayNote;
   /** Its memory, graphics memory and power, as it last published them. */
   profile?: DeviceProfile;
+  /** MAC address of the network card, for Wake-on-LAN from another device on the same LAN. */
+  mac?: string;
+  /** Broadcast address of the network, for Wake-on-LAN. */
+  broadcast?: string;
 }
 
 /** The `devices` section of the config. */
@@ -96,6 +104,67 @@ export const networkSignature = (): string =>
     .sort()
     .join(",");
 const isLocalUrl = (u?: string) => !!u && /^https?:\/\/(localhost|127\.|\[::1\]|0\.0\.0\.0)/i.test(u);
+
+/** The UDP port Wake-on-LAN magic packets are sent to (discard; the NIC listens regardless). */
+export const WOL_PORT = 9;
+
+/**
+ * Builds a Wake-on-LAN magic packet for the given MAC address.
+ * Format: 6 bytes of 0xFF followed by the MAC repeated 16 times (102 bytes total).
+ * Accepts MAC with colons, hyphens or no separators (e.g. "AA:BB:CC:DD:EE:FF").
+ *
+ * @param mac - The target computer's MAC address.
+ * @returns The 102-byte magic packet, or `undefined` if the MAC is invalid.
+ */
+export function buildMagicPacket(mac: string): Buffer | undefined {
+  const clean = mac.replace(/[:-]/g, "");
+  if (!/^[0-9a-fA-F]{12}$/.test(clean)) return undefined;
+  const macBytes = Buffer.from(clean, "hex");
+  const packet = Buffer.allocUnsafe(6 + 16 * 6);
+  packet.fill(0xff, 0, 6);
+  for (let i = 0; i < 16; i++) macBytes.copy(packet, 6 + i * 6);
+  return packet;
+}
+
+/**
+ * Sends a Wake-on-LAN magic packet to the broadcast address on port 9.
+ * Only works from a device on the same LAN as the target computer.
+ *
+ * @param mac - The target computer's MAC address.
+ * @param broadcast - The network's broadcast address (e.g. "192.168.1.255").
+ * @returns A promise that resolves when the packet was sent, or rejects on error.
+ */
+export async function sendWakeOnLan(mac: string, broadcast: string): Promise<void> {
+  const packet = buildMagicPacket(mac);
+  if (!packet) throw new Error(`Invalid MAC address: ${mac}`);
+  return new Promise((resolve, reject) => {
+    const sock = createSocket({ type: "udp4" });
+    sock.on("error", (err) => {
+      try {
+        sock.close();
+      } catch {
+        // closed
+      }
+      reject(err);
+    });
+    sock.bind(0, () => {
+      try {
+        sock.setBroadcast(true);
+      } catch {
+        // no broadcast permission: still try to send
+      }
+      sock.send(packet, WOL_PORT, broadcast, (err) => {
+        try {
+          sock.close();
+        } catch {
+          // closed
+        }
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+  });
+}
 
 /**
  * Merges this computer's items with the ones in Drive: the newer change wins
