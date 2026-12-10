@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261210-25 | Research: Nano Banana Pro (Gemini 3 Pro Image) as an optional image provider | [r-20261210-25.md](r-20261210-25.md) |
 | r-20261207-38 | עיצוב: ProcessorModelsInMemory | [r-20261207-38.md](r-20261207-38.md) |
 | r-20261207-37 | עיצוב: UpdateInParts | [r-20261207-37.md](r-20261207-37.md) |
 | r-20261207-32 | עיצוב: OwnNetwork | [r-20261207-32.md](r-20261207-32.md) |
