@@ -2295,3 +2295,10 @@ Scope: `pnpm scan:diff` (1 finding, reviewed), watch Stop-task path and watch st
 - **Fixed (low, 9.12): the watch checks the `until` time** (`Status.parse(json, now)`, used by `CardService` and `StatusStore`): not more than a minute in the past and not more than 8 days ahead, else the status is dropped; the same rule is `isSaneWatchUntil` in shared. Tests in watch-status.test.ts and StatusTest.kt. Was: the watch trusts the `until` time of a status as the phone passes it (not capped on the watch); the phone only passes what the PC made, so a wrong value needs a faulty PC build.
 - Unfixed (info): a Stop code is shared by the repeated progress notes of one task for up to 15 minutes (so the held watch card keeps working); it is single-use and voided when the task ends.
 - Privacy: no email, Windows user name or personal path in the diff.
+
+## Release 5 scan (0.6.624, 10.12.2026)
+
+- **Checked:** `pnpm audit --prod`: two moderate notices on `glob` (through `@fastify/static`, about its `ignore` option). KesherAI passes no user-given patterns to it, so nothing reaches them; to be lifted when `@fastify/static` moves to the patched `glob` (14.0.6+).
+- **Checked:** no keys, tokens or personal paths in tracked code (only public site names).
+- **Checked:** core top-level dependency scan and flaky-test scan are clean.
+- **Next:** the deeper code reviews of the connectors, computer control and the editors run on GhostCLI (docs/REVIEW_*_2026-12-10.md) and are merged by hand.
