@@ -349,6 +349,31 @@ function ToolRunCard({ run, renderStep, acted }: { run: ToolRun<Step>; renderSte
   );
 }
 
+/**
+ * Builds the text content of a learning annotation for a completed tool span. Returns undefined while the step
+ * is still running so the UI never renders it early (visual capture is async and must not block the next tool
+ * call). Pure function, safe to unit-test without React.
+ */
+export function learningNoteText(step: Step): string | undefined {
+  if (!step.result) return undefined;
+  return `${t("learningExplain")}: ${stepLabel(step)}. ${t("learningCapture")}.`;
+}
+
+/**
+ * A concise learning annotation for a completed tool span: explains what the step did and notes that visual
+ * capture runs asynchronously (never blocks the agent's next tool call). Shown only after the step finishes.
+ */
+export function LearningNote({ step }: { step: Step }) {
+  const text = learningNoteText(step);
+  if (!text) return null;
+  return (
+    <div className="learning-note small muted" dir="auto">
+      <span aria-hidden>🎓 </span>
+      <span>{text}</span>
+    </div>
+  );
+}
+
 /** "Prompt used: …" under a made picture or video: the English the model actually got (folded when long). */
 function PromptUsed({ text }: { text: string | undefined }) {
   if (!text) return null;
