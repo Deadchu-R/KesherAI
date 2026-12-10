@@ -4,6 +4,7 @@
  * build on the user's phone. Few tokens until a project is in use: then the full set and its guide come.
  */
 import { collabPacketTools } from "./collab-packet.js";
+import { gameTextureAuditTool } from "./game-texture-audit.js";
 import { godotProjectCheckTools } from "./godot-project-check.js";
 import { unrealProjectCheckTools } from "./unreal-project-check.js";
 import { folderOf } from "./project-path.js";
@@ -111,6 +112,8 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     () => findGameProjects({ unity: deps.config.unity.projects, ...(deps.unreal?.projectFile ? { unrealFile: deps.unreal.projectFile } : {}) }),
     () => deps.unity?.activeProject ?? (p.unreal.project && deps.unreal?.projectFile ? dirname(deps.unreal.projectFile) : p.unreal.project),
   ));
+  // Pictures too big for the target phone, read from the file headers with the engine closed (game-texture-audit.ts).
+  tools.push(gameTextureAuditTool(() => deps.unity?.activeProject ?? (p.unreal.project && deps.unreal?.projectFile ? dirname(deps.unreal.projectFile) : p.unreal.project)));
   // A project's workspace as a card in the chat (opens by itself, also on the phone; no model turn after it).
   tools.push(gameWorkspaceTool(
     () => findGameProjects({ unity: deps.config.unity.projects, ...(deps.unreal?.projectFile ? { unrealFile: deps.unreal.projectFile } : {}) }),

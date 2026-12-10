@@ -5,7 +5,7 @@ import { EXPOSURE_AREAS, GAME_DEV_PRESET, areaIsOn, checkToolArgs, cleanAreaSwit
 test("a tool joins an area by its name; script-running tools and everything else join none", () => {
   const cases: Record<string, string | undefined> = {
     generate_image: "pictures", make_pbr_texture: "pictures", generate_video: "video", make_3d: "3d", model_bones: "3d",
-    make_music: "sound", transcribe_audio: "sound", piano_roll: "sound", unity_blockout: "engines", unreal_compile: "engines", godot_scene: "engines",
+    make_music: "sound", transcribe_audio: "sound", piano_roll: "sound", unity_blockout: "engines", unreal_compile: "engines", godot_scene: "engines", game_texture_audit: "engines",
     design_canvas_status: "design", level_check: "design", study_due: "study",
     unity_script_eval: undefined, unreal_python: undefined, godot_run_script: undefined, unity_command: undefined,
     run_command: undefined, write_file: undefined, computer_screenshot: "computer", browser_click: undefined, read_file: undefined,

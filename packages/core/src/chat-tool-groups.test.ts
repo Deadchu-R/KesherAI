@@ -62,6 +62,10 @@ test("asksToCreate: a pure create request needs no search; a lookup or a link ma
   for (const t of ["חפש באינטרנט מה זה Hollow Knight ותכתוב מסמך", "write a report on the latest AI news", "create a summary of https://example.com/a", "מה השעה", "what is a prefab"]) assert.equal(asksToCreate(t), false, t);
 });
 
+test("the texture audit sits in the game-project group", () => {
+  assert.equal(groupOfTool("game_texture_audit"), "games");
+});
+
 test("every engine tool registered in the source belongs to its engine's group, and file-writing ones stay off Telegram", async () => {
   const { readdirSync, readFileSync } = await import("node:fs");
   const dir = new URL(".", import.meta.url);
