@@ -214,3 +214,82 @@ export function isSaneWatchUntil(until: unknown, now: number): until is number {
 export function watchStatusMessage(s: WatchStatus, now: number): WatchStatusMessage {
   return { ...s, short: watchShortText(s), tasksShort: watchTasksText(s), line: { he: watchStatusLine(s, "he"), en: watchStatusLine(s, "en") }, until: now + watchStatusFreshMs(s, now) };
 }
+
+/* ----------------------------------------------------------------------------------------------
+ * Apple Watch budgets (WidgetKit timeline refresh ≤ 4/h per family, push ≤ 50/day, RelevanceKit
+ * Smart Stack promotion ≤ 1 per 4 h). Pure helpers so the iOS companion can unit-test them
+ * against a simulated 24 h event stream without touching WidgetKit or WCSession.
+ * -------------------------------------------------------------------------------------------- */
+
+/** Timeline refreshes allowed per complication family in one hour (watchOS WidgetKit limit). */
+export const APPLE_WATCH_REFRESH_PER_HOUR = 4;
+
+/** Push updates allowed across all families in one day (watchOS WidgetKit limit). */
+export const APPLE_WATCH_PUSH_PER_DAY = 50;
+
+/** Smart Stack promotions allowed in a 4-hour window (RelevanceKit budget). */
+export const APPLE_WATCH_RELEVANCE_WINDOW_MS = 4 * 60 * 60_000;
+
+/** Minimum score increase over the last promoted value before another promotion is allowed. */
+export const APPLE_WATCH_RELEVANCE_MIN_DELTA = 3;
+
+/** Below this remaining daily push budget, only critical updates are sent. */
+export const APPLE_WATCH_CRITICAL_THRESHOLD = 8;
+
+/** A schedule edge arriving within this window boosts the relevance score. */
+const RELEVANCE_SCHEDULE_WINDOW_MS = 15 * 60_000;
+
+/**
+ * Relevance score for promoting the Rectangular complication into the Smart Stack. Higher is
+ * more urgent: approvals dominate, running tasks add a little, an imminent schedule edge adds 5.
+ *
+ * @param s - The status.
+ * @param now - The clock (ms).
+ */
+export function appleWatchRelevanceScore(s: WatchStatus, now: number): number {
+  let score = s.approvals * 10 + s.tasks;
+  if (s.next && s.next.at - now <= RELEVANCE_SCHEDULE_WINDOW_MS) score += 5;
+  return score;
+}
+
+/** Whether a status change is critical and must consume a push slot even when the budget is low. */
+export function isAppleWatchCriticalChange(prev: WatchStatus | undefined, next: WatchStatus): boolean {
+  if (!prev) return true;
+  // Crossings of 0↔1 for approvals or tasks are always critical (the complication's face changes).
+  if ((prev.approvals === 0) !== (next.approvals === 0)) return true;
+  if ((prev.tasks === 0) !== (next.tasks === 0)) return true;
+  return false;
+}
+
+/**
+ * Whether a routine (non-critical) update should be sent given the remaining daily push budget.
+ * Critical updates ({@link isAppleWatchCriticalChange}) bypass this check.
+ *
+ * @param remainingPushes - Pushes left today.
+ */
+export function appleWatchShouldSendRoutine(remainingPushes: number): boolean {
+  return remainingPushes > APPLE_WATCH_CRITICAL_THRESHOLD;
+}
+
+/**
+ * Whether the Smart Stack may promote now: at most once per 4 h window, and only when the current
+ * score exceeds the last promoted score by {@link APPLE_WATCH_RELEVANCE_MIN_DELTA}.
+ *
+ * @param score - Current relevance ({@link appleWatchRelevanceScore}).
+ * @param lastPromotedScore - Score at the last promotion (undefined = never promoted).
+ * @param lastPromotedAt - Ms of the last promotion (undefined = never promoted).
+ * @param now - The clock (ms).
+ */
+export function appleWatchMayPromote(
+  score: number,
+  lastPromotedScore: number | undefined,
+  lastPromotedAt: number | undefined,
+  now: number,
+): boolean {
+  if (lastPromotedAt !== undefined && now - lastPromotedAt < APPLE_WATCH_RELEVANCE_WINDOW_MS) {
+    // Inside the window: only promote if the score rose enough above the last one.
+    return lastPromotedScore !== undefined && score >= lastPromotedScore + APPLE_WATCH_RELEVANCE_MIN_DELTA;
+  }
+  // Outside the window: any positive score may promote.
+  return score > 0;
+}

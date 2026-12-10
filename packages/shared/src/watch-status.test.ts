@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WATCH_STATUS_MAX_AGE_MS, WATCH_UNTIL_MAX_AHEAD_MS, isSaneWatchUntil, isWatchStatus, watchNextLine, watchShortText, watchStatusFreshMs, watchStatusLine, watchStatusMessage, watchStatusOf, watchTasksText } from "./watch-status.js";
+import { APPLE_WATCH_CRITICAL_THRESHOLD, APPLE_WATCH_PUSH_PER_DAY, APPLE_WATCH_REFRESH_PER_HOUR, APPLE_WATCH_RELEVANCE_MIN_DELTA, APPLE_WATCH_RELEVANCE_WINDOW_MS, WATCH_STATUS_MAX_AGE_MS, WATCH_UNTIL_MAX_AHEAD_MS, appleWatchMayPromote, appleWatchRelevanceScore, appleWatchShouldSendRoutine, isAppleWatchCriticalChange, isSaneWatchUntil, isWatchStatus, watchNextLine, watchShortText, watchStatusFreshMs, watchStatusLine, watchStatusMessage, watchStatusOf, watchTasksText } from "./watch-status.js";
 
 /** 2026-12-06 is a Sunday; local-time dates. */
 const at = (day: number, h: number, m = 0) => new Date(2026, 11, 6 + day, h, m, 0);
