@@ -2893,6 +2893,23 @@ export class TaskInbox {
     }
   }
 
+  /**
+   * Waits until a GhostCLI lane ends, a task is queued (the wake) or 15 seconds pass. The timer is the safety net: a
+   * changed "parallel" setting or a task queued while the loop slept is then found within seconds, not when the next lane
+   * ends (Roee, 10.12: four queued tasks sat beside one running lane for minutes).
+   *
+   * @param lanes - The running lanes.
+   */
+  private async ghostcliWait(lanes: Set<Promise<void>>): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([...lanes, new Promise<void>((r) => void (this.ghostcliWake = r)), new Promise<void>((r) => void (timer = setTimeout(r, 15_000)))]);
+    } finally {
+      if (timer) clearTimeout(timer);
+      this.ghostcliWake = undefined;
+    }
+  }
+
   /** How many GhostCLI tasks may start now: the setting, or 1 for an hour after a "too many at once" answer. */
   private ghostcliLaneCount(): number {
     return ghostcliLanes(this.gc.parallel, this.ghostcliSerialUntil, this.now());
@@ -2914,16 +2931,14 @@ export class TaskInbox {
       if (blocked) break;
       // Every lane is busy: wait for one to end, or for a new task to be queued.
       if (lanes.size >= this.ghostcliLaneCount()) {
-        await Promise.race([...lanes, new Promise<void>((r) => void (this.ghostcliWake = r))]);
-        this.ghostcliWake = undefined;
+        await this.ghostcliWait(lanes);
         continue;
       }
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
       const t = this.pickNext((x) => x.runBy === "ghostcli" && !this.ghostcliActive.has(x.id) && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
       if (!t) {
         if (!lanes.size) return;
-        await Promise.race([...lanes, new Promise<void>((r) => void (this.ghostcliWake = r))]);
-        this.ghostcliWake = undefined;
+        await this.ghostcliWait(lanes);
         continue;
       }
       tried.add(t.id);
