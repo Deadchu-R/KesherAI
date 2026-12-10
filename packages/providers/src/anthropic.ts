@@ -11,6 +11,7 @@ import { parseToolArguments } from "./tool-args.js";
 import { fetchOk, readSSE } from "./sse.js";
 import type { CacheTtlMode } from "./cache-ttl.js";
 import { CacheKeeper } from "./cache-keeper.js";
+import { cooldownFrom, isQuotaError, ModelSwitchGuard } from "./model-switch.js";
 
 const API_VERSION = "2023-06-01";
 
@@ -94,6 +95,8 @@ async function streamPreflightError(
  *   so repeated turns read the unchanged prefix at a tenth of the input price. With it on, an idle chat's cache
  *   is kept alive after 4 minutes and moves to the 1-hour TTL when that is worthwhile (see {@link CacheKeeper});
  *   off: no breakpoints, no keep-alive.
+ * - `fallbackModels` (string[] or comma-separated text, default none): the models to use, in order, when the asked
+ *   one hits its quota or rate limit (see {@link ModelSwitchGuard}); the switch is measured as a `model-switch` row.
  */
 export class AnthropicProvider implements Provider {
   readonly id: string;
@@ -104,6 +107,8 @@ export class AnthropicProvider implements Provider {
   private readonly apiKey: string;
   private readonly defaultMaxTokens: number;
   private readonly promptCache: boolean;
+  /** The controlled model switch: which models are cooling down after a limit, and the fallback order. */
+  private readonly switchGuard: ModelSwitchGuard;
   /** Keeps each model + slot's prompt cache warm between turns; every keep-alive is measured by the telemetry hook. */
   private readonly keeper = new CacheKeeper((r) =>
     telemetryHook?.({
@@ -125,6 +130,9 @@ export class AnthropicProvider implements Provider {
     this.apiKey = config.apiKey;
     this.defaultMaxTokens = Number(config.options?.defaultMaxTokens ?? 4096);
     this.promptCache = config.options?.promptCache !== false;
+    const fb = config.options?.fallbackModels;
+    const list = Array.isArray(fb) ? fb : typeof fb === "string" ? fb.split(",") : [];
+    this.switchGuard = new ModelSwitchGuard(list.map((m) => String(m).trim()).filter(Boolean));
   }
 
   private get headers(): Record<string, string> {
@@ -209,35 +217,59 @@ export class AnthropicProvider implements Provider {
   ): Promise<ProviderToolChatResult> {
     const converted = toAnthropicMessages(request.messages);
     const plainTools = request.tools.map((t): AnthropicTool => ({ name: t.name, description: t.description, input_schema: t.inputSchema }));
-    // The cache key: one warm prefix per model and slot (the chat's main model, a helper, other).
-    const cacheKey = `${request.providerModelId}|${request.slotKind ?? "other"}`;
-    const mode = this.promptCache ? this.keeper.begin(cacheKey) : "5m";
-    /** The request body; `prewarm` is the keep-alive's copy (same prefix, `max_tokens: 0`, not streamed). */
-    const bodyOf = (ttl: CacheTtlMode, prewarm = false): string => {
-      const { system, messages, tools } = this.promptCache
-        ? addCacheBreakpoints(converted.systemParts, converted.messages, plainTools, ttl)
-        : { system: converted.system, messages: converted.messages, tools: plainTools };
-      return JSON.stringify({
-        model: request.providerModelId,
-        max_tokens: prewarm ? 0 : request.maxTokens ?? Math.max(this.defaultMaxTokens, 8192),
-        temperature: request.temperature,
-        // Claude takes temperature or top_p, not both; stop texts are its stop_sequences.
-        ...("stop" in request && request.stop?.length ? { stop_sequences: request.stop } : {}),
-        ...(system.length > 0 ? { system } : {}),
-        messages,
-        ...(tools.length > 0 ? { tools } : {}),
-        ...(prewarm ? {} : { stream: true }),
-      });
-    };
-    const bodyText = bodyOf(mode);
-    const authError = await streamPreflightError(this.baseUrl, this.headers, bodyText, signal);
-    if (authError) throw new Error(authError);
-    const res = await fetchOk(`${this.baseUrl}/messages`, {
-      method: "POST",
-      headers: this.headers,
-      signal,
-      body: bodyText,
-    });
+    // The model that answers: the asked one, or (controlled switch) a fallback while the asked one cools down.
+    const asked = request.providerModelId;
+    const tried: string[] = [];
+    let limited = false;
+    let model = this.switchGuard.pick(asked) ?? asked;
+    let res!: Response;
+    let cacheKey = "";
+    let bodyOf: (ttl: CacheTtlMode, prewarm?: boolean) => string = () => "";
+    for (;;) {
+      tried.push(model);
+      // The cache key: one warm prefix per model and slot (the chat's main model, a helper, other).
+      cacheKey = `${model}|${request.slotKind ?? "other"}`;
+      const mode = this.promptCache ? this.keeper.begin(cacheKey) : "5m";
+      const useModel = model;
+      /** The request body; `prewarm` is the keep-alive's copy (same prefix, `max_tokens: 0`, not streamed). */
+      bodyOf = (ttl: CacheTtlMode, prewarm = false): string => {
+        const { system, messages, tools } = this.promptCache
+          ? addCacheBreakpoints(converted.systemParts, converted.messages, plainTools, ttl)
+          : { system: converted.system, messages: converted.messages, tools: plainTools };
+        return JSON.stringify({
+          model: useModel,
+          max_tokens: prewarm ? 0 : request.maxTokens ?? Math.max(this.defaultMaxTokens, 8192),
+          temperature: request.temperature,
+          // Claude takes temperature or top_p, not both; stop texts are its stop_sequences.
+          ...("stop" in request && request.stop?.length ? { stop_sequences: request.stop } : {}),
+          ...(system.length > 0 ? { system } : {}),
+          messages,
+          ...(tools.length > 0 ? { tools } : {}),
+          ...(prewarm ? {} : { stream: true }),
+        });
+      };
+      const bodyText = bodyOf(mode);
+      const authError = await streamPreflightError(this.baseUrl, this.headers, bodyText, signal);
+      if (authError) throw new Error(authError);
+      try {
+        res = await fetchOk(`${this.baseUrl}/messages`, { method: "POST", headers: this.headers, signal, body: bodyText });
+        break;
+      } catch (e) {
+        const err = e as Error & { status?: number; rateHeaders?: Record<string, string> };
+        if (signal?.aborted || !isQuotaError(err.status ?? 0, err.message)) throw e;
+        // The model is out of quota: it rests, and the call moves to the next free model (nothing was streamed yet).
+        this.switchGuard.block(model, cooldownFrom(err.rateHeaders));
+        const next = this.switchGuard.pick(asked, tried);
+        if (!next) throw e;
+        model = next;
+        limited = true;
+      }
+    }
+    const sw = this.switchGuard.describe(asked, model, limited);
+    if (sw) {
+      // The new model writes the prefix again: the size is the measured cost of the switch.
+      telemetryHook?.({ surface: "model-switch", usage: { ...sw, cache_creation_estimate: roughTokens(bodyOf("5m")) }, tokens: 0 });
+    }
     if (!res.body) throw new Error("Empty response body");
 
     let text = "";
