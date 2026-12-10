@@ -8,7 +8,7 @@
   const $ = (id) => document.getElementById(id);
 
   const HE = {
-    musicWords: "מוזיקה ממילים", musicWordsHint: "דרך הצ׳אט", musicAsk: "איזו מוזיקה? (למשל: פופ שמח עם גיטרה, 40 שניות)", musicSent: "ביקשתי מהצ׳אט. כשהשיר מוכן (כמה דקות), הוסף אותו מ״מבנק היצירות״.", trackHere: "לערוץ משלו", trackVol: "עוצמה", trackPan: "מיקום", solo: "סולו", unsolo: "בטל סולו", trackHint: "אפשר להזיז ולהשתיק", trackN: (n) => `ערוץ ${n}`, mute: "השתק", unmute: "בטל השתקה", mergeT: "מזג לצליל", removeT: "הסר את הערוץ", dragT: "גרירה: מתי הוא מתחיל", autoT: "אוטומציה: צייר עוצמה או מיקום לאורך הזמן", stepsBtn: "🥁 צעדים", stepsBack: "🎹 פסנתר",
+    musicWords: "מוזיקה ממילים", projSave: "שמירת הפרויקט", projSaveHint: "ערוצים, עקומות, ראשי", projOpen: "פתיחת פרויקט", projEmpty: "אין עדיין מה לשמור", projSaved: "הפרויקט נשמר", projOpened: "הפרויקט נפתח", musicWordsHint: "דרך הצ׳אט", musicAsk: "איזו מוזיקה? (למשל: פופ שמח עם גיטרה, 40 שניות)", musicSent: "ביקשתי מהצ׳אט. כשהשיר מוכן (כמה דקות), הוסף אותו מ״מבנק היצירות״.", trackHere: "לערוץ משלו", trackVol: "עוצמה", trackPan: "מיקום", solo: "סולו", unsolo: "בטל סולו", trackHint: "אפשר להזיז ולהשתיק", trackN: (n) => `ערוץ ${n}`, mute: "השתק", unmute: "בטל השתקה", mergeT: "מזג לצליל", removeT: "הסר את הערוץ", dragT: "גרירה: מתי הוא מתחיל", autoT: "אוטומציה: צייר עוצמה או מיקום לאורך הזמן", stepsBtn: "🥁 צעדים", stepsBack: "🎹 פסנתר",
     addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", recHere: "הקלטה כאן", micToo: "מהמיקרופון", voiceWords: "קול ממילים", howH: "איך להכניס?", insertHere: "להכניס במקום הסמן", insertHint: "השאר זז קדימה", mixHere: "לערבב מעל, מהסמן", mixHint: "האורך לא משתנה", addedSound: (n) => `נוסף: ${n}`,
     kHomeEnd: "התחלה / סוף",
     needSound: "פתח צליל קודם", spectrumBtn: "📊 ספקטרום", spectrumH: "ספקטרום", spectrumHint: "כמה חזק כל גובה צליל בקטע שנבחר (או בכל הצליל)", spectrumSel: "הקטע שנבחר", spectrumLive: "חי, בזמן הנגינה", spectrumPlay: "▶ נגן", spectrumAll: "כל הצליל", spectrumDb: "‎0 dB = חזק ביותר; ציר תדרים לוגריתמי",
@@ -1001,6 +1001,50 @@
       op.offerSave(got.asset, "wav", async () => wav().arrayBuffer());
     } catch (e) { msg(e.message || String(e), true); }
   }
+  // ---------- project file (project.js): the sound, its tracks with effects and curves, and the master bus in one .ksnd ----------
+  /** Downloads the whole project (nothing is sent anywhere; the file lands where the browser saves downloads). */
+  async function saveProjectFile() {
+    if (!length()) return msg(T("projEmpty", "Nothing to save yet"), true);
+    const P = await import("./project.js");
+    const bytes = P.packProject({ name, rate, chans, master, limitOn, ceilingDb, busWidth, busChorus, busAuto: busLane.auto, layers });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+    a.download = `${name.replace(/\.[^.]+$/, "") || "sound"}.ksnd`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    msg(T("projSaved", "Project saved"));
+  }
+  /** Opens a .ksnd picked on this device (a phone in remote picks on the phone): replaces the sound, tracks and master bus. */
+  async function openProjectFile() {
+    const am = await import("./add-media.js");
+    const [f] = await am.pickDevice(".ksnd", false);
+    if (!f) return;
+    busy(T("loading", "Loading the sound…"));
+    try {
+      const P = await import("./project.js");
+      const p = P.unpackProject(new Uint8Array(await f.arrayBuffer()));
+      rate = p.rate;
+      chans = p.chans;
+      name = p.name;
+      $("name").textContent = name;
+      layers = p.layers.map((l) => ({ ...l, auto: window.KAuto.cleanAuto(l.auto, l.samples[0]?.length ?? 0) }));
+      for (const l of layers) if (!l.auto || !Object.keys(l.auto).length) delete l.auto;
+      nextLayer = layers.reduce((m, l) => Math.max(m, l.id + 1), 1);
+      master = p.master; limitOn = p.limitOn; ceilingDb = p.ceilingDb; busWidth = p.busWidth; busChorus = p.busChorus;
+      busLane.auto = window.KAuto.cleanBus(p.busAuto, window.KMixer.mixLength(chans, layers));
+      $("busVol").value = String(Math.round(master * 100));
+      $("busLim").checked = limitOn;
+      sel = null; head = 0;
+      undoStack.length = redoStack.length = 0;
+      $("empty").hidden = true;
+      firstLength = length();
+      liveMix = null;
+      fitZoom();
+      after();
+      busUpdate();
+      msg(T("projOpened", "Project opened"));
+    } catch (e) { msg(e.message || String(e), true); } finally { busy(""); }
+  }
   async function addFrom(from, anchor) {
     const am = await import("./add-media.js");
     try {
@@ -1098,6 +1142,9 @@
       { icon: "⏺", label: TT("recHere", "Record here"), hint: TT("micToo", "from the microphone"), run: () => { recordInto = true; record(); } },
       { icon: "🗣", label: TT("voiceWords", "A voice from words"), run: () => $("toVoice").click() },
       { icon: "🎵", label: TT("musicWords", "Music from words"), hint: TT("musicWordsHint", "through the chat"), run: () => void musicFromWords() },
+      "-",
+      { icon: "💾", label: TT("projSave", "Save the project"), hint: TT("projSaveHint", "tracks, curves, master"), run: () => void saveProjectFile() },
+      { icon: "📂", label: TT("projOpen", "Open a project"), hint: ".ksnd", run: () => void openProjectFile() },
     ]);
   }
   $("addBtn").onclick = () => addMenu($("addBtn"));
