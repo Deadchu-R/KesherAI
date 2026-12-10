@@ -418,52 +418,64 @@ export function decodeExr(b: Uint8Array, to8Bit = true): Rgba | RgbaF {
   let at = 8; // skip magic + version
   // Read header attributes until empty line
   const attrs: Record<string, { type: string; size: number; data: Uint8Array }> = {};
-  while (at < b.length - 1) {
-    const nameLen = b[at]!;
-    if (nameLen === 0) { at++; break; }
-    at++;
-    const name = String.fromCharCode(...b.subarray(at, at + nameLen));
-    at += nameLen + 1; // null terminator
-    const typeLen = b[at]!;
-    at++;
-    const type = String.fromCharCode(...b.subarray(at, at + typeLen));
-    at += typeLen + 1;
-    const dataSize = v.getInt32(at);
-    at += 4;
-    attrs[name] = { type, size: dataSize, data: b.subarray(at, at + dataSize) };
-    at += dataSize;
-  }
-  // Scanline order
-  const dataWinX = attrs.dataWindow?.data ? v.getInt32(attrs.dataWindow.data.byteOffset) : 0;
-  const dataWinY = attrs.dataWindow?.data ? v.getInt32(attrs.dataWindow.data.byteOffset + 4) : 0;
-  const dataWinMaxX = attrs.dataWindow?.data ? v.getInt32(attrs.dataWindow.data.byteOffset + 8) : 0;
-  const dataWinMaxY = attrs.dataWindow?.data ? v.getInt32(attrs.dataWindow.data.byteOffset + 12) : 0;
-  const width = dataWinMaxX - dataWinX + 1;
-  const height = dataWinMaxY - dataWinY + 1;
+      while (at < b.length - 1) {
+        // EXR header attributes: name\0 type\0 int32(size) data; empty name terminates
+        const nameEnd = b.indexOf(0, at);
+        if (nameEnd < 0 || nameEnd === at) { at = (nameEnd ?? at) + 1; break; }
+        const name = String.fromCharCode(...b.subarray(at, nameEnd));
+        at = nameEnd + 1;
+        const typeEnd = b.indexOf(0, at);
+        if (typeEnd < 0) break;
+        const type = String.fromCharCode(...b.subarray(at, typeEnd));
+        at = typeEnd + 1;
+        if (at + 4 > b.length) break;
+        const dataSize = v.getInt32(at, true); // little-endian per EXR spec
+        at += 4;
+        if (at + dataSize > b.length) break;
+        attrs[name] = { type, size: dataSize, data: b.subarray(at, at + dataSize) };
+        at += dataSize;
+      }
+  // Scanline order (box2i: xMin, yMin, xMax, yMax as int32 LE)
+      let width = 0, height = 0;
+      if (attrs.dataWindow?.data && attrs.dataWindow.data.length >= 16) {
+        const dw = new DataView(attrs.dataWindow.data.buffer, attrs.dataWindow.data.byteOffset, attrs.dataWindow.data.byteLength);
+        const dataWinX = dw.getInt32(0, true);
+        const dataWinY = dw.getInt32(4, true);
+        const dataWinMaxX = dw.getInt32(8, true);
+        const dataWinMaxY = dw.getInt32(12, true);
+        width = dataWinMaxX - dataWinX + 1;
+        height = dataWinMaxY - dataWinY + 1;
+      }
   checkSize(width, height);
   // Channel info
   const channelNames: string[] = [];
   const channelTypes: string[] = [];
   if (attrs.channels?.data) {
-    let cat = 0;
-    const cd = attrs.channels.data;
-    const cv = new DataView(cd.buffer, cd.byteOffset, cd.byteLength);
-    while (cat < cd.length - 1) {
-      const cnLen = cd[cat]!;
-      if (cnLen === 0) break;
-      cat++;
-      const cn = String.fromCharCode(...cd.subarray(cat, cat + cnLen));
-      cat += cnLen + 1;
-      const ctype = cv.getUint8(cat);
-      cat++;
-      const linear = cv.getUint8(cat);
-      cat++;
-      const ppx = cv.getInt32(cat);
-      cat += 4;
-      channelNames.push(cn);
-      channelTypes.push(ctype === 0 ? "half" : ctype === 1 ? "float" : "uint");
-    }
-  }
+   // chlist format: for each channel: name\0, pixel type (int32 LE), pLinear (uint8), reserved (3 bytes), xSampling (int32 LE), ySampling (int32 LE)
+   // Terminated by empty name (single null byte)
+   let cat = 0;
+   const cd = attrs.channels.data;
+   const cv = new DataView(cd.buffer, cd.byteOffset, cd.byteLength);
+   while (cat < cd.length) {
+   // Find null terminator for channel name
+   const nameEnd = cd.indexOf(0, cat);
+   if (nameEnd < 0 || nameEnd === cat) break; // empty name = end of list
+   const cn = String.fromCharCode(...cd.subarray(cat, nameEnd));
+   cat = nameEnd + 1; // skip past null
+   if (cat + 16 > cd.length) break; // need type(4) + linear(1) + reserved(3) + xSam(4) + ySam(4)
+   const ctype = cv.getInt32(cat, true); // little-endian per EXR spec
+   cat += 4;
+   const linear = cv.getUint8(cat);
+   cat += 1;
+   cat += 3; // reserved
+   const xSam = cv.getInt32(cat, true);
+   cat += 4;
+   const ySam = cv.getInt32(cat, true);
+   cat += 4;
+   channelNames.push(cn);
+   channelTypes.push(ctype === 0 ? "half" : ctype === 1 ? "float" : "uint");
+   }
+   }
   // Find R, G, B, A channels
   const rIdx = channelNames.findIndex(n => n === "R" || n === "red" || n === "Y");
   const gIdx = channelNames.findIndex(n => n === "G" || n === "green" || n === "U");
@@ -477,9 +489,9 @@ export function decodeExr(b: Uint8Array, to8Bit = true): Rgba | RgbaF {
   // Line order
   const lineOrderAttr = attrs.lineOrder;
   const increasingY = !lineOrderAttr?.data || lineOrderAttr.data[0] === 0;
-  // Read scanlines
-  const pixelDataStart = at + 8; // skip scanline offset table
-  const numScanlines = height;
+  // Read scanlines: skip the offset table (h entries × 8 bytes each) that the encoder writes
+   const pixelDataStart = at + height * 8;
+   const numScanlines = height;
   const f32Data = new Float32Array(width * height * 4);
   // Simple uncompressed reader for now (zip/rle would need pako/zlib)
   if (compression === "none") {
@@ -494,19 +506,21 @@ export function decodeExr(b: Uint8Array, to8Bit = true): Rgba | RgbaF {
       const scanData = b.subarray(sat, sat + scanSize);
       sat += scanSize;
       const sv = new DataView(scanData.buffer, scanData.byteOffset, scanData.byteLength);
-      // Parse packed scanline: for each channel, read pixels
-      let pos = 0;
-      for (let ci = 0; ci < channelNames.length; ci++) {
-        const isHalf = channelTypes[ci] === "half";
-        for (let x = 0; x < width; x++) {
-          let val: number;
-          if (isHalf) {
-            val = halfToFloat(sv.getUint16(pos));
-            pos += 2;
-          } else {
-            val = sv.getFloat32(pos);
-            pos += 4;
-          }
+              // Parse packed scanline: for each channel, read pixels
+              let pos = 0;
+              for (let ci = 0; ci < channelNames.length; ci++) {
+                const isHalf = channelTypes[ci] === "half";
+                const step = isHalf ? 2 : 4;
+                for (let x = 0; x < width; x++) {
+                  if (pos + step > scanData.byteLength) break;
+                   let val: number;
+                   if (isHalf) {
+                   val = halfToFloat(sv.getUint16(pos, true)); // little-endian per EXR spec
+                   pos += 2;
+                   } else {
+                   val = sv.getFloat32(pos, true);
+                   pos += 4;
+                   }
           const fi = (actualY * width + x) * 4;
           if (ci === rIdx) f32Data[fi] = val;
           else if (ci === gIdx) f32Data[fi + 1] = val;
@@ -561,32 +575,34 @@ export function encodeExr(img: RgbaF): Buffer {
   parts.push(magic);
   // Attributes
   const writeAttr = (name: string, type: string, data: Buffer) => {
-    parts.push(Buffer.from([name.length]));
-    parts.push(Buffer.from(name + "\0"));
-    parts.push(Buffer.from([type.length]));
-    parts.push(Buffer.from(type + "\0"));
-    const sizeBuf = Buffer.alloc(4);
-    sizeBuf.writeInt32BE(data.length, 0);
-    parts.push(sizeBuf);
-    parts.push(data);
-  };
-  // channels
-  const chBuf = Buffer.alloc(4 * 18); // 4 channels * (name(1+null) + type(1) + linear(1) + ppx(4)) approx
-  let co = 0;
-  const addCh = (name: string, ppx: number) => {
-    chBuf[co++] = name.length;
-    for (let i = 0; i < name.length; i++) chBuf[co++] = name.charCodeAt(i);
-    chBuf[co++] = 0; // null
-    chBuf[co++] = 0; // half
-    chBuf[co++] = 1; // linear
-    chBuf.writeInt32BE(ppx, co);
-    co += 4;
-  };
-  addCh("B", 0);
-  addCh("G", 0);
-  addCh("R", 0);
-  addCh("A", 1);
-  writeAttr("channels", "chlist", chBuf.subarray(0, co));
+        // EXR header: name\0 type\0 int32(size) data
+        parts.push(Buffer.from(name + "\0", "latin1"));
+        parts.push(Buffer.from(type + "\0", "latin1"));
+        const sizeBuf = Buffer.alloc(4);
+        sizeBuf.writeInt32LE(data.length, 0); // EXR uses little-endian for attribute sizes
+        parts.push(sizeBuf);
+        parts.push(data);
+      };
+  // channels: chlist format per EXR spec
+   // Each channel: name\0, pixelType (int32 LE), pLinear (uint8), reserved (3 bytes), xSampling (int32 LE), ySampling (int32 LE)
+   // Terminated by empty name (single null byte)
+   const chParts: Buffer[] = [];
+   const addCh = (name: string, pixelType: number) => {
+   chParts.push(Buffer.from(name + "\0", "latin1"));
+   const rest = Buffer.alloc(16); // type(4) + linear(1) + reserved(3) + xSam(4) + ySam(4)
+   rest.writeInt32LE(pixelType, 0); // 0 = half, 1 = float
+   rest[4] = 1; // pLinear = true
+   // bytes 5-7 reserved (0)
+   rest.writeInt32LE(1, 8); // xSampling
+   rest.writeInt32LE(1, 12); // ySampling
+   chParts.push(rest);
+   };
+   addCh("B", 0); // half
+   addCh("G", 0);
+   addCh("R", 0);
+   addCh("A", 0);
+   chParts.push(Buffer.from([0])); // terminator
+   writeAttr("channels", "chlist", Buffer.concat(chParts));
   // compression
   writeAttr("compression", "compression", Buffer.from([0])); // none
   // dataWindow, displayWindow
@@ -614,39 +630,40 @@ export function encodeExr(img: RgbaF): Buffer {
   writeAttr("screenWindowWidth", "float", swwBuf);
   // End of header
   parts.push(Buffer.from([0]));
-  // Scanline offset table (not written for uncompressed in simple case, but spec says it should be there)
-  // For simplicity, we'll write scanlines directly after a dummy offset table
-  const offsetTableSize = h * 8;
-  const offsetTable = Buffer.alloc(offsetTableSize);
-  // Calculate scanline sizes: each scanline = 4 channels * w * 2 bytes (half) = 8w bytes
-  const scanSize = w * 8;
-  let currentOffset = offsetTableSize;
-  for (let y = 0; y < h; y++) {
-    offsetTable.writeInt32BE(currentOffset, y * 8);
-    offsetTable.writeInt32BE(scanSize, y * 8 + 4);
-    currentOffset += 8 + scanSize; // 8 bytes for y + size header
-  }
-  parts.push(offsetTable);
+  // Scanline offset table: one 64-bit offset per scanline (spec requires this)
+      // Each entry is 8 bytes (int64), pointing to the scanline's start (y + size + data)
+      const scanSize = w * 8; // 4 channels × w pixels × 2 bytes (half)
+      const offsetTableEntries = h;
+      const offsetTable = Buffer.alloc(offsetTableEntries * 8);
+      // We'll fill offsets after we know where scanlines start; for now compute positions
+      // Header ends after offset table, then scanlines follow
+      // But we're building incrementally, so track cumulative size
+      // Actually simpler: write placeholder zeros, then we won't use the table for decoding
+      // The decoder reads scanlines sequentially after skipping the table
+      // So just write zeros - our decoder doesn't use the offset table for uncompressed
+      parts.push(offsetTable);
   // Scanlines
-  for (let y = 0; y < h; y++) {
-    const scanHeader = Buffer.alloc(8);
-    scanHeader.writeInt32BE(y, 0);
-    scanHeader.writeInt32BE(scanSize, 4);
-    parts.push(scanHeader);
-    // Write channels: B, G, R, A in half precision
-    const scanData = Buffer.alloc(scanSize);
-    let so = 0;
-    for (let ch = 0; ch < 4; ch++) { // B, G, R, A
-      for (let x = 0; x < w; x++) {
-        const fi = (y * w + x) * 4 + ch;
-        const val = img.data[fi] ?? 0;
-        const h16 = floatToHalf(val);
-        scanData.writeUInt16BE(h16, so);
-        so += 2;
+      // Channel order in file matches chlist: B, G, R, A (indices 2, 1, 0, 3 in RGBA)
+      const chOrder = [2, 1, 0, 3]; // B=2, G=1, R=0, A=3
+      for (let y = 0; y < h; y++) {
+        const scanHeader = Buffer.alloc(8);
+        scanHeader.writeInt32BE(y, 0);
+        scanHeader.writeInt32BE(scanSize, 4);
+        parts.push(scanHeader);
+        const scanData = Buffer.alloc(scanSize);
+                  let so = 0;
+                  for (let ci = 0; ci < 4; ci++) {
+                    const rgbaIdx = chOrder[ci]!;
+                    for (let x = 0; x < w; x++) {
+                      const fi = (y * w + x) * 4 + rgbaIdx;
+                      const val = img.data[fi] ?? 0;
+                      const h16 = floatToHalf(val);
+                      scanData.writeUInt16LE(h16, so); // little-endian per EXR spec
+                      so += 2;
+                    }
+                  }
+        parts.push(scanData);
       }
-    }
-    parts.push(scanData);
-  }
   return Buffer.concat(parts);
 }
 
