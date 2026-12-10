@@ -1,0 +1,264 @@
+{
+  "group": "הגדרות · Settings",
+  "now": "2026-12-10T21:36:00Z",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox?*",
+      "method": "GET",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 5,
+          "dailyCap": 10,
+          "maxMinutes": 120,
+          "model": "",
+          "allowedPaths": ["apps/**", "packages/**"],
+          "forbiddenPaths": [],
+          "commands": ["pnpm -s typecheck", "pnpm -s lint"],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "askBeforeNext": { "antigravity": true, "local": false },
+          "opencode": { "enabled": true, "small": "opencode-go/mimo-v2.6-flash", "strong": "opencode-go/mimo-v2.6-pro", "dailyCap": 15 },
+          "claude": { "enabled": true, "askRun": true, "dailyCap": 5, "fiveHourMax": 80, "weekMax": 85, "model": "" },
+          "loop": true,
+          "moveStaleHours": 12,
+          "staleChain": ["opencode", "ghostcli", "auto", "claude"],
+          "autonomousHours": { "start": "22:00", "end": "07:00" },
+          "stuckStop": { "enabled": true, "minutes": 15 }
+        },
+        "today": { "date": "2026-12-10", "used": 3 },
+        "busy": { "free": true, "reasons": [] },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": { "$agoMs": "2m" },
+        "models": [],
+        "opencode": { "ready": true, "used": 3, "models": ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"] },
+        "loop": { "state": "running" },
+        "tasks": []
+      }
+    },
+    {
+      "url": "**/api/conversations/c401",
+      "method": "GET",
+      "json": {
+        "id": "c401",
+        "projectId": null,
+        "title": "עצירה של מה שתקוע",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "10m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 4,
+        "session": { "id": "c401", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+        "events": [
+          { "seq": 1, "at": { "$ago": "2m" }, "type": "user", "text": "איך מוגדרת העצירה האוטומטית?" },
+          { "seq": 2, "at": { "$ago": "2m" }, "type": "tool_call", "callId": "c401t", "name": "stuck_stop_status", "input": {} },
+          { "seq": 3, "at": { "$ago": "2m" }, "type": "tool_result", "callId": "c401t", "name": "stuck_stop_status", "ok": true, "output": "Stop what is stuck is on: 15 minutes without progress.", "surface": { "kind": "stuck-stop", "data": { "at": { "$agoMs": "2m" } } } },
+          { "seq": 4, "at": { "$ago": "1m" }, "type": "assistant", "turn": 1, "text": "ההגדרה הנוכחית היא 15 דקות בלי התקדמות. אפשר לשנות ישירות בכרטיס." }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c401/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c402",
+      "method": "GET",
+      "json": {
+        "id": "c402",
+        "projectId": null,
+        "title": "Stop what is stuck",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "10m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 4,
+        "session": { "id": "c402", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+        "events": [
+          { "seq": 1, "at": { "$ago": "2m" }, "type": "user", "text": "How is the auto-stop configured?" },
+          { "seq": 2, "at": { "$ago": "2m" }, "type": "tool_call", "callId": "c402t", "name": "stuck_stop_status", "input": {} },
+          { "seq": 3, "at": { "$ago": "2m" }, "type": "tool_result", "callId": "c402t", "name": "stuck_stop_status", "ok": true, "output": "Stop what is stuck is on: 15 minutes without progress.", "surface": { "kind": "stuck-stop", "data": { "at": { "$agoMs": "2m" } } } },
+          { "seq": 4, "at": { "$ago": "1m" }, "type": "assistant", "turn": 1, "text": "It is set to 15 minutes without progress. You can change it right in the card." }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c402/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "ChatStuckStopOnHe",
+      "title": "צ׳אט › עצירה של מה שתקוע: הכרטיס אחרי stuck_stop_status — מתג דולק, 15 דק׳, שורת הסבר קצרה",
+      "titleEn": "Chat › Stop what is stuck: the card after stuck_stop_status — switch on, 15 min, short explanation line",
+      "route": "#/c/c401",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 700, "phone": 900 },
+      "steps": [{ "wait": ".stuck-stop" }, { "top": ".status-card" }, { "waitMs": 400 }]
+    },
+    {
+      "id": "ChatStuckStopOffHe",
+      "title": "צ׳אט › עצירה של מה שתקוע כבוי: הכרטיס במצב muted, המתג כבוי ושאר השדות מוסתרים",
+      "titleEn": "Chat › Stop what is stuck off: the card in muted tone, switch off and the rest hidden",
+      "route": "#/c/c401",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 700, "phone": 900 },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 5,
+              "dailyCap": 10,
+              "maxMinutes": 120,
+              "model": "",
+              "allowedPaths": ["apps/**", "packages/**"],
+              "forbiddenPaths": [],
+              "commands": ["pnpm -s typecheck", "pnpm -s lint"],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "askBeforeNext": { "antigravity": true, "local": false },
+              "opencode": { "enabled": true, "small": "opencode-go/mimo-v2.6-flash", "strong": "opencode-go/mimo-v2.6-pro", "dailyCap": 15 },
+              "claude": { "enabled": true, "askRun": true, "dailyCap": 5, "fiveHourMax": 80, "weekMax": 85, "model": "" },
+              "loop": true,
+              "moveStaleHours": 12,
+              "staleChain": ["opencode", "ghostcli", "auto", "claude"],
+              "autonomousHours": { "start": "22:00", "end": "07:00" },
+              "stuckStop": { "enabled": false }
+            },
+            "today": { "date": "2026-12-10", "used": 3 },
+            "busy": { "free": true, "reasons": [] },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": { "$agoMs": "2m" },
+            "models": [],
+            "opencode": { "ready": true, "used": 3, "models": ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"] },
+            "loop": { "state": "running" },
+            "tasks": []
+          }
+        }
+      ],
+      "steps": [{ "wait": ".stuck-stop" }, { "top": ".status-card" }, { "waitMs": 400 }]
+    },
+    {
+      "id": "ChatStuckStopLoadingHe",
+      "title": "צ׳אט › עצירה של מה שתקוע בטעינה: הכרטיס מציג את מצב ה-loading לפני שההגדרות מגיעות",
+      "titleEn": "Chat › Stop what is stuck loading: the card shows the loading state before settings arrive",
+      "route": "#/c/c401",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 700, "phone": 900 },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "delayMs": 5000,
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 5,
+              "dailyCap": 10,
+              "maxMinutes": 120,
+              "model": "",
+              "allowedPaths": ["apps/**", "packages/**"],
+              "forbiddenPaths": [],
+              "commands": ["pnpm -s typecheck", "pnpm -s lint"],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "askBeforeNext": { "antigravity": true, "local": false },
+              "opencode": { "enabled": true, "small": "opencode-go/mimo-v2.6-flash", "strong": "opencode-go/mimo-v2.6-pro", "dailyCap": 15 },
+              "claude": { "enabled": true, "askRun": true, "dailyCap": 5, "fiveHourMax": 80, "weekMax": 85, "model": "" },
+              "loop": true,
+              "moveStaleHours": 12,
+              "staleChain": ["opencode", "ghostcli", "auto", "claude"],
+              "autonomousHours": { "start": "22:00", "end": "07:00" },
+              "stuckStop": { "enabled": true, "minutes": 15 }
+            },
+            "today": { "date": "2026-12-10", "used": 3 },
+            "busy": { "free": true, "reasons": [] },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": { "$agoMs": "2m" },
+            "models": [],
+            "opencode": { "ready": true, "used": 3, "models": ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"] },
+            "loop": { "state": "running" },
+            "tasks": []
+          }
+        }
+      ],
+      "steps": [{ "waitMs": 200 }, { "top": ".status-card" }]
+    },
+    {
+      "id": "ChatStuckStopErrorHe",
+      "title": "צ׳אט › עצירה של מה שתקוע בשגיאה: הכרטיס מציג הודעת שגיאה וכפתור ניסיון חוזר",
+      "titleEn": "Chat › Stop what is stuck in error: the card shows an error message and a retry button",
+      "route": "#/c/c401",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 700, "phone": 900 },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "status": 500,
+          "json": { "error": "Failed to load task inbox settings" }
+        }
+      ],
+      "steps": [{ "wait": ".status-error" }, { "top": ".status-card" }, { "waitMs": 400 }]
+    },
+    {
+      "id": "ChatStuckStopOnEn",
+      "title": "צ׳אט באנגלית › Stop what is stuck: הכרטיס אחרי stuck_stop_status — מתג דולק, 15 min, שורת הסבר",
+      "titleEn": "Chat in English › Stop what is stuck: the card after stuck_stop_status — switch on, 15 min, explanation line",
+      "route": "#/c/c402",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 700, "phone": 900 },
+      "steps": [{ "wait": ".stuck-stop" }, { "top": ".status-card" }, { "waitMs": 400 }]
+    },
+    {
+      "id": "PanelStuckStopHe",
+      "title": "חלונית צד › עצירה של מה שתקוע: הפאנל המלא עם המתג, בחירת הדקות, ״גם מחוץ לשעות״ והסבר",
+      "titleEn": "Side panel › Stop what is stuck: the full panel with the switch, minutes picker, \"also outside hours\" and explanation",
+      "route": "#/c/c401",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 800, "phone": 1000 },
+      "panel": "stuck-stop",
+      "steps": [{ "wait": ".stuck-stop-panel" }, { "waitMs": 400 }]
+    },
+    {
+      "id": "PanelStuckStopEn",
+      "title": "חלונית צד באנגלית › Stop what is stuck: הפאנל המלא עם המתג, בחירת הדקות וההסבר",
+      "titleEn": "Side panel in English › Stop what is stuck: the full panel with the switch, minutes picker and explanation",
+      "route": "#/c/c402",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 800, "phone": 1000 },
+      "panel": "stuck-stop",
+      "steps": [{ "wait": ".stuck-stop-panel" }, { "waitMs": 400 }]
+    }
+  ]
+}
