@@ -13,6 +13,8 @@
     <string name="none">No approvals waiting</string>
     <string name="notif_title">KesherAI is asking</string>
     <string name="open_on_phone">Open on phone</string>
+    <string name="read_aloud">Read aloud</string>
+    <string name="stop_speaking">Stop</string>
     <string name="phone_only">High risk: approve on the phone</string>
     <string name="opened">Opened on the phone</string>
     <string name="no_lock">Set a screen lock on the watch to approve</string>

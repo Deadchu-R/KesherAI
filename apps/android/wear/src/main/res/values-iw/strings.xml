@@ -13,6 +13,8 @@
     <string name="none">אין אישורים שממתינים</string>
     <string name="notif_title">KesherAI שואל</string>
     <string name="open_on_phone">פתח בטלפון</string>
+    <string name="read_aloud">הקרא בקול</string>
+    <string name="stop_speaking">עצור</string>
     <string name="phone_only">סיכון גבוה: מאשרים בטלפון</string>
     <string name="opened">נפתח בטלפון</string>
     <string name="no_lock">הגדר נעילת מסך בשעון כדי לאשר</string>
