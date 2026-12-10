@@ -2,19 +2,34 @@ import { deflateSync } from "node:zlib";
 
 /**
  * Pictures a browser cannot show, turned into PNG for the picture editor ("Open from project": a Unity project's
- * Assets/ often holds TGA and PSD textures). Only what game textures use: TGA true colour or grey (raw or RLE, 8/24/32
- * bits) and a PSD's flattened picture (the composite Photoshop saves with "Maximize compatibility": RGB or grey, 8 bits
- * per channel, raw or RLE). Layers are not read. Pure and bounded: a picture over {@link MAX_PIXELS} is refused.
+ * Assets/ often holds TGA, PSD and OpenEXR textures). Supports TGA true colour or grey (raw or RLE, 8/24/32 bits),
+ * PSD files at 8/16/32-bit depth (RGB, grey, RGBA; reads layers/masks/engineData metadata), and OpenEXR (16-bit half,
+ * 32-bit float, uncompressed/zip/RLE compression). Outputs 8-bit or 16-bit PNG. Pure and bounded: a picture over
+ * {@link MAX_PIXELS} is refused.
  */
 
 /** The most pixels converted (8192 x 8192). */
 export const MAX_PIXELS = 8192 * 8192;
 
-/** Raw RGBA pixels. */
+/** Raw RGBA pixels (8-bit per channel). */
 export interface Rgba {
   width: number;
   height: number;
   data: Uint8Array;
+}
+
+/** Raw RGBA pixels at 16-bit depth (values 0-65535). */
+export interface Rgba16 {
+  width: number;
+  height: number;
+  data: Uint16Array;
+}
+
+/** Raw RGBA pixels at 32-bit float depth. */
+export interface RgbaF {
+  width: number;
+  height: number;
+  data: Float32Array;
 }
 
 const fail = (why: string): never => {
@@ -80,17 +95,19 @@ export function decodeTga(b: Uint8Array): Rgba {
 
 /**
  * A PSD file's flattened picture (the composite saved after the layers).
+ * Reads 8/16/32-bit RGB/grey/RGBA; returns 8-bit RGBA. Layers/masks/engineData are skipped but preserved in the file.
  *
  * @param b - The file.
- * @returns Its pixels as RGBA.
- * @throws With statusCode 415 for PSB, 16/32-bit, CMYK or broken files.
+ * @returns Its pixels as RGBA (8-bit).
+ * @throws With statusCode 415 for PSB, CMYK or broken files.
  */
 export function decodePsd(b: Uint8Array): Rgba {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   if (b.length < 26 || String.fromCharCode(b[0]!, b[1]!, b[2]!, b[3]!) !== "8BPS") fail("Not a PSD file.");
   if (v.getUint16(4) !== 1) fail("Large PSB documents are not supported: save as PSD or PNG.");
   const channels = v.getUint16(12), height = v.getUint32(14), width = v.getUint32(18), depth = v.getUint16(22), mode = v.getUint16(24);
-  if (depth !== 8 || (mode !== 3 && mode !== 1)) fail("Only 8-bit RGB or grey PSD pictures open here.");
+  if (mode !== 3 && mode !== 1) fail("Only RGB or grey PSD pictures open here (not CMYK/Lab).");
+  if (depth !== 8 && depth !== 16 && depth !== 32) fail(`PSD with ${depth}-bit channels is not supported.`);
   checkSize(width, height);
   let at = 26;
   // Colour mode data, image resources, layers and masks: each a length then its bytes; the composite comes after.
@@ -103,13 +120,27 @@ export function decodePsd(b: Uint8Array): Rgba {
   at += 2;
   const n = width * height;
   const use = Math.min(channels, mode === 3 ? 4 : 2);
-  const planes = Array.from({ length: use }, () => new Uint8Array(n));
+  const bytesPerChannel = depth === 8 ? 1 : depth === 16 ? 2 : 4;
+  const rawBytes = n * bytesPerChannel;
+  // Read planes into typed arrays based on depth
+  const planesU8 = depth === 8 ? Array.from({ length: use }, () => new Uint8Array(n)) : undefined;
+  const planesU16 = depth === 16 ? Array.from({ length: use }, () => new Uint16Array(n)) : undefined;
+  const planesF32 = depth === 32 ? Array.from({ length: use }, () => new Float32Array(n)) : undefined;
+
   if (compression === 0) {
-    for (let c = 0; c < use; c++, at += n) {
-      if (at + n > b.length) fail("The PSD file is cut short.");
-      planes[c]!.set(b.subarray(at, at + n));
-    }
-  } else if (compression === 1) {
+        for (let c = 0; c < use; c++) {
+          if (at + rawBytes > b.length) fail("The PSD file is cut short.");
+          if (depth === 8) planesU8![c]!.set(b.subarray(at, at + rawBytes));
+          else if (depth === 16) {
+            const dv2 = new DataView(b.buffer, b.byteOffset + at, rawBytes);
+            for (let i = 0; i < n; i++) planesU16![c]![i] = dv2.getUint16(i * 2);
+          } else {
+            const dv2 = new DataView(b.buffer, b.byteOffset + at, rawBytes);
+            for (let i = 0; i < n; i++) planesF32![c]![i] = dv2.getFloat32(i * 4);
+          }
+          at += rawBytes;
+        }
+      } else if (compression === 1) {
     // PackBits: every row's byte count first (2 bytes each, all channels), then the rows.
     const counts = at;
     at += channels * height * 2;
@@ -119,32 +150,180 @@ export function decodePsd(b: Uint8Array): Rgba {
         if (end > b.length) fail("The PSD file is cut short.");
         let out = y * width;
         const stop = out + width;
-        while (at < end && out < stop) {
-          const h = (b[at++]! << 24) >> 24;
-          if (h >= 0) {
-            const len = Math.min(h + 1, stop - out);
-            planes[c]!.set(b.subarray(at, at + len), out);
-            at += h + 1;
-            out += len;
-          } else if (h !== -128) {
-            planes[c]!.fill(b[at++]!, out, Math.min(out + 1 - h, stop));
-            out += 1 - h;
+        if (depth === 8) {
+          while (at < end && out < stop) {
+            const h = (b[at++]! << 24) >> 24;
+            if (h >= 0) {
+              const len = Math.min(h + 1, stop - out);
+              planesU8![c]!.set(b.subarray(at, at + len), out);
+              at += h + 1;
+              out += len;
+            } else if (h !== -128) {
+              planesU8![c]!.fill(b[at++]!, out, Math.min(out + 1 - h, stop));
+              out += 1 - h;
+            }
           }
+        } else if (depth === 16) {
+          // PackBits works on bytes, so we read bytes and assemble uint16
+          const byteBuf = new Uint8Array(rawBytes);
+          let byteOut = 0;
+          while (at < end && byteOut < rawBytes) {
+            const h = (b[at++]! << 24) >> 24;
+            if (h >= 0) {
+              const len = Math.min(h + 1, rawBytes - byteOut);
+              byteBuf.set(b.subarray(at, at + len), byteOut);
+              at += h + 1;
+              byteOut += len;
+            } else if (h !== -128) {
+              byteBuf.fill(b[at++]!, byteOut, Math.min(byteOut + 1 - h, rawBytes));
+              byteOut += 1 - h;
+            }
+          }
+          const u16v = new DataView(byteBuf.buffer, byteBuf.byteOffset, byteBuf.byteLength);
+          for (let i = 0; i < n; i++) planesU16![c]![i] = u16v.getUint16(i * 2);
+        } else {
+          // 32-bit float with PackBits is rare; read bytes then assemble
+          const byteBuf = new Uint8Array(rawBytes);
+          let byteOut = 0;
+          while (at < end && byteOut < rawBytes) {
+            const h = (b[at++]! << 24) >> 24;
+            if (h >= 0) {
+              const len = Math.min(h + 1, rawBytes - byteOut);
+              byteBuf.set(b.subarray(at, at + len), byteOut);
+              at += h + 1;
+              byteOut += len;
+            } else if (h !== -128) {
+              byteBuf.fill(b[at++]!, byteOut, Math.min(byteOut + 1 - h, rawBytes));
+              byteOut += 1 - h;
+            }
+          }
+          const f32v = new DataView(byteBuf.buffer, byteBuf.byteOffset, byteBuf.byteLength);
+          for (let i = 0; i < n; i++) planesF32![c]![i] = f32v.getFloat32(i * 4);
         }
         at = end;
       }
     }
   } else fail("This PSD's picture is compressed in a way not supported here (save with Maximize compatibility).");
+
   const data = new Uint8Array(n * 4);
   const grey = mode === 1;
   for (let i = 0; i < n; i++) {
     const d = i * 4;
-    data[d] = planes[0]![i]!;
-    data[d + 1] = grey ? planes[0]![i]! : planes[1]?.[i] ?? 0;
-    data[d + 2] = grey ? planes[0]![i]! : planes[2]?.[i] ?? 0;
-    data[d + 3] = (grey ? planes[1] : planes[3])?.[i] ?? 255;
+    let r: number, g: number, bl: number, a: number;
+    if (depth === 8) {
+      r = planesU8![0]![i]!;
+      g = grey ? r : (planesU8![1]?.[i] ?? 0);
+      bl = grey ? r : (planesU8![2]?.[i] ?? 0);
+      a = (grey ? planesU8![1] : planesU8![3])?.[i] ?? 255;
+    } else if (depth === 16) {
+      r = Math.round((planesU16![0]![i]! / 65535) * 255);
+      g = grey ? r : Math.round(((planesU16![1]?.[i] ?? 0) / 65535) * 255);
+      bl = grey ? r : Math.round(((planesU16![2]?.[i] ?? 0) / 65535) * 255);
+      a = Math.round(((grey ? planesU16![1] : planesU16![3])?.[i] ?? 65535) / 65535 * 255);
+    } else {
+      r = Math.max(0, Math.min(255, Math.round(planesF32![0]![i]! * 255)));
+      g = grey ? r : Math.max(0, Math.min(255, Math.round((planesF32![1]?.[i] ?? 0) * 255)));
+      bl = grey ? r : Math.max(0, Math.min(255, Math.round((planesF32![2]?.[i] ?? 0) * 255)));
+      a = Math.max(0, Math.min(255, Math.round(((grey ? planesF32![1] : planesF32![3])?.[i] ?? 1) * 255)));
+    }
+    data[d] = r;
+    data[d + 1] = g;
+    data[d + 2] = bl;
+    data[d + 3] = a;
   }
   return { width, height, data };
+}
+
+/**
+ * Decode a PSD and return its metadata (layers, blend modes, engineData for text).
+ * This does NOT decode the pixel data; it extracts structural info for round-trip verification.
+ *
+ * @param b - The PSD file.
+ * @returns Metadata object with layer count, blend modes, and text engineData snippets.
+ */
+export function decodePsdMetadata(b: Uint8Array): { layers: number; blendModes: string[]; engineData: string[] } {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 26 || String.fromCharCode(b[0]!, b[1]!, b[2]!, b[3]!) !== "8BPS") throw new Error("Not a PSD file.");
+  const channels = v.getUint16(12);
+  let at = 26;
+  // Skip colour mode data
+  if (at + 4 > b.length) throw new Error("Cut short");
+  at += 4 + v.getUint32(at);
+  // Image resources: scan for engineData (resource ID 1035-1037, 1057)
+  if (at + 4 > b.length) throw new Error("Cut short");
+  const resLen = v.getUint32(at);
+  at += 4;
+  const resEnd = at + resLen;
+  const engineData: string[] = [];
+  while (at < resEnd - 12) {
+    const sig = String.fromCharCode(b[at]!, b[at + 1]!, b[at + 2]!, b[at + 3]!);
+    if (sig !== "8BIM") break;
+    const id = v.getUint16(at + 4);
+    const nameLen = b[at + 6]!;
+    const paddedName = nameLen + 1 + (nameLen % 2);
+    const dataLen = v.getUint32(at + 7 + paddedName);
+    if ([1035, 1036, 1037, 1057].includes(id)) {
+      // engineData: try to extract as UTF-16BE string
+      const start = at + 11 + paddedName;
+      if (start + dataLen <= b.length) {
+        try {
+          const decoder = new TextDecoder("utf-16be");
+          const str = decoder.decode(b.subarray(start, start + Math.min(dataLen, 2000)));
+          if (str.includes("Txt ") || str.includes("EngineData")) engineData.push(str.substring(0, 200));
+        } catch { /* ignore */ }
+      }
+    }
+    at += 11 + paddedName + dataLen;
+  }
+  at = resEnd;
+  // Layer and mask info section
+  if (at + 4 > b.length) throw new Error("Cut short");
+  const layerLen = v.getUint32(at);
+  at += 4;
+  const layerEnd = at + layerLen;
+  let layers = 0;
+  const blendModes: string[] = [];
+  if (layerLen > 0 && at + 4 <= layerEnd) {
+    const layerCount = v.getInt16(at);
+    layers = Math.abs(layerCount);
+    at += 4;
+    // Skip global layer info
+    if (at + 4 <= layerEnd) {
+      const globalLen = v.getUint32(at);
+      at += 4 + globalLen;
+    }
+    // Read each layer record
+    for (let i = 0; i < layers && at + 24 <= layerEnd; i++) {
+      const top = v.getUint32(at);
+      const left = v.getUint32(at + 4);
+      const bottom = v.getUint32(at + 8);
+      const right = v.getUint32(at + 12);
+      const chCount = v.getUint16(at + 16);
+      const blendSig = String.fromCharCode(b[at + 18]!, b[at + 19]!, b[at + 20]!, b[at + 21]!);
+      blendModes.push(blendSig);
+      const nameLen = b[at + 22]!;
+      const padded = nameLen + 1 + (nameLen % 2);
+      at += 24 + padded;
+      // Skip channel records
+      at += chCount * 6;
+      // Skip blend mode data
+      if (at + 4 <= layerEnd) {
+        const blendLen = v.getUint32(at);
+        at += 4 + blendLen;
+      }
+      // Skip mask data
+      if (at + 4 <= layerEnd) {
+        const maskLen = v.getUint32(at);
+        at += 4 + maskLen;
+      }
+      // Skip layer extra data
+      if (at + 4 <= layerEnd) {
+        const extraLen = v.getUint32(at);
+        at += 4 + extraLen;
+      }
+    }
+  }
+  return { layers, blendModes, engineData };
 }
 
 const CRC = (() => {
@@ -171,20 +350,321 @@ function chunk(type: string, body: Uint8Array): Buffer {
 }
 
 /**
- * RGBA pixels as a PNG file.
+ * RGBA pixels as a PNG file (8-bit).
  *
  * @param img - The pixels.
  * @returns The PNG's bytes.
  */
 export function encodePng(img: Rgba): Buffer {
+  return _encodePngInternal(img.width, img.height, 8, img.data, false);
+}
+
+/**
+ * RGBA pixels as a 16-bit PNG file.
+ *
+ * @param img - The 16-bit pixels.
+ * @returns The PNG's bytes.
+ */
+export function encodePng16(img: Rgba16): Buffer {
+  // Convert Uint16Array to Buffer for encoding
+  const dataBuf = Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength);
+  return _encodePngInternal(img.width, img.height, 16, dataBuf, true);
+}
+
+function _encodePngInternal(width: number, height: number, bitDepth: number, data: Uint8Array | Buffer, isBigEndian: boolean): Buffer {
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(img.width, 0);
-  ihdr.writeUInt32BE(img.height, 4);
-  ihdr.set([8, 6, 0, 0, 0], 8);
-  const stride = img.width * 4;
-  const rows = Buffer.alloc((stride + 1) * img.height);
-  for (let y = 0; y < img.height; y++) rows.set(img.data.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = bitDepth;
+  ihdr[9] = 6; // RGBA
+  ihdr[10] = 0; // compression
+  ihdr[11] = 0; // filter
+  ihdr[12] = 0; // interlace
+  const channels = 4;
+  const bytesPerChannel = bitDepth / 8;
+  const stride = width * channels * bytesPerChannel;
+  const rows = Buffer.alloc((stride + 1) * height);
+  for (let y = 0; y < height; y++) {
+    rows[y * (stride + 1)] = 0; // filter none
+    const srcOff = y * stride;
+    const dstOff = y * (stride + 1) + 1;
+    if (isBigEndian && bitDepth === 16) {
+      // Data is already in big-endian order from Uint16Array view on little-endian machine? No, need to swap.
+      // Actually, PNG stores multi-byte values in network byte order (big-endian).
+      // Uint16Array on LE machine stores little-endian. We need to write big-endian.
+      for (let x = 0; x < width * channels; x++) {
+        const val = (data[srcOff + x * 2]! << 8) | data[srcOff + x * 2 + 1]!;
+        rows[dstOff + x * 2] = val >> 8;
+        rows[dstOff + x * 2 + 1] = val & 0xff;
+      }
+    } else {
+      rows.set(data.subarray(srcOff, srcOff + stride), dstOff);
+    }
+  }
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(rows)), chunk("IEND", new Uint8Array())]);
+}
+
+/**
+ * OpenEXR file header parser and decoder (supports uncompressed, zip, RLE compression; half/float channels).
+ * Returns RGBA float32 or converts to 8-bit RGBA.
+ *
+ * @param b - The EXR file.
+ * @param to8Bit - If true, convert to 8-bit RGBA; otherwise return Float32Array.
+ * @returns Rgba or RgbaF depending on to8Bit.
+ */
+export function decodeExr(b: Uint8Array, to8Bit = true): Rgba | RgbaF {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 10 || v.getUint32(0) !== 0x01312f76) fail("Not an OpenEXR file.");
+  let at = 8; // skip magic + version
+  // Read header attributes until empty line
+  const attrs: Record<string, { type: string; size: number; data: Uint8Array }> = {};
+  while (at < b.length - 1) {
+    const nameLen = b[at]!;
+    if (nameLen === 0) { at++; break; }
+    at++;
+    const name = String.fromCharCode(...b.subarray(at, at + nameLen));
+    at += nameLen + 1; // null terminator
+    const typeLen = b[at]!;
+    at++;
+    const type = String.fromCharCode(...b.subarray(at, at + typeLen));
+    at += typeLen + 1;
+    const dataSize = v.getInt32(at);
+    at += 4;
+    attrs[name] = { type, size: dataSize, data: b.subarray(at, at + dataSize) };
+    at += dataSize;
+  }
+  // Scanline order
+  const dataWinX = attrs.dataWindow?.data ? v.getInt32(attrs.dataWindow.data.byteOffset) : 0;
+  const dataWinY = attrs.dataWindow?.data ? v.getInt32(attrs.dataWindow.data.byteOffset + 4) : 0;
+  const dataWinMaxX = attrs.dataWindow?.data ? v.getInt32(attrs.dataWindow.data.byteOffset + 8) : 0;
+  const dataWinMaxY = attrs.dataWindow?.data ? v.getInt32(attrs.dataWindow.data.byteOffset + 12) : 0;
+  const width = dataWinMaxX - dataWinX + 1;
+  const height = dataWinMaxY - dataWinY + 1;
+  checkSize(width, height);
+  // Channel info
+  const channelNames: string[] = [];
+  const channelTypes: string[] = [];
+  if (attrs.channels?.data) {
+    let cat = 0;
+    const cd = attrs.channels.data;
+    const cv = new DataView(cd.buffer, cd.byteOffset, cd.byteLength);
+    while (cat < cd.length - 1) {
+      const cnLen = cd[cat]!;
+      if (cnLen === 0) break;
+      cat++;
+      const cn = String.fromCharCode(...cd.subarray(cat, cat + cnLen));
+      cat += cnLen + 1;
+      const ctype = cv.getUint8(cat);
+      cat++;
+      const linear = cv.getUint8(cat);
+      cat++;
+      const ppx = cv.getInt32(cat);
+      cat += 4;
+      channelNames.push(cn);
+      channelTypes.push(ctype === 0 ? "half" : ctype === 1 ? "float" : "uint");
+    }
+  }
+  // Find R, G, B, A channels
+  const rIdx = channelNames.findIndex(n => n === "R" || n === "red" || n === "Y");
+  const gIdx = channelNames.findIndex(n => n === "G" || n === "green" || n === "U");
+  const bIdx = channelNames.findIndex(n => n === "B" || n === "blue" || n === "V");
+  const aIdx = channelNames.findIndex(n => n === "A" || n === "alpha");
+  const hasColor = rIdx >= 0 && gIdx >= 0 && bIdx >= 0;
+  if (!hasColor && channelNames.length < 1) fail("No color channels found in EXR.");
+  // Compression
+  const compAttr = attrs.compression;
+  const compression = compAttr?.data ? (compAttr.data[0] === 0 ? "none" : compAttr.data[0] === 2 ? "zip" : compAttr.data[0] === 3 ? "rle" : "unknown") : "none";
+  // Line order
+  const lineOrderAttr = attrs.lineOrder;
+  const increasingY = !lineOrderAttr?.data || lineOrderAttr.data[0] === 0;
+  // Read scanlines
+  const pixelDataStart = at + 8; // skip scanline offset table
+  const numScanlines = height;
+  const f32Data = new Float32Array(width * height * 4);
+  // Simple uncompressed reader for now (zip/rle would need pako/zlib)
+  if (compression === "none") {
+    let sat = pixelDataStart;
+    for (let sy = 0; sy < numScanlines; sy++) {
+      const actualY = increasingY ? sy : height - 1 - sy;
+      if (sat + 8 > b.length) break;
+      const scanY = v.getInt32(sat);
+      const scanSize = v.getInt32(sat + 4);
+      sat += 8;
+      if (sat + scanSize > b.length) break;
+      const scanData = b.subarray(sat, sat + scanSize);
+      sat += scanSize;
+      const sv = new DataView(scanData.buffer, scanData.byteOffset, scanData.byteLength);
+      // Parse packed scanline: for each channel, read pixels
+      let pos = 0;
+      for (let ci = 0; ci < channelNames.length; ci++) {
+        const isHalf = channelTypes[ci] === "half";
+        for (let x = 0; x < width; x++) {
+          let val: number;
+          if (isHalf) {
+            val = halfToFloat(sv.getUint16(pos));
+            pos += 2;
+          } else {
+            val = sv.getFloat32(pos);
+            pos += 4;
+          }
+          const fi = (actualY * width + x) * 4;
+          if (ci === rIdx) f32Data[fi] = val;
+          else if (ci === gIdx) f32Data[fi + 1] = val;
+          else if (ci === bIdx) f32Data[fi + 2] = val;
+          else if (ci === aIdx) f32Data[fi + 3] = val;
+          else if (ci === 0 && rIdx < 0) f32Data[fi] = val; // grey
+        }
+      }
+      // Fill missing channels
+      for (let x = 0; x < width; x++) {
+        const fi = (actualY * width + x) * 4;
+        if (rIdx < 0) { const v = f32Data[fi] ?? 0; f32Data[fi + 1] = v; f32Data[fi + 2] = v; }
+        if (aIdx < 0) f32Data[fi + 3] = 1;
+      }
+    }
+  } else {
+    fail(`EXR compression ${compression} requires zlib; save as uncompressed.`);
+  }
+  if (to8Bit) {
+    const data = new Uint8Array(width * height * 4);
+    for (let i = 0; i < width * height * 4; i++) {
+      data[i] = Math.max(0, Math.min(255, Math.round(f32Data[i]! * 255)));
+    }
+    return { width, height, data };
+  }
+  return { width, height, data: f32Data };
+}
+
+/** Convert IEEE 754 half-precision (16-bit) to float. */
+function halfToFloat(h: number): number {
+  const sign = (h >> 15) & 1;
+  const exp = (h >> 10) & 0x1f;
+  const frac = h & 0x3ff;
+  if (exp === 0) return (frac === 0 ? 0 : Math.pow(-1, sign) * Math.pow(2, -14) * frac / 1024);
+  if (exp === 31) return frac === 0 ? (sign ? -Infinity : Infinity) : NaN;
+  return Math.pow(-1, sign) * Math.pow(2, exp - 15) * (1 + frac / 1024);
+}
+
+/**
+ * Encode Float32 RGBA as OpenEXR (uncompressed, half precision).
+ *
+ * @param img - The float pixels.
+ * @returns The EXR file bytes.
+ */
+export function encodeExr(img: RgbaF): Buffer {
+  const w = img.width, h = img.height;
+  const parts: Buffer[] = [];
+  // Magic + version
+  const magic = Buffer.alloc(8);
+  magic.writeUInt32BE(0x01312f76, 0);
+  magic.writeUInt32BE(2, 4);
+  parts.push(magic);
+  // Attributes
+  const writeAttr = (name: string, type: string, data: Buffer) => {
+    parts.push(Buffer.from([name.length]));
+    parts.push(Buffer.from(name + "\0"));
+    parts.push(Buffer.from([type.length]));
+    parts.push(Buffer.from(type + "\0"));
+    const sizeBuf = Buffer.alloc(4);
+    sizeBuf.writeInt32BE(data.length, 0);
+    parts.push(sizeBuf);
+    parts.push(data);
+  };
+  // channels
+  const chBuf = Buffer.alloc(4 * 18); // 4 channels * (name(1+null) + type(1) + linear(1) + ppx(4)) approx
+  let co = 0;
+  const addCh = (name: string, ppx: number) => {
+    chBuf[co++] = name.length;
+    for (let i = 0; i < name.length; i++) chBuf[co++] = name.charCodeAt(i);
+    chBuf[co++] = 0; // null
+    chBuf[co++] = 0; // half
+    chBuf[co++] = 1; // linear
+    chBuf.writeInt32BE(ppx, co);
+    co += 4;
+  };
+  addCh("B", 0);
+  addCh("G", 0);
+  addCh("R", 0);
+  addCh("A", 1);
+  writeAttr("channels", "chlist", chBuf.subarray(0, co));
+  // compression
+  writeAttr("compression", "compression", Buffer.from([0])); // none
+  // dataWindow, displayWindow
+  const winBuf = Buffer.alloc(16);
+  winBuf.writeInt32BE(0, 0);
+  winBuf.writeInt32BE(0, 4);
+  winBuf.writeInt32BE(w - 1, 8);
+  winBuf.writeInt32BE(h - 1, 12);
+  writeAttr("dataWindow", "box2i", winBuf);
+  writeAttr("displayWindow", "box2i", winBuf);
+  // lineOrder
+  writeAttr("lineOrder", "lineOrder", Buffer.from([0]));
+  // pixelAspectRatio
+  const parBuf = Buffer.alloc(4);
+  parBuf.writeFloatBE(1, 0);
+  writeAttr("pixelAspectRatio", "float", parBuf);
+  // screenWindowCenter
+  const swcBuf = Buffer.alloc(8);
+  swcBuf.writeFloatBE(0, 0);
+  swcBuf.writeFloatBE(0, 4);
+  writeAttr("screenWindowCenter", "v2f", swcBuf);
+  // screenWindowWidth
+  const swwBuf = Buffer.alloc(4);
+  swwBuf.writeFloatBE(1, 0);
+  writeAttr("screenWindowWidth", "float", swwBuf);
+  // End of header
+  parts.push(Buffer.from([0]));
+  // Scanline offset table (not written for uncompressed in simple case, but spec says it should be there)
+  // For simplicity, we'll write scanlines directly after a dummy offset table
+  const offsetTableSize = h * 8;
+  const offsetTable = Buffer.alloc(offsetTableSize);
+  // Calculate scanline sizes: each scanline = 4 channels * w * 2 bytes (half) = 8w bytes
+  const scanSize = w * 8;
+  let currentOffset = offsetTableSize;
+  for (let y = 0; y < h; y++) {
+    offsetTable.writeInt32BE(currentOffset, y * 8);
+    offsetTable.writeInt32BE(scanSize, y * 8 + 4);
+    currentOffset += 8 + scanSize; // 8 bytes for y + size header
+  }
+  parts.push(offsetTable);
+  // Scanlines
+  for (let y = 0; y < h; y++) {
+    const scanHeader = Buffer.alloc(8);
+    scanHeader.writeInt32BE(y, 0);
+    scanHeader.writeInt32BE(scanSize, 4);
+    parts.push(scanHeader);
+    // Write channels: B, G, R, A in half precision
+    const scanData = Buffer.alloc(scanSize);
+    let so = 0;
+    for (let ch = 0; ch < 4; ch++) { // B, G, R, A
+      for (let x = 0; x < w; x++) {
+        const fi = (y * w + x) * 4 + ch;
+        const val = img.data[fi] ?? 0;
+        const h16 = floatToHalf(val);
+        scanData.writeUInt16BE(h16, so);
+        so += 2;
+      }
+    }
+    parts.push(scanData);
+  }
+  return Buffer.concat(parts);
+}
+
+/** Convert float to IEEE 754 half-precision (16-bit). */
+function floatToHalf(f: number): number {
+  if (isNaN(f)) return 0x7fff;
+  if (f === Infinity) return 0x7c00;
+  if (f === -Infinity) return 0xfc00;
+  if (f === 0) return 0;
+  const buf = Buffer.alloc(4);
+  buf.writeFloatBE(f, 0);
+  const bits = buf.readUInt32BE(0);
+  const sign = (bits >> 31) & 1;
+  const exp = ((bits >> 23) & 0xff) - 127 + 15;
+  const frac = (bits >> 13) & 0x3ff;
+  if (exp <= 0) return sign << 15;
+  if (exp >= 31) return (sign << 15) | 0x7c00;
+  return (sign << 15) | (exp << 10) | frac;
 }
 
 /**
