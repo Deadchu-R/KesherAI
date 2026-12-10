@@ -19,6 +19,10 @@ export interface WatchStatusDeps {
   autonomousHours: () => unknown;
   /** `notifications.quietHours`. */
   quietHours: () => unknown;
+  /** A Bluetooth audio headset is connected to the phone right now; undefined = unknown (watch treats as no headset). */
+  bluetoothHeadset?: () => boolean | undefined;
+  /** The user's chosen default for watch TTS; undefined = `headset` (mute-by-default safety). */
+  ttsDefault?: () => "mute" | "headset" | "always" | undefined;
   /** Hands the status to the phone app; true when a phone got it. */
   send: (s: WatchStatusMessage) => Promise<boolean>;
   /** The clock (ms); tests move it. */
@@ -41,7 +45,17 @@ export class WatchStatusPush {
   async status(): Promise<WatchStatus> {
     const now = this.deps.now?.() ?? Date.now();
     const tasks = await Promise.resolve(this.deps.tasks()).catch(() => 0);
-    return watchStatusOf({ tasks, approvals: this.deps.approvals(), autonomousHours: this.deps.autonomousHours(), quietHours: this.deps.quietHours(), now });
+    const bluetoothHeadset = this.deps.bluetoothHeadset?.();
+    const ttsDefault = this.deps.ttsDefault?.();
+    return watchStatusOf({
+      tasks,
+      approvals: this.deps.approvals(),
+      autonomousHours: this.deps.autonomousHours(),
+      quietHours: this.deps.quietHours(),
+      now,
+      ...(bluetoothHeadset !== undefined ? { bluetoothHeadset } : {}),
+      ...(ttsDefault !== undefined ? { ttsDefault } : {}),
+    });
   }
 
   /** @returns The status as the watch gets it (also what GET /api/watch/status answers). */

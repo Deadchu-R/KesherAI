@@ -38,6 +38,18 @@ export interface WatchStatus {
   quiet: boolean;
   /** The soonest change of the autonomous hours or the quiet hours; missing when neither is on or none is coming. */
   next?: WatchNext;
+  /**
+   * A Bluetooth audio headset is connected to the phone right now. The watch uses this to gate spoken TTS: without a
+   * headset it defaults to silent text and haptics, with a "Read aloud" override; with one it may auto-speak. Missing
+   * means unknown (the watch should treat it as no headset for safety).
+   */
+  bluetoothHeadset?: boolean;
+  /**
+   * The user's chosen default for watch TTS. `mute`: never auto-speak (text and haptics only, with a manual Read aloud);
+   * `headset`: auto-speak only when {@link bluetoothHeadset} is true; `always`: auto-speak regardless. Missing is
+   * treated as `headset` (mute-by-default safety).
+   */
+  ttsDefault?: "mute" | "headset" | "always";
 }
 
 /** What {@link watchStatusOf} reads. */
@@ -52,6 +64,10 @@ export interface WatchStatusInput {
   quietHours?: unknown;
   /** The clock (a `Date` or epoch ms). */
   now: Date | number;
+  /** A Bluetooth audio headset is connected to the phone right now (see {@link WatchStatus.bluetoothHeadset}). */
+  bluetoothHeadset?: boolean;
+  /** The user's chosen default for watch TTS (see {@link WatchStatus.ttsDefault}); missing = `headset`. */
+  ttsDefault?: "mute" | "headset" | "always";
 }
 
 /** Counts above this show as "9+" on the watch. */
@@ -85,8 +101,11 @@ export function watchStatusOf(i: WatchStatusInput): WatchStatus {
     if (!c || (next && c.at.getTime() >= next.at)) continue;
     next = { use, active: c.active, at: c.at.getTime(), hhmm: hhmmOf(c.at), days: c.daysAhead, wd: c.at.getDay() };
   }
-  return { v: 1, tasks: count(i.tasks), approvals: count(i.approvals), quiet, ...(next ? { next } : {}) };
-}
+  const out: WatchStatus = { v: 1, tasks: count(i.tasks), approvals: count(i.approvals), quiet, ...(next ? { next } : {}) };
+      if (i.bluetoothHeadset !== undefined) out.bluetoothHeadset = i.bluetoothHeadset;
+      if (i.ttsDefault !== undefined) out.ttsDefault = i.ttsDefault;
+      return out;
+    }
 
 /** Whether a value is a status the phone may pass on (the shape {@link watchStatusOf} makes; nothing else). */
 export function isWatchStatus(v: unknown): v is WatchStatus {
