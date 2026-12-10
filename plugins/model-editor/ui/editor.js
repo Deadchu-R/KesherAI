@@ -20,6 +20,7 @@ import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
 import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
 import { cleanMode, isAtOrigin, originFromWords, originPoint, recentre } from "./origin.js";
+import { relaxUV, seamsByAngle, unwrapBySeams } from "./uv-unwrap.js";
 import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, packUV, projectUV, uvFromWords, uvStats } from "./uv-project.js";
 import { drawUv } from "./uv-view.js";
 import { CollisionError, collisionFromWords, collisionName, collisionShape, shapeMesh } from "./collision.js";
@@ -54,6 +55,11 @@ const HE = {
   solidL: "עובי הקיר", solid1: "עובי 1% מהחלק", solid2: "עובי 2%", solid5: "עובי 5%", solid10: "עובי 10%", solidOut: "החוצה", solidBtn: "🧱 עובי", solidNeed: "בחרו חלק", solidSkin: "בחלק יש עצמות; הוסיפו עובי לפני שמוסיפים עצמות", solidGroups: "בחלק יש כמה חומרים; פצלו אותו לפי חומר קודם", solidBad: "אי אפשר להוסיף עובי לחלק הזה", solidBig: "יותר מדי משולשים כאן; השתמשו בצ'אט", solidBusy: "מוסיף עובי…", solidDone: (x, y) => `נוסף עובי: ${x} ← ${y} משולשים`,
   lodL: "הפחתת משולשים", lod75: "75% מהמשולשים", lod50: "50% (חצי)", lod25: "25% (רבע)", lod10: "10% (עשירית)", lodBtn: "📉 הפחתה", lodBusy: "מפחית משולשים…", lodNeed: "בחרו חלק", lodSkin: "בחלק יש עצמות; הפחיתו משולשים לפני שמוסיפים עצמות", lodGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", lodBad: "אי אפשר להפחית את החלק הזה", lodBig: "יותר מדי משולשים להפחתה", lodSame: "אין מה להפחית: החלק כבר קל", lodDone: (a, b) => `הופחת: ${a} ← ${b} משולשים`, tLod: "הופחתו משולשים",
   cleanL: "ניקוי רשת", cleanMerge: "איחוד קודקודים כפולים וניקוי", cleanRecalc: "חישוב נורמלים מחדש (החוצה)", cleanFlip: "היפוך נורמלים", cleanBtn: "🧹 ניקוי", cleanDistL: "מרחק איחוד (% מהחלק)", cleanNeed: "בחרו חלק", cleanSkin: "בחלק יש עצמות; נקו אותו לפני שמוסיפים עצמות", cleanGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", cleanBad: "אי אפשר לנקות את החלק הזה", cleanBig: "יותר מדי משולשים לניקוי", cleanNone: "אין מה לנקות: החלק כבר נקי", cleanDone: (m, d) => `נוקה: ${m} קודקודים אוחדו, ${d} משולשים ריקים הוסרו`, cleanRecalcDone: (n) => `${n} משולשים הופנו לכיוון אחיד`, cleanFlipDone: (n) => `${n} משולשים הופכו`, cleanInfo: (d, z, f) => `${d} כפולים · ${z} ריקים · ${f} הפוכים`, tClean: "נוקה",
+  seamMark: "✂ סימון תפר", seamUnmark: "ביטול סימון", seamAuto: "תפרים לפי זווית", seamClear: "ניקוי תפרים", unwrapGo: "🧩 פריסה לפי תפרים", relaxL: "סבבים", relaxGo: "〰 הרפיית UV",
+  unwrapMat: "בחלק כמה חומרים; פרסו אותו לפני פיצול החומרים",
+  seamHint: "הקישו על קצוות החלק (כפתור \"בחירת קצוות\"), ואז \"סימון תפר\"", seamNeed: "בחרו חלק עם צורה", seamNone: "אין קצוות נבחרים לסימון", seamCount: (n) => `${n} תפרים מסומנים (באדום)`, seamNo: "אין תפרים בחלק",
+  unwrapDone: (i, s, c) => `נפרס ל-${i} איים${c ? ` (נפתחו ${c} קצוות מעצמם)` : ""} · מתיחה ${s} (1 = בלי)`, unwrapBad: "אי אפשר לפרוס את החלק הזה",
+  relaxDone: (a, b) => `UV הורפו · מתיחה ${a} ← ${b}`, relaxSame: "הפריסה כבר אחידה", relaxNone: "לחלק אין UV להרפות; פרסו אותו קודם", tUnwrap: "נפרס לפי תפרים", tRelax: "UV הורפו",
   uvModeL: "סוג ההקרנה", uvAxisL: "ציר", uvBox: "קובייה (תיבה)", uvPlanar: "מישורית", uvCyl: "גלילית", uvAuto: "ציר אוטומטי", uvTileL: "אריח (יחידות, 0 = התאמה)", uvGo: "🗺 הקרנת UV", uvShow: "פריסת UV", uvChecker: "▦ משבצות", uvPack: "▤ סידור האיים", uvPackNone: "לחלק אין UV לסדר; הקרינו אותם קודם", uvPackDone: (n, pct) => `סודרו ${n} איי UV בתוך התמונה · ${pct}% מכוסה`, uvNeed: "בחרו חלק עם צורה", uvSkin: "בחלק יש עצמות; הקרינו UV לפני העצמות", uvMorph: "בחלק יש צורות מורף; אי אפשר להקרין UV", uvBad: "אי אפשר להקרין UV לחלק הזה", uvBig: "יותר מדי משולשים להקרנה", uvDone: (m, t, mir) => `הוקרנו UV (${m}) · ${t} משולשים${mir ? ` · ${mir} הפוכים (נורמלי במישורית)` : ""}`, uvNone: "לחלק אין UV. הקרינו אותם כדי לראות פריסה.", uvStat: (t, mir, out) => `${t} משולשים${mir ? ` · ${mir} הפוכים (באדום)` : ""}${out ? ` · ${out} מחוץ לתמונה (אריחים)` : ""}`, uvMade: "לחלק לא היו UV: נוצרו (הקרנת קובייה)", tUv: "UV הוקרנו",
   subd1: "החלקה ×1 (פי 4 משולשים)", subd2: "החלקה ×2 (פי 16)", subd3: "החלקה ×3 (פי 64)", subdLevelsL: "רמות החלקה", subdBtn: "◠ חלוקה והחלקה", subdDone: (n) => `החלק: ${n} משולשים`, subdNeed: "בחרו חלק", subdSkin: "לחלק יש עצמות; אי אפשר להחליק אותו", subdBig: "יותר מדי משולשים; בחרו רמה נמוכה יותר", subdBad: "אי אפשר להחליק את החלק הזה",
   bevelEdges: "◢ בחירת קצוות", bevelSharp: "כל החדים", bevelClear: "נקה", bevelBtn: "◢ שיפוע לקצוות", bevelWidthL: "רוחב (% מהחלק)", bevelSegL: "מקטעים", bevelInfo: (n) => `${n} קצוות נבחרו`, bevelHint: "הקש על קצה של החלק כדי לבחור או לבטל; 'כל החדים' בוחר לפי הזווית.", bevelNeed: "בחרו חלק וקצוות", bevelNone: "בחרו קודם קצוות (הקשה על קצה, או 'כל החדים')", bevelOpen: "אי אפשר לשפע קצה פתוח", bevelSkin: "לחלק יש עצמות; אי אפשר לשפע אותו", bevelBig: "יותר מדי משולשים; בחרו פחות קצוות או פחות מקטעים", bevelBad: "אי אפשר לשפע את החלק הזה", bevelDone: (n, t) => `שופעו ${n} קצוות · ${t} משולשים`, bevelNarrow: "הרוחב הוקטן כדי שלא יקפל את המשולשים", tBevel: "שיפוע לקצוות",
@@ -1726,7 +1732,16 @@ function texCanvas(mesh, size, k = kind(), fresh = false) {
 function projectedGeometry(g, mode, o) {
   const pos = g.getAttribute("position");
   if (!pos || pos.isInterleavedBufferAttribute || pos.itemSize !== 3) throw new UvError("input", "This part's corners cannot be read");
-  const r = projectUV({ positions: pos.array.slice(0, pos.count * 3), index: g.index ? g.index.array : null }, mode, o);
+  return remappedGeometry(g, projectUV({ positions: pos.array.slice(0, pos.count * 3), index: g.index ? g.index.array : null }, mode, o));
+}
+/**
+ * A copy of a geometry built from a remapped mesh (uv-project.js / uv-unwrap.js result): corners copied where `remap` says,
+ * every other attribute carried along, material groups kept (the triangles keep their order only when the result's do:
+ * a projection does; an unwrap drops unusable slivers, so a part with several materials is refused before).
+ * @param {THREE.BufferGeometry} g  @param {{positions: Float32Array, index: Uint32Array, uv: Float32Array, remap: Uint32Array}} r
+ * @returns {THREE.BufferGeometry}
+ */
+function remappedGeometry(g, r) {
   const out = new THREE.BufferGeometry();
   for (const [name, at] of Object.entries(g.attributes)) {
     if (name === "uv") continue;
@@ -2416,6 +2431,7 @@ $("uvMode").onchange = () => { $("uvAxis").disabled = $("uvMode").value === "box
 $("uvMode").onchange();
 /** The chosen part's UV layout in the panel (when it is open): the picture, and one line with the numbers. */
 function showUv() {
+  showSeams();
   if ($("uvBox").hidden) return;
   const mesh = meshOfChosen(), uv = mesh?.geometry.getAttribute("uv");
   const cv = $("uvCv"), dpr = window.devicePixelRatio || 1, size = Math.round(280 * Math.min(2, dpr));
@@ -2552,6 +2568,120 @@ function bevelChosen(plan) {
   }
 }
 $("bevelGo").onclick = () => bevelChosen();
+// ---------- seams and unwrap: cut edges (marked from the tapped ones or by angle), flatten the pieces, relax the inside (uv-unwrap.js) ----------
+// `var` so that choose() may call showSeams() before this part of the file has run (it does nothing until then).
+var seamOverlay = null, seamUiReady = false;
+/** The chosen part's seams as edge names, or an empty set when none were marked or the part has changed since (another corner count). */
+function seamsOf(mesh) {
+  const s = mesh?.userData.seams, pos = mesh?.geometry.getAttribute("position");
+  return new Set(s && pos && s.n === pos.count && s.idx === (mesh.geometry.index ? mesh.geometry.index.count : 0) ? s.keys : []);
+}
+/** Keeps a set of seams on the part, tied to its corner count so an edit that changes the corners drops them. */
+function setSeams(mesh, keys) {
+  const pos = mesh.geometry.getAttribute("position");
+  if (keys.size) mesh.userData.seams = { keys: [...keys], n: pos.count, idx: mesh.geometry.index ? mesh.geometry.index.count : 0 };
+  else delete mesh.userData.seams;
+}
+/** Draws the chosen part's seams over it in red, and the count in the line under the buttons. */
+function showSeams() {
+  if (!seamUiReady) return;
+  seamOverlay?.removeFromParent();
+  seamOverlay = null;
+  const mesh = meshOfChosen(), data = mesh && !isGenerated(mesh) ? dataOf(mesh.geometry) : null, keys = data ? seamsOf(mesh) : new Set();
+  const info = $("seamInfo");
+  if (info) info.textContent = !data ? "" : keys.size ? (he ? HE.seamCount(keys.size) : `${keys.size} seams marked (red)`) : T("seamHint", "Tap edges of the part ('Choose edges'), then 'Mark seam'");
+  if (!keys.size) return;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(edgeLines(data, keys), 3));
+  seamOverlay = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xff3030, depthTest: false }));
+  seamOverlay.renderOrder = 998;
+  seamOverlay.userData.generated = true;
+  mesh.add(seamOverlay);
+}
+/** Changes the chosen part's seams: `how` is "add" or "remove" for the tapped edges, "angle" for all bends, "clear" for none. */
+function editSeams(how) {
+  const mesh = meshOfChosen(), data = mesh && !isGenerated(mesh) ? dataOf(mesh.geometry) : null;
+  if (!data) return msg(T("seamNeed", "Choose a part with a shape"), true);
+  const keys = seamsOf(mesh);
+  if (how === "clear") keys.clear();
+  else if (how === "angle") for (const k of seamsByAngle(data, Number($("pickAngle").value))) keys.add(k);
+  else {
+    if (edgePick?.mesh !== mesh || !edgePick.keys.size) { if (!edging) $("bevelEdges").click(); return msg(T("seamNone", "No edges chosen yet: tap edges of the part first")); }
+    for (const k of edgePick.keys) { if (how === "add") keys.add(k); else keys.delete(k); }
+    edgePick = null; showEdges();
+  }
+  setSeams(mesh, keys);
+  showSeams();
+}
+$("seamMark").onclick = () => editSeams("add");
+$("seamUnmark").onclick = () => editSeams("remove");
+$("seamAuto").onclick = () => editSeams("angle");
+$("seamClear").onclick = () => editSeams("clear");
+/** Puts a new geometry on the chosen part the way the UV row does: a copy of the part, so one Undo brings the old one back. */
+function replaceGeometry(a, next, seams) {
+  remember();
+  const out = new THREE.Mesh(next, a.material);
+  out.name = a.name;
+  out.position.copy(a.position); out.quaternion.copy(a.quaternion); out.scale.copy(a.scale); out.visible = a.visible;
+  out.castShadow = a.castShadow; out.receiveShadow = a.receiveShadow;
+  out.userData = { ...a.userData };
+  delete out.userData.seams;
+  if (seams?.size) setSeams(out, seams);
+  for (const child of [...a.children]) if (!child.userData.generated) out.add(child);
+  a.parent.add(out);
+  a.removeFromParent();
+  edgePick = null;
+  if (edging) $("bevelEdges").click(); else showEdges();
+  rebuild();
+  choose(out);
+  stats();
+  $("uvBox").hidden = false;
+  showUv();
+  return out;
+}
+/** The chosen part's reason it cannot be unwrapped or relaxed, as a message, or null when it can. */
+function uvRefusal(a) {
+  if (!a || !a.parent || isGenerated(a)) return T("seamNeed", "Choose a part with a shape");
+  const g = a.geometry;
+  if (g.getAttribute("skinIndex")) return T("uvSkin", "This part has bones; project UVs before adding bones");
+  if (Object.keys(g.morphAttributes ?? {}).length) return T("uvMorph", "This part has morph shapes; its UVs cannot be projected");
+  if (g.groups.length > 1) return T("unwrapMat", "This part has several materials; unwrap it before splitting materials");
+  return null;
+}
+/** Unwraps the chosen part along its seams (a closed piece with none is opened by itself) and packs the islands. One undo step. */
+function unwrapChosen() {
+  const a = meshOfChosen(), why = uvRefusal(a);
+  if (why) return msg(why, true);
+  const data = dataOf(a.geometry);
+  try {
+    const r = unwrapBySeams({ positions: data.positions, index: data.index }, seamsOf(a));
+    replaceGeometry(a, remappedGeometry(a.geometry, r), new Set(r.seams));
+    const st = r.stretch.mean.toFixed(2);
+    msg(he ? HE.unwrapDone(r.islands, st, r.cut) : `Unwrapped into ${r.islands} island${r.islands === 1 ? "" : "s"}${r.cut ? ` (${r.cut} edges opened by itself)` : ""} · stretch ${st} (1 = none)`);
+  } catch (e) {
+    msg(e instanceof UvError && e.code === "big" ? T("uvBig", "Too many triangles to project") : T("unwrapBad", "This part cannot be unwrapped"), true);
+  }
+}
+/** Relaxes the chosen part's UVs (borders held, nothing turned over). One undo step; says so when the layout is already even. */
+function relaxChosen(iterations) {
+  const a = meshOfChosen(), why = uvRefusal(a);
+  if (why) return msg(why, true);
+  const g = a.geometry, uv = g.getAttribute("uv"), data = dataOf(g);
+  if (!uv || uv.isInterleavedBufferAttribute || uv.itemSize !== 2) return msg(T("relaxNone", "This part has no UVs to relax; unwrap it first"), true);
+  try {
+    const r = relaxUV({ positions: data.positions, index: data.index, uv: uv.array.slice(0, uv.count * 2) }, { iterations });
+    if (!r.improved) return msg(T("relaxSame", "The layout is already even"));
+    const next = g.clone();
+    next.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
+    next.deleteAttribute("tangent");
+    replaceGeometry(a, next, seamsOf(a));
+    msg(he ? HE.relaxDone(r.before.mean.toFixed(2), r.after.mean.toFixed(2)) : `Relaxed the UVs · stretch ${r.before.mean.toFixed(2)} to ${r.after.mean.toFixed(2)}`);
+  } catch { msg(T("unwrapBad", "This part cannot be unwrapped"), true); }
+}
+$("unwrapGo").onclick = () => unwrapChosen();
+$("relaxGo").onclick = () => relaxChosen(Math.min(500, Math.max(1, Math.round(Number($("relaxN").value)) || 40)));
+seamUiReady = true;
+
 /** Split by meaning with P3-SAM on the computer: the mesh goes in world space, each triangle's part comes back. */
 async function splitByMeaning(mesh) {
   const st = await kesher.call("model.parts.status").catch(() => null);

@@ -30,6 +30,7 @@ import { MODEL_BONES_NOTE, loadSkin, modelBonesTool } from "./model-bones-tool.j
 import { MODEL_SUBDIVIDE_NOTE, modelSubdivideTool } from "./model-subdivide-tool.js";
 import { MODEL_ORIGIN_NOTE, modelOriginTool } from "./model-origin-tool.js";
 import { MODEL_UV_NOTE, modelUvTool } from "./model-uv-tool.js";
+import { MODEL_UNWRAP_NOTE, modelUnwrapTool } from "./model-unwrap-tool.js";
 import { MODEL_CLEAN_NOTE, modelCleanTool } from "./model-clean-tool.js";
 import { MODEL_LOD_NOTE, modelLodTool } from "./model-lod-tool.js";
 import { MODEL_SOLIDIFY_NOTE, modelSolidifyTool } from "./model-solidify-tool.js";
@@ -145,6 +146,12 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     if (uvMod) {
       tools.push(modelUvTool({ load: async () => ({ uv: (await import((await import("node:url")).pathToFileURL(uvMod).href)) as never, glb: await loadSkin(skinMod) }) }));
       notes.push(MODEL_UV_NOTE);
+    }
+    // Unwrapping a GLB's meshes along seams and relaxing UVs (the editor's seam row), same guard.
+    const unwrapMod = deps.plugins.fileOf("model-editor", "ui/uv-unwrap.js");
+    if (unwrapMod) {
+      tools.push(modelUnwrapTool({ load: async () => ({ unwrap: (await import((await import("node:url")).pathToFileURL(unwrapMod).href)) as never, glb: await loadSkin(skinMod) }) }));
+      notes.push(MODEL_UNWRAP_NOTE);
     }
     // Cleaning a GLB's meshes (the editor's Clean-up row), same guard.
     const cleanMod = deps.plugins.fileOf("model-editor", "ui/mesh-clean.js");
