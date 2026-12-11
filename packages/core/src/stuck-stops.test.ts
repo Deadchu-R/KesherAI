@@ -55,7 +55,8 @@ test("the record tells each stop once: lead always, phone and the card only when
   assert.deepEqual(phone.map((p) => p.split(" ")[0]), ["#/c/c1", "#/task-inbox"], "a task back in the queue does not buzz the phone");
   assert.deepEqual(cards, ["chat:c1", "inbox:t-1"]);
   assert.deepEqual((await s.recent()).map((r) => r.at), [3_000, 2_000, 1_000]);
-  await waitFor(async () => (await readFile(join(dir, "stuck-stops.json"), "utf8").catch(() => "")).includes("t-1"));
+  // Each record queues its own write; wait for the last one (3 stops), not just the first that names t-1.
+  await waitFor(async () => (await readFile(join(dir, "stuck-stops.json"), "utf8").catch(() => "")).includes('"at":3000'));
   const again = new StuckStops({ file: join(dir, "stuck-stops.json") });
   assert.equal((await again.recent()).length, 3, "the record survives a restart");
 });
