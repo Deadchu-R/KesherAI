@@ -53,38 +53,281 @@
           }
         ]
       }
-    }
-  ],
-  "boards": [
-    {
-      "id": "AgentBoardDesktop",
-      "title": "כל הסוכנים: סטטוס, הערות והתנגשויות",
-      "route": "#/task-inbox",
-      "height": {
-        "desktop": 900
-      },
-      "steps": [
-        {
-          "wait": ".agent-board"
-        },
-        {
-          "waitMs": 800
-        }
-      ]
     },
     {
-      "id": "AgentBoardPhone",
-      "title": "כל הסוכנים בטלפון: שורות וסינון",
-      "route": "#/task-inbox",
-      "phone": true,
-      "steps": [
-        {
-          "wait": ".agent-board"
+      "url": "**/api/conversations/c380",
+      "method": "GET",
+      "json": {
+        "id": "c380",
+        "projectId": null,
+        "title": "מי מחכה לי",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
         },
-        {
-          "waitMs": 800
-        }
-      ]
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c380",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "מי מחכה לי עכשיו, ויש התנגשות בין משימות?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c380t",
+            "name": "agent_board_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c380t",
+            "name": "agent_board_status",
+            "ok": true,
+            "output": "סוכן אחד מחכה לך (אישור על שינוי קובץ), שניים עובדים, אחד ממתין בתור. שתי משימות פעילות עלולות להתנגש: t-0813 ו-t-0814 על אותם קבצים.",
+            "surface": {
+              "kind": "agent-board",
+              "data": {
+                "at": {
+                  "$agoMs": "1m"
+                }
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "סוכן t-0812 מחכה לאישור שלך. נוסף על כך, t-0813 ו-t-0814 עלולים להתנגש כי שניים נוגעים ב-Settings.tsx."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c380/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c381",
+      "method": "GET",
+      "json": {
+        "id": "c381",
+        "projectId": null,
+        "title": "Who waits for me",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c381",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "Who is waiting for me, and do any tasks collide?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c381t",
+            "name": "agent_board_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c381t",
+            "name": "agent_board_status",
+            "ok": true,
+            "output": "One agent waits for you (approving a file change), two are working and one is queued. Two active tasks may collide: t-0813 and t-0814 share files.",
+            "surface": {
+              "kind": "agent-board",
+              "data": {
+                "at": {
+                  "$agoMs": "1m"
+                }
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "Agent t-0812 waits for your approval. Also, t-0813 and t-0814 may collide because both touch Settings.tsx."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c381/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
     }
-  ]
+    ],
+    "boards": [
+      {
+        "id": "AgentBoardDesktop",
+        "title": "כל הסוכנים (דסקטופ): סטטוס אחד לכל משימת סוכן, הערות \"מחכה לך\" עם הסיבה, סינון לפי מצב ואזהרת התנגשויות על קבצים משותפים",
+        "titleEn": "All agents (desktop): one status per agent task, \"needs you\" notes with the reason, a status filter and a warning when two tasks share files",
+        "route": "#/task-inbox",
+        "viewports": [
+          "desktop"
+        ],
+        "locale": "he",
+        "height": {
+          "desktop": 900
+        },
+        "steps": [
+          {
+            "wait": ".agent-board"
+          },
+          {
+            "waitMs": 800
+          }
+        ]
+      },
+      {
+        "id": "AgentBoardPhone",
+        "title": "כל הסוכנים בטלפון (390 פיקסלים): שורות ממוינות לפי מה שדורך לך, סינון לפי מצב, כפתורי 44 פיקסלים ופתיחה של משימה",
+        "titleEn": "All agents on the phone (390 px): rows sorted by what needs you, a status filter, 44 px targets and opening a task",
+        "route": "#/task-inbox",
+        "viewports": [
+          "phone"
+        ],
+        "locale": "he",
+        "height": {
+          "phone": 900
+        },
+        "steps": [
+          {
+            "wait": ".agent-board"
+          },
+          {
+            "waitMs": 800
+          }
+        ]
+      },
+      {
+        "id": "AgentBoardEnglish",
+        "title": "כל הסוכנים באנגלית: ספירות, מילים, סיבות ואזהרה באנגלית (locale en)",
+        "titleEn": "All agents in English: counts, state words, reasons and the warning in English (locale en)",
+        "route": "#/task-inbox",
+        "viewports": [
+          "desktop"
+        ],
+        "locale": "en",
+        "height": {
+          "desktop": 900
+        },
+        "steps": [
+          {
+            "wait": ".agent-board"
+          },
+          {
+            "waitMs": 800
+          }
+        ]
+      },
+      {
+        "id": "AgentBoardChat",
+        "title": "כל הסוכנים בצ'אט: כרטיס אחרי agent_board_status — כמה מחכים לך, השורות הראשונות ואזהרת ההתנגשויות, גם בטלפון 390 פיקסלים",
+        "titleEn": "All agents in the chat: the card after agent_board_status — how many wait for you, the first rows and the collision warning, on the 390 px phone too",
+        "route": "#/c/c380",
+        "viewports": [
+          "desktop",
+          "phone"
+        ],
+        "locale": "he",
+        "height": {
+          "desktop": 760,
+          "phone": 900
+        },
+        "steps": [
+          {
+            "wait": ".status-card.status-done"
+          },
+          {
+            "waitMs": 800
+          }
+        ]
+      },
+      {
+        "id": "AgentBoardChatEnglish",
+        "title": "כרטיס הצ'אט בכל הסוכנים באנגלית: מה מחכה לך, מי עובד וההתנגשות (locale en)",
+        "titleEn": "The all-agents chat card in English: what waits for you, who works and the collision (locale en)",
+        "route": "#/c/c381",
+        "viewports": [
+          "desktop"
+        ],
+        "locale": "en",
+        "height": {
+          "desktop": 760
+        },
+        "steps": [
+          {
+            "wait": ".status-card.status-done"
+          },
+          {
+            "waitMs": 800
+          }
+        ]
+      }
+    ]
 }
