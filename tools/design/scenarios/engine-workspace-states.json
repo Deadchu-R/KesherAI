@@ -1,0 +1,937 @@
+{
+ "group": "משחקים · Games",
+ "now": "2026-12-10T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/games",
+   "json": {
+    "projects": [
+     {
+      "engine": "godot",
+      "name": "Platformer",
+      "path": "D:/Games/PlatformerGodot",
+      "version": "4.4",
+      "open": false,
+      "pending": 0,
+      "clashes": 0,
+      "lastSync": {
+       "$ago": "40m"
+      },
+      "canSync": false,
+      "page": "#/godot"
+     },
+     {
+      "engine": "unity",
+      "name": "DungeonKeep",
+      "path": "D:/Games/DungeonKeep",
+      "version": "6000.0.32f1",
+      "open": false,
+      "pending": 2,
+      "values": 2,
+      "clashes": 0,
+      "lastSync": {
+       "$ago": "12m"
+      },
+      "canSync": true,
+      "page": "#/unity"
+     },
+     {
+      "engine": "unreal",
+      "name": "SkyHarbor",
+      "path": "D:/Games/SkyHarbor/SkyHarbor.uproject",
+      "version": "5.5",
+      "open": false,
+      "pending": 0,
+      "clashes": 0,
+      "lastSync": {
+       "$ago": "300m"
+      },
+      "canSync": true,
+      "page": "#/unreal"
+     }
+    ],
+    "clashes": 0
+   }
+  },
+  {
+   "url": "**/api/games/conflicts",
+   "json": {
+    "conflicts": [
+     {
+      "id": "c1",
+      "engine": "unity",
+      "project": "Platformer",
+      "key": "D:/Games/Platformer",
+      "path": "Assets/Graphs/Enemy.asset",
+      "name": "Enemy",
+      "request": "האויב מסתובב בין שתי נקודות ורודף אחרי השחקן",
+      "queuedAt": {
+       "$ago": "140m"
+      },
+      "baseAt": {
+       "$ago": "300m"
+      },
+      "engineAt": {
+       "$ago": "60m"
+      },
+      "mine": [
+       "+ Patrol",
+       "+ Patrol → Chase",
+       "speed = 3.5"
+      ],
+      "diff": {
+       "added": [
+        "Animator Trigger",
+        "Wait 0.5s"
+       ],
+       "removed": [
+        "Chase Timeout"
+       ]
+      }
+     },
+     {
+      "id": "c2",
+      "engine": "unity",
+      "project": "Platformer",
+      "key": "D:/Games/Platformer",
+      "path": "Assets/Scenes/Level1.unity",
+      "name": "Crate · Rigidbody · m_Mass",
+      "queuedAt": {
+       "$ago": "50m"
+      },
+      "baseAt": {
+       "$ago": "300m"
+      },
+      "engineAt": {
+       "$ago": "20m"
+      },
+      "mine": [
+       "m_Mass: 1 → 5"
+      ],
+      "value": {
+       "engine": [
+        "m_Mass: 3"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/unity/queue",
+   "json": [
+    {
+     "id": "q0",
+     "project": "D:/Games/Platformer",
+     "path": "Assets/Graphs/Player.asset#graph",
+     "at": {
+      "$ago": "150m"
+     }
+    },
+    {
+     "id": "q1",
+     "project": "D:/Games/Platformer",
+     "path": "Assets/Graphs/Door.asset#graph",
+     "at": {
+      "$ago": "130m"
+     }
+    },
+    {
+     "id": "q2",
+     "project": "D:/Games/Platformer",
+     "path": "Assets/Graphs/Coin.asset#graph",
+     "at": {
+      "$ago": "110m"
+     }
+    }
+   ]
+  },
+  {
+   "url": "**/api/unreal/queue",
+   "json": []
+  },
+  {
+   "url": "**/api/games/checkpoints",
+   "json": {
+    "checkpoints": [
+     {
+      "id": "c1",
+      "engine": "unity",
+      "name": "DungeonKeep",
+      "project": "D:/Games/DungeonKeep",
+      "source": "chat",
+      "label": "לפתוח את הדלת",
+      "at": {
+       "$ago": "25m"
+      },
+      "chatId": "x1",
+      "files": [
+       {
+        "rel": "Assets/Scripts/Door.cs",
+        "size": 612
+       },
+       {
+        "rel": "Assets/Scenes/Level1.unity",
+        "size": 48200
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "engine": "unity",
+      "name": "DungeonKeep",
+      "project": "D:/Games/DungeonKeep",
+      "source": "sync",
+      "label": "סנכרון: 2 ערכים",
+      "at": {
+       "$ago": "70m"
+      },
+      "files": [
+       {
+        "rel": "Assets/Scenes/Level1.unity",
+        "size": 48100
+       }
+      ]
+     },
+     {
+      "id": "c3",
+      "engine": "godot",
+      "name": "Platformer",
+      "project": "D:/Games/PlatformerGodot",
+      "source": "source",
+      "label": "player.gd",
+      "at": {
+       "$ago": "190m"
+      },
+      "files": [
+       {
+        "rel": "player/player.gd",
+        "size": 412
+       }
+      ]
+     },
+     {
+      "id": "c4",
+      "engine": "unreal",
+      "name": "SkyHarbor",
+      "project": "SkyHarbor",
+      "source": "chat",
+      "label": "מסך פתיחה",
+      "at": {
+       "$ago": "420m"
+      },
+      "chatId": "x2",
+      "files": [
+       {
+        "rel": "Content/UI/WBP_Menu.uasset",
+        "size": 182000
+       },
+       {
+        "rel": "Source/SkyHarbor/Menu.cpp",
+        "size": 2300
+       }
+      ]
+     }
+    ],
+    "bytes": 13002342,
+    "count": 7,
+    "limits": {
+     "days": 30,
+     "maxMB": 4096
+    }
+   }
+  },
+  {
+   "url": "**/api/games/checkpoints/c1/diff?*",
+   "json": {
+    "rel": "Assets/Scripts/Door.cs",
+    "binary": false,
+    "sizeBefore": 480,
+    "sizeNow": 612,
+    "diff": "--- a/Assets/Scripts/Door.cs\n+++ b/Assets/Scripts/Door.cs\n@@ -8,7 +8,12 @@ public class Door : MonoBehaviour\n {\n     public float openSpeed = 2f;\n     bool isOpen;\n-    void Update() { }\n+    void Update()\n+    {\n+        if (!isOpen) return;\n+        transform.position = Vector3.MoveTowards(transform.position, openPos, openSpeed * Time.deltaTime);\n+    }\n+    public void Open() { isOpen = true; }\n }\n"
+   }
+  },
+  {
+   "url": "**/api/games/inspect/files?*",
+   "json": {
+    "files": [
+     {
+      "path": "Assets/Scenes/Level1.unity",
+      "size": 9000
+     },
+     {
+      "path": "Assets/Scenes/Menu.unity",
+      "size": 9700
+     },
+     {
+      "path": "Assets/Prefabs/Door.prefab",
+      "size": 10400
+     },
+     {
+      "path": "Assets/Prefabs/Crate.prefab",
+      "size": 11100
+     },
+     {
+      "path": "Assets/Data/Settings.asset",
+      "size": 11800
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/games/inspect?*",
+   "json": {
+    "path": "Assets/Scenes/Level1.unity",
+    "objects": [
+     {
+      "id": "o1",
+      "name": "Player",
+      "components": [
+       {
+        "target": "t1",
+        "type": "Transform",
+        "fields": [
+         {
+          "name": "m_LocalPosition",
+          "value": "(0, 1, 0)",
+          "editable": true
+         }
+        ]
+       },
+       {
+        "target": "t2",
+        "type": "MonoBehaviour",
+        "script": "guid-p",
+        "fields": [
+         {
+          "name": "speed",
+          "value": "6",
+          "editable": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "o2",
+      "name": "Crate",
+      "components": [
+       {
+        "target": "t3",
+        "type": "Transform",
+        "fields": [
+         {
+          "name": "m_LocalPosition",
+          "value": "(4, 0.5, 2)",
+          "editable": true
+         },
+         {
+          "name": "m_LocalScale",
+          "value": "(1, 1, 1)",
+          "editable": true
+         }
+        ]
+       },
+       {
+        "target": "t4",
+        "type": "Rigidbody",
+        "fields": [
+         {
+          "name": "m_Mass",
+          "value": "1",
+          "editable": true
+         },
+         {
+          "name": "m_Drag",
+          "value": "0",
+          "editable": true
+         },
+         {
+          "name": "m_UseGravity",
+          "value": "true",
+          "editable": true
+         }
+        ]
+       },
+       {
+        "target": "t5",
+        "type": "BoxCollider",
+        "fields": [
+         {
+          "name": "m_IsTrigger",
+          "value": "false",
+          "editable": true
+         },
+         {
+          "name": "m_Size",
+          "value": "(1, 1, 1)",
+          "editable": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "o3",
+      "name": "Ground",
+      "components": [
+       {
+        "target": "t6",
+        "type": "Transform",
+        "fields": [
+         {
+          "name": "m_LocalScale",
+          "value": "(20, 1, 20)",
+          "editable": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "o4",
+      "name": "Door",
+      "components": [
+       {
+        "target": "t7",
+        "type": "Transform",
+        "fields": [
+         {
+          "name": "m_LocalPosition",
+          "value": "(-3, 1, 0)",
+          "editable": true
+         }
+        ]
+       }
+      ],
+      "prefab": {
+       "source": "guid-door",
+       "overrides": [
+        {
+         "target": "t7",
+         "name": "m_Name",
+         "value": "Door"
+        }
+       ]
+      }
+     }
+    ],
+    "names": {
+     "guid-door": "Assets/Prefabs/Door.prefab"
+    },
+    "readOnly": false,
+    "open": false,
+    "pending": [
+     {
+      "id": "pv1",
+      "target": "t4",
+      "name": "m_Mass",
+      "from": "1",
+      "to": "5"
+     },
+     {
+      "id": "pv2",
+      "target": "t4",
+      "name": "m_Drag",
+      "from": "0",
+      "to": "0.5"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "EngineWorkspaceSceneSplit",
+   "title": "סביבת עבודה במחשב: הסצנה ולידה התצוגה — עץ האובייקטים של Level1 ותמונה מהעורך, ו״פתיחה בצ׳אט״ למעלה",
+   "titleEn": "Workspace on a computer: the scene with the view beside it: Level1's object tree and a picture from the editor, with Open in chat on top",
+   "route": "#/games",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "height": 900,
+   "mocks": [
+    {
+     "url": "**/api/games/screenshot*",
+     "bodyBase64": "iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAACkUlEQVR4nO3R1W6WQRyE8bkcnALFv3r71d0dhyJV3N2lRYo7nHAlXAQXw/kmbDZh/7vJvJP8zieTB2tKs0IMa6vmhBjWVc8LMayvWRBi2FC7KMSwsW5JiGFT/Wkhhs0NZ4QYKhrPCjFsaTonxLC1fF6IYVvzBSGGypaLQgzbWy8JMexouyzEsLP9ihDDro6rQgy7O68JMezpui7EsLf7hhBDqeemEENV7y0hhuq+20IMNf13hBhqB+4KMdQN3hNiqB+6L8TQMPxAiKFx5KEQQ9PoIyGG8thjIYbm8SdCDC0TT639+f3rXxKsFxxaJ59Z8wROsF5waJtatuYJnGC94NA+vWLNEzjBesGhY99za57ACdYLDp37X1jzBE6wXnDoOvDSmidwgvVwqzOl/5f9hQPdB19Z8wROsB4uSuDsLxzoObRqzRM4wXq4KIGzv3Cg9/Bra57ACdbDRQmc/YUDfUfeWPMETrAeLkrg7C8c6D/61poncIL1cFECZ3/hwMCxd9Y8gROsh4sSOPsLBwZn3lvzBE6wHi5K4OwvHBg6/sGaJ3CC9XBRAmd/4cDwiY/WPIETrIeLEjj7CwdGTn6y5gmcYD1clMDZXzgweuqzNU/gBOvhogTO/sKBsdkv1jyBE6yHixI4+wsHxue+WvMETrAeLkrg7C8cmJj/Zs0TOMF6uCiBs79wYHLhuzVP4ATr4aIEzv7CganFH9Y8gROsh4sSOPsLB6aXflrzBE6wHi5K4OwvHKgsVwgxBSanwOQUmJwCk1NgcgpMToHJKTA5BSanwOQUmJwCk1NgcgpMToHJKTA5BSanwOQUmJwCk1NgcgpMToHJKTA5BSanwOQUmJwCk1NgcgpMToHJKTA5BSb3F7Z2t+Tt7M29AAAAAElFTkSuQmCC",
+     "contentType": "image/png"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-view button.primary"
+    },
+    {
+     "wait": ".ws-shot"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "EngineWorkspaceViewLive",
+   "title": "סביבת עבודה › תצוגה: ״חי״ דלוק (״עצור חי״), ״רענן תמונה״ כבוי בזמן החי, ובחירה עורך/משחק",
+   "titleEn": "Workspace › View: Live on (Stop live), Refresh picture off while live, and the Editor/Game choice",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/games/screenshot*",
+     "bodyBase64": "iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAACkUlEQVR4nO3R1W6WQRyE8bkcnALFv3r71d0dhyJV3N2lRYo7nHAlXAQXw/kmbDZh/7vJvJP8zieTB2tKs0IMa6vmhBjWVc8LMayvWRBi2FC7KMSwsW5JiGFT/Wkhhs0NZ4QYKhrPCjFsaTonxLC1fF6IYVvzBSGGypaLQgzbWy8JMexouyzEsLP9ihDDro6rQgy7O68JMezpui7EsLf7hhBDqeemEENV7y0hhuq+20IMNf13hBhqB+4KMdQN3hNiqB+6L8TQMPxAiKFx5KEQQ9PoIyGG8thjIYbm8SdCDC0TT639+f3rXxKsFxxaJ59Z8wROsF5waJtatuYJnGC94NA+vWLNEzjBesGhY99za57ACdYLDp37X1jzBE6wXnDoOvDSmidwgvVwqzOl/5f9hQPdB19Z8wROsB4uSuDsLxzoObRqzRM4wXq4KIGzv3Cg9/Bra57ACdbDRQmc/YUDfUfeWPMETrAeLkrg7C8c6D/61poncIL1cFECZ3/hwMCxd9Y8gROsh4sSOPsLBwZn3lvzBE6wHi5K4OwvHBg6/sGaJ3CC9XBRAmd/4cDwiY/WPIETrIeLEjj7CwdGTn6y5gmcYD1clMDZXzgweuqzNU/gBOvhogTO/sKBsdkv1jyBE6yHixI4+wsHxue+WvMETrAeLkrg7C8cmJj/Zs0TOMF6uCiBs79wYHLhuzVP4ATr4aIEzv7CganFH9Y8gROsh4sSOPsLB6aXflrzBE6wHi5K4OwvHKgsVwgxBSanwOQUmJwCk1NgcgpMToHJKTA5BSanwOQUmJwCk1NgcgpMToHJKTA5BSanwOQUmJwCk1NgcgpMToHJKTA5BSanwOQUmJwCk1NgcgpMToHJKTA5BSb3F7Z2t+Tt7M29AAAAAElFTkSuQmCC",
+     "contentType": "image/png"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"תצוגה\")"
+    },
+    {
+     "click": ".ws-view button[aria-pressed]:has-text(\"חי\")"
+    },
+    {
+     "wait": ".ws-shot"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "EngineWorkspaceViewLoading",
+   "title": "סביבת עבודה › תצוגה בזמן צילום: הכפתור ״מצלם…״ כבוי עד שהעורך מחזיר תמונה",
+   "titleEn": "Workspace › View while capturing: the button reads Capturing… and stays off until the editor sends a picture",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/games/screenshot*",
+     "bodyBase64": "iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAACkUlEQVR4nO3R1W6WQRyE8bkcnALFv3r71d0dhyJV3N2lRYo7nHAlXAQXw/kmbDZh/7vJvJP8zieTB2tKs0IMa6vmhBjWVc8LMayvWRBi2FC7KMSwsW5JiGFT/Wkhhs0NZ4QYKhrPCjFsaTonxLC1fF6IYVvzBSGGypaLQgzbWy8JMexouyzEsLP9ihDDro6rQgy7O68JMezpui7EsLf7hhBDqeemEENV7y0hhuq+20IMNf13hBhqB+4KMdQN3hNiqB+6L8TQMPxAiKFx5KEQQ9PoIyGG8thjIYbm8SdCDC0TT639+f3rXxKsFxxaJ59Z8wROsF5waJtatuYJnGC94NA+vWLNEzjBesGhY99za57ACdYLDp37X1jzBE6wXnDoOvDSmidwgvVwqzOl/5f9hQPdB19Z8wROsB4uSuDsLxzoObRqzRM4wXq4KIGzv3Cg9/Bra57ACdbDRQmc/YUDfUfeWPMETrAeLkrg7C8c6D/61poncIL1cFECZ3/hwMCxd9Y8gROsh4sSOPsLBwZn3lvzBE6wHi5K4OwvHBg6/sGaJ3CC9XBRAmd/4cDwiY/WPIETrIeLEjj7CwdGTn6y5gmcYD1clMDZXzgweuqzNU/gBOvhogTO/sKBsdkv1jyBE6yHixI4+wsHxue+WvMETrAeLkrg7C8cmJj/Zs0TOMF6uCiBs79wYHLhuzVP4ATr4aIEzv7CganFH9Y8gROsh4sSOPsLB6aXflrzBE6wHi5K4OwvHKgsVwgxBSanwOQUmJwCk1NgcgpMToHJKTA5BSanwOQUmJwCk1NgcgpMToHJKTA5BSanwOQUmJwCk1NgcgpMToHJKTA5BSanwOQUmJwCk1NgcgpMToHJKTA5BSb3F7Z2t+Tt7M29AAAAAElFTkSuQmCC",
+     "contentType": "image/png",
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"תצוגה\")"
+    },
+    {
+     "click": ".ws-view button.primary"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "EngineWorkspaceConsoleErrors",
+   "title": "סביבת עבודה › קונסולה: הסינון ״שגיאות״ — שתי שגיאות באדום (CS0103 ו-NullReference) עם קובץ ושורה",
+   "titleEn": "Workspace › Console: the Errors filter: two red errors (CS0103 and a NullReference) with file and line",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/games/console*",
+     "json": {
+      "lines": [
+       {
+        "level": "error",
+        "text": "Assets/Scripts/Door.cs(14,9): error CS0103: The name 'opened' does not exist in the current context"
+       },
+       {
+        "level": "error",
+        "text": "NullReferenceException: Object reference not set to an instance of an object  at Torch.Update () Assets/Scripts/Torch.cs:22"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"קונסולה\")"
+    },
+    {
+     "click": ".ws-console button:has-text(\"שגיאות\")"
+    },
+    {
+     "wait": ".ws-log li"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "EngineWorkspaceConsoleEmpty",
+   "title": "סביבת עבודה › קונסולה ריקה: ״אין שורות ברמה הזו.״ — העורך נקי",
+   "titleEn": "Workspace › Console empty: \"No lines at this level.\": the editor is clean",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/games/console*",
+     "json": {
+      "lines": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"קונסולה\")"
+    },
+    {
+     "wait": ".ws-console p.muted"
+    }
+   ]
+  },
+  {
+   "id": "EngineWorkspaceConsoleLoading",
+   "title": "סביבת עבודה › קונסולה בטעינה: ״טוען…״ על כפתור הרענון עד שהעורך עונה",
+   "titleEn": "Workspace › Console loading: Loading… on the refresh button until the editor answers",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/games/console*",
+     "json": {
+      "lines": [
+       {
+        "level": "error",
+        "text": "Assets/Scripts/Door.cs(14,9): error CS0103: The name 'opened' does not exist in the current context"
+       },
+       {
+        "level": "error",
+        "text": "NullReferenceException: Object reference not set to an instance of an object  at Torch.Update () Assets/Scripts/Torch.cs:22"
+       },
+       {
+        "level": "warn",
+        "text": "The referenced script (Unknown) on this Behaviour is missing!"
+       },
+       {
+        "level": "warn",
+        "text": "Shader warning in 'Lit': implicit truncation of vector type"
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"קונסולה\")"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "EngineWorkspaceConsoleError",
+   "title": "סביבת עבודה › קונסולה: Unity סגור — הודעה אדומה ״פתח את הפרויקט ב-Unity עם הגשר״ ו״רענן״ זמין",
+   "titleEn": "Workspace › Console: Unity is closed: a red note to open the project in Unity with the bridge, Refresh still on",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/games/console*",
+     "status": 409,
+     "json": {
+      "error": "פתח את הפרויקט ב-Unity (עם הגשר של KesherAI) כדי לקרוא את הקונסולה."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"קונסולה\")"
+    },
+    {
+     "wait": ".ws-console .games-problem"
+    }
+   ]
+  },
+  {
+   "id": "EngineWorkspaceGraphs",
+   "title": "סביבת עבודה › גרפים (Unity): הסבר שעורך הצמתים עובד גם כשהמנוע סגור, ו״פתיחת עורך הצמתים״",
+   "titleEn": "Workspace › Graphs (Unity): the node editor works with the engine closed, and Open the node editor",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"גרפים\")"
+    },
+    {
+     "wait": ".ws-graphs"
+    }
+   ]
+  },
+  {
+   "id": "EngineWorkspaceGraphsGodot",
+   "title": "סביבת עבודה › גרפים (Godot): ״ל-Godot אין עדיין עורך צמתים״ — הפניה ללשונית קוד, בלי כפתור",
+   "titleEn": "Workspace › Graphs (Godot): no node editor for Godot yet: points to the Code tab, no button",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"Platformer\") >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"גרפים\")"
+    },
+    {
+     "wait": ".ws-graphs"
+    }
+   ]
+  },
+  {
+   "id": "EngineWorkspaceEn",
+   "title": "סביבת עבודה באנגלית: שבע הלשוניות, והסצנה Level1 פתוחה",
+   "titleEn": "Workspace in English: the seven tabs, with the Level1 scene open",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/games/screenshot*",
+     "bodyBase64": "iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAACkUlEQVR4nO3R1W6WQRyE8bkcnALFv3r71d0dhyJV3N2lRYo7nHAlXAQXw/kmbDZh/7vJvJP8zieTB2tKs0IMa6vmhBjWVc8LMayvWRBi2FC7KMSwsW5JiGFT/Wkhhs0NZ4QYKhrPCjFsaTonxLC1fF6IYVvzBSGGypaLQgzbWy8JMexouyzEsLP9ihDDro6rQgy7O68JMezpui7EsLf7hhBDqeemEENV7y0hhuq+20IMNf13hBhqB+4KMdQN3hNiqB+6L8TQMPxAiKFx5KEQQ9PoIyGG8thjIYbm8SdCDC0TT639+f3rXxKsFxxaJ59Z8wROsF5waJtatuYJnGC94NA+vWLNEzjBesGhY99za57ACdYLDp37X1jzBE6wXnDoOvDSmidwgvVwqzOl/5f9hQPdB19Z8wROsB4uSuDsLxzoObRqzRM4wXq4KIGzv3Cg9/Bra57ACdbDRQmc/YUDfUfeWPMETrAeLkrg7C8c6D/61poncIL1cFECZ3/hwMCxd9Y8gROsh4sSOPsLBwZn3lvzBE6wHi5K4OwvHBg6/sGaJ3CC9XBRAmd/4cDwiY/WPIETrIeLEjj7CwdGTn6y5gmcYD1clMDZXzgweuqzNU/gBOvhogTO/sKBsdkv1jyBE6yHixI4+wsHxue+WvMETrAeLkrg7C8cmJj/Zs0TOMF6uCiBs79wYHLhuzVP4ATr4aIEzv7CganFH9Y8gROsh4sSOPsLB6aXflrzBE6wHi5K4OwvHKgsVwgxBSanwOQUmJwCk1NgcgpMToHJKTA5BSanwOQUmJwCk1NgcgpMToHJKTA5BSanwOQUmJwCk1NgcgpMToHJKTA5BSanwOQUmJwCk1NgcgpMToHJKTA5BSb3F7Z2t+Tt7M29AAAAAElFTkSuQmCC",
+     "contentType": "image/png"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"Workspace\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws .games-hit:has-text(\"Level1\")"
+    },
+    {
+     "wait": ".games-insp-objs"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "EngineWorkspaceConsoleEn",
+   "title": "סביבת עבודה באנגלית › קונסולה: Warnings+ עם שגיאות ואזהרות",
+   "titleEn": "Workspace in English › Console: Warnings+ with errors and warnings",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/games/console*",
+     "json": {
+      "lines": [
+       {
+        "level": "error",
+        "text": "Assets/Scripts/Door.cs(14,9): error CS0103: The name 'opened' does not exist in the current context"
+       },
+       {
+        "level": "error",
+        "text": "NullReferenceException: Object reference not set to an instance of an object  at Torch.Update () Assets/Scripts/Torch.cs:22"
+       },
+       {
+        "level": "warn",
+        "text": "The referenced script (Unknown) on this Behaviour is missing!"
+       },
+       {
+        "level": "warn",
+        "text": "Shader warning in 'Lit': implicit truncation of vector type"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"Workspace\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"Console\")"
+    },
+    {
+     "wait": ".ws-log li"
+    }
+   ]
+  },
+  {
+   "id": "EngineWorkspaceViewErrorEn",
+   "title": "סביבת עבודה באנגלית › תצוגה: העורך סגור — שגיאה אדומה במקום תמונה",
+   "titleEn": "Workspace in English › View: the editor is closed: a red error instead of a picture",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/games/screenshot*",
+     "status": 409,
+     "json": {
+      "error": "Open the project in Unity (with the KesherAI bridge) first.",
+      "code": "no-shot"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"Workspace\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"View\")"
+    },
+    {
+     "click": ".ws-view button.primary"
+    },
+    {
+     "wait": ".ws-view .games-problem"
+    }
+   ]
+  }
+ ]
+}

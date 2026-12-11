@@ -1,0 +1,305 @@
+{
+ "group": "מודלים · Models",
+ "now": "2026-12-10T10:00:00Z",
+ "boards": [
+  {
+   "id": "DebateOff",
+   "title": "מודלים › צ'אט: \"בדיקת צוות לתשובות\" כבויה — מתג והסבר: מתכנן, תשובה ומבקר שמבקש תיקון אחד",
+   "titleEn": "Models › Chat: \"Team check for answers\" off: the switch and the explanation (planner, answer, a critic asking for one fix)",
+   "route": "#/models",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat/effort",
+     "json": {
+      "on": false
+     }
+    },
+    {
+     "url": "**/api/chat/debate",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "model": "main",
+      "tokenBudget": 1500,
+      "maxRevisions": 1
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section[aria-label=\"בדיקת צוות\"]"
+    },
+    {
+     "top": "section[aria-label=\"בדיקת צוות\"]"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DebateOnSame",
+   "title": "בדיקת צוות דלוקה: המבקר \"אותו מודל\", תקציב 1500 טוקנים לעוזרים בכל תשובה",
+   "titleEn": "Team check on: the critic is \"Same model\", a 1500-token helper budget per answer",
+   "route": "#/models",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat/debate",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "model": "main",
+      "tokenBudget": 1500,
+      "maxRevisions": 1
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section[aria-label=\"בדיקת צוות\"]"
+    },
+    {
+     "top": "section[aria-label=\"בדיקת צוות\"]"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DebateOnAuto",
+   "title": "בדיקת צוות דלוקה: \"משפחה אחרת אם טעון\" עם ההסבר, ותקציב 3000",
+   "titleEn": "Team check on: \"Another family if loaded\" with its note, and a 3000 budget",
+   "route": "#/models",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat/debate",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "model": "auto",
+      "tokenBudget": 3000,
+      "maxRevisions": 1
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section[aria-label=\"בדיקת צוות\"]"
+    },
+    {
+     "top": "section[aria-label=\"בדיקת צוות\"]"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DebateTurnOn",
+   "title": "בדיקת צוות: לחיצה על המתג מדליקה אותה, והבחירות של המבקר והתקציב נפתחות מתחתיו",
+   "titleEn": "Team check: ticking the switch turns it on and the critic and budget choices open under it",
+   "route": "#/models",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat/debate",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "model": "main",
+      "tokenBudget": 800,
+      "maxRevisions": 1
+     }
+    },
+    {
+     "url": "**/api/chat/debate",
+     "method": "PUT",
+     "json": {
+      "on": true,
+      "model": "main",
+      "tokenBudget": 800,
+      "maxRevisions": 1
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section[aria-label=\"בדיקת צוות\"]"
+    },
+    {
+     "top": "section[aria-label=\"בדיקת צוות\"]"
+    },
+    {
+     "click": "section[aria-label=\"בדיקת צוות\"] input[type=checkbox]"
+    },
+    {
+     "wait": "section[aria-label=\"בדיקת צוות\"] .stack"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DebateSaveError",
+   "title": "בדיקת צוות: השמירה נכשלה — הודעה קופצת עם הסיבה, והמתג נשאר כמו שהיה",
+   "titleEn": "Team check: saving failed: a toast with the reason, and the switch stays as it was",
+   "route": "#/models",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat/debate",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "model": "main",
+      "tokenBudget": 1500,
+      "maxRevisions": 1
+     }
+    },
+    {
+     "url": "**/api/chat/debate",
+     "method": "PUT",
+     "status": 500,
+     "json": {
+      "error": "Could not save the settings file."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section[aria-label=\"בדיקת צוות\"]"
+    },
+    {
+     "top": "section[aria-label=\"בדיקת צוות\"]"
+    },
+    {
+     "click": "section[aria-label=\"בדיקת צוות\"] input[type=checkbox]"
+    },
+    {
+     "wait": ".toast"
+    }
+   ]
+  },
+  {
+   "id": "DebateOnEn",
+   "title": "בדיקת צוות באנגלית: דלוקה, משפחה אחרת, תקציב 1500",
+   "titleEn": "Team check in English: on, another family, budget 1500",
+   "route": "#/models",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat/debate",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "model": "auto",
+      "tokenBudget": 1500,
+      "maxRevisions": 1
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section[aria-label=\"Team check\"]"
+    },
+    {
+     "top": "section[aria-label=\"Team check\"]"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DebateOffEn",
+   "title": "בדיקת צוות באנגלית: כבויה עם ההסבר",
+   "titleEn": "Team check in English: off, with the explanation",
+   "route": "#/models",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat/debate",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "model": "main",
+      "tokenBudget": 1500,
+      "maxRevisions": 1
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section[aria-label=\"Team check\"]"
+    },
+    {
+     "top": "section[aria-label=\"Team check\"]"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}

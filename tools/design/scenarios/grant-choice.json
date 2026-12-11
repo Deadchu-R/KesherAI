@@ -1,0 +1,810 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-10T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/gc1",
+   "method": "GET",
+   "json": {
+    "id": "gc1",
+    "projectId": null,
+    "title": "לתקן את כפתור השליחה",
+    "kind": "code",
+    "modelId": "qwen3-coder",
+    "mode": "ask",
+    "workspace": "D:/Games/Arena",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "1m"
+    },
+    "messageCount": 3,
+    "session": {
+     "id": "gc1",
+     "status": "waiting",
+     "modelId": "qwen3-coder",
+     "mode": "ask",
+     "workspace": "D:/Games/Arena",
+     "pendingApprovals": [
+      "r1"
+     ],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "user",
+      "text": "תקן את הצבע של כפתור השליחה בקובץ הסגנונות"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "מצאתי את זה ב-src/ui/send.css. אני משנה שורה אחת."
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "1m"
+      },
+      "type": "approval_request",
+      "requestId": "r1",
+      "callId": "cr1",
+      "name": "write_file",
+      "input": {
+       "path": "D:/Games/Arena/src/ui/send.css"
+      },
+      "preview": "--- a/src/ui/send.css\n+++ b/src/ui/send.css\n@@ -3,3 +3,3 @@\n .send {\n-  background: #2d3a8c;\n+  background: #3b4fd1;\n }",
+      "reason": "Writing a file needs your approval in this mode.",
+      "purpose": "הצבע של כפתור השליחה כהה מדי על הרקע; אני מבהיר אותו.",
+      "folder": "D:/Games/Arena"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/gc1/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/gc1/helpers",
+   "json": {
+    "runs": [],
+    "plans": []
+   }
+  },
+  {
+   "url": "**/api/conversations/gc1/quick-actions",
+   "json": {
+    "names": []
+   }
+  },
+  {
+   "url": "**/api/conversations/gc2",
+   "method": "GET",
+   "json": {
+    "id": "gc2",
+    "projectId": null,
+    "title": "לבדוק את ה-PR ב-GitHub",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "1m"
+    },
+    "messageCount": 3,
+    "session": {
+     "id": "gc2",
+     "status": "waiting",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [
+      "r2"
+     ],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "user",
+      "text": "תפתח את ה-PR האחרון ב-GitHub ותסמן אותו כמוכן לבדיקה"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "פתחתי את הדף. כדי לסמן צריך ללחוץ על \"Ready for review\"."
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "1m"
+      },
+      "type": "approval_request",
+      "requestId": "r2",
+      "callId": "cr2",
+      "name": "browser_click",
+      "input": {
+       "selector": "button:has-text(\"Ready for review\")"
+      },
+      "preview": "click: button \"Ready for review\"\non: https://github.com/kesher/app/pull/95",
+      "reason": "Clicking on a web page needs your approval.",
+      "scope": "site:github.com"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/gc2/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/gc2/helpers",
+   "json": {
+    "runs": [],
+    "plans": []
+   }
+  },
+  {
+   "url": "**/api/conversations/gc2/quick-actions",
+   "json": {
+    "names": []
+   }
+  },
+  {
+   "url": "**/api/conversations/gc3",
+   "method": "GET",
+   "json": {
+    "id": "gc3",
+    "projectId": null,
+    "title": "מחירי טיסות לאילת",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "1m"
+    },
+    "messageCount": 3,
+    "session": {
+     "id": "gc3",
+     "status": "waiting",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [
+      "r3"
+     ],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "user",
+      "text": "תמצא לי טיסה זולה לאילת ביום חמישי"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "שלחתי סוכן מחקר לבדוק מחירים בכמה אתרים."
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "1m"
+      },
+      "type": "approval_request",
+      "requestId": "r3",
+      "callId": "cr3",
+      "name": "run_command",
+      "input": {
+       "command": "curl -s https://api.example-flights.test/eilat?date=2026-12-17"
+      },
+      "preview": "curl -s https://api.example-flights.test/eilat?date=2026-12-17",
+      "reason": "Running a command needs your approval in this mode.",
+      "folder": "C:/Users/roee/KesherAI/scratch",
+      "helper": {
+       "id": "h1",
+       "title": "מחירי טיסות",
+       "kind": "research"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/gc3/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/gc3/helpers",
+   "json": {
+    "runs": [],
+    "plans": []
+   }
+  },
+  {
+   "url": "**/api/conversations/gc3/quick-actions",
+   "json": {
+    "names": []
+   }
+  },
+  {
+   "url": "**/api/conversations/gc4",
+   "method": "GET",
+   "json": {
+    "id": "gc4",
+    "projectId": null,
+    "title": "לנקות את תיקיית הבנייה",
+    "kind": "code",
+    "modelId": "qwen3-coder",
+    "mode": "ask",
+    "workspace": "D:/Games/Arena",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "1m"
+    },
+    "messageCount": 2,
+    "session": {
+     "id": "gc4",
+     "status": "waiting",
+     "modelId": "qwen3-coder",
+     "mode": "ask",
+     "workspace": "D:/Games/Arena",
+     "pendingApprovals": [
+      "r4"
+     ],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "user",
+      "text": "תנקה את תיקיית build ותבנה מחדש"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "1m"
+      },
+      "type": "approval_request",
+      "requestId": "r4",
+      "callId": "cr4",
+      "name": "run_command",
+      "input": {
+       "command": "Remove-Item -Recurse -Force build"
+      },
+      "preview": "Remove-Item -Recurse -Force build",
+      "reason": "This command deletes files, so it always needs your approval.",
+      "folder": "D:/Games/Arena"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/gc4/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/gc4/helpers",
+   "json": {
+    "runs": [],
+    "plans": []
+   }
+  },
+  {
+   "url": "**/api/conversations/gc4/quick-actions",
+   "json": {
+    "names": []
+   }
+  },
+  {
+   "url": "**/api/conversations/gc5",
+   "method": "GET",
+   "json": {
+    "id": "gc5",
+    "projectId": null,
+    "title": "לתקן את כפתור השליחה",
+    "kind": "code",
+    "modelId": "qwen3-coder",
+    "mode": "ask",
+    "workspace": "D:/Games/Arena",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "1m"
+    },
+    "messageCount": 6,
+    "session": {
+     "id": "gc5",
+     "status": "idle",
+     "modelId": "qwen3-coder",
+     "mode": "ask",
+     "workspace": "D:/Games/Arena",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "6m"
+      },
+      "type": "user",
+      "text": "תקן את הצבע של כפתור השליחה ותריץ את הבדיקות"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "5m"
+      },
+      "type": "approval_request",
+      "requestId": "r5",
+      "callId": "cr5",
+      "name": "write_file",
+      "input": {
+       "path": "D:/Games/Arena/src/ui/send.css"
+      },
+      "preview": "--- a/src/ui/send.css\n+++ b/src/ui/send.css\n@@ -3,3 +3,3 @@\n .send {\n-  background: #2d3a8c;\n+  background: #3b4fd1;\n }",
+      "reason": "Writing a file needs your approval in this mode.",
+      "purpose": "הצבע של כפתור השליחה כהה מדי על הרקע; אני מבהיר אותו.",
+      "folder": "D:/Games/Arena"
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "4m"
+      },
+      "type": "approval_result",
+      "requestId": "r5",
+      "decision": "allow"
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "approval_request",
+      "requestId": "r6",
+      "callId": "cr6",
+      "name": "run_command",
+      "input": {
+       "command": "pnpm test"
+      },
+      "preview": "pnpm test",
+      "reason": "Running a command needs your approval in this mode.",
+      "folder": "D:/Games/Arena"
+     },
+     {
+      "seq": 5,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "approval_result",
+      "requestId": "r6",
+      "decision": "deny",
+      "feedback": "לא עכשיו, רק את הצבע"
+     },
+     {
+      "seq": 6,
+      "at": {
+       "$ago": "1m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "שיניתי את הצבע ב-send.css. לא הרצתי את הבדיקות, כמו שביקשת."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/gc5/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/gc5/helpers",
+   "json": {
+    "runs": [],
+    "plans": []
+   }
+  },
+  {
+   "url": "**/api/conversations/gc5/quick-actions",
+   "json": {
+    "names": []
+   }
+  },
+  {
+   "url": "**/api/conversations/gc6",
+   "method": "GET",
+   "json": {
+    "id": "gc6",
+    "projectId": null,
+    "title": "Fix the send button",
+    "kind": "code",
+    "modelId": "qwen3-coder",
+    "mode": "ask",
+    "workspace": "D:/Games/Arena",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "1m"
+    },
+    "messageCount": 3,
+    "session": {
+     "id": "gc6",
+     "status": "waiting",
+     "modelId": "qwen3-coder",
+     "mode": "ask",
+     "workspace": "D:/Games/Arena",
+     "pendingApprovals": [
+      "r1"
+     ],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "user",
+      "text": "Fix the send button's colour in the stylesheet"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "Found it in src/ui/send.css. I am changing one line."
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "1m"
+      },
+      "type": "approval_request",
+      "requestId": "r1",
+      "callId": "cr1",
+      "name": "write_file",
+      "input": {
+       "path": "D:/Games/Arena/src/ui/send.css"
+      },
+      "preview": "--- a/src/ui/send.css\n+++ b/src/ui/send.css\n@@ -3,3 +3,3 @@\n .send {\n-  background: #2d3a8c;\n+  background: #3b4fd1;\n }",
+      "reason": "Writing a file needs your approval in this mode.",
+      "purpose": "The send button's colour is too dark on the background; I am making it lighter.",
+      "folder": "D:/Games/Arena"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/gc6/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/gc6/helpers",
+   "json": {
+    "runs": [],
+    "plans": []
+   }
+  },
+  {
+   "url": "**/api/conversations/gc6/quick-actions",
+   "json": {
+    "names": []
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "GrantChoiceList",
+   "title": "כרטיס אישור בצ'אט: \"לכמה זמן לאשר\" פתוח — הפעם, לצ'אט הזה, לשעה, ליום, עד שאבטל",
+   "titleEn": "Approval card in a chat: \"Allow for how long\" open: This time, For this chat, For 1 hour, For 24 hours, Until I revoke",
+   "route": "#/c/gc1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "steps": [
+    {
+     "wait": ".approval .grant-pick"
+    },
+    {
+     "click": ".approval .grant-pick"
+    },
+    {
+     "wait": "[role=option]"
+    }
+   ]
+  },
+  {
+   "id": "GrantChoiceChat",
+   "title": "לכמה זמן לאשר: \"לצ'אט הזה\" — הכפתור הופך ל\"אשר לצ'אט הזה\" ומתחתיו \"רק בתיקייה ui\"",
+   "titleEn": "Allow for how long: \"For this chat\": the button becomes \"Allow for this chat\" with \"Only in the ui folder\" under it",
+   "route": "#/c/gc1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "steps": [
+    {
+     "wait": ".approval .grant-pick"
+    },
+    {
+     "click": ".approval .grant-pick"
+    },
+    {
+     "click": "[role=option] >> nth=1"
+    },
+    {
+     "wait": ".approval .grant-where"
+    },
+    {
+     "waitMs": 200
+    }
+   ]
+  },
+  {
+   "id": "GrantChoiceRevoke",
+   "title": "לכמה זמן לאשר: \"עד שאבטל\" — \"אשר עד שאבטל\" והשורה \"אפשר לבטל בהגדרות › אישורים\"",
+   "titleEn": "Allow for how long: \"Until I revoke\": \"Allow until I revoke\" and the line \"Revoke in Settings › Approvals\"",
+   "route": "#/c/gc1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "steps": [
+    {
+     "wait": ".approval .grant-pick"
+    },
+    {
+     "click": ".approval .grant-pick"
+    },
+    {
+     "click": "[role=option] >> nth=4"
+    },
+    {
+     "wait": ".approval .grant-where"
+    },
+    {
+     "waitMs": 200
+    }
+   ]
+  },
+  {
+   "id": "GrantChoiceSite",
+   "title": "אישור בדפדפן: \"לשעה\" ב-github.com — \"רק ב-github.com\", בלי כפתור \"עוד\" (האישור הוא לאתר)",
+   "titleEn": "Browser approval: \"For 1 hour\" on github.com: \"Only on github.com\", no More button (the grant is for the site)",
+   "route": "#/c/gc2",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "steps": [
+    {
+     "wait": ".approval .grant-pick"
+    },
+    {
+     "click": ".approval .grant-pick"
+    },
+    {
+     "click": "[role=option] >> nth=2"
+    },
+    {
+     "wait": ".approval .grant-where"
+    },
+    {
+     "waitMs": 200
+    }
+   ]
+  },
+  {
+   "id": "GrantChoiceHelper",
+   "title": "סוכן מחקר מבקש להריץ פקודה: הרשימה בלי \"עד שאבטל\" (אישור לסוכן נשאר רק בצ'אט שלו)",
+   "titleEn": "A research agent asks to run a command: the list has no \"Until I revoke\" (a helper's grant stays in its chat)",
+   "route": "#/c/gc3",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "steps": [
+    {
+     "wait": ".approval .grant-pick"
+    },
+    {
+     "click": ".approval .grant-pick"
+    },
+    {
+     "wait": "[role=option]"
+    }
+   ]
+  },
+  {
+   "id": "GrantChoiceAlwaysAsk",
+   "title": "פקודה שמוחקת קבצים: אזהרה ⚠, רק \"אשר\" ו\"דחה\" — בלי בחירת זמן ובלי \"עוד\"",
+   "titleEn": "A command that deletes files: a ⚠ warning, only Allow and Deny: no time picker and no More",
+   "route": "#/c/gc4",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "steps": [
+    {
+     "wait": ".approval .ap-danger"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "GrantChoiceDone",
+   "title": "אחרי ההחלטה: השורות המקופלות \"לשנות את …send.css · אושר\" ו\"pnpm test · נדחה\" עם תשובת המודל",
+   "titleEn": "After deciding: the folded lines \"change …send.css · allowed\" and \"pnpm test · denied\" with the model's answer",
+   "route": "#/c/gc5",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".approval-done"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "GrantChoiceListEn",
+   "title": "כרטיס אישור באנגלית: Allow for how long פתוח",
+   "titleEn": "Approval card in English: \"Allow for how long\" open",
+   "route": "#/c/gc6",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "steps": [
+    {
+     "wait": ".approval .grant-pick"
+    },
+    {
+     "click": ".approval .grant-pick"
+    },
+    {
+     "wait": "[role=option]"
+    }
+   ]
+  },
+  {
+   "id": "GrantChoiceDayEn",
+   "title": "כרטיס אישור באנגלית: For 24 hours — \"Allow for 24 hours\" ו-\"Only in the ui folder\"",
+   "titleEn": "Approval card in English: For 24 hours: \"Allow for 24 hours\" and \"Only in the ui folder\"",
+   "route": "#/c/gc6",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "steps": [
+    {
+     "wait": ".approval .grant-pick"
+    },
+    {
+     "click": ".approval .grant-pick"
+    },
+    {
+     "click": "[role=option] >> nth=3"
+    },
+    {
+     "wait": ".approval .grant-where"
+    },
+    {
+     "waitMs": 200
+    }
+   ]
+  }
+ ]
+}

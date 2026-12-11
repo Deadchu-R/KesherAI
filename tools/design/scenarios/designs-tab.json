@@ -1,0 +1,3637 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-12T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/design-proposals/publish-folder",
+   "method": "GET",
+   "json": {
+    "dir": "G:\\My Drive\\KesherAI",
+    "isDefault": false,
+    "check": {
+     "exists": true,
+     "writable": true,
+     "reason": "",
+     "looksLikeDrive": true
+    },
+    "approved": 3,
+    "lastBatch": {
+     "batchId": "b-20261212T040000Z-7c2e",
+     "at": {
+      "$ago": "6h"
+     },
+     "dir": "G:\\My Drive\\KesherAI",
+     "written": 4,
+     "failed": [
+      {
+       "id": "d-20261211-d1",
+       "error": "לעיצוב הזה אין דף לכתוב."
+      }
+     ]
+    },
+    "drive": {
+     "available": true,
+     "on": true
+    },
+    "lastDrive": {
+     "uploaded": 9,
+     "total": 11,
+     "pending": [
+      {
+       "file": "tasks-search-r-20261210-12/board.html",
+       "error": "המכסה היומית של Drive נגמרה"
+      },
+      {
+       "file": "tasks-search-r-20261210-12/phone.png"
+      }
+     ],
+     "link": "https://drive.google.com/drive/folders/1kesherDesignsBatch7c2e",
+     "designs": [
+      {
+       "folder": "pc-health-r-20261210-15",
+       "link": "https://drive.google.com/drive/folders/1kesherPcHealth",
+       "board": "https://drive.google.com/file/d/1kesherPcHealthBoard/view"
+      },
+      {
+       "folder": "travel-r-20261206-31",
+       "link": "https://drive.google.com/drive/folders/1kesherTravel",
+       "board": "https://drive.google.com/file/d/1kesherTravelBoard/view"
+      },
+      {
+       "folder": "chat-composer-r-20261209-40",
+       "link": "https://drive.google.com/drive/folders/1kesherComposer"
+      }
+     ]
+    },
+    "incoming": [
+     {
+      "id": "gi-1",
+      "file": "gemini-2026-12-12-lead-card.html",
+      "title": "כרטיס שיחת הניהול (מצ'אט Gemini)",
+      "partial": false,
+      "savedAt": {
+       "$ago": "50m"
+      }
+     },
+     {
+      "id": "gi-2",
+      "file": "gemini-2026-12-11-settings.html",
+      "title": "הגדרות › תיקיית פרסום",
+      "partial": true,
+      "savedAt": {
+       "$ago": "1d"
+      }
+     },
+     {
+      "id": "gi-3",
+      "file": "gemini-2026-12-10-downloads.html",
+      "title": "מסך ההורדות",
+      "partial": false,
+      "savedAt": {
+       "$ago": "2d"
+      },
+      "folder": {
+       "path": "G:\\My Drive\\KesherAI\\incoming-downloads",
+       "at": {
+        "$ago": "2d"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/design-proposals/*/shot/phone*",
+   "bodyBase64": "iVBORw0KGgoAAAANSUhEUgAAAMMAAAGGCAIAAABJ/6KWAAADj0lEQVR42u3cQQ3DMAxA0WBoAVQahp18CpBiGJPyGMuOwlRLaZI+6SNw3smJUrbtJeUrRiCSRJJIkkgSSSJJJEkk3VFEnTuSSCKJJJJIIkkkkUQSSSSRJJJIIokkkkiS2xKJJJEkkkSSRJJIEklSWZZVykeSSBJJIkkiSSSJJJEkkSSSRJJIkkgSSSJJuijJM66HR5JIEkkiiSSRJJJEkkgiSSSJJJFkmiQ1kzT9z69DfEBLkkgiiSSSSCKJJJJEEkkkkUSSzaTsuEUSSSJJJIkkkUSSSJLNpP0hSSSRRBJJJJFEEkkkkUQSSSSRRBJJspkkSSSJJJEkkkgSSSJJJJEkkkSSSBJJeUn7cQ4XIiSRRBJJJJFEEkkkkUQSSSSRRJJIIokkkkgiiSSSRBJJJJFEkkgiSSSJJJFEkkgSSSJJJK1SPpJEkkgSSRJJIkkkiSSJJJEkkkSSG1x5CyCSRJJIIkkkiSSRRJJIEkkiSSSRpE4kRVR1HkkiSSSRRBJJIkkkOSeSSCLJZlJ23CJJJJEkkkSSSCJJJMn7pOH3eCSRRBJJJJFEEkkkkUQSSSSRRBJJJJkmSSSJJJEkkkgSSSJJJIkkkkSSSBJJIomk7nt/P3dFEkkkiSSRRBJJJJFEkkgiiSSSSCKJJJJEEkkkkSQ3uCJJJJEkkkSSSCJJJIkkkSSSpGwkiSSRJJIkkkSSSBJJEkkiSSSJJDe48hZAJIkkkUSSSBJJIokkkSSSRJJIIkmdSIqo+jOSSCKJJJJIIokkkUQSSSSRRBJJJMlmkiSRJJJEkkgiSSSJJJFkM2nnSRJJJIkkB0kSSSSRJJJEEkkk2UyKJJEkkkgSSSJJJIkkkkSSSBJJIokkkSSSRBJJJJEkkkSSSCJJJIkkkSSSSBJJIkkkmSZJJIkkkSSSSBJJIkkkiSSS1FqSRJJIEkkiSSJJJIkkiSSRJJJEkkSSSBJJIkkiSSSJJIkkkSSSRJJEkkgSSSJJIkkkiSSRZAQiSSSJJIkkkSSSRJJEkkgSSSJJIkkkiSSJJJEkkkSSRJJIEkkiSSJJJIkkiSSRJJJEkkSSSNKMkvbj1JMjSSSJJJFEkkgSSSJJJJEkkkSSSDJNkkgSSSJJJJEkkkSSSBJJJIkkkSSSRBJJIkkkiSSSRJJIEkkiiSSRJJJEkkjyO6D8MymSRJJEkkgSSSLJFESSSBJJEkkiSSSJJIkkte4HLC6PASQYI3IAAAAASUVORK5CYII=",
+   "contentType": "image/png"
+  },
+  {
+   "url": "**/api/design-proposals/*/shot/desktop*",
+   "bodyBase64": "iVBORw0KGgoAAAANSUhEUgAAAoAAAAE2CAIAAAB+1LSBAAAHm0lEQVR42u3dwa3qMBCG0dSQFBCJGljNyoVQA53QB13CjgZQbM/4SKcC/DPfexvudp43Otj3AwB+NmkUYAAEWIABEGAEGAABFmAABBgBBkCABRgAAUaAARBgAQZAgAUYAARYgAEQYAEGQIARYAAEWIABEGAEGAABFmAABBgBBkCABRgAARZgABBgAQYgTYAjGhGtZ4D98wWg3n+uBFiAARBgARZgAAEWYAEGQIAFGAABFmABBhBgARZgAARYgAUYQID9EEf+R/LpAQgwAgyAAAswAAKMAAO47QIswAAIsEcSYAC3XYAFGAAB9kgCDCDACDAAAuyRBBhAgBFgAARYgAFYJ8D+rIIAAyDAAgyAAAuwAAMIsAALMAACLMAHAAiwAAMgwAIMgAALsAADMF2AEWAABFiAARBgBBgAARZgAARYgK0NAAEWYAAEWIABEGAEGAABFmAABBgBBkCABRgAAUaAAbguwPX+GEOfP9XwzyP55wvr/HPTp8c6axdgAQYBBgEWYCcJAQYBFmABBmsHARZgEGAQYAF2ksDasXYBFmAQYBBgAXaScJKsHWv3QxxOElg7CLBHcpKwdmvH2gXYSQJrBwH2SE4S1u4DRIBxksDaQYCdJLB2EGCcJLB2EGAnCawdBJjxJ2m1H0vx8y/Wju+CAOMkIcDWjgALsJOEo2Pt+C4IsAA7SQiwtSPAAuwk4ehYO74LAizAThICbO0IME4Sjo6147sgwALsJDk61m7tvgsCjJ8mAGsHAXaSwNpBgHGSwNqxdgF2ksDaQYBxkrB2a8faBdhJAmsHAfZIThLWbu0IME4SWDsIsEfy0wR+BMDard1iBRgnyTnD2i0WAXaSnCTnzNqt1GIFGCfJOcPaLdbaBdhJwjmzdotFgHGSnDNrt3aLtXYBdpJwzqzdYhFgj+QkOWfWbu0WK8D4aQKwdhBgj+QkYe0gwDhJYO0gwE4SWDsIME4SWDvWLsBOElg7CDBOEtZu7Vi7ADtJYO0gwB7JScLarR0BxkkCawcB9khOEtYOAoyTBNYOAuwkgbWDAOMkgbVj7QLsJIG1gwDjJGHt1o61C7CTBNYOAuyRnCSs3doRYJwksHYQYI/kJGHtIMA4SWDtIMBOElg7CDBOElg71i7AThJYOwgwThLWbu1YuwA7SWDtIMAeyUnC2q0dAcZJAmsHAfZIThLWDgKMkwTWDgLsJIG1gwDjJIG1Y+0C7CSBtYMA4yRh7daOtQuwkwTWDgLskZwkrN3aEWAfn5ME1g4C7JGcJKwdBBgnCawdBNhJAmsHAWbek/R4fYqxH2sHAUaABRgBBgF2kgQYAQYBRoAFGAHG2gVYgAUYAQYB9kgCLMDWLsBYuwALsAAjwFzh/n6mI8BOkgALsLULsAALMAIswAgwAizATpIAY+0IsAAjwAKMACPAAuwkCTACjAALMAIswAiwAAuwAAuwACPACLAAO0kCLMDWLsACLMACLMACjAAjwALsJDlJWLu1C7AA4ySBtSPAAuwk+fSwdqi3dgF2ksDaQYA9kpOEtYMA4ySBtYMAO0lg7SDAOElg7Vi7ADtJYO0gwDhJWLu1Y+0C7CSBtYMAeyQnCWu3dqxdgJ0ksHYQYI/kJGHtPkAEmHkeCYB6BFiAARBgAQZAgBFgAARYgAEQYAQYAAEWYAAEGAEGQIAFGAABFmAAEGABBkCABRgAAUaAARBgAQZAgBFgAARYgAEQYPyJcgC3XYAFGAAB9kgCDOC2C7AAAyDAHkmAAQQYAQZAgAXYBwggwAgwAAIswAAIMAIM4LYLsAADIMAeSYAB3HYBFmAABNgjCTCAACPAAAiwRxJgAAEmQ4AjGjCQi+e2C7AAAwKMAHskAQYBxm0XYAEGBBgB9kgCDAKMACPAgAAjwB5JgEGAEWAEGBBgBFiAARBgBBjAbRdgAQZAgD2SAAO47QIswAAIsEcSYAABRoABEGCPJMAAAkyOAPsZBPCDGAgwAgwCjNsuwAIMAgwC7JEEGAQYAUaAQYBBgD2SAIMAI8AIMAgwCLAACzAIMAKMH+IAcNsFWIABEGAEGMBtF2ABBkCAPZIAAwgwAgyAAHskAQYQYAQYAAEWYAAEGAEGcNsFWIABEGAEGMBtF2ABBkCAPZIAAwiwT1CAARBgjyTAAAKMAAMgwAIMgAAjwABuuwALMAACjAADuO0CLMAACLBHEmAAt12ABRgAAfZIAgwgwAgwAAIswAAIMAIM4LYLsAADIMAIMIDbLsACDIAAeyQBBnDbBViAARBgjyTAAAKMAAMgwAIMgAAjwAAIsAADIMAIMIDbLsACDIAAeyQBBnDbBViAARBgjyTAAAKMAAMgwALsAwQQYAQYAAEWYAAEGAEGcNsFWIABEGCPJMAAbrsACzAAAuyRBBhAgBFgAATYIwkwgAAjwAAIsAADIMAIMIDbLsACDIAAI8AAbrsACzAAAuyRBBhAgBFgAATYIwkwgAAjwAAI8DqPBEA9AizAAAiwAAMgwAgwAAIswAAIMAIMgAALMAACjAADIMACDIAACzAACLAAAyDAAgyAACPAAAiwAAMgwAgwAAIswAAIMAIMgAALMAACLMAAIMACDMAwXwMDnd8MEQhlAAAAAElFTkSuQmCC",
+   "contentType": "image/png"
+  },
+  {
+   "url": "**/api/design-proposals/*/page",
+   "json": {
+    "html": "<!DOCTYPE html><html dir=\"rtl\" lang=\"he\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\"><style>:root{--bg:#121213;--panel:#18181a;--panel-2:#1f1f22;--border:rgb(255 255 255/.07);--border-strong:rgb(255 255 255/.12);--text:#ededee;--muted:#94949c;--accent:#98a3ff;--accent-ink:#121213;--good:#6fd3a5}body{margin:0;padding:16px;background:var(--bg);color:var(--text);font:15px/1.5 Heebo,Rubik,system-ui,sans-serif}.bar{display:flex;gap:8px;align-items:center;margin-bottom:12px}.bar h1{font-size:18px;margin:0;flex:1}.btn{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--border-strong);background:var(--panel-2);color:var(--text);display:inline-flex;align-items:center}.btn.p{background:var(--accent);color:var(--accent-ink);border:0;font-weight:600}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px}.pill{display:inline-flex;padding:3px 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--panel-2);font-size:12.5px;color:var(--good)}.m{color:var(--muted);font-size:13px}</style></head><body><div class=\"bar\"><h1>מחקרים</h1><span class=\"btn p\">＋ מחקר חדש</span></div><div class=\"grid\"><div class=\"card\"><span class=\"pill\">הושלם</span><h3>שיבוט קול ל-TTS מקומי</h3><p class=\"m\">29.11 · 6 משימות · Gemini MCP</p><span class=\"btn\">לדוח</span></div><div class=\"card\"><span class=\"pill\">הושלם</span><h3>עלות תמונה לכל ספק</h3><p class=\"m\">28.11 · 4 משימות</p><span class=\"btn\">לדוח</span></div><div class=\"card\"><span class=\"pill\">הושלם</span><h3>זרימת התחברות של GitHub</h3><p class=\"m\">27.11 · 3 משימות</p><span class=\"btn\">לדוח</span></div></div></body></html>"
+   }
+  },
+  {
+   "url": "**/api/design-proposals?*",
+   "method": "GET",
+   "json": {
+    "items": [
+     {
+      "kind": "change",
+      "notes": "הכרטיס מראה קודם מה מחכה לאישור, ואחר כך את המשימות שרצות. בטלפון הכפתורים בשורה אחת מתחת לכותרת.",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261212-a1",
+      "group": "g-20261212-a",
+      "title": "שיחת ניהול › כרטיס סטטוס — וריאנט A",
+      "screen": "שיחת ניהול",
+      "variant": "A",
+      "taskId": "r-20261211-31",
+      "receivedAt": {
+       "$ago": "40m"
+      },
+      "state": "new"
+     },
+     {
+      "kind": "change",
+      "notes": "וריאנט קומפקטי: מונה אחד לכל סוג ופס צבע בצד הימני.",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261212-a2",
+      "group": "g-20261212-a",
+      "title": "שיחת ניהול › כרטיס סטטוס — וריאנט B",
+      "screen": "שיחת ניהול",
+      "variant": "B",
+      "taskId": "r-20261211-31",
+      "receivedAt": {
+       "$ago": "40m"
+      },
+      "state": "new"
+     },
+     {
+      "kind": "new",
+      "notes": "שדה נתיב, בדיקת כתיבה ומתג העתקה ל-Google Drive.",
+      "render": "no-browser",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261212-b1",
+      "group": "g-20261212-b",
+      "title": "הגדרות › תיקיית פרסום",
+      "screen": "הגדרות",
+      "taskId": "r-20261211-32",
+      "receivedAt": {
+       "$ago": "3h"
+      },
+      "state": "changes",
+      "note": "הכפתור הראשי צריך להיות בתחתית המסך בטלפון"
+     },
+     {
+      "kind": "change",
+      "notes": "כפתור השליחה גדל ל-44 פיקסלים, וצ'יפים של קבצים מעל השורה.",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261212-h2",
+      "group": "g-20261212-h2",
+      "title": "צ'אט › שורת הכתיבה",
+      "screen": "צ'אט",
+      "taskId": "r-20261209-40",
+      "receivedAt": {
+       "$ago": "1h"
+      },
+      "state": "new",
+      "updateOf": "d-20261210-h1"
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261210-h1",
+      "group": "g-20261210-h1",
+      "title": "צ'אט › שורת הכתיבה",
+      "screen": "צ'אט",
+      "taskId": "r-20261209-40",
+      "receivedAt": {
+       "$ago": "2d"
+      },
+      "state": "accepted"
+     },
+     {
+      "kind": "change",
+      "notes": "חיפוש מיידי עם הדגשה בתוצאות.",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261211-c1",
+      "group": "g-20261211-c1",
+      "title": "תיבת משימות › חיפוש",
+      "screen": "תיבת משימות",
+      "taskId": "r-20261210-12",
+      "receivedAt": {
+       "$ago": "20h"
+      },
+      "state": "accepted"
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261210-c0",
+      "group": "g-20261210-c0",
+      "title": "תיבת משימות › חיפוש",
+      "screen": "תיבת משימות",
+      "taskId": "r-20261210-12",
+      "receivedAt": {
+       "$ago": "2d"
+      },
+      "state": "superseded",
+      "was": "changes",
+      "supersededBy": "d-20261211-c1"
+     },
+     {
+      "kind": "new",
+      "notes": "",
+      "render": "failed",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261211-d1",
+      "group": "g-20261211-d1",
+      "title": "מסך ההורדות",
+      "screen": "הורדות",
+      "taskId": "r-20261210-14",
+      "receivedAt": {
+       "$ago": "22h"
+      },
+      "state": "accepted",
+      "renderError": "Timeout 30000ms exceeded"
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261211-e1",
+      "group": "g-20261211-e1",
+      "title": "בריאות המחשב › כיבוי ועבודות כבדות",
+      "screen": "בריאות המחשב",
+      "taskId": "r-20261210-15",
+      "receivedAt": {
+       "$ago": "1d"
+      },
+      "state": "folder",
+      "folder": {
+       "path": "G:\\My Drive\\KesherAI\\pc-health-r-20261210-15",
+       "at": {
+        "$ago": "5h"
+       }
+      }
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261209-f1",
+      "group": "g-20261209-f1",
+      "title": "יומן השימוש",
+      "screen": "שימוש",
+      "taskId": "r-20261208-08",
+      "receivedAt": {
+       "$ago": "3d"
+      },
+      "state": "published",
+      "published": {
+       "at": {
+        "$ago": "2d"
+       },
+       "doc": "KesherAI design doc",
+       "version": "v-0611"
+      }
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261208-f2",
+      "group": "g-20261208-f2",
+      "title": "ספריית מחקרים",
+      "screen": "מחקרים",
+      "taskId": "r-20261207-21",
+      "receivedAt": {
+       "$ago": "4d"
+      },
+      "state": "published",
+      "published": {
+       "at": {
+        "$ago": "3d"
+       },
+       "doc": "KesherAI design doc",
+       "version": "v-0609"
+      }
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261208-f3",
+      "group": "g-20261208-f3",
+      "title": "מסך הבית בטלפון",
+      "screen": "בית",
+      "taskId": "r-20261207-22",
+      "receivedAt": {
+       "$ago": "4d"
+      },
+      "state": "published",
+      "published": {
+       "at": {
+        "$ago": "3d"
+       }
+      }
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261207-f4",
+      "group": "g-20261207-f4",
+      "title": "מודלים › צוות",
+      "screen": "מודלים",
+      "taskId": "r-20261206-30",
+      "receivedAt": {
+       "$ago": "5d"
+      },
+      "state": "published",
+      "published": {
+       "at": {
+        "$ago": "4d"
+       },
+       "doc": "KesherAI design doc",
+       "version": "v-0605"
+      }
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261207-f5",
+      "group": "g-20261207-f5",
+      "title": "נסיעות › טיסות",
+      "screen": "נסיעות",
+      "taskId": "r-20261206-31",
+      "receivedAt": {
+       "$ago": "5d"
+      },
+      "state": "folder",
+      "folder": {
+       "path": "G:\\My Drive\\KesherAI\\travel-r-20261206-31",
+       "at": {
+        "$ago": "4d"
+       }
+      }
+     },
+     {
+      "kind": "new",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261206-g1",
+      "group": "g-20261206-g1",
+      "title": "מסך התחברות",
+      "screen": "התחברות",
+      "taskId": "r-20261205-02",
+      "receivedAt": {
+       "$ago": "6d"
+      },
+      "state": "rejected",
+      "note": "לא בסגנון של KesherAI: רקע בהיר"
+     }
+    ],
+    "candidates": "design-proposals/candidates"
+   }
+  },
+  {
+   "url": "**/api/task-inbox",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [
+      "apps/web/",
+      "packages/shared/"
+     ],
+     "forbiddenPaths": [
+      "packages/core/src/secrets/"
+     ],
+     "commands": [
+      "pnpm -s typecheck",
+      "pnpm -s test"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0
+    },
+    "today": {
+     "date": "2026-12-12",
+     "used": 3
+    },
+    "busy": {
+     "free": true,
+     "reasons": []
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "tasks": [
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [],
+      "forbiddenPaths": [],
+      "check": "",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "kind": "design",
+      "id": "r-20261211-31",
+      "title": "עיצוב: שיחת ניהול › כרטיס סטטוס",
+      "goal": "עיצוב: שיחת ניהול › כרטיס סטטוס",
+      "status": "running",
+      "runBy": "antigravity",
+      "startedAt": {
+       "$agoMs": "12m"
+      },
+      "category": "🎨"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [],
+      "forbiddenPaths": [],
+      "check": "",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "kind": "design",
+      "id": "r-20261211-33",
+      "title": "עיצוב: מסך ההגדרות בטלפון",
+      "goal": "עיצוב: מסך ההגדרות בטלפון",
+      "status": "queued",
+      "runBy": "gemini",
+      "startedAt": {
+       "$agoMs": "1h"
+      },
+      "category": "🎨"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [],
+      "forbiddenPaths": [],
+      "check": "",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "kind": "design",
+      "id": "r-20261211-34",
+      "title": "עיצוב: נגן הווידאו",
+      "goal": "עיצוב: נגן הווידאו",
+      "status": "queued",
+      "runBy": "opencode",
+      "startedAt": {
+       "$agoMs": "2h"
+      },
+      "category": "🎨"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0518",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-0518",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "9m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "להוסיף בורר תאריכים",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ typecheck",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0517",
+      "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+      "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+      "status": "done",
+      "runBy": "antigravity",
+      "branch": "agy/t-0517",
+      "modelUsed": "Gemini 3 Pro",
+      "startedAt": {
+       "$agoMs": "80m"
+      },
+      "endedAt": {
+       "$agoMs": "62m"
+      },
+      "pushed": true,
+      "headSha": "4f1c2a9e0b7d",
+      "category": "🐞"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox?*",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [
+      "apps/web/",
+      "packages/shared/"
+     ],
+     "forbiddenPaths": [
+      "packages/core/src/secrets/"
+     ],
+     "commands": [
+      "pnpm -s typecheck",
+      "pnpm -s test"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0
+    },
+    "today": {
+     "date": "2026-12-12",
+     "used": 3
+    },
+    "busy": {
+     "free": true,
+     "reasons": []
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "tasks": [
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [],
+      "forbiddenPaths": [],
+      "check": "",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "kind": "design",
+      "id": "r-20261211-31",
+      "title": "עיצוב: שיחת ניהול › כרטיס סטטוס",
+      "goal": "עיצוב: שיחת ניהול › כרטיס סטטוס",
+      "status": "running",
+      "runBy": "antigravity",
+      "startedAt": {
+       "$agoMs": "12m"
+      },
+      "category": "🎨"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [],
+      "forbiddenPaths": [],
+      "check": "",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "kind": "design",
+      "id": "r-20261211-33",
+      "title": "עיצוב: מסך ההגדרות בטלפון",
+      "goal": "עיצוב: מסך ההגדרות בטלפון",
+      "status": "queued",
+      "runBy": "gemini",
+      "startedAt": {
+       "$agoMs": "1h"
+      },
+      "category": "🎨"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [],
+      "forbiddenPaths": [],
+      "check": "",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "kind": "design",
+      "id": "r-20261211-34",
+      "title": "עיצוב: נגן הווידאו",
+      "goal": "עיצוב: נגן הווידאו",
+      "status": "queued",
+      "runBy": "opencode",
+      "startedAt": {
+       "$agoMs": "2h"
+      },
+      "category": "🎨"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0518",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-0518",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "9m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "להוסיף בורר תאריכים",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ typecheck",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0517",
+      "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+      "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+      "status": "done",
+      "runBy": "antigravity",
+      "branch": "agy/t-0517",
+      "modelUsed": "Gemini 3 Pro",
+      "startedAt": {
+       "$agoMs": "80m"
+      },
+      "endedAt": {
+       "$agoMs": "62m"
+      },
+      "pushed": true,
+      "headSha": "4f1c2a9e0b7d",
+      "category": "🐞"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "DesignsTabOverview",
+   "title": "משימות › עיצובים: 3 משימות עיצוב עם המבצע, הצעות שהגיעו עם תמונה, ממתינים לפרסום עם \"פרסם הכל לתיקייה\", ופורסמו",
+   "titleEn": "Tasks › Designs: 3 design tasks with who runs them, proposals with a thumbnail, Waiting to publish with \"Publish all to folder\", and Published",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 2400,
+    "phone": 4200
+   },
+   "steps": [
+    {
+     "wait": ".dtab-row"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "DesignsTabProposals",
+   "title": "משימות › עיצובים: \"הצעות שהגיעו\" — וריאנטים A/B, \"צריך שינויים\" עם ההערה, ועדכון לעיצוב מאושר (הישן מול החדש)",
+   "titleEn": "Tasks › Designs: \"Proposals that arrived\": variants A/B, \"Needs changes\" with its note, and an update of an approved design (old vs new)",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 2200
+   },
+   "steps": [
+    {
+     "wait": ".dtab-row"
+    },
+    {
+     "top": ".dtab h2:has-text(\"הצעות שהגיעו\")"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DesignsTabSheet",
+   "title": "משימות › עיצובים: לחיצה על התמונה פותחת גיליון — טלפון/דסקטופ, זום ומסך מלא, והקשר \"מה עוצב\"",
+   "titleEn": "Tasks › Designs: tapping the thumbnail opens a sheet: phone/desktop, zoom and full screen, and \"what was designed\"",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".dtab-row"
+    },
+    {
+     "click": ".dtab-row .dtab-thumb-btn >> nth=0"
+    },
+    {
+     "wait": ".dtab-sheet iframe"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "DesignsTabReturnNote",
+   "title": "משימות › עיצובים: \"החזר עם הערה\" בלי הערה פותח שדה \"מה לשנות?\" מתחת להצעה",
+   "titleEn": "Tasks › Designs: \"Return with a note\" with no note opens a \"What should change?\" field under the proposal",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".dtab-row"
+    },
+    {
+     "click": ".dtab-row >> nth=0 >> button:has-text(\"החזר עם הערה\")"
+    },
+    {
+     "wait": ".dtab-row textarea"
+    },
+    {
+     "fill": ".dtab-row textarea",
+     "value": "הכפתורים צפופים בטלפון: שורה אחת מתחת לכותרת"
+    },
+    {
+     "top": ".dtab h2:has-text(\"הצעות שהגיעו\")"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DesignsTabChoose",
+   "title": "משימות › עיצובים: אישור עדכון כשכבר יש עיצוב מאושר — \"החלף את המאושר\" (ברירת מחדל) או \"השאר את שניהם\"",
+   "titleEn": "Tasks › Designs: approving an update while an approved design exists: \"Replace the approved one\" (default) or \"Keep both\"",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1200,
+    "phone": 2000
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals/*/decide",
+     "method": "POST",
+     "status": 409,
+     "json": {
+      "error": "This screen and task already have an approved design.",
+      "code": "approved-exists"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dtab-row:has(.ddup-update)"
+    },
+    {
+     "click": ".dtab-row:has(.ddup-update) button.primary"
+    },
+    {
+     "wait": ".ddup-choice"
+    },
+    {
+     "top": ".dtab-row:has(.ddup-update)"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DesignsTabPublished",
+   "title": "משימות › עיצובים: \"פורסמו\" — 5 האחרונים עם זמן, מסמך וגרסה או נתיב התיקייה, ו\"הצג הכול (6)\"",
+   "titleEn": "Tasks › Designs: \"Published\": the latest 5 with time, doc and version or the folder path, and \"Show all (6)\"",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2400
+   },
+   "steps": [
+    {
+     "wait": ".dtab-row"
+    },
+    {
+     "top": ".dtab h2:has-text(\"פורסמו\")"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DesignsTabEmpty",
+   "title": "משימות › עיצובים ריק: \"אין משימות עיצוב פתוחות\", \"אין הצעות שממתינות להחלטה\" ו\"עוד לא פורסם אף עיצוב\"",
+   "titleEn": "Tasks › Designs, empty: \"No open design tasks\", \"No proposals waiting for a decision\" and \"No approved design has been published yet\"",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals?*",
+     "method": "GET",
+     "json": {
+      "items": [],
+      "candidates": "design-proposals/candidates"
+     }
+    },
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0518",
+        "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/t-0518",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "9m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "להוסיף בורר תאריכים",
+          "status": "in_progress"
+         },
+         {
+          "content": "להריץ typecheck",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0517",
+        "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0517",
+        "modelUsed": "Gemini 3 Pro",
+        "startedAt": {
+         "$agoMs": "80m"
+        },
+        "endedAt": {
+         "$agoMs": "62m"
+        },
+        "pushed": true,
+        "headSha": "4f1c2a9e0b7d",
+        "category": "🐞"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0518",
+        "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/t-0518",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "9m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "להוסיף בורר תאריכים",
+          "status": "in_progress"
+         },
+         {
+          "content": "להריץ typecheck",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0517",
+        "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0517",
+        "modelUsed": "Gemini 3 Pro",
+        "startedAt": {
+         "$agoMs": "80m"
+        },
+        "endedAt": {
+         "$agoMs": "62m"
+        },
+        "pushed": true,
+        "headSha": "4f1c2a9e0b7d",
+        "category": "🐞"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/design-proposals/publish-folder",
+     "method": "GET",
+     "json": {
+      "dir": "G:\\My Drive\\KesherAI",
+      "isDefault": false,
+      "check": {
+       "exists": true,
+       "writable": true,
+       "reason": "",
+       "looksLikeDrive": true
+      },
+      "approved": 0,
+      "drive": {
+       "available": true,
+       "on": true
+      },
+      "incoming": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dtab .state-empty"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "DesignsTabEn",
+   "title": "משימות › עיצובים באנגלית: משימות, הצעות, ממתינים לפרסום ופורסמו",
+   "titleEn": "Tasks › Designs in English: tasks, proposals, waiting to publish and published",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 2400,
+    "phone": 4200
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals?*",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "kind": "change",
+        "notes": "The card shows what waits for approval first, then the running tasks. On the phone the buttons sit in one row under the title.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-a1",
+        "group": "g-20261212-a",
+        "title": "Lead chat › status card: variant A",
+        "screen": "Lead chat",
+        "variant": "A",
+        "taskId": "r-20261211-31",
+        "receivedAt": {
+         "$ago": "40m"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "A compact variant: one counter per kind and a colour bar on the right.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-a2",
+        "group": "g-20261212-a",
+        "title": "Lead chat › status card: variant B",
+        "screen": "Lead chat",
+        "variant": "B",
+        "taskId": "r-20261211-31",
+        "receivedAt": {
+         "$ago": "40m"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "new",
+        "notes": "A path field, a write check and a Google Drive copy switch.",
+        "render": "no-browser",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-b1",
+        "group": "g-20261212-b",
+        "title": "Settings › Publish folder",
+        "screen": "Settings",
+        "taskId": "r-20261211-32",
+        "receivedAt": {
+         "$ago": "3h"
+        },
+        "state": "changes",
+        "note": "The main button should sit at the bottom of the phone screen"
+       },
+       {
+        "kind": "change",
+        "notes": "The send button grows to 44 px, and file chips sit above the line.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-h2",
+        "group": "g-20261212-h2",
+        "title": "Chat › composer",
+        "screen": "Chat",
+        "taskId": "r-20261209-40",
+        "receivedAt": {
+         "$ago": "1h"
+        },
+        "state": "new",
+        "updateOf": "d-20261210-h1"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261210-h1",
+        "group": "g-20261210-h1",
+        "title": "Chat › composer",
+        "screen": "Chat",
+        "taskId": "r-20261209-40",
+        "receivedAt": {
+         "$ago": "2d"
+        },
+        "state": "accepted"
+       },
+       {
+        "kind": "change",
+        "notes": "Instant search with highlights in the results.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-c1",
+        "group": "g-20261211-c1",
+        "title": "Task inbox › search",
+        "screen": "Task inbox",
+        "taskId": "r-20261210-12",
+        "receivedAt": {
+         "$ago": "20h"
+        },
+        "state": "accepted"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261210-c0",
+        "group": "g-20261210-c0",
+        "title": "Task inbox › search",
+        "screen": "Task inbox",
+        "taskId": "r-20261210-12",
+        "receivedAt": {
+         "$ago": "2d"
+        },
+        "state": "superseded",
+        "was": "changes",
+        "supersededBy": "d-20261211-c1"
+       },
+       {
+        "kind": "new",
+        "notes": "",
+        "render": "failed",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-d1",
+        "group": "g-20261211-d1",
+        "title": "Downloads screen",
+        "screen": "Downloads",
+        "taskId": "r-20261210-14",
+        "receivedAt": {
+         "$ago": "22h"
+        },
+        "state": "accepted",
+        "renderError": "Timeout 30000ms exceeded"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-e1",
+        "group": "g-20261211-e1",
+        "title": "PC health › shutdown and heavy jobs",
+        "screen": "PC health",
+        "taskId": "r-20261210-15",
+        "receivedAt": {
+         "$ago": "1d"
+        },
+        "state": "folder",
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\pc-health-r-20261210-15",
+         "at": {
+          "$ago": "5h"
+         }
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261209-f1",
+        "group": "g-20261209-f1",
+        "title": "Usage log",
+        "screen": "Usage",
+        "taskId": "r-20261208-08",
+        "receivedAt": {
+         "$ago": "3d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "2d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0611"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261208-f2",
+        "group": "g-20261208-f2",
+        "title": "Research library",
+        "screen": "Research",
+        "taskId": "r-20261207-21",
+        "receivedAt": {
+         "$ago": "4d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "3d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0609"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261208-f3",
+        "group": "g-20261208-f3",
+        "title": "Phone home screen",
+        "screen": "Home",
+        "taskId": "r-20261207-22",
+        "receivedAt": {
+         "$ago": "4d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "3d"
+         }
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261207-f4",
+        "group": "g-20261207-f4",
+        "title": "Models › team",
+        "screen": "Models",
+        "taskId": "r-20261206-30",
+        "receivedAt": {
+         "$ago": "5d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "4d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0605"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261207-f5",
+        "group": "g-20261207-f5",
+        "title": "Travel › flights",
+        "screen": "Travel",
+        "taskId": "r-20261206-31",
+        "receivedAt": {
+         "$ago": "5d"
+        },
+        "state": "folder",
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\travel-r-20261206-31",
+         "at": {
+          "$ago": "4d"
+         }
+        }
+       },
+       {
+        "kind": "new",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261206-g1",
+        "group": "g-20261206-g1",
+        "title": "Sign-in screen",
+        "screen": "Sign-in",
+        "taskId": "r-20261205-02",
+        "receivedAt": {
+         "$ago": "6d"
+        },
+        "state": "rejected",
+        "note": "Not KesherAI's style: a light background"
+       }
+      ],
+      "candidates": "design-proposals/candidates"
+     }
+    },
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [],
+        "forbiddenPaths": [],
+        "check": "",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "kind": "design",
+        "id": "r-20261211-31",
+        "title": "Design: Lead chat › status card",
+        "goal": "Design: Lead chat › status card",
+        "status": "running",
+        "runBy": "antigravity",
+        "startedAt": {
+         "$agoMs": "12m"
+        },
+        "category": "🎨"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [],
+        "forbiddenPaths": [],
+        "check": "",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "kind": "design",
+        "id": "r-20261211-33",
+        "title": "Design: Settings on the phone",
+        "goal": "Design: Settings on the phone",
+        "status": "queued",
+        "runBy": "gemini",
+        "startedAt": {
+         "$agoMs": "1h"
+        },
+        "category": "🎨"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [],
+        "forbiddenPaths": [],
+        "check": "",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "kind": "design",
+        "id": "r-20261211-34",
+        "title": "Design: video player",
+        "goal": "Design: video player",
+        "status": "queued",
+        "runBy": "opencode",
+        "startedAt": {
+         "$agoMs": "2h"
+        },
+        "category": "🎨"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0518",
+        "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/t-0518",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "9m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "להוסיף בורר תאריכים",
+          "status": "in_progress"
+         },
+         {
+          "content": "להריץ typecheck",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0517",
+        "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0517",
+        "modelUsed": "Gemini 3 Pro",
+        "startedAt": {
+         "$agoMs": "80m"
+        },
+        "endedAt": {
+         "$agoMs": "62m"
+        },
+        "pushed": true,
+        "headSha": "4f1c2a9e0b7d",
+        "category": "🐞"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [],
+        "forbiddenPaths": [],
+        "check": "",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "kind": "design",
+        "id": "r-20261211-31",
+        "title": "Design: Lead chat › status card",
+        "goal": "Design: Lead chat › status card",
+        "status": "running",
+        "runBy": "antigravity",
+        "startedAt": {
+         "$agoMs": "12m"
+        },
+        "category": "🎨"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [],
+        "forbiddenPaths": [],
+        "check": "",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "kind": "design",
+        "id": "r-20261211-33",
+        "title": "Design: Settings on the phone",
+        "goal": "Design: Settings on the phone",
+        "status": "queued",
+        "runBy": "gemini",
+        "startedAt": {
+         "$agoMs": "1h"
+        },
+        "category": "🎨"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [],
+        "forbiddenPaths": [],
+        "check": "",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "kind": "design",
+        "id": "r-20261211-34",
+        "title": "Design: video player",
+        "goal": "Design: video player",
+        "status": "queued",
+        "runBy": "opencode",
+        "startedAt": {
+         "$agoMs": "2h"
+        },
+        "category": "🎨"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0518",
+        "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/t-0518",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "9m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "להוסיף בורר תאריכים",
+          "status": "in_progress"
+         },
+         {
+          "content": "להריץ typecheck",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0517",
+        "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0517",
+        "modelUsed": "Gemini 3 Pro",
+        "startedAt": {
+         "$agoMs": "80m"
+        },
+        "endedAt": {
+         "$agoMs": "62m"
+        },
+        "pushed": true,
+        "headSha": "4f1c2a9e0b7d",
+        "category": "🐞"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/design-proposals/publish-folder",
+     "method": "GET",
+     "json": {
+      "dir": "G:\\My Drive\\KesherAI",
+      "isDefault": false,
+      "check": {
+       "exists": true,
+       "writable": true,
+       "reason": "",
+       "looksLikeDrive": true
+      },
+      "approved": 3,
+      "lastBatch": {
+       "batchId": "b-20261212T040000Z-7c2e",
+       "at": {
+        "$ago": "6h"
+       },
+       "dir": "G:\\My Drive\\KesherAI",
+       "written": 4,
+       "failed": [
+        {
+         "id": "d-20261211-d1",
+         "error": "This design has no page to write."
+        }
+       ]
+      },
+      "drive": {
+       "available": true,
+       "on": true
+      },
+      "lastDrive": {
+       "uploaded": 9,
+       "total": 11,
+       "pending": [
+        {
+         "file": "tasks-search-r-20261210-12/board.html",
+         "error": "Drive quota for the day is used up"
+        },
+        {
+         "file": "tasks-search-r-20261210-12/phone.png"
+        }
+       ],
+       "link": "https://drive.google.com/drive/folders/1kesherDesignsBatch7c2e",
+       "designs": [
+        {
+         "folder": "pc-health-r-20261210-15",
+         "link": "https://drive.google.com/drive/folders/1kesherPcHealth",
+         "board": "https://drive.google.com/file/d/1kesherPcHealthBoard/view"
+        },
+        {
+         "folder": "travel-r-20261206-31",
+         "link": "https://drive.google.com/drive/folders/1kesherTravel",
+         "board": "https://drive.google.com/file/d/1kesherTravelBoard/view"
+        },
+        {
+         "folder": "chat-composer-r-20261209-40",
+         "link": "https://drive.google.com/drive/folders/1kesherComposer"
+        }
+       ]
+      },
+      "incoming": [
+       {
+        "id": "gi-1",
+        "file": "gemini-2026-12-12-lead-card.html",
+        "title": "Lead chat card (from a Gemini chat)",
+        "partial": false,
+        "savedAt": {
+         "$ago": "50m"
+        }
+       },
+       {
+        "id": "gi-2",
+        "file": "gemini-2026-12-11-settings.html",
+        "title": "Settings › Publish folder",
+        "partial": true,
+        "savedAt": {
+         "$ago": "1d"
+        }
+       },
+       {
+        "id": "gi-3",
+        "file": "gemini-2026-12-10-downloads.html",
+        "title": "Downloads screen",
+        "partial": false,
+        "savedAt": {
+         "$ago": "2d"
+        },
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\incoming-downloads",
+         "at": {
+          "$ago": "2d"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dtab-row"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "DesignsTabEmptyEn",
+   "title": "משימות › עיצובים ריק באנגלית",
+   "titleEn": "Tasks › Designs, empty, in English",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals?*",
+     "method": "GET",
+     "json": {
+      "items": [],
+      "candidates": "design-proposals/candidates"
+     }
+    },
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0518",
+        "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/t-0518",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "9m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "להוסיף בורר תאריכים",
+          "status": "in_progress"
+         },
+         {
+          "content": "להריץ typecheck",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0517",
+        "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0517",
+        "modelUsed": "Gemini 3 Pro",
+        "startedAt": {
+         "$agoMs": "80m"
+        },
+        "endedAt": {
+         "$agoMs": "62m"
+        },
+        "pushed": true,
+        "headSha": "4f1c2a9e0b7d",
+        "category": "🐞"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0518",
+        "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/t-0518",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "9m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "להוסיף בורר תאריכים",
+          "status": "in_progress"
+         },
+         {
+          "content": "להריץ typecheck",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0517",
+        "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0517",
+        "modelUsed": "Gemini 3 Pro",
+        "startedAt": {
+         "$agoMs": "80m"
+        },
+        "endedAt": {
+         "$agoMs": "62m"
+        },
+        "pushed": true,
+        "headSha": "4f1c2a9e0b7d",
+        "category": "🐞"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/design-proposals/publish-folder",
+     "method": "GET",
+     "json": {
+      "dir": "G:\\My Drive\\KesherAI",
+      "isDefault": false,
+      "check": {
+       "exists": true,
+       "writable": true,
+       "reason": "",
+       "looksLikeDrive": true
+      },
+      "approved": 0,
+      "drive": {
+       "available": true,
+       "on": true
+      },
+      "incoming": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dtab .state-empty"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "DesignsTabInChat",
+   "title": "עיצובים בצ'אט: open_in_chat פותח את תיבת המשימות בפאנל, ולשונית \"עיצובים\" עובדת שם (מסך מלא בטלפון)",
+   "titleEn": "Designs in a chat: open_in_chat opens the task inbox in the panel, and its Designs tab works there (full screen on the phone)",
+   "route": "#/c/dtb51",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/dtb51",
+     "method": "GET",
+     "json": {
+      "id": "dtb51",
+      "projectId": null,
+      "title": "עיצובים שמחכים",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "15m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "dtb51",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "user",
+        "text": "תפתח לי את לשונית העיצובים"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "dtb51k",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/task-inbox"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "dtb51k",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/task-inbox\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "תיבת המשימות פתוחה בכרטיס; בלשונית העיצובים מחכות 3 הצעות."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/dtb51/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body .tinbox-tab"
+    },
+    {
+     "click": ".page-panel-body .tinbox-tab:has-text(\"עיצובים\")"
+    },
+    {
+     "wait": ".page-panel-body .dtab-row"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "DesignsTabInChatEn",
+   "title": "עיצובים בצ'אט באנגלית: הפאנל עם לשונית Designs",
+   "titleEn": "Designs in a chat in English: the panel with the Designs tab",
+   "route": "#/c/dtb52",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/dtb52",
+     "method": "GET",
+     "json": {
+      "id": "dtb52",
+      "projectId": null,
+      "title": "Designs waiting",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "15m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "dtb52",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "user",
+        "text": "Open the Designs tab for me"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "dtb52k",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/task-inbox"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "dtb52k",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/task-inbox\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "The task inbox is open in the card; the Designs tab has 3 proposals waiting."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/dtb52/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/design-proposals?*",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "kind": "change",
+        "notes": "The card shows what waits for approval first, then the running tasks. On the phone the buttons sit in one row under the title.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-a1",
+        "group": "g-20261212-a",
+        "title": "Lead chat › status card: variant A",
+        "screen": "Lead chat",
+        "variant": "A",
+        "taskId": "r-20261211-31",
+        "receivedAt": {
+         "$ago": "40m"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "A compact variant: one counter per kind and a colour bar on the right.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-a2",
+        "group": "g-20261212-a",
+        "title": "Lead chat › status card: variant B",
+        "screen": "Lead chat",
+        "variant": "B",
+        "taskId": "r-20261211-31",
+        "receivedAt": {
+         "$ago": "40m"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "new",
+        "notes": "A path field, a write check and a Google Drive copy switch.",
+        "render": "no-browser",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-b1",
+        "group": "g-20261212-b",
+        "title": "Settings › Publish folder",
+        "screen": "Settings",
+        "taskId": "r-20261211-32",
+        "receivedAt": {
+         "$ago": "3h"
+        },
+        "state": "changes",
+        "note": "The main button should sit at the bottom of the phone screen"
+       },
+       {
+        "kind": "change",
+        "notes": "The send button grows to 44 px, and file chips sit above the line.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-h2",
+        "group": "g-20261212-h2",
+        "title": "Chat › composer",
+        "screen": "Chat",
+        "taskId": "r-20261209-40",
+        "receivedAt": {
+         "$ago": "1h"
+        },
+        "state": "new",
+        "updateOf": "d-20261210-h1"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261210-h1",
+        "group": "g-20261210-h1",
+        "title": "Chat › composer",
+        "screen": "Chat",
+        "taskId": "r-20261209-40",
+        "receivedAt": {
+         "$ago": "2d"
+        },
+        "state": "accepted"
+       },
+       {
+        "kind": "change",
+        "notes": "Instant search with highlights in the results.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-c1",
+        "group": "g-20261211-c1",
+        "title": "Task inbox › search",
+        "screen": "Task inbox",
+        "taskId": "r-20261210-12",
+        "receivedAt": {
+         "$ago": "20h"
+        },
+        "state": "accepted"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261210-c0",
+        "group": "g-20261210-c0",
+        "title": "Task inbox › search",
+        "screen": "Task inbox",
+        "taskId": "r-20261210-12",
+        "receivedAt": {
+         "$ago": "2d"
+        },
+        "state": "superseded",
+        "was": "changes",
+        "supersededBy": "d-20261211-c1"
+       },
+       {
+        "kind": "new",
+        "notes": "",
+        "render": "failed",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-d1",
+        "group": "g-20261211-d1",
+        "title": "Downloads screen",
+        "screen": "Downloads",
+        "taskId": "r-20261210-14",
+        "receivedAt": {
+         "$ago": "22h"
+        },
+        "state": "accepted",
+        "renderError": "Timeout 30000ms exceeded"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-e1",
+        "group": "g-20261211-e1",
+        "title": "PC health › shutdown and heavy jobs",
+        "screen": "PC health",
+        "taskId": "r-20261210-15",
+        "receivedAt": {
+         "$ago": "1d"
+        },
+        "state": "folder",
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\pc-health-r-20261210-15",
+         "at": {
+          "$ago": "5h"
+         }
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261209-f1",
+        "group": "g-20261209-f1",
+        "title": "Usage log",
+        "screen": "Usage",
+        "taskId": "r-20261208-08",
+        "receivedAt": {
+         "$ago": "3d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "2d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0611"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261208-f2",
+        "group": "g-20261208-f2",
+        "title": "Research library",
+        "screen": "Research",
+        "taskId": "r-20261207-21",
+        "receivedAt": {
+         "$ago": "4d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "3d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0609"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261208-f3",
+        "group": "g-20261208-f3",
+        "title": "Phone home screen",
+        "screen": "Home",
+        "taskId": "r-20261207-22",
+        "receivedAt": {
+         "$ago": "4d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "3d"
+         }
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261207-f4",
+        "group": "g-20261207-f4",
+        "title": "Models › team",
+        "screen": "Models",
+        "taskId": "r-20261206-30",
+        "receivedAt": {
+         "$ago": "5d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "4d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0605"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261207-f5",
+        "group": "g-20261207-f5",
+        "title": "Travel › flights",
+        "screen": "Travel",
+        "taskId": "r-20261206-31",
+        "receivedAt": {
+         "$ago": "5d"
+        },
+        "state": "folder",
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\travel-r-20261206-31",
+         "at": {
+          "$ago": "4d"
+         }
+        }
+       },
+       {
+        "kind": "new",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261206-g1",
+        "group": "g-20261206-g1",
+        "title": "Sign-in screen",
+        "screen": "Sign-in",
+        "taskId": "r-20261205-02",
+        "receivedAt": {
+         "$ago": "6d"
+        },
+        "state": "rejected",
+        "note": "Not KesherAI's style: a light background"
+       }
+      ],
+      "candidates": "design-proposals/candidates"
+     }
+    },
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [],
+        "forbiddenPaths": [],
+        "check": "",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "kind": "design",
+        "id": "r-20261211-31",
+        "title": "Design: Lead chat › status card",
+        "goal": "Design: Lead chat › status card",
+        "status": "running",
+        "runBy": "antigravity",
+        "startedAt": {
+         "$agoMs": "12m"
+        },
+        "category": "🎨"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [],
+        "forbiddenPaths": [],
+        "check": "",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "kind": "design",
+        "id": "r-20261211-33",
+        "title": "Design: Settings on the phone",
+        "goal": "Design: Settings on the phone",
+        "status": "queued",
+        "runBy": "gemini",
+        "startedAt": {
+         "$agoMs": "1h"
+        },
+        "category": "🎨"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [],
+        "forbiddenPaths": [],
+        "check": "",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "kind": "design",
+        "id": "r-20261211-34",
+        "title": "Design: video player",
+        "goal": "Design: video player",
+        "status": "queued",
+        "runBy": "opencode",
+        "startedAt": {
+         "$agoMs": "2h"
+        },
+        "category": "🎨"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0518",
+        "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/t-0518",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "9m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "להוסיף בורר תאריכים",
+          "status": "in_progress"
+         },
+         {
+          "content": "להריץ typecheck",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0517",
+        "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0517",
+        "modelUsed": "Gemini 3 Pro",
+        "startedAt": {
+         "$agoMs": "80m"
+        },
+        "endedAt": {
+         "$agoMs": "62m"
+        },
+        "pushed": true,
+        "headSha": "4f1c2a9e0b7d",
+        "category": "🐞"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [],
+        "forbiddenPaths": [],
+        "check": "",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "kind": "design",
+        "id": "r-20261211-31",
+        "title": "Design: Lead chat › status card",
+        "goal": "Design: Lead chat › status card",
+        "status": "running",
+        "runBy": "antigravity",
+        "startedAt": {
+         "$agoMs": "12m"
+        },
+        "category": "🎨"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [],
+        "forbiddenPaths": [],
+        "check": "",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "kind": "design",
+        "id": "r-20261211-33",
+        "title": "Design: Settings on the phone",
+        "goal": "Design: Settings on the phone",
+        "status": "queued",
+        "runBy": "gemini",
+        "startedAt": {
+         "$agoMs": "1h"
+        },
+        "category": "🎨"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [],
+        "forbiddenPaths": [],
+        "check": "",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "kind": "design",
+        "id": "r-20261211-34",
+        "title": "Design: video player",
+        "goal": "Design: video player",
+        "status": "queued",
+        "runBy": "opencode",
+        "startedAt": {
+         "$agoMs": "2h"
+        },
+        "category": "🎨"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0518",
+        "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/t-0518",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "9m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "להוסיף בורר תאריכים",
+          "status": "in_progress"
+         },
+         {
+          "content": "להריץ typecheck",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0517",
+        "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0517",
+        "modelUsed": "Gemini 3 Pro",
+        "startedAt": {
+         "$agoMs": "80m"
+        },
+        "endedAt": {
+         "$agoMs": "62m"
+        },
+        "pushed": true,
+        "headSha": "4f1c2a9e0b7d",
+        "category": "🐞"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/design-proposals/publish-folder",
+     "method": "GET",
+     "json": {
+      "dir": "G:\\My Drive\\KesherAI",
+      "isDefault": false,
+      "check": {
+       "exists": true,
+       "writable": true,
+       "reason": "",
+       "looksLikeDrive": true
+      },
+      "approved": 3,
+      "lastBatch": {
+       "batchId": "b-20261212T040000Z-7c2e",
+       "at": {
+        "$ago": "6h"
+       },
+       "dir": "G:\\My Drive\\KesherAI",
+       "written": 4,
+       "failed": [
+        {
+         "id": "d-20261211-d1",
+         "error": "This design has no page to write."
+        }
+       ]
+      },
+      "drive": {
+       "available": true,
+       "on": true
+      },
+      "lastDrive": {
+       "uploaded": 9,
+       "total": 11,
+       "pending": [
+        {
+         "file": "tasks-search-r-20261210-12/board.html",
+         "error": "Drive quota for the day is used up"
+        },
+        {
+         "file": "tasks-search-r-20261210-12/phone.png"
+        }
+       ],
+       "link": "https://drive.google.com/drive/folders/1kesherDesignsBatch7c2e",
+       "designs": [
+        {
+         "folder": "pc-health-r-20261210-15",
+         "link": "https://drive.google.com/drive/folders/1kesherPcHealth",
+         "board": "https://drive.google.com/file/d/1kesherPcHealthBoard/view"
+        },
+        {
+         "folder": "travel-r-20261206-31",
+         "link": "https://drive.google.com/drive/folders/1kesherTravel",
+         "board": "https://drive.google.com/file/d/1kesherTravelBoard/view"
+        },
+        {
+         "folder": "chat-composer-r-20261209-40",
+         "link": "https://drive.google.com/drive/folders/1kesherComposer"
+        }
+       ]
+      },
+      "incoming": [
+       {
+        "id": "gi-1",
+        "file": "gemini-2026-12-12-lead-card.html",
+        "title": "Lead chat card (from a Gemini chat)",
+        "partial": false,
+        "savedAt": {
+         "$ago": "50m"
+        }
+       },
+       {
+        "id": "gi-2",
+        "file": "gemini-2026-12-11-settings.html",
+        "title": "Settings › Publish folder",
+        "partial": true,
+        "savedAt": {
+         "$ago": "1d"
+        }
+       },
+       {
+        "id": "gi-3",
+        "file": "gemini-2026-12-10-downloads.html",
+        "title": "Downloads screen",
+        "partial": false,
+        "savedAt": {
+         "$ago": "2d"
+        },
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\incoming-downloads",
+         "at": {
+          "$ago": "2d"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body .tinbox-tab"
+    },
+    {
+     "click": ".page-panel-body .tinbox-tab:has-text(\"Designs\")"
+    },
+    {
+     "wait": ".page-panel-body .dtab-row"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  }
+ ]
+}
