@@ -47,3 +47,23 @@ The words are written by the computer in both languages; the watch picks one, sh
 card each must build, and cards the watch must refuse. `packages/core/src/watch-card.test.ts` checks the computer
 builds those cards; `src/test/kotlin/.../CardContractTest.kt` checks the watch reads them. Change the fixture and both
 sides together.
+
+## Direct watch keys (PC side built; phone/watch side TODO)
+
+For a watch that talks to the computer itself (Wi-Fi/LTE, without the phone), the computer mints a key per watch
+(packages/core/src/watch-tokens.ts, routes in packages/core/src/routes/watch-pairing.ts, Settings → Phone → Watches).
+
+- Pairing: the PC shows an 8-digit code and a QR code with `{v: 1, k: "kesher-watch", code, port, computer}` (no key in
+  it). The watch sends `POST /api/watch/redeem {code, device}` once, on the home network or Tailscale (refused through
+  the internet link), and gets `{id, token, computer}`. A code works once, 5 minutes, voided after 5 wrong tries.
+- The key (`kw_…`) goes in `Authorization: Bearer`. It opens only `GET /api/watch/approvals` (`{approvals: [{conversationId,
+  requestId, title (<=60), tool, risk: "low"|"high", at}]}`, never the step's text) and
+  `POST /api/watch/approvals/<conversationId>/<requestId>/approve|deny` (200 ok, 403 an approve of a high-risk one,
+  410 already answered). Everything else answers 403; a revoked or expired key answers 401.
+- The PC keeps only the key's SHA-256, in a list sealed with the system's protection (DPAPI / Keychain / keyring via
+  Electron safeStorage). "Revoke watch" (one or all) works at once; a key unused for 30 days stops working.
+
+TODO on the watch (not built: it needs new dependencies, to be asked first): keep the key in DataStore encrypted with
+Tink (AndroidKeystore-backed AEAD), never in plain SharedPreferences or logs; forget it on a 401. An iOS companion keeps
+it in the Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). The press-and-hold and unlocked-watch rules
+above apply to these answers too.
