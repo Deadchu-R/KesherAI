@@ -20,7 +20,7 @@ import { homedir } from "node:os";
 import { LightJobs, worthRewriting } from "./light-model.js";
 import { AgentSession, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
-import { stuckMinutes, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
+import { stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
 import { heavyGate } from "./heavy-gate.js";
 import { localRuns } from "./local-runs.js";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
@@ -564,6 +564,22 @@ export class ConversationManager {
 
   /** The chats' helpers: the queue, their models, the strip's events (chat-helpers.ts). */
   readonly helpers: ChatHelpers;
+  /** "Stop what is stuck" (stuck-stop.ts): whether a game runs now (set by the server; the clock pauses meanwhile). */
+  gameActive?: () => boolean;
+  /** "Stop what is stuck": hears every automatic stop of a chat turn (set by the server: stuck-stops.ts records it). */
+  onStuckStop?: (r: { id: string; title: string; minutes: number; at: number }) => void;
+  /** When the person last used each chat (a message, an approval answer; ms): it counts as progress for the guard. */
+  private readonly touchedAt = new Map<string, number>();
+
+  /**
+   * Marks a chat as used by the person now (a message they sent, an approval they answered): a chat someone is
+   * working in is never "stuck" (chat-run-guard.ts).
+   *
+   * @param id - The chat.
+   */
+  touch(id: string): void {
+    this.touchedAt.set(id, Date.now());
+  }
 
   /** The chat gate (gate/chat-gate.ts), set by the server once the CPU pool is up; it acts only while `gate.on`. */
   gate?: ChatGate;
@@ -1307,7 +1323,9 @@ export class ConversationManager {
         const ti = this.deps.config.taskInbox;
         return session.isUnattended || !stuckStopActive({ settings: ti?.stuckStop, autonomousHours: ti?.autonomousHours, now: Date.now() }) ? undefined : stuckMinutes(ti?.stuckStop);
       },
-      hold: () => !!heavyGate.runningLabel() || localRuns.active().length > 0,
+      hold: () => !!heavyGate.runningLabel() || localRuns.active().length > 0 || this.gameActive?.() === true,
+      touched: () => this.touchedAt.get(id) ?? 0,
+      onStuck: (minutes) => void this.markStuck(id, minutes).catch(() => undefined),
     });
     // When the agent is free again, the next queued message goes; with a goal, it is checked first.
     session.on("event", (e: { type: string; status?: string }) => {
@@ -2630,7 +2648,7 @@ export class ConversationManager {
   private workingWrites: Promise<void> = Promise.resolve();
   private recovered = false;
 
-  private async readList(file: string): Promise<Array<{ id: string; at: string }>> {
+  private async readList(file: string): Promise<Array<{ id: string; at: string; why?: "stuck"; minutes?: number }>> {
     try {
       const list = JSON.parse(await readFile(file, "utf8")) as unknown;
       return Array.isArray(list) ? list.filter((x): x is { id: string; at: string } => !!x && typeof (x as { id?: unknown }).id === "string" && typeof (x as { at?: unknown }).at === "string").slice(0, 50) : [];
@@ -2670,7 +2688,7 @@ export class ConversationManager {
    *
    * @returns Their ids and when they stopped.
    */
-  async interrupted(): Promise<Array<{ id: string; at: string }>> {
+  async interrupted(): Promise<Array<{ id: string; at: string; why?: "stuck"; minutes?: number }>> {
     await (this.workingWrites = this.workingWrites.then(() => this.recover()));
     return this.readList(this.interruptedFile);
   }
@@ -2682,14 +2700,32 @@ export class ConversationManager {
    */
   async resumeInterrupted(id: string, dismiss = false): Promise<boolean> {
     const list = await this.interrupted();
-    if (!list.some((x) => x.id === id)) return false;
+    const entry = list.find((x) => x.id === id);
+    if (!entry) return false;
     await writeFile(this.interruptedFile, JSON.stringify(list.filter((x) => x.id !== id)));
     // A turn a guest started goes on as a guest's turn with no tools (whatever the share says now).
     const lastUser = [...((await this.open(id))?.session.events ?? [])].reverse().find((e): e is Extract<AgentEvent, { type: "user" }> => e.type === "user" && !e.steered);
     const guest = lastUser ? guestLabelOf(lastUser.text) : undefined;
     if (!dismiss)
-      await this.send(id, "KesherAI restarted (an update or a restart) while you were working on this. Continue the task from where you stopped. First look at the last tool results above to see what was already done, and do not repeat finished steps.", guest ? { guest: { name: guest.name, tools: false } } : {});
+      await this.send(id, entry.why === "stuck" ? stuckResumePrompt(stuckMinutes({ minutes: entry.minutes })) : "KesherAI restarted (an update or a restart) while you were working on this. Continue the task from where you stopped. First look at the last tool results above to see what was already done, and do not repeat finished steps.", guest ? { guest: { name: guest.name, tools: false } } : {});
     return true;
+  }
+
+  /**
+   * A turn "stop what is stuck" stopped (chat-run-guard.ts): the chat goes on the interrupted list marked `stuck` (so its
+   * banner and the "Continue what was running" card bring it back with {@link stuckResumePrompt}), and the server hears it once.
+   *
+   * @param id - The chat.
+   * @param minutes - The window that ran out.
+   */
+  private async markStuck(id: string, minutes: number): Promise<void> {
+    const at = Date.now();
+    await (this.workingWrites = this.workingWrites.then(async () => {
+      await this.recover();
+      const before = (await this.readList(this.interruptedFile)).filter((x) => x.id !== id);
+      await writeFile(this.interruptedFile, JSON.stringify([...before, { id, at: new Date(at).toISOString(), why: "stuck", minutes }])).catch(() => undefined);
+    }));
+    this.onStuckStop?.({ id, title: this.deps.library.summary(id)?.title || id, minutes, at });
   }
 
   /**

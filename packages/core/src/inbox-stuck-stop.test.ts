@@ -43,7 +43,8 @@ test("stuck stop: no progress puts the task back once, the second time it stays 
   const { root, repo } = await setup({ "c-20261210-01": TASK("c-20261210-01", "opencode") });
   const skew = { ms: 0 };
   const g = stuckCoder(skew);
-  const { inbox } = inboxFor(repo, root, g.coder, { handoff: false, stuckStop: { minutes: 5 } }, () => Date.now() + skew.ms, { watchEveryMs: 5 });
+  const heard: string[] = [];
+  const { inbox } = inboxFor(repo, root, g.coder, { handoff: false, stuckStop: { minutes: 5 } }, () => Date.now() + skew.ms, { watchEveryMs: 5, onStuckStop: (r) => void heard.push(`${r.kind}:${r.ref}:${r.minutes}:${r.outcome}`) });
   try {
     // The queue loop takes the task again at once after the first stop, so one pass shows both stops.
     await syncAndRun(inbox);
@@ -54,6 +55,8 @@ test("stuck stop: no progress puts the task back once, the second time it stays 
     assert.ok(t.status === "failed" || t.status === "partial", `the second stop leaves it for review: ${t.status}`);
     assert.ok(isStuckNote(t.note ?? ""), t.note);
     assert.match(t.note ?? "", /5 min, a second time\. Marked failed for your review/);
+    // Each stop is heard once (stuck-stops.ts records it): the first went back to the queue, the second waits.
+    assert.deepEqual(heard, ["task:c-20261210-01:5:requeue", "task:c-20261210-01:5:waits"]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

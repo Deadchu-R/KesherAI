@@ -1,6 +1,7 @@
 import { localDayOf, STUCK_DEFAULT_MINUTES, stuckMinutes, type StuckStopSettings } from "@kesher/shared";
 import { getLocale } from "../i18n";
 import { SwitchRow } from "../ui/Rows";
+import { StuckStopRecent } from "./StuckStopRecent";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -28,8 +29,8 @@ export function StuckStopRow(p: { value?: StuckStopSettings; save: (body: { stuc
         onChange={(v) => p.save({ stuckStop: { enabled: v } })}
         label={L("לעצור לבד משימה או צ׳אט שנתקעו", "Stop a stuck task or chat by itself")}
         hint={L(
-          "רק במצב אוטונומי, בשעות העבודה האוטונומית. לא עוצר ריצה שמחכה לאישור שלך, לטעינת מודל או לעבודת מנוע ארוכה. פעם ראשונה חוזרת לתור, פעם שנייה מסומנת ככשלון לבדיקה.",
-          "Only in autonomous mode, inside the autonomous hours. Never stops a run waiting for your approval, a model load or a long engine job. The first time it goes back to the queue, the second time it is marked failed for review.",
+          "רק במצב אוטונומי, בשעות העבודה האוטונומית. לא עוצר ריצה שמחכה לאישור שלך, לטעינת מודל או לעבודת מנוע ארוכה, לא סופר זמן שמשחק רץ, וצ׳אט שאתה עובד בו אף פעם לא נחשב תקוע. משימה: פעם ראשונה חוזרת לתור, פעם שנייה מסומנת ככשלון לבדיקה. צ׳אט: \"המשך את מה שרץ\" מחזיר אותו.",
+          "Only in autonomous mode, inside the autonomous hours. Never stops a run waiting for your approval, a model load or a long engine job, never counts the time a game runs, and a chat you are working in is never stuck. A task goes back to the queue the first time and is marked failed for review the second. A chat comes back with \"Continue what was running\".",
         )}
       />
       {on && (
@@ -43,6 +44,7 @@ export function StuckStopRow(p: { value?: StuckStopSettings; save: (body: { stuc
           <SwitchRow checked={today} defaultChecked={false} onChange={(v) => p.save({ stuckStop: { today: v } })} label={L("גם מחוץ לשעות, להיום בלבד", "Also outside the hours, for today only")} hint={L("נכבה לבד בחצות.", "Turns itself off at midnight.")} />
         </>
       )}
+      <StuckStopRecent />
     </div>
   );
 }

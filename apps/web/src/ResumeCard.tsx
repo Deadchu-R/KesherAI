@@ -39,7 +39,10 @@ export function resumeLine(i: Pick<ResumeItem, "kind" | "detail" | "auto">): str
   const k = KIND[i.kind];
   const kind = L(k.he, k.en);
   const state = i.auto ? L("ממשיך לבד", "continues by itself") : L("ממתין לך", "waits for you");
-  return [kind, i.detail, state].filter(Boolean).join(" · ");
+  // A run "stop what is stuck" stopped (the server writes it in English): said in the user's language.
+  const stuck = i.detail?.match(/^Stopped: no progress for (\d+) min$/);
+  const detail = stuck ? L(`נעצר: אין התקדמות ${stuck[1]} דק׳`, i.detail!) : i.detail;
+  return [kind, detail, state].filter(Boolean).join(" · ");
 }
 
 /**

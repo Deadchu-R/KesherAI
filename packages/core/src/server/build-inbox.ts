@@ -5,7 +5,7 @@ import { homedir, setPriority, userInfo } from "node:os";
 import { join } from "node:path";
 import { AGENT_GIT_IDENTITY, searchWeb, webFetchTool, type ModelTurn, type ToolContext } from "@kesher/agent";
 import type { ProviderRegistry } from "@kesher/providers";
-import { inAutonomousWindow, FREE_PROVIDERS, leadAlertSettings, RELAY_PROVIDERS, OPENCODE_PROVIDER, inboxModelAllowed, redactLeaks, trainingRiskOf, type InboxBusy } from "@kesher/shared";
+import { type StuckStopRecord, inAutonomousWindow, FREE_PROVIDERS, leadAlertSettings, RELAY_PROVIDERS, OPENCODE_PROVIDER, inboxModelAllowed, redactLeaks, trainingRiskOf, type InboxBusy } from "@kesher/shared";
 import { DispatchLog, DispatchRuns } from "../dispatch-runs.js";
 import { privacyContext } from "../privacy-guard.js";
 import { UsageLog } from "../usage-log.js";
@@ -307,7 +307,7 @@ export function claudeCode(p: { root: string }): NonNullable<TaskInboxDeps["clau
  *   tasks run on its "gemini" provider), and the chats (OpenCode Go code tasks run in code chats).
  * @returns The inbox (fetching starts when it is on).
  */
-export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; games?: () => Pick<GameSignal, "playing" | "installedGames"> | undefined; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown> }): TaskInbox {
+export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; games?: () => Pick<GameSignal, "playing" | "installedGames" | "active"> | undefined; onStuckStop?: (r: StuckStopRecord) => void; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown> }): TaskInbox {
   // The inbox's own fetches and pushes use the GitHub device sign-in's token when there is one (through the
   // environment only, never the remote URL); task programs ("run") never get it.
   const git = runner("git", false, (args) => {
@@ -345,6 +345,9 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
   });
   const inbox = new TaskInbox({
     settings: () => p.config.taskInbox,
+    // "Stop what is stuck" (stuck-stop.ts): a running game pauses the clock; each stop is recorded once (stuck-stops.ts).
+    gameActive: () => p.games?.()?.active() === true,
+    ...(p.onStuckStop ? { onStuckStop: p.onStuckStop } : {}),
     ...(p.forClaude ? { forClaude: p.forClaude } : {}),
     ...(p.draining ? { draining: p.draining } : {}),
     ...(p.lowSpace ? { lowSpace: p.lowSpace } : {}),

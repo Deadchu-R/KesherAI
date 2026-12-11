@@ -4,7 +4,7 @@
  * PC's own settings route (so the chat, the settings page, the phone and remote all share one setting).
  */
 import type { AgentTool } from "@kesher/agent";
-import { stuckMinutes, stuckStopActive, STUCK_DEFAULT_MINUTES, type InboxSettings } from "@kesher/shared";
+import { stuckMinutes, stuckStopActive, stuckStopLine, STUCK_DEFAULT_MINUTES, type InboxSettings, type StuckStopRecord } from "@kesher/shared";
 
 /** What the tools need. */
 export interface StuckStopToolDeps {
@@ -14,6 +14,18 @@ export interface StuckStopToolDeps {
   putInbox: (body: Record<string, unknown>) => Promise<unknown>;
   /** The clock (ms). */
   now?: () => number;
+  /** The last stops for no progress, newest first (stuck-stops.ts); absent: not told. */
+  recent?: () => Promise<StuckStopRecord[]>;
+}
+
+/**
+ * The last stops as lines for the model (at most 5; "none yet" when empty).
+ *
+ * @param list - The stops, newest first.
+ */
+export function stuckRecentText(list: readonly StuckStopRecord[]): string {
+  if (!list.length) return "No run was stopped for no progress yet.";
+  return ["Last stops for no progress:", ...list.slice(0, 5).map((r) => `- ${new Date(r.at).toISOString().slice(0, 16).replace("T", " ")}: ${stuckStopLine(r, "en")}`)].join("\n");
 }
 
 /**
@@ -26,7 +38,7 @@ export function stuckStopText(s: Partial<InboxSettings>, nowMs: number): string 
   if (s.stuckStop?.enabled === false) return "Stop what is stuck is off: a stuck run is only stopped by the older 'stop when nothing changes' limit.";
   const m = stuckMinutes(s.stuckStop);
   const now = stuckStopActive({ settings: s.stuckStop, autonomousHours: s.autonomousHours, now: nowMs });
-  return `Stop what is stuck is on: a task or chat with no progress for ${m} minutes${m === STUCK_DEFAULT_MINUTES ? " (the default)" : ""} is stopped by itself in autonomous mode, goes back to the queue once and the second time is marked failed for review. It never stops a run waiting for an approval, a model load or an engine job. It applies ${now ? "now" : "again inside the autonomous hours, or for today if the user turns it on for the day"}.`;
+  return `Stop what is stuck is on: a task or chat with no progress for ${m} minutes${m === STUCK_DEFAULT_MINUTES ? " (the default)" : ""} is stopped by itself in autonomous mode, goes back to the queue once and the second time is marked failed for review. It never stops a run waiting for an approval, a model load or an engine job, never counts the time a game runs, and a chat the user is using (a message, an approval answer) is never stuck. A stopped chat comes back with "Continue what was running" (or the chat's own banner). It applies ${now ? "now" : "again inside the autonomous hours, or for today if the user turns it on for the day"}.`;
 }
 
 /**
@@ -42,8 +54,9 @@ export function stuckStopTools(d: StuckStopToolDeps): AgentTool[] {
       spec: { name: "stuck_stop_status", description: "Says whether 'stop what is stuck' is on (Settings › Task inbox › Autonomous work hours): in autonomous mode a task or chat with no progress for X minutes is stopped by itself, goes back to the queue once, then is marked failed for review. Never stops a run waiting for an approval, a model load or an engine job.", inputSchema: { type: "object", properties: {} } },
       async run() {
         const at = now();
+        const recent = d.recent ? `\n${stuckRecentText(await d.recent().catch(() => []))}` : "";
         // `surface`: the chat shows the row as a card (settings/StuckStopSurface.tsx); it acts through the settings route.
-        return { output: stuckStopText(d.inbox(), at), surface: { kind: "stuck-stop", data: { at } } };
+        return { output: `${stuckStopText(d.inbox(), at)}${recent}`, surface: { kind: "stuck-stop", data: { at } } };
       },
     },
     {
