@@ -3,7 +3,122 @@
  "target": "app",
  "boards": [
   {
-   "id": "UpdateInstallFailed",
+       "id": "PartsUpdateReady",
+       "title": "עדכון בחלקים: קופסה עם הסבר, גרסה, שורת מצב וכפתור ארוך שעוטף שורה ב-390px; הכפתורים לא חורגים מהקופסה",
+       "titleEn": "Update in parts: box with explanation, version, status line and a long button that wraps at 390px; buttons stay inside the box",
+       "route": "#/updates",
+       "height": {
+        "desktop": 520,
+        "phone": 620
+       },
+       "mocks": [
+        {
+         "url": "**/api/updates/parts",
+         "json": {
+          "available": true,
+          "phase": "ready",
+          "running": {
+           "version": "0.6.443",
+           "fromParts": true
+          },
+          "offer": {
+           "action": "parts",
+           "summary": "core + ui"
+          },
+          "last": {
+           "ok": true,
+           "parts": [
+            "core"
+           ]
+          }
+         }
+        },
+        {
+         "url": "**/api/updates/progress",
+         "json": {
+          "running": false,
+          "step": "Idle"
+         }
+        },
+        {
+         "url": "**/api/updates",
+         "json": {
+          "version": "0.6.443",
+          "install": "packaged",
+          "newCommits": [],
+          "localChanges": []
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".parts-update-buttons"
+        }
+       ]
+      },
+      {
+           "id": "PartsUpdateWhenFree",
+           "title": "עדכון בחלקים: אחרי לחיצה על 'התקן כשיתפנה' — שורת אישור וכפתור בודד; הטקסט והכפתור נשארים בתוך הקופסה בטלפון",
+           "titleEn": "Update in parts: after 'Install when free' — a confirmation line and a single button; text and button stay inside the box on the phone",
+           "route": "#/updates",
+           "height": {
+            "desktop": 480,
+            "phone": 560
+           },
+           "mocks": [
+            {
+             "url": "**/api/updates/parts",
+             "json": {
+              "available": true,
+              "phase": "ready",
+              "running": {
+               "version": "0.6.443",
+               "fromParts": true
+              },
+              "offer": {
+               "action": "parts",
+               "summary": "core + ui"
+              },
+              "last": {
+               "ok": true,
+               "parts": [
+                "core"
+               ]
+              }
+             }
+            },
+            {
+             "url": "**/api/updates/when-free",
+             "method": "POST",
+             "json": {
+              "on": true
+             }
+            },
+            {
+             "url": "**/api/updates/progress",
+             "json": {
+              "running": false,
+              "step": "Idle"
+             }
+            },
+            {
+             "url": "**/api/updates",
+             "json": {
+              "version": "0.6.443",
+              "install": "packaged",
+              "newCommits": [],
+              "localChanges": []
+             }
+            }
+           ],
+           "steps": [
+            {
+             "wait": ".parts-update-buttons"
+            }
+           ]
+          },
+          {
+           "id": "UpdateInstallFailed",
    "title": "עדכונים: ההתקנה לא הסתיימה — הנעילה משתחררת, כפתור נסה שוב, ושורה עם הסיבה של הניסיון האחרון שנכשל",
    "titleEn": "Updates: the installation did not finish — the lock is lifted, Retry, and a line with the reason the last attempt failed",
    "route": "#/updates",
