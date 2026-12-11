@@ -4,6 +4,7 @@ import {
   ViduS3Provider,
   VIDU_S3_RTX3090_WARNING,
   resolveViduVariant,
+  viduS3VramWarning,
   viduS3Factory,
   type ViduS3Options,
 } from "./vidu-s3.js";
@@ -33,14 +34,13 @@ test("vidu-s3 flags RTX 3090 (24 GB) for pro variants only", () => {
   const pPro = new ViduS3Provider(baseConfig({ variant: "avatar-pro", vramGiB: 24 }));
   assert.ok(pPro.capabilities.video);
   // The helper is pure; exercise it directly.
-  const warn = require("./vidu-s3.js").viduS3VramWarning as typeof import("./vidu-s3.js").viduS3VramWarning;
-  assert.equal(warn("avatar-pro", 24), VIDU_S3_RTX3090_WARNING);
+  assert.equal(viduS3VramWarning("avatar-pro", 24), VIDU_S3_RTX3090_WARNING);
   // Mini on the same card → no warning.
-  assert.equal(warn("avatar-mini", 24), "");
+  assert.equal(viduS3VramWarning("avatar-mini", 24), "");
   // Pro on a bigger card → no warning.
-  assert.equal(warn("avatar-pro", 40), "");
+  assert.equal(viduS3VramWarning("avatar-pro", 40), "");
   // Unknown VRAM → no warning.
-  assert.equal(warn("avatar-pro", undefined), "");
+  assert.equal(viduS3VramWarning("avatar-pro", undefined), "");
 });
 
 test("vidu-s3 falls back when endpoint URL is unset", async () => {

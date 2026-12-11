@@ -76,7 +76,14 @@ export class ViduS3Provider implements Provider {
   readonly variant: ViduS3Variant;
   readonly vramGiB?: number;
   readonly hasEndpoint: boolean;
+  /** Configured local/LAN base URL (DiffSynth / vLLM-Omni), or "" when unset. */
+  readonly baseUrl: string;
 
+  /**
+   * Builds the schema-only provider from its saved config: variant, reported VRAM
+   * and the optional local/LAN endpoint URL.
+   * @param config - The provider instance settings from the user's config file.
+   */
   constructor(config: ProviderConfig) {
     this.id = config.id;
     this.name = config.name ?? "Vidu S3";
@@ -85,8 +92,15 @@ export class ViduS3Provider implements Provider {
     const opts = (config.options ?? {}) as ViduS3Options;
     this.vramGiB = typeof opts.vramGiB === "number" ? opts.vramGiB : undefined;
     this.hasEndpoint = Boolean(config.baseUrl && config.baseUrl.trim().length > 0);
+    this.baseUrl = config.baseUrl ?? "";
   }
 
+  /**
+   * Pings the configured endpoint's `/health`; without an endpoint URL it never
+   * fetches and reports unhealthy.
+   * @param signal - Optional cancellation for the health request.
+   * @returns Whether the local/LAN server answered OK.
+   */
   async checkHealth(signal?: AbortSignal): Promise<boolean> {
     if (!this.hasEndpoint) return false;
     try {
@@ -97,6 +111,10 @@ export class ViduS3Provider implements Provider {
     }
   }
 
+  /**
+   * Lists the one model this instance exposes: its configured variant as a video model.
+   * @returns The variant's model info for the registry.
+   */
   async listModels(): Promise<ModelInfo[]> {
     const meta = VIDU_S3_VARIANTS[this.variant];
     const modelId = makeModelId(this.id, this.variant);
@@ -112,6 +130,13 @@ export class ViduS3Provider implements Provider {
     ];
   }
 
+  /**
+   * Not wired yet: without an endpoint URL it falls back with a clear error naming the
+   * provider; with one it reports that generation is not implemented.
+   * @param _req - The video request (prompt, variant, model id).
+   * @param _signal - Optional cancellation; unused until generation is wired.
+   * @throws When no endpoint is configured, or always while still schema-only.
+   */
   async generateVideo(_req: ProviderVideoRequest, _signal?: AbortSignal): Promise<GeneratedFile[]> {
     if (!this.hasEndpoint) {
       throw new Error(`vidu-s3 provider "${this.id}" has no baseUrl configured; use another video provider.`);
@@ -120,7 +145,8 @@ export class ViduS3Provider implements Provider {
   }
 
   private endpoint(): string {
-    return (this.hasEndpoint ? "" : "").replace(/^/, ""); // placeholder kept for future wiring
+    // Local/LAN DiffSynth or vLLM-Omni base URL; empty means "not configured".
+    return this.baseUrl.trim().replace(/\/+$/, "");
   }
 }
 
