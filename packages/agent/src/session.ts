@@ -113,7 +113,7 @@ export type ModelTurn = (
   request: { messages: AgentMessage[]; tools: ToolSpec[]; /** The longest answer to ask for, thinking included (unset: the model's own limit). */ maxTokens?: number , /** A retry after broken JSON: a local llama.cpp server is held to this schema for the named tool's arguments and answers with that one call; others ignore it. */ jsonSchema?: { name: string; schema: Record<string, unknown> } },
   signal: AbortSignal,
   onText: (delta: string) => void,
-) => Promise<{ text: string; toolCalls: ToolCall[]; usage?: { inputTokens?: number; outputTokens?: number; cachedTokens?: number; cacheWriteTokens?: number }; truncated?: boolean }>;
+) => Promise<{ text: string; toolCalls: ToolCall[]; usage?: { inputTokens?: number; outputTokens?: number; cachedTokens?: number; cacheWriteTokens?: number; cacheTtlMs?: number }; truncated?: boolean }>;
 
 /**
  * A local server (llama.cpp) refusing the model's whole answer because a tool call in it was not in the model's own
@@ -1267,6 +1267,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const output = result.usage?.outputTokens ?? Math.round((result.text.length + JSON.stringify(result.toolCalls).length) / CHARS_PER_TOKEN);
     const cached = result.usage?.cachedTokens;
     const cacheWrite = result.usage?.cacheWriteTokens;
+    const ttlMs = result.usage?.cacheTtlMs;
+    const cacheTtl = typeof ttlMs === "number" && ttlMs > 0 ? Math.round(ttlMs / 1000) : undefined;
     // What the token budget left out of this call (main model only; teammates get their own short prompts).
     // For comparing before and after a speed change (debug only): each model step's input, cached tokens and time.
     const cachedShare = typeof cached === "number" && cached >= 0 && input > 0 ? Math.round((Math.min(cached, input) / input) * 1000) / 1000 : undefined;
@@ -1277,7 +1279,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // a before + after pair on request; older pictures leave the history when new ones come, see send()).
     const images = sent.reduce((n, m) => n + (m.images?.length ?? 0), 0);
     if (images > 0) this.debugOf?.(`step ${this.id} ${role} ${modelId}: ${images} image(s)`);
-    this.push({ type: "usage", modelId, role, input, output, estimated: !reported, tools: result.toolCalls.map((c) => c.name), ...(timing ? { waitMs: timing.waitMs, writeMs: timing.writeMs } : {}), ...(typeof cached === "number" && cached >= 0 ? { cached: Math.min(cached, input) } : {}), ...(cachedShare !== undefined ? { cachedShare } : {}), ...(typeof cacheWrite === "number" && cacheWrite > 0 ? { cacheWrite: Math.min(cacheWrite, input) } : {}), ...(pruned > 0 ? { pruned } : {}), ...(images > 0 ? { images } : {}), ...(prefix !== undefined ? { prefix, window: this.contextTokens } : {}) });
+    this.push({ type: "usage", modelId, role, input, output, estimated: !reported, tools: result.toolCalls.map((c) => c.name), ...(timing ? { waitMs: timing.waitMs, writeMs: timing.writeMs } : {}), ...(typeof cached === "number" && cached >= 0 ? { cached: Math.min(cached, input) } : {}), ...(cachedShare !== undefined ? { cachedShare } : {}), ...(typeof cacheWrite === "number" && cacheWrite > 0 ? { cacheWrite: Math.min(cacheWrite, input) } : {}), ...(cacheTtl ? { cacheTtl } : {}), ...(pruned > 0 ? { pruned } : {}), ...(images > 0 ? { images } : {}), ...(prefix !== undefined ? { prefix, window: this.contextTokens } : {}) });
   }
 
   /** The stable start of this chat's requests, from the last turn (see PrefixWatch). */

@@ -386,6 +386,9 @@ export class OpenAICompatibleProvider implements Provider {
     // Cut off while still thinking: no answer and no call came out, so say why instead of ending the turn empty.
     if (truncated && thought && !text.trim() && ![...calls.values()].some((c) => c.name)) throw new Error(THINKING_BUDGET_MESSAGE);
     // A schema-constrained turn (a retry after broken JSON): the whole answer is the arguments of the named tool.
+    // A cloud server that read from its prompt cache keeps it about 5 minutes after the last use (OpenAI and most
+    // OpenAI-style clouds); the chat warns before it runs out. A local engine's cache has no time limit.
+    if (usage && this.location === "cloud" && (usage.cachedTokens ?? 0) > 0) usage = { ...usage, cacheTtlMs: CLOUD_CACHE_TTL_MS };
     if (constrained) return { text: "", toolCalls: [{ id: newToolCallId(), name: request.jsonSchema!.name, arguments: parseToolArguments(text) }], ...(truncated ? { truncated } : {}), ...(usage ? { usage } : {}) };
     const toolCalls: ToolCall[] = [...calls.entries()]
       .sort(([a], [b]) => a - b)
@@ -536,6 +539,9 @@ export function readUsage(chunk: UsageReport, prev?: ProviderUsage): ProviderUsa
   }
   return out;
 }
+
+/** How long a cloud OpenAI-style server keeps a prompt cache after its last use (OpenAI: 5-10 minutes; the short end). */
+export const CLOUD_CACHE_TTL_MS = 5 * 60_000;
 
 /** Factory for {@link OpenAICompatibleProvider}. */
 export const openAICompatibleFactory: ProviderFactory = {
