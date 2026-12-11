@@ -107,6 +107,20 @@ test("approvals: a snapshot fits one sealed message; an answer's minutes are for
   assert.equal(ttlFor("approvals", 7 * 24 * 3600), HUB_LIMITS.approvalTtl);
 });
 
+test("0b approval cards: a background step may be Edited from the phone; a bad edit is a deny, never an allow", () => {
+  const step = { requestId: "t1-3", conversationId: "inbox-approvals", title: "Fix tests · step", tool: "antigravity", reason: "r", preview: "pnpm test", kind: "tool", forWhile: false, at: 1 };
+  assert.equal(cleanApproval({ ...step, editable: true })!.editable, true);
+  assert.equal(cleanApproval({ ...step, editable: true, kind: "run" })!.editable, undefined, "a run ask is never editable");
+  assert.equal(cleanApproval(step)!.editable, undefined);
+  const ans = (x: Record<string, unknown>) => parseSealedBody({ type: "approval_answer", requestId: "t1-3", conversationId: "inbox-approvals", ...x }, "approval_answer");
+  assert.deepEqual(ans({ decision: "allow", edited: "  pnpm   test -- a.test.ts " }), { type: "approval_answer", requestId: "t1-3", conversationId: "inbox-approvals", decision: "allow", edited: "pnpm test -- a.test.ts" });
+  assert.deepEqual(ans({ decision: "allow", edited: "rm -rf /\nnode x" }), { type: "approval_answer", requestId: "t1-3", conversationId: "inbox-approvals", decision: "deny" }, "two lines: refused as a deny");
+  assert.deepEqual(ans({ decision: "allow", edited: "x".repeat(201) }), { type: "approval_answer", requestId: "t1-3", conversationId: "inbox-approvals", decision: "deny" }, "too long");
+  assert.deepEqual(ans({ decision: "allow", edited: 5 }), { type: "approval_answer", requestId: "t1-3", conversationId: "inbox-approvals", decision: "deny" }, "not text");
+  assert.deepEqual(ans({ decision: "deny", edited: "pnpm test" }), { type: "approval_answer", requestId: "t1-3", conversationId: "inbox-approvals", decision: "deny" }, "an edit rides only an allow");
+  assert.equal((ans({ decision: "allow", edited: "pnpm test", forMinutes: 60 }) as { forMinutes?: number }).forMinutes, undefined, "an edit is once, never for a while");
+});
+
 test("inbox_task: the gemini executor, the deferred state with its reset time, step counts; unknown executors stay as written", () => {
   const base = { type: "inbox_task", taskId: "c-1121-01", title: "Compare tools", state: "deferred", executor: "gemini", from: "claude", at: 5 };
   assert.deepEqual(parseSealedBody({ ...base, estSteps: 7, steps: 3, retryAt: 1_700_000_000_000, result: "Quota reached." }, "inbox_task"), { ...base, result: "Quota reached.", estSteps: 7, steps: 3, retryAt: 1_700_000_000_000 });

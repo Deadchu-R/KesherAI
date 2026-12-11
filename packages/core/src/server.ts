@@ -1480,16 +1480,22 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
           const helper = a.helper;
           return { conversationId: a.conversationId, requestId: a.requestId, title: helper ? `${helper} (sub-agent) · ${a.title}`.slice(0, 200) : a.title, tool: a.tool, preview: a.preview, reason: a.purpose ? `${a.reason} ${a.purpose}`.trim() : a.reason, ...(helper ? { who: helper } : {}), forWhile: !isDangerousReason(a.reason), ...(userOnlyApproval(a) ? { userOnly: true } : {}), at: a.at };
         }),
+        // A background task's step at a Needs-approval gate (0b approval cards): Approve once / Edit / Deny on the phone.
+        // No "Allow for a while": every step is asked on its own; Always-allow and Block stay on the PC's own card.
+        ...taskInbox.openSteps().map(({ title, pending: p }) => ({ conversationId: INBOX_APPROVALS, requestId: p.requestId, title: `${title} · step`.slice(0, 200), tool: "antigravity", preview: p.what, reason: [p.why, p.rule ? `(${p.rule})` : ""].filter(Boolean).join(" ") || "This step needs your approval.", who: "Antigravity", forWhile: false, ...(p.editable ? { editable: true } : {}), until: new Date(p.until).toISOString() })),
         // The PC's "Run this task in Antigravity?" asks, so the phone can answer away from home.
         ...taskInbox.openAsks().map(({ title, text, where, ask }) => ({ conversationId: INBOX_ASKS, requestId: ask.requestId, title: ask.next ? nextInLineTitle(ask.next.done, title) : `Run in Antigravity? ${title}`.slice(0, 200), ...(ask.next ? { next: true as const } : {}), tool: "antigravity", preview: [text.slice(0, 1200), "", `Project: ${config.taskInbox.repo ? basename(config.taskInbox.repo) : "?"} · ${where} · Left today: ${ask.left}`].join("\n"), reason: "One tap runs this once. The ask expires in 30 minutes.", who: "Antigravity", kind: "run" as const, at: new Date(ask.at).toISOString(), until: new Date(ask.until).toISOString() })),
       ],
-      answer: async (conversationId, requestId, decision, from, forMinutes) => {
+      answer: async (conversationId, requestId, decision, from, forMinutes, edited) => {
         // An agent card's yes/no (a helper's ask) or an Antigravity step's approval: only from a paired phone.
         if (conversationId === HELPER_ASKS) return from?.kind === "phone" && helperRuns.answer(requestId, decision === "allow");
         if (conversationId === INBOX_APPROVALS) {
           if (from?.kind !== "phone") return false;
           const t = (await taskInbox.list()).find((x) => x.pending?.requestId === requestId);
-          return !!t && (await taskInbox.answer(t.id, requestId, decision === "allow" ? "allow" : "deny"));
+          if (!t) return false;
+          // "Edit": the PC checks the edited command with the same policy and tiers; a refused edit leaves the step waiting.
+          if (edited !== undefined) return decision === "allow" && (await taskInbox.editStep(t.id, requestId, edited)).ok;
+          return await taskInbox.answer(t.id, requestId, decision === "allow" ? "allow" : "deny");
         }
         // A run answer counts only from a paired phone (its sealed, signed message); one answer is one task.
         if (conversationId === INBOX_ASKS) {
