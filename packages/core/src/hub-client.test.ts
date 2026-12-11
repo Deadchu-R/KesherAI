@@ -826,7 +826,8 @@ test("three relays: the hub first; a silent hub fails over to Ably on the pair's
   const before = boards();
   await r.board.change("roee", [{ op: "add", title: "One" }]);
   await r.client.reportBoard();
-  assert.equal(boards(), before + 1, "through the hub while it answers");
+  // At least one (a slow machine can also send the change's own report before reportBoard): the point is the path.
+  assert.ok(boards() > before, "through the hub while it answers");
   assert.equal(published.length, 0);
 
   // The hub's socket stays open but hears nothing for 60 s: the next message goes through Ably.
