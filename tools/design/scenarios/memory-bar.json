@@ -1,0 +1,108 @@
+{
+  "group": "זיכרון · Memory",
+  "now": "2026-12-10T23:30:00Z",
+  "mocks": [
+    {
+      "url": "**/api/processor-status",
+      "method": "GET",
+      "json": {
+        "ramTotalMb": 32768,
+        "ramUsedMb": 18432,
+        "vramTotalMb": 24576,
+        "vramUsedMb": 17408,
+        "models": [
+          {
+            "id": "qwen3-8b-q4",
+            "name": "Qwen3 8B Q4_K_M",
+            "kind": "chat",
+            "vramMb": 5120,
+            "ramMb": 0,
+            "loadedAt": { "$agoMs": "45m" },
+            "reason": "active chat",
+            "evictable": true
+          },
+          {
+            "id": "flux-dev-fp8",
+            "name": "FLUX Dev FP8",
+            "kind": "image",
+            "vramMb": 8192,
+            "ramMb": 0,
+            "loadedAt": { "$agoMs": "12m" },
+            "reason": "last image gen",
+            "evictable": true
+          },
+          {
+            "id": "whisper-large-v3",
+            "name": "Whisper Large v3",
+            "kind": "stt",
+            "vramMb": 3072,
+            "ramMb": 1024,
+            "loadedAt": { "$agoMs": "2h" },
+            "reason": "transcription",
+            "evictable": true
+          },
+          {
+            "id": "kokoro-v1",
+            "name": "Kokoro TTS v1",
+            "kind": "tts",
+            "vramMb": 1024,
+            "ramMb": 0,
+            "loadedAt": { "$agoMs": "3h" },
+            "reason": "idle",
+            "evictable": true
+          }
+        ],
+        "keepLoaded": false,
+        "unloadMinutes": 10
+      }
+    },
+    {
+      "url": "**/api/processor-status/evict",
+      "method": "POST",
+      "json": { "ok": true }
+    },
+    {
+      "url": "**/api/appearance",
+      "method": "GET",
+      "json": {
+        "appearance": { "agentBar": true },
+        "canUndo": false
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "MemoryBarDesktop",
+      "title": "סרגל זיכרון: בר הקצאה חי עם שליטה בפינוי מודלים פעילים",
+      "titleEn": "Memory bar: live VRAM/RAM allocation bar with active model eviction control",
+      "route": "#/settings/computer",
+      "viewports": ["desktop"],
+      "height": { "desktop": 420 },
+      "steps": [
+        { "wait": ".memory-bar" }
+      ]
+    },
+    {
+      "id": "MemoryBarPhone",
+      "title": "סרגל זיכרון בטלפון: בר הקצאה ופינוי מודלים ב-390px",
+      "titleEn": "Memory bar on phone: allocation bar and model eviction at 390px",
+      "route": "#/settings/computer",
+      "viewports": ["phone"],
+      "height": { "phone": 520 },
+      "steps": [
+        { "wait": ".memory-bar" }
+      ]
+    },
+    {
+      "id": "MemoryBarInChat",
+      "title": "סרגל זיכרון בצ'אט: תצוגה מוטמעת עם כפתור פינוי",
+      "titleEn": "Memory bar in-chat: embedded view with eviction button",
+      "route": "#/chat/c-memory-bar-demo",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 380, "phone": 480 },
+      "steps": [
+        { "wait": ".memory-bar-surface" }
+      ]
+    }
+  ]
+}
