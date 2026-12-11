@@ -121,13 +121,14 @@ async function until(ok: () => boolean): Promise<void> {
   assert.ok(ok(), "timed out");
 }
 
-test("pure: lane count is the setting clamped to 1-5, 1 during the serial hour; concurrency errors are told from quota ones", () => {
+test("pure: lane count is the setting clamped to 1-3, 1 during the serial hour; concurrency errors are told from quota ones", () => {
   assert.equal(ghostcliLanes(undefined, 0, 10), 3);
-  assert.equal(ghostcliLanes(5, 0, 10), 5);
-  assert.equal(ghostcliLanes(9, 0, 10), 5);
+  assert.equal(ghostcliLanes(5, 0, 10), 3, "at most 3 (11.12)");
+  assert.equal(ghostcliLanes(9, 0, 10), 3);
+  assert.equal(ghostcliLanes(2, 0, 10), 2);
   assert.equal(ghostcliLanes(0, 0, 10), 1);
   assert.equal(ghostcliLanes(4, 100, 10), 1);
-  assert.equal(ghostcliLanes(4, 10, 10), 4, "the hour is over");
+  assert.equal(ghostcliLanes(3, 10, 10), 3, "the hour is over");
   assert.ok(isConcurrencyError("429 concurrent request limit reached"));
   assert.ok(!isConcurrencyError("429 rate limit exceeded"));
   assert.equal(ghostcliErrorClass("Too many requests at once", false), "concurrency");

@@ -94,6 +94,7 @@ export function buildProviderQuotas(input) {
             today: { runs: todays.length, done: count("done"), partial: count("partial"), failed: count("failed"), rateLimited: count("rate-limited") },
             total: { runs: r.runs, done: r.done, partial: r.partial, failed: r.failed, rateLimited: r.rateLimited, ...(r.since ? { since: r.since } : {}) },
             ...(r.avgMinutes !== undefined ? { avgMinutes: r.avgMinutes } : {}),
+            ...(r.byTask?.tasks ? { byTask: { tasks: r.byTask.tasks, done: r.byTask.done, failed: r.byTask.failed, stopped: r.byTask.stopped, limited: r.byTask.limited, ...(r.taskSuccessPct !== undefined ? { successPct: r.taskSuccessPct } : {}) } } : {}),
             ...(h ? { health: { ok: h.ok, model: h.model.slice(0, QUOTA_LIMITS.nameChars), ms: h.ms, at: h.at } } : {}),
             ...(r.lastRateLimitAt ? { lastRateLimitAt: r.lastRateLimitAt } : {}),
             ...(r.recent[0] ? { readAt: Math.max(r.recent[0].at, h?.at ?? 0) } : h ? { readAt: h.at } : {}),
@@ -210,6 +211,17 @@ function cleanCounts(x) {
         return undefined;
     return { runs, ...opt("done", n0(c.done)), ...opt("partial", n0(c.partial)), ...opt("failed", n0(c.failed)), ...opt("rateLimited", n0(c.rateLimited)) };
 }
+/** GhostCLI's per-task counts from untrusted input: whole counts, a percent from 0 to 100. */
+function cleanByTask(x) {
+    if (!x || typeof x !== "object")
+        return undefined;
+    const c = x;
+    const tasks = n0(c.tasks);
+    if (tasks === undefined)
+        return undefined;
+    const pct = n0(c.successPct);
+    return { tasks, done: n0(c.done) ?? 0, failed: n0(c.failed) ?? 0, stopped: n0(c.stopped) ?? 0, limited: n0(c.limited) ?? 0, ...opt("successPct", pct !== undefined && pct <= 100 ? pct : undefined) };
+}
 /** "Where the work went" from untrusted input: one-line names and whole counts, at most {@link QUOTA_LIMITS}.moves. */
 function cleanMoves(x) {
     if (!Array.isArray(x))
@@ -268,6 +280,7 @@ export function cleanProviderQuotas(x) {
             ...opt("tokensToday", n0(q.tokensToday) || undefined),
             ...opt("total", total ? { ...total, ...opt("since", since || undefined) } : undefined),
             ...opt("avgMinutes", avg),
+            ...opt("byTask", cleanByTask(q.byTask)),
             ...opt("health", h && ms !== undefined && at ? { ok: h.ok === true, model: line(h.model, QUOTA_LIMITS.nameChars), ms, at } : undefined),
             ...opt("until", n0(q.until) || undefined),
             ...opt("lastRateLimitAt", n0(q.lastRateLimitAt) || undefined),

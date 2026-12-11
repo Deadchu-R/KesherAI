@@ -518,6 +518,38 @@ export function relayNeedsProbe(log, health) {
     return tail.length === RELAY_FAILS_BEFORE_PROBE && tail.every((r) => r.status === "failed" || r.status === "rate-limited");
 }
 /**
+ * Each task once, by its best outcome across its attempts (see `RelayReport.byTask`).
+ *
+ * @param runs - The attempts (check messages are skipped).
+ * @returns The per-task counts.
+ */
+export function relayTaskOutcomes(runs) {
+    const by = new Map();
+    for (const r of runs) {
+        if (r.status === "probe-ok" || r.status === "probe-failed")
+            continue;
+        const list = by.get(r.id);
+        if (list)
+            list.push(r);
+        else
+            by.set(r.id, [r]);
+    }
+    const out = { tasks: by.size, done: 0, failed: 0, stopped: 0, limited: 0, handedOff: 0 };
+    for (const list of by.values()) {
+        if (list.some((r) => r.status === "done" || r.status === "partial"))
+            out.done++;
+        else if (list.some((r) => !!r.why))
+            out.stopped++;
+        else if (list.some((r) => r.status === "failed" || r.status === "declined"))
+            out.failed++;
+        else if (list.some((r) => r.status === "handed-off"))
+            out.handedOff++;
+        else
+            out.limited++;
+    }
+    return out;
+}
+/**
  * Sums relay attempts into the trial report.
  *
  * @param log - The attempts, oldest first.
@@ -544,15 +576,19 @@ export function relayReport(log, tzOffsetMinutes = new Date().getTimezoneOffset(
                 b.ok++;
         }
     }
+    const byTask = relayTaskOutcomes(tasks);
     return {
         probes: probes.length,
         probesOk: probes.filter((r) => r.status === "probe-ok").length,
         runs: tasks.length,
         done: tasks.filter((r) => r.status === "done").length,
         partial: tasks.filter((r) => r.status === "partial").length,
-        failed: tasks.filter((r) => r.status === "failed" || r.status === "declined").length,
+        failed: tasks.filter((r) => (r.status === "failed" || r.status === "declined") && !r.why).length,
         handedOff: tasks.filter((r) => r.status === "handed-off").length,
+        stopped: tasks.filter((r) => (r.status === "failed" || r.status === "declined") && !!r.why).length,
         rateLimited: limited.length,
+        byTask,
+        ...(byTask.done + byTask.failed ? { taskSuccessPct: Math.round((byTask.done / (byTask.done + byTask.failed)) * 100) } : {}),
         ...(limited.length ? { lastRateLimitAt: limited[limited.length - 1].at } : {}),
         ...(finished.length ? { avgMinutes: Math.round(finished.reduce((n, r) => n + r.ms, 0) / finished.length / 6_000) / 10 } : {}),
         ...(tasks.length ? { since: tasks[0].at } : {}),
