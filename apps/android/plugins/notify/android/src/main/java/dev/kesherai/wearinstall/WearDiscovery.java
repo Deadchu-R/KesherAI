@@ -4,7 +4,7 @@ import android.content.Context;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 
-import dev.kesherai.wearinstall.core.LocalAddress;
+import dev.kesherai.wearinstall.core.AdbService;
 
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -25,8 +25,8 @@ final class WearDiscovery {
         void found(boolean pairing, String host, int port);
     }
 
-    static final String PAIRING = "_adb-tls-pairing._tcp";
-    static final String CONNECT = "_adb-tls-connect._tcp";
+    static final String PAIRING = AdbService.PAIRING_TYPE;
+    static final String CONNECT = AdbService.CONNECT_TYPE;
 
     private final NsdManager nsd;
     private final Found sink;
@@ -102,10 +102,10 @@ final class WearDiscovery {
             @Override public void onResolveFailed(NsdServiceInfo i, int code) { done(); }
             @Override public void onServiceResolved(NsdServiceInfo i) {
                 InetAddress a = i.getHost();
-                String type = i.getServiceType() == null ? "" : i.getServiceType();
                 if (a != null && !own(a)) {
-                    String host = a.getHostAddress();
-                    if (LocalAddress.isLocal(host)) sink.found(type.contains("pairing"), host, i.getPort());
+                    // Only adb's two service types, a literal local address and a real port get through.
+                    AdbService s = AdbService.fromRecord(i.getServiceType(), a.getHostAddress(), i.getPort());
+                    if (s != null) sink.found(s.pairing, s.host, s.port);
                 }
                 done();
             }
