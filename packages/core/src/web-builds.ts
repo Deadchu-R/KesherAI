@@ -222,12 +222,26 @@ export const DEFAULT_WEB_FOLDER = join("Builds", "Web");
 
 /**
  * Unity's command line for a web build: the CLI's `build` command with the Web (WebGL) target; the output is a folder.
+ * Applies the GE-21 preset by default (WASM32, 256 MB initial heap, Brotli compression) so phone builds stay under
+ * the iOS 512 MB wasm limit and download quickly over cellular. Pass `preset: false` to skip it and use the project's
+ * own Player Settings.
  *
  * @param project - The Unity project folder.
  * @param out - The output folder.
+ * @param options - Optional overrides.
  */
-export function unityWebBuildArgs(project: string, out: string): string[] {
-  return ["build", project, "--target", "WebGL", "--output-path", out, "--timeout", "3600", "--format", "json"];
+export function unityWebBuildArgs(
+  project: string,
+  out: string,
+  options?: { preset?: boolean },
+): string[] {
+  const args = ["build", project, "--target", "WebGL", "--output-path", out, "--timeout", "3600", "--format", "json"];
+  if (options?.preset !== false) {
+    // WASM32 keeps the module under the iOS 512 MB limit; 256 MB initial heap fits most mobile games without hitting
+    // Safari's OOM on first load; Brotli gives the smallest download (server already serves .br with Content-Encoding).
+    args.push("--web-preset", "wasm32", "--web-initial-memory", "268435456", "--web-compression", "brotli");
+  }
+  return args;
 }
 
 /**
@@ -254,8 +268,11 @@ export function godotWebPreset(text: string): string | undefined {
   return undefined;
 }
 
-/** What to tell about Unreal: there is no web target to build (no faking). */
+/**
+ * What to tell about Unreal: UE 5.9 preview has an experimental WebGPU cook but it is not production-ready; earlier
+ * versions have no web target at all (HTML5 was removed in 4.24). Pixel Streaming from the PC works today.
+ */
 export const UNREAL_WEB_NOTE = {
-  he: "ל-Unreal Engine אין ייצוא רשמי לדפדפן (תמיכת HTML5 הוסרה בגרסה 4.24). אפשר לשדר את המשחק מהמחשב עם Pixel Streaming, או להשתמש בתוסף צד שלישי (WebGPU); KesherAI לא בונה את זה בשבילך.",
-  en: "Unreal Engine has no official web export (HTML5 support was removed in 4.24). You can stream the game from the PC with Pixel Streaming or use a third-party WebGPU plugin; KesherAI does not build that for you.",
+  he: "ל-Unreal Engine אין עדיין ייצוא רשמי לדפדפן. ב-UE 5.9 Preview יש Cook ניסיוני ל-WebGPU (לא מומלץ לייצור); בגרסאות קודמות תמיכת HTML5 הוסרה ב-4.24. אפשר לשדר את המשחק מהמחשב עם Pixel Streaming, או לחכות לגרסה יציבה.",
+  en: "Unreal Engine has no official web export yet. UE 5.9 Preview ships an experimental WebGPU cook (not production-ready); older versions lost HTML5 in 4.24. Stream from the PC with Pixel Streaming, or wait for a stable release.",
 };
