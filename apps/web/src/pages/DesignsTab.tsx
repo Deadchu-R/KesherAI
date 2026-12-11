@@ -14,7 +14,7 @@ import { getLocale } from "../i18n";
 import { clipboardWrite } from "../clipboard";
 import { toast } from "../library";
 import { FolderLine, PublishAllBox, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
-import { ApprovedChoiceBox, ArrivalsChip, decideProposal, markProposalPublished, OlderVersions, ProposalStateChip, PublishedLine, safeProposals, SandboxPreview, UpdateOfBox, type Proposal } from "./GeminiDesigns";
+import { ApprovedChoiceBox, ArrivalsChip, decideProposal, MarkAllPublishedButton, markProposalPublished, OlderVersions, ProposalStateChip, PublishedLine, safeProposals, SandboxPreview, UpdateOfBox, type Proposal } from "./GeminiDesigns";
 import { startPolling } from "../poll";
 import { mergeById, sameItems } from "../stable-rows";
 import { EmptyState } from "../ui/StateViews";
@@ -308,6 +308,10 @@ export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly Inbox
       <h2>{L("ממתינים לפרסום", "Waiting to publish")} ({keysOf(publish)})</h2>
       <p className="small muted">{L("נכנסים לעדכון מסמך העיצוב של 21:00 ושל כ-10:00.", "They go into the 21:00 and ~10:00 design-doc updates.")}</p>
       <PublishAllBox approved={keysOf(publish)} reload={reload} />
+      <div className="row wrap">
+        <MarkAllPublishedButton count={keysOf(publish)} reload={reload} />
+        <span className="small muted grow">{L("אחרי פרסום למסמך העיצוב הם מסומנים לבד.", "After a design-doc publish they are marked by themselves.")}</span>
+      </div>
       <WindowedRows items={publish} step={20} render={row} />
       <PublishFolderPanel approved={keysOf(publish)} reload={reload} withBatch={false} />
       <h2>{L("פורסמו", "Published")} ({keysOf(published)})</h2>

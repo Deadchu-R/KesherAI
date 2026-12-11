@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -185,6 +185,43 @@ test("published: marked with time, doc and version; idempotent; boards leave the
     const back = await r.store.decide(a!, "changes", { note: "redo" });
     assert.equal(back.published, undefined);
   } finally {
+    await r.done();
+  }
+});
+
+test("BASE_VERSION: a change marks the accepted designs published (via the list); the first one is only remembered; reopen works", async () => {
+  const r = await rig();
+  const base = join(r.dir, "out", "BASE_VERSION");
+  const store = new DesignProposals({ dir: r.dir, now: () => Date.parse("2026-12-12T08:00:00Z"), baseVersionFile: () => base });
+  const app = Fastify();
+  try {
+    await designProposalRoutes(app, store);
+    const [a, b] = await r.store.add(sub({ variants: [{ label: "B", html: "<div>b</div>" }] }));
+    await r.store.idle();
+    await store.decide(a!, "accepted");
+    // No file yet, then the first version seen: nothing is marked.
+    assert.deepEqual(await store.syncPublished(), []);
+    await mkdir(join(r.dir, "out"), { recursive: true });
+    await writeFile(base, "v-1\n");
+    assert.deepEqual(await store.syncPublished(), []);
+    assert.equal((await store.read(a!))?.state, "accepted");
+    // Claude published: the next list read marks the accepted one, with the date and the version; b (new) stays.
+    await writeFile(base, "v-2\n");
+    const list = (await app.inject({ method: "GET", url: "/api/design-proposals" })).json() as { items: Array<{ id: string; state: string; published?: { at: string; version?: string } }> };
+    const pa = list.items.find((p) => p.id === a);
+    assert.equal(pa?.state, "published");
+    assert.deepEqual([pa?.published?.at, pa?.published?.version], ["2026-12-12T08:00:00.000Z", "v-2"]);
+    assert.equal(list.items.find((p) => p.id === b)?.state, "new");
+    // The same version again: nothing more.
+    assert.deepEqual(await store.syncPublished(), []);
+    // Reopened for changes, then approved again and marked by hand with "mark all".
+    assert.equal((await store.decide(a!, "changes", { note: "redo" })).state, "changes");
+    await store.decide(a!, "accepted");
+    const all = await app.inject({ method: "POST", url: "/api/design-proposals/published/all", payload: {} });
+    assert.deepEqual(all.json(), { marked: [a] });
+    assert.deepEqual((await app.inject({ method: "POST", url: "/api/design-proposals/published/all", payload: null })).json(), { marked: [] });
+  } finally {
+    await app.close();
     await r.done();
   }
 });

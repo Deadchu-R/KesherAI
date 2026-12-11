@@ -160,6 +160,11 @@ export interface DesignProposalDeps {
   sharpThumb?: SharpThumbLoader;
   /** Resolves when no game runs (game-signal.ts `waitForNoGame`): renders and thumbnails wait during a game. */
   whenNoGame?: () => Promise<void>;
+  /**
+   * The design-out folder's BASE_VERSION file (tools/design/out/kesher/BASE_VERSION; written by Claude after each design-doc
+   * publish). When its text changes, every accepted proposal is marked published (`syncPublished`). Undefined: no check.
+   */
+  baseVersionFile?: () => string | undefined;
 }
 
 /** A PNG's width and height (its IHDR). */
@@ -908,6 +913,44 @@ export class DesignProposals {
       marked.push(p.id);
     }
     return marked;
+  }
+
+  /**
+   * "סמן הכול כפורסם / Mark all published": marks every accepted design (and every one written to the folder) published
+   * now, rendered or not. Ones already published are left as they are.
+   *
+   * @param to - The doc and version, when known (optional).
+   * @returns The ids marked now.
+   */
+  async markAllPublished(to: PublishTarget = {}): Promise<string[]> {
+    const ids = (await this.list()).filter((p) => p.state === "accepted" || p.state === "folder").map((p) => p.id);
+    return ids.length ? this.publishAccepted(to, ids) : [];
+  }
+
+  /** The BASE_VERSION text this store last acted on (kept beside the proposals; "" = none seen yet). */
+  private get baseSeenFile(): string {
+    return join(this.deps.dir, "published-base.txt");
+  }
+
+  /**
+   * Checks the design-out folder's BASE_VERSION: when it differs from the one seen last, proposals were published into the
+   * design doc, so every accepted one becomes published (with the date and that version). The first BASE_VERSION ever seen
+   * is only remembered (nothing is known about what it held). Cheap when nothing changed: two small file reads.
+   *
+   * @returns The ids marked now (empty when BASE_VERSION did not change or there is none).
+   */
+  async syncPublished(): Promise<string[]> {
+    const file = this.deps.baseVersionFile?.();
+    if (!file) return [];
+    const base = (await readFile(file, "utf8").catch(() => "")).trim();
+    if (!base) return [];
+    const seen = (await readFile(this.baseSeenFile, "utf8").catch(() => "")).trim();
+    if (base === seen) return [];
+    // Remember first, so a failure below (or a second poll at the same time) does not mark twice.
+    await mkdir(this.deps.dir, { recursive: true });
+    await writeAtomic(this.baseSeenFile, base);
+    if (!seen) return [];
+    return this.markAllPublished({ doc: "design doc", version: base });
   }
 
   /** The candidates folder's state.json (a design render's layout). */
