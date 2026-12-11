@@ -6,25 +6,82 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
-import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
-import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 import { findSibling, resolveGltf, resolveMtl, resolveObj, splitModel } from "./model-resolve.js";
+import { UNIT_SCALE, faceCounts, parseObj, parseStl, weldTriangles } from "./mesh-import.js";
+
+export { UNIT_SCALE, guessUnit } from "./mesh-import.js";
 
 /** The formats whose files do not say their unit or up axis (so the editor offers the two switches). */
 export const NEEDS_OPTIONS = ["fbx", "obj", "stl", "ply"];
 
 /**
- * Applies the import switches to a loaded model: Z up turned to Y up, centimetres to metres.
+ * Applies the import switches to a loaded model: Z up turned to Y up, and the file's unit (mm, cm or m) to metres.
  *
  * @param root - The loaded object.
- * @param o - `{ zUp, cm }`.
+ * @param o - `{ zUp, unit }` (`unit` "mm", "cm" or "m"; the older `{ cm: true }` still means centimetres).
  */
 export function applyImportOptions(root, o) {
   root.rotation.x = o.zUp ? -Math.PI / 2 : 0;
-  root.scale.setScalar(o.cm ? 0.01 : 1);
+  root.scale.setScalar(UNIT_SCALE[o.unit] ?? (o.cm ? 0.01 : 1));
   root.updateMatrixWorld(true);
+}
+
+/**
+ * The objects of an OBJ file as meshes: one per object, its `usemtl` runs as groups with their materials, its faces as
+ * written kept on `geometry.userData.polygons` (quads and n-gons, for the editor's tools and for export).
+ *
+ * @param text - The .obj text.
+ * @param name - The file's name (for faces before any object).
+ * @param mats - The .mtl's materials (MTLLoader's creator), or undefined.
+ */
+function objRoot(text, name, mats) {
+  const root = new THREE.Group();
+  root.name = name;
+  const plain = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide });
+  const matFor = (m) => (m && mats ? mats.create(m) : undefined) ?? plain;
+  for (const o of parseObj(text, name.replace(/\.[^.]+$/, "")).objects) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(o.positions, 3));
+    if (o.uvs) g.setAttribute("uv", new THREE.BufferAttribute(o.uvs, 2));
+    if (o.normals) g.setAttribute("normal", new THREE.BufferAttribute(o.normals, 3));
+    if (o.index.length) {
+      g.setIndex(new THREE.BufferAttribute(o.index, 1));
+      if (!o.normals) g.computeVertexNormals();
+      g.userData.polygons = o.polygons;
+      g.userData.faces = faceCounts(o.polygons);
+      const many = o.groups.length > 1;
+      for (const gr of o.groups) g.addGroup(gr.start, gr.count, many ? o.groups.indexOf(gr) : 0);
+      const mesh = new THREE.Mesh(g, many ? o.groups.map((gr) => matFor(gr.material)) : matFor(o.groups[0]?.material));
+      mesh.name = o.name;
+      root.add(mesh);
+    }
+    if (o.lines) {
+      const lg = new THREE.BufferGeometry();
+      lg.setAttribute("position", new THREE.BufferAttribute(o.positions, 3));
+      lg.setIndex(new THREE.BufferAttribute(o.lines, 1));
+      const line = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x888888 }));
+      line.name = o.name;
+      root.add(line);
+    }
+  }
+  return root;
+}
+
+/** An STL file as one welded mesh (one connected surface), drawn with flat faces as CAD shows it. */
+function stlRoot(bytes) {
+  const soup = parseStl(bytes);
+  const w = weldTriangles(soup.positions, soup.colors ? { colors: soup.colors } : {});
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(w.positions, 3));
+  if (w.colors) g.setAttribute("color", new THREE.BufferAttribute(w.colors, 3));
+  g.setIndex(new THREE.BufferAttribute(w.index, 1));
+  g.computeVertexNormals();
+  g.userData.welded = { corners: w.welded, dropped: w.dropped };
+  const mesh = meshOf(g);
+  mesh.material.flatShading = true;
+  return mesh;
 }
 
 /** A grey mesh for a bare geometry (STL, PLY; a PLY with no faces is a cloud of points): smooth normals when the file has none, its vertex colours when it has them. */
@@ -70,18 +127,18 @@ export async function importModel(files, read) {
       root = (await new Promise((res, rej) => new GLTFLoader(manager).parse(text, "", res, rej))).scene;
     } else if (format === "fbx") root = new FBXLoader(manager).parse(bytes, "");
     else if (format === "obj") {
-      const loader = new OBJLoader(manager);
-      const found = resolveObj(new TextDecoder().decode(bytes), rest);
+      const text = new TextDecoder().decode(bytes);
+      const found = resolveObj(text, rest);
       missing.push(...found.missing);
+      let mats;
       if (found.mtl) {
         const mtlText = await found.mtl.text();
         missing.push(...resolveMtl(mtlText, rest).missing);
-        const mats = new MTLLoader(manager).parse(mtlText, "");
+        mats = new MTLLoader(manager).parse(mtlText, "");
         mats.preload();
-        loader.setMaterials(mats);
       }
-      root = loader.parse(new TextDecoder().decode(bytes));
-    } else if (format === "stl") root = meshOf(new STLLoader().parse(bytes));
+      root = objRoot(text, main.name, mats);
+    } else if (format === "stl") root = stlRoot(bytes);
     else if (format === "ply") root = meshOf(new PLYLoader().parse(bytes), !/element\s+face/i.test(new TextDecoder().decode(bytes.slice(0, 4096))));
     else throw new Error("This model format is not supported.");
     return { root, name: main.name, format, missing, urls };

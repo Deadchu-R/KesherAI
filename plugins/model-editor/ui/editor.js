@@ -14,7 +14,7 @@ import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { brushBox, classifyActor, levelFrame, unrealToThree } from "./unreal-frame.js";
 import { openMenu, pickDevice, pickMedia, setHebrew, takeMedia, uploadMedia } from "./add-media.js";
 import { kindOfName, saveAs, setHebrew as setOpenHebrew, wireOpen } from "./open-file.js";
-import { applyImportOptions, importModel, NEEDS_OPTIONS } from "./import-model.js";
+import { applyImportOptions, guessUnit, importModel, NEEDS_OPTIONS } from "./import-model.js";
 import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
@@ -3951,12 +3951,13 @@ function showImportBar(r) {
   const big = Math.max(size.x, size.y, size.z);
   $("impNote").textContent = L(`${r.format.toUpperCase()} לא אומר באיזה כיוון למעלה ובאיזו יחידה. אם המודל שוכב או ענק:`, `${r.format.toUpperCase()} does not say its up direction or unit. If the model lies down or is huge:`);
   $("impZl").textContent = L("Z למעלה → Y למעלה", "Z up → Y up");
-  $("impCml").textContent = L("ס״מ → מטר", "cm → m");
-  // STL and PLY usually come from CAD and scanners (Z up); a model over 50 units is most likely in centimetres.
+  $("impUnitl").textContent = L("יחידות הקובץ", "File units");
+  // STL and PLY usually come from CAD and scanners (Z up). The unit is guessed from the size (CAD and 3D-print STL are
+  // in millimetres); the box is measured before any scaling, in the file's own numbers.
   $("impZ").checked = r.format === "stl" || r.format === "ply";
-  $("impCm").checked = big > 50;
-  const apply = () => { applyImportOptions(r.root, { zUp: $("impZ").checked, cm: $("impCm").checked }); const box = new THREE.Box3().setFromObject(model); grid.position.y = box.min.y; frame(model); };
-  $("impZ").onchange = $("impCm").onchange = apply;
+  $("impUnit").value = guessUnit(r.format, big / (r.root.scale.x || 1));
+  const apply = () => { applyImportOptions(r.root, { zUp: $("impZ").checked, unit: $("impUnit").value }); const box = new THREE.Box3().setFromObject(model); grid.position.y = box.min.y; frame(model); };
+  $("impZ").onchange = $("impUnit").onchange = apply;
   $("impClose").onclick = () => (bar.hidden = true);
   bar.hidden = false;
   apply();
