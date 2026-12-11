@@ -44,3 +44,59 @@ export function contextShare(context: number, window?: number): number | undefin
   if (!window || window <= 0 || context <= 0) return undefined;
   return Math.min(1, context / window);
 }
+
+/** The events the image-fork and cache helpers read (as the chat sends them). */
+export type TimedLike = { type: string; seq: number; at?: string; role?: string; images?: number; cacheTtl?: number; text?: string };
+
+/**
+ * Where to offer "Continue without the picture" (task r-20261203-34, as Claude and ChatGPT advise: a picture is
+ * paid for again on every later turn while it stays in the history). A branch rebuilds the model's memory from the
+ * text alone (conversations.ts `branch`), so forking at the answer keeps the analysis and drops the picture.
+ *
+ * @param events - The chat's events.
+ * @returns The seq of the last answer when the main call that wrote it carried a picture; otherwise undefined.
+ */
+export function imageForkAt(events: readonly TimedLike[]): number | undefined {
+  let images = 0;
+  let answer: number | undefined;
+  for (const e of events) {
+    if (e.type === "user") {
+      images = 0;
+      answer = undefined;
+    } else if (e.type === "usage" && e.role === "main") images = e.images ?? 0;
+    else if (e.type === "assistant" && e.text?.trim()) answer = images > 0 ? e.seq : undefined;
+  }
+  return answer;
+}
+
+/** The prompt cache's clock: how long until it runs out (negative: ran out that long ago). */
+export interface CacheClock {
+  /** Milliseconds left; at or below 0 the cache is gone. */
+  leftMs: number;
+  /** `soon`: inside the last {@link CACHE_WARN_MS}; `expired`: gone (shown for {@link CACHE_EXPIRED_SHOW_MS}). */
+  state: "soon" | "expired";
+}
+
+/** From how long before the end the chat warns that the prompt cache is about to run out. */
+export const CACHE_WARN_MS = 60_000;
+/** How long after it ran out the chat still says so (afterwards the note would only be noise). */
+export const CACHE_EXPIRED_SHOW_MS = 30 * 60_000;
+
+/**
+ * The prompt cache's expiry for the composer's chip: taken from the last main call when its provider said the
+ * cache runs out on its own (`cacheTtl`, cloud OpenAI-style servers). Quiet while plenty of time is left.
+ *
+ * @param events - The chat's events.
+ * @param now - The current time in ms.
+ * @returns The clock while the warning applies; undefined otherwise (no timed cache, plenty left, or long gone).
+ */
+export function cacheClock(events: readonly TimedLike[], now: number): CacheClock | undefined {
+  let last: TimedLike | undefined;
+  for (const e of events) if (e.type === "usage" && e.role === "main") last = e;
+  if (!last?.cacheTtl || !last.at) return undefined;
+  const at = Date.parse(last.at);
+  if (!Number.isFinite(at)) return undefined;
+  const leftMs = at + last.cacheTtl * 1000 - now;
+  if (leftMs > CACHE_WARN_MS || leftMs < -CACHE_EXPIRED_SHOW_MS) return undefined;
+  return { leftMs, state: leftMs > 0 ? "soon" : "expired" };
+}

@@ -11,7 +11,7 @@ import type { AgentEvent, AgentSessionInfo, ConversationSummary, JobProgress, Mo
 import { stopAsks, wantsSteer, type StopAfter } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { desktop, refreshLibrary, toast, useActivity, useLibrary } from "../library";
-import { chatStatus, contextShare, kTokens } from "../chat-status";
+import { chatStatus, contextShare, imageForkAt, kTokens } from "../chat-status";
 import { useModels } from "../useModels";
 import { RichText } from "../RichText";
 import { PromptTextarea, expandSlash, type SlashCommand } from "../SlashMenu";
@@ -19,6 +19,7 @@ import { SideChat } from "../chat/SideChat";
 import { QueueChips, queueMode } from "../chat/QueueChips";
 import { messageVersions, openVersion, takeVersionScroll } from "../branch-versions";
 import { ContextRing } from "../chat/ContextRing";
+import { CacheChip } from "../chat/CacheChip";
 import { dayBreaks, dayLabel } from "../chat-archive";
 import { deleteChatForever, setArchived } from "./ArchivedPage";
 import { TurnDoneLine, TurnStatusLine } from "../chat/TurnStatusLine";
@@ -451,6 +452,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
   const pinnedResults = useMemo(() => pinnedCalls(events), [events]);
   /** The last main call's prompt size: the composer's context ring. */
   const ctxUsed = useMemo(() => chatStatus(events).context, [events]);
+  // The last answer whose call carried a picture: offer to carry on without it (chat-status.ts imageForkAt).
+  const imageFork = useMemo(() => imageForkAt(events), [events]);
   const sources = useMemo(() => answerSources(events), [events]);
 
   const byCall = useMemo(() => {
@@ -1136,6 +1139,12 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                     })()}
                     {voicePart && <SpeakButton text={e.text} />}
                     {!busy && <button type="button" className="say-btn branch-btn" title={t("branchHere")} aria-label={t("branchHere")} onClick={() => void branchAt(e.seq)}><LineIcon name="branch" size={15} /></button>}
+                    {!busy && e.seq === imageFork && (
+                      <button type="button" className="chip img-fork" title={L("שיחה חדשה מכאן עם הניתוח בלבד: התמונה לא נשלחת שוב בכל הודעה, כך שזה זול ומהיר יותר", "A new chat from here with the analysis only: the picture is not sent again with every message, so it is cheaper and faster")} onClick={() => void branchAt(e.seq)}>
+                        <LineIcon name="branch" size={14} />
+                        <span>{L("להמשיך בלי התמונה", "Continue without the picture")}</span>
+                      </button>
+                    )}
                     {(() => {
                       const u = versions.turnOf.get(e.seq);
                       if (!u || versions.lastAnswerOf.get(u) !== e.seq) return null;
@@ -1463,6 +1472,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                     const share = contextShare(ctxUsed, info?.contextTokens);
                     return share !== undefined && info?.contextTokens ? <ContextRing share={share} used={ctxUsed} window={info.contextTokens} busy={busy} onCompact={() => void compactNow()} /> : null;
                   })()}
+                  {/* A cloud server's prompt cache about to run out (or gone): chat/CacheChip.tsx. */}
+                  <CacheChip events={events} busy={busy} />
                   {voicePart && (
                     <button type="button" className="chip voice-chip" title={t("voiceMode")} aria-label={t("voiceMode")} onClick={() => setVoice(true)}>
                       <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6.5v3M5 4v8M8 2v12M11 4.5v7M14 6.5v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>

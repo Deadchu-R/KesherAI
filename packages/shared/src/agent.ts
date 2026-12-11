@@ -541,6 +541,12 @@ export type AgentEvent = EventBase &
         /** Of `input`, the tokens written to the prompt cache this call (Anthropic; billed a bit above plain input). */
         cacheWrite?: number;
         /**
+         * Seconds the provider keeps this prompt's cache after the call, when it lets it run out on its own (a cloud
+         * OpenAI-style server: 5 minutes). Unset for a local engine (no time limit) and for Anthropic, whose cache
+         * KesherAI keeps warm itself (CacheKeeper). The chat warns before it runs out (task r-20261203-34).
+         */
+        cacheTtl?: number;
+        /**
          * Tokens this call did not send because of the token budget (main model only): older tool results sent as
          * one summary line, and tool instructions over the per-turn cap. Estimated from the text.
          */

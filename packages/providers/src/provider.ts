@@ -95,6 +95,8 @@ export interface ProviderUsage {
   cachedTokens?: number;
   /** Of `inputTokens`, how many were written to the prompt cache this call (Anthropic `cache_creation_input_tokens`). */
   cacheWriteTokens?: number;
+  /** How long, in ms, the server keeps this prompt cached after the call when it expires on its own (cloud servers). */
+  cacheTtlMs?: number;
 }
 
 /** One finished model turn: its text and the tools it wants to call. */

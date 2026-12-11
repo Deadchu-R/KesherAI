@@ -107,7 +107,7 @@ function task(over: Partial<InboxTaskView> = {}): InboxTaskView {
   } as InboxTaskView;
 }
 
-async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySettings>; review?: string; askFn?: (p: { system: string; prompt: string }) => Promise<string | undefined>; onDemand?: (p: { system: string; prompt: string }) => Promise<string | undefined>; mayReview?: () => Promise<boolean>; gitOut?: (args: string[]) => { code: number; out: string } | undefined; alerts?: { on: () => boolean; send: (kind: string, text: string) => void } }) {
+async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySettings>; review?: string; askFn?: (p: { system: string; prompt: string }) => Promise<string | undefined>; onDemand?: (p: { system: string; prompt: string }) => Promise<string | undefined>; mayReview?: () => Promise<boolean>; gitOut?: (args: string[]) => { code: number; out: string } | undefined; policy?: string; alerts?: { on: () => boolean; send: (kind: string, text: string) => void } }) {
   const dir = await mkdtemp(join(tmpdir(), "autonomy-"));
   const f = fakeGitHub();
   const git: string[][] = [];
@@ -127,6 +127,8 @@ async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySet
       if (custom) return custom;
       if (args[0] === "remote") return { code: 0, out: "https://github.com/o/r.git\n" };
       if (args[0] === "rev-parse") return { code: 0, out: "b".repeat(40) };
+      // The base branch's .kesher/automerge.yml: only when the test gives one (git show fails for a missing file).
+      if (args[0] === "show" && args[1]?.endsWith(":.kesher/automerge.yml")) return o.policy !== undefined ? { code: 0, out: o.policy } : { code: 128, out: "" };
       if (args[0] === "show") return { code: 0, out: '{"version":"0.6.538"}' };
       if (args[0] === "worktree" && args[1] === "add") {
         const wt = args[3]!;
@@ -451,7 +453,7 @@ test("stale PRs show age and 'stale'; closeStale closes only those, only when as
 
 test("planNow reads the repo's current version (not the stored plan), makes no push and works with the release off", async () => {
   let version = "0.6.538";
-  const x = await setup({ tasks: [], settings: { release: "off" }, gitOut: (a) => (a[0] === "show" ? { code: 0, out: JSON.stringify({ version }) } : undefined) });
+  const x = await setup({ tasks: [], settings: { release: "off" }, gitOut: (a) => (a[0] === "show" && !a[1]?.endsWith("automerge.yml") ? { code: 0, out: JSON.stringify({ version }) } : undefined) });
   const a = await x.loop.planNow();
   assert.equal(a.from, "0.6.538");
   assert.equal(a.version, "0.6.539");
@@ -466,7 +468,7 @@ test("planNow reads the repo's current version (not the stored plan), makes no p
 test("a dry-run plan made for an older version is made again on a later tick (no stale 'from')", async () => {
   let version = "0.6.538";
   const t = task();
-  const x = await setup({ tasks: [t], settings: { releaseAfter: 1 }, gitOut: (a) => (a[0] === "show" ? { code: 0, out: JSON.stringify({ version }) } : undefined) });
+  const x = await setup({ tasks: [t], settings: { releaseAfter: 1 }, gitOut: (a) => (a[0] === "show" && !a[1]?.endsWith("automerge.yml") ? { code: 0, out: JSON.stringify({ version }) } : undefined) });
   await x.loop.tick();
   x.f.ci.set(t.headSha!, x.f.green(t.headSha!));
   x.f.ci.set("b".repeat(40), x.f.green("b"));
@@ -477,4 +479,29 @@ test("a dry-run plan made for an older version is made again on a later tick (no
   x.setNow(1_000 + 31 * 60_000);
   await x.loop.tick();
   assert.equal((await x.loop.view()).plan?.from, "0.6.700");
+});
+
+test(".kesher/automerge.yml on the base branch tightens the limits and paths; a PR touching .kesher/ waits for Roee", async () => {
+  // 12 lines is above the policy's 10: kept for Roee even though the settings (300) would allow it.
+  const strict = await setup({ tasks: [task()], policy: "max_lines: 10\n" });
+  await strict.loop.tick();
+  let v = await strict.loop.view();
+  assert.equal(v.prs[0]!.stage, "needs-roee");
+  assert.match(v.prs[0]!.why.join(), /12 lines \(more than 10\)/);
+  assert.deepEqual(v.policy && [v.policy.maxFiles, v.policy.maxLines], [5, 10]);
+  assert.equal(v.settings.maxLines, AUTONOMY_DEFAULTS.maxLines, "the view keeps the owner's own settings");
+  assert.ok(strict.git.some((a) => a[0] === "show" && a[1] === "origin/main:.kesher/automerge.yml"), "read from the base branch");
+  // Outside the policy's allowed paths.
+  const narrow = await setup({ tasks: [task()], policy: "allowed_paths: [docs/]\n" });
+  await narrow.loop.tick();
+  assert.match((await narrow.loop.view()).prs[0]!.why.join(), /outside \.kesher\/automerge\.yml: apps\/web\/src\/a\.ts/);
+  // A file that cannot be read stops auto-merge.
+  const broken = await setup({ tasks: [task()], policy: "max_files: many\n" });
+  await broken.loop.tick();
+  v = await broken.loop.view();
+  assert.equal(v.prs[0]!.stage, "needs-roee");
+  assert.match(v.prs[0]!.why.join(), /could not be read: max_files must be a whole number/);
+  assert.match(v.policy!.error!, /whole number/);
+  // A change to the policy itself never merges by itself.
+  assert.match(autoMergeWhy({ size: "S", files: [{ path: ".kesher/automerge.yml", added: 1, removed: 1 }], allowedPaths: ["**"], forbiddenPaths: [], checksOk: true, review: "ok" }, S).join(), /needs Roee's review: \.kesher\/automerge\.yml/);
 });

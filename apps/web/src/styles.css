@@ -5137,6 +5137,12 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .ctx-compact { font-size: 12px; min-height: 30px; }
 .ctx-pop { position: absolute; bottom: calc(100% + 8px); inset-inline-end: 0; z-index: 30; width: min(280px, 80vw); display: grid; gap: var(--sp-2); padding: 10px; background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: calc(12px * var(--r-scale, 1)); box-shadow: 0 12px 32px rgb(0 0 0 / .45); }
 @media (max-width: 760px) { .ctx-pop { position: fixed; inset-inline: 8px; bottom: max(8px, env(safe-area-inset-bottom)); width: auto; z-index: 1000; } }
+/* The composer's prompt-cache chip (chat/CacheChip.tsx) and the answer's "continue without the picture" chip. */
+.cache-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; font-size: 12px; white-space: nowrap; flex: none; }
+.cache-chip.soon { color: var(--warn); }
+.cache-chip.expired { color: var(--muted); }
+.cache-chip-text { font-variant-numeric: tabular-nums; }
+.img-fork { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; max-width: 100%; font-size: 12px; white-space: normal; overflow-wrap: anywhere; text-align: start; }
 /* The status line under a busy answer (chat/TurnStatusLine.tsx). */
 .turn-status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-height: 24px; }
 .turn-badge { padding: 1px var(--sp-2); border-radius: 999px; background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); font-weight: 600; }

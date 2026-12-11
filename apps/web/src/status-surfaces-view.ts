@@ -5,7 +5,7 @@
  * they share without React or network, so it is tested on its own: the data kinds the chat tools set, which tool step
  * opens which surface, the four states of a card, and the words the cards and panels show.
  */
-import type { AutonomySettings, AutonomyView, ReleaseMode } from "@kesher/shared";
+import type { AutomergePolicyView, AutonomySettings, AutonomyView, ReleaseMode } from "@kesher/shared";
 import type { ResultExtra } from "./surfaces";
 
 /** The surface data kind each read-only chat tool sets (packages/core/src/status-surface-tools.ts), keyed by tool. */
@@ -163,6 +163,25 @@ export interface Words {
 export function autoMergeRule(s: AutonomySettings): Words {
   if (!s.autoMerge) return { he: "מיזוג לבד כבוי: כל בקשת מיזוג מחכה לך.", en: "Merging by itself is off: every pull request waits for you." };
   return { he: `מיזוג לבד: עד ${s.maxFiles} קבצים ו-${s.maxLines} שורות, CI ירוק וסקירה תקינה.`, en: `Merges by itself: ≤${s.maxFiles} files, ≤${s.maxLines} lines, CI green, review ok.` };
+}
+
+/**
+ * The repository's `.kesher/automerge.yml` in one line (task r-20261205-66): its limits and paths, which only tighten
+ * the settings, or why it could not be read (auto-merge is then off).
+ *
+ * @param p - The policy's view; undefined when the repository has none.
+ * @returns The line, or undefined without a policy file.
+ */
+export function policyLine(p: AutomergePolicyView | undefined): Words | undefined {
+  if (!p) return undefined;
+  if (p.error) return { he: `${p.file} לא נקרא (${p.error}): מיזוג לבד עצר עד שיתוקן.`, en: `${p.file} could not be read (${p.error}): merging by itself stopped until it is fixed.` };
+  const list = (a: string[]) => a.slice(0, 4).join(", ") + (a.length > 4 ? ` +${a.length - 4}` : "");
+  const only = p.allowedPaths.length ? { he: `, רק ב-${list(p.allowedPaths)}`, en: `, only in ${list(p.allowedPaths)}` } : { he: "", en: "" };
+  const not = p.forbiddenPaths.length ? { he: `, לא ב-${list(p.forbiddenPaths)}`, en: `, not in ${list(p.forbiddenPaths)}` } : { he: "", en: "" };
+  return {
+    he: `מדיניות הריפו (${p.file}): עד ${p.maxFiles} קבצים ו-${p.maxLines} שורות${only.he}${not.he}. הגבול המחמיר מבין השניים קובע.`,
+    en: `Repository policy (${p.file}): ≤${p.maxFiles} files, ≤${p.maxLines} lines${only.en}${not.en}. The stricter limit wins.`,
+  };
 }
 
 /** The self-release modes' names. */

@@ -191,3 +191,23 @@ test("a tool call without an id gets a unique 9-character one", async () => {
   assert.match(a, /^[a-zA-Z0-9]{9}$/);
   assert.notEqual(a, newToolCallId());
 });
+
+test("a cloud server's cache hit carries its 5-minute TTL; a local engine's cache has none (r-20261203-34)", async () => {
+  const srv = await sseServer([
+    { choices: [{ delta: { content: "ok" } }] },
+    { choices: [], usage: { prompt_tokens: 2000, completion_tokens: 2, prompt_tokens_details: { cached_tokens: 1800 } } },
+    "[DONE]",
+  ]);
+  try {
+    const tools = [{ name: "b", description: "d", inputSchema: {} }, { name: "a", description: "d", inputSchema: {} }];
+    const cloud = new OpenAICompatibleProvider({ id: "t", type: "openai-compatible", baseUrl: `${srv.url}/v1`, location: "cloud" });
+    const out = await cloud.chatWithTools({ providerModelId: "m", messages: history, tools });
+    assert.equal(out.usage?.cacheTtlMs, 5 * 60_000);
+    const sent = srv.body() as { tools: Array<{ function: { name: string } }> };
+    assert.deepEqual(sent.tools.map((t) => t.function.name), ["a", "b"], "tools go out sorted (r-20261203-32)");
+    const local = new OpenAICompatibleProvider({ id: "t", type: "openai-compatible", baseUrl: `${srv.url}/v1` });
+    assert.equal((await local.chatWithTools({ providerModelId: "m", messages: history, tools })).usage?.cacheTtlMs, undefined);
+  } finally {
+    srv.close();
+  }
+});

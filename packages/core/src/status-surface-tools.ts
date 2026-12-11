@@ -80,6 +80,7 @@ export function autonomyText(v: AutonomyView): string {
     noReview ? `${noReview} wait only for a reviewer's pass (asked again in the autonomous hours, up to 3 tries).` : "",
     stale ? `${stale} stale (open over 14 days, CI failed): "Close all stale" on the card closes them.` : "",
     s.autoMerge ? `Auto-merge: on for ≤${s.maxFiles} files and ≤${s.maxLines} lines with CI green and review ok.` : "Auto-merge: off.",
+    v.policy ? (v.policy.error ? `${v.policy.file} could not be read (${v.policy.error}): auto-merge stopped until it is fixed.` : `Repository policy ${v.policy.file}: ≤${v.policy.maxFiles} files, ≤${v.policy.maxLines} lines${v.policy.allowedPaths.length ? `, only in ${v.policy.allowedPaths.slice(0, 4).join(", ")}` : ""}${v.policy.forbiddenPaths.length ? `, not in ${v.policy.forbiddenPaths.slice(0, 4).join(", ")}` : ""} (the stricter limit wins).`) : "",
     `Self-release: ${s.release}${v.releaseHold ? ` (on hold: ${v.releaseHold})` : ""}; ${v.mergedSinceRelease} merged since the last release.${v.plan ? ` Plan: ${v.plan.from} → ${v.plan.version} (${v.plan.prs.length} PRs; "Plan now" on the card makes it again).` : ""}`,
   ].filter(Boolean).join("\n");
 }

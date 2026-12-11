@@ -10,7 +10,7 @@ import type { AutonomyView, ReleaseMode } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
-import { autonomyCounts } from "../status-surfaces-view";
+import { autonomyCounts, policyLine } from "../status-surfaces-view";
 import { PlanNowButton, PrRow, StaleBar } from "./PrRow";
 import { startPolling } from "../poll";
 import { LoadingRows } from "../ui/StateViews";
@@ -93,6 +93,11 @@ export function CodeTab() {
         <h2>{L("הגדרות", "Settings")}</h2>
         <label className="row"><input type="checkbox" checked={s.prs} onChange={(e) => void set({ prs: e.target.checked })} /> {L("בקשת מיזוג לכל משימת קוד שהסתיימה", "A pull request for every finished code task")}</label>
         <label className="row"><input type="checkbox" checked={s.autoMerge} onChange={(e) => void set({ autoMerge: e.target.checked })} /> {L(`מיזוג לבד של משימות קטנות (עד ${s.maxFiles} קבצים, ${s.maxLines} שורות, CI ירוק, סקירה תקינה)`, `Merge small tasks by itself (≤${s.maxFiles} files, ≤${s.maxLines} lines, CI green, review ok)`)}</label>
+        {(() => {
+          // The repository's .kesher/automerge.yml (read from main): it can only make these limits stricter.
+          const p = policyLine(v.policy);
+          return p ? <p className={`small status-lines${v.policy?.error ? " error" : " muted"}`} dir="auto">{L(p.he, p.en)}</p> : null;
+        })()}
         <div className="row wrap">
           <span>{L("גרסה אוטומטית", "Self-release")}:</span>
           {(["off", "dry-run", "on"] as const).map((m) => (
