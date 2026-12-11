@@ -34,3 +34,6 @@ export { bare, clearCodeIntelCache, codeIntelCacheSize, codeMap, indexProject, l
 export { AGENT_GIT_IDENTITY, runShell, spawnShell, killTree, sshArgs, sshTarget, type ShellResult, type ShellDetach } from "./shell.js";
 export * from "./role-report.js";
 export * from "./fanout.js";
+export { createSessionWorktree, removeSessionWorktree, readSessionTouched, writeSessionTouched, type WorktreeSession } from "./worktree.js";
+export { buildSessionCheckpoint, loadSessionCheckpoint, recordSessionTouchedFile, saveSessionCheckpoint, type SessionCheckpoint } from "./session-checkpoint.js";
+export { collectLspFeedback, parseLspDiagnostics, type LspDiagnostic, type LspFeedback } from "./lsp-feedback.js";
