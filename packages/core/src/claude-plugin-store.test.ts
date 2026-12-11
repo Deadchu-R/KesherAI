@@ -409,7 +409,15 @@ test("a marketplace entry that defines the plugin itself (strict: false) is inst
   const { store, dir } = await setup({ "https://github.com/acme/sm.git": { files, commit: "bb22" } });
   await store.addMarketplace("acme/sm");
   assert.deepEqual(Object.keys(parseMarketplace(market).plugins[0]!.inline!).sort(), ["commands", "description", "homepage", "hooks", "mcpServers"]);
-  assert.ok(!("inline" in (await store.marketplaces())[0]!.plugins[0]!), "the page's list does not carry the definitions");
+  const listedInline = (await store.marketplaces())[0]!.plugins;
+  assert.ok(!("inline" in listedInline[0]!), "the page's list does not carry the definitions");
+  assert.deepEqual(listedInline[0]!.adds, [
+    { kind: "commands", count: 1 },
+    { kind: "hooks", count: 1, names: ["PreToolUse"] },
+    { kind: "mcpServers", count: 1, names: ["api"] },
+  ], "only a summary: kinds, counts, events and server names");
+  assert.ok(!JSON.stringify(listedInline).includes("echo hi"), "no hook command reaches the page");
+  assert.deepEqual(listedInline[1]!.adds, [{ kind: "commands", count: 1 }]);
   const inline = await store.installFromMarketplace("sm", "inline");
   assert.deepEqual(inline.adds.commands.map((c) => c.command), ["inline:hi"]);
   assert.equal(inline.description, "From the entry");

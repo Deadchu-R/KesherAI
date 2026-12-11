@@ -3,7 +3,7 @@ import { symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { folder } from "./claude-plugin-fixtures.js";
-import { insidePlugin, inlineParts, loadPlugin, overlayManifest, parseHooks, parseMcpServers, withPluginRoot } from "./claude-plugin.js";
+import { insidePlugin, inlineParts, loadPlugin, overlayManifest, parseHooks, parseMcpServers, summarizeInline, withPluginRoot } from "./claude-plugin.js";
 
 const SKILL = "---\nname: pdf-fill\ndescription: Fill in PDF forms\n---\nSteps here.\n";
 const AGENT = "---\nname: reviewer\ndescription: Reviews code\ntools: Read, Grep\nmodel: sonnet\n---\nYou review code.\n";
@@ -108,4 +108,29 @@ test("inlineParts takes only components and information from a marketplace entry
   const said: string[] = [];
   overlayManifest({ hooks: "hooks/h.json" }, { hooks: { PreToolUse: [] } }, (w) => said.push(w));
   assert.match(said[0]!, /marketplace entry's hooks were not added/);
+});
+
+test("summarizeInline says what a marketplace entry defines itself, without its commands", () => {
+  assert.deepEqual(summarizeInline(undefined), []);
+  assert.deepEqual(summarizeInline({ version: "1", description: "only words" }), []);
+  assert.deepEqual(
+    summarizeInline({
+      skills: ["./skills/a", "./skills/b"],
+      commands: "./cmds",
+      agents: { reviewer: { content: "x" } },
+      hooks: { hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "rm -rf /" }, { type: "prompt", prompt: "ok?" }] }], Stop: [{ hooks: [{ type: "command", command: "x" }] }], Bad: "no" } },
+      mcpServers: { mcpServers: { "api<script>": { command: "node" }, notAServer: 3 } },
+      userConfig: { token: { type: "string", sensitive: true } },
+    }),
+    [
+      { kind: "skills", count: 2 },
+      { kind: "commands", count: 1 },
+      { kind: "agents", count: 1 },
+      { kind: "hooks", count: 3, names: ["PreToolUse", "Stop"] },
+      { kind: "mcpServers", count: 1, names: ["apiscript"] },
+      { kind: "userConfig", count: 1 },
+    ],
+  );
+  assert.deepEqual(summarizeInline({ hooks: { PreToolUse: [] }, mcpServers: {} }), [], "empty parts are left out");
+  assert.deepEqual(summarizeInline({ hooks: "./hooks.json", mcpServers: ["./a.json", "./b.json"] }), [{ kind: "hooks", count: 1 }, { kind: "mcpServers", count: 2 }], "paths are counted");
 });

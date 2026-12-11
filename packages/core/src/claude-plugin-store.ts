@@ -11,7 +11,7 @@ import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } f
 import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import type { AgentDef } from "./agents.js";
-import { insidePlugin, inlineParts, loadPlugin, withPluginRoot, type LoadedPlugin, type PluginCommand, type PluginMcp } from "./claude-plugin.js";
+import { insidePlugin, inlineParts, loadPlugin, summarizeInline, withPluginRoot, type InlinePart, type LoadedPlugin, type PluginCommand, type PluginMcp } from "./claude-plugin.js";
 import { checkDependencies, parseDependencies, planInstall, type DependencyRow, type PluginDependency } from "./plugin-deps.js";
 import { HOOK_EVENTS, type HookCommand } from "./plugin-hooks.js";
 import type { SandboxPlan, SandboxReason } from "./sandbox-plan.js";
@@ -813,7 +813,7 @@ export class ClaudePluginStore {
   }
 
   /** @returns The marketplaces with their plugins, and which are installed (and whether the marketplace has a newer version). */
-  async marketplaces(): Promise<Array<{ name: string; owner?: string; kind: "git" | "url"; where: string; commit?: string; skipped?: Marketplace["skipped"]; plugins: Array<MarketplaceEntry & { installed: boolean; installedVersion?: string; update: boolean; pinnedTo?: string }> }>> {
+  async marketplaces(): Promise<Array<{ name: string; owner?: string; kind: "git" | "url"; where: string; commit?: string; skipped?: Marketplace["skipped"]; plugins: Array<Omit<MarketplaceEntry, "inline"> & { installed: boolean; installedVersion?: string; update: boolean; pinnedTo?: string; adds?: InlinePart[] }> }>> {
     await this.load();
     const out = [];
     for (const m of this.state.marketplaces) {
@@ -832,8 +832,11 @@ export class ClaudePluginStore {
         ...(mk.skipped?.length ? { skipped: mk.skipped } : {}),
         plugins: mk.plugins.map((e) => {
           const inst = this.loaded.get(e.name);
-          const { inline: _inline, ...shown } = e; // the page does not need the entry's own definitions
-          return { ...shown, installed: !!inst, ...(inst?.version ? { installedVersion: inst.version } : {}), update: !!inst && !!e.version && !!inst.version && e.version !== inst.version, ...(e.source.kind === "git" && e.source.sha ? { pinnedTo: e.source.sha.slice(0, 12) } : {}) };
+          // The page gets only a summary of what the entry defines itself (kinds, counts, hook events, server names),
+          // never the definitions: hook commands and server commands stay in the core until the user approves them.
+          const { inline, ...shown } = e;
+          const adds = summarizeInline(inline);
+          return { ...shown, ...(adds.length ? { adds } : {}), installed: !!inst, ...(inst?.version ? { installedVersion: inst.version } : {}), update: !!inst && !!e.version && !!inst.version && e.version !== inst.version, ...(e.source.kind === "git" && e.source.sha ? { pinnedTo: e.source.sha.slice(0, 12) } : {}) };
         }),
       });
     }

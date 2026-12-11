@@ -6,6 +6,7 @@ import { NetworkSwitch, SandboxBadge, SandboxSetting, SignatureBadge } from "./P
 import type { AutoUpdateState } from "./plugin-updates-view";
 import type { PluginSandboxInfo } from "./plugin-sandbox-view";
 import type { ExtSignature } from "./mcpb-signature-view";
+import { marketAddsLine, type MarketAdd } from "./market-adds-view";
 
 /** The updates row lives in the surface's own chunk, so the chat bundle does not carry it. */
 const CompatBody = lazy(() => import("./ConnectorCompat").then((m) => ({ default: m.CompatBody })));
@@ -92,7 +93,7 @@ export interface Market {
   commit?: string;
   /** Entries the marketplace lists that KesherAI cannot fetch, with why (short English). */
   skipped?: Array<{ name: string; reason: string }>;
-  plugins: Array<{ name: string; description: string; version?: string; installed: boolean; installedVersion?: string; update: boolean; pinnedTo?: string; source: { kind: string; url?: string; path?: string } }>;
+  plugins: Array<{ name: string; description: string; version?: string; installed: boolean; installedVersion?: string; update: boolean; pinnedTo?: string; source: { kind: string; url?: string; path?: string }; adds?: MarketAdd[] }>;
 }
 
 /**
@@ -246,7 +247,7 @@ export function ClaudeExtensions() {
           <summary><strong>{m.name}</strong> <span className="muted small" dir="ltr">{m.where}{m.commit ? ` @ ${m.commit.slice(0, 7)}` : ""}</span></summary>
           {m.plugins.map((p) => (
             <div key={p.name} className="row claude-market-plugin">
-              <span className="grow" dir="auto"><strong>{p.name}</strong> {p.version && <span className="muted small mono">v{p.version}</span>} {p.pinnedTo && <span className="pill" dir="ltr">{L("נעוץ", "pinned")} {p.pinnedTo}</span>}<br /><span className="muted small">{p.description}</span></span>
+              <span className="grow" dir="auto"><strong>{p.name}</strong> {p.version && <span className="muted small mono">v{p.version}</span>} {p.pinnedTo && <span className="pill" dir="ltr">{L("נעוץ", "pinned")} {p.pinnedTo}</span>}<br /><span className="muted small">{p.description}</span><MarketAdds adds={p.adds} /></span>
               {!remote && (p.installed ? (p.update ? <button type="button" disabled={!!busy} onClick={() => void act("up", () => api(`/api/claude-plugins/marketplaces/${m.name}/install`, { method: "POST", body: { plugin: p.name } }))}>{L("עדכון", "Update")}</button> : <span className="pill good">{L("מותקן", "Installed")}</span>) : <button type="button" disabled={!!busy} onClick={() => void act("inst", () => api(`/api/claude-plugins/marketplaces/${m.name}/install`, { method: "POST", body: { plugin: p.name } }), L("התוסף הותקן.", "Plugin installed."))}>{L("התקנה", "Install")}</button>)}
             </div>
           ))}
@@ -415,5 +416,22 @@ function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; r
         <div className="row" style={{ justifyContent: "flex-end" }}><button type="button" onClick={onClose}>{L("סגירה", "Close")}</button></div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The line under a marketplace plugin that says what its entry defines by itself (Claude's `strict: false` entries),
+ * so the user sees hooks and servers before installing. Nothing when the entry defines nothing; same on the phone.
+ *
+ * @param adds - The plugin's `adds` from `GET /api/claude-plugins`.
+ */
+function MarketAdds({ adds }: { adds?: MarketAdd[] }) {
+  const line = marketAddsLine(adds, getLocale() === "he");
+  if (!line) return null;
+  return (
+    <span className="claude-market-adds muted small" dir="auto">
+      {line.text}
+      {line.needsApproval && <span className="pill">{L("הוקים ושרתים מחכים לאישור", "Hooks and servers wait for approval")}</span>}
+    </span>
   );
 }

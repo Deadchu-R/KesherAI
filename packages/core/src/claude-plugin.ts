@@ -46,6 +46,50 @@ export function inlineParts(entry: Record<string, unknown>): Record<string, unkn
   return JSON.stringify(out).length <= MAX_INLINE ? out : undefined;
 }
 
+/** One kind of part a marketplace entry defines itself, as the marketplace list shows it before install. */
+export interface InlinePart {
+  kind: (typeof ENTRY_COMPONENT_KEYS)[number];
+  /** How many: items of a list or an object, hook handlers, or paths when the entry points at files. */
+  count: number;
+  /** Hook events or MCP server names (cleaned, at most 8), when the entry names them. */
+  names?: string[];
+}
+
+/**
+ * Says what a marketplace entry adds by itself (Claude's `strict: false` entries), so the marketplace list can show
+ * it before the plugin is installed. Pure: reads only the entry's own definition, runs and fetches nothing. Hooks and
+ * MCP servers named here still wait for the user's approval after install, as every plugin's do.
+ *
+ * @param inline - What `inlineParts` took from the entry (or undefined).
+ * @returns One line per kind that has something, in a fixed order; empty when the entry defines nothing itself.
+ */
+export function summarizeInline(inline: Record<string, unknown> | undefined): InlinePart[] {
+  if (!inline) return [];
+  const clean = (keys: string[]) => keys.map((k) => k.replace(/[^\w.:@-]+/g, "").slice(0, 40)).filter(Boolean).slice(0, 8);
+  const sized = (v: unknown): number => (Array.isArray(v) ? v.length : obj(v) ? Object.keys(obj(v)!).length : typeof v === "string" && v.trim() ? 1 : 0);
+  const out: InlinePart[] = [];
+  for (const kind of ENTRY_COMPONENT_KEYS) {
+    const v = inline[kind];
+    if (kind === "hooks" && obj(v)) {
+      // `{ hooks: { Event: [groups] } }` or `{ Event: [groups] }`, the same two shapes parseHooks reads.
+      const events = obj(obj(v)!.hooks) ?? obj(v)!;
+      const used = Object.entries(events).filter(([, g]) => Array.isArray(g));
+      const handlers = used.reduce((n, [, g]) => n + (g as unknown[]).reduce<number>((m, x) => m + (Array.isArray(obj(x)?.hooks) ? (obj(x)!.hooks as unknown[]).length : 0), 0), 0);
+      if (handlers) out.push({ kind, count: handlers, names: clean(used.map(([e]) => e)) });
+      continue;
+    }
+    if (kind === "mcpServers" && obj(v)) {
+      const servers = obj(obj(v)!.mcpServers) ?? obj(v)!;
+      const names = Object.keys(servers).filter((k) => obj(servers[k]));
+      if (names.length) out.push({ kind, count: names.length, names: clean(names) });
+      continue;
+    }
+    const count = Math.min(sized(v), 500);
+    if (count) out.push({ kind, count });
+  }
+  return out;
+}
+
 /**
  * Lays a marketplace entry's parts over a plugin manifest. What `plugin.json` already says stays the authority for the
  * information fields; components add up: two lists (or paths) join, two objects merge (the entry wins on the same
