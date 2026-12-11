@@ -149,6 +149,8 @@ export interface NightResult {
   outputDir?: string;
   /** Sent in a scorecard already. */
   reported?: boolean;
+  /** The APK this Android build produced (kept with the output, for handing it to the phone). */
+  apkPath?: string;
   /** The APK was installed on the phone after a successful Android build. */
   phoneInstalled?: boolean;
 }
@@ -259,7 +261,7 @@ export function sizeText(n: number): string {
  */
 export function scorecardNote(c: Scorecard): { title: string; body: string } {
   const mark = c.failed ? `✕ ${c.failed} · ✓ ${c.passed}` : `✓ ${c.passed}`;
-  const lines = c.rows.map((r) => `${r.ok ? "✓" : "✕"} ${r.name} (${r.platform === "android" ? "Android" : "Windows"}) · ${durationText(r.durationMs)}${r.sizeBytes ? ` · ${sizeText(r.sizeBytes)}` : ""} · ⚠ ${r.warnings}${r.smoke ? ` · smoke ${r.smoke.ok ? "✓" : "✕"}` : ""}`);
+  const lines = c.rows.map((r) => `${r.ok ? "✓" : "✕"} ${r.name} (${r.platform === "android" ? "Android" : "Windows"}) · ${durationText(r.durationMs)}${r.sizeBytes ? ` · ${sizeText(r.sizeBytes)}` : ""} · ⚠ ${r.warnings}${r.smoke ? ` · smoke ${r.smoke.ok ? "✓" : "✕"}` : ""}${r.platform === "android" && r.ok ? (r.phoneInstalled ? " · 📱" : " · ⬇ APK") : ""}`);
   return { title: `בניית לילה · Night build ${mark}`, body: lines.join("\n") };
 }
 
@@ -367,6 +369,10 @@ export interface NightRun {
   ok: boolean;
   /** The build's output (the loop keeps it in the log file and counts its warnings and errors). */
   log: string;
+  /** The Android APK this build produced, for installing it on the phone. */
+  apkPath?: string;
+  /** The APK was installed on the phone over adb (USB or local Wi-Fi) after the build. */
+  phoneInstalled?: boolean;
   sizeBytes?: number;
   smoke?: { ok: boolean; note: string };
 }
@@ -497,6 +503,8 @@ export class NightBuilds {
         ok: out.ok, ...(out.sizeBytes !== undefined ? { sizeBytes: out.sizeBytes } : {}),
         warnings, errors, ...(out.smoke ? { smoke: out.smoke } : {}),
         ...(ch.head ? { commit: ch.head } : {}), changes: ch.lines, logFile, ...(out.ok ? { outputDir: outDir } : {}),
+        ...(out.ok && out.apkPath ? { apkPath: out.apkPath } : {}),
+        ...(out.ok && out.phoneInstalled ? { phoneInstalled: true } : {}),
       });
       if (!out.ok) await rm(outDir, { recursive: true, force: true }).catch(() => undefined);
     }

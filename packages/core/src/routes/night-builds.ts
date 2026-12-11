@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { existsSync } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { KesherServices } from "../services.js";
@@ -64,7 +64,7 @@ export async function nightBuildRoutes(app: FastifyInstance, s: KesherServices):
       platforms: await platformsFor(p.kind as "unity" | "unreal", p.kind === "unity" ? await unityVersionOf(p.path) : undefined),
       waiting: status.waiting[projectKey(p.path)],
       running: status.running && projectKey(status.running.project) === projectKey(p.path) ? status.running : undefined,
-      last: (await store.results(p.path)).map(({ id, slot, platform, startedAt, durationMs, ok, sizeBytes, warnings, errors, smoke, changes }) => ({ id, slot, platform, startedAt, durationMs, ok, sizeBytes, warnings, errors, smoke, changes })),
+      last: (await store.results(p.path)).map(({ id, slot, platform, startedAt, durationMs, ok, sizeBytes, warnings, errors, smoke, changes, phoneInstalled }) => ({ id, slot, platform, startedAt, durationMs, ok, sizeBytes, warnings, errors, smoke, changes, phoneInstalled: phoneInstalled === true })),
     })));
     // The card: the newest night's builds, reported or not (the page keeps showing the last one).
     const all = await store.results();
@@ -90,5 +90,17 @@ export async function nightBuildRoutes(app: FastifyInstance, s: KesherServices):
     const log = await readFile(r.logFile, "utf8").catch(() => "");
     if (req.query.full === "1") return { text: log.split(/\r?\n/).slice(-400).join("\n").slice(-60_000), errors: trimLog(log).errors };
     return trimLog(log);
-  });
-}
+    });
+
+    // The APK of a build: the phone downloads it over local Wi-Fi or through the hub and installs it from the download.
+    app.get<{ Params: { id: string } }>("/api/games/night/:id/apk", async (req, reply) => {
+    const r = (await store.results()).find((x) => x.id === req.params.id);
+    const apk = r?.apkPath && existsSync(r.apkPath) ? r.apkPath : undefined;
+    if (!apk || !r) return reply.code(404).send({ error: "No APK for this build." });
+    const name = `${r.name.replace(/[^\w-]+/g, "_").slice(0, 40) || "game"}-${r.slot}.apk`;
+    return reply
+      .header("content-type", "application/vnd.android.package-archive")
+      .header("content-disposition", `attachment; filename="${name}"`)
+      .send(createReadStream(apk));
+    });
+    }
