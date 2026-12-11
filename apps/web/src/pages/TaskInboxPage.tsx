@@ -52,6 +52,85 @@ import { EmptyState, LoadingRows } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
+/** Words in Hebrew and English (local to this page; the shared helper lives outside the task's allowed paths). */
+interface CompactWords { he: string; en: string }
+
+/** A wait in short words for the compact line: "now", "in 40m", "in 3h 5m", "Sun 18:00". */
+function inWordsCompact(at: number, now: number): CompactWords {
+  const min = Math.ceil((at - now) / 60_000);
+  if (min <= 0) return { he: "עכשיו", en: "now" };
+  const d = Math.floor(min / 1440);
+  const h = Math.floor((min % 1440) / 60);
+  const m = min % 60;
+  if (d >= 1) {
+    const date = new Date(at);
+    const day = date.toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB", { weekday: "short" });
+    const time = date.toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+    return { he: `${day} ${time}`, en: `${day} ${time}` };
+  }
+  if (h) return { he: `בעוד ${h} ש׳${m ? ` ${m} ד׳` : ""}`, en: `in ${h}h${m ? ` ${m}m` : ""}` };
+  return { he: `בעוד ${m} ד׳`, en: `in ${m}m` };
+}
+
+/** The compact provider strip at the top of the Task inbox: one line per active provider, built from the inbox state's own quota fields (no separate quotas array on this page). */
+function ProviderCompactStrip({ state }: { state: InboxSummaryState }) {
+  const now = Date.now();
+  const lines: CompactWords[] = [];
+  // GhostCLI: today's runs and average minutes when present.
+  if (state.ghostcli) {
+    const runs = state.ghostcli.today?.runs ?? state.ghostcli.used ?? 0;
+    const avg = typeof state.ghostcli.avgMinutes === "number" ? Math.round(state.ghostcli.avgMinutes) : undefined;
+    if (runs || avg !== undefined) {
+      const partsHe: string[] = [`${runs} ריצות היום`];
+      const partsEn: string[] = [`${runs} runs today`];
+      if (avg !== undefined) {
+        partsHe.push(`ממוצע ${avg} ד׳`);
+        partsEn.push(`avg ${avg} min`);
+      }
+      lines.push({ he: `GhostCLI · ${partsHe.join(" · ")}`, en: `GhostCLI · ${partsEn.join(" · ")}` });
+    }
+  }
+  // Antigravity: tightest model's share and when it fills again.
+  if (state.agQuota && state.agQuota.models.length) {
+    let best: { left: number; resetAt?: number } | undefined;
+    for (const m of state.agQuota.models) {
+      if (!best || m.left < best.left) best = { left: m.left, resetAt: m.resetAt };
+    }
+    if (best) {
+      const pct = Math.round(Math.min(1, Math.max(0, best.left)) * 100);
+      const reset = typeof best.resetAt === "number" && best.resetAt > now ? inWordsCompact(best.resetAt, now) : undefined;
+      if (reset) {
+        lines.push({ he: `Antigravity · Claude ${pct}% שבוע · חוזר ${reset.he}`, en: `Antigravity · Claude ${pct}% week · back ${reset.en}` });
+      } else {
+        lines.push({ he: `Antigravity · Claude ${pct}% שבוע`, en: `Antigravity · Claude ${pct}% week` });
+      }
+    }
+  }
+  // OpenCode Go: percent of its monthly/daily limit used.
+  if (state.opencode && state.opencode.limit) {
+    const pct = Math.round(Math.min(1, Math.max(0, state.opencode.used / state.opencode.limit)) * 100);
+    lines.push({ he: `OpenCode Go · ${pct}% מהחודש`, en: `OpenCode Go · ${pct}% of the month` });
+  }
+  // Free providers with a known limit: percent used today.
+  for (const f of state.free ?? []) {
+    if (!f.limit) continue;
+    const pct = Math.round(Math.min(1, Math.max(0, f.used / f.limit)) * 100);
+    lines.push({ he: `${f.name} · ${pct}% היום`, en: `${f.name} · ${pct}% today` });
+  }
+  // Providers inside a remembered usage limit: when they come back.
+  for (const l of state.limits ?? []) {
+    if (l.until <= now) continue;
+    const w = inWordsCompact(l.until, now);
+    lines.push({ he: `${l.name} · חוזר ${w.he}`, en: `${l.name} · back ${w.en}` });
+  }
+  if (!lines.length) return null;
+  return (
+    <div className="tinbox-provider-strip small muted" aria-label={L("מצב הספקים", "Provider status")}>
+      {lines.map((l, i) => <span key={i} className="tinbox-provider-line" dir="auto">{L(l.he, l.en)}</span>)}
+    </div>
+  );
+}
+
 /** The model on a task's row: the one it ran on (with a fallback mark), or its pick before it runs. */
 function modelLine(t: InboxTaskSummary): string | null {
   // OpenCode Go: the runner and its model ("OpenCode Go · kimi-k3"), set when the task starts.
@@ -437,7 +516,8 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
         <button type="button" className="primary" onClick={() => setAdding(true)}>{L("＋ משימה", "＋ Task")}</button>
       </div>
       {tabs}
-      {toApprove.length > 0 && <PageBoundary page="task-inbox:approve" compact><ApproveSection tasks={toApprove} state={s} act={act} busy={busy} /></PageBoundary>}
+              <ProviderCompactStrip state={s} />
+              {toApprove.length > 0 && <PageBoundary page="task-inbox:approve" compact><ApproveSection tasks={toApprove} state={s} act={act} busy={busy} /></PageBoundary>}
       <AgentBoardStrip />
       <DispatchBar s={s} put={put} onChat={() => setChat(true)} />
       <PausedStrip s={s} put={put} />

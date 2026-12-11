@@ -31,6 +31,10 @@ export interface UsageEntry {
   event: UsageEvent;
   /** Counts: requests, tokens, minutes, files, and so on. */
   numbers?: Record<string, number>;
+  /** Input tokens the provider reported for this entry (prompt + cache read). */
+  inputTokens?: number;
+  /** Output tokens the provider reported for this entry (completion). */
+  outputTokens?: number;
   /** A short reason in English (a watchdog's one-liner, a stop note). */
   why?: string;
 }
