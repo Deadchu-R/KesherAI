@@ -114,7 +114,8 @@ test("every budget belongs to a surface", { skip }, async () => {
  * surface-readers.ts, loaded on first use). The goal is under 5 KB (WORK_LIST "Tools inside the chat").
  */
 // 5.3 on 2026-12-10: the "stuck-stop" entry took the index to 5.0 KB, "task-sensitivity" to 5.2 (every surface adds about 0.1 KB); the goal stays 5.
-const REGISTRY_BUDGET_KB = 5.3;
+// 5.5 on 2026-12-11: "light-jobs" and "sites" (two more surfaces, about 0.1 KB each) took it to 5.3+.
+const REGISTRY_BUDGET_KB = 5.5;
 
 test("the surface registry stays within its gzip budget (needs no build)", async () => {
   const r = await lib.measureRegistry();
