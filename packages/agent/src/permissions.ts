@@ -1,4 +1,5 @@
 import type { PermissionMode, ToolRisk } from "@kesher/shared";
+import { commandWords, isPolicyPath, policyWriteTarget, splitCompound } from "./command-parse.js";
 
 /** What to do with a tool call before running it. */
 export type PermissionVerdict = { action: "allow" } | { action: "ask"; reason: string } | { action: "deny"; reason: string };
@@ -40,17 +41,22 @@ const DANGEROUS: Array<[RegExp, string]> = [
   [/\bgit\s+branch\s+(-D|--delete\s+--force|-f\s+-d)\b/, "throws away work that git cannot bring back"],
 ];
 
+/** Why changing a policy file (`.kesher/**`, `.claude/settings.json`, AGENTS.md, this file) always asks. */
+export const POLICY_REASON = "changes KesherAI's own safety rules";
+
 /** The commands that delete, for the "outside the project" check (POSIX, cmd and PowerShell names and aliases). */
 const DELETE_VERBS = /^(rm|rmdir|unlink|shred|del|erase|rd|remove-item|ri)$/i;
 
 /** Words that may stand before a delete and still run it (`sudo rm`, `cmd /c rd`, `pwsh -Command Remove-Item`). */
 const RUNNERS = /^(sudo|cmd(\.exe)?|\/c|powershell(\.exe)?|pwsh(\.exe)?|-Command|-c)$/i;
 
-/** Splits a command line into its simple commands (on `;`, `&&`, `||`, `|` and new lines), words unquoted. */
+/**
+ * Splits a command line into its simple commands, words unquoted: the parts of a chain (`;`, `&&`, `||`, `|`, `&`,
+ * new lines, outside quotes), the commands in `$(…)` and backticks, and the line given to a nested shell.
+ */
 function simpleCommands(command: string): string[][] {
-  return command
-    .split(/&&|\|\||[;|\n]/)
-    .map((part) => (part.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((w) => w.replace(/^["']|["']$/g, "")))
+  return splitCompound(command)
+    .map(commandWords)
     .filter((words) => words.length > 0);
 }
 
@@ -113,9 +119,23 @@ export function deleteOutside(command: string, workspace: string | undefined): s
  * @returns Why it is dangerous, or `undefined` if it is not on the list.
  */
 export function dangerReason(command: string, workspace?: string): string | undefined {
+  if (policyWriteTarget(command)) return POLICY_REASON;
   const fixed = DANGEROUS.find(([re]) => re.test(command))?.[1];
   if (fixed) return fixed;
   return deleteOutside(command, workspace) ? "deletes files outside the project folder" : undefined;
+}
+
+/**
+ * Whether a file tool (write_file, edit_file) would change one of KesherAI's own policy files. Such a change is
+ * asked every time, in every mode, never "always allowed" and never approved from a watch (desktop-risk.ts).
+ *
+ * @param risk - The tool's risk; only `write` tools are checked.
+ * @param input - The tool call's input; its `path` is checked.
+ * @returns The question to ask, or undefined.
+ */
+export function policyFileAsk(risk: ToolRisk, input: Record<string, unknown>): string | undefined {
+  if (risk !== "write" || typeof input.path !== "string" || !isPolicyPath(input.path)) return undefined;
+  return `This step ${POLICY_REASON} (${input.path}), so it always needs your approval at the computer.`;
 }
 
 /**
