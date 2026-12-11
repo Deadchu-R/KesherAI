@@ -42,6 +42,7 @@ import { confirmParts, startParts, type ActiveParts } from "./parts-active.js";
 import { PARTS_PUBLIC_KEYS } from "./update-keys.js";
 import { updateConfirmBox } from "./update-confirm.js";
 import { IPC_CHANNELS } from "./ipc-channels.js";
+import { allowPermission, originOf } from "./app-permissions.js";
 
 /**
  * The project's Google and GitHub sign-in clients. Release builds get it from the
@@ -691,6 +692,29 @@ async function createWindow(url: string): Promise<void> {
   // Windows shutting down, restarting or signing out (powerMonitor's "shutdown" is Linux and macOS only): tell the
   // phone and my other computers "off" before the session ends.
   win.on("session-end", () => void announceAway?.());
+
+  // Web permissions: only what KesherAI's own pages use (app-permissions.ts); the rest is denied and logged once per
+  // permission and address, so a feature that needs one more shows up in main.log. The app's addresses are read at each
+  // ask: the server can come back on another port (restartCore, watchCore).
+  const appOrigins = () => [url, `http://127.0.0.1:${corePort()}`];
+  const deniedOnce = new Set<string>();
+  const denied = (kind: string, permission: string, from: string | undefined) => {
+    const line = `[permissions] denied ${kind} ${permission} for ${originOf(from) || from || "(no address)"}`;
+    if (deniedOnce.has(line)) return;
+    deniedOnce.add(line);
+    mainLog?.(line);
+    console.warn(line);
+  };
+  win.webContents.session.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    const ok = allowPermission(permission, details.requestingUrl, appOrigins());
+    if (!ok) denied("request", permission, details.requestingUrl);
+    callback(ok);
+  });
+  win.webContents.session.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
+    const ok = allowPermission(permission, requestingOrigin, appOrigins());
+    if (!ok) denied("check", permission, requestingOrigin);
+    return ok;
+  });
 
   // Recording a meeting: KesherAI's own page asks for the screen's sound ("loopback": what the call
   // plays) without a picker; the page keeps only the audio. Only for KesherAI's own address.
