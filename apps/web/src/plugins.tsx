@@ -628,13 +628,17 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
         }
         // Who else has this scene open (routes/rooms.ts): the room is named here from the engine, project and scene this
         // page was opened with, never by the page; the page sends its camera and selection and hears the others.
+        // room.edit: live co-editing (COLLAB_PLAN.md GE-10): `ops` [{object, property, value}] (last writer wins per
+        // property), `drag: true` holds a soft lock while dragging, `grab` takes it on pointer-down, `release` ends it.
         case "room.beat":
+        case "room.edit":
         case "room.leave": {
           need("model");
           const room = godot ? `godot|${godot.project}|${godot.scene}` : unity ? `unity|${unity.project}|${unity.scene}` : unreal ? `unreal|${unreal.project ?? ""}|${unreal.level}` : "";
-          if (!room) return { others: [] };
+          if (!room) return msg.method === "room.edit" ? { accepted: [], clashes: [], rejected: 0, rev: 0, drags: [] } : { others: [] };
           if (msg.method === "room.leave") return api("/api/rooms/leave", { method: "POST", body: { room, tab: String(p.tab ?? "") } });
-          return api("/api/rooms/beat", { method: "POST", body: { room, tab: String(p.tab ?? ""), camera: p.camera, selection: p.selection } });
+          if (msg.method === "room.edit") return api("/api/rooms/edit", { method: "POST", body: { room, tab: String(p.tab ?? ""), ops: p.ops, drag: p.drag === true, grab: typeof p.grab === "string" ? p.grab : undefined, release: p.release } });
+          return api("/api/rooms/beat", { method: "POST", body: { room, tab: String(p.tab ?? ""), camera: p.camera, selection: p.selection, ...(typeof p.since === "number" ? { since: p.since } : {}) } });
         }
         case "media.list": {
           if (!["video", "sound", "model", "image"].some((u) => uses.includes(u))) need("video");
