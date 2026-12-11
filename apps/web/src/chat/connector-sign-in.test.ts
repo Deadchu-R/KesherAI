@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asleepBadge, checkConnectorUrl, connectorId, needingSignIn, signInLine } from "./connector-sign-in";
+import { asleepBadge, checkConnectorUrl, connectorId, needingSignIn, scopeHint, scopesFromSignInUrl, scopesOf, signInDone, signInLine } from "./connector-sign-in";
 
 const conn = (id: string, state: string, extra: Partial<{ enabled: boolean; transport: "stdio" | "http" }> = {}) => ({ id, name: id, enabled: true, transport: "http" as const, status: { state }, ...extra });
 
@@ -31,6 +31,26 @@ test("add by URL: https only (http for this computer), ids from names", () => {
   assert.deepEqual(checkConnectorUrl(""), { error: "empty" });
   assert.equal(connectorId("My Hub (PC)"), "my-hub-pc");
   assert.equal(connectorId("שלום"), "connector");
+});
+
+test("scope preview: scopes from the status or the sign-in address, without repeats, with plain words", () => {
+  assert.deepEqual(scopesOf(" tools  admin tools "), ["tools", "admin"]);
+  assert.deepEqual(scopesOf(undefined), []);
+  assert.deepEqual(scopesFromSignInUrl("https://as.dev/authorize?client_id=c&scope=tools%20admin"), ["tools", "admin"]);
+  assert.deepEqual(scopesFromSignInUrl("https://as.dev/authorize?client_id=c"), []);
+  assert.deepEqual(scopesFromSignInUrl("not a url"), []);
+  assert.equal(scopeHint("offline_access", false), "stay signed in");
+  assert.equal(scopeHint("repo:read", false), "read");
+  assert.equal(scopeHint("issues.write", true), "לשנות");
+  assert.equal(scopeHint("admin", false), "full control");
+  assert.equal(scopeHint("tools", false), undefined);
+  assert.equal(scopeHint("thread", false), undefined);
+});
+
+test("signInDone: ready with no step-up left (the waiting tool call then goes on)", () => {
+  assert.equal(signInDone({ state: "ready" }), true);
+  assert.equal(signInDone({ state: "ready", needsScope: "admin" }), false);
+  assert.equal(signInDone({ state: "needs-sign-in" }), false);
 });
 
 test("asleepBadge: only a ready packaged program that is not running gets the badge, in both languages", () => {
