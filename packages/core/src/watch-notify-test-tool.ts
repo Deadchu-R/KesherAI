@@ -5,15 +5,19 @@
  * something the owner pressed. Read only.
  */
 import type { AgentTool } from "@kesher/agent";
+import { askAnswersText, type AskAnswerRecord } from "@kesher/shared";
 
-/** Where the tool reads the clock from (tests move it). */
+/** Where the tools read the clock and the answers log from (tests pass their own). */
 export interface WatchNotifyToolDeps {
   now?: () => number;
+  /** The answers log (Notifier.answersRecent), newest first; absent: none kept. */
+  answers?: () => Promise<AskAnswerRecord[]>;
 }
 
 /**
  * @param d - The clock.
- * @returns `watch_notification_test` (read only).
+ * @returns `watch_notification_test` and `device_answers_status` (both read only; the second also lists the asks answered
+ *   from the watch, the phone or ntfy, the same list the card shows under the test).
  */
 export function watchNotifyTools(d: WatchNotifyToolDeps = {}): AgentTool[] {
   return [
@@ -27,6 +31,19 @@ export function watchNotifyTools(d: WatchNotifyToolDeps = {}): AgentTool[] {
       async run() {
         const at = (d.now ?? Date.now)();
         return { output: "The card has a 'Send test notification' button; the owner presses it and the three steps (queued, delivered to the phone, bridged to the watch) show there. Tip: lock the phone screen first, a watch stays quiet while the phone is in use.", surface: { kind: "watch-notify-test", data: { at } } };
+      },
+    },
+    {
+      risk: "read",
+      spec: {
+        name: "device_answers_status",
+        description: "Lists the asks (approvals, Run, task stops, questions) answered away from the screen: from the Wear OS watch, the phone app's notification or ntfy, with when, which device, how risky the ask was and whether it changed anything (the last 50 of 30 days). Opens the watch card, which shows the same list live. Never shows the step's text.",
+        inputSchema: { type: "object", properties: {} },
+      },
+      async run() {
+        const at = (d.now ?? Date.now)();
+        const list = (await d.answers?.().catch(() => [])) ?? [];
+        return { output: askAnswersText(list), surface: { kind: "watch-notify-test", data: { at, answers: true } } };
       },
     },
   ];

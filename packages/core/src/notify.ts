@@ -9,6 +9,8 @@ import { controlNoteDelay } from "./control-live.js";
 import { resultExcerpt } from "./result-excerpt.js";
 import type { AskAction, AskKind, AskLang, AskRoute } from "./ask-note.js";
 import { WATCH_TEST_PREFIX } from "./watch-notify-test.js";
+import type { AskAnswerRecord } from "@kesher/shared";
+import { answerRecordOf, type AnswerSource, type AskAnswers } from "./ask-answers.js";
 import { ASK_CODE_MS, AskCodes, MAX_ASK_BUTTONS, askButtonPath, askLabel, askLine, askQuestionLine } from "./ask-note.js";
 import { userOnlyApproval } from "./hub-approvals.js";
 
@@ -241,6 +243,8 @@ export class Notifier {
       app?: { deliver: (m: PhoneMessage) => Promise<boolean>; hasReceivers: () => boolean };
       /** Whether a screen shows this chat's browser/computer approval now (the phone's live view, a visible card). */
       watching?: (convId: string) => boolean;
+      /** The answers log (ask-answers.ts): every press of an ask's button is kept there; absent: not kept. */
+      answers?: AskAnswers;
     } = {},
   ) {
     if (opts.history) void this.loadHistory(opts.history);
@@ -317,7 +321,7 @@ export class Notifier {
     const group = `stop:${ref}`;
     // Keep the code a watch may be holding while it has 5 minutes left; then a new one.
     const kept = this.codes.live(group, 5 * 60_000);
-    const code = kept?.code ?? this.codes.issue(group, [{ route: "quick-stop", taskId: n.stopTask }])[0]!;
+    const code = kept?.code ?? this.codes.issue(group, [{ route: "quick-stop", taskId: n.stopTask }], ASK_CODE_MS, { title: askQuestionLine(n.title) })[0]!;
     this.stopRefs.add(ref);
     const label = askLabel("stop", this.lang());
     return { ...n, actions: [{ label, path: askButtonPath({ route: "quick-stop", taskId: n.stopTask }, code) }], ttl: kept?.ms ?? ASK_CODE_MS };
@@ -381,7 +385,7 @@ export class Notifier {
                 priority: n.priority ?? 3,
                 ...(n.tags?.length ? { tags: n.tags } : {}),
                 ...(headers.Click ? { click: headers.Click } : {}),
-                actions: actions.map((a) => ({ action: "http", label: a.label, url: `${base.replace(/\/$/, "")}/${a.path.replace(/^\//, "")}`, method: "POST", clear: true })),
+                actions: actions.map((a) => ({ action: "http", label: a.label, url: `${base.replace(/\/$/, "")}/${a.path.replace(/^\//, "")}${a.path.includes("?") ? "&" : "?"}via=ntfy`, method: "POST", clear: true })),
               }),
             }
           : { method: "POST", headers, body: pub.body };
@@ -648,7 +652,7 @@ export class Notifier {
     const allowed = reach && (a.kind !== "approve" || s.approveButtons) && a.buttons.length <= MAX_ASK_BUTTONS && a.buttons.every((b) => this.canAnswer(b.action));
     let actions: Note["actions"];
     if (allowed && a.buttons.length) {
-      const codes = this.codes.issue(group, a.buttons.map((b) => b.action), a.ms);
+      const codes = this.codes.issue(group, a.buttons.map((b) => b.action), a.ms, { title: askQuestionLine(a.question) || askQuestionLine(a.title), ...(a.risk ? { risk: a.risk } : {}) });
       // A high-risk Approve is never one tap on a wrist (a sleeve, a bump): the watch gets Deny and "Open on phone".
       actions = a.buttons.map((b, i) => ({ label: b.label, path: askButtonPath(b.action, codes[i]!), ...(a.risk === "high" && watchHidden(b.action) ? { watch: false as const } : {}) }));
     } else this.codes.close(group);
@@ -707,9 +711,10 @@ export class Notifier {
    * @param route - The route the press came in on.
    * @param code - The button's code.
    * @param decision - quick-approve's `?d=` (must match the code).
+   * @param from - Where the press came from (the watch, the phone app, ntfy), for the answers log.
    * @returns "ok", "answered" (used before or answered elsewhere: the phone is told "Already answered"), or "gone".
    */
-  async quickAsk(route: AskRoute, code: string, decision?: string): Promise<QuickResult> {
+  async quickAsk(route: AskRoute, code: string, decision?: string, from: AnswerSource = { via: "other" }): Promise<QuickResult> {
     const t = this.codes.take(code, route, decision);
     if (typeof t === "string") return t;
     const a = t.action;
@@ -717,6 +722,19 @@ export class Notifier {
       this.askAnswered(a.requestId);
       return "ok";
     }
+    const r = await this.carryOut(a);
+    // The answers log: what was answered, from where, how risky (never the step's text).
+    void this.opts.answers?.record(answerRecordOf(a, t.meta, from, r === "ok")).catch(() => undefined);
+    return r;
+  }
+
+  /** @returns The answers log's records, newest first (empty when this notifier keeps none). */
+  async answersRecent(): Promise<AskAnswerRecord[]> {
+    return (await this.opts.answers?.recent()) ?? [];
+  }
+
+  /** Carries out a used button's action through the same path as the card on screen. */
+  private async carryOut(a: AskAction): Promise<QuickResult> {
     let ok = false;
     if (a.route === "quick-approve") ok = !!(await this.opts.decide?.(a.convId, a.requestId, a.decision).catch(() => false));
     else if (a.route === "quick-answer") ok = !!(await this.opts.answer?.(a.convId, a.questionId, a.text).catch(() => false));

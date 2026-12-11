@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { closePanel, openSurface } from "./ArtifactPanel";
-import { shouldPoll, stepRows, type TestView } from "./watch-notify-test-view";
+import { answerRows, shouldPoll, stepRows, type TestView } from "./watch-notify-test-view";
+import type { AskAnswerRecord } from "@kesher/shared";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -83,7 +84,61 @@ export function WatchNotifyTest({ compact = false }: { compact?: boolean }) {
         </ol>
       )}
       {error && <p className="error small" dir="auto" style={fit}>{L("הבדיקה לא רצה", "The test did not run")}: {error}</p>}
+      <AnswersList />
     </div>
+  );
+}
+
+/**
+ * "Answered from your devices": the asks answered from the watch, the phone's notification or ntfy (the computer's
+ * answers log, GET /api/notifications/answers), newest first, with a Refresh button. Never the step's text: what was
+ * answered, from where, which device, when, and the ask's safe title.
+ */
+export function AnswersList() {
+  const he = getLocale() === "he";
+  const [list, setList] = useState<AskAnswerRecord[] | undefined>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => () => void (alive.current = false), []);
+  const load = useCallback(async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ answers: AskAnswerRecord[] }>("/api/notifications/answers");
+      if (alive.current) {
+        setList(r.answers);
+        setError("");
+      }
+    } catch (e) {
+      if (alive.current) setError((e as Error).message);
+    }
+    if (alive.current) setBusy(false);
+  }, []);
+  useEffect(() => void load(), [load]);
+  const rows = answerRows(list, he);
+  return (
+    <section className="stack ask-answers" style={{ gap: 6, minWidth: 0, marginTop: 8 }} aria-label={L("נענו מהמכשירים", "Answered from your devices")}>
+      <div className="row" style={{ gap: "var(--sp-2)", alignItems: "center", flexWrap: "nowrap" }}>
+        <strong className="grow" dir="auto" style={fit}>{L("נענו מהמכשירים", "Answered from your devices")}</strong>
+        <button type="button" className="ghost small ask-answers-refresh" style={{ flexShrink: 0, minHeight: 44 }} disabled={busy} onClick={() => void load()}>{L("רענון", "Refresh")}</button>
+      </div>
+      {list && !rows.length && <p className="muted small" dir="auto" style={fit}>{L("עוד לא נענתה בקשה מהשעון, מהטלפון או מ-ntfy (30 הימים האחרונים).", "No ask was answered from the watch, the phone or ntfy yet (last 30 days).")}</p>}
+      {rows.length > 0 && (
+        <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 6 }}>
+          {rows.map((r) => (
+            <li key={r.key} className="stack" style={{ ...fit, gap: 2 }}>
+              <span className="row" style={{ gap: 6, alignItems: "baseline", flexWrap: "wrap", minWidth: 0 }}>
+                <span dir="auto" className={r.late ? "muted" : undefined} style={fit}>{r.line}</span>
+                {r.high && <span className="pill bad small" style={{ flexShrink: 0 }}>{L("סיכון גבוה", "High risk")}</span>}
+              </span>
+              {r.title && <span className="small" dir="auto" style={fit}>{r.title}</span>}
+              <span className="muted small" dir="auto" style={fit}>{r.meta}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p className="error small" dir="auto" style={fit}>{L("לא נטען", "Could not load")}: {error}</p>}
+    </section>
   );
 }
 

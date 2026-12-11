@@ -167,7 +167,13 @@ export function registerRemoteAuth(
     if (path === "/api/hello") return;
     // An ask notification's buttons (ask-note.ts): Approve / Deny, Run / Not now, an ask_user option. Each is a
     // one-time code for one ask, single use, 15 minutes.
-    if (request.method === "POST" && /^\/api\/quick-(approve|run|cancel|answer)\/[\w-]{32}$/.test(path)) return;
+    if (request.method === "POST" && /^\/api\/quick-(approve|run|cancel|answer)\/[\w-]{32}$/.test(path)) {
+      // The phone app sends its own key with these: when it is a paired phone's (not a guest or connector key), the
+      // answers log names the device (ask-answers.ts). The code is still the only key: nothing else is checked here.
+      const d = given ? devices?.find(given) : undefined;
+      if (d && !(d as { scope?: string }).scope) markPairedDevice(request.raw, d.name, d.id);
+      return;
+    }
     // The long-wait update notification's Install now button (update-drain.ts): a one-time code.
     if (request.method === "POST" && /^\/api\/quick-install\/[\w-]{32}$/.test(path)) return;
     // The owner's Allow / Deny buttons for a phone asking to control this computer (the one-time code is the key).
