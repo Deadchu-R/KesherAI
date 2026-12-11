@@ -1,0 +1,174 @@
+{
+  "group": "הגדרות · Settings",
+  "now": "2026-12-10T23:33:00+02:00",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox/settings",
+      "method": "GET",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 5,
+          "dailyCap": 10,
+          "maxMinutes": 120,
+          "model": "",
+          "allowedPaths": ["apps/**", "packages/**"],
+          "forbiddenPaths": [],
+          "commands": ["pnpm -s typecheck", "pnpm -s lint"],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "askBeforeNext": { "antigravity": true, "local": false },
+          "opencode": {
+            "enabled": true,
+            "small": "opencode-go/mimo-v2.6-flash",
+            "strong": "opencode-go/mimo-v2.6-pro",
+            "dailyCap": 15
+          },
+          "claude": {
+            "enabled": true,
+            "askRun": true,
+            "dailyCap": 5,
+            "fiveHourMax": 80,
+            "weekMax": 85,
+            "model": ""
+          },
+          "loop": true,
+          "moveStaleHours": 12,
+          "staleChain": ["opencode", "ghostcli", "auto", "claude"],
+          "stuckStop": {
+            "enabled": true,
+            "minutes": 15,
+            "today": false
+          }
+        },
+        "today": { "date": "2026-12-10", "used": 3 },
+        "busy": { "free": true, "reasons": [] },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": { "$agoMs": "2m" },
+        "models": [],
+        "opencode": {
+          "ready": true,
+          "used": 3,
+          "models": ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"]
+        },
+        "loop": { "state": "running" },
+        "tasks": []
+      }
+    },
+    {
+      "url": "**/api/task-inbox/settings",
+      "method": "PUT",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 5,
+          "dailyCap": 10,
+          "maxMinutes": 120,
+          "model": "",
+          "allowedPaths": ["apps/**", "packages/**"],
+          "forbiddenPaths": [],
+          "commands": ["pnpm -s typecheck", "pnpm -s lint"],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "askBeforeNext": { "antigravity": true, "local": false },
+          "opencode": {
+            "enabled": true,
+            "small": "opencode-go/mimo-v2.6-flash",
+            "strong": "opencode-go/mimo-v2.6-pro",
+            "dailyCap": 15
+          },
+          "claude": {
+            "enabled": true,
+            "askRun": true,
+            "dailyCap": 5,
+            "fiveHourMax": 80,
+            "weekMax": 85,
+            "model": ""
+          },
+          "loop": true,
+          "moveStaleHours": 12,
+          "staleChain": ["opencode", "ghostcli", "auto", "claude"],
+          "stuckStop": {
+            "enabled": true,
+            "minutes": 15,
+            "today": false
+          }
+        },
+        "today": { "date": "2026-12-10", "used": 3 },
+        "busy": { "free": true, "reasons": [] },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": { "$agoMs": "0s" },
+        "models": [],
+        "opencode": {
+          "ready": true,
+          "used": 3,
+          "models": ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"]
+        },
+        "loop": { "state": "running" },
+        "tasks": []
+      }
+    }
+  ],
+  "boards": [
+    {
+      "title": "עצירה של מה שתקוע – כרטיס בצ'אט ופאנל צדדי · Stop what is stuck – chat card and side panel",
+      "width": 390,
+      "route": "/chat/c-stuck-stop-demo",
+      "locale": "he",
+      "theme": "dark",
+      "items": [
+        {
+          "kind": "surface-card",
+          "surface": "stuck-stop",
+          "item": { "id": "stuck-stop-1", "kind": "stuck-stop", "tool": "stuck_stop_status" }
+        }
+      ]
+    },
+    {
+      "title": "עצירה של מה שתקוע – פאנל מלא · Stop what is stuck – full panel",
+      "width": 390,
+      "route": "/chat/c-stuck-stop-panel",
+      "locale": "he",
+      "theme": "dark",
+      "panel": {
+        "surface": "stuck-stop",
+        "full": true
+      }
+    },
+    {
+      "title": "Stop what is stuck – chat card (English)",
+      "width": 390,
+      "route": "/chat/c-stuck-stop-en",
+      "locale": "en",
+      "theme": "dark",
+      "items": [
+        {
+          "kind": "surface-card",
+          "surface": "stuck-stop",
+          "item": { "id": "stuck-stop-2", "kind": "stuck-stop", "tool": "stuck_stop_status" }
+        }
+      ]
+    },
+    {
+      "title": "Stop what is stuck – full panel (English)",
+      "width": 390,
+      "route": "/chat/c-stuck-stop-panel-en",
+      "locale": "en",
+      "theme": "dark",
+      "panel": {
+        "surface": "stuck-stop",
+        "full": true
+      }
+    }
+  ]
+}
