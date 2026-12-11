@@ -145,6 +145,7 @@ export * from "./memory-topics.js";
 export * from "./voice-handoff.js";
 export * from "./voice-stream.js";
 export * from "./training-risk.js";
+export * from "./provider-policy-catalog.js";
 export * from "./leak-guard.js";
 export * from "./file-card.js";
 export * from "./claude-work.js";
