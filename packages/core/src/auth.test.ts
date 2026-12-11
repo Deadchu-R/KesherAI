@@ -32,8 +32,24 @@ test("other websites cannot use KesherAI's API, even from this computer", async 
   assert.equal((await a.inject({ url: "/api/plugin-files/secret-token-123/x.js", headers: { host: "localhost:7420", origin: "null" } })).statusCode, 200);
   // Another local web app (a dev server on another port) is not KesherAI either.
   assert.equal((await a.inject({ url: "/api/settings", headers: { host: "localhost:7420", origin: "http://localhost:3000" } })).statusCode, 403);
-  // The Android app (http://localhost, no port) may ask; it still needs the token from outside.
-  assert.equal((await a.inject({ url: "/api/settings", headers: { host: "localhost:7420", origin: "http://localhost" } })).statusCode, 200);
+  // A page at http://localhost (any web server on port 80 or 443 of this computer, the same origin as the Android
+  // app's start screen) is not KesherAI: on this computer, where no key is needed, it is refused (audit Q8).
+  assert.equal((await a.inject({ url: "/api/settings", headers: { host: "localhost:7420", origin: "http://localhost" } })).statusCode, 403);
+  assert.equal((await a.inject({ url: "/api/settings", headers: { host: "127.0.0.1:7420", origin: "https://localhost" } })).statusCode, 403);
+  assert.equal((await a.inject({ method: "OPTIONS", url: "/api/settings", headers: { host: "localhost:7420", origin: "http://localhost", "access-control-request-method": "GET" } })).statusCode, 403);
+  // Even with the token: the origin is the refusal, so a local page that learned it still cannot use it from here.
+  assert.equal((await a.inject({ url: "/api/settings", headers: { host: "localhost:7420", origin: "http://localhost", authorization: "Bearer secret-token-123" } })).statusCode, 403);
+  await a.close();
+});
+
+test("the Android app (http://localhost) still reaches the computer from the phone, with its key", async () => {
+  const a = await app();
+  const phone = { remoteAddress: "192.168.1.20", headers: { host: "192.168.1.5:7420", origin: "http://localhost" } };
+  // From another device the origin is allowed; the key is what lets it in.
+  assert.equal((await a.inject({ url: "/api/settings", ...phone })).statusCode, 401);
+  assert.equal((await a.inject({ url: "/api/settings", ...phone, headers: { ...phone.headers, authorization: "Bearer secret-token-123" } })).statusCode, 200);
+  // capacitor://localhost (Capacitor's iOS origin) is unchanged.
+  assert.equal((await a.inject({ url: "/api/settings", headers: { host: "localhost:7420", origin: "capacitor://localhost" } })).statusCode, 200);
   await a.close();
 });
 
@@ -63,6 +79,17 @@ test("encoded paths are checked as the router reads them", async () => {
 });
 
 test("allowedOrigin", () => {
+  // The Android app's origin: from another device only (where a key is required), never as this computer.
+  assert.equal(allowedOrigin("http://localhost", "192.168.1.5:7420", "/api/health"), true);
+  assert.equal(allowedOrigin("https://localhost", "192.168.1.5:7420", "/api/health"), true);
+  assert.equal(allowedOrigin("http://localhost", "localhost:7420", "/api/health", true), false);
+  assert.equal(allowedOrigin("https://localhost", "127.0.0.1:7420", "/api/health", true), false);
+  assert.equal(allowedOrigin("capacitor://localhost", "localhost:7420", "/api/health", true), true);
+  assert.equal(allowedOrigin("capacitor://localhost", "192.168.1.5:7420", "/api/health"), true);
+  // The interface's own address on this computer is unchanged.
+  assert.equal(allowedOrigin("http://localhost:7420", "localhost:7420", "/api/health", true), true);
+  // The Unreal Editor's socket keeps its own rule, on this computer too.
+  assert.equal(allowedOrigin("http://localhost", "localhost:7420", "/api/unreal/ws", true), true);
   assert.ok(allowedOrigin("chrome-extension://abcdef", "localhost:7420", "/api/browser/connect"));
   assert.ok(!allowedOrigin("chrome-extension://abcdef", "localhost:7420", "/api/conversations"));
   assert.ok(!allowedOrigin("chrome-extension://abcdef", "localhost:7420", "/api/browser/pane/shot"), "not the pane's pictures");

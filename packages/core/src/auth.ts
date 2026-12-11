@@ -16,17 +16,25 @@ const OAUTH_CALLBACK = /^\/api\/(google|copilot|onedrive|mcp)\/callback$/;
 /**
  * Whether a browser page from `origin` may call KesherAI's own API (`/api`).
  * The interface itself (same address), the Android app (http://localhost,
- * no port) and, for its socket (/api/browser/connect) only, the browser extension. Any other
+ * no port) from another device and, for its socket (/api/browser/connect) only, the browser extension. Any other
  * website the user happens to visit cannot, even on this computer.
+ *
+ * The Android app's start screen runs at `http://localhost`, the same origin as any web server on port 80 of the
+ * computer the page is opened on. So that origin counts only for requests from another device, which must bring a
+ * paired key or the token anyway; on this computer, where requests need no key, a local web server's page at
+ * `http://localhost` would otherwise have used the whole API (architecture audit Q8).
  *
  * @param origin - The Origin header.
  * @param host - The Host header.
  * @param path - The path asked for.
+ * @param fromThisComputer - Whether the request comes from this computer (`isLocalRequest`), where no key is needed.
  * @returns Whether it is allowed.
  */
-export function allowedOrigin(origin: string, host: string | undefined, path: string): boolean {
+export function allowedOrigin(origin: string, host: string | undefined, path: string, fromThisComputer = false): boolean {
   if (host && (origin === `http://${host}` || origin === `https://${host}`)) return true;
-  if (/^(https?|capacitor):\/\/localhost$/.test(origin)) return true;
+  if (origin === "capacitor://localhost") return true;
+  // The Android app (Capacitor, "androidScheme": "http"): never as "this computer" (see above).
+  if (!fromThisComputer && /^https?:\/\/localhost$/.test(origin)) return true;
   // Only its own socket: other /api/browser routes (the pane's pictures and commands, approved sites) are not for
   // any extension installed in the user's browser (security scan 50).
   if (/^(chrome|moz)-extension:\/\/[\w-]+$/.test(origin) && path === "/api/browser/connect") return true;
@@ -152,7 +160,8 @@ export function registerRemoteAuth(
       // top-level GET that is always "cross-site". The one-time state (and PKCE) in the callback is its check.
       // Found on a fresh install (ROG Ally): "Sign in with Google" ended on this refusal.
       const signInReturn = request.method === "GET" && request.headers["sec-fetch-mode"] === "navigate" && OAUTH_CALLBACK.test(path);
-      if (!signInReturn && ((typeof origin === "string" && origin !== "null" && !allowedOrigin(origin, request.headers.host, path)) || origin === "null" || (site === "cross-site" && !(typeof origin === "string" && allowedOrigin(origin, request.headers.host, path))))) {
+      const local = isLocalRequest(request);
+      if (!signInReturn && ((typeof origin === "string" && origin !== "null" && !allowedOrigin(origin, request.headers.host, path, local)) || origin === "null" || (site === "cross-site" && !(typeof origin === "string" && allowedOrigin(origin, request.headers.host, path, local))))) {
         await reply.code(403).send({ error: "Requests from other websites are not allowed." });
         return;
       }
@@ -160,7 +169,7 @@ export function registerRemoteAuth(
     // The model APIs: apps may use their own access key instead of the remote token.
     const apiPath = path.startsWith("/v1/") || path === "/v1" || path === "/mcp";
     // A web page from another site may use the model API only with an access key, never as "this computer".
-    const foreignPage = apiPath && typeof request.headers.origin === "string" && !allowedOrigin(request.headers.origin, request.headers.host, path);
+    const foreignPage = apiPath && typeof request.headers.origin === "string" && !allowedOrigin(request.headers.origin, request.headers.host, path, isLocalRequest(request));
     if (isLocalRequest(request) && !(apiPath && keys.requireLocally?.()) && !foreignPage) return;
     if (!path.startsWith("/api/") && path !== "/api" && !apiPath) return;
     // Pairing a phone found on the network: it asks, and the user allows it on this computer.
