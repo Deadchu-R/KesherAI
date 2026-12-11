@@ -9,7 +9,7 @@ export type UsageLike = { type: string } & ({ type: "usage"; role: string; input
  * @param events - The chat's events.
  * @returns The last main call's prompt size (the context in use), and all input and output tokens.
  */
-export function chatStatus(events: UsageLike[]): { context: number; input: number; output: number; cached: number; calls: number } {
+export function chatStatus(events: UsageLike[]): { context: number; input: number; output: number; cached: number; calls: number; cacheHitRatio: number | undefined } {
   let context = 0;
   let input = 0;
   let output = 0;
@@ -24,7 +24,8 @@ export function chatStatus(events: UsageLike[]): { context: number; input: numbe
     if (u.cached) cached += u.cached;
     if (u.role === "main") context = u.input;
   }
-  return { context, input, output, cached, calls };
+  const cacheHitRatio = input > 0 ? cached / input : undefined;
+  return { context, input, output, cached, calls, cacheHitRatio };
 }
 
 /** 12345 → "12.3K". */
