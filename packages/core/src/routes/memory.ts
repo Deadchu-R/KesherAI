@@ -108,8 +108,71 @@ export async function memoryRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
 
   /** Deletes all memory (general and every project's). */
-  app.post("/api/memory/reset", async () => {
-    await s.memory.reset();
-    return view();
-  });
-}
+      app.post("/api/memory/reset", async () => {
+        await s.memory.reset();
+        return view();
+      });
+
+      // ── App memories (SQLite-backed, user-managed with categories, pinning, exclusion, token budget) ──
+
+      /** Lists app memories with optional filters; includes stats for the token budget meter. */
+      app.get<{ Querystring: { category?: string; pinned?: string; excluded?: string; search?: string } }>("/api/app-memories", async (req) => {
+        const q = req.query ?? {};
+        const filter: import("../app-memories-db.js").AppMemoryFilter = {
+          ...(q.category ? { category: q.category } : {}),
+          ...(q.pinned !== undefined ? { pinned: q.pinned === "true" } : {}),
+          ...(q.excluded !== undefined ? { excluded: q.excluded === "true" } : {}),
+          ...(q.search ? { search: q.search } : {}),
+        };
+        return { items: s.appMemories.list(filter), stats: s.appMemories.stats() };
+      });
+
+      /** Adds a new app memory. */
+      app.post<{ Body: { category?: string; text?: string } }>("/api/app-memories", async (req, reply) => {
+        const text = String(req.body?.text ?? "").trim();
+        if (!text) return reply.code(400).send({ error: "Text is required" });
+        const category = String(req.body?.category ?? "General").trim() || "General";
+        const id = s.appMemories.add(category, text);
+        return { id, stats: s.appMemories.stats() };
+      });
+
+      /** Updates an app memory's text and/or category. */
+      app.put<{ Params: { id: string }; Body: { category?: string; text?: string } }>("/api/app-memories/:id", async (req, reply) => {
+        const id = Number(req.params.id);
+        const ok = s.appMemories.update(id, {
+          ...(typeof req.body?.category === "string" ? { category: req.body.category } : {}),
+          ...(typeof req.body?.text === "string" ? { text: req.body.text } : {}),
+        });
+        if (!ok) return reply.code(404).send({ error: "Not found" });
+        return { stats: s.appMemories.stats() };
+      });
+
+      /** Toggles pinned state. */
+      app.put<{ Params: { id: string }; Body: { pinned: boolean } }>("/api/app-memories/:id/pin", async (req, reply) => {
+        const id = Number(req.params.id);
+        if (!s.appMemories.setPinned(id, !!req.body?.pinned)) return reply.code(404).send({ error: "Not found" });
+        return { stats: s.appMemories.stats() };
+      });
+
+      /** Toggles excluded state. */
+      app.put<{ Params: { id: string }; Body: { excluded: boolean } }>("/api/app-memories/:id/exclude", async (req, reply) => {
+        const id = Number(req.params.id);
+        if (!s.appMemories.setExcluded(id, !!req.body?.excluded)) return reply.code(404).send({ error: "Not found" });
+        return { stats: s.appMemories.stats() };
+      });
+
+      /** Sets or clears per-chat pause. */
+      app.put<{ Params: { id: string }; Body: { chatId?: string | null } }>("/api/app-memories/:id/pause", async (req, reply) => {
+        const id = Number(req.params.id);
+        const chatId = req.body?.chatId ?? null;
+        if (!s.appMemories.setPausedForChat(id, typeof chatId === "string" ? chatId : null)) return reply.code(404).send({ error: "Not found" });
+        return { stats: s.appMemories.stats() };
+      });
+
+      /** Deletes an app memory. */
+      app.delete<{ Params: { id: string } }>("/api/app-memories/:id", async (req, reply) => {
+        const id = Number(req.params.id);
+        if (!s.appMemories.remove(id)) return reply.code(404).send({ error: "Not found" });
+        return { stats: s.appMemories.stats() };
+      });
+    }

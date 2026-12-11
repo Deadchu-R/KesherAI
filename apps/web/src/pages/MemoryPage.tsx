@@ -4,6 +4,7 @@ import { askText } from "../ui/askText";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { AppMemoriesCard } from "../AppMemoriesCard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -72,7 +73,8 @@ export function MemoryPage() {
 
   return (
     <div className="page memory-page">
-      <h1>{L("זיכרון", "Memory")}</h1>
+            <h1>{L("זיכרון", "Memory")}</h1>
+            <AppMemoriesCard />
       {m.recapItems.length > 0 && (
         <section className="card stack memory-recap" aria-label={L("סיכום חודשי", "Monthly recap")}>
           <div className="row">
