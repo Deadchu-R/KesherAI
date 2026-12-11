@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { albedoGraph, deriveMaps, encodePng, materialName, pickCheckpoint, readPicture, samplerFor, SEAM_LIMIT, seamFixGraph, seamScore, wrapBlur, type Picture } from "./pbr-flow.js";
+import { albedoGraph, deriveMaps, encodePng, materialName, packOrm, pickCheckpoint, readPicture, samplerFor, SEAM_LIMIT, seamFixGraph, seamScore, wrapBlur, type Picture } from "./pbr-flow.js";
 
 /** A tiling RGB picture (sines with whole periods) and one with a hard seam (a ramp). */
 function tilingPicture(w = 64, h = 64): Picture {
@@ -95,6 +95,32 @@ test("the seam fix graph moves the picture by half and paints over the middle cr
   assert.deepEqual(g["29"]!.inputs.mask, ["28", 0], "the rest stays pixel for pixel");
   // Only ComfyUI's own nodes.
   for (const n of Object.values(g)) assert.doesNotMatch(n.class_type, /Seamless|Circular/);
+});
+
+test("the ORM packer puts AO in R, roughness in G and metallic in B, with neutral defaults for missing channels", () => {
+  const w = 4;
+  const h = 3;
+  const ao = Uint8Array.from({ length: w * h }, (_, i) => (i * 40) % 256);
+  const rough = Uint8Array.from({ length: w * h }, (_, i) => (i * 70) % 256);
+  const metal = Uint8Array.from({ length: w * h }, (_, i) => (i * 110) % 256);
+  const packed = readPicture(packOrm({ w, h, ao, roughness: rough, metallic: metal }))!;
+  assert.deepEqual([packed.w, packed.h, packed.ch], [w, h, 3]);
+  for (let i = 0; i < w * h; i++) {
+    assert.equal(packed.data[i * 3], ao[i]);
+    assert.equal(packed.data[i * 3 + 1], rough[i]);
+    assert.equal(packed.data[i * 3 + 2], metal[i]);
+  }
+  const defaults = readPicture(packOrm({ w, h }))!;
+  for (let i = 0; i < w * h; i++) {
+    assert.equal(defaults.data[i * 3], 255, "AO defaults to white (no occlusion)");
+    assert.equal(defaults.data[i * 3 + 1], 128, "roughness defaults to mid-grey (matte)");
+    assert.equal(defaults.data[i * 3 + 2], 0, "metallic defaults to black (dielectric)");
+  }
+  // A derived map set packs cleanly into an ORM.
+  const maps = deriveMaps(tilingPicture(16, 16));
+  const orm = readPicture(packOrm({ w: 16, h: 16, ao: readPicture(maps.ao)!.data, roughness: readPicture(maps.roughness)!.data }))!;
+  assert.equal(orm.ch, 3);
+  assert.ok(seamScore(orm) < SEAM_LIMIT, "the packed ORM tiles when its inputs tile");
 });
 
 test("a material's name from the request", () => {

@@ -365,6 +365,29 @@ export function encodePng(w: number, h: number, ch: 1 | 3 | 4, data: Uint8Array)
 }
 
 /**
+ * Packs an Occlusion-Roughness-Metallic (ORM) texture into one RGB PNG the way Unity and Unreal read it:
+ * R = ambient occlusion, G = roughness, B = metallic. Each input is a single-channel (grey) picture of the same
+ * size; missing channels fall back to neutral values (AO 255 = no occlusion, roughness 128 ≈ matte, metallic 0 =
+ * dielectric). The inputs may be raw byte arrays or PNGs produced by {@link deriveMaps}.
+ *
+ * @param o.w - Width in pixels; `o.h` height.
+ * @param o.ao - Ambient occlusion (grey, 0–255); undefined → 255 everywhere.
+ * @param o.roughness - Roughness (grey, 0–255); undefined → 128 everywhere.
+ * @param o.metallic - Metallic (grey, 0–255); undefined → 0 everywhere.
+ * @returns The packed PNG.
+ */
+export function packOrm(o: { w: number; h: number; ao?: Uint8Array; roughness?: Uint8Array; metallic?: Uint8Array }): Uint8Array {
+  const n = o.w * o.h;
+  const rgb = new Uint8Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    rgb[i * 3] = o.ao ? o.ao[i]! : 255;
+    rgb[i * 3 + 1] = o.roughness ? o.roughness[i]! : 128;
+    rgb[i * 3 + 2] = o.metallic ? o.metallic[i]! : 0;
+  }
+  return encodePng(o.w, o.h, 3, rgb);
+}
+
+/**
  * A material's name from the request's first words ("weathered red brick wall" → "Weathered Red Brick").
  *
  * @param prompt - The request.
