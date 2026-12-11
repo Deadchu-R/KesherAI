@@ -1,0 +1,113 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-11T12:00:00Z",
+ "boards": [
+ {
+ "id": "ChatRerouteLine",
+ "title": "צ'אט: מעבר לענן החינמי בלחיצה אחת — המודל המקומי תפוס/חסר זיכרון/כבוי; כפתור \"ענה דרך הענן\" וכפתור \"עצור\" (גם בטלפון)",
+ "titleEn": "Chat: One-tap reroute to free cloud — local model busy/out of memory/off; \"Answer via cloud\" and \"Stop\" buttons (phone too)",
+ "route": "#/c/c1",
+ "height": {
+ "desktop": 600,
+ "phone": 800
+ },
+ "viewports": [
+ "desktop",
+ "phone"
+ ],
+ "mocks": [
+ {
+ "url": "**/api/conversations/c1",
+ "json": {
+ "id": "c1",
+ "projectId": null,
+ "title": "בדיקת RerouteLine",
+ "kind": "chat",
+ "modelId": "llamacpp/Qwen3.8-27B-Q4",
+ "mode": "ask",
+ "createdAt": {
+ "$ago": "5m"
+ },
+ "updatedAt": {
+ "$ago": "30s"
+ },
+ "messageCount": 3,
+ "session": {
+ "id": "c1",
+ "status": "waiting",
+ "modelId": "llamacpp/Qwen3.8-27B-Q4",
+ "mode": "ask",
+ "pendingApprovals": [],
+ "pendingQuestions": [],
+ "canUndo": false,
+ "grants": [],
+ "queued": [],
+ "contextTokens": 32768,
+ "rerouteReason": "busy"
+ },
+ "events": [
+ {
+ "seq": 1,
+ "at": {
+ "$ago": "4m"
+ },
+ "type": "user",
+ "text": "תסכם את המאמר הזה"
+ },
+ {
+ "seq": 2,
+ "at": {
+ "$ago": "3m"
+ },
+ "type": "assistant",
+ "turn": 1,
+ "text": ""
+ },
+ {
+ "seq": 3,
+ "at": {
+ "$ago": "30s"
+ },
+ "type": "system",
+ "text": "☁️ המודל המקומי תפוס — לענות דרך הענן החינמי?"
+ }
+ ]
+ }
+ },
+ {
+ "url": "**/api/conversations/c1/helpers",
+ "json": {
+ "runs": [],
+ "agents": []
+ }
+ },
+ {
+ "url": "**/api/conversations/c1/events*",
+ "json": null
+ }
+ ],
+ "steps": [
+ {
+ "wait": ".reroute-line button.primary"
+ },
+ {
+ "click": ".reroute-line button.primary"
+ },
+ {
+ "wait": "text=עובר…"
+ }
+ ],
+ "phoneSteps": [
+ {
+ "wait": ".reroute-line button.primary"
+ },
+ {
+ "click": ".reroute-line button.primary"
+ },
+ {
+ "wait": "text=עובר…"
+ }
+ ]
+ }
+ ]
+}
