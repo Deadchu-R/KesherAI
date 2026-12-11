@@ -44,7 +44,7 @@ function Body({ data, reload }: { data: View; reload: () => void }) {
       {data.asks.map((t) => (
         <div key={t.id} className="stack">
           <b className="small step-task-title" dir="auto">{t.title}</b>
-          <StepApprovalCard pending={t.pending!} ruleText={t.pending!.rule} left={left(t.pending!.until)} busy={busy} onAnswer={(decision) => done(api(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/answer`, { method: "POST", body: { requestId: t.pending!.requestId, decision } }))} />
+          <StepApprovalCard pending={t.pending!} ruleText={t.pending!.rule} left={left(t.pending!.until)} busy={busy} onAnswer={(decision, edited) => done(api(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/answer`, { method: "POST", body: { requestId: t.pending!.requestId, decision, ...(edited ? { edited } : {}) } }))} />
         </div>
       ))}
       <h3>{L("הרשאות שזכרתי", "Remembered permissions")}</h3>

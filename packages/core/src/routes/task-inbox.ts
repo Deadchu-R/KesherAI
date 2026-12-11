@@ -396,11 +396,17 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
 
   /**
    * Allow once or deny an agent's step that the policy asked about; `allow-always` / `deny-always` also remember the
-   * step's kind (the Always-allow or Blocked tier). Anything else counts as deny.
+   * step's kind (the Always-allow or Blocked tier); `edit` with `edited` runs the owner's changed command instead (see
+   * TaskInbox.editStep). Anything else counts as deny.
    */
-  app.post<{ Params: { id: string }; Body: { requestId?: string; decision?: string } }>("/api/task-inbox/tasks/:id/answer", async (req, reply) => {
+  app.post<{ Params: { id: string }; Body: { requestId?: string; decision?: string; edited?: unknown } }>("/api/task-inbox/tasks/:id/answer", async (req, reply) => {
     if (!verifiedBy(req)) return reply.code(403).send({ error: "Only your paired phone or this computer can answer." });
     const d = req.body?.decision;
+    // Edit: the owner's own command in place of the agent's, checked by the same policy before anything runs.
+    if (d === "edit") {
+      const r = await inbox.editStep(req.params.id, String(req.body?.requestId ?? ""), req.body?.edited).catch(() => ({ ok: false as const, code: 410, error: "That step is no longer waiting." }));
+      return r.ok ? { ok: true } : reply.code(r.code).send({ error: r.error });
+    }
     const decision = d === "allow" || d === "allow-always" || d === "deny-always" ? d : "deny";
     const ok = await inbox.answer(req.params.id, String(req.body?.requestId ?? ""), decision).catch(() => false);
     return ok ? { ok } : reply.code(410).send({ error: "That step is no longer waiting." });

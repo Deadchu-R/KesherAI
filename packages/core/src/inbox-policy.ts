@@ -313,6 +313,46 @@ export function applyStepRules(v: PolicyVerdict, key: string | undefined, rules:
   return { verdict: r.tier === "always" ? "allow" : "deny", rule: r.tier === "always" ? "your rule: always allow this kind" : "your rule: blocked this kind", what: v.what };
 }
 
+/**
+ * The command a step runs, when it is a command step (what the approval card's Edit may change); file edits and
+ * other kinds have none.
+ *
+ * @param p - The agent's permission request.
+ */
+export function stepCommandOf(p: AcpPermission): string | undefined {
+  const f = fieldsOf(p.rawInput);
+  const command = (f.command ?? ((p.toolKind ?? "").toLowerCase() === "execute" ? p.title : undefined))?.trim();
+  return command || undefined;
+}
+
+/**
+ * Checks the owner's edited command ("Edit" on the approval card) exactly as the agent's own step would be checked:
+ * the policy's hard rules first, then the owner's remembered tiers. A deny here means the edit is refused, so an edit
+ * never gets past a hard rule or a Blocked kind; allow or ask means the owner's edit stands as their approval.
+ *
+ * @param command - The cleaned edit (see `cleanStepEdit`).
+ * @param ctx - The task's policy context (the same one the asked step met).
+ * @param rules - The owner's remembered tiers.
+ */
+export function checkStepEdit(command: string, ctx: PolicyContext, rules: readonly StepRule[] | undefined): PolicyVerdict {
+  const p: AcpPermission = { toolCallId: "owner-edit", title: command, toolKind: "execute", rawInput: JSON.stringify({ command }), options: [] };
+  const base = decideStep(p, ctx);
+  return applyStepRules(base, base.verdict === "ask" ? stepRuleKey(p, ctx) : undefined, rules);
+}
+
+/**
+ * Whether a step is the command the owner put in with Edit (spaces collapsed, so a re-spaced copy still matches; any
+ * other change does not).
+ *
+ * @param p - The agent's next permission request.
+ * @param edited - The owner's edit.
+ */
+export function isEditedStep(p: AcpPermission, edited: string): boolean {
+  const norm = (x: string) => x.replace(/\s+/g, " ").trim();
+  const command = stepCommandOf(p);
+  return !!command && norm(command) === norm(edited);
+}
+
 /** A finding of the secrets and privacy scan. */
 export interface ScanFinding {
   file: string;

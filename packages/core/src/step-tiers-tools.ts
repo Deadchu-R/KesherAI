@@ -42,7 +42,7 @@ export function stepTiersTools(d: StepTiersToolDeps): AgentTool[] {
   return [
     {
       risk: "read",
-      spec: { name: "step_permissions_status", description: "Shows the task inbox's approval cards (agent steps that wait for the owner) and the three permission tiers: Always-allow, Needs-approval and Blocked kinds of steps. The card has Allow once / Deny / Always allow this kind / Block this kind and Remove. Read only: only the owner answers.", inputSchema: { type: "object", properties: {} } },
+      spec: { name: "step_permissions_status", description: "Shows the task inbox's approval cards (agent steps that wait for the owner) and the three permission tiers: Always-allow, Needs-approval and Blocked kinds of steps. The card has Allow once / Deny / Edit (a command step: the owner changes the command, it is checked by the same rules and runs instead) / Always allow this kind / Block this kind and Remove. Read only: only the owner answers.", inputSchema: { type: "object", properties: {} } },
       async run() {
         const at = now();
         return { output: stepTiersText(await d.rules()), surface: { kind: "step-permissions", data: { at } } };

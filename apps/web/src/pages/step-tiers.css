@@ -11,3 +11,5 @@
 .step-task-title { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .step-approval { min-width: 0; }
 .step-approval .row > b { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.step-edit { min-width: 0; }
+.step-edit-text { width: 100%; max-width: 100%; box-sizing: border-box; font-family: var(--mono, monospace); overflow-wrap: anywhere; resize: vertical; }

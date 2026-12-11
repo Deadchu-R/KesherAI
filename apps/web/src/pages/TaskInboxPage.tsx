@@ -233,6 +233,7 @@ function ruleText(rule: string): string {
   const he: Record<string, string> = {
     "on the command list": "ברשימת הפקודות",
     "not on the command list": "לא ברשימה המותרת",
+    "edited by you": "נערך על ידך",
     "only KesherAI commits and pushes": "רק KesherAI מבצע קומיט ודוחף",
     "git history and branches are KesherAI's": "היסטוריה וענפים של git רק דרך KesherAI",
     "no installs": "בלי התקנות",
@@ -911,7 +912,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
       )}
 
       {t.pending && (
-        <StepApprovalCard pending={t.pending} ruleText={ruleText(t.pending.rule)} left={ago(Date.now() - t.pending.until)} busy={busy} onAnswer={(decision) => void act(`/api/task-inbox/tasks/${t.id}/answer`, { requestId: t.pending!.requestId, decision })} />
+        <StepApprovalCard pending={t.pending} ruleText={ruleText(t.pending.rule)} left={ago(Date.now() - t.pending.until)} busy={busy} onAnswer={(decision, edited) => void act(`/api/task-inbox/tasks/${t.id}/answer`, { requestId: t.pending!.requestId, decision, ...(edited ? { edited } : {}) })} />
       )}
 
       <div className="tinbox-cols">
@@ -946,7 +947,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
               {t.watchLog.slice(-6).map((w, i) => <p key={i} className="small" dir="ltr">{w.text}</p>)}
             </div>
           ) : null}
-          {(t.decisions ?? []).filter((d) => d.verdict === "ask").map((d, i) => <p key={`a${i}`} className="small"><TierChip tier="ask" /> <code dir="ltr">{d.what}</code> → {d.answer === "allow" ? L("אושר", "allowed") : d.answer === "timeout" ? L("נדחה (אין תשובה)", "denied (no answer)") : d.answer ? L("נדחה", "denied") : L("מחכה", "waiting")}</p>)}
+          {(t.decisions ?? []).filter((d) => d.verdict === "ask").map((d, i) => <p key={`a${i}`} className="small"><TierChip tier="ask" /> <code dir="ltr">{d.what}</code> → {d.edited ? <>{L("נערך ורץ במקומו:", "edited, run instead:")} <code dir="ltr" className="step-key">{d.edited}</code></> : d.answer === "allow" ? L("אושר", "allowed") : d.answer === "timeout" ? L("נדחה (אין תשובה)", "denied (no answer)") : d.answer ? L("נדחה", "denied") : L("מחכה", "waiting")}</p>)}
         </section>
       </div>
 

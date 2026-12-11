@@ -1,6 +1,6 @@
 import { dataLayout } from "./data-drive.js";
 import { findLeftovers } from "./retention.js";
-import { stepRulesOf, tierOfVerdict, withStepRule, type StepRule, designTaskKey, findOpenDesignProposal, findOpenDesignTask, mergeDesignGoal, planDesignDedupe } from "@kesher/shared";
+import { cleanStepEdit, STEP_EDIT_MAX, stepRulesOf, tierOfVerdict, withStepRule, type StepRule, designTaskKey, findOpenDesignProposal, findOpenDesignTask, mergeDesignGoal, planDesignDedupe } from "@kesher/shared";
 import { createHash, randomBytes } from "node:crypto";
 import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
@@ -12,7 +12,7 @@ import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
 import { attentionNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
-import { applyStepRules, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
+import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
 import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff, geminiChatRoom } from "./chat-code.js";
 import { buildChatCodeView, checkChatCodeFields, type ChatCodeCheck, type ChatCodeFields } from "./chat-code-view.js";
@@ -320,6 +320,12 @@ interface Active {
   /** A rescue hint waiting to be sent as the next prompt (the turn was cancelled to send it). */
   hint?: string;
   answer?: (decision: "allow" | "deny" | "timeout") => void;
+  /** The hint is the owner's own words (an edited step), sent as it is rather than as a colleague's suggestion. */
+  hintFrom?: "owner";
+  /** The step waiting for an answer: its policy context and its log row (Edit re-checks with the same context). */
+  asked?: { ctx: Parameters<typeof decideStep>[1]; rec: NonNullable<InboxTaskView["decisions"]>[number]; what: string };
+  /** The command the owner put in with Edit: the agent's next step with exactly this command is allowed once. */
+  edited?: string;
   /** Started from the queue: no "started" notification of its own (the freed-slot one says it). */
   quiet?: boolean;
   done: Promise<void>;
@@ -4418,7 +4424,9 @@ export class TaskInbox {
       while (a.hint && !a.why) {
         const hint = a.hint;
         delete a.hint;
-        stop = await agent.prompt(`A colleague suggests: ${hint}\n\nContinue the task with that in mind.`);
+        const own = a.hintFrom === "owner";
+        delete a.hintFrom;
+        stop = await agent.prompt(own ? hint : `A colleague suggests: ${hint}\n\nContinue the task with that in mind.`);
       }
       // A research agent sometimes gives up after one refused step and writes nothing: ask once more, in the same
       // session, for the report with what it has (two deep-research runs ended this way).
@@ -4643,7 +4651,13 @@ export class TaskInbox {
     const base = decideStep(p, ctx);
     // The owner's remembered tiers only decide a step the policy is unsure about; its hard rules stay as they are.
     const ruleKey = base.verdict === "ask" ? stepRuleKey(p, ctx) : undefined;
-    const v = applyStepRules(base, ruleKey, this.saved.stepRules);
+    let v = applyStepRules(base, ruleKey, this.saved.stepRules);
+    // The command the owner put in with Edit was checked when they wrote it; it is checked again here (with this step's
+    // own cwd and paths), and only a step the policy is unsure about becomes allowed by it: a hard rule still denies.
+    if (a.edited && isEditedStep(p, a.edited)) {
+      delete a.edited;
+      if (v.verdict === "ask") v = { verdict: "allow", rule: "edited by you", what: v.what };
+    }
     const rec = { at: this.now(), verdict: v.verdict, what: v.what, rule: v.rule, tier: tierOfVerdict(v.verdict) } as NonNullable<InboxTaskView["decisions"]>[number];
     t.decisions = [...(t.decisions ?? []), rec].slice(-60);
     if (v.verdict !== "ask") {
@@ -4657,8 +4671,9 @@ export class TaskInbox {
       return optionFor(p, "deny");
     }
     const ms = this.d.approvalMs ?? 30 * 60_000;
-    const pending: InboxApprovalAsk = { requestId: `${t.id}-${t.decisions.length}`, what: v.what, ...(p.title ? { why: p.title.slice(0, 300) } : {}), where: t.branch, rule: v.rule, until: this.now() + ms, ...(ruleKey ? { ruleKey } : {}) };
+    const pending: InboxApprovalAsk = { requestId: `${t.id}-${t.decisions.length}`, what: v.what, ...(p.title ? { why: p.title.slice(0, 300) } : {}), where: t.branch, rule: v.rule, until: this.now() + ms, ...(ruleKey ? { ruleKey } : {}), ...(stepCommandOf(p) ? { editable: true } : {}) };
     t.pending = pending;
+    a.asked = { ctx, rec, what: v.what };
     t.status = "needs-approval";
     await this.save();
     // One wording for the phone and the watch (shared agent-board.ts): the task, then why it waits for the person.
@@ -4672,6 +4687,7 @@ export class TaskInbox {
       };
     });
     a.answer = undefined;
+    a.asked = undefined;
     rec.answer = answer;
     delete t.pending;
     if (t.status === "needs-approval") t.status = "running";
@@ -4697,6 +4713,36 @@ export class TaskInbox {
     }
     this.active.answer(decision === "allow" || decision === "allow-always" ? "allow" : "deny");
     return true;
+  }
+
+  /**
+   * The owner's "Edit" on an asked command step: the edited command is checked by the same policy and tiers (a hard
+   * rule or a Blocked kind refuses the edit, and the step stays waiting); when it passes, the agent's step is denied,
+   * the log row keeps the edit, and the agent is told to run the edited command instead, which is then allowed once.
+   *
+   * @param id - The task.
+   * @param requestId - From its `pending`.
+   * @param raw - The owner's command (one line, see `cleanStepEdit`).
+   * @returns `ok`, or why not with an HTTP code (410 no longer waiting, 400 not editable or bad text, 409 refused).
+   */
+  async editStep(id: string, requestId: string, raw: unknown): Promise<{ ok: true } | { ok: false; code: number; error: string }> {
+    await this.load();
+    const t = this.find(id);
+    const a = this.active;
+    if (!a || a.id !== id || t.pending?.requestId !== requestId || !a.answer || !a.asked) return { ok: false, code: 410, error: "That step is no longer waiting." };
+    if (!t.pending.editable || !a.agent) return { ok: false, code: 400, error: "Only a command step can be edited." };
+    const command = cleanStepEdit(raw);
+    if (!command) return { ok: false, code: 400, error: `Write the command on one line, at most ${STEP_EDIT_MAX} characters.` };
+    const v = checkStepEdit(command, a.asked.ctx, this.saved.stepRules);
+    if (v.verdict === "deny") return { ok: false, code: 409, error: `Not allowed: ${v.rule}.` };
+    a.asked.rec.edited = command;
+    a.edited = command;
+    a.hint = `The owner edited your last step before allowing it. Do not run \`${a.asked.what}\`. Run exactly this command instead, once: ${command}\n\nThen continue the task.`;
+    a.hintFrom = "owner";
+    a.answer("deny");
+    // The turn is cancelled so the next one carries the edit (an ACP turn cannot take a message while it runs).
+    void a.agent.cancel().catch(() => undefined);
+    return { ok: true };
   }
 
   /** The owner's remembered tiers for kinds of steps. */
