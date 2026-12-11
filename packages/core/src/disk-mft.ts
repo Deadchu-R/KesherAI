@@ -19,21 +19,25 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIndex, type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
 
-/** The helper's file name. */
+/** The helper's file name (Windows only; MFT is NTFS-specific). */
 export const DISK_SCAN_EXE = "kesher-disk-scan.exe";
 
 /**
  * Where the helper is: packed with the app (`resources/disk-scan/`) or built in the repository. Windows only.
+ *
+ * Cross-platform fallback: on macOS/Linux this returns `undefined`, and callers like {@link buildIndexFast}
+ * fall back to the parallel walker automatically. The Rust scanner itself remains NTFS-only; non-Windows
+ * platforms are supported through that clean fallback path rather than a native MFT binary.
  *
  * @param platform - The OS (tests pass another one).
  * @param resources - The app's resources folder (Electron's `process.resourcesPath`).
  * @param exists - File check (tests replace it).
  */
 export function findDiskScanner(platform: string = process.platform, resources: string | undefined = (process as { resourcesPath?: string }).resourcesPath, exists: (p: string) => boolean = existsSync): string | undefined {
-  if (platform !== "win32") return undefined;
-  const here = dirname(fileURLToPath(import.meta.url));
-  const candidates = [resources && join(resources, "disk-scan", DISK_SCAN_EXE), resolve(here, "../../../tools/kesher-disk-scan/target/release", DISK_SCAN_EXE)];
-  return candidates.find((p): p is string => !!p && exists(p));
+ if (platform !== "win32") return undefined;
+ const here = dirname(fileURLToPath(import.meta.url));
+ const candidates = [resources && join(resources, "disk-scan", DISK_SCAN_EXE), resolve(here, "../../../tools/kesher-disk-scan/target/release", DISK_SCAN_EXE)];
+ return candidates.find((p): p is string => !!p && exists(p));
 }
 
 /** The drive letter of a drive root (`C:\` → `C`); undefined for folders, network shares and other systems. */
