@@ -1,0 +1,194 @@
+{
+ "group": "עדכונים · Updates",
+ "target": "app",
+ "boards": [
+  {
+   "id": "PartsUpdateBoxReady",
+   "title": "עדכון בחלקים: מצב מוכן — הכרזה, שורת גרסה וגודל, וכפתור עדכון רק את החלק שהשתנה",
+   "titleEn": "Update in parts: ready state — heading, version and size line, and button to update only the changed part",
+   "route": "#/updates",
+   "height": {
+    "desktop": 420,
+    "phone": 380
+   },
+   "mocks": [
+    {
+     "url": "**/api/updates/parts",
+     "json": {
+      "available": true,
+      "phase": "ready",
+      "running": {
+       "version": "0.6.443",
+       "fromParts": false
+      },
+      "offer": {
+       "version": "0.6.444",
+       "action": "parts",
+       "changed": [
+        {
+         "name": "core",
+         "size": 3145728
+        }
+       ],
+       "bytes": 3145728
+      },
+      "checkedAt": "2026-12-12T00:00:00Z"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".parts-update-buttons button.primary"
+    }
+   ]
+  },
+  {
+   "id": "PartsUpdateBoxDownloading",
+   "title": "עדכון בחלקים: הורדה — פס התקדמות ושורת אחוזים, הכותרת במצב עובד",
+   "titleEn": "Update in parts: downloading — progress bar and percent line, heading in working state",
+   "route": "#/updates",
+   "height": {
+    "desktop": 420,
+    "phone": 380
+   },
+   "mocks": [
+    {
+     "url": "**/api/updates/parts",
+     "json": {
+      "available": true,
+      "phase": "downloading",
+      "running": {
+       "version": "0.6.443",
+       "fromParts": false
+      },
+      "part": "core",
+      "received": 1572864,
+      "total": 3145728
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".bar[role=progressbar]"
+    }
+   ]
+  },
+  {
+   "id": "PartsUpdateBoxWaitChoice",
+   "title": "עדכון בחלקים: בחירת המתנה — רשימת דברים שרצים, כפתורי חכה ועצור הכל ועדכן",
+   "titleEn": "Update in parts: wait choice — list of running things, Wait and Stop everything and update buttons",
+   "route": "#/updates",
+   "height": {
+    "desktop": 560,
+    "phone": 520
+   },
+   "mocks": [
+    {
+     "url": "**/api/updates/parts",
+     "json": {
+      "available": true,
+      "phase": "ready",
+      "running": {
+       "version": "0.6.443",
+       "fromParts": false
+      },
+      "offer": {
+       "version": "0.6.444",
+       "action": "parts",
+       "changed": [
+        {
+         "name": "core",
+         "size": 3145728
+        }
+       ],
+       "bytes": 3145728
+      },
+      "checkedAt": "2026-12-12T00:00:00Z"
+     }
+    },
+    {
+     "url": "**/api/updates/parts/apply",
+     "method": "POST",
+     "status": 409,
+     "json": {
+      "error": "chats-working",
+      "waits": {
+       "holding": 2,
+       "canForce": true,
+       "items": [
+        {
+         "kind": "chats",
+         "count": 1,
+         "label": {
+          "he": "צ'אט אחד פעיל",
+          "en": "1 active chat"
+         }
+        },
+        {
+         "kind": "agent",
+         "count": 1,
+         "label": {
+          "he": "סוכן עובד",
+          "en": "1 agent working"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "click": ".parts-update-buttons button.primary"
+    },
+    {
+     "wait": ".update-wait-choice"
+    }
+   ]
+  },
+  {
+   "id": "PartsUpdateBoxCompact",
+   "title": "עדכון בחלקים: תצורה קומפקטית לצ'אט — ללא כותרת, אותו תוכן בפחות מקום",
+   "titleEn": "Update in parts: compact form for chat — no heading, same content in less space",
+   "route": "#/chat",
+   "surface": "AppUpdatesSurface",
+   "height": {
+    "desktop": 320,
+    "phone": 300
+   },
+   "mocks": [
+    {
+     "url": "**/api/updates/parts",
+     "json": {
+      "available": true,
+      "phase": "ready",
+      "running": {
+       "version": "0.6.443",
+       "fromParts": false
+      },
+      "offer": {
+       "version": "0.6.444",
+       "action": "parts",
+       "changed": [
+        {
+         "name": "ui",
+         "size": 2097152
+        }
+       ],
+       "bytes": 2097152
+      },
+      "checkedAt": "2026-12-12T00:00:00Z"
+     }
+    }
+   ],
+   "props": {
+    "compact": true
+   },
+   "steps": [
+    {
+     "wait": ".parts-update.stack.small"
+    }
+   ]
+  }
+ ]
+}
