@@ -105,10 +105,23 @@ shape = SubResource("C_1")
 });
 
 test("2D: rotation and scale written too, added where the file left them at the default", async () => {
-  const { writeTscn } = await import("./tscn.js");
-  const text = `[gd_scene format=3]\n\n[node name="W" type="Node2D"]\n\n[node name="Fox" type="Sprite2D" parent="."]\nposition = Vector2(1, 2)\nscale = Vector2(2, 2)\n\n[node name="Coin" type="Sprite2D" parent="."]\n`;
-  const out = writeTscn(text, [{ path: "Fox", position2d: [5, 6], rotation2d: 0.5, scale2d: [1, 1] }, { path: "Coin", position2d: [3, 4], rotation2d: 0, scale2d: [1, 1] }]).text;
-  assert.match(out, /\[node name="Fox"[^\n]*\]\nrotation = 0\.5\nposition = Vector2\(5, 6\)\nscale = Vector2\(1, 1\)/);
-  assert.match(out, /\[node name="Coin"[^\n]*\]\nposition = Vector2\(3, 4\)\n/);
-  assert.doesNotMatch(out, /Coin[^[]*rotation/);
-});
+    const { writeTscn } = await import("./tscn.js");
+    const text = `[gd_scene format=3]\n\n[node name="W" type="Node2D"]\n\n[node name="Fox" type="Sprite2D" parent="."]\nposition = Vector2(1, 2)\nscale = Vector2(2, 2)\n\n[node name="Coin" type="Sprite2D" parent="."]\n`;
+    const out = writeTscn(text, [{ path: "Fox", position2d: [5, 6], rotation2d: 0.5, scale2d: [1, 1] }, { path: "Coin", position2d: [3, 4], rotation2d: 0, scale2d: [1, 1] }]).text;
+    assert.match(out, /\[node name="Fox"[^\n]*\]\nrotation = 0\.5\nposition = Vector2\(5, 6\)\nscale = Vector2\(1, 1\)/);
+    assert.match(out, /\[node name="Coin"[^\n]*\]\nposition = Vector2\(3, 4\)\n/);
+    assert.doesNotMatch(out, /Coin[^[]*rotation/);
+  });
+
+  test("round-trip: writing no changes returns the scene byte-for-byte (format 3, ext_resource, sub_resource, uid)", () => {
+    const { text, missing } = writeTscn(SCENE, []);
+    assert.deepEqual(missing, []);
+    assert.equal(text, SCENE);
+  });
+
+  test("round-trip: a scene with sub_resources and load_steps survives an empty write unchanged", () => {
+    const scene = `[gd_scene load_steps=3 format=3 uid="uid://abc123"]\n\n[ext_resource type="Script" path="res://player.gd" id="1_s"]\n\n[sub_resource type="BoxShape3D" id="Box_1"]\nsize = Vector3(1, 2, 1)\n\n[node name="Player" type="CharacterBody3D"]\nscript = ExtResource("1_s")\n\n[node name="Col" type="CollisionShape3D" parent="."]\nshape = SubResource("Box_1")\n`;
+    const { text, missing } = writeTscn(scene, []);
+    assert.deepEqual(missing, []);
+    assert.equal(text, scene);
+  });
