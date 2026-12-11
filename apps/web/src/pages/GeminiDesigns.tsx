@@ -149,6 +149,24 @@ export async function markProposalPublished(id: string): Promise<void> {
   toast(L("סומן כפורסם", "Marked as published"));
 }
 
+/**
+ * "סמן הכול כפורסם / Mark all published": one tap marks every accepted design published (its own API call, so it works
+ * on the phone through remote and inside the chat the same way).
+ *
+ * @param props.count - How many accepted designs wait (the button is off at 0).
+ * @param props.reload - Reloads the proposals afterwards.
+ */
+export function MarkAllPublishedButton({ count, reload }: { count: number; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const go = () => {
+    setBusy(true);
+    void api<{ marked: string[] }>("/api/design-proposals/published/all", { method: "POST", body: {} })
+      .then((r) => { toast(L(`סומנו כפורסמו: ${r.marked.length}`, `Marked published: ${r.marked.length}`)); reload(); }, (e) => toast((e as Error).message))
+      .finally(() => setBusy(false));
+  };
+  return <button type="button" disabled={busy || !count} onClick={go}>📤 {L(`סמן הכול כפורסם (${count})`, `Mark all published (${count})`)}</button>;
+}
+
 /** The state chip of a proposal card. */
 export function ProposalStateChip({ state }: { state: State }) {
   const [he, en, tone] = PROPOSAL_STATE_WORDS[state] ?? [state, state, ""];
@@ -337,6 +355,7 @@ export function GeminiDesigns() {
       </div>
       {!data && <LoadingRows what={L("את העיצובים", "the designs")} />}
       {data && !items.length && <p className="muted">{show === "open" ? L("אין עיצובים שממתינים. צרו בקשת עיצוב והדביקו ב-Gemini.", "No designs waiting. Make a design prompt and paste it into Gemini.") : L("עוד לא הוחלט על אף עיצוב.", "No decided designs yet.")}</p>}
+      {show === "decided" && <div className="row wrap"><MarkAllPublishedButton count={counts.publish} reload={load} /></div>}
       {show === "decided" && <PublishFolderPanel approved={counts.publish} reload={load} />}
       <WindowedRows items={rows} step={20} resetKey={show} render={(r) => <DesignCard key={r.p.id} p={r.p} reload={load} all={data?.items ?? []} older={r.older} arrivals={r.arrivals} />} />
       {!!data?.candidates && show === "decided" && <p className="small muted" dir="auto">{L("תיקיית המועמדים:", "Candidates folder:")} <code dir="ltr">design-proposals/candidates</code></p>}

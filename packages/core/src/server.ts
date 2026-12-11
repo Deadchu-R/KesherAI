@@ -169,7 +169,7 @@ import { DesignProposals, designShooter } from "./design-proposals.js";
 import { GameSignal, waitForNoGame } from "./game-signal.js";
 import { cancelComfyJob, readComfyJobs, retryComfyJob } from "./comfy-jobs.js";
 import { boardsReader, buildDesignQueue, chatDesignSubmission } from "./design-queue.js";
-import { findDesignRepo } from "./design-render.js";
+import { findDesignRepo, findDesignSources } from "./design-render.js";
 import { engineAsk, type AskJson } from "./tool-router.js";
 import { ChatTimers } from "./chat-timers.js";
 import { BackgroundCommands } from "./background-commands.js";
@@ -1126,6 +1126,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     notify: (title, body) => void notifier.send({ title, body, path: "#/research/designs", tags: ["art"] }).catch(() => undefined),
     // The pictures wait while a game runs (read each time: the light profile writes the signal once the engines start).
     whenNoGame: () => waitForNoGame(() => services.gameSignal),
+    // A new tools/design/out/kesher/BASE_VERSION (Claude published the design doc) marks the accepted designs published.
+    baseVersionFile: () => {
+      const out = findDesignSources([config.taskInbox?.repo], { resourcesPath: (process as { resourcesPath?: string }).resourcesPath, dataDir: paths.root })?.out;
+      return out ? join(out, "BASE_VERSION") : undefined;
+    },
   });
   // The design-task duplicate guard: a screen whose proposal waits for review gets no new design task (design-auto.ts).
   // Designs left "waiting" (a restart) or "no-browser" (before a browser was found) render again, a minute after start.
