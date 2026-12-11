@@ -1,4 +1,5 @@
 import type { PermissionMode, ToolRisk } from "@kesher/shared";
+import { policyWriteTarget, splitCompound } from "./command-parse.js";
 
 /** What to do with a tool call before running it. */
 export type PermissionVerdict = { action: "allow" } | { action: "ask"; reason: string } | { action: "deny"; reason: string };
@@ -113,8 +114,11 @@ export function deleteOutside(command: string, workspace: string | undefined): s
  * @returns Why it is dangerous, or `undefined` if it is not on the list.
  */
 export function dangerReason(command: string, workspace?: string): string | undefined {
-  const fixed = DANGEROUS.find(([re]) => re.test(command))?.[1];
+  // Each command of a chain, subshell or nested shell (`bash -c "…"`) is checked on its own too.
+  const parts = [command, ...splitCompound(command)];
+  const fixed = DANGEROUS.find(([re]) => parts.some((p) => re.test(p)))?.[1];
   if (fixed) return fixed;
+  if (policyWriteTarget(command)) return "changes KesherAI's own safety rules";
   return deleteOutside(command, workspace) ? "deletes files outside the project folder" : undefined;
 }
 
