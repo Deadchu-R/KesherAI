@@ -11,6 +11,7 @@ import type {
   SlotKind,
 } from "./provider.js";
 import { parseToolArguments } from "./tool-args.js";
+import { stableTools } from "./stable-tools.js";
 import { fetchOk, readSSE } from "./sse.js";
 import { SERIAL_PROVIDERS, providerLine } from "./rate-limit.js";
 import { ThinkSplitter } from "./think-split.js";
@@ -298,7 +299,7 @@ export class OpenAICompatibleProvider implements Provider {
         messages: toOpenAIMessages(withNoThink(request.messages, request.providerModelId, request.thinking, !!this.llamaCpp)),
         ...(request.tools.length > 0 && !constrained
           ? {
-              tools: request.tools.map((t) => ({
+              tools: stableTools(request.tools).map((t) => ({
                 type: "function",
                 function: { name: t.name, description: t.description, parameters: t.inputSchema },
               })),

@@ -11,6 +11,7 @@ import { parseToolArguments } from "./tool-args.js";
 import { fetchOk, readSSE } from "./sse.js";
 import type { CacheTtlMode } from "./cache-ttl.js";
 import { CacheKeeper } from "./cache-keeper.js";
+import { stableTools } from "./stable-tools.js";
 import { cooldownFrom, isQuotaError, ModelSwitchGuard } from "./model-switch.js";
 
 const API_VERSION = "2023-06-01";
@@ -216,7 +217,7 @@ export class AnthropicProvider implements Provider {
     onText?: (delta: string) => void,
   ): Promise<ProviderToolChatResult> {
     const converted = toAnthropicMessages(request.messages);
-    const plainTools = request.tools.map((t): AnthropicTool => ({ name: t.name, description: t.description, input_schema: t.inputSchema }));
+    const plainTools = stableTools(request.tools).map((t): AnthropicTool => ({ name: t.name, description: t.description, input_schema: t.inputSchema }));
     // The model that answers: the asked one, or (controlled switch) a fallback while the asked one cools down.
     const asked = request.providerModelId;
     const tried: string[] = [];
