@@ -1,0 +1,206 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-11T16:21:00Z",
+  "boards": [
+    {
+      "id": "SitesSurfaceCardHe",
+      "title": "צ'אט › אתרים מותרים וחסומים: כרטיס עם רשימת המותרים (הסר) והחסומים, שינוי בלי לצאת מהצ'אט",
+      "titleEn": "Chat › Allowed and blocked sites: card with allowed list (Remove) and blocked ones, changes without leaving the chat",
+      "route": "#/chat/c50",
+      "viewports": ["phone"],
+      "height": { "phone": 980 },
+      "steps": [{ "wait": "#chat-c50" }],
+      "mocks": [
+        {
+          "url": "**/api/conversations/c50",
+          "method": "GET",
+          "json": {
+            "id": "c50",
+            "projectId": null,
+            "title": "אתרים",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "12m" },
+            "updatedAt": { "$ago": "1m" },
+            "messageCount": 4,
+            "session": {
+              "id": "c50",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "5m" },
+                "type": "user",
+                "text": "תראה לי את האתרים המותרים"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "5m" },
+                "type": "tool_call",
+                "callId": "c50t1",
+                "name": "sites_status",
+                "input": {}
+              },
+              {
+                "seq": 3,
+                "at": { "$ago": "5m" },
+                "type": "tool_result",
+                "callId": "c50t1",
+                "name": "sites_status",
+                "ok": true,
+                "output": "3 אתרים מותרים, 1 חסום.",
+                "surface": { "kind": "sites", "data": { "at": { "$agoMs": "5m" } } }
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "4m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "הנה הרשימה בכרטיס. אפשר להסיר ישירות כאן; הוספה רק במחשב."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/browser/sites",
+          "method": "GET",
+          "json": {
+            "sites": ["shop.example.com", "docs.example.org", "*.wiki.example"],
+            "entries": [
+              { "site": "shop.example.com", "level": "act", "at": "2026-12-10T18:20:00Z", "source": "always" },
+              { "site": "docs.example.org", "level": "open", "at": "2026-12-09T09:05:00Z", "source": "always" },
+              { "site": "*.wiki.example", "level": "open", "at": "2026-12-07T12:00:00Z", "source": "always" }
+            ],
+            "sensitive": {
+              "builtIn": {
+                "bank": ["leumi.co.il"],
+                "payment": ["paypal.com"],
+                "email": ["mail.google.com"],
+                "account": ["accounts.google.com"],
+                "government": ["gov.il"]
+              },
+              "own": []
+            },
+            "blocked": ["ads.tracker.example"],
+            "canAdd": false,
+            "helperAlways": false
+          }
+        },
+        {
+          "url": "**/api/conversations/c50/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        }
+      ]
+    },
+    {
+      "id": "SitesSurfaceCardEn",
+      "title": "Chat › Allowed and blocked sites: card with Remove per site and the blocked list, live from /api/browser/sites",
+      "titleEn": "Chat › Allowed and blocked sites: card with Remove per site and the blocked list, live from /api/browser/sites",
+      "route": "#/chat/c51",
+      "viewports": ["desktop"],
+      "height": { "desktop": 720 },
+      "steps": [{ "wait": "#chat-c51" }],
+      "mocks": [
+        {
+          "url": "**/api/conversations/c51",
+          "method": "GET",
+          "json": {
+            "id": "c51",
+            "projectId": null,
+            "title": "Sites",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "12m" },
+            "updatedAt": { "$ago": "1m" },
+            "messageCount": 4,
+            "session": {
+              "id": "c51",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "5m" },
+                "type": "user",
+                "text": "Show me the allowed sites"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "5m" },
+                "type": "tool_call",
+                "callId": "c51t1",
+                "name": "sites_status",
+                "input": {}
+              },
+              {
+                "seq": 3,
+                "at": { "$ago": "5m" },
+                "type": "tool_result",
+                "callId": "c51t1",
+                "name": "sites_status",
+                "ok": true,
+                "output": "3 allowed sites, 1 blocked.",
+                "surface": { "kind": "sites", "data": { "at": { "$agoMs": "5m" } } }
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "4m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "Here is the card. You can remove a site right here; adding is on the computer only."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/browser/sites",
+          "method": "GET",
+          "json": {
+            "sites": ["shop.example.com", "docs.example.org", "*.wiki.example"],
+            "entries": [
+              { "site": "shop.example.com", "level": "act", "at": "2026-12-10T18:20:00Z", "source": "always" },
+              { "site": "docs.example.org", "level": "open", "at": "2026-12-09T09:05:00Z", "source": "always" },
+              { "site": "*.wiki.example", "level": "open", "at": "2026-12-07T12:00:00Z", "source": "always" }
+            ],
+            "sensitive": {
+              "builtIn": {
+                "bank": ["chase.com"],
+                "payment": ["stripe.com"],
+                "email": ["outlook.live.com"],
+                "account": ["accounts.google.com"],
+                "government": ["gov.uk"]
+              },
+              "own": []
+            },
+            "blocked": ["ads.tracker.example"],
+            "canAdd": true,
+            "helperAlways": false
+          }
+        },
+        {
+          "url": "**/api/conversations/c51/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        }
+      ]
+    }
+  ]
+}
