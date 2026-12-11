@@ -1,0 +1,137 @@
+{
+  "group": "סוכנים · Agents",
+  "title": "AgentBoardSurface: כל הסוכנים במקום אחד, עם התנגשויות והערות מחכה לך · All agents in one place, with collisions and needs-you notes",
+  "now": "2026-12-11T12:30:00Z",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox/agent-board",
+      "method": "GET",
+      "json": {
+        "counts": {
+          "working": 2,
+          "needs-you": 2,
+          "done": 1,
+          "failed": 1,
+          "queued": 1,
+          "idle": 0
+        },
+        "rows": [
+          {
+            "id": "c-20261211-07",
+            "title": "תיקון גלילה ברשימת ההורדות בטלפון",
+            "state": "needs-you",
+            "reason": "approval",
+            "reasonText": {
+              "he": "מחכה לאישור על שינוי ב-apps/web/src/pages/Downloads.tsx",
+              "en": "Waiting for approval on a change to apps/web/src/pages/Downloads.tsx"
+            }
+          },
+          {
+            "id": "sw-1112-4",
+            "title": "עבודה עצמית: בדיקות לסינון ביומן השימוש",
+            "state": "needs-you",
+            "reason": "question",
+            "reasonText": {
+              "he": "שאלה פתוחה: איזה מפתח להוסיף למסנן?",
+              "en": "Open question: which key should the filter use?"
+            }
+          },
+          {
+            "id": "c-20261211-12",
+            "title": "השוואת מסך ההגדרות למתחרים",
+            "state": "working",
+            "reasonText": null
+          },
+          {
+            "id": "c-20261211-15",
+            "title": "עדכון תיעוד API לסוכנים",
+            "state": "working",
+            "reasonText": null
+          },
+          {
+            "id": "c-20261211-09",
+            "title": "רפקטורינג של shared/agent-board",
+            "state": "queued",
+            "reasonText": null
+          },
+          {
+            "id": "c-20261211-03",
+            "title": "תיקון טסט שנשבר ב-main",
+            "state": "failed",
+            "reason": "error",
+            "reasonText": {
+              "he": "נכשל: typecheck נכשל ב-packages/shared/src/agent-board.ts",
+              "en": "Failed: typecheck failed in packages/shared/src/agent-board.ts"
+            }
+          },
+          {
+            "id": "c-20261210-22",
+            "title": "הוספת כפתור רענון ללוח הסוכנים",
+            "state": "done",
+            "reasonText": null
+          }
+        ],
+        "overlaps": [
+          {
+            "a": "c-20261211-07",
+            "b": "c-20261211-12",
+            "where": ["apps/web/src/pages/**"]
+          },
+          {
+            "a": "c-20261211-12",
+            "b": "c-20261211-15",
+            "where": ["docs/AGENTS.md"]
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/appearance",
+      "method": "GET",
+      "json": {
+        "appearance": {
+          "agentBar": true
+        },
+        "canUndo": false
+      }
+    }
+  ],
+  "screens": [
+    {
+      "name": "chat-card-he",
+      "title": "כרטיס בצ'אט – עברית · Chat card – Hebrew",
+      "width": 390,
+      "height": 320,
+      "route": "#/chat/c1",
+      "locale": "he",
+      "note": "הכרטיס הקומפקטי שמופיע בהודעת הכלי agent_board_status: כותרת, מספר המחכים, ושלוש השורות הראשונות. מציג גם את אזהרת ההתנגשות הראשונה אם יש."
+    },
+    {
+      "name": "chat-card-en",
+      "title": "כרטיס בצ'אט – אנגלית · Chat card – English",
+      "width": 390,
+      "height": 320,
+      "route": "#/chat/c1",
+      "locale": "en",
+      "note": "Same compact card in English, showing the first three rows and the collision warning when two active tasks share allowed paths."
+    },
+    {
+      "name": "panel-phone-he",
+      "title": "לוח מלא בטלפון – עברית · Full panel on phone – Hebrew",
+      "width": 390,
+      "height": 844,
+      "route": "#/task-inbox/agent-board",
+      "locale": "he",
+      "note": "מסך מלא בטלפון (או חלונית צד בדסקטופ): כל השורות, הצ'יפים לסינון לפי מצב, וכל אזהרות ההתנגשויות. הכותרת מציגה כמה סוכנים מחכים לך."
+    },
+    {
+      "name": "panel-phone-en",
+      "title": "לוח מלא בטלפון – אנגלית · Full panel on phone – English",
+      "width": 390,
+      "height": 844,
+      "route": "#/task-inbox/agent-board",
+      "locale": "en",
+      "note": "Full-screen panel on a phone (or side panel on desktop): every row, status filter chips, and all collision warnings. The header shows how many agents wait for you."
+    }
+  ]
+}
