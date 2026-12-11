@@ -14,7 +14,7 @@ const NESTED_SHELL = /^(bash|sh|zsh|dash|cmd(\.exe)?|powershell(\.exe)?|pwsh(\.e
 const NESTED_FLAG = /^(-c|\/c|\/k|-Command|-command|-EncodedCommand)$/;
 
 /**
- * Splits one command line on `;`, `&&`, `||`, `|`, `&` and new lines, outside quotes. Text inside `$(…)` and
+ * Splits one command line on `;`, `&&`, `||`, `|`, `&`, `(`, `)` and new lines, outside quotes. Text inside `$(…)` and
  * backticks is returned too, as extra commands of its own.
  *
  * @param line - The command line.
@@ -45,7 +45,8 @@ function splitTop(line: string): { parts: string[]; subshells: string[] } {
     }
     const two = line.slice(i, i + 2);
     if (two === "&&" || two === "||") { parts.push(cur); cur = ""; i++; continue; }
-    if (ch === ";" || ch === "|" || ch === "\n" || ch === "\r") { parts.push(cur); cur = ""; continue; }
+    // A plain `( … )` group (a subshell in sh, an expression in PowerShell) splits too, so each command inside is seen.
+    if (ch === ";" || ch === "|" || ch === "\n" || ch === "\r" || ch === "(" || ch === ")") { parts.push(cur); cur = ""; continue; }
     // A lone `&` runs the left side in the background; `2>&1` and `&>` are redirects, not separators.
     if (ch === "&" && line[i - 1] !== ">" && line[i + 1] !== ">") { parts.push(cur); cur = ""; continue; }
     cur += ch;
