@@ -4,7 +4,7 @@ import { refreshComputers } from "./computers";
 import { ACTIVE_COMPUTER_EVENT, activeComputer, startComputer } from "./active-computer";
 import { toast } from "./library";
 import { standbyText, useStandby } from "./standby";
-import { thinkingLevels, type ThinkingLevel } from "@kesher/shared";
+import { agentModelAdvice, thinkingLevels, type ThinkingLevel } from "@kesher/shared";
 import { getLocale, he$, t } from "./i18n";
 import { TrainTag } from "./privacy";
 import { gateEntry, gateMatches, sections, type GatePickView } from "./chat/gate-pick";
@@ -68,6 +68,7 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
     if (open && gate) void api<GatePickView>("/api/gate").then(setGateView, () => setGateView(undefined));
   }, [open, !!gate]);
   const [names, setNames] = useState<Record<string, string>>(providerNames ?? {});
+  const advice = useMemo(() => agentModelAdvice(models.find((m) => m.id === value), models), [models, value]);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -160,6 +161,8 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
             </div>
           )}
           {where && <p className="muted small model-where-note">{t("runsOnNote", { name: deviceName(where) })}</p>}
+          {/* Default-model advice (agent-model-advice.ts): an MoE pick names a dense ~27B offered here, which passed more chat checks. */}
+          {advice && !auto?.on && <p className="muted small model-where-note model-advice-note" role="note" dir="auto">💡 {L(advice.he, advice.en)}</p>}
           {runOn && devices.length > 0 && (
             // Heavy work for this chat: auto by hardware, this computer, or one of My devices (saved on the chat).
             <div className="model-think model-runon">

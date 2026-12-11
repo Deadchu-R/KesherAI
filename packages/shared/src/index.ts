@@ -117,6 +117,7 @@ export * from "./dispatch-score.js";
 export * from "./dispatch-order.js";
 export * from "./task-category.js";
 export { basicDigest, parseDigestNotes, translatePrompt } from "./phone-model.js";
+export { agentModelAdvice, isMoeName, type AgentModelAdvice } from "./agent-model-advice.js";
 export * from "./task-chat-starters.js";
 export * from "./agent-overlay.js";
 export * from "./sentence-stream.js";

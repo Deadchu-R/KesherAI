@@ -1838,6 +1838,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .model-where { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-bottom: 6px; }
 .model-where button { height: auto; flex: 1 1 auto; font-size: 13px; padding: 6px 10px; }
 .model-where-note { margin: 0 2px 6px; }
+.model-advice-note { overflow-wrap: anywhere; min-width: 0; }
 .model-chip-device { color: var(--accent); white-space: nowrap; margin-inline-end: var(--sp-1); }
 
 /* After adding an Unreal project to a chat: connect it. */
