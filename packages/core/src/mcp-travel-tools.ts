@@ -7,7 +7,7 @@
 import type { AgentTool } from "@kesher/agent";
 
 /** The chat's travel tools offered over MCP: searches only. */
-export const MCP_TRAVEL_TOOLS = ["flight_prices", "travel_search_flights", "travel_search_stays", "stay_search", "tour_search"] as const;
+export const MCP_TRAVEL_TOOLS = ["flight_prices", "travel_search_flights", "travel_best_option", "travel_search_stays", "stay_search", "tour_search"] as const;
 
 /** One MCP tool (the shape routes/mcp-server.ts lists and calls). */
 export interface TravelMcpTool {

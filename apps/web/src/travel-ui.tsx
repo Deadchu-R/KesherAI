@@ -41,15 +41,21 @@ export function openPage(url: string | undefined): void {
 export function TravelPageButton({ prefill }: { prefill: TravelPrefill }) {
   if (location.hash === "#/travel") return null;
   const label = L("פתח בעמוד הטיולים, עם החיפוש הזה", "Open in the Travel page, with this search");
-  const open = () => {
-    savePrefill(prefill, sessionStorage);
-    const to = travelOpenTarget(location.hash);
-    if ("panel" in to) openSurface(to.panel);
-    else location.hash = to.hash;
-    // A Travel page already open (in the panel) takes the new search too.
-    window.dispatchEvent(new Event(PREFILL_EVENT));
-  };
-  return <button type="button" className="ghost" title={label} aria-label={label} onClick={open}>✈↗</button>;
+  return <button type="button" className="ghost" title={label} aria-label={label} onClick={() => openTravelPage(prefill)}>✈↗</button>;
+}
+
+/**
+ * Opens the Travel page with its form filled: in the chat's side panel inside a chat, else as the page itself.
+ *
+ * @param prefill - The tab and the fields to fill.
+ */
+export function openTravelPage(prefill: TravelPrefill): void {
+  savePrefill(prefill, sessionStorage);
+  const to = travelOpenTarget(location.hash);
+  if ("panel" in to) openSurface(to.panel);
+  else location.hash = to.hash;
+  // A Travel page already open (in the panel) takes the new search too.
+  window.dispatchEvent(new Event(PREFILL_EVENT));
 }
 
 /** @returns "12 min ago" in the interface language. */

@@ -247,13 +247,18 @@ test("tools: search and watch end to end with a fake network; no key says where 
   let s = settings();
   const t = buildTravel(dir, () => s, async (title) => void sent.push(title), http);
   const tools = travelTools(t);
-  assert.deepEqual(tools.map((x) => x.spec.name), ["flight_prices", "stay_search", "tour_search", "travel_search_flights", "travel_search_stays", "travel_watch", "travel_watches", "trip_from_link", "travel_compare"]);
+  assert.deepEqual(tools.map((x) => x.spec.name), ["flight_prices", "stay_search", "tour_search", "travel_search_flights", "travel_search_stays", "travel_watch", "travel_watches", "trip_from_link", "travel_compare", "travel_best_option"]);
   const run = (name: string, input: Record<string, unknown>) => tools.find((x) => x.spec.name === name)!.run(input, { signal: new AbortController().signal } as never);
   const future = `${new Date().getFullYear() + 1}-03-12`;
   const out = (await run("travel_search_flights", { to: "FCO", depart: future })).output;
   assert.match(out, /^Flights TLV -> FCO/);
   assert.match(out, /El Al LY ★/);
   assert.match((await run("travel_search_flights", { to: "Rome", depart: future })).output, /^Error: to must be a 3-letter/);
+  // Best option in the chat: one destination on two date pairs, each searched. With only an airline key the flights
+  // answer is the plain table (no rows to rank), so it says nothing was found; the ranking itself is tested in best-run.test.ts.
+  const later = `${new Date().getFullYear() + 1}-03-19`;
+  assert.match((await run("travel_best_option", { destinations: ["fco"], dates: [{ depart: future }, { depart: later }] })).output, /^Error: no flights were found for these trips\. FCO \d{4}-03-12: no flights found; FCO \d{4}-03-19/);
+  assert.match((await run("travel_best_option", { destinations: ["FCO"], dates: [{ depart: future }] })).output, /^Error: Pick 2 to 6 trips/);
   const w = (await run("travel_watch", { kind: "flight", to: "FCO", depart: future, max_price_ils: 1200 })).output;
   assert.match(w, /^Watching .* · flight · TLV → FCO/);
   assert.match((await run("travel_watches", {})).output, /under ₪1200/);

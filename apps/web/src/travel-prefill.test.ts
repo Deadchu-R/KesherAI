@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanPrefill, PREFILL_KEY, PREFILL_TTL_MS, prefillFromFlights, prefillFromStays, prefillFromTours, savePrefill, takePrefill, travelOpenTarget, TRAVEL_PAGE_ITEM, type PrefillStore } from "./travel-prefill";
+import { cleanPrefill, PREFILL_KEY, PREFILL_TTL_MS, prefillFromBest, prefillFromFlights, prefillFromStays, prefillFromTours, savePrefill, takePrefill, travelOpenTarget, TRAVEL_PAGE_ITEM, type PrefillStore } from "./travel-prefill";
 import { parsePageRef } from "./page-surface";
 
 /** sessionStorage stand-in. */
@@ -63,4 +63,12 @@ test("in a chat the Travel page opens in the side panel; elsewhere the app moves
   // The panel item is the one the page surface itself makes for #/travel.
   const ref = parsePageRef("#/travel");
   assert.deepEqual({ surface: "page", kind: ref?.kind, id: ref?.ref }, { ...TRAVEL_PAGE_ITEM });
+});
+
+test("prefill: a best-option trip opens the flights tab on its set days, and survives the storage check", () => {
+  const p = prefillFromBest({ from: "tlv", to: "ath", depart: "2027-05-01", back: "2027-05-06" });
+  assert.deepEqual(p, { tab: "flights", flights: { from: "TLV", to: "ATH", depart: "2027-05-01", back: "2027-05-06", flexible: false } });
+  assert.deepEqual(cleanPrefill(JSON.parse(JSON.stringify(p))), p);
+  // One way, no origin named, a bad day dropped rather than trusted.
+  assert.deepEqual(prefillFromBest({ to: "ROM", depart: "May 1" }), { tab: "flights", flights: { to: "ROM", back: "", flexible: false } });
 });
