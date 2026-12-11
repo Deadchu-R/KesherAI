@@ -1,0 +1,115 @@
+{
+  "group": "עדכונים · Updates",
+  "now": "2026-12-12T00:11:00Z",
+  "mocks": [
+    {
+      "url": "**/api/updates/waiting",
+      "method": "GET",
+      "json": {
+        "holding": 3,
+        "canForce": true,
+        "items": [
+          { "kind": "chat", "id": "c501", "name": "עיצוב מסך עדכונים", "holds": true },
+          { "kind": "self-work", "name": "בדיקת שינויים ב-main", "holds": true },
+          { "kind": "download", "id": "d-9ba63f8", "name": "KesherAI-Setup-0.6.444.exe", "holds": true },
+          { "kind": "waiting-chat", "id": "c502", "name": "שאלה על הגדרות", "holds": false },
+          { "kind": "build", "name": "pnpm -s typecheck", "holds": false }
+        ]
+      }
+    },
+    {
+      "url": "**/api/updates",
+      "method": "GET",
+      "json": {
+        "version": "0.6.443",
+        "install": "packaged",
+        "newCommits": [],
+        "localChanges": [],
+        "lastAttempts": []
+      }
+    },
+    {
+      "url": "**/api/updates/progress",
+      "method": "GET",
+      "json": { "running": false, "step": "Idle" }
+    }
+  ],
+  "boards": [
+    {
+      "id": "UpdateWaitsListHe",
+      "title": "עדכונים › רשימת המתנה: צ׳אט, self-work והורדה מעכבים עם כפתורי עצור; צ׳אט ממתין ובילד ממשיכים",
+      "titleEn": "Updates › Wait list: a chat, self-work and a download hold with Stop buttons; a waiting chat and a build go on",
+      "route": "#/updates",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 760, "phone": 900 },
+      "steps": [{ "wait": ".update-waits" }, { "top": ".update-waits-box" }, { "waitMs": 400 }]
+    },
+    {
+      "id": "UpdateWaitsListEn",
+      "title": "עדכונים באנגלית › רשימת המתנה: אותה רשימה עם Hold/Goes on וכפתורי Stop/Open",
+      "titleEn": "Updates in English › Wait list: the same list with Hold/Goes on and Stop/Open buttons",
+      "route": "#/updates",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 760, "phone": 900 },
+      "steps": [{ "wait": ".update-waits" }, { "top": ".update-waits-box" }, { "waitMs": 400 }]
+    },
+    {
+      "id": "UpdateWaitsChoiceHe",
+      "title": "עדכונים › בחירת המתנה: הכרטיס אחרי ״עדכן עכשיו״ עם הרשימה, חכה ועצור הכל ועדכן עכשיו",
+      "titleEn": "Updates › Wait choice: the card after \"Update now\" with the list, Wait and Stop everything and update now",
+      "route": "#/updates",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 760, "phone": 900 },
+      "panel": "update-wait-choice",
+      "steps": [{ "wait": ".update-wait-choice" }, { "waitMs": 400 }]
+    },
+    {
+      "id": "UpdateWaitsChoiceEn",
+      "title": "עדכונים באנגלית › בחירת המתנה: הכרטיס עם Wait ו-Stop everything and update now",
+      "titleEn": "Updates in English › Wait choice: the card with Wait and Stop everything and update now",
+      "route": "#/updates",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 760, "phone": 900 },
+      "panel": "update-wait-choice",
+      "steps": [{ "wait": ".update-wait-choice" }, { "waitMs": 400 }]
+    },
+    {
+      "id": "UpdateWaitsFreeHe",
+      "title": "עדכונים › אין מה שמעכב: שורת ״שום דבר לא מעכב את העדכון עכשיו״ כשהרשימה ריקה",
+      "titleEn": "Updates › Nothing holds: the line \"Nothing holds the update now\" when the list is empty",
+      "route": "#/updates",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 760, "phone": 900 },
+      "mocks": [
+        {
+          "url": "**/api/updates/waiting",
+          "method": "GET",
+          "json": { "holding": 0, "canForce": true, "items": [] }
+        }
+      ],
+      "steps": [{ "wait": ".update-waits-free" }, { "waitMs": 400 }]
+    },
+    {
+      "id": "UpdateWaitsFreeEn",
+      "title": "עדכונים באנגלית › אין מה שמעכב: השורה ״Nothing holds the update now״",
+      "titleEn": "Updates in English › Nothing holds: the line \"Nothing holds the update now\"",
+      "route": "#/updates",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 760, "phone": 900 },
+      "mocks": [
+        {
+          "url": "**/api/updates/waiting",
+          "method": "GET",
+          "json": { "holding": 0, "canForce": true, "items": [] }
+        }
+      ],
+      "steps": [{ "wait": ".update-waits-free" }, { "waitMs": 400 }]
+    }
+  ]
+}
