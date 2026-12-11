@@ -22,6 +22,8 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       - run: pnpm lint
+      # The hub page JS is committed (the hub deploys public/ as it is): it must match what its TypeScript compiles to.
+      - run: pnpm check:hub-js
       - run: pnpm typecheck
       # Versions agree, the extension manifest fits the stores, no personal email or home path is tracked (release.yml calls this file).
       - run: pnpm release:check

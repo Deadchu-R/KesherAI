@@ -204,6 +204,7 @@ No dependency is mandatory in the core: each loads only when its tool is used, a
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 - After the release is available: nothing to do by hand. KesherAI prepares itself (the drain: no new inbox task or agent routine starts),
   installs once the running work ends, and continues it after the restart; a running game never holds an update.
+- Generated hub page JS (`apps/hub/public/js`, committed because the hub deploys `public/` as it is): after changing `apps/hub/page/*.ts` or a shared file it imports, run `pnpm --filter @kesher/hub build:page` and commit the output; CI fails otherwise (`pnpm check:hub-js`).
 
 ## State (update on each move)
 **Snapshot 11.12 13:00 (read this first; the 7.12 snapshot below is history).**
