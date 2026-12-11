@@ -1,0 +1,252 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-12T00:07:00Z",
+  "mocks": [
+    {
+      "url": "**/api/devices/target*",
+      "method": "GET",
+      "json": {
+        "target": "peer",
+        "reason": "battery",
+        "heavy": true,
+        "id": "pc1",
+        "name": "Desk-PC",
+        "here": {
+          "ramMb": 16384,
+          "vramMb": 4096,
+          "battery": true,
+          "power": "battery"
+        },
+        "me": "Laptop"
+      }
+    },
+    {
+      "url": "**/api/conversations/c370",
+      "method": "GET",
+      "json": {
+        "id": "c370",
+        "projectId": null,
+        "title": "תג המכשיר בכותרת הצ'אט",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "10m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 2,
+        "session": {
+          "id": "c370",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": { "$ago": "2m" },
+            "type": "user",
+            "text": "מה אומר התג ⚡ Desk-PC למעלה?"
+          },
+          {
+            "seq": 2,
+            "at": { "$ago": "2m" },
+            "type": "assistant",
+            "turn": 1,
+            "text": "הלפטופ על סוללה, אז עבודה כבדה (תמונות, וידאו, מוזיקה, תלת-ממד ומודלים גדולים) עוברת ל-Desk-PC. לחיצה על התג פותחת את הפאנל."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c370/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c371",
+      "method": "GET",
+      "json": {
+        "id": "c371",
+        "projectId": null,
+        "title": "Device badge in the chat header",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "10m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 2,
+        "session": {
+          "id": "c371",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": { "$ago": "2m" },
+            "type": "user",
+            "text": "What does the ⚡ Desk-PC badge at the top mean?"
+          },
+          {
+            "seq": 2,
+            "at": { "$ago": "2m" },
+            "type": "assistant",
+            "turn": 1,
+            "text": "The laptop is on battery, so heavy work (pictures, video, music, 3D and big models) goes to Desk-PC. Tap the badge to open the panel."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c371/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c372",
+      "method": "GET",
+      "json": {
+        "id": "c372",
+        "projectId": null,
+        "title": "אין מחשב חזק",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "10m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 2,
+        "session": {
+          "id": "c372",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": { "$ago": "2m" },
+            "type": "user",
+            "text": "למה התג אדום?"
+          },
+          {
+            "seq": 2,
+            "at": { "$ago": "2m" },
+            "type": "assistant",
+            "turn": 1,
+            "text": "אין עכשיו מחשב חזק שיכול לקחת עבודה כבדה. התג באזהרה כדי שלא תבקש תמונה ותחכה לחינם."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c372/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "DeviceBadgePeerHe",
+      "title": "תג ⚡ Desk-PC בכותרת הצ'אט (CH-15): לפטופ על סוללה, עבודה כבדה עוברת; לחיצה פותחת את הפאנל device-target",
+      "titleEn": "⚡ Desk-PC badge in the chat header (CH-15): laptop on battery, heavy work offloaded; click opens the device-target panel",
+      "route": "#/c/c370",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 720, "phone": 880 },
+      "steps": [
+        { "wait": ".device-badge" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "DeviceBadgePeerEn",
+      "title": "The ⚡ Desk-PC badge in English at 390 px: stays on one line with the title and opens the panel on tap",
+      "titleEn": "The ⚡ Desk-PC badge in English at 390 px: stays on one line with the title and opens the panel on tap",
+      "route": "#/c/c371",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 720, "phone": 880 },
+      "steps": [
+        { "wait": ".device-badge" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "DeviceBadgeNoneHe",
+      "title": "תג ⚡ \"אין מחשב חזק\" בצבע אזהרה (CH-15): אין peer זמין, התג נשאר גלוי כדי להסביר למה עבודה כבדה לא תרוץ",
+      "titleEn": "⚡ \"No strong PC\" badge in warning colour (CH-15): no peer available, the badge stays visible to explain why heavy work won't run",
+      "route": "#/c/c372",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 720, "phone": 880 },
+      "steps": [
+        { "wait": ".device-badge.warn" },
+        { "waitMs": 300 }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/devices/target*",
+          "method": "GET",
+          "json": {
+            "target": "none",
+            "reason": "no-peer",
+            "heavy": true,
+            "here": {
+              "ramMb": 16384,
+              "vramMb": 4096,
+              "battery": true,
+              "power": "battery"
+            },
+            "me": "Laptop"
+          }
+        }
+      ]
+    },
+    {
+      "id": "DeviceBadgeHidden",
+      "title": "מחשב יחיד בחשמל: התג מוסתר לגמרי (showBadge=false), כותרת הצ'אט נקייה בלי רעש מיותר",
+      "titleEn": "Single desktop on AC: the badge is fully hidden (showBadge=false), the chat header stays clean without extra noise",
+      "route": "#/c/c370",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 720, "phone": 880 },
+      "steps": [
+        { "wait": ".composer" },
+        { "waitMs": 300 }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/devices/target*",
+          "method": "GET",
+          "json": {
+            "target": "here",
+            "reason": "ok",
+            "heavy": false,
+            "here": {
+              "ramMb": 65536,
+              "vramMb": 24576,
+              "battery": false,
+              "power": "ac"
+            },
+            "me": "Desk-PC"
+          }
+        }
+      ]
+    }
+  ]
+}
