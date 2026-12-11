@@ -12,8 +12,12 @@ export interface ClaudeSettings {
   enabled: boolean;
   /** Each task waits for the user's Run tap (default on, like Antigravity); off: they start by themselves. */
   askRun: boolean;
-  /** Claude Code tasks a day (default 5). */
-  dailyCap: number;
+  /**
+   * When Claude Code is idle it takes for itself the next code task still queued (not started) on another provider,
+   * and any task whose last run on GhostCLI failed (default on; WORK_LIST 0a, Roee 11.12). There is no daily cap: the
+   * subscription guards below hold it back.
+   */
+  pullUnstarted: boolean;
   /** No new task while the 5-hour window is at or above this percent (default 80). */
   fiveHourMax: number;
   /** No new task while the weekly window is at or above this percent (default 85). */
@@ -23,7 +27,7 @@ export interface ClaudeSettings {
 }
 
 /** The defaults (Roee, 2026-11-24). */
-export const CLAUDE_DEFAULTS: ClaudeSettings = { enabled: true, askRun: true, dailyCap: 5, fiveHourMax: 80, weekMax: 85, model: "" };
+export const CLAUDE_DEFAULTS: ClaudeSettings = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "" };
 
 /** One usage window of the subscription: how much of it is used and when it resets. */
 export interface ClaudeWindow {

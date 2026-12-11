@@ -31,6 +31,7 @@ import type { ClaudeEvent, ClaudeRunEnd } from "./claude-exec.js";
 import { limitsFor, parseReview, parseWatchVerdict, reviewPrompt, rescuePrompt, RunGuard, RunWatch, stopNote, watchdogPrompt, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
 import { retryAfterMs } from "./free-cloud.js";
 import { nextUtcMidnight, type FreeUsage } from "./openrouter-free.js";
+import { claudeMayPull, ghostcliFailed, pickClaudePull } from "./claude-pull.js";
 import { freedSlotNote, periodicDue, PERIODIC_STANDING, queueStep, standingId, standingPlan, STANDING_TEMPLATE_ID, TaskLines, QUEUE_EXECUTORS, type QueueExecutor } from "./inbox-queue.js";
 import { ProgressTicker, progressRef, type ProgressNote } from "./inbox-progress.js";
 import { REPORT_INCOMPLETE } from "./deep-research.js";
@@ -3668,8 +3669,8 @@ export class TaskInbox {
 
   /**
    * Why a Claude Code task cannot start now, from the last check and reading (undefined: it can): off, not installed,
-   * not signed in or signed in with an API key, a usage limit the CLI reported, today's cap, the quota thresholds, or
-   * another Claude Code task running.
+   * not signed in or signed in with an API key, a usage limit the CLI reported, the quota thresholds, or another Claude
+   * Code task running. There is no daily cap (removed 11.12): the subscription guards hold it back.
    */
   private claudeBlocked(): { msg: string; code: number; until?: number } | undefined {
     const cs = this.cs;
@@ -3683,7 +3684,6 @@ export class TaskInbox {
     if (c?.loggedIn === false) return { msg: "Claude Code is not signed in: run claude once and sign in with your Claude account.", code: 409 };
     const day = this.claudeToday();
     if (day.until && day.until > this.now()) return { msg: `Claude's usage limit was reached; it can run again at ${new Date(day.until).toISOString()}.`, code: 429, until: day.until };
-    if (day.used >= cs.dailyCap) return { msg: `Today's limit of ${cs.dailyCap} Claude Code tasks is reached (Settings › Task inbox › Claude Code).`, code: 429, until: nextUtcMidnight(this.now()) };
     const b = claudeQuotaBlock(this.claudeCache.quota, cs, this.now());
     if (b) return { msg: `Claude's ${b.window === "five_hour" ? "5-hour" : "weekly"} usage is at ${Math.round(b.used)}% (KesherAI stops at ${b.window === "five_hour" ? cs.fiveHourMax : cs.weekMax}%): no new task until ${new Date(b.until).toISOString()}.`, code: 429, until: b.until };
     if (this.claudeRun) return { msg: "Claude Code is running another task; one at a time.", code: 409 };
@@ -3735,25 +3735,32 @@ export class TaskInbox {
       await this.save();
     }).finally(() => {
       this.claudeRun = undefined;
-      // Run tap off: the next waiting task starts by itself.
-      if (!this.cs.askRun) void this.pumpClaude().catch(() => undefined);
+      // Run tap off: the next waiting task starts by itself; either way idle Claude may pull an unstarted task.
+      void this.pumpClaude().catch(() => undefined);
     });
     return t;
   }
 
   /**
    * With "Run tap per task" off: runs the waiting Claude Code tasks by themselves, one at a time, while nothing blocks
-   * (the task keeps the reason as its note). With it on this does nothing: each task waits for the user's Run.
+   * (the task keeps the reason as its note). With it on, each task waits for the user's Run. Either way, when Claude
+   * Code has nothing of its own it pulls the next unstarted task from the other queues ({@link pullForClaude}).
    *
    * @returns Resolves when no task is left to start now.
    */
   async pumpClaude(): Promise<void> {
     await this.load();
     const s = this.s;
-    if (!this.d.claude || this.cs.askRun || !s.enabled || s.paused || !s.repo || this.claudeRun) return;
+    if (!this.d.claude || !s.enabled || s.paused || !s.repo || this.claudeRun) return;
+    if (this.cs.askRun) {
+      // Run tap per task: a pulled task waits for the Run like any other Claude task.
+      const p = await this.pullForClaude();
+      if (p) this.makeAsk(p);
+      return;
+    }
     if (this.dc.on) await this.refreshOrder().catch(() => undefined);
     if (this.claudeRun) return;
-    const t = this.pickNext((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota"));
+    const t = this.pickNext((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota")) ?? (await this.pullForClaude());
     if (!t) return;
     if (await this.drainNote(t)) return;
     await this.refreshClaude();
@@ -3768,6 +3775,48 @@ export class TaskInbox {
       return;
     }
     await this.startClaude(t);
+  }
+
+  /**
+   * Claude pulls unstarted work (WORK_LIST 0a, Roee 11.12): while Claude Code is idle (on, nothing of its own waiting or
+   * running, every guard open) and `claude.pullUnstarted` is on, the next code task still queued and not started on
+   * another provider, or one whose last GhostCLI run failed, moves to Claude ({@link pickClaudePull}: GhostCLI-failed
+   * first, then sensitive, then by category, oldest first). A running task is never touched. The move is logged on the
+   * task (its watch log and the usage log) and shows on the board as a move.
+   *
+   * @returns The task now on Claude, or undefined when nothing was pulled.
+   */
+  private async pullForClaude(): Promise<InboxTaskView | undefined> {
+    if (this.cs.pullUnstarted === false || this.claudeRun) return undefined;
+    const busy = new Set<InboxStatus>(["waiting", "deferred-quota", "needs-approval", "running"]);
+    if (this.saved.tasks.some((x) => x.runBy === "claude" && busy.has(x.status))) return undefined;
+    await this.refreshClaude();
+    if (this.claudeBlocked()) return undefined;
+    const running = (x: InboxTaskView): boolean => this.active?.id === x.id || this.pool.holds(x.id) || this.claudeStop?.id === x.id;
+    const now = this.now();
+    const may = this.saved.tasks.filter((x) => claudeMayPull({ t: x, running: running(x), sensitive: false }, now));
+    const t = pickClaudePull(may.map((x) => ({ t: x, running: false, sensitive: !!this.failoverTask(x).sensitive })), true, now);
+    if (!t) return undefined;
+    const from = t.runBy;
+    const failed = ghostcliFailed(t);
+    this.lines.remove(t.id);
+    delete t.boardState;
+    t.runBy = "claude";
+    t.executor = "claude";
+    if (t.model && !this.offersModel("claude", t.model)) delete t.model;
+    for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt", "searchRetry"] as const) delete t[k];
+    t.status = "waiting";
+    if (!(t.headSha && t.branch.endsWith("-partial"))) t.branch = branchFor(t, "claude");
+    const via = [...(t.movedFrom?.via ?? []), ...(t.movedFrom ? [t.movedFrom.from] : [])].filter((x) => x !== from).slice(-5);
+    t.movedFrom = { from, at: now, reason: "claude-pull", ...(via.length ? { via } : {}) };
+    t.resultWritten = false;
+    const line = failed ? `Claude Code took it after its GhostCLI run failed` : `Claude Code took it from ${EXECUTOR_NAMES[from]} before it started`;
+    t.watchLog = [...(t.watchLog ?? []), { at: now, text: line }].slice(-30);
+    t.note = `${line}. ${this.claudeNote()}`;
+    this.log(t, "handoff", "info", {}, `claude-pull: moved from ${from} to claude${failed ? " (GhostCLI failed)" : ""}`);
+    if (t.boardId) await this.d.board?.change("roee", [{ op: "reopen", id: t.boardId }, { op: "edit", id: t.boardId, size: "big", forKesher: false }]).catch(() => undefined);
+    await this.save();
+    return t;
   }
 
   /**
@@ -3809,7 +3858,7 @@ export class TaskInbox {
     Object.assign(t, { status: "running" as InboxStatus, branch: wt.branch, startedAt: this.now(), steps: 0, checks: [], files: [], pushed: false, resultWritten: false, modelUsed: `Claude Code${cs.model ? ` · ${cs.model}` : ""}` });
     for (const k of ["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "mayTrain", "retryAt", "plan", "decisions", "watchLog", "review"] as const) delete t[k];
     if (resume) t.note = `Continuing from the partial branch ${resume.replace(/^refs\/(heads|remotes\/origin)\//, "")}.`;
-    // A started task counts toward today's cap (a failed one too: it used the limits).
+    // A started task counts in today's tally (a failed one too: it used the limits).
     this.claudeToday().used++;
     await this.save();
     this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks" });
@@ -4157,7 +4206,7 @@ export class TaskInbox {
   private makeAsk(t: InboxTaskView, next?: { done: string; more: number }, quiet = false, burst = false): boolean {
     if (this.cannotRun(t, false, !!next)) return false;
     const now = this.now();
-    const left = t.runBy === "claude" ? this.cs.dailyCap - this.claudeToday().used : this.s.dailyCap - this.today().used;
+    const left = this.s.dailyCap - this.today().used;
     t.runAsk = { requestId: randomBytes(12).toString("hex"), at: now, until: now + (this.d.approvalMs ?? 30 * 60_000), left: Math.max(0, left), ...(next ? { next } : {}) };
     // Every ask's notification shows the task's title with "▶ Run" / "Not now" (answered through answerRun). A quiet
     // one (after a task ended) is told by the freed-slot notification instead, with the same buttons.
@@ -4165,7 +4214,7 @@ export class TaskInbox {
     if (next) {
       if (!quiet) this.d.notify("✦ Next in line — Start?", nextInLineTitle(next.done, t.title), { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}), phone: true });
     }
-    else if (t.runBy === "claude") this.d.notify("✳ Run this task in Claude Code?", `${t.id}: ${t.title} · ${t.runAsk.left} left today · uses your Claude limits`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}), phone: true });
+    else if (t.runBy === "claude") this.d.notify("✳ Run this task in Claude Code?", `${t.id}: ${t.title} · uses your Claude limits`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}), phone: true });
     else if (burst) {
       // A new task: the push joins the burst's digest (or goes alone with its Run buttons when it is the only one).
       this.burst.add({ id: t.id, title: t.title, kind: "ask", single: () => {

@@ -249,7 +249,7 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
   const c = { ...CLAUDE_DEFAULTS, ...s.settings.claude };
   const st = s.claude;
   const set = (v: Record<string, unknown>) => put({ claude: v });
-  const pick = (key: "dailyCap" | "fiveHourMax" | "weekMax", options: number[], he: string, en: string, suffix = "") => (
+  const pick = (key: "fiveHourMax" | "weekMax", options: number[], he: string, en: string, suffix = "") => (
     <label className="row wrap small">
       <span className="grow">{L(he, en)}</span>
       <select value={c[key]} disabled={!c.enabled} onChange={(e) => set({ [key]: Number(e.target.value) })} aria-label={L(he, en)}>
@@ -271,7 +271,10 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
         <input type="checkbox" checked={c.askRun} disabled={!c.enabled} onChange={(e) => set({ askRun: e.target.checked })} />
         <span className="grow">{L('כל משימה מחכה ללחיצה שלי על "הפעל" (מומלץ)', "Each task waits for my Run tap (recommended)")}</span>
       </label>
-      {pick("dailyCap", [1, 2, 3, 5, 8, 10, 15, 20], `סף יומי (היום ${st?.used ?? 0})`, `Daily limit (today ${st?.used ?? 0})`)}
+      <label className="row wrap small">
+        <input type="checkbox" checked={c.pullUnstarted !== false} disabled={!c.enabled} onChange={(e) => set({ pullUnstarted: e.target.checked })} />
+        <span className="grow">{L("Claude לוקח משימות שלא התחילו מהתורים האחרים", "Claude takes unstarted tasks from the other queues")}</span>
+      </label>
       {pick("fiveHourMax", [50, 60, 70, 80, 90, 95], "לא להתחיל משימה כשחלון 5 השעות מעל", "Start no task while the 5-hour window is above", "%")}
       {pick("weekMax", [50, 60, 70, 80, 85, 90, 95], "לא להתחיל משימה כשהחלון השבועי מעל", "Start no task while the weekly window is above", "%")}
       <label className="row wrap small">

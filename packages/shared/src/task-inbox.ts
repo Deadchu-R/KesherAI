@@ -866,8 +866,11 @@ export interface InboxMove {
   at: number;
   /** When the first executor is expected back (ms), when known. */
   back?: number;
-  /** Why it moved: absent = quota; `stale-run` = it waited too long for the user's Run tap. */
-  reason?: "stale-run";
+  /**
+   * Why it moved: absent = quota; `stale-run` = it waited too long for the user's Run tap; `claude-pull` = idle Claude
+   * Code took it before it started (or after its GhostCLI run failed).
+   */
+  reason?: "stale-run" | "claude-pull";
   /** Set when a provider's usage limit caused the move (limit-fallback.ts): what kind of limit, for the row's line. */
   limit?: "rate" | "quota" | "session";
   /** With `stale-run`: the hours it had waited (the setting) when it moved. */
