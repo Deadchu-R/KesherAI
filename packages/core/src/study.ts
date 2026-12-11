@@ -141,6 +141,9 @@ function latinMostly(text: string): boolean {
   return (text.match(/[A-Za-z]/g) ?? []).length > (text.match(/[\u0590-\u05ff]/g) ?? []).length * 1.5;
 }
 
+/** After the minute reminder finds today's goal reached, how long it skips the full read of every course (10 min). */
+export const GOAL_DONE_RECHECK_MS = 10 * 60_000;
+
 /** The study store. */
 export class Study {
   /** One scheduler per target retention (0.80 to 0.95), made when first used. */
@@ -240,6 +243,8 @@ export class Study {
   /** Changes the goal (any part); a reminder time of "" turns the reminder off. */
   async setGoal(change: Partial<{ on: boolean; targets: Partial<Record<GoalKind, number>>; remind: string; phone: boolean }>, lastReminded?: string): Promise<StudyGoal> {
     const cur = await this.goal();
+    // A changed goal is judged again at the next minute.
+    if (lastReminded === undefined) this.goalDoneUntil = 0;
     const remind = change.remind !== undefined ? (/^\d{1,2}:\d{2}$/.test(change.remind) ? change.remind : undefined) : cur.remind;
     const next = {
       on: typeof change.on === "boolean" ? change.on : cur.on,
@@ -336,6 +341,7 @@ export class Study {
 
   /** Today's "how am I today". */
   async setEnergy(level: StudyEnergy, now = Date.now()): Promise<void> {
+    this.goalDoneUntil = 0; // energy changes today's targets
     const all = { ...(await this.energy()), [dayKey(now)]: level };
     const keep = Object.keys(all).sort().slice(-400);
     await mkdir(this.dir, { recursive: true });
@@ -362,6 +368,9 @@ export class Study {
   }
   private activityChain: Promise<unknown> = Promise.resolve();
 
+  /** Until when (ms) the minute reminder skips the full read, after it found today's goal reached (memory only). */
+  private goalDoneUntil = 0;
+
   /** All her courses' data (for the streak, the goal and the reminder). */
   private async allData(): Promise<CourseData[]> {
     const all: CourseData[] = [];
@@ -381,9 +390,14 @@ export class Study {
    */
   async remindIfDue(send: (title: string, body: string, path: string, phone: boolean) => Promise<unknown>, now = new Date()): Promise<boolean> {
     const goal = await this.goal();
-    if (!goal.on || !goal.remind) return false;
+    // Cheap checks first (only the small goal file): before the reminder time, once it was sent today, or within a
+    // while of finding the goal reached, every course file and the activity log are not read (this runs every minute).
+    if (!goalRemindNow(goal, false, goal.lastReminded, now)) return false;
+    if (this.goalDoneUntil > now.getTime()) return false;
     const all = await this.allData();
     const t = goalToday(all, await this.activity(), goal, now.getTime(), await this.energy());
+    // Reached today: look again only after a pause (a changed target or energy can still make it due later).
+    if (t.done) this.goalDoneUntil = now.getTime() + GOAL_DONE_RECHECK_MS;
     if (!goalRemindNow(goal, t.done, goal.lastReminded, now)) return false;
     await this.setGoal({}, dayKey(now.getTime()));
     const he = all.length === 0 || all.some((d) => /[\u0590-\u05FF]/.test(d.course.name));
