@@ -597,10 +597,58 @@ return "Changed " + PathOf(go.transform) + report + " (not saved yet: unity_scen
     // A generated file plus a .meta with a stable GUID, Unity closed or open (unity-asset-write.ts).
     ...unityAssetWriteTools(project, need),
     {
-      risk: "read",
-      spec: {
-        name: "unity_screenshot",
-        description: "A picture of the Unity Editor's Game view (or the Scene view) to check your work; you and the user see it.",
+            risk: "exec",
+            spec: {
+              name: "unity_inject_input",
+              description:
+                "Inject a virtual input frame into Play Mode through the bridge (InputTestFixture-style). Send one control at a time: a gamepad stick or trigger ({device:\"gamepad\",control:\"leftStick\",value:[0,1]}), a keyboard key ({device:\"keyboard\",key:\"W\",action:\"press\"|\"release\"}), or a mouse delta ({device:\"mouse\",control:\"delta\",value:[x,y]}). The bridge creates virtual Keyboard/Gamepad/Mouse devices on first use and flushes them each frame. Use after editor.playmode start and editor set_auto_tick.",
+              inputSchema: {
+                type: "object",
+                properties: {
+                  device: { type: "string", enum: ["keyboard", "gamepad", "mouse", "touch"], description: "The virtual device." },
+                  control: { type: "string", description: "Control name (leftStick, rightTrigger, delta…) for analog/stick inputs." },
+                  value: {
+                    description: "A number or [x,y] for analog controls; ignored for keyboard press/release.",
+                    anyOf: [{ type: "number" }, { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 }],
+                  },
+                  key: { type: "string", description: "Key name for keyboard (W, Space, LeftShift…)." },
+                  action: { type: "string", enum: ["press", "release"], description: "Keyboard action." },
+                },
+                required: ["device"],
+              },
+            },
+            preview: async (input) =>
+              `inject_input ${String(input.device ?? "")}${input.control ? ` ${input.control}=${JSON.stringify(input.value)}` : ""}${input.key ? ` ${input.key} ${input.action ?? "press"}` : ""}`,
+            run: async (input) => {
+              need();
+              const device = String(input.device ?? "").toLowerCase();
+              if (!["keyboard", "gamepad", "mouse", "touch"].includes(device))
+                return { output: "device must be keyboard, gamepad, mouse or touch." };
+              const payload: Record<string, unknown> = { device };
+              if (device === "keyboard") {
+                const key = String(input.key ?? "").trim();
+                const act = input.action === "release" ? "release" : "press";
+                if (!key) return { output: "Give a key name for keyboard input." };
+                payload.key = key;
+                payload.action = act;
+              } else {
+                const control = String(input.control ?? "").trim();
+                if (!control) return { output: "Give a control name for " + device + " input." };
+                payload.control = control;
+                if (input.value !== undefined) payload.value = input.value;
+              }
+              const out = await unity.cliReady(
+                ["command", "inject_input", ...at(), "--result-only", "--timeout", "10", "--", JSON.stringify(payload)],
+                20_000,
+              );
+              return { output: cut(out || "Injected.") };
+            },
+          },
+          {
+            risk: "read",
+            spec: {
+              name: "unity_screenshot",
+              description: "A picture of the Unity Editor's Game view (or the Scene view) to check your work; you and the user see it.",
         inputSchema: { type: "object", properties: { view: { type: "string", enum: ["game", "scene"] } } },
       },
       run: async (input) => {
