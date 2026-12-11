@@ -1,0 +1,157 @@
+{
+  "group": "אימון מודלים · TrainingPage",
+  "now": "2026-12-12T00:16:00+02:00",
+  "boards": [
+    {
+      "id": "TrainingPageRunnerHe",
+      "title": "אימון מודלים: כרטיס הקול קורא למנוע האמיתי (התקנה, קליפ, קולות שנשמרו) והראנר הגנרי מראה מה כל סוג צריך ולאן התוצאה מתחברת",
+      "titleEn": "Train models: the voice card reads the real voice engine (set up, add a clip, voices kept) and the generic runner shows what each kind needs and where the result plugs in",
+      "route": "#/training",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 980, "phone": 1180 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/training",
+          "json": {
+            "kinds": [
+              { "id": "image-lora", "ready": true, "notes": [], "estimate": "15–30 min (SDXL, 600 steps)" },
+              { "id": "chat-lora", "ready": true, "notes": ["Make a dataset from your chats and documents (below). To train it you need an NVIDIA card with ⁨8 GB⁩ or more."] },
+              { "id": "voice", "ready": true, "notes": ["2 voices kept. Add another below."] }
+            ],
+            "jobs": []
+          }
+        },
+        {
+          "url": "**/api/training/catalog",
+          "json": {
+            "kinds": [
+              { "id": "image-lora", "category": "images", "minVramGb": 8, "support": { "supported": true, "blockers": [], "needVramGb": 8 } },
+              { "id": "chat-lora", "category": "chat", "minVramGb": 8, "support": { "supported": true, "blockers": [], "needVramGb": 8 } },
+              { "id": "embeddings", "category": "knowledge", "minVramGb": 6, "support": { "supported": false, "blockers": ["engine"], "needVramGb": 6 } },
+              { "id": "music-lora", "category": "audio", "minVramGb": 12, "support": { "supported": false, "blockers": ["gpu", "engine"], "needVramGb": 12 } }
+            ],
+            "jobs": []
+          }
+        },
+        {
+          "url": "**/api/training/datasets",
+          "json": [{ "name": "my-texts", "file": "my-texts.jsonl", "examples": 240, "bytes": 182000 }]
+        },
+        {
+          "url": "**/api/training/run",
+          "json": {
+            "kind": "image-lora",
+            "name": "my-texts",
+            "category": "images",
+            "steps": ["prepare", "train", "export", "plug"],
+            "support": { "supported": true, "blockers": [], "needVramGb": 8 },
+            "problems": []
+          }
+        },
+        {
+          "url": "**/api/voice-clone",
+          "json": { "installed": true, "log": [], "voices": ["אני", "Roee demo"], "langs": ["he", "en"] }
+        }
+      ],
+      "steps": [{ "wait": ".train-kinds" }, { "wait": ".train-catalog" }]
+    },
+    {
+      "id": "TrainingPageRunnerEn",
+      "title": "אותו דף באנגלית: הכרטיסים, הראנר הגנרי וכרטיס הקול עם המנוע האמיתי",
+      "titleEn": "The same page in English: the cards, the generic runner and the voice card with the real engine",
+      "route": "#/training",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 980, "phone": 1180 },
+      "locale": "en",
+      "mocks": [
+        {
+          "url": "**/api/training",
+          "json": {
+            "kinds": [
+              { "id": "image-lora", "ready": true, "notes": [], "estimate": "15–30 min (SDXL, 600 steps)" },
+              { "id": "chat-lora", "ready": true, "notes": ["Make a dataset from your chats and documents (below). To train it you need an NVIDIA card with ⁨8 GB⁩ or more."] },
+              { "id": "voice", "ready": true, "notes": ["2 voices kept. Add another below."] }
+            ],
+            "jobs": []
+          }
+        },
+        {
+          "url": "**/api/training/catalog",
+          "json": {
+            "kinds": [
+              { "id": "image-lora", "category": "images", "minVramGb": 8, "support": { "supported": true, "blockers": [], "needVramGb": 8 } },
+              { "id": "chat-lora", "category": "chat", "minVramGb": 8, "support": { "supported": true, "blockers": [], "needVramGb": 8 } },
+              { "id": "embeddings", "category": "knowledge", "minVramGb": 6, "support": { "supported": false, "blockers": ["engine"], "needVramGb": 6 } },
+              { "id": "music-lora", "category": "audio", "minVramGb": 12, "support": { "supported": false, "blockers": ["gpu", "engine"], "needVramGb": 12 } }
+            ],
+            "jobs": []
+          }
+        },
+        {
+          "url": "**/api/training/datasets",
+          "json": [{ "name": "my-texts", "file": "my-texts.jsonl", "examples": 240, "bytes": 182000 }]
+        },
+        {
+          "url": "**/api/training/run",
+          "json": {
+            "kind": "image-lora",
+            "name": "my-texts",
+            "category": "images",
+            "steps": ["prepare", "train", "export", "plug"],
+            "support": { "supported": true, "blockers": [], "needVramGb": 8 },
+            "problems": []
+          }
+        },
+        {
+          "url": "**/api/voice-clone",
+          "json": { "installed": true, "log": [], "voices": ["אני", "Roee demo"], "langs": ["he", "en"] }
+        }
+      ],
+      "steps": [{ "wait": ".train-kinds" }, { "wait": ".train-catalog" }]
+    },
+    {
+      "id": "TrainingPageVoiceNotSetUp",
+      "title": "כרטיס הקול כשהמנוע עוד לא הותקן: אומר מה חסר במקום \"בהמשך\", והראנר הגנרי מציג חוסמים לפי סוג",
+      "titleEn": "The voice card when the engine is not set up: says what is missing instead of \"Later\", and the generic runner lists blockers per kind",
+      "route": "#/training",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 980, "phone": 1180 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/training",
+          "json": {
+            "kinds": [
+              { "id": "image-lora", "ready": false, "notes": ["Needs ComfyUI: install it once on the Nodes page."] },
+              { "id": "chat-lora", "ready": true, "notes": ["Make a dataset from your chats and documents (below). To train it you need an NVIDIA card with ⁨8 GB⁩ or more."] },
+              { "id": "voice", "ready": false, "notes": ["Set up the voice engine once (below), then add a few seconds of speech."] }
+            ],
+            "jobs": []
+          }
+        },
+        {
+          "url": "**/api/training/catalog",
+          "json": {
+            "kinds": [
+              { "id": "image-lora", "category": "images", "minVramGb": 8, "support": { "supported": false, "blockers": ["engine"], "needVramGb": 8 } },
+              { "id": "chat-lora", "category": "chat", "minVramGb": 8, "support": { "supported": true, "blockers": [], "needVramGb": 8 } },
+              { "id": "embeddings", "category": "knowledge", "minVramGb": 6, "support": { "supported": false, "blockers": ["engine"], "needVramGb": 6 } },
+              { "id": "music-lora", "category": "audio", "minVramGb": 12, "support": { "supported": false, "blockers": ["gpu", "engine"], "needVramGb": 12 } }
+            ],
+            "jobs": []
+          }
+        },
+        {
+          "url": "**/api/training/datasets",
+          "json": []
+        },
+        {
+          "url": "**/api/voice-clone",
+          "json": { "installed": false, "log": [], "voices": [], "langs": ["he", "en"] }
+        }
+      ],
+      "steps": [{ "wait": ".train-kinds" }, { "wait": ".train-catalog" }]
+    }
+  ]
+}
