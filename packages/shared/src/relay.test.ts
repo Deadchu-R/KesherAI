@@ -126,3 +126,28 @@ test("the relay goes by the task's stored intake mark, not a new scan of its tex
   // A design task's boilerplate ("use tokens only") no longer blocks it.
   assert.equal(safeForRelay({ kind: "design", risk: "low", allowedPaths: ["tools/design/scenarios/**"], title: "עיצוב: PartsPage", goal: "Style: like Gemini's boards (use tokens only)." }).ok, true);
 });
+
+test("relayReport counts each task once: done if any model finished it, KesherAI's own stops apart (11.12)", async () => {
+  const { relayReport, relayTaskOutcomes } = await import("./task-inbox.js");
+  const at = Date.UTC(2026, 11, 11, 10);
+  const log = [
+    // a: the first model failed, the second finished → one done task.
+    { at, id: "a", model: "ghostcli/x", status: "failed" as const, ms: 1 },
+    { at, id: "a", model: "ghostcli/y", status: "done" as const, ms: 1 },
+    // b: two models failed → one failed task.
+    { at, id: "b", model: "ghostcli/x", status: "failed" as const, ms: 1 },
+    { at, id: "b", model: "ghostcli/y", status: "failed" as const, ms: 1 },
+    // c: stopped by you; d: KesherAI's watch stopped it → neither is a model failure.
+    { at, id: "c", model: "ghostcli/x", status: "failed" as const, ms: 1, why: "stop" },
+    { at, id: "d", model: "ghostcli/x", status: "failed" as const, ms: 1, why: "stall" },
+    // e: only "too many requests".
+    { at, id: "e", model: "ghostcli/x", status: "rate-limited" as const, ms: 1 },
+    { at, id: "probe", model: "ghostcli/x", status: "probe-ok" as const, ms: 1 },
+  ];
+  assert.deepEqual(relayTaskOutcomes(log), { tasks: 5, done: 1, failed: 1, stopped: 2, limited: 1, handedOff: 0 });
+  const r = relayReport(log, -120);
+  assert.equal(r.taskSuccessPct, 50);
+  assert.equal(r.failed, 3);
+  assert.equal(r.stopped, 2);
+  assert.equal(r.runs, 7);
+});

@@ -80,6 +80,14 @@ export function GhostCliTrialCard({ s }: { s: InboxState }) {
         {r.rateLimited && r.lastRateLimitAt ? L(`"יותר מדי בקשות" האחרון: ${when(r.lastRateLimitAt)}`, `Last "too many requests": ${when(r.lastRateLimitAt)}`) : L("לא נראתה מגבלה עד עכשיו", "No limit seen so far")}
       </p>
       <ul className="small tinbox-trial-facts">
+        {r.byTask?.tasks ? (
+          <li>
+            {L(
+              `לפי משימה: ${r.byTask.done} מתוך ${r.byTask.tasks} הושלמו${r.taskSuccessPct !== undefined ? ` (${r.taskSuccessPct}% מאלה שמודל באמת ניסה)` : ""} · ${r.byTask.failed} נכשלו · ${r.byTask.stopped} נעצרו על ידי KesherAI או על ידך · ${r.byTask.limited} רק מגבלה`,
+              `Per task: ${r.byTask.done} of ${r.byTask.tasks} done${r.taskSuccessPct !== undefined ? ` (${r.taskSuccessPct}% of those a model really tried)` : ""} · ${r.byTask.failed} failed · ${r.byTask.stopped} stopped by KesherAI or you · ${r.byTask.limited} only limited`,
+            )}
+          </li>
+        ) : null}
         {r.avgMinutes !== undefined && <li>{L(`זמן ממוצע להרצה שהסתיימה: ${r.avgMinutes} דק׳`, `Average finished run: ${r.avgMinutes} min`)}</li>}
         {r.since && <li>{L(`מאז: ${when(r.since)}`, `Since: ${when(r.since)}`)}</li>}
         <li>{L(`בדיקות זמינות: ${r.probesOk} מתוך ${r.probes} ענו`, `Availability checks: ${r.probesOk} of ${r.probes} answered`)}</li>

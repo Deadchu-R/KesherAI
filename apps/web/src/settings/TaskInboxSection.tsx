@@ -148,8 +148,8 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
       </label>
       <label className="row wrap small">
         <span className="grow">{L("משימות במקביל (אחת בכל פעם לשעה אחרי שגיאת עומס)", "Tasks at once (one at a time for an hour after a too-many-requests answer)")}</span>
-        <select value={c.parallel ?? 3} disabled={!c.enabled} onChange={(e) => set({ parallel: Number(e.target.value) })} aria-label={L("משימות GhostCLI במקביל", "GhostCLI tasks at once")}>
-          {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+        <select value={Math.min(3, c.parallel ?? 3)} disabled={!c.enabled} onChange={(e) => set({ parallel: Number(e.target.value) })} aria-label={L("משימות GhostCLI במקביל", "GhostCLI tasks at once")}>
+          {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </label>
       <span className="small muted">{L("סדר המודלים (הקש כדי להעביר לראש הרשימה)", "Model order (tap to move to the front)")}</span>

@@ -512,8 +512,12 @@ export interface GhostcliRunLog {
   lanes: number;
 }
 
+/** GhostCLI's most tasks at once (11.12: more than 3 heavy runs drew "too many requests"). */
+export const GHOSTCLI_MAX_LANES = 3;
+
 /**
- * The GhostCLI lanes that may run now: the setting (1–5), or 1 while the hour after a "too many at once" answer lasts.
+ * The GhostCLI lanes that may run now: the setting (1–3), or 1 while the hour after a "too many at once" answer lasts.
+ * At most 3 (11.12: the 10.12 trial ran 3 heavy tasks fine; more drew "too many requests").
  *
  * @param parallel - The `ghostcli.parallel` setting (absent: 3).
  * @param serialUntil - End of the one-at-a-time hour (ms), 0 when none.
@@ -522,7 +526,7 @@ export interface GhostcliRunLog {
 export function ghostcliLanes(parallel: number | undefined, serialUntil: number, now: number): number {
   if (serialUntil > now) return 1;
   const n = Math.round(Number(parallel ?? 3));
-  return Number.isFinite(n) ? Math.min(5, Math.max(1, n)) : 3;
+  return Number.isFinite(n) ? Math.min(GHOSTCLI_MAX_LANES, Math.max(1, n)) : 3;
 }
 
 /**
@@ -3330,7 +3334,8 @@ export class TaskInbox {
           }
           // The relay's trial report: a failed attempt, or a "too many requests" answer (is "unlimited" real?).
           if (relayProviderOf(model)) {
-            this.noteRelay({ at: this.now(), id: t.id, model, status: quota ? "rate-limited" : "failed", ms: this.now() - attemptAt });
+            const stopWhy = run.why ?? (isPrivacySkip(error) ? "privacy" : undefined);
+            this.noteRelay({ at: this.now(), id: t.id, model, status: quota ? "rate-limited" : "failed", ms: this.now() - attemptAt, ...(stopWhy && !quota ? { why: stopWhy } : {}) });
             // Its server failed (25.11: a 502 Bad Gateway 10 minutes into a run): no more tasks to it until the next
             // availability check answers again.
             if (/\b(5\d\d|bad gateway|timeout|timed out|did not complete|unavailable|ECONNRESET)\b/i.test(error) && this.saved.relayHealth) this.saved.relayHealth = { ...this.saved.relayHealth, ok: false, note: `${opencodeModelName(model)}: ${error.slice(0, 120)}` };
@@ -3431,7 +3436,7 @@ export class TaskInbox {
       await this.save();
     }
     if (relayProviderOf(model) && !error) {
-      this.noteRelay({ at: this.now(), id: t.id, model, status: t.handoff && t.handoff.at >= attemptAt ? "handed-off" : t.status, ms: this.now() - attemptAt });
+      this.noteRelay({ at: this.now(), id: t.id, model, status: t.handoff && t.handoff.at >= attemptAt ? "handed-off" : t.status, ms: this.now() - attemptAt, ...(run.why && (t.status === "failed" || t.status === "declined") ? { why: run.why } : {}) });
       await this.save();
     }
   }
