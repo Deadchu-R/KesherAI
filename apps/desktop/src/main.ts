@@ -43,6 +43,7 @@ import { PARTS_PUBLIC_KEYS } from "./update-keys.js";
 import { updateConfirmBox } from "./update-confirm.js";
 import { IPC_CHANNELS } from "./ipc-channels.js";
 import { allowPermission, originOf } from "./app-permissions.js";
+import { appWindow } from "./window-factory.js";
 
 /**
  * The project's Google and GitHub sign-in clients. Release builds get it from the
@@ -854,24 +855,8 @@ async function toggleGameHelper(coreUrl: string): Promise<void> {
   const width = Math.min(500, Math.round(area.width * 0.42));
   const bounds = { x: area.x + area.width - width - 10, y: area.y + 10, width, height: area.height - 20 };
   if (!gameWin || gameWin.isDestroyed()) {
-    gameWin = new BrowserWindow({
-      ...bounds,
-      frame: false,
-      skipTaskbar: true,
-      alwaysOnTop: true,
-      backgroundColor: "#121213",
-      show: false,
-      icon: appIcon(),
-      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: join(import.meta.dirname, "preload.cjs") },
-    });
+    gameWin = appWindow({ base, bounds, backgroundColor: "#121213", icon: appIcon() });
     gameWin.setAlwaysOnTop(true, "screen-saver");
-    gameWin.webContents.setWindowOpenHandler(({ url: target }) => {
-      if (/^https?:\/\//.test(target)) void shell.openExternal(target);
-      return { action: "deny" };
-    });
-    gameWin.webContents.on("will-navigate", (event, target) => {
-      if (!target.startsWith(`${base}/`)) event.preventDefault();
-    });
   } else gameWin.setBounds(bounds);
   await gameWin.loadURL(`${base}/#/game/${encodeURIComponent(r.chatId)}${r.file ? `/${encodeURIComponent(r.file)}` : ""}`);
   gameWin.show();
@@ -905,23 +890,7 @@ async function toggleTextHelper(coreUrl: string): Promise<void> {
   const height = Math.min(600, area.height - 20);
   const bounds = { x: Math.max(area.x + 10, Math.min(at.x + 12, area.x + area.width - width - 10)), y: Math.max(area.y + 10, Math.min(at.y + 12, area.y + area.height - height - 10)), width, height };
   if (!textWin || textWin.isDestroyed()) {
-    textWin = new BrowserWindow({
-      ...bounds,
-      frame: false,
-      skipTaskbar: true,
-      alwaysOnTop: true,
-      backgroundColor: "#121213",
-      show: false,
-      icon: appIcon(),
-      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: join(import.meta.dirname, "preload.cjs") },
-    });
-    textWin.webContents.setWindowOpenHandler(({ url: target }) => {
-      if (/^https?:\/\//.test(target)) void shell.openExternal(target);
-      return { action: "deny" };
-    });
-    textWin.webContents.on("will-navigate", (event, target) => {
-      if (!target.startsWith(`${base}/`)) event.preventDefault();
-    });
+    textWin = appWindow({ base, bounds, backgroundColor: "#121213", icon: appIcon() });
     // Clicking back into the other app puts the helper away, as a popup should.
     textWin.on("blur", () => textWin?.hide());
   } else textWin.setBounds(bounds);
@@ -1007,26 +976,8 @@ async function toggleLens(coreUrl: string): Promise<void> {
   if (!r.id) return;
   const bounds = d.bounds;
   if (!lensWin || lensWin.isDestroyed()) {
-    lensWin = new BrowserWindow({
-      ...bounds,
-      frame: false,
-      skipTaskbar: true,
-      alwaysOnTop: true,
-      resizable: false,
-      movable: false,
-      backgroundColor: "#000000",
-      show: false,
-      icon: appIcon(),
-      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: join(import.meta.dirname, "preload.cjs") },
-    });
+    lensWin = appWindow({ base, bounds, backgroundColor: "#000000", icon: appIcon(), extra: { resizable: false, movable: false } });
     lensWin.setAlwaysOnTop(true, "screen-saver");
-    lensWin.webContents.setWindowOpenHandler(({ url: target }) => {
-      if (/^https?:\/\//.test(target)) void shell.openExternal(target);
-      return { action: "deny" };
-    });
-    lensWin.webContents.on("will-navigate", (event, target) => {
-      if (!target.startsWith(`${base}/`)) event.preventDefault();
-    });
   } else lensWin.setBounds(bounds);
   await lensWin.loadURL(`${base}/#/lens/${encodeURIComponent(r.id)}?overlay=1`);
   lensWin.show();
@@ -1065,25 +1016,9 @@ async function toggleDictation(coreUrl: string): Promise<void> {
   const height = 64;
   const bounds = { x: Math.round(area.x + (area.width - width) / 2), y: area.y + area.height - height - 24, width, height };
   if (!dictWin || dictWin.isDestroyed()) {
-    dictWin = new BrowserWindow({
-      ...bounds,
-      frame: false,
-      resizable: false,
-      skipTaskbar: true,
-      alwaysOnTop: true,
-      // Never takes the focus: the app being typed in keeps it.
-      focusable: false,
-      transparent: false,
-      backgroundColor: "#18181a",
-      show: false,
-      icon: appIcon(),
-      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: join(import.meta.dirname, "preload.cjs") },
-    });
+    // Never takes the focus (focusable: false): the app being typed in keeps it. Its page opens no links at all.
+    dictWin = appWindow({ base, bounds, backgroundColor: "#18181a", icon: appIcon(), openLinks: false, extra: { resizable: false, focusable: false, transparent: false } });
     dictWin.setAlwaysOnTop(true, "screen-saver");
-    dictWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    dictWin.webContents.on("will-navigate", (event, target) => {
-      if (!target.startsWith(`${base}/`)) event.preventDefault();
-    });
     // The first time: load the bar (it starts listening as it opens). Later presses reuse it, already loaded, so
     // listening starts at once and the first words are not lost (a reload took about a second).
     await dictWin.loadURL(`${base}/#/dictate`);
