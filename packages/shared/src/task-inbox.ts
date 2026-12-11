@@ -7,6 +7,7 @@
 import type { InboxModel } from "./inbox-models.js";
 import type { AgentLabel } from "./agent-label.js";
 import { freeTierTrains } from "./training-risk.js";
+import { isTextModelId, textModelsOnly } from "./text-models.js";
 import type { ClaudeSettings, ClaudeState } from "./claude-code.js";
 import type { InboxCounts } from "./inbox-counts.js";
 
@@ -243,8 +244,34 @@ export function isOpenrouterFreeModel(id: string): boolean {
 
 /** Cloudflare Workers AI: the free 10,000 Neurons a day (resets 00:00 UTC) cover only a few small tasks. */
 const isCloudflareModel = (id: string): boolean => /^cloudflare-ai\/@cf\/[\w./:-]+$/.test(id);
-/** Gemini's free tier: the Flash and Flash-Lite models only (never Pro). */
-const isGeminiFree = (id: string): boolean => /^gemini\/(models\/)?gemini-[\w.-]*flash[\w.-]*$/i.test(id);
+/**
+ * Gemini's free tier: the Flash and Flash-Lite text models only (never Pro, and never the speech, audio, live or
+ * picture models whose names also hold "flash", such as `gemini-2.5-flash-preview-tts`).
+ */
+const isGeminiFree = (id: string): boolean => /^gemini\/(models\/)?gemini-[\w.-]*flash[\w.-]*$/i.test(id) && isTextModelId(id);
+
+/** Gemini models known to run code tasks well, best first (compared without the `models/` part). */
+export const GEMINI_CODE_GOOD: readonly string[] = ["gemini/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"];
+
+/**
+ * Orders free Gemini models for a code task: the known good ones first ({@link GEMINI_CODE_GOOD}), then stable before
+ * preview/experimental, then Flash before Flash-Lite. Only free text models are kept.
+ *
+ * @param listed - The models the Gemini connection lists.
+ */
+export function geminiCodeOrder(listed: readonly string[]): string[] {
+  const plain = (id: string): string => id.replace(/^gemini\/models\//i, "gemini/").toLowerCase();
+  const good = (id: string): number => {
+    const i = GEMINI_CODE_GOOD.indexOf(plain(id));
+    return i < 0 ? GEMINI_CODE_GOOD.length : i;
+  };
+  const rank = (id: string): number[] => [good(id), Number(/preview|exp/i.test(id)), Number(/lite/i.test(id))];
+  return listed.filter(isGeminiFree).sort((a, b) => {
+    const ra = rank(a);
+    const rb = rank(b);
+    return ra[0]! - rb[0]! || ra[1]! - rb[1]! || ra[2]! - rb[2]!;
+  });
+}
 
 /** Services that are chat/research only: too small for an agent loop, never in the inbox's coder order. */
 export const CHAT_ONLY_PROVIDERS: readonly string[] = ["sambanova", "cohere", "ollama-cloud"];
@@ -270,7 +297,7 @@ export const FREE_PROVIDERS: readonly FreeProvider[] = [
   // Workers AI: ~10,000 Neurons a day for every account; the best coding model it lists (low priority: a small allowance).
   { id: "cloudflare-ai", name: "Cloudflare", trainsOnData: freeTierTrains("cloudflare-ai"), allowed: isCloudflareModel, pick: (l) => l.filter((m) => isCloudflareModel(m) && /coder/i.test(m)).slice(0, 1) },
   // Gemini's free key: Flash first, then Flash-Lite; Google's free tier may use prompts to improve its products.
-  { id: "gemini", name: "Gemini", trainsOnData: freeTierTrains("gemini"), allowed: isGeminiFree, pick: (l) => l.filter(isGeminiFree).sort((a, b) => Number(/lite/i.test(a)) - Number(/lite/i.test(b))).slice(0, 2) },
+  { id: "gemini", name: "Gemini", trainsOnData: freeTierTrains("gemini"), allowed: isGeminiFree, pick: (l) => geminiCodeOrder(l).slice(0, 2) },
   // The free "Experiment" plan: 1 request/s; its data may train models.
   { id: "mistral", name: "Mistral", trainsOnData: freeTierTrains("mistral"), allowed: (id) => /^mistral\/[\w.:-]+$/.test(id), pick: (l) => coderFirst(l.filter((m) => m.startsWith("mistral/")), 2) },
   // The free trial key (testing and evaluation only): ~40 requests/min; its data may train models.
@@ -314,7 +341,7 @@ export const RELAY_PROVIDERS: readonly RelayProvider[] = [
     id: "ghostcli",
     name: "GhostCLI",
     allowed: (id) => /^ghostcli\/[\w./:-]+$/.test(id),
-    pick: (l) => l.filter((m) => m.startsWith("ghostcli/") && !/haiku|mini|nano|flash/i.test(m)).sort((a, b) => relayRank(a) - relayRank(b)).slice(0, 3),
+    pick: (l) => l.filter((m) => m.startsWith("ghostcli/") && isTextModelId(m) && !/haiku|mini|nano|flash/i.test(m)).sort((a, b) => relayRank(a) - relayRank(b)).slice(0, 3),
   },
 ];
 
@@ -412,7 +439,8 @@ export const isFreeOpencodeModel = (id: string): boolean => OPENCODE_FREE_MODELS
  * @param relayOk - This task passed {@link safeForRelay} and the relay is on (default false).
  */
 export function inboxModelAllowed(id: string, freeTrainingOk = false, relayOk = false): boolean {
-  if (CHAT_ONLY_PROVIDERS.some((p) => id.startsWith(`${p}/`))) return false;
+  // A speech, picture or embedding model never runs a task, whatever service it is on.
+  if (!isTextModelId(id) || CHAT_ONLY_PROVIDERS.some((p) => id.startsWith(`${p}/`))) return false;
   if (relayProviderOf(id)) return relayOk;
   const fp = freeProviderOf(id);
   if (fp) return !fp.trainsOnData || freeTrainingOk;
@@ -469,7 +497,8 @@ export function safeForTrainingProvider(t: { kind?: string; risk?: string; size?
  * @param freeTrainingOk - The user's setting.
  */
 export function freeModelsFor(listed: Readonly<Record<string, readonly string[]>>, freeTrainingOk = false): string[] {
-  return FREE_PROVIDERS.filter((p) => (freeTrainingOk || !p.trainsOnData) && listed[p.id]).flatMap((p) => p.pick(listed[p.id]!));
+  // Text models only: a speech, picture or embedding model in a connection's list can never run a code task.
+  return FREE_PROVIDERS.filter((p) => (freeTrainingOk || !p.trainsOnData) && listed[p.id]).flatMap((p) => p.pick(textModelsOnly(listed[p.id]!)));
 }
 
 /**
