@@ -26,13 +26,14 @@ export const STATUS_TOOL_KIND = {
   task_sensitivity_status: "task-sensitivity",
   step_permissions_status: "step-permissions",
   autonomy_budget_status: "autonomy-budget",
+  sites_status: "sites",
 } as const;
 
 /** One of the three surfaces' data kinds (also its surface id). */
 export type StatusKind = (typeof STATUS_TOOL_KIND)[keyof typeof STATUS_TOOL_KIND];
 
 /** The English titles of the items (the cards show the owner's language themselves). */
-const TITLE: Record<StatusKind, string> = { "task-sensitivity": "Sensitive tasks", "stuck-stop": "Stop what is stuck", "step-permissions": "Agent approvals and permissions", "autonomy-budget": "Autonomy budget", "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", "limit-fallback": "Limit fallback", dispatcher: "Task dispatcher", "agent-board": "All agents", logs: "Logs", "own-network": "My Tailscale network", processor: "Models in memory", "device-target": "Where heavy work runs", schedule: "Autonomous work hours", "computer-help": "After a Windows update" };
+const TITLE: Record<StatusKind, string> = { "task-sensitivity": "Sensitive tasks", "stuck-stop": "Stop what is stuck", "step-permissions": "Agent approvals and permissions", "autonomy-budget": "Autonomy budget", sites: "Sites", "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", "limit-fallback": "Limit fallback", dispatcher: "Task dispatcher", "agent-board": "All agents", logs: "Logs", "own-network": "My Tailscale network", processor: "Models in memory", "device-target": "Where heavy work runs", schedule: "Autonomous work hours", "computer-help": "After a Windows update" };
 
 /**
  * The waiting tasks the dispatcher has placed, in its order (rank 1 first), at most `max` of them.

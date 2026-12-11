@@ -56,6 +56,7 @@ const BUDGET_KB: Record<string, number> = {
   autonomy: 5, // 2026-12-06: pages/AutonomySurface.tsx + PrRow.tsx + the shared shell; measured 4.5 KB (6.1 before PrRow left CodeTab.tsx)
   "limit-fallback": 4, // 2026-12-09: settings/LimitFallbackSurface.tsx + the shared row; not measured yet (guess)
   "autonomy-budget": 3.5, // 2026-12-10: settings/AutonomyBudgetSurface.tsx + AutonomyBudgetRow.tsx + the shared shell: estimate until `pnpm measure:surfaces` runs
+  sites: 3.2, // 2026-12-11: settings/SitesSurface.tsx + SitesRows.tsx (shared with Settings › Sites) + sites-view.ts + the shared shell; measured 2.4 KB, budget ~1.3x
   "step-permissions": 4, // 2026-12-10: settings/StepPermissionsSurface.tsx + pages/StepTiers.tsx (approval card, tier chips, rules list) + the shared shell: estimate until `pnpm measure:surfaces` runs
   "task-sensitivity": 5, // 2026-12-10: measured 4.6 KB; 2026-12-10: pages/TaskSensitivitySurface.tsx + SensitivityChip.tsx + the shared shell: estimate until `pnpm measure:surfaces` runs
   "stuck-stop": 3.5, // 2026-12-10: settings/StuckStopSurface.tsx (card + panel around StuckStopRow) + the shared shell: estimate until `pnpm measure:surfaces` runs
