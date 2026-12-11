@@ -136,9 +136,23 @@ export interface ReleasePlan {
   mainCi?: "none" | "pending" | "success" | "failure";
 }
 
+/** The repository's `.kesher/automerge.yml` as read from the base branch (core/automerge-policy.ts). */
+export interface AutomergePolicyView {
+  file: string;
+  maxFiles: number;
+  maxLines: number;
+  /** Gitignore-style patterns; empty: anywhere the inbox allows. */
+  allowedPaths: string[];
+  forbiddenPaths: string[];
+  /** Why the file could not be read; auto-merge is off until it is fixed. */
+  error?: string;
+}
+
 /** GET /api/autonomy: the review list, the settings and the release state. */
 export interface AutonomyView {
   settings: AutonomySettings;
+  /** The repository's auto-merge policy file, when it has one: it can only tighten `settings`. */
+  policy?: AutomergePolicyView;
   /** Why the loop cannot work now (no GitHub account, no project, not a GitHub remote), or undefined. */
   blocked?: string;
   prs: AutonomyPr[];

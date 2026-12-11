@@ -20,6 +20,10 @@ test("the autonomy text has the four counts, the rule and the release", () => {
   assert.match(t, /≤8 files and ≤300 lines/);
   assert.match(t, /Self-release: dry-run \(on hold: 0\.6\.9 rolled back\)/);
   assert.match(autonomyText({ ...v, settings: { ...AUTONOMY_DEFAULTS, autoMerge: false } }), /Auto-merge: off/);
+  const policy = { file: ".kesher/automerge.yml", maxFiles: 5, maxLines: 150, allowedPaths: ["docs/"], forbiddenPaths: [] };
+  assert.match(autonomyText({ ...v, policy }), /Repository policy \.kesher\/automerge\.yml: ≤5 files, ≤150 lines, only in docs\/ \(the stricter/);
+  assert.match(autonomyText({ ...v, policy: { ...policy, error: "bad" } }), /could not be read \(bad\)/);
+  assert.doesNotMatch(t, /Repository policy/);
 });
 
 test("the stale-move text: off, the default 12 h, and the history line", () => {

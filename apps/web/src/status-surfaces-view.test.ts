@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AUTONOMY_DEFAULTS, type AutonomyPr } from "@kesher/shared";
-import { autoMergeRule, autonomyCounts, loadState, rankedWaiting, recentRollback, releaseLine, ROLLBACK_SHOW_MS, staleCount, statusFromResult, whyWords } from "./status-surfaces-view.js";
+import { autoMergeRule, autonomyCounts, loadState, policyLine, rankedWaiting, recentRollback, releaseLine, ROLLBACK_SHOW_MS, staleCount, statusFromResult, whyWords } from "./status-surfaces-view.js";
 import { BUILT_IN } from "./surfaces.js";
 
 test("each tool's result opens only its own surface", () => {
@@ -65,4 +65,13 @@ test("whyWords: 'no review' is a plain sentence in both languages (waiting, or n
   assert.match(whyWords("no review", 3).en, /No model answered after 3 tries/);
   assert.deepEqual(whyWords("reviewer: doubtful — changes the retry limit"), { he: "reviewer: doubtful — changes the retry limit", en: "reviewer: doubtful — changes the retry limit" });
   assert.equal(staleCount([{ stale: true }, {}, { stale: true }] as AutonomyPr[]), 2);
+});
+
+test("policyLine: the repository's automerge.yml in one line, or why it stopped auto-merge (r-20261205-66)", () => {
+  assert.equal(policyLine(undefined), undefined);
+  const p = { file: ".kesher/automerge.yml", maxFiles: 5, maxLines: 150, allowedPaths: ["apps/web/src/", "docs/"], forbiddenPaths: ["*.lock"] };
+  assert.match(policyLine(p)!.en, /≤5 files, ≤150 lines, only in apps\/web\/src\/, docs\/, not in \*\.lock\. The stricter/);
+  assert.match(policyLine(p)!.he, /עד 5 קבצים ו-150 שורות/);
+  assert.match(policyLine({ ...p, allowedPaths: ["a", "b", "c", "d", "e", "f"] })!.en, /d \+2/);
+  assert.match(policyLine({ ...p, error: "unknown key \"x\"" })!.en, /could not be read .*stopped/);
 });

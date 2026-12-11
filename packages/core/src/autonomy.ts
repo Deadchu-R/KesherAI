@@ -22,10 +22,11 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { autonomySettingsOf, failedRunAlerts, isSecurityFile, isStalePr, prAgeDays, redactLeaks, REVIEW_BACKOFF_MS, REVIEW_MAX_TRIES, type AutonomyPr, type AutonomySettings, type AutonomyView, type InboxCheck, type InboxTaskView, type ReleasePlan } from "@kesher/shared";
+import { autonomySettingsOf, failedRunAlerts, isSecurityFile, isStalePr, prAgeDays, redactLeaks, REVIEW_BACKOFF_MS, REVIEW_MAX_TRIES, type AutomergePolicyView, type AutonomyPr, type AutonomySettings, type AutonomyView, type InboxCheck, type InboxTaskView, type ReleasePlan } from "@kesher/shared";
 import { parseReview, reviewPrompt, type ReviewVerdict } from "./agent-watch.js";
 import type { Checks, PrInfo } from "./github-pr.js";
 import { checkPaths } from "./inbox-policy.js";
+import { AUTOMERGE_POLICY_FILE, policyWhy, readPolicyView, tightenSettings } from "./automerge-policy.js";
 import { pushAllowed, taskSize, validBranchName } from "./task-inbox.js";
 import type { SelfWorkState } from "./self-work.js";
 
@@ -82,8 +83,9 @@ export function autoMergeWhy(c: ChangeFacts, s: Pick<AutonomySettings, "autoMerg
  * Files that never merge by themselves even when small (security scan 30.11): dependencies and their lock file (a new
  * package runs code at install), build and release scripts, the hub, the server's routes and entry points, and the
  * desktop app's main process and preload: what other devices or the internet reach, or what runs with full rights.
+ * Also the repository's own policy folder `.kesher/` (automerge.yml): a PR never loosens the rules that judge it.
  */
-const OWNER_REVIEW_PATH = /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.yarnrc\.yml)$|^scripts\/|^apps\/hub\/src\/|^apps\/android\/plugins\/|(^|\/)src\/routes\/|(^|\/)src\/(server|main|preload)\.c?ts$|(^|\/)(oauth|mcp|tunnel|firewall|guests?|remote-[\w-]+|privacy-[\w-]+|web-build-server)\.ts$/;
+const OWNER_REVIEW_PATH = /^\.kesher\/|(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.yarnrc\.yml)$|^scripts\/|^apps\/hub\/src\/|^apps\/android\/plugins\/|(^|\/)src\/routes\/|(^|\/)src\/(server|main|preload)\.c?ts$|(^|\/)(oauth|mcp|tunnel|firewall|guests?|remote-[\w-]+|privacy-[\w-]+|web-build-server)\.ts$/;
 
 /** Lines added + removed. */
 export function linesOf(files: ReadonlyArray<{ added: number; removed: number }>): number {
@@ -461,12 +463,31 @@ export class AutonomyLoop {
     return slug ? { repo, slug } : { blocked: "The project's origin is not a GitHub repository." };
   }
 
+  /** The policy file as the last pass read it. */
+  private policy?: AutomergePolicyView;
+
+  /**
+   * Reads `.kesher/automerge.yml` from the base branch (origin's first, then the local one), never from a PR's branch.
+   *
+   * @param repo - The project folder.
+   * @returns The policy's view; undefined when the base branch has no such file.
+   */
+  private async readPolicy(repo: string): Promise<AutomergePolicyView | undefined> {
+    for (const ref of [`origin/${BASE}`, BASE]) {
+      const r = await this.d.git(repo, ["show", `${ref}:${AUTOMERGE_POLICY_FILE}`]).catch(() => ({ code: 1, out: "" }));
+      if (r.code === 0) return readPolicyView(r.out);
+    }
+    return undefined;
+  }
+
   /** The review list, the settings and the release state (GET /api/autonomy). */
   async view(): Promise<AutonomyView> {
     const st = await this.load();
     const w = await this.where().catch(() => ({ blocked: "The project could not be read." }));
+    const policy = "blocked" in w ? undefined : await this.readPolicy(w.repo);
     return {
       settings: this.settings(),
+      ...(policy ? { policy } : {}),
       ...("blocked" in w ? { blocked: w.blocked } : {}),
       prs: st.prs.slice(-60).reverse().map((p) => ({ ...p, ageDays: prAgeDays(p.openedAt, this.now()), ...(isStalePr(p, this.now()) ? { stale: true } : {}) })),
       mergedSinceRelease: st.mergedSinceRelease,
@@ -485,10 +506,12 @@ export class AutonomyLoop {
     if (this.busy) return;
     this.busy = true;
     try {
-      const s = this.settings();
       const st = await this.load();
       const w = await this.where();
       if ("blocked" in w) return;
+      // The repository's .kesher/automerge.yml (from the base branch) can only make the settings stricter.
+      this.policy = await this.readPolicy(w.repo);
+      const s = tightenSettings(this.settings(), this.policy);
       if (s.prs) await this.openNew(w, s, st);
       await this.follow(w, s, st);
       // After follow, so the CI it just read is current; an "ok" is merged by the next pass's follow.
@@ -617,12 +640,13 @@ export class AutonomyLoop {
         continue;
       }
       const paths = this.d.paths();
-      let why = autoMergeWhy({ ...c, ...paths, checksOk: c.checks.every((k) => k.ok), review: "ok" }, s);
+      const policy = policyWhy(c.files.map((f) => f.path), this.policy);
+      let why = [...autoMergeWhy({ ...c, ...paths, checksOk: c.checks.every((k) => k.ok), review: "ok" }, s), ...policy];
       // The second review pass runs only when everything else allows an automatic merge (it costs a model turn).
       let verdict: ReviewVerdict | undefined;
       if (!why.length) {
         verdict = await this.reviewPass(c);
-        why = autoMergeWhy({ size: c.size, files: c.files, ...paths, checksOk: true, ...(verdict ? { review: verdict.verdict } : {}) }, s);
+        why = [...autoMergeWhy({ size: c.size, files: c.files, ...paths, checksOk: true, ...(verdict ? { review: verdict.verdict } : {}) }, s), ...policy];
         // The reviewer's one-line reason replaces the bare verdict.
         if (verdict && verdict.verdict !== "ok") why = [reviewWhyLine(verdict)];
       }

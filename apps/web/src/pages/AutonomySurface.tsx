@@ -9,7 +9,7 @@ import type { AutonomyView, ReleaseMode } from "@kesher/shared";
 import { api, isRemote } from "../api";
 import { toast } from "../library";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurfaceShell";
-import { autoMergeRule, autonomyCounts, loadState, RELEASE_MODE, releaseLine } from "../status-surfaces-view";
+import { autoMergeRule, autonomyCounts, loadState, policyLine, RELEASE_MODE, releaseLine } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { PlanNowButton, PrRow, StaleBar } from "./PrRow";
 
@@ -32,10 +32,12 @@ function Counts({ v }: { v: AutonomyView }) {
 function Lines({ v }: { v: AutonomyView }) {
   const rule = autoMergeRule(v.settings);
   const rel = releaseLine(v);
+  const policy = policyLine(v.policy);
   return (
     <div className="stack small status-lines">
       {v.blocked && <span className="error" dir="auto">⚠ {v.blocked}</span>}
       <span dir="auto">{L(rule.he, rule.en)}</span>
+      {policy && <span className={v.policy?.error ? "error" : undefined} dir="auto">{L(policy.he, policy.en)}</span>}
       <span dir="auto">{L(rel.he, rel.en)}</span>
     </div>
   );
