@@ -1,0 +1,153 @@
+{
+  "group": "עיצוב · Design",
+  "now": "2026-12-11T19:05:00Z",
+  "boards": [
+    {
+      "id": "FigmaCommentsList",
+      "title": "Figma: רשימת תגובות עם מצבי פתרון וקיפול תשובות",
+      "route": "#/figma/comments/file-123",
+      "height": {
+        "desktop": 900,
+        "phone": 844
+      },
+      "mocks": [
+        {
+          "url": "**/api/figma/comments*",
+          "json": {
+            "fileKey": "file-123",
+            "fileName": "Mobile App Redesign v2.4 - Final Review with long name that truncates.fig",
+            "comments": [
+              {
+                "id": "cmt-1",
+                "author": "דנה כהן",
+                "avatarColor": "#e57373",
+                "text": "הכפתור הזה לא נגיש מספיק לקוראי מסך, צריך להוסיף aria-label מתאים.",
+                "createdAt": { "$ago": "2h" },
+                "resolved": false,
+                "replies": [
+                  {
+                    "id": "cmt-1-r1",
+                    "author": "רועי",
+                    "avatarColor": "#98a3ff",
+                    "text": "סידרתי, הוספתי תווית בעברית ובאנגלית.",
+                    "createdAt": { "$ago": "1h" }
+                  }
+                ]
+              },
+              {
+                "id": "cmt-2",
+                "author": "נועה לוי",
+                "avatarColor": "#81c784",
+                "text": "הצבע כאן לא תואם ל-design system שלנו, אפשר לעדכן ל-#98a3ff?",
+                "createdAt": { "$ago": "5h" },
+                "resolved": true,
+                "replies": []
+              },
+              {
+                "id": "cmt-3",
+                "author": "מערכת",
+                "avatarColor": "#ffb74d",
+                "text": "ייצוא אוטומטי הסתיים בהצלחה.",
+                "createdAt": { "$ago": "1d" },
+                "resolved": false,
+                "replies": []
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".figma-comment-item" },
+        { "click": ".figma-reply-toggle" }
+      ]
+    },
+    {
+      "id": "FigmaCommentsCompose",
+      "title": "Figma: תיבת שליחת תגובה חדשה עם אינדיקטור שליחה",
+      "route": "#/figma/comments/file-123",
+      "height": {
+        "desktop": 400,
+        "phone": 360
+      },
+      "mocks": [
+        {
+          "url": "**/api/figma/comments*",
+          "json": {
+            "fileKey": "file-123",
+            "fileName": "Empty State Test.fig",
+            "comments": []
+          }
+        },
+        {
+          "url": "**/api/figma/comment",
+          "method": "POST",
+          "json": { "ok": true, "id": "cmt-new" }
+        }
+      ],
+      "steps": [
+        { "wait": ".figma-compose-box" },
+        { "type": ".figma-compose-input", "text": "תגובה חדשה לבדיקה" },
+        { "click": ".figma-send-btn" }
+      ]
+    },
+    {
+      "id": "FigmaCommentsError",
+      "title": "Figma: מצב שגיאה בטעינת תגובות עם כפתור ניסיון חוזר",
+      "route": "#/figma/comments/file-err",
+      "height": {
+        "desktop": 500,
+        "phone": 440
+      },
+      "mocks": [
+        {
+          "url": "**/api/figma/comments*",
+          "status": 503,
+          "json": { "error": "Service Unavailable" }
+        }
+      ],
+      "steps": [
+        { "wait": ".figma-error-state" },
+        { "click": ".figma-retry-btn" }
+      ]
+    },
+    {
+      "id": "FigmaCommentsChatCard",
+      "title": "צ'אט: כרטיסיית תגובות Figma בתוך שיחה עם קישור למסך מלא",
+      "route": "#/c/c-figma",
+      "height": {
+        "desktop": 700,
+        "phone": 600
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c-figma",
+          "json": {
+            "id": "c-figma",
+            "title": "סקירת עיצוב Figma",
+            "kind": "design",
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "10m" },
+                "type": "assistant",
+                "surface": "figma-comments",
+                "data": {
+                  "fileKey": "file-123",
+                  "fileName": "Mobile App Redesign.fig",
+                  "summary": "3 תגובות פתוחות, 1 נפתרה",
+                  "previewComments": [
+                    { "author": "דנה", "text": "נגישות בכפתור הראשי..." },
+                    { "author": "נועה", "text": "צבע לא תואם..." }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".surface-figma-comments" }
+      ]
+    }
+  ]
+}
