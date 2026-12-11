@@ -1583,7 +1583,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       const path = (req.url ?? "").split("?")[0] ?? "";
       const origin = typeof req.headers.origin === "string" ? req.headers.origin : "";
       const open = path.startsWith("/v1");
-      cb(null, { origin: open ? true : !!origin && allowedOrigin(origin, req.headers.host, path) });
+      cb(null, { origin: open ? true : !!origin && allowedOrigin(origin, req.headers.host, path, isLocalRequest(req)) });
     },
   });
   const apiKeys = new ApiKeys(() => config.apiKeys, persist);
