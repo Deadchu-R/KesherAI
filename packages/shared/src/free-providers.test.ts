@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { freeModelsFor, inboxModelAllowed, isFreeOpencodeModel, isOpenrouterFreeModel, safeForTrainingProvider } from "./task-inbox.js";
+import { freeModelsFor, freeProviderOf, geminiCodeOrder, inboxModelAllowed, isFreeOpencodeModel, isOpenrouterFreeModel, safeForTrainingProvider } from "./task-inbox.js";
 
 test("OpenRouter: only :free ids and the free router are free; paid ids are refused in the inbox", () => {
   assert.equal(isOpenrouterFreeModel("openrouter/openrouter/free"), true);
@@ -72,4 +72,28 @@ test("the free cloud helpers' keys serve the inbox too, with the same free-only 
   assert.equal(isFreeOpencodeModel("fc-zhipu/glm-5.3"), false);
   assert.equal(isFreeOpencodeModel("fc-cloudflare/@cf/qwen/qwen2.5-coder-32b-instruct"), true);
   assert.equal(inboxModelAllowed("fc-openrouter/anthropic/claude-opus-5-5", true), false);
+});
+
+test("Gemini: a TTS, audio, live or image 'flash' model is never picked for a code task (the bad pick seen on the PC)", () => {
+  // What a Gemini key lists, with the speech and audio models first (the order the bug came from).
+  const gemini = [
+    "gemini/models/gemini-2.5-flash-preview-tts",
+    "gemini/models/gemini-2.5-flash-native-audio-preview-09-2025",
+    "gemini/models/gemini-live-2.5-flash-preview",
+    "gemini/models/gemini-2.5-flash-image",
+    "gemini/models/gemini-2.5-flash-lite",
+    "gemini/models/gemini-2.5-flash-preview-09-2025",
+    "gemini/models/gemini-2.5-flash",
+  ];
+  assert.deepEqual(freeModelsFor({ gemini }, true), ["gemini/models/gemini-2.5-flash", "gemini/models/gemini-2.5-flash-lite"]);
+  assert.deepEqual(geminiCodeOrder(gemini), ["gemini/models/gemini-2.5-flash", "gemini/models/gemini-2.5-flash-lite", "gemini/models/gemini-2.5-flash-preview-09-2025"]);
+  // The guard and the provider lookup refuse it too (a saved setting or a task's own model).
+  assert.equal(inboxModelAllowed("gemini/models/gemini-2.5-flash-preview-tts", true), false);
+  assert.equal(freeProviderOf("gemini/models/gemini-2.5-flash-preview-tts"), undefined);
+  assert.equal(freeProviderOf("gemini/models/gemini-2.5-flash")?.id, "gemini");
+  // Only speech models listed: no Gemini model at all rather than a useless one.
+  assert.deepEqual(freeModelsFor({ gemini: ["gemini/models/gemini-2.5-flash-preview-tts"] }, true), []);
+  // Other services' non-text models are skipped as well.
+  assert.deepEqual(freeModelsFor({ mistral: ["mistral/mistral-embed", "mistral/mistral-ocr-latest", "mistral/codestral-latest"] }, true), ["mistral/codestral-latest"]);
+  assert.deepEqual(freeModelsFor({ "nvidia-nim": ["nvidia-nim/nvidia/nv-embedcode-7b-v1", "nvidia-nim/qwen/qwen3-coder"] }, true), ["nvidia-nim/qwen/qwen3-coder"]);
 });

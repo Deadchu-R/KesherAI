@@ -22,3 +22,8 @@ test("fallback list: the loaded local model first, other local ones by coding st
   assert.equal(new Set(list).size, list.length);
   assert.deepEqual(fallbackModelList([], "x"), []);
 });
+
+test("fallback list: a free service's speech or picture model listed as chat is never a fallback", () => {
+  const list = fallbackModelList([m("zai/glm-4.7-flash-tts", "cloud"), m("openrouter/openai/gpt-4o-mini-tts:free", "cloud"), m("zai/glm-4.7-flash", "cloud")]);
+  assert.deepEqual(list, ["zai/glm-4.7-flash"]);
+});

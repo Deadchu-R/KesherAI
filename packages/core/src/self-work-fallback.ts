@@ -1,4 +1,4 @@
-import { FREE_PROVIDERS, isFreeOpencodeModel } from "@kesher/shared";
+import { FREE_PROVIDERS, isFreeOpencodeModel, isTextModelId } from "@kesher/shared";
 import { pickCodeModel, type CandidateModel } from "./code-model.js";
 
 /**
@@ -22,7 +22,8 @@ export function fallbackModelList(models: readonly CandidateModel[], loaded?: st
     rest = rest.filter((m) => m.id !== pick!.id);
   }
   for (const m of models) {
-    if (m.category !== "chat" || m.location !== "cloud") continue;
+    // Text models only: a speech or picture model listed as "chat" by its provider cannot run self-work.
+    if (m.category !== "chat" || m.location !== "cloud" || !isTextModelId(m.id)) continue;
     if (FREE_PROVIDERS.some((p) => !p.trainsOnData && p.allowed(m.id)) || isFreeOpencodeModel(m.id)) add(m.id);
   }
   return out;
