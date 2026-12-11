@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import Fastify from "fastify";
+import { ANDROID_APP_ORIGIN } from "@kesher/shared";
 import { PLUGIN_FILES_KEY, allowedOrigin, clientAddress, isLocalRequest, registerRemoteAuth } from "./auth.js";
 
 async function app() {
@@ -42,12 +43,15 @@ test("other websites cannot use KesherAI's API, even from this computer", async 
   await a.close();
 });
 
-test("the Android app (http://localhost) still reaches the computer from the phone, with its key", async () => {
+test("the Android app (its own https name) reaches the computer from the phone, with its key", async () => {
   const a = await app();
-  const phone = { remoteAddress: "192.168.1.20", headers: { host: "192.168.1.5:7420", origin: "http://localhost" } };
+  const phone = { remoteAddress: "192.168.1.20", headers: { host: "192.168.1.5:7420", origin: ANDROID_APP_ORIGIN } };
   // From another device the origin is allowed; the key is what lets it in.
   assert.equal((await a.inject({ url: "/api/settings", ...phone })).statusCode, 401);
   assert.equal((await a.inject({ url: "/api/settings", ...phone, headers: { ...phone.headers, authorization: "Bearer secret-token-123" } })).statusCode, 200);
+  // localhost is no longer the app: refused from another device too, key or not.
+  const old = { ...phone, headers: { ...phone.headers, origin: "http://localhost", authorization: "Bearer secret-token-123" } };
+  assert.equal((await a.inject({ url: "/api/settings", ...old })).statusCode, 403);
   // capacitor://localhost (Capacitor's iOS origin) is unchanged.
   assert.equal((await a.inject({ url: "/api/settings", headers: { host: "localhost:7420", origin: "capacitor://localhost" } })).statusCode, 200);
   await a.close();
@@ -80,8 +84,11 @@ test("encoded paths are checked as the router reads them", async () => {
 
 test("allowedOrigin", () => {
   // The Android app's origin: from another device only (where a key is required), never as this computer.
-  assert.equal(allowedOrigin("http://localhost", "192.168.1.5:7420", "/api/health"), true);
-  assert.equal(allowedOrigin("https://localhost", "192.168.1.5:7420", "/api/health"), true);
+  assert.equal(allowedOrigin(ANDROID_APP_ORIGIN, "192.168.1.5:7420", "/api/health"), true);
+  assert.equal(allowedOrigin(ANDROID_APP_ORIGIN, "localhost:7420", "/api/health", true), false);
+  // localhost is not the app any more, from anywhere (architecture audit Q8).
+  assert.equal(allowedOrigin("http://localhost", "192.168.1.5:7420", "/api/health"), false);
+  assert.equal(allowedOrigin("https://localhost", "192.168.1.5:7420", "/api/health"), false);
   assert.equal(allowedOrigin("http://localhost", "localhost:7420", "/api/health", true), false);
   assert.equal(allowedOrigin("https://localhost", "127.0.0.1:7420", "/api/health", true), false);
   assert.equal(allowedOrigin("capacitor://localhost", "localhost:7420", "/api/health", true), true);

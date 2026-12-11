@@ -66,6 +66,7 @@ export * from "./link-beacon.js";
 export * from "./direct-path.js";
 export * from "./connect-why.js";
 export * from "./server-link.js";
+export * from "./android-app.js";
 export * from "./fanout-trace.js";
 export * from "./release-check.js";
 export * from "./relay-transport.js";

@@ -1,14 +1,14 @@
 # Waiting on Roee (kept short; Claude repeats the open ones in the morning message)
 
 Decisions
-- Architecture audit: Q1-Q8 approved (Q4-Q8 on 11.12) and merged into main 11.12, not released. Open: Q8 as built is an interim fix (bare http://localhost refused only from this computer; the phone app keeps its origin). Moving the Android app to its own origin loses its local data (computers list with keys, phone chats, recordings) unless a native storage step comes first: keep the interim fix, or move with a re-pair, or move in two releases (docs/ARCHITECTURE_AUDIT_PLANS.md). The Structural refactors R1-R11 still wait for his pick.
+- Architecture audit: Q1-Q8 approved (Q4-Q8 on 11.12); Q4-Q7 released in 0.6.627. Q8 (Roee 11.12: "everything now"): the Android app moved to its own https address on main, not released; after that release the phone needs one re-pair of each computer and a new Google sign-in (its local data resets once). The Structural refactors R1-R11 still wait for his pick.
 - Self-release switch (Settings > Task inbox > Autonomy).
 
 - GitHub repo variable PARTS_MIN_SHELL (Settings > Secrets and variables > Actions > Variables) = the version of the full installer he installed (0.6.604), so the next release's parts update works in the app instead of saying "the full installer is needed". Claude cannot set it (proxy blocks it).
 
 Checks on his devices
 - After the next release, audit Q4-Q6 on the PC: record a meeting and a study recording (mic + the call's sound), dictation (main window and the key in another app), voice mode, avatar camera, sound editor mic, paste in Sheets, Copy buttons, a plugin's Save as, full screen (media, slides, YouTube lecture), a desktop notification; open the game helper, text helper, lens and dictation bar (size, on top, links open in the browser); delete a chat and type in New chat; then search main.log for "[permissions] denied".
-- Audit Q8 on the phone (PC updated first, the phone needs nothing): on the same Wi-Fi the start screen finds the PC, Connect, a new pairing, notifications and phone-only mode work; through the hub it still connects.
+- Audit Q8 on the phone (after the release with the new APK; PC updated first): re-pair each computer, sign in to Google again; then on the same Wi-Fi the start screen finds the PC, Connect, notifications, voice and phone-only mode (the local model) work; through the hub (☁ Cloud) it still connects and "Switch computer" returns to the app.
 - Design page in the installed app (no code folder): press Render; boards should appear using KesherAI's own browser (code done, waiting for a check on device; `:has-text`/iframe plugin boards are the likeliest to differ).
 - GTA with game mode (no dropped frames); canvas fills after the game closes.
 - Update in parts: seen 8.12 10:10: 0.6.601 says full installer needed (expected: no PARTS_MIN_SHELL yet). After the full 0.6.604 install and the variable, test with the next release; laptop guard; Make 3D menu on the laptop; Edge render; signed .mcpb.

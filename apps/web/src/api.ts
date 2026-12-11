@@ -10,7 +10,7 @@ import { DEP_MISSING_CODE, reportMissingDep } from "./dep-missing";
 import { inboxDeltas, isDeltaPath } from "./inbox-delta";
 import { netFailure, netFailureText, shouldRetry } from "./net-errors";
 import { reportReach, watchRead } from "./server-busy";
-import type { ChatMessage, ChatStreamEvent, ModelInfo, Asset } from "@kesher/shared";
+import { isAndroidAppOrigin, type ChatMessage, type ChatStreamEvent, type ModelInfo, type Asset } from "@kesher/shared";
 
 const TOKEN_KEY = "kesher-token";
 
@@ -61,7 +61,7 @@ export function disconnectComputer(): void {
   const params = new URLSearchParams(location.search);
   // The Android app opens this page with ?app=<its own address>, so the menu can offer "Switch computer".
   const app = params.get("app");
-  if (app && /^https?:\/\/localhost(:\d+)?\/?$/.test(app)) {
+  if (isAndroidAppOrigin(app)) {
     try {
       localStorage.setItem(APP_HOME_KEY, app);
     } catch {

@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { ANDROID_APP_ORIGIN } from "@kesher/shared";
 import { isLocalRequest, isLoopback, markPairedDevice } from "./request-origin.js";
 
 export { isLocalRequest, isLoopback, localHost, pairedDeviceIdOf, pairedDeviceOf } from "./request-origin.js";
@@ -15,14 +16,14 @@ const OAUTH_CALLBACK = /^\/api\/(google|copilot|onedrive|mcp)\/callback$/;
 
 /**
  * Whether a browser page from `origin` may call KesherAI's own API (`/api`).
- * The interface itself (same address), the Android app (http://localhost,
- * no port) from another device and, for its socket (/api/browser/connect) only, the browser extension. Any other
- * website the user happens to visit cannot, even on this computer.
+ * The interface itself (same address), the Android app (`ANDROID_APP_ORIGIN`, its own https name) from another
+ * device and, for its socket (/api/browser/connect) only, the browser extension. Any other website the user happens
+ * to visit cannot, even on this computer.
  *
- * The Android app's start screen runs at `http://localhost`, the same origin as any web server on port 80 of the
- * computer the page is opened on. So that origin counts only for requests from another device, which must bring a
- * paired key or the token anyway; on this computer, where requests need no key, a local web server's page at
- * `http://localhost` would otherwise have used the whole API (architecture audit Q8).
+ * The Android app's start screen used to run at `http://localhost`, the same origin as any web server on port 80 of
+ * the computer, so a local web server's page could have used the whole API; `localhost` is no longer trusted
+ * (architecture audit Q8). The app is never on this computer, so its origin counts only for requests from another
+ * device, which must bring a paired key or the token anyway.
  *
  * @param origin - The Origin header.
  * @param host - The Host header.
@@ -33,8 +34,8 @@ const OAUTH_CALLBACK = /^\/api\/(google|copilot|onedrive|mcp)\/callback$/;
 export function allowedOrigin(origin: string, host: string | undefined, path: string, fromThisComputer = false): boolean {
   if (host && (origin === `http://${host}` || origin === `https://${host}`)) return true;
   if (origin === "capacitor://localhost") return true;
-  // The Android app (Capacitor, "androidScheme": "http"): never as "this computer" (see above).
-  if (!fromThisComputer && /^https?:\/\/localhost$/.test(origin)) return true;
+  // The Android app, at its own https name (never "localhost", which any web server on this computer shares).
+  if (!fromThisComputer && origin === ANDROID_APP_ORIGIN) return true;
   // Only its own socket: other /api/browser routes (the pane's pictures and commands, approved sites) are not for
   // any extension installed in the user's browser (security scan 50).
   if (/^(chrome|moz)-extension:\/\/[\w-]+$/.test(origin) && path === "/api/browser/connect") return true;

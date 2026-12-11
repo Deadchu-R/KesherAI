@@ -3,9 +3,12 @@
   "appName": "KesherAI",
   "webDir": "www",
   "server": {
-    "androidScheme": "http",
+    "androidScheme": "https",
+    "hostname": "app.kesherai.invalid",
     "cleartext": true,
-    "allowNavigation": ["*"]
+    "allowNavigation": [
+      "*"
+    ]
   },
   "android": {
     "allowMixedContent": true

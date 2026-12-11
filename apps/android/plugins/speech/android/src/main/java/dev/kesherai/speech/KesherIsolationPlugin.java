@@ -16,7 +16,7 @@ import java.util.Map;
  * Makes the app's own pages "cross-origin isolated" (COOP/COEP headers), so
  * the web view allows SharedArrayBuffer and the model engine on the phone
  * (llama.cpp in WebAssembly) can use all processor cores instead of one.
- * Only pages served from the app itself (localhost) get the headers; the
+ * Only pages served from the app itself (its own host name) get the headers; the
  * computer's interface and websites are not touched.
  */
 @CapacitorPlugin(name = "KesherIsolation")
@@ -31,7 +31,7 @@ public class KesherIsolationPlugin extends Plugin {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 WebResourceResponse r = super.shouldInterceptRequest(view, request);
-                if (r != null && "localhost".equals(request.getUrl().getHost())) {
+                if (r != null && bridge.getHost().equals(request.getUrl().getHost())) {
                     Map<String, String> h = r.getResponseHeaders() == null ? new HashMap<>() : new HashMap<>(r.getResponseHeaders());
                     h.put("Cross-Origin-Opener-Policy", "same-origin");
                     h.put("Cross-Origin-Embedder-Policy", "require-corp");

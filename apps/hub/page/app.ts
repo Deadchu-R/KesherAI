@@ -8,7 +8,7 @@
  *   switches and the activity log.
  * - Paired (this browser's device token): live presence and tasks. A phone can pair by code without signing in.
  *
- * Opened from the KesherAI phone app (`?app=http://localhost`), the page shows the app's Phone / Computer / ☁ Cloud
+ * Opened from the KesherAI phone app (`?app=<the app's own address>`, see `ANDROID_APP_ORIGIN`), the page shows the app's Phone / Computer / ☁ Cloud
  * switch on top and the phone's bottom tabs. Layout: the design doc's Hub* and PhoneHub* boards.
  *
  * Inside an app's WebView (the KesherAI app, or any Android `; wv)` WebView) Google blocks its sign-in, so the page
@@ -23,6 +23,7 @@ import { deviceIcon, getLocale, h, initLocale, L, setLocale, when, type Child } 
 import { HubDevice, post, type PageTask } from "./device.js";
 import { cleanOwnerState, type OwnerState } from "./page-input.js";
 import { RUN_ALL_KEY } from "../../../packages/shared/src/run-undo.js";
+import { ANDROID_APP_ORIGIN } from "../../../packages/shared/src/android-app.js";
 import { runAllButton, runWithUndo } from "./run-button.js";
 import { pathLine, relayLine } from "./direct.js";
 import type { HubProbe } from "../../../packages/shared/src/direct-path.js";
@@ -61,7 +62,7 @@ const app = {
   vapidKey: "",
   signedIn: false,
   owner: undefined as OwnerState | undefined,
-  /** The phone app's own origin, when opened from it (validated: only the app's localhost origins). */
+  /** The phone app's own origin, when opened from it (validated: only the app's own address). */
   appOrigin: undefined as string | undefined,
   /** Running inside an app's WebView, where Google's sign-in is blocked (see {@link inWebView}). */
   inApp: false,
@@ -1296,10 +1297,10 @@ async function signIn(credential: string): Promise<void> {
   }
 }
 
-/** The phone app's origin, when the page was opened from it. Only the app's own local origins are accepted. */
+/** The phone app's origin, when the page was opened from it. Only the app's own address is accepted. */
 function appOriginFrom(): string | undefined {
   const asked = new URLSearchParams(location.search).get("app");
-  const ok = (x: string | null) => (x === "http://localhost" || x === "https://localhost" ? x : undefined);
+  const ok = (x: string | null) => (x === ANDROID_APP_ORIGIN ? x : undefined);
   try {
     if (asked !== null) {
       const v = ok(asked);

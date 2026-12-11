@@ -108,7 +108,7 @@ public class NotifyPlugin extends Plugin {
                 @Override
                 public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView view, android.webkit.WebResourceRequest request) {
                     android.webkit.WebResourceResponse r = super.shouldInterceptRequest(view, request);
-                    if (r != null && "localhost".equals(request.getUrl().getHost())) {
+                    if (r != null && getBridge().getHost().equals(request.getUrl().getHost())) {
                         java.util.Map<String, String> h = r.getResponseHeaders() == null ? new java.util.HashMap<>() : new java.util.HashMap<>(r.getResponseHeaders());
                         h.put("Cross-Origin-Opener-Policy", "same-origin");
                         h.put("Cross-Origin-Embedder-Policy", "require-corp");
