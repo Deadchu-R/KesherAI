@@ -20,6 +20,12 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="
 select, textarea { border-color: var(--border-control); }
 .composer .box { border-color: var(--border-control); }
 
+/* Every field is 16 px of text: iOS Safari auto-zooms on focus for anything smaller, and a 390 px
+   window on the computer needs the same rule (the pointer:coarse block below only covers touch). */
+input, textarea, select { font-size: 16px; }
+/* A tap on a button or link acts at once (no double-tap-zoom wait). */
+button, a { touch-action: manipulation; }
+
 /* A focused element is never hidden under a sticky bar (WCAG 2.4.11). */
 html, .messages, .page, .chat { scroll-padding-block: 64px 96px; }
 
