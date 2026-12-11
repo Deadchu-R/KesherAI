@@ -26,6 +26,7 @@ import { MoeTuneLine } from "../MoeTune";
 import { HarnessButton } from "../ModelHarness";
 import { ModelFolders } from "../ModelFolders";
 import { RouterModelCard } from "../settings/AutoModelSection";
+import { ViduS3Card } from "../settings/ViduS3Card";
 import { standbyText, useStandby } from "../standby";
 import { Segmented } from "../ui/Segmented";
 
@@ -452,6 +453,7 @@ export function ModelsPage() {
       {tab === "image" && <ImageStartHere />}
       {tab === "image" && <ComfySection />}
       {(tab === "video" || tab === "speech-to-text" || tab === "text-to-speech" || tab === "embedding") && <ModelKindCard kind={tab} />}
+        {tab === "video" && <ViduS3Card />}
       {(tab === "music" || tab === "3d") && <ComfyOnlyKind kind={tab} />}
       {tab === VISION_CATEGORY.id && <VisionModelsSection compact />}
       {(tab === "video" || tab === "music" || tab === "3d") && <ComfySection />}
