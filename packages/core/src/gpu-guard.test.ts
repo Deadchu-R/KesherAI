@@ -82,6 +82,20 @@ test("an idle model is unloaded and comes back by itself on the next request", a
   assert.equal(loaded, true);
 });
 
+test("anyHeld: a loaded or a working engine counts, an empty card does not", () => {
+  let loaded = false;
+  let busy = false;
+  const guard = new GpuGuard(() => NO_CPU, async () => { throw new Error("no nvidia-smi"); });
+  assert.equal(guard.anyHeld(), false, "no engines");
+  guard.add({ name: "chat model", providers: ["llamacpp"], loaded: () => loaded, busy: () => busy, unload: async () => void (loaded = false), pids: () => [] });
+  assert.equal(guard.anyHeld(), false);
+  busy = true;
+  assert.equal(guard.anyHeld(), true, "starting up (busy, not loaded yet)");
+  busy = false;
+  loaded = true;
+  assert.equal(guard.anyHeld(), true);
+});
+
 /** Moves every engine's last use `ms` into the past. */
 function ago(guard: GpuGuard, ms: number): void {
   const used = (guard as unknown as { usedAt: Map<unknown, number> }).usedAt;

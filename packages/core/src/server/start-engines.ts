@@ -15,7 +15,7 @@ import type { GpuGuard } from "../gpu-guard.js";
 import type { LlamaEngine } from "../llamacpp.js";
 import type { CpuRole } from "../cpu-pool.js";
 import type { GameWatch } from "../game-watch.js";
-import { GpuReader } from "../gpu-watch.js";
+import { GpuReader, gpuLookAge } from "../gpu-watch.js";
 import { LightProfile, readFullscreen, resolveThresholds } from "../heavy-app.js";
 import { sumByProgram, UsageTracker } from "../proc-usage.js";
 import { GameSignal } from "../game-signal.js";
@@ -38,7 +38,8 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
   const { app, services, guard, engine, comfy, config, faults, registry, afterTerminate, games } = p;
   // The automatic light profile: a heavy app (a game, a full-screen program) frees the card like a game in Play does.
   // One look every 10 s; the process list is the game watch's own (cached 30 s), the full-screen read is one PowerShell.
-  // The graphics rule's reader: nvidia-smi (pmon), at most every 10 s, only while the light profile is on.
+  // The graphics rule's reader: nvidia-smi (pmon), only while the light profile is on: every 10 s while a model is on
+  // the card or the processor or a game state is on, every 30 s while KesherAI holds nothing (`gpuLookAge`).
   const priority = new PriorityHold(() => guard.ownPids());
   const usageTracker = new UsageTracker(cpus().length);
   const gpuReader = new GpuReader({ names: () => games.programPids(), ownPids: () => guard.ownPids() });
@@ -68,7 +69,7 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
       lowPriority: (on) => void (on ? priority.lower() : priority.restore()),
     },
     look: async () => {
-      const [g, fullscreen, gpu] = await Promise.all([games.running(), readFullscreen(config.lightProfile.fullscreenOff), config.lightProfile.enabled ? gpuReader.read() : []]);
+      const [g, fullscreen, gpu] = await Promise.all([games.running(), readFullscreen(config.lightProfile.fullscreenOff), config.lightProfile.enabled ? gpuReader.read(gpuLookAge({ heavy: signal.active(), gpuHeld: guard.anyHeld(), cpuActive: services.cpuModels?.pool.active ?? false })) : []]);
       // The processor and memory rules read the process list the game watch just refreshed (no extra process).
       const t = resolveThresholds(config.lightProfile.thresholds);
       const sample = games.programSample();

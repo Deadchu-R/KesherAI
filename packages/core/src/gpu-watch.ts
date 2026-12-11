@@ -2,8 +2,9 @@
  * The light profile's graphics rule, fed cheaply (heavy-app.ts: "more than 500 MB of video memory and more than 30 % 3D").
  * `Get-Counter` takes seconds, so on NVIDIA cards this asks `nvidia-smi` instead (one short spawn, ~100 ms): first
  * `pmon -c 1 -s um` (per-process sm % and frame-buffer MB, graphics "G" rows included), and where that fails the compute
- * list plus the card's total use. Looks at most every 10 s, never blocks the event loop, and a machine without
- * `nvidia-smi` is detected once and never asked again.
+ * list plus the card's total use. Looks at most every 10 s (every 30 s while KesherAI holds nothing; see
+ * {@link gpuLookAge}), never blocks the event loop, and a machine without `nvidia-smi` is detected once and never asked
+ * again.
  */
 import { execFile } from "node:child_process";
 import { parseGpuApps } from "./pc-fix.js";
@@ -67,6 +68,27 @@ export interface GpuReaderDeps {
 
 /** Minimum time between two looks. */
 export const GPU_LOOK_MS = 10_000;
+/**
+ * Minimum time between two looks while KesherAI holds nothing (no model on the card or the processor, no game state):
+ * the same 30 s the known-games and full-screen looks already keep (game-watch.ts, ttl-cache), so the graphics rule
+ * is never the slowest of the three, and an idle PC spawns `nvidia-smi` 2 times a minute instead of 6.
+ */
+export const GPU_IDLE_LOOK_MS = 30_000;
+
+/**
+ * How old the graphics look may be for this tick of the light profile (WORK_LIST "Load on Roee's PC": skip the pollers
+ * when nothing runs). Fresh every 10 s while there is something to free or to give back (a model loaded or working on
+ * the card, a CPU model loaded or queued) or while a game state is on (so its end is seen in time); otherwise 30 s.
+ * A model that loads during an idle stretch makes the next tick fresh again, so a heavy program is still caught
+ * within one 10 s tick of the load, as before.
+ *
+ * @param s - `heavy`: the game signal is on; `gpuHeld`: an engine on the card is loaded or busy; `cpuActive`: the CPU
+ *   pool has a model loaded or a job waiting.
+ * @returns {@link GPU_LOOK_MS} or {@link GPU_IDLE_LOOK_MS}.
+ */
+export function gpuLookAge(s: { heavy: boolean; gpuHeld: boolean; cpuActive: boolean }): number {
+  return s.heavy || s.gpuHeld || s.cpuActive ? GPU_LOOK_MS : GPU_IDLE_LOOK_MS;
+}
 
 /** The real spawn: async, 2 s limit, no window. */
 const realSmi = (args: string[]): Promise<string> =>
@@ -85,15 +107,17 @@ export class GpuReader {
   constructor(private readonly d: GpuReaderDeps = {}) {}
 
   /**
-   * The processes using the card, at most every 10 s (a look in between returns the last one).
+   * The processes using the card, at most every `maxAgeMs` (a look in between returns the last one).
    *
+   * @param maxAgeMs - How old the last look may be: {@link GPU_LOOK_MS} (default) or, while KesherAI holds nothing,
+   *   {@link GPU_IDLE_LOOK_MS} ({@link gpuLookAge}). Never below {@link GPU_LOOK_MS}.
    * @returns The processes (empty when none, when the machine has no NVIDIA card, or on a failure).
    */
-  read(): Promise<GpuProcess[]> {
+  read(maxAgeMs: number = GPU_LOOK_MS): Promise<GpuProcess[]> {
     const now = (this.d.now ?? Date.now)();
     if (this.absent) return Promise.resolve([]);
     if (this.busy) return this.busy;
-    if (now - this.last.at < GPU_LOOK_MS) return Promise.resolve(this.last.list);
+    if (now - this.last.at < Math.max(GPU_LOOK_MS, maxAgeMs)) return Promise.resolve(this.last.list);
     this.busy = this.look()
       .catch(() => [] as GpuProcess[])
       .then((list) => ((this.last = { at: now, list }), list))

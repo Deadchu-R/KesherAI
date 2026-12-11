@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GpuReader, parsePmon } from "./gpu-watch.js";
+import { GPU_IDLE_LOOK_MS, GPU_LOOK_MS, GpuReader, gpuLookAge, parsePmon } from "./gpu-watch.js";
 import { HeavyAppDetector } from "./heavy-app.js";
 
 const PMON = `# gpu         pid   type     sm    mem    enc    dec    jpg    ofa     fb   ccpm    command
@@ -68,6 +68,31 @@ test("reader: at most one look every 10 s", async () => {
   t = 10_000;
   await r.read();
   assert.equal(calls.length, 2);
+});
+
+test("reader: while KesherAI holds nothing it looks every 30 s, and fresh again once something loads", async () => {
+  const calls: string[][] = [];
+  let t = 0;
+  const r = new GpuReader({ smi: smiFrom({ pmon: PMON }, calls), now: () => t });
+  const idle = gpuLookAge({ heavy: false, gpuHeld: false, cpuActive: false });
+  assert.equal(idle, GPU_IDLE_LOOK_MS);
+  // One idle minute of 10 s light-profile ticks: 2 spawns, not 6.
+  for (t = 0; t < 60_000; t += 10_000) await r.read(idle);
+  assert.equal(calls.length, 2);
+  // A model loads: the next tick looks at once (the last look is 20 s old).
+  const held = gpuLookAge({ heavy: false, gpuHeld: true, cpuActive: false });
+  assert.equal(held, GPU_LOOK_MS);
+  await r.read(held);
+  assert.equal(calls.length, 3);
+  // Never faster than 10 s, whatever the caller asks.
+  t += 1000;
+  await r.read(0);
+  assert.equal(calls.length, 3);
+});
+
+test("gpuLookAge: a game state or a CPU model keeps the 10 s look", () => {
+  assert.equal(gpuLookAge({ heavy: true, gpuHeld: false, cpuActive: false }), GPU_LOOK_MS);
+  assert.equal(gpuLookAge({ heavy: false, gpuHeld: false, cpuActive: true }), GPU_LOOK_MS);
 });
 
 test("detector fed by the reader: a busy 3D process makes it heavy after two looks", async () => {
