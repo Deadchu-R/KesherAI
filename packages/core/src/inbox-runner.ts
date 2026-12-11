@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
@@ -1315,6 +1315,29 @@ export class TaskInbox {
       }
     }
     if (changed) await this.save();
+  }
+
+  /**
+   * Moves a task whose runs GhostCLI's server cut {@link SERVER_DROPS_BEFORE_MOVE} times in a row to the next executor in
+   * its fallback order that may take it (Roee, 11.12): OpenCode Go or a free service first (they start by themselves),
+   * never a task marked sensitive at intake, never one locked to "only this executor". The work kept so far goes with it
+   * (the -partial branch and the note at the top of its prompt). LiteLLM and OpenRouter do the same per request
+   * (retries, then the next model); here it is per task, because a run is long.
+   *
+   * @param t - The task (its run just ended with a cut answer).
+   * @param drops - The cuts in a row.
+   * @returns Whether it moved.
+   */
+  private async moveOffServerDrops(t: InboxTaskView, drops: number): Promise<boolean> {
+    const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
+    const task = this.failoverTask(t);
+    if (!fo.enabled || task.sensitive) return false;
+    const rooms = { ...this.failoverRooms(t), [t.runBy]: { open: false, reason: `its server cut ${drops} runs in a row`, relay: true } };
+    // The user said yes to this move for every task (11.12), so a hand-picked GhostCLI task moves too.
+    const d = pickFailover(task, rooms, { ...fo, moveManual: true });
+    if (d.action !== "move") return false;
+    await this.moveForQuota(t, d.to, undefined, `${EXECUTOR_NAMES[t.runBy]}'s server cut ${drops} runs in a row`);
+    return true;
   }
 
   /**
@@ -3406,16 +3429,26 @@ export class TaskInbox {
     // The earliest cooldown (a free model back, 1 hour for a failed one), else the paid cap's reset at the next UTC midnight.
     const cools = Object.values(cooldowns());
     const until = limited ? (exhausted || gh || gem ? (cools.length ? Math.min(...cools) : nextUtcMidnight(this.now())) : this.ocToday().modelUntil?.[model]) : undefined;
-    const why = exhausted && limited && !gh && !gem ? `No free model could do it (${opencodeModelName(model)}: ${error.slice(0, 120)}) and today's paid limit is reached: it goes again by itself at ${new Date(until ?? this.now()).toISOString()} or when a free model is open.` : limited ? `${lane} limit reached until ${new Date(until ?? this.now()).toISOString()} (${opencodeModelName(model)}).` : run.why === "stop" ? USER_STOP : run.why ? this.stopText(t, run.why) : error ? `${lane} failed: ${cleanProviderError(error)}` : "";
-    await this.finish(t, wt.path, baseSha, repo, !error && !run.why, why, limited ? "deferred-quota" : undefined);
+    const why = transient ? `${lane}'s server did not complete the request (${cleanProviderError(error)}); the work so far is kept.` : exhausted && limited && !gh && !gem ? `No free model could do it (${opencodeModelName(model)}: ${error.slice(0, 120)}) and today's paid limit is reached: it goes again by itself at ${new Date(until ?? this.now()).toISOString()} or when a free model is open.` : limited ? `${lane} limit reached until ${new Date(until ?? this.now()).toISOString()} (${opencodeModelName(model)}).` : run.why === "stop" ? USER_STOP : run.why ? this.stopText(t, run.why) : error ? `${lane} failed: ${cleanProviderError(error)}` : "";
+    // A cut answer (transient) is kept like a limit stop: the files go to the -partial branch, no hand-off, and the next
+    // run continues from them (11.12, checkpoints: a drop loses only the stage in progress).
+    await this.finish(t, wt.path, baseSha, repo, !error && !run.why, why, limited || transient ? "deferred-quota" : undefined);
     if (gh) {
       this.ghostcliRunLog.push({ id: t.id, startedAt: runStart, endedAt: this.now(), model, outcome: concurrent ? "retry" : t.status, errorClass: ghostcliErrorClass(error, run.why === "stop"), lanes: lanesAtStart });
       this.ghostcliRunLog.splice(0, Math.max(0, this.ghostcliRunLog.length - 100));
     }
     if (transient) {
-      // GhostCLI's server answered 502/503/504/52x: not a failure of the task. It waits (2, 5, 15 min) and goes again; after the third try it stops.
+      // GhostCLI's server answered 502/503/504/52x or cut the answer: not a failure of the task. The next run continues
+      // from the work kept so far; it waits (2, 5 min) and goes again; the third cut moves it to another executor when it
+      // is not marked sensitive (Roee, 11.12), else it waits 15 min once more and then stops.
       const tries = (this.transientTries.get(t.id) ?? 0) + 1;
       this.transientTries.set(t.id, tries);
+      const kept = t.pushed && t.branch.endsWith("-partial") ? t.branch : undefined;
+      t.handoff = { from: t.runBy, to: t.runBy as HandoffTarget, at: this.now(), ...(kept ? { branch: kept } : {}), note: serverDropNote({ drops: tries, ...(kept ? { branch: kept } : {}), ...(t.summary ? { summary: t.summary } : {}), ...(t.acceptance ? { acceptance: t.acceptance } : {}) }, this.d.me ?? {}) };
+      if (tries >= SERVER_DROPS_BEFORE_MOVE && (await this.moveOffServerDrops(t, tries))) {
+        this.transientTries.delete(t.id);
+        return;
+      }
       const mins = TRANSIENT_BACKOFF_MIN[tries - 1];
       if (mins !== undefined) {
         Object.assign(t, { status: "deferred-quota" as InboxStatus, retryAt: this.now() + mins * 60_000, note: `שרת GhostCLI לא זמין — ננסה שוב בעוד ${mins} דק' / GhostCLI server unavailable, retrying in ${mins} min` });

@@ -211,3 +211,28 @@ export function handoffChainText(chain: readonly HandoffStep[], he: boolean, now
     })
     .join(he ? " ← " : " → ");
 }
+
+/** GhostCLI's server cut this many runs of one task in a row: the next drop moves it to another executor (Roee, 11.12). */
+export const SERVER_DROPS_BEFORE_MOVE = 3;
+
+/**
+ * The note at the top of the next run's prompt after a provider's server cut a run (11.12: "The model provider did not
+ * complete the request"): like the Anthropic long-run harness, the work so far is kept (committed on the task's
+ * `-partial` branch) and the next run reads what was done and continues, so a drop loses only the stage in progress.
+ *
+ * @param r - The cut run: how many drops in a row so far, the branch that keeps its work (when anything was kept), its
+ *   last report, and the acceptance to meet.
+ * @param ctx - The owner's names and paths to redact.
+ * @returns The note (at most {@link HANDOFF_MAX_LINES} lines).
+ */
+export function serverDropNote(r: { drops: number; branch?: string; summary?: string; acceptance?: string }, ctx: LeakContext = {}): string {
+  const out: string[] = [`The model server cut the previous run of this task (${r.drops} time${r.drops === 1 ? "" : "s"} in a row); the run did not fail on its own.`, ""];
+  out.push(r.branch ? `Its work so far is committed on ${r.branch}, already in this folder: check it quickly (git log, git diff against the base), do not redo it.` : "Nothing was kept from it: start from the task's base.");
+  const left = leftFromReport(r.summary);
+  if (left.length) out.push("", "Its last report:", ...left);
+  const acc = linesOf(r.acceptance).slice(0, 6);
+  if (acc.length) out.push("", "Acceptance to meet:", ...acc.map((l) => (l.startsWith("-") ? l : `- ${l}`)));
+  out.push("", "Work in stages: finish one part, run its check, then the next, so another cut loses only the part in progress.");
+  const capped = out.length > HANDOFF_MAX_LINES ? [...out.slice(0, HANDOFF_MAX_LINES - 1), "…"] : out;
+  return redactLeaks(capped.join("\n"), ctx).text;
+}

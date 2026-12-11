@@ -1,0 +1,113 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { SERVER_DROPS_BEFORE_MOVE, serverDropNote } from "@kesher/shared";
+import type { TaskInboxDeps } from "./inbox-runner.js";
+import { TASK, inboxFor, setup } from "./inbox-test-kit.js";
+
+/**
+ * GhostCLI's server cuts a run ("The model provider did not complete the request", 11.12): the work so far is kept on
+ * the task's -partial branch and the next run starts from it with a note on top; the third cut in a row moves a task
+ * that is not marked sensitive to the next executor in its fallback order (Roee, 11.12), with the work kept.
+ */
+
+const CUT = "The model provider did not complete the request. Try again in a few moments.";
+
+/** A coder that edits a file on every run and then, on GhostCLI, has its answer cut. */
+function cuttingCoder() {
+  const runs: Array<{ model: string; prompt: string }> = [];
+  const coder: NonNullable<TaskInboxDeps["coder"]> = {
+    ready: () => true,
+    models: async () => ["opencode-go/mimo-v2.6-pro"],
+    free: { ghostcli: { ready: () => true, models: async () => ["ghostcli/claude-fable-5-2"] } },
+    run: async ({ worktree, model, prompt, onStep }) => {
+      runs.push({ model, prompt });
+      onStep(2);
+      writeFileSync(join(worktree, "apps", "a.ts"), `export const a = ${runs.length + 100};\n`);
+      if (model.startsWith("ghostcli/")) throw new Error(CUT);
+      return { text: "Changed apps/a.ts. Checked with git status." };
+    },
+  };
+  return { coder, runs };
+}
+
+const settings = { opencode: { enabled: true, useFree: false, useRelay: false, dailyCap: 60 }, ghostcli: { enabled: true, goodHoursOnly: false, takeHeavy: true, dailyCap: 30, models: [] } };
+
+test("ghostcli: a cut answer keeps the work and the next run continues it; the third cut moves a clean task to OpenCode Go with the work", async () => {
+  const id = "c-20261211-71";
+  const { root, repo } = await setup({ [id]: TASK(id, "ghostcli") });
+  const { coder, runs } = cuttingCoder();
+  let clock = Date.now();
+  const { inbox } = inboxFor(repo, root, coder, settings, () => clock);
+  try {
+    await inbox.sync();
+    await inbox.pumpGhostcli();
+    await inbox.idle();
+    let t = await inbox.task(id);
+    assert.equal(t.status, "deferred-quota", t.note);
+    assert.ok(t.branch.endsWith("-partial") && t.pushed, `work kept: ${t.branch}`);
+    assert.equal(Math.round(((t.retryAt ?? 0) - clock) / 60_000), 2);
+    assert.match(t.handoff?.note ?? "", /cut the previous run of this task \(1 time in a row\)/);
+    assert.equal(t.chain?.length ?? 0, 0, "a cut is not a failed run in the task's chain");
+    assert.equal(t.failure?.code, "provider-error", "the provider's server, not a quota");
+
+    clock += 3 * 60_000;
+    await inbox.pumpGhostcli();
+    await inbox.idle();
+    assert.match(runs[1]?.prompt ?? "", /<handoff>\nThe model server cut the previous run of this task \(1 time in a row\)/, "the second run starts from the note");
+    t = await inbox.task(id);
+    assert.equal(t.status, "deferred-quota");
+    assert.equal(Math.round(((t.retryAt ?? 0) - clock) / 60_000), 5);
+
+    clock += 6 * 60_000;
+    await inbox.pumpGhostcli();
+    await inbox.idle();
+    assert.equal(runs.filter((r) => r.model.startsWith("ghostcli/")).length, SERVER_DROPS_BEFORE_MOVE);
+    await inbox.pumpOpencode();
+    await inbox.idle();
+    t = await inbox.task(id);
+    assert.deepEqual([t.runBy, t.executor, t.movedFrom?.from, t.status], ["opencode", "ghostcli", "ghostcli", "done"]);
+    const last = runs.at(-1);
+    assert.equal(last?.model, "opencode-go/mimo-v2.6-pro");
+    assert.match(last?.prompt ?? "", /<handoff>\nThe model server cut the previous run of this task \(3 times in a row\)/);
+    assert.match(last?.prompt ?? "", /-partial, already in this folder/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("ghostcli: a task marked sensitive at intake is never sent to GhostCLI, so no cut can move it to another provider", async () => {
+  const id = "c-20261211-72";
+  const { root, repo } = await setup({ [id]: TASK(id, "ghostcli").replace("Add a clear button", "Rotate the API token") });
+  const { coder, runs } = cuttingCoder();
+  let clock = Date.now();
+  const { inbox } = inboxFor(repo, root, coder, settings, () => clock);
+  try {
+    await inbox.sync();
+    assert.equal((await inbox.task(id)).sensitivity?.level, "sensitive");
+    for (const wait of [0, 3, 6]) {
+      clock += wait * 60_000;
+      await inbox.pumpGhostcli();
+      await inbox.idle();
+    }
+    const t = await inbox.task(id);
+    assert.equal(t.runBy, "ghostcli");
+    assert.equal(t.movedFrom, undefined);
+    assert.equal(runs.length, 0, "GhostCLI refuses it before any run");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("serverDropNote: says what was kept, the last report and the acceptance, asks for stages, and redacts the owner's paths", () => {
+  const kept = serverDropNote({ drops: 2, branch: "gcli/x-partial", summary: "Done: parser.\nLeft: the writer.", acceptance: "Round-trips a file\n- No new deps" }, { home: "/home/roee", username: "roee" });
+  assert.match(kept, /2 times in a row/);
+  assert.match(kept, /committed on gcli\/x-partial/);
+  assert.match(kept, /Acceptance to meet:\n- Round-trips a file\n- No new deps/);
+  assert.match(kept, /Work in stages/);
+  const none = serverDropNote({ drops: 1 });
+  assert.match(none, /1 time in a row/);
+  assert.match(none, /Nothing was kept/);
+  assert.ok(serverDropNote({ drops: 1, summary: "Saved /home/roee/notes.txt" }, { home: "/home/roee", username: "roee" }).includes("/home/roee") === false);
+});

@@ -80,3 +80,9 @@ test("nothing recognised is unknown; the summary counts by side, code and execut
   assert.deepEqual(s7.byExecutor.map((x) => [x.executor, x.total, x.topCode]), [["ghostcli", 2, "privacy-scan"], ["opencode", 1, "quota"]]);
   assert.equal(summarizeFailures([mk("old", "gemini", quota, now - 20 * 86_400_000)], 30, now).total, 1);
 });
+
+test("classifyFailure: a cut answer put off for a retry is the provider's server, not a quota (11.12)", () => {
+  const f = classifyFailure({ status: "deferred-quota", runBy: "ghostcli", note: "GhostCLI's server did not complete the request (GhostCLI server unavailable); the work so far is kept." }, 1);
+  assert.equal(f?.code, "provider-error");
+  assert.equal(classifyFailure({ status: "deferred-quota", runBy: "ghostcli", note: "GhostCLI limit reached until 2026-12-11T14:00:00.000Z." }, 1)?.code, "quota");
+});

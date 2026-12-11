@@ -117,6 +117,8 @@ export const RULES: readonly Rule[] = [
   { code: "path-not-allowed", test: (i) => i.stepLog?.map(stepPath).find((p) => p !== undefined) },
   { code: "auth", side: "user", test: noteIs(/check its key|has no model to offer|no (?:api )?key|add google gemini with a/i) },
   { code: "auth", test: (i, n) => (i.http === 401 || i.http === 403 || /\b40[13]\b|unauthori[sz]ed|invalid api key|authentication|not logged in|permission denied/i.test(n) ? (i.http ? `HTTP ${i.http}` : "") : undefined) },
+  // A cut answer is put off like a limit stop (its work is kept), but it is the provider's server, not a quota (11.12).
+  { code: "provider-error", test: noteIs(/did not complete the request/i) },
   { code: "quota", test: (i, n) => (i.status === "deferred-quota" || /quota|usage limit|limit reached|credits?\b|billing|exhausted|daily limit|out of quota/i.test(n) ? "" : undefined) },
   { code: "rate-limit", test: (i, n) => (i.http === 429 || /\b429\b|rate.?limit|too many requests|cooling down|busy right now/i.test(n) ? (i.http ? `HTTP ${i.http}` : "") : undefined) },
   { code: "timeout", test: noteIs(/safety limit|minute limit|timed out|timeout|etimedout|deadline exceeded/i) },
