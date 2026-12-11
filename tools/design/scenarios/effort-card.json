@@ -1,0 +1,70 @@
+{
+ "group": "מודלים · Models",
+ "now": "2026-12-11T12:36:00Z",
+ "boards": [
+  {
+   "id": "EffortCardOff",
+   "title": "מודלים: מאמץ חשיבה מכויל כבוי — מתג off, הסבר בעברית ואנגלית",
+   "titleEn": "Models: Calibrated thinking effort off — toggle off, explanation in Hebrew and English",
+   "route": "#/models",
+   "height": {
+    "desktop": 500,
+    "phone": 600
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/chat/effort",
+     "json": {
+      "on": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".card"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".card"
+    }
+   ]
+  },
+  {
+   "id": "EffortCardOn",
+   "title": "מודלים: מאמץ חשיבה מכויל דלוק — מתג on, כל צעד מתחיל בחשיבה קלה ונבדק בקוד",
+   "titleEn": "Models: Calibrated thinking effort on — toggle on, each step starts with light thinking checked by code",
+   "route": "#/models",
+   "height": {
+    "desktop": 500,
+    "phone": 600
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/chat/effort",
+     "json": {
+      "on": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".card"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".card"
+    }
+   ]
+  }
+ ]
+}
