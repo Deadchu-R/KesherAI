@@ -110,6 +110,7 @@ const WHY_HE: Array<[RegExp, string]> = [
   [/no path limit/, "למשימה אין הגבלת נתיבים"],
   [/sensitive or unlimited/, "הנתיבים נוגעים באזור רגיש או בלתי מוגבל"],
   [/security topic/, "הטקסט מזכיר נושא אבטחה"],
+  [/marked sensitive/, "המשימה סומנה כרגישה כשנכנסה"],
   [/hub, a connector or private data \(/, "הנתיבים נוגעים ב-hub, בקונקטור או במידע פרטי"],
   [/text is about private data/, "הטקסט עוסק במידע פרטי, בקונקטור או ב-hub"],
   [/already tried twice/, "צ'אט כבר ניסה פעמיים"],

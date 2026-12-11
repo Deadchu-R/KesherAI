@@ -350,35 +350,40 @@ export const relayProviderOf = (id: string): RelayProvider | undefined => RELAY_
 
 /**
  * Whether a task may go to a relay (Roee, 25.11: "heavy tasks without sensitive information"): any size, but not high
- * risk, path-limited, and nothing security-related in its paths or text. The caller also scans the prompt, and the leak
- * guard hides secrets in every request (the relay is in the training-risk table).
+ * risk, path-limited, and not marked sensitive. The text is not scanned here (Roee, 11.12: "remove the 'mentions a
+ * security topic' check"): the task's sensitivity is worked out once when it enters the inbox ({@link taskSensitivity},
+ * stored on the task) and this goes by that mark. A task with no stored mark (a spec not added yet) is classified now.
+ * The caller also scans the prompt for private data, and the leak guard hides secrets in every request.
  *
- * @param t - The task.
+ * @param t - The task (with its stored `sensitivity` when it has one).
  * @returns `ok`, or `why` (English) it stays with the other models.
  */
-export function safeForRelay(t: { risk?: string; allowedPaths?: readonly string[]; title?: string; goal?: string; readFirst?: string; acceptance?: string; outOfScope?: string }): { ok: boolean; why?: string } {
+export function safeForRelay(t: SensitivityInput & { sensitivity?: unknown }): { ok: boolean; why?: string } {
   if (t.risk === "high") return { ok: false, why: "high-risk tasks stay off the relay" };
   const paths = t.allowedPaths ?? [];
   if (!paths.length) return { ok: false, why: "the task has no path limit" };
   const bad = paths.find((g) => SECURITY_PATH.test(g) || /^\.github(\/|$)|(^|\/)\.env/.test(g) || UNLIMITED_PATH.test(g));
   // `!== undefined`: an empty path ("") is found too, and it is falsy.
   if (bad !== undefined) return { ok: false, why: `its paths touch a sensitive or unlimited area (${bad || "an empty path"})` };
-  const text = [t.title, t.goal, t.readFirst, t.acceptance, t.outOfScope].filter(Boolean).join("\n");
-  if (SECURITY_WORDS.test(text)) return { ok: false, why: "its text mentions a security topic" };
+  const mark = storedSensitivity(t);
+  if (mark.level === "sensitive") return { ok: false, why: `it is marked sensitive (${mark.reasons.join(", ").slice(0, 120)})` };
   return { ok: true };
 }
 
+/** The task's stored sensitivity, or (no valid stored mark) the one worked out now. */
+function storedSensitivity(t: SensitivityInput & { sensitivity?: unknown }): TaskSensitivity {
+  return isTaskSensitivity(t.sensitivity) ? t.sensitivity : taskSensitivity(t);
+}
+
 /**
- * Whether a task touches security: high risk, a path in a security or unlimited area, or security words in its text
- * (English or Hebrew). Unlike {@link safeForRelay} it reads the text even when the task has no path limit (a research
+ * Whether a task touches security: high risk, a path in a security area, or a security subject in its text (English or
+ * Hebrew). Same answer as {@link taskSensitivity}; it reads the text even when the task has no path limit (a research
  * task has none), so a security question is never taken for a harmless one.
  *
  * @param t - The task.
  */
-export function touchesSecurity(t: { risk?: string; allowedPaths?: readonly string[]; title?: string; goal?: string; readFirst?: string; acceptance?: string; outOfScope?: string }): boolean {
-  if (t.risk === "high") return true;
-  if ((t.allowedPaths ?? []).some((g) => SECURITY_PATH.test(g) || /^\.github(\/|$)|(^|\/)\.env/.test(g))) return true;
-  return SECURITY_WORDS.test([t.title, t.goal, t.readFirst, t.acceptance, t.outOfScope].filter(Boolean).join("\n"));
+export function touchesSecurity(t: SensitivityInput): boolean {
+  return taskSensitivity(t).level === "sensitive";
 }
 
 /** A task's sensitivity (see {@link taskSensitivity}): stored on the task when it is added and when its text changes. */
@@ -392,23 +397,28 @@ export interface TaskSensitivity {
 /** The most reasons a stored sensitivity keeps (the chip's tooltip and the chat list stay short). */
 const MAX_SENSITIVITY_REASONS = 6;
 
+/** What {@link taskSensitivity} reads of a task. */
+export type SensitivityInput = { kind?: string; risk?: string; allowedPaths?: readonly string[]; title?: string; goal?: string; readFirst?: string; acceptance?: string; outOfScope?: string };
+
 /**
- * Classifies a task as sensitive or clean, from the same rules the relay and training guards use ({@link touchesSecurity}:
- * high risk, a security or `.github`/`.env` path, or {@link SECURITY_WORDS} in its text, English or Hebrew), so a task is
- * sorted when it is created and never has to be moved by hand later. Pure: it never weakens those rules, a task is
- * `sensitive` exactly when {@link touchesSecurity} says so. The privacy scan of the prompt (personal data) is added by the
- * caller, which has the owner's identity.
+ * Classifies a task as sensitive or clean, once when it is added (and again when its text changes); the relay, the
+ * training-service guard and the routing go by the stored mark. Sensitive: high risk, a security or `.github`/`.env`
+ * path, or a security subject in its text ({@link SECURITY_WORDS} always; {@link SECURITY_CONTEXT_WORDS} too unless it
+ * is a design-board task, whose only output is mock-up JSON). Ordinary words that only look like security (design
+ * "tokens", token savings, translation "keys", developers/"מפתחים", "יסודי") do not count (Roee, 11.12). The privacy
+ * scan of the prompt (personal data) is added by the caller, which has the owner's identity.
  *
- * @param t - The task (risk, paths and text).
+ * @param t - The task (kind, risk, paths and text).
  * @returns The level and the matched reasons.
  */
-export function taskSensitivity(t: { risk?: string; allowedPaths?: readonly string[]; title?: string; goal?: string; readFirst?: string; acceptance?: string; outOfScope?: string }): TaskSensitivity {
+export function taskSensitivity(t: SensitivityInput): TaskSensitivity {
   const reasons: string[] = [];
   if (t.risk === "high") reasons.push("high-risk");
   for (const g of t.allowedPaths ?? []) if (SECURITY_PATH.test(g) || /^\.github(\/|$)|(^|\/)\.env/.test(g)) reasons.push(`path: ${g}`);
   const text = [t.title, t.goal, t.readFirst, t.acceptance, t.outOfScope].filter(Boolean).join("\n");
   const words = new Set<string>();
-  for (const m of text.matchAll(new RegExp(SECURITY_WORDS.source, "gi"))) words.add(m[0].toLowerCase());
+  const scans = t.kind === "design" ? [SECURITY_WORDS] : [SECURITY_WORDS, SECURITY_CONTEXT_WORDS];
+  for (const re of scans) for (const m of text.matchAll(new RegExp(re.source, "gi"))) words.add(m[0].trim().toLowerCase());
   for (const w of words) reasons.push(`word: ${w}`);
   return { level: reasons.length ? "sensitive" : "clean", reasons: reasons.slice(0, MAX_SENSITIVITY_REASONS) };
 }
@@ -464,7 +474,24 @@ export function isSecurityFile(path: string): boolean {
 }
 
 const SECURITY_PATH = /(^|[/._@-])(auth|crypt|key|secret|token|passw|credential|permission|control-reviewer|relay-keys|hub-protocol|pairing|sandbox|gate|updates?|installer|cert|signing)/i;
-const SECURITY_WORDS = /\b(security|secure|vulnerab\w*|exploit\w*|passwords?|tokens?|keys?|secrets?|encrypt\w*|decrypt\w*|crypto\w*|auth\w*|permissions?|credentials?|cve(-\d+)?|sandbox|pairing|sealing|relay|installer|signing)\b|אבטח|סיסמ|מפתח|הרשא|הצפנ|טוקן|סוד|פגיעות/i;
+// Security subjects: always sensitive. Bare "token", "key" and "relay" are not here (design tokens, token savings,
+// translation keys, the phone relay); only their security compounds are. A Hebrew word must start a word (no letter
+// before it, up to two one-letter prefixes ו ב ה ל מ ש כ), so "מפתחים" (developers) and "יסודי" (thorough) never match.
+const SECURITY_WORDS = new RegExp(
+  "\\b(?:security|secure|insecure|vulnerab\\w*|exploit\\w*|passwords?|passphrases?|passcodes?|secrets?|encrypt\\w*|decrypt\\w*|cryptograph\\w*|crypto|credentials?|cve(?:-\\d+(?:-\\d+)?)?|2fa|mfa|totp|keyrings?|keychains?|keystores?|private keys?|ssh keys?|signing keys?|encryption keys?|access keys?|secret keys?|jwts?|csrf|xss|sql injection|prompt injection|(?:token|key|secret|credential|data|privacy) leak\\w*|leak guard|privacy guard)\\b" +
+    "|(?:\\b|_)api[ _-]?keys?\\b|\\b(?:access|auth|api|bearer|refresh|session|login|oauth|pairing|github|gh|npm|personal access) tokens?\\b" +
+    "|(?<![\u05D0-\u05EA])[ובהלמשכ]{0,2}(?:אבטח|מאובטח|סיסמ|סיסמא|הצפנ|מוצפ|פענוח)" +
+    "|(?<![\u05D0-\u05EA])[ובהלמשכ]{0,2}(?:סוד|סודות|סודי|סודיים|סודית|סודיות|פגיעות|פרצת|פרצות)(?![\u05D0-\u05EA])" +
+    "|(?<![\u05D0-\u05EA])[ובהלמשכ]{0,2}(?:מפתח|מפתחות)[ -](?:API|הצפנה|גישה|פרטי|סודי|חתימה|SSH)(?![\u05D0-\u05EA])" +
+    "|(?<![\u05D0-\u05EA])[ובהלמשכ]{0,2}(?:טוקן|טוקנים)[ -](?:גישה|API|הזדהות|התחברות)(?![\u05D0-\u05EA])",
+  "i",
+);
+// Security-near subjects: sensitive for code and research, not for a design-board task (mock-up JSON only).
+const SECURITY_CONTEXT_WORDS = new RegExp(
+  "\\b(?:auth|authenticat\\w*|authori[sz]\\w*|oauth|login|permissions?|sandbox\\w*|pairing|sealing|installer|signing|code signing)\\b" +
+    "|(?<![\u05D0-\u05EA])[ובהלמשכ]{0,2}(?:הרשא|הזדהות)",
+  "i",
+);
 
 /**
  * Whether a task may be sent to a free service that may train on its prompts (Gemini free, Mistral, NVIDIA, OpenCode
@@ -475,7 +502,7 @@ const SECURITY_WORDS = /\b(security|secure|vulnerab\w*|exploit\w*|passwords?|tok
  * @param sizes - The sizes the service takes (default S only; Gemini code also takes M).
  * @returns `ok`, or `why` (English) it must stay with the other free options.
  */
-export function safeForTrainingProvider(t: { kind?: string; risk?: string; size?: string; allowedPaths?: readonly string[]; forbiddenPaths?: readonly string[]; title?: string; goal?: string; readFirst?: string; acceptance?: string; outOfScope?: string }, sizes: readonly string[] = ["S"]): { ok: boolean; why?: string } {
+export function safeForTrainingProvider(t: SensitivityInput & { size?: string; forbiddenPaths?: readonly string[]; sensitivity?: unknown }, sizes: readonly string[] = ["S"]): { ok: boolean; why?: string } {
   if (t.kind === "research") return { ok: false, why: "research and report tasks stay off training services" };
   if (t.risk !== "low") return { ok: false, why: "only low-risk tasks go to services that may train" };
   if (!sizes.includes(t.size ?? "")) return { ok: false, why: sizes.length === 1 && sizes[0] === "S" ? "only small (S) tasks go to services that may train" : `only ${sizes.join("/")} tasks go to this service that may train` };
@@ -484,8 +511,8 @@ export function safeForTrainingProvider(t: { kind?: string; risk?: string; size?
   const bad = paths.find((g) => SECURITY_PATH.test(g) || /^\.github(\/|$)|(^|\/)\.env/.test(g) || UNLIMITED_PATH.test(g));
   // `!== undefined`: an empty path ("") is found too, and it is falsy.
   if (bad !== undefined) return { ok: false, why: `its paths touch a sensitive or unlimited area (${bad || "an empty path"})` };
-  const text = [t.title, t.goal, t.readFirst, t.acceptance, t.outOfScope].filter(Boolean).join("\n");
-  if (SECURITY_WORDS.test(text)) return { ok: false, why: "its text mentions a security topic" };
+  const mark = storedSensitivity(t);
+  if (mark.level === "sensitive") return { ok: false, why: `it is marked sensitive (${mark.reasons.join(", ").slice(0, 120)})` };
   return { ok: true };
 }
 

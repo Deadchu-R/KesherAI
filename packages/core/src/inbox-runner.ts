@@ -1221,7 +1221,8 @@ export class TaskInbox {
     const sent = t.kind === "research" ? researchQuestion(t) : agentPrompt(t, t.branch);
     const clean = !scanDiff(sent.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length;
     const relayOk = safe.ok && clean;
-    const sensitive = t.risk === "high" || /security|sensitive/.test(safe.why ?? "") || touchesSecurity(t);
+    // The intake mark (stored when the task was added, worked out again when its text changes) decides; no new text scan.
+    const sensitive = t.risk === "high" || /security|sensitive/.test(safe.why ?? "") || (isTaskSensitivity(t.sensitivity) ? t.sensitivity.level === "sensitive" : touchesSecurity(t));
     // Roee's rule (28.11): a task without security issues or private data may run on ANY provider, free ones that train
     // on data included. Only a sensitive, private or security-related task (or one the privacy scan flags) keeps the
     // restriction and never goes to a service that may train.
@@ -6605,7 +6606,7 @@ export function relayRuleMark(t: Parameters<typeof safeForRelay>[0], prompt: str
   const safe = safeForRelay(t);
   if (!safe.ok) {
     const why = safe.why ?? "";
-    const id = /high-risk/.test(why) ? "high-risk" : /no path limit/.test(why) ? "no-path-limit" : /sensitive or unlimited/.test(why) ? "sensitive-path" : /security topic/.test(why) ? "security-words" : "relay";
+    const id = /high-risk/.test(why) ? "high-risk" : /no path limit/.test(why) ? "no-path-limit" : /sensitive or unlimited/.test(why) ? "sensitive-path" : /marked sensitive|security topic/.test(why) ? "security-words" : "relay";
     return ` [rule: relay:${id}]`;
   }
   const hit = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), me)[0];
