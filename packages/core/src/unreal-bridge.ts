@@ -300,10 +300,26 @@ export class UnrealBridge {
     throw new Error("Unreal was asked to close but is still open. Look at its window.");
   }
 
-  /** @returns Whether an editor is connected now. */
-  get connected(): boolean {
-    return !!this.socket && this.socket.readyState === 1 && !!this.info;
-  }
+  /**
+       * Injects an Enhanced Input action into the running PIE session (plugin 0.1.34+).
+       * The value may be a boolean, number, [x,y] or [x,y,z] vector; omitted means true (pressed).
+       *
+       * @param action - The InputAction asset path, e.g. /Game/Input/Actions/IA_Jump.IA_Jump.
+       * @param value - The input value (boolean, number, or 2/3-element array).
+       * @returns What the plugin injected.
+       */
+      async injectInput(action: string, value?: boolean | number | [number, number] | [number, number, number]): Promise<{ injected: string }> {
+        if (!action) throw Object.assign(new Error("Missing 'action' (the InputAction asset path)."), { code: 400 });
+        if (!this.connected) throw Object.assign(new Error("Unreal is not open (or its KesherAI plugin is not connected). Input injection needs PIE."), { code: 409 });
+        const args: Record<string, unknown> = { action };
+        if (value !== undefined) args.value = value;
+        return this.request<{ injected: string }>("inject_input", args);
+      }
+
+      /** @returns Whether an editor is connected now. */
+      get connected(): boolean {
+        return !!this.socket && this.socket.readyState === 1 && !!this.info;
+      }
 
   /** @returns The project the page should show: the connected one, else the last one. */
   async project(): Promise<string | undefined> {
