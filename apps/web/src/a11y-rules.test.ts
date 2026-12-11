@@ -86,3 +86,20 @@ test("design scale tokens (docs/DESIGN_RULES.md): spacing, type and radius exist
     assert.match(styles, new RegExp(`${t}:\\s*\\S`), `${t} is defined`);
   }
 });
+
+/**
+ * The card in the message (StatusSurfaceShell.tsx and `.status-card` in styles.css): DESIGN_PRINCIPLES.md 4's four
+ * system states, the 44 px targets of its actions (1) and tabular-nums on the numbers it shows (17).
+ */
+test("the in-chat card: all four states (loading, empty, error, done), 44 px actions, tabular-nums values", () => {
+  const shell = read("./StatusSurfaceShell.tsx");
+  for (const s of ["loading", "empty", "error", "done"]) {
+    assert.ok(shell.includes(`state === "${s}"`), `${s} is one of the card's four states`);
+  }
+  assert.match(shell, /status-card status-\$\{state\}/, "the card carries its state class");
+  assert.match(styles, /\.status-card \{[^}]*max-width:\s*560px/, "the card is the in-chat card (at most 560 px)");
+  assert.match(styles, /\.status-card-actions > button \{[^}]*min-height:\s*44px/, "the card's action buttons are 44 px targets");
+  assert.match(styles, /\.state-action \{[^}]*min-height:\s*44px/, "a state's own action (Retry) is a 44 px target");
+  assert.match(styles, /\.status-row-value \{[^}]*font-variant-numeric:\s*tabular-nums/, "the card's changing numbers use tabular-nums");
+  assert.match(a11y, /font-variant-numeric:\s*tabular-nums/, "the phone rules keep the metric rows tabular");
+});
