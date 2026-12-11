@@ -22,3 +22,4 @@ Answered 8.12 15:07: hub deploy approved; the hub already deploys itself from Gi
 Answered 8.12 16:32: Basic Pitch approved (hum/whistle to notes in the sound editor; Apache-2.0, model ~20 MB, loaded only at first use, never while a game runs; build next, pick the lightest runtime).  Built 8.12 (pitch-m): model is ~0.9 MB, TF.js runtime chosen.
 Answered 8.12 15:04: Rust `windows` crate approved (DXGI capture + hardware H.264: code done, see the check above); manifold-3d approved (3D boolean, build next).
 Answered 8.12: LosslessScaling is not a game (done); native capture packages (napi) approved; parts-signing-key file deleted.
+- 11.12 (category 9 – טלפון ורכז): a choice, not a gap: move the phone's address finder (`linkBeacon`) off the public ntfy.sh service onto a hub route (ntfy stays for users without a hub). Say "hub route" and it becomes the one buildable code task in category 9.
