@@ -222,44 +222,113 @@
    ]
   },
   {
-   "id": "ControlSettings",
-   "title": "הגדרות: בטיחות בדפדפן ובמחשב",
-   "route": "#/settings/developers",
-   "height": {
-    "desktop": 1500,
-    "phone": 2400
-   },
-   "steps": [
-    {
-     "wait": ".cs-section"
-    },
-    {
-     "click": ".cs-section label.row input[type=checkbox]"
-    },
-    {
-     "wait": ".cs-warning"
-    },
-    {
-     "scroll": ".cs-section"
-    }
-   ],
-   "mocks": [
-    {
-     "url": "**/api/control/settings",
-     "json": {
-      "mode": "manual",
-      "helperMode": "manual",
-      "skipAllowed": false,
-      "js": "ask",
-      "sensitive": [
-       "portal.mycorp.example"
-      ],
-      "blocked": [
-       "ads.tracker.example"
-      ],
-      "helperAlways": false
-     }
-    },
+       "id": "ControlSettingsOld",
+       "title": "הגדרות: בטיחות בדפדפן ובמחשב (לפני שני דליים)",
+       "route": "#/settings/developers",
+       "height": {
+        "desktop": 1500,
+        "phone": 2400
+       },
+       "steps": [
+        {
+         "wait": ".cs-section"
+        },
+        {
+         "click": ".cs-section label.row input[type=checkbox]"
+        },
+        {
+         "wait": ".cs-warning"
+        },
+        {
+         "scroll": ".cs-section"
+        }
+       ],
+       "mocks": [
+        {
+         "url": "**/api/control/settings",
+         "json": {
+          "mode": "manual",
+          "helperMode": "manual",
+          "skipAllowed": false,
+          "js": "ask",
+          "sensitive": [
+           "portal.mycorp.example"
+          ],
+          "blocked": [
+           "ads.tracker.example"
+          ],
+          "helperAlways": false
+         }
+        },
+        {
+         "url": "**/api/control/decisions*",
+         "json": {
+          "decisions": [
+           {
+            "at": "2026-11-21T09:58:00Z",
+            "kind": "browser",
+            "tool": "browser_open",
+            "site": "shop.example",
+            "decision": "allow",
+            "by": "user"
+           }
+          ]
+         }
+        }
+       ]
+      },
+      {
+       "id": "ControlSettings",
+       "title": "הגדרות: בטיחות בדפדפן ובמחשב · שני דליים לבלי-לשאול",
+       "route": "#/settings/developers",
+       "height": {
+        "desktop": 1700,
+        "phone": 2800
+       },
+       "steps": [
+        {
+         "wait": ".cs-section"
+        },
+        {
+         "click": ".cs-section label.row input[type=checkbox]"
+        },
+        {
+         "wait": ".cs-warning"
+        },
+        {
+         "click": ".cs-warning button.danger-btn"
+        },
+        {
+         "wait": ".cs-section label.row:nth-of-type(2) input[type=checkbox]"
+        },
+        {
+         "click": ".cs-section label.row:nth-of-type(2) input[type=checkbox]"
+        },
+        {
+         "wait": ".cs-warning"
+        },
+        {
+         "scroll": ".cs-section"
+        }
+       ],
+       "mocks": [
+        {
+         "url": "**/api/control/settings",
+         "json": {
+          "mode": "skip",
+          "helperMode": "manual",
+          "skipAllowed": true,
+          "skipActs": true,
+          "stepBudget": 40,
+          "js": "ask",
+          "sensitive": [
+           "portal.mycorp.example"
+          ],
+          "blocked": [
+           "ads.tracker.example"
+          ]
+         }
+        },
     {
      "url": "**/api/control/decisions*",
      "json": {
