@@ -33,7 +33,10 @@ test("update facts: newer only when the latest is above the installed; only hold
 
 test("kesher_updates view: a slow GitHub check still answers with the version, and says the check is running", async () => {
   const { call } = routes({ check: () => new Promise(() => undefined) });
-  const u = await connectorUpdates(call, 20).view();
+  // The view's wait timer is unref'd (it must not keep KesherAI running), and the check never answers, so nothing else
+  // keeps this file's event loop alive: without this, node ends the file and cancels this test and the ones after it.
+  const keepAlive = setInterval(() => undefined, 1000);
+  const u = await connectorUpdates(call, 20).view().finally(() => clearInterval(keepAlive));
   assert.equal(u.installed, "0.6.626");
   assert.equal(u.newer, false);
   assert.match(u.checkError ?? "", /still asking GitHub/);
