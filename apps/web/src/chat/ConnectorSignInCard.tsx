@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
-import { needingSignIn, type ConnectorLike } from "./connector-sign-in";
+import { needingSignIn, signInDone, type ConnectorLike } from "./connector-sign-in";
+import { McpSignInCard } from "./McpSignInCard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -27,19 +28,24 @@ function readDismissed(): Set<string> {
  *
  * @param id - The connector.
  * @param pcBrowser - Open the address in KesherAI's built-in browser profile instead of the external OS browser.
+ * @returns The consent page's address (PC only, for the scope preview and "Copy the link") and whether a browser
+ *   opened; undefined when the sign-in could not start (a toast says why).
  */
-export async function signInConnector(id: string, pcBrowser = false): Promise<void> {
+export async function signInConnector(id: string, pcBrowser = false): Promise<{ url?: string; opened: boolean } | undefined> {
   try {
     if (pcBrowser) {
       await api(`/api/mcp/servers/${encodeURIComponent(id)}/sign-in`, { method: "POST", body: { where: "pc-browser" } });
       location.hash = "#/browser";
-      return;
+      return { opened: true };
     }
     const { url } = await api<{ url: string }>(`/api/mcp/servers/${encodeURIComponent(id)}/sign-in`, { method: "POST" });
-    window.open(url, "_blank", "noopener,noreferrer");
+    // With "noopener" most browsers return null even when the tab opened, so a null only adds the copy fallback.
+    const win = window.open(url, "_blank", "noopener,noreferrer");
     toast(L("דף ההתחברות נפתח בדפדפן. חזור לכאן כשתסיים.", "The sign-in page opened in your browser. Come back here when you're done."));
+    return { url, opened: win !== null };
   } catch (e) {
     toast((e as Error).message);
+    return undefined;
   }
 }
 
@@ -51,22 +57,24 @@ export async function signInConnector(id: string, pcBrowser = false): Promise<vo
 export function ConnectorSignInCard() {
   const [servers, setServers] = useState<ConnectorLike[]>([]);
   const [dismissed, setDismissed] = useState(readDismissed);
-  /** The card's toggle: complete the sign-in inside KesherAI's built-in browser profile (off: the external OS browser). */
-  const [useBuiltInBrowser, setUseBuiltInBrowser] = useState(false);
+  /** Connectors whose sign-in started here: kept on screen to show "signed in, the request goes on". */
+  const [watching, setWatching] = useState<ReadonlySet<string>>(new Set());
   const remote = isRemote();
   useEffect(() => {
     let alive = true;
     const load = () => void api<{ servers: ConnectorLike[] }>("/api/mcp").then((r) => alive && setServers(r.servers), () => undefined);
     load();
-    // Not while the page is hidden (scan 29.11: a phone left on a chat asked the PC every 8 s over its link).
-    const t = setInterval(() => !document.hidden && load(), 8000);
+    // Not while the page is hidden (scan 29.11: a phone left on a chat asked the PC every 8 s over its link). Every
+    // 2 s while a sign-in started here is open, so the card sees it finish soon.
+    const t = setInterval(() => !document.hidden && load(), watching.size ? 2000 : 8000);
     return () => {
       alive = false;
       clearInterval(t);
     };
-  }, []);
+  }, [watching.size]);
   const waiting = needingSignIn(servers, dismissed);
-  if (!waiting.length) return null;
+  const shown = servers.filter((s) => !dismissed.has(s.id) && (watching.has(s.id) || waiting.includes(s)));
+  if (!shown.length) return null;
   const hide = (id: string) => {
     const next = new Set(dismissed).add(id);
     setDismissed(next);
@@ -76,30 +84,23 @@ export function ConnectorSignInCard() {
       /* private mode */
     }
   };
+  const unwatch = (id: string) => setWatching((w) => {
+    const next = new Set(w);
+    next.delete(id);
+    return next;
+  });
   return (
     <div className="connector-signin-list">
-      {waiting.map((s) => (
-        <div key={s.id} className="connector-signin" role="status">
-          <span className="connector-signin-text" dir="auto">
-            🔑 <strong>{s.name}</strong> — {s.status.needsScope !== undefined
-              ? L(`כלי ביקש יותר הרשאות (${s.status.needsScope}). התחברו שוב כדי לאשר; הבקשה תמשיך לבד.`, `a tool needs more access (${s.status.needsScope}). Sign in again to allow it; the request then goes on by itself.`)
-              : remote ? L("צריך להתחבר. ההתחברות נעשית במחשב.", "needs a sign-in. Signing in happens on the PC.") : L("צריך להתחבר כדי שהכלים שלו יעבדו בצ׳אט. בקשה שמחכה תמשיך לבד.", "needs a sign-in for its tools to work in the chat. A waiting request then goes on by itself.")}
-          </span>
-          <span className="connector-signin-actions">
-            {remote ? (
-              <button type="button" className="primary" dir="auto" onClick={() => void signInConnector(s.id, true)}>{L("פתח את הדפדפן של המחשב", "Open the PC's browser")}</button>
-            ) : (
-              <>
-                <button type="button" className="primary" dir="auto" onClick={() => void signInConnector(s.id, useBuiltInBrowser)}>{L("התחבר", "Sign in")}</button>
-                <label className="row small" title={L("במקום דפדפן החוץ של המחשב — בתוך הדפדפן הפנימי של KesherAI", "Instead of the PC's external browser — inside KesherAI's built-in browser")}>
-                  <input type="checkbox" checked={useBuiltInBrowser} onChange={(e) => setUseBuiltInBrowser(e.target.checked)} />
-                  {L("בדפדפן הפנימי של KesherAI", "In KesherAI's built-in browser")}
-                </label>
-              </>
-            )}
-            <button type="button" dir="auto" onClick={() => hide(s.id)}>{L("לא עכשיו", "Not now")}</button>
-          </span>
-        </div>
+      {shown.map((s) => (
+        <McpSignInCard
+          key={s.id}
+          server={s}
+          remote={remote}
+          onStart={() => setWatching((w) => new Set(w).add(s.id))}
+          // Signed in: the card says so for a few seconds, then goes (the waiting tool call goes on by itself).
+          onDone={() => setTimeout(() => unwatch(s.id), 6000)}
+          onHide={() => (signInDone(s.status) ? unwatch(s.id) : hide(s.id))}
+        />
       ))}
     </div>
   );
