@@ -26,4 +26,12 @@
     <string name="running_label">KesherAI tasks running</string>
     <string name="running_title">Tasks</string>
     <string name="running_desc">%1$s tasks running</string>
+    <string name="nav_approvals">Approvals</string>
+    <string name="nav_active_jobs">Active Jobs</string>
+    <string name="nav_glanceable_chat">Chat</string>
+    <string name="back">Back</string>
+    <string name="pending_count">%1$d waiting</string>
+    <string name="tasks_running">%1$d tasks running</string>
+    <string name="no_status">No status from phone</string>
+    <string name="chat_placeholder">Recent chat summary will appear here</string>
 </resources>
