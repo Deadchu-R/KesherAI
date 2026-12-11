@@ -1,0 +1,104 @@
+{
+  "group": "סוכנים · Agents",
+  "mocks": [],
+  "boards": [
+    {
+      "id": "StepApprovalCard",
+      "title": "כרטיס אישור צעד: שלוש דרגות (תמיד, צריך אישור, חסום), עריכת פקודה וזכירת הסוג",
+      "route": "#/tasks/inbox",
+      "height": {
+        "desktop": 900,
+        "phone": 1400
+      },
+      "mocks": [
+        {
+          "url": "**/api/tasks/inbox/approvals",
+          "json": {
+            "pending": [
+              {
+                "requestId": "r-step-1",
+                "taskId": "t-42",
+                "taskTitle": "להוסיף בדיקות לקובץ step-tiers",
+                "what": "node tools/test-changed.js --since HEAD~3",
+                "where": "gcli/r-20261210-29-steptiers",
+                "why": "הפקודה מריצה בדיקות על קבצים שלא נבדקו אוטומטית",
+                "ruleKey": "cmd:node tools/test-changed.js",
+                "editable": true,
+                "leftMs": 1800000
+              }
+            ],
+            "rules": [
+              {
+                "key": "edit:apps/web/src/pages/",
+                "tier": "always"
+              },
+              {
+                "key": "cmd:pnpm -s typecheck",
+                "tier": "always"
+              },
+              {
+                "key": "cmd:npm install",
+                "tier": "blocked"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".step-approval"
+        },
+        {
+          "wait": ".step-tier.ask"
+        }
+      ]
+    },
+    {
+      "id": "StepRulesList",
+      "title": "רשימת כללי צעדים: מאושרים תמיד וחסומים, עם הסרה והסבר על ברירת המחדל",
+      "route": "#/tasks/inbox",
+      "height": {
+        "desktop": 900,
+        "phone": 1400
+      },
+      "mocks": [
+        {
+          "url": "**/api/tasks/inbox/approvals",
+          "json": {
+            "pending": [],
+            "rules": [
+              {
+                "key": "edit:apps/web/src/pages/",
+                "tier": "always"
+              },
+              {
+                "key": "cmd:pnpm -s typecheck",
+                "tier": "always"
+              },
+              {
+                "key": "cmd:pnpm -s test",
+                "tier": "always"
+              },
+              {
+                "key": "cmd:npm install",
+                "tier": "blocked"
+              },
+              {
+                "key": "cmd:yarn add",
+                "tier": "blocked"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".step-rules"
+        },
+        {
+          "wait": ".step-rule-row"
+        }
+      ]
+    }
+  ]
+}
