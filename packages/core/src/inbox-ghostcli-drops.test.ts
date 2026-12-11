@@ -4,6 +4,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SERVER_DROPS_BEFORE_MOVE, serverDropNote } from "@kesher/shared";
 import type { TaskInboxDeps } from "./inbox-runner.js";
+import { PRIVACY_ERROR } from "./privacy-guard.js";
 import { TASK, inboxFor, setup } from "./inbox-test-kit.js";
 
 /**
@@ -110,4 +111,35 @@ test("serverDropNote: says what was kept, the last report and the acceptance, as
   assert.match(none, /1 time in a row/);
   assert.match(none, /Nothing was kept/);
   assert.ok(serverDropNote({ drops: 1, summary: "Saved /home/roee/notes.txt" }, { home: "/home/roee", username: "roee" }).includes("/home/roee") === false);
+});
+
+test("ghostcli: when the privacy guard keeps a file from GhostCLI, a clean task moves on to an executor that does not train (11.12)", async () => {
+  const id = "c-20261211-73";
+  const { root, repo } = await setup({ [id]: TASK(id, "ghostcli") });
+  const runs: string[] = [];
+  const coder: NonNullable<TaskInboxDeps["coder"]> = {
+    ready: () => true,
+    models: async () => ["opencode-go/mimo-v2.6-pro"],
+    free: { ghostcli: { ready: () => true, models: async () => ["ghostcli/claude-fable-5-2"] } },
+    run: async ({ worktree, model, onStep }) => {
+      runs.push(model);
+      if (model.startsWith("ghostcli/")) throw new Error(`${PRIVACY_ERROR} skip. A file this run read holds 1 password; it is not sent to ghostcli, which may train on it.`);
+      onStep(2);
+      writeFileSync(join(worktree, "apps", "a.ts"), "export const a = 200;\n");
+      return { text: "Changed apps/a.ts. Checked with git status." };
+    },
+  };
+  const { inbox } = inboxFor(repo, root, coder, settings);
+  try {
+    await inbox.sync();
+    await inbox.pumpGhostcli();
+    await inbox.idle();
+    await inbox.pumpOpencode();
+    await inbox.idle();
+    const t = await inbox.task(id);
+    assert.deepEqual([t.runBy, t.movedFrom?.from, t.status], ["opencode", "ghostcli", "done"], t.note);
+    assert.deepEqual(runs, ["ghostcli/claude-fable-5-2", "opencode-go/mimo-v2.6-pro"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

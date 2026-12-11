@@ -1318,25 +1318,28 @@ export class TaskInbox {
   }
 
   /**
-   * Moves a task whose runs GhostCLI's server cut {@link SERVER_DROPS_BEFORE_MOVE} times in a row to the next executor in
-   * its fallback order that may take it (Roee, 11.12): OpenCode Go or a free service first (they start by themselves),
-   * never a task marked sensitive at intake, never one locked to "only this executor". The work kept so far goes with it
-   * (the -partial branch and the note at the top of its prompt). LiteLLM and OpenRouter do the same per request
-   * (retries, then the next model); here it is per task, because a run is long.
+   * Moves a GhostCLI task to the next executor in its fallback order that may take it (Roee, 11.12): after
+   * {@link SERVER_DROPS_BEFORE_MOVE} cut runs in a row, or when the privacy guard kept a file it read from GhostCLI.
+   * OpenCode Go or a free service come first (they start by themselves); never a task marked sensitive at intake,
+   * never one locked to "only this executor". The work kept so far goes with it (the -partial branch and the note at the
+   * top of its prompt). LiteLLM and OpenRouter do the same per request (retries, then the next model); here it is per
+   * task, because a run is long.
    *
-   * @param t - The task (its run just ended with a cut answer).
-   * @param drops - The cuts in a row.
+   * @param t - The task (its run just ended).
+   * @param why - Why it leaves GhostCLI, for its note and log.
+   * @param secret - A file it read holds a secret: only an executor that is not a relay and does not train may take it.
    * @returns Whether it moved.
    */
-  private async moveOffServerDrops(t: InboxTaskView, drops: number): Promise<boolean> {
+  private async moveOffGhostcli(t: InboxTaskView, why: string, secret = false): Promise<boolean> {
     const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
-    const task = this.failoverTask(t);
-    if (!fo.enabled || task.sensitive) return false;
-    const rooms = { ...this.failoverRooms(t), [t.runBy]: { open: false, reason: `its server cut ${drops} runs in a row`, relay: true } };
+    const base = this.failoverTask(t);
+    if (!fo.enabled || base.sensitive) return false;
+    const task: FailoverTask = secret ? { ...base, relayOk: false, trainOk: false } : base;
+    const rooms = { ...this.failoverRooms(t), [t.runBy]: { open: false, reason: why, relay: true } };
     // The user said yes to this move for every task (11.12), so a hand-picked GhostCLI task moves too.
     const d = pickFailover(task, rooms, { ...fo, moveManual: true });
     if (d.action !== "move") return false;
-    await this.moveForQuota(t, d.to, undefined, `${EXECUTOR_NAMES[t.runBy]}'s server cut ${drops} runs in a row`);
+    await this.moveForQuota(t, d.to, undefined, `${EXECUTOR_NAMES[t.runBy]}: ${why}`);
     return true;
   }
 
@@ -3445,7 +3448,7 @@ export class TaskInbox {
       this.transientTries.set(t.id, tries);
       const kept = t.pushed && t.branch.endsWith("-partial") ? t.branch : undefined;
       t.handoff = { from: t.runBy, to: t.runBy as HandoffTarget, at: this.now(), ...(kept ? { branch: kept } : {}), note: serverDropNote({ drops: tries, ...(kept ? { branch: kept } : {}), ...(t.summary ? { summary: t.summary } : {}), ...(t.acceptance ? { acceptance: t.acceptance } : {}) }, this.d.me ?? {}) };
-      if (tries >= SERVER_DROPS_BEFORE_MOVE && (await this.moveOffServerDrops(t, tries))) {
+      if (tries >= SERVER_DROPS_BEFORE_MOVE && (await this.moveOffGhostcli(t, `its server cut ${tries} runs in a row`))) {
         this.transientTries.delete(t.id);
         return;
       }
@@ -3464,6 +3467,14 @@ export class TaskInbox {
       for (const k of ["endedAt", "retryAt"] as const) delete t[k];
       await this.save();
       return;
+    }
+    // The privacy guard kept a file it read from GhostCLI (11.12: r-20261205-234 just ended "failed"): the task is not
+    // sensitive, so it goes on to an executor that is not a relay and does not train, with any work kept.
+    if (gh && !run.why && isPrivacySkip(error) && t.status === "failed") {
+      const ended = t.endedAt;
+      t.status = "waiting";
+      if (await this.moveOffGhostcli(t, "a file it read holds a secret, so it is not sent there", true)) return;
+      Object.assign(t, { status: "failed" as InboxStatus, ...(ended !== undefined ? { endedAt: ended } : {}) });
     }
     // GhostCLI's put-off task goes again by itself when its first model is back (doGhostcli skips it until then).
     if ((gh || gem) && t.status === "deferred-quota" && until) {
@@ -6520,6 +6531,9 @@ export function requestBudget(t: { size?: string }, base = 80): number {
  */
 export function isScratchFile(path: string): boolean {
   const name = path.split("/").pop() ?? "";
+  // A file a broken shell redirect made (11.12: a PowerShell one-liner left "!hk.has(k)).sort()" at the top of the repo
+  // and the whole run's work was lost): a name with code punctuation is never a real file of the project.
+  if (/[()!|<>;&`$={}"']/.test(name)) return true;
   if (/\.(log|tmp|out|bak|orig|old)$/i.test(name) || /([-_.]out|output|stdout|stderr)\.txt$/i.test(name)) return true;
   // A copy an agent kept of a file it changed (26.11: "prev_llamacpp.test.ts" at the top blocked a whole task).
   if (/^(prev|old|orig|backup|bak|copy)[_-]|[_.-](prev|old|orig|backup|bak|copy)(\.[\w]+)?$/i.test(name.replace(/\.(test|spec)(?=\.[\w]+$)/i, ""))) return true;
