@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { assertInstallSpace, installerPath, installSpaceError, isServerTrouble, MIN_INSTALL_FREE } from "./updates.js";
+import { assertInstallSpace, installerPath, installerPathAny, installSpaceError, isServerTrouble, MIN_INSTALL_FREE } from "./updates.js";
 
 test("installerPath: one KesherAI folder, older installers deleted, the name cannot leave it", async () => {
   const root = await mkdtemp(join(tmpdir(), "kesher-inst-test-"));
@@ -80,4 +80,16 @@ test("isServerTrouble: only a 5xx answer of the server, not a version or a size 
   assert.equal(isServerTrouble("העדכון לא הותקן: KesherAI-Setup-0.6.589.exe / not in the folder"), false);
   assert.equal(isServerTrouble("The download is 512 bytes, not 130000000."), false);
   assert.equal(isServerTrouble("the server answered 404"), false);
+});
+
+test("installerPathAny: a folder that cannot be made falls back to the next one", async () => {
+  const base = await mkdtemp(join(tmpdir(), "inst-any-"));
+  try {
+    await writeFile(join(base, "blocker"), "x"); // a file where a folder is needed: mkdir fails
+    const file = await installerPathAny("a.exe", [{ root: join(base, "blocker", "sub") }, { root: join(base, "ok") }]);
+    assert.equal(file, join(base, "ok", "kesher-installer", "a.exe"));
+    await assert.rejects(installerPathAny("a.exe", [{ root: join(base, "blocker", "sub") }]));
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
 });

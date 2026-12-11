@@ -231,6 +231,27 @@ export async function installerPath(name: string, root = tmpdir(), others: strin
   }
   return join(dir, keep);
 }
+/**
+ * {@link installerPath} with fallbacks: the first folder that can be made wins, so one folder that cannot be made (a
+ * data-drive path that is gone, a temp variable that points nowhere: the 0.6.626 update failed once at 0.0 s with
+ * "mkdir '\\?'") never stops an update. The last error is thrown only when no folder works.
+ *
+ * @param name - The installer's file name.
+ * @param places - Folders to try in order, each with the others whose old installers are emptied.
+ * @returns The path to download to.
+ */
+export async function installerPathAny(name: string, places: Array<{ root?: string; others?: string[] }>): Promise<string> {
+  let last: unknown;
+  for (const pl of places) {
+    try {
+      return await installerPath(name, pl.root, pl.others ?? []);
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last instanceof Error ? last : new Error("No folder for the installer could be made.");
+}
+
 /** Updates KesherAI: a git checkout in place, or an installed copy from GitHub releases. */
 export class Updater {
   private packagedProgress: UpdateProgress = { running: false, log: [] };
@@ -564,7 +585,10 @@ export class Updater {
         // Data folder on another drive: the installer goes to its installers folder (the window's guard allows that
         // folder, host-guards.ts); older downloads in the system temp and in the data drive's temp are removed.
         const lay = dataLayout();
-        const file = lay && !lay.onSystemDrive ? await installerPath(p.name, lay.installers, [systemTempDir(), lay.tmp]) : await installerPath(p.name);
+        const file = await installerPathAny(p.name, [
+          ...(lay && !lay.onSystemDrive ? [{ root: lay.installers, others: [systemTempDir(), lay.tmp] }] : [{}]),
+          { root: join(this.root, "tmp") },
+        ]);
         let lastLogged = 0;
         await fastDownload(p.url, file, {
           size: p.size,
