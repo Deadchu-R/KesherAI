@@ -19,12 +19,14 @@ function readDismissed(): Set<string> {
 
 /**
  * Starts a connector's sign-in from this screen.
- * - On the PC: the consent page opens in the system browser; the PC takes the answer by itself.
- * - On the phone (remote) with `pcBrowser`: the page opens in KesherAI's browser on the PC and the phone shows it
- *   (#/browser) to finish there. The phone never gets the address or a token.
+ * - On the PC: the consent page opens in the system browser (or in KesherAI's built-in browser with the card's
+ *   toggle); the PC takes the answer by itself.
+ * - With `pcBrowser` (the card's toggle on the PC, or from the phone): the page opens in KesherAI's built-in browser
+ *   (#/browser) instead of the external OS browser, and the phone shows it there to finish. The phone never gets the
+ *   address or a token.
  *
  * @param id - The connector.
- * @param pcBrowser - From the phone: open the PC's browser.
+ * @param pcBrowser - Open the address in KesherAI's built-in browser profile instead of the external OS browser.
  */
 export async function signInConnector(id: string, pcBrowser = false): Promise<void> {
   try {
@@ -49,6 +51,8 @@ export async function signInConnector(id: string, pcBrowser = false): Promise<vo
 export function ConnectorSignInCard() {
   const [servers, setServers] = useState<ConnectorLike[]>([]);
   const [dismissed, setDismissed] = useState(readDismissed);
+  /** The card's toggle: complete the sign-in inside KesherAI's built-in browser profile (off: the external OS browser). */
+  const [useBuiltInBrowser, setUseBuiltInBrowser] = useState(false);
   const remote = isRemote();
   useEffect(() => {
     let alive = true;
@@ -85,7 +89,13 @@ export function ConnectorSignInCard() {
             {remote ? (
               <button type="button" className="primary" dir="auto" onClick={() => void signInConnector(s.id, true)}>{L("פתח את הדפדפן של המחשב", "Open the PC's browser")}</button>
             ) : (
-              <button type="button" className="primary" dir="auto" onClick={() => void signInConnector(s.id)}>{L("התחבר", "Sign in")}</button>
+              <>
+                <button type="button" className="primary" dir="auto" onClick={() => void signInConnector(s.id, useBuiltInBrowser)}>{L("התחבר", "Sign in")}</button>
+                <label className="row small" title={L("במקום דפדפן החוץ של המחשב — בתוך הדפדפן הפנימי של KesherAI", "Instead of the PC's external browser — inside KesherAI's built-in browser")}>
+                  <input type="checkbox" checked={useBuiltInBrowser} onChange={(e) => setUseBuiltInBrowser(e.target.checked)} />
+                  {L("בדפדפן הפנימי של KesherAI", "In KesherAI's built-in browser")}
+                </label>
+              </>
             )}
             <button type="button" dir="auto" onClick={() => hide(s.id)}>{L("לא עכשיו", "Not now")}</button>
           </span>
