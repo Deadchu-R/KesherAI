@@ -111,13 +111,14 @@ export class HubObject {
       return row ? [row] : [];
     }));
     this.hub = new Hub({
-      store,
-      sockets: socketsOf(ctx),
-      config: { allowedEmail: env.ALLOWED_EMAIL, hubPrivateJwk: env.HUB_PRIVATE_KEY, tokenSecret: env.HUB_TOKEN_SECRET, claude: { triggerId: env.CLAUDE_TRIGGER_ID, token: env.CLAUDE_FIRE_TOKEN }, vapid: vapidFromEnv(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT) },
-      verifyIdToken: (t) => verifyGoogleIdToken(t, env.GOOGLE_CLIENT_ID ?? "", keyFor, Date.now()),
-      fireClaude: (text, trigger) => fireClaudeTask(text, trigger),
-      warn: (message) => this.diag.add({ kind: "storage", where: "bookkeeping", message }),
-    });
+            store,
+            sockets: socketsOf(ctx),
+            config: { allowedEmail: env.ALLOWED_EMAIL, hubPrivateJwk: env.HUB_PRIVATE_KEY, tokenSecret: env.HUB_TOKEN_SECRET, claude: { triggerId: env.CLAUDE_TRIGGER_ID, token: env.CLAUDE_FIRE_TOKEN }, vapid: vapidFromEnv(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT) },
+            verifyIdToken: (t) => verifyGoogleIdToken(t, env.GOOGLE_CLIENT_ID ?? "", keyFor, Date.now()),
+            fireClaude: (text, trigger) => fireClaudeTask(text, trigger),
+            warn: (message) => this.diag.add({ kind: "storage", where: "bookkeeping", message }),
+            setAlarm: (scheduledTime) => ctx.storage.setAlarm(scheduledTime),
+          });
     // Pings are answered without waking the object (free while it hibernates).
     const { WebSocketRequestResponsePair } = cfGlobals();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
@@ -341,11 +342,33 @@ export class HubObject {
   }
 
   /**
-   * A device socket failed (Hibernation API handler).
-   *
-   * @param ws - The socket.
-   */
-  async webSocketError(ws: CfWebSocket): Promise<void> {
-    await this.webSocketClose(ws);
-  }
-}
+       * A device socket failed (Hibernation API handler).
+       *
+       * @param ws - The socket.
+       */
+      async webSocketError(ws: CfWebSocket): Promise<void> {
+        await this.webSocketClose(ws);
+      }
+
+      /**
+       * Durable Object alarm: purges expired queued envelopes and reschedules itself when more remain.
+       * Runs on Cloudflare's scheduler, not on a request, so TTL cleanup happens even when no device is connected.
+       */
+      async alarm(): Promise<void> {
+        try {
+          const expired = this.hub.cleanup();
+          this.hub.scheduleCleanupAlarm();
+          if (typeof expired === "number" && expired > 0) {
+            this.diag.add({ kind: "storage", where: "alarm", message: `pruned ${expired} expired rows` });
+          }
+        } catch (e) {
+          this.diag.error("alarm", e);
+          // Reschedule anyway so a transient failure does not stop future cleanups.
+          try {
+            this.hub.scheduleCleanupAlarm();
+          } catch {
+            // Nothing more to do; the next request or socket event will trigger cleanup.
+          }
+        }
+      }
+    }

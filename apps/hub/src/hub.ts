@@ -188,6 +188,8 @@ export interface HubDeps {
   now?: () => number;
   /** Runs a function later (default: an unref'd setTimeout; tests pass their own). */
   schedule?: (fn: () => void, ms: number) => void;
+  /** Schedules a Durable Object alarm (ms since epoch); undefined outside the DO context. */
+  setAlarm?: (scheduledTime: number) => void;
   /** Told about each skipped best-effort write (the Durable Object puts it in its diagnostics ring). */
   warn?: (message: string) => void;
 }
@@ -2168,7 +2170,33 @@ export class Hub {
     this.connector.cleanup();
     const pruned = this.store.pruneQueue(t);
     this.cleanedAt = t;
-    this.cleanedWrites = this.store.expiringWrites;
-    return pruned + expired;
-  }
-}
+          this.cleanedWrites = this.store.expiringWrites;
+          return pruned + expired;
+        }
+
+        /**
+         * Schedules a Durable Object alarm to purge expired queued envelopes when no device is connected.
+         * The alarm fires at the earliest envelope expiry, or in 1 hour if none are pending.
+         * Safe to call repeatedly: Cloudflare coalesces alarms to the soonest time.
+         */
+        scheduleCleanupAlarm(): void {
+          const t = this.now();
+          // Find the earliest expiring envelope across all recipients.
+          let earliest = t + 3_600_000; // default: 1 hour
+          for (const [, list] of this.pending) {
+            for (const q of list) {
+              if (q.expiresAt < earliest) earliest = q.expiresAt;
+            }
+          }
+          // Also check the store's queue count hint: if there are queued rows we don't have in memory,
+          // schedule sooner to ensure they get pruned.
+          if (this.store.queueCount() > 0 && earliest > t + 300_000) earliest = t + 300_000;
+          // Clamp to at least 30 seconds from now to avoid immediate re-fire.
+          if (earliest < t + 30_000) earliest = t + 30_000;
+          try {
+            this.deps.setAlarm?.(earliest);
+          } catch {
+            // Alarm scheduling failed (e.g. outside a Durable Object context); cleanup will run on next request.
+          }
+        }
+      }

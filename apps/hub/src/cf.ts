@@ -26,7 +26,7 @@ export interface CfWebSocket {
 
 /** The Durable Object's state. */
 export interface DurableObjectState {
-  storage: { sql: SqlStorage };
+  storage: { sql: SqlStorage; getAlarm(): number | null; setAlarm(scheduledTime: number | Date): void };
   acceptWebSocket(ws: CfWebSocket, tags?: string[]): void;
   getWebSockets(tag?: string): CfWebSocket[];
   setWebSocketAutoResponse(pair: unknown): void;
