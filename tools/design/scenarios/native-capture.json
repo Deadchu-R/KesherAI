@@ -1,0 +1,139 @@
+{
+  "group": "דפדפן ומחשב · Browser & computer",
+  "now": "2026-12-10T21:37:00Z",
+  "mocks": [],
+  "boards": [
+    {
+      "id": "NativeCaptureOnHe",
+      "title": "קליטה מהירה (ניסיוני): מתג פעיל, מצב \"פעיל: קליטה בכרטיס המסך · NVENC\", כפתור מדידה",
+      "titleEn": "Faster capture (experimental): switch on, state \"In use: graphics-card capture · NVENC\", Measure button",
+      "route": "#/settings/computer",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1100 },
+      "mocks": [
+        {
+          "url": "**/api/remote-desktop/native",
+          "method": "GET",
+          "json": {
+            "enabled": true,
+            "forcedByEnv": false,
+            "state": "on",
+            "capture": "DXGI",
+            "encoder": "NVENC",
+            "job": { "state": "idle" },
+            "measures": []
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".native-capture" },
+        { "wait": ".native-capture .switch-row" },
+        { "scroll": ".native-capture" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "NativeCaptureFallbackHe",
+      "title": "קליטה מהירה (ניסיוני): נפל ל-JPEG, מצב \"חזר ל-JPEG אחרי 3 כשלונות\", כפתור \"נסה שוב\"",
+      "titleEn": "Faster capture (experimental): fell back to JPEG, state \"Went back to JPEG after 3 failures\", Try again button",
+      "route": "#/settings/computer",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1100 },
+      "mocks": [
+        {
+          "url": "**/api/remote-desktop/native",
+          "method": "GET",
+          "json": {
+            "enabled": true,
+            "forcedByEnv": false,
+            "state": "fallback",
+            "reason": "encoder init failed",
+            "job": { "state": "idle" },
+            "measures": []
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".native-capture" },
+        { "wait": ".native-capture .status-row" },
+        { "scroll": ".native-capture" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "NativeCaptureMeasureHe",
+      "title": "קליטה מהירה (ניסיוני): תוצאת מדידה אחרונה, טבלת השוואה ופסק \"הקליטה המהירה טובה יותר מ-JPEG\"",
+      "titleEn": "Faster capture (experimental): last measurement result, comparison table and \"Faster capture is better than JPEG\"",
+      "route": "#/settings/computer",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1200 },
+      "mocks": [
+        {
+          "url": "**/api/remote-desktop/native",
+          "method": "GET",
+          "json": {
+            "enabled": true,
+            "forcedByEnv": false,
+            "state": "on",
+            "capture": "DXGI",
+            "encoder": "NVENC",
+            "job": { "state": "idle" },
+            "measures": [
+              {
+                "at": "2026-12-10T21:30:00Z",
+                "seconds": 10,
+                "platform": "windows",
+                "capture": "DXGI",
+                "encoder": "NVENC",
+                "native": { "frames": 580, "fps": 58, "p50Ms": 14, "p95Ms": 22, "kbps": 4200, "cpuPct": 3 },
+                "jpeg": { "frames": 320, "fps": 32, "p50Ms": 28, "p95Ms": 45, "kbps": 6100, "cpuPct": 18 },
+                "gpuEncodePct": 12,
+                "verdict": "native-better",
+                "notes": []
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".native-capture" },
+        { "wait": ".nc-result" },
+        { "scroll": ".nc-result" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "NativeCaptureOnEn",
+      "title": "Faster capture (experimental): switch on, state \"In use: graphics-card capture · NVENC\", Measure button",
+      "titleEn": "Faster capture (experimental): switch on, state \"In use: graphics-card capture · NVENC\", Measure button",
+      "route": "#/settings/computer",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 900, "phone": 1100 },
+      "mocks": [
+        {
+          "url": "**/api/remote-desktop/native",
+          "method": "GET",
+          "json": {
+            "enabled": true,
+            "forcedByEnv": false,
+            "state": "on",
+            "capture": "DXGI",
+            "encoder": "NVENC",
+            "job": { "state": "idle" },
+            "measures": []
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".native-capture" },
+        { "wait": ".native-capture .switch-row" },
+        { "scroll": ".native-capture" },
+        { "waitMs": 300 }
+      ]
+    }
+  ]
+}
