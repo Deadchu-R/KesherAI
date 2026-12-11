@@ -1,0 +1,340 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-07T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/conversations",
+      "method": "GET",
+      "json": [
+        {
+          "id": "c1",
+          "projectId": null,
+          "title": "תוכנית לטיול ביוון",
+          "kind": "chat",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": {
+            "$ago": "5m"
+          },
+          "updatedAt": {
+            "$ago": "5m"
+          }
+        },
+        {
+          "id": "c2",
+          "projectId": null,
+          "title": "סיכום הפגישה עם הצוות",
+          "kind": "chat",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": {
+            "$ago": "2h"
+          },
+          "updatedAt": {
+            "$ago": "2h"
+          }
+        },
+        {
+          "id": "c3",
+          "projectId": null,
+          "title": "רעיונות לשלב הבא במשחק",
+          "kind": "chat",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": {
+            "$ago": "1d"
+          },
+          "updatedAt": {
+            "$ago": "1d"
+          }
+        },
+        {
+          "id": "c4",
+          "projectId": null,
+          "title": "תיקון באג בדף ההורדות",
+          "kind": "code",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": {
+            "$ago": "2d"
+          },
+          "updatedAt": {
+            "$ago": "2d"
+          }
+        },
+        {
+          "id": "c5",
+          "projectId": null,
+          "title": "מתכון לעוגת גבינה",
+          "kind": "chat",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": {
+            "$ago": "3d"
+          },
+          "updatedAt": {
+            "$ago": "3d"
+          }
+        },
+        {
+          "id": "c6",
+          "projectId": null,
+          "title": "השוואת מסכים למחשב",
+          "kind": "chat",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": {
+            "$ago": "5d"
+          },
+          "updatedAt": {
+            "$ago": "5d"
+          }
+        }
+      ]
+    },
+    {
+      "url": "**/api/user",
+      "method": "GET",
+      "json": {
+        "name": "רועי"
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "AppShellHome",
+      "title": "מסך הבית: ברכה עם השם, תיבת הודעה גדולה, רעיונות, צ'אטים אחרונים וכלים מוצמדים; סרגל צד במחשב ולשוניות למטה בטלפון",
+      "titleEn": "Home: greeting with the name, the big message box, ideas, recent chats and pinned tools; sidebar on the computer, bottom tabs on the phone",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-about-later",
+            "value": "1"
+          }
+        },
+        {
+          "wait": ".home .greeting"
+        },
+        {
+          "wait": ".home-recent"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "AppShellHomeEn",
+      "title": "מסך הבית באנגלית: אותו מבנה משמאל לימין",
+      "titleEn": "Home in English: the same layout, left to right",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "mocks": [
+        {
+          "url": "**/api/user",
+          "method": "GET",
+          "json": {
+            "name": "Roee"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-about-later",
+            "value": "1"
+          }
+        },
+        {
+          "wait": ".home .greeting"
+        },
+        {
+          "wait": ".home-recent"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "AppShellFirstRun",
+      "title": "הפעלה ראשונה, אחרי הפתיחה: אין צ'אטים עדיין, הברכה בלי שם ושאלה קצרה 'איך לקרוא לך'",
+      "titleEn": "First run, after the welcome: no chats yet, a greeting with no name and the short 'what should I call you' question",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/conversations",
+          "method": "GET",
+          "json": []
+        },
+        {
+          "url": "**/api/projects",
+          "method": "GET",
+          "json": []
+        },
+        {
+          "url": "**/api/user",
+          "method": "GET",
+          "json": {}
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".home .greeting"
+        },
+        {
+          "waitMs": 800
+        }
+      ]
+    },
+    {
+      "id": "AppShellPageOpen",
+      "title": "עמוד פתוח בתוך המעטפת (הגדרות): הפריט מסומן בסרגל הצד, שורת העמוד למעלה, ובטלפון הלשונית 'הגדרות' פעילה",
+      "titleEn": "A page open inside the shell (Settings): its entry marked in the sidebar, the page bar on top, and on the phone the Settings tab active",
+      "route": "#/settings",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "steps": [
+        {
+          "wait": "main h1"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "id": "AppShellMenuToggle",
+      "title": "כפתור התפריט (≡): במחשב מסתיר את סרגל הצד והתוכן מתרחב; בטלפון פותח את התפריט במסך מלא",
+      "titleEn": "The menu button (≡): on the computer it hides the sidebar and the content widens; on the phone it opens the full-screen menu",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-about-later",
+            "value": "1"
+          }
+        },
+        {
+          "wait": ".home .greeting"
+        },
+        {
+          "click": ".appbar [data-slide-menu]"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "id": "AppShellOffline",
+      "title": "השרת במחשב לא עונה בפתיחה: שורת 'השרת לא זמין' עם 'התחבר מחדש' בראש התוכן, מעל מסך הבית",
+      "titleEn": "The PC's server does not answer at start: the 'server offline' line with 'Reconnect now' on top of the content, above Home",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/health",
+          "abort": true
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-about-later",
+            "value": "1"
+          }
+        },
+        {
+          "wait": "main > p.error"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "AppShellOfflineEn",
+      "title": "השרת לא זמין, באנגלית",
+      "titleEn": "Server offline, in English",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "mocks": [
+        {
+          "url": "**/api/health",
+          "abort": true
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-about-later",
+            "value": "1"
+          }
+        },
+        {
+          "wait": "main > p.error"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "AppShellNoConnection",
+      "title": "אין חיבור בכלל (גם בטלפון מרחוק): פס 'מתחבר מחדש לבד…' למעלה, שורת 'השרת לא זמין', סרגל צד ומסך בית ריקים",
+      "titleEn": "No connection at all (also the phone in remote): the 'reconnecting by itself…' strip, the 'server offline' line, empty sidebar and Home",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/**",
+          "abort": true
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".server-busy"
+        },
+        {
+          "wait": "main > p.error"
+        }
+      ]
+    }
+  ]
+}

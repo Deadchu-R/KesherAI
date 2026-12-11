@@ -1,0 +1,569 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-12T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/conversations/cli7",
+      "method": "GET",
+      "json": {
+        "id": "cli7",
+        "projectId": null,
+        "title": "תפריט הצד של המשחק",
+        "kind": "code",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "workspace": "D:/Projects/fox-run",
+        "createdAt": {
+          "$ago": "50m"
+        },
+        "updatedAt": {
+          "$ago": "3m"
+        },
+        "messageCount": 2,
+        "session": {
+          "id": "s-cli7",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "6m"
+            },
+            "type": "user",
+            "text": "תריץ את הבדיקות ותגיד לי מה נשבר בתפריט הצד"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "5m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "שתי בדיקות נכשלו ב-menu.test.ts: הכפתור \"המשך\" לא מופיע כשאין שמירה. אפשר לפתוח את הטרמינל ולהריץ שוב."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/cli7/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/cli7/files",
+      "method": "GET",
+      "json": {
+        "folder": "D:/Projects/fox-run",
+        "files": [
+          {
+            "path": "src/menu.ts",
+            "size": 1400,
+            "modifiedAt": "2026-12-12T09:00:00Z"
+          },
+          {
+            "path": "src/menu.test.ts",
+            "size": 900,
+            "modifiedAt": "2026-12-12T09:00:00Z"
+          },
+          {
+            "path": "src/main.ts",
+            "size": 1500,
+            "modifiedAt": "2026-12-11T18:00:00Z"
+          },
+          {
+            "path": "package.json",
+            "size": 300,
+            "modifiedAt": "2026-12-10T07:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/parts",
+      "json": {
+        "simple": false,
+        "parts": []
+      }
+    },
+    {
+      "url": "**/api/agent-clis",
+      "json": {
+        "agy": {
+          "installed": true,
+          "canInstall": true
+        },
+        "claude": {
+          "installed": true
+        },
+        "freebuff": {
+          "installed": true,
+          "canInstall": true
+        }
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "AgentCliBarAll",
+      "title": "טרמינל של שיחת קוד: פס סוכני ה-CLI — Antigravity CLI, \"שיחה עם Antigravity\", עדכון, Claude Code על המודל המקומי ו-Freebuff עם עדכון",
+      "titleEn": "Code chat terminal: the agent CLI bar: Antigravity CLI, \"Chat with Antigravity\", Update, Claude Code on the local model, and Freebuff with its update",
+      "route": "#/c/cli7",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 800,
+        "phone": 1100
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".agent-cli-bar"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".conv-tools"
+        },
+        {
+          "click": ".conv-tools button:text-is(\"IDE\")",
+          "force": true
+        },
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".agent-cli-bar"
+        },
+        {
+          "top": ".workspace"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "AgentCliBarAllEn",
+      "title": "פס סוכני ה-CLI באנגלית: הכול מותקן",
+      "titleEn": "The agent CLI bar in English: everything installed",
+      "route": "#/c/cli7",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 800,
+        "phone": 1100
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"Terminal\")"
+        },
+        {
+          "wait": ".agent-cli-bar"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".conv-tools"
+        },
+        {
+          "click": ".conv-tools button:text-is(\"IDE\")",
+          "force": true
+        },
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"Terminal\")"
+        },
+        {
+          "wait": ".agent-cli-bar"
+        },
+        {
+          "top": ".workspace"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "AgentCliBarInstall",
+      "title": "פס סוכני ה-CLI במחשב חדש: \"התקנת Antigravity CLI (של Google)\", \"התקנת Freebuff (חינמי, עם פרסומות)\" ו\"בדיקה שוב\"",
+      "titleEn": "The agent CLI bar on a fresh PC: \"Install Antigravity CLI (Google's)\", \"Install Freebuff (free, with ads)\" and \"Check again\"",
+      "route": "#/c/cli7",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 800,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/agent-clis",
+          "json": {
+            "agy": {
+              "installed": false,
+              "canInstall": true
+            },
+            "claude": {
+              "installed": false
+            },
+            "freebuff": {
+              "installed": false,
+              "canInstall": true
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".agent-cli-bar"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".conv-tools"
+        },
+        {
+          "click": ".conv-tools button:text-is(\"IDE\")",
+          "force": true
+        },
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".agent-cli-bar"
+        },
+        {
+          "top": ".workspace"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "AgentCliBarInstallEn",
+      "title": "פס סוכני ה-CLI באנגלית במחשב חדש: כפתורי ההתקנה",
+      "titleEn": "The agent CLI bar in English on a fresh PC: the install buttons",
+      "route": "#/c/cli7",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 800,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/agent-clis",
+          "json": {
+            "agy": {
+              "installed": false,
+              "canInstall": true
+            },
+            "claude": {
+              "installed": false
+            },
+            "freebuff": {
+              "installed": false,
+              "canInstall": true
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"Terminal\")"
+        },
+        {
+          "wait": ".agent-cli-bar"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".conv-tools"
+        },
+        {
+          "click": ".conv-tools button:text-is(\"IDE\")",
+          "force": true
+        },
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"Terminal\")"
+        },
+        {
+          "wait": ".agent-cli-bar"
+        },
+        {
+          "top": ".workspace"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "AgentCliBarAgyOnly",
+      "title": "פס סוכני ה-CLI: רק Antigravity מותקן — הפעלה, שיחה ועדכון, ולידם \"התקנת Freebuff\"",
+      "titleEn": "The agent CLI bar: only Antigravity installed: start, chat and update, with \"Install Freebuff\" beside them",
+      "route": "#/c/cli7",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 800,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/agent-clis",
+          "json": {
+            "agy": {
+              "installed": true,
+              "canInstall": true
+            },
+            "claude": {
+              "installed": false
+            },
+            "freebuff": {
+              "installed": false,
+              "canInstall": true
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".agent-cli-bar"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".conv-tools"
+        },
+        {
+          "click": ".conv-tools button:text-is(\"IDE\")",
+          "force": true
+        },
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".agent-cli-bar"
+        },
+        {
+          "top": ".workspace"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "AgentCliBarNoInstaller",
+      "title": "פס סוכני ה-CLI במחשב שאין בו מתקין (לא Windows, בלי npm): \"את Antigravity CLI מתקינים מ־antigravity.google.\" ו-Claude Code המקומי",
+      "titleEn": "The agent CLI bar where nothing can be installed here (not Windows, no npm): \"Install Antigravity CLI from antigravity.google.\" and the local Claude Code",
+      "route": "#/c/cli7",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 800,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/agent-clis",
+          "json": {
+            "agy": {
+              "installed": false,
+              "canInstall": false
+            },
+            "claude": {
+              "installed": true
+            },
+            "freebuff": {
+              "installed": false,
+              "canInstall": false
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".agent-cli-bar .muted"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".conv-tools"
+        },
+        {
+          "click": ".conv-tools button:text-is(\"IDE\")",
+          "force": true
+        },
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".agent-cli-bar .muted"
+        },
+        {
+          "top": ".workspace"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "AgentCliBarError",
+      "title": "טרמינל כשהשרת לא ענה על רשימת ה-CLI: הפס לא מוצג בכלל, רק הטרמינל",
+      "titleEn": "The terminal when the CLI list failed: no bar at all, only the terminal",
+      "route": "#/c/cli7",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 800,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/agent-clis",
+          "status": 500,
+          "json": {
+            "error": "internal"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".ws-terminal .terminal-pane"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".conv-tools"
+        },
+        {
+          "click": ".conv-tools button:text-is(\"IDE\")",
+          "force": true
+        },
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".ws-terminal .terminal-pane"
+        },
+        {
+          "top": ".workspace"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    }
+  ]
+}

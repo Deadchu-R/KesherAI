@@ -1,0 +1,1419 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-12T10:00:00.000Z",
+ "mocks": [
+  {
+   "url": "**/api/task-inbox",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [
+      "apps/web/",
+      "packages/shared/"
+     ],
+     "forbiddenPaths": [
+      "packages/core/src/secrets/"
+     ],
+     "commands": [
+      "pnpm -s typecheck",
+      "pnpm -s test"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0
+    },
+    "today": {
+     "date": "2026-12-12",
+     "used": 3
+    },
+    "busy": {
+     "free": true,
+     "reasons": []
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "tasks": [
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0518",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-0518",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "9m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "להוסיף בורר תאריכים",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ typecheck",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0517",
+      "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+      "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+      "status": "done",
+      "runBy": "antigravity",
+      "branch": "agy/t-0517",
+      "modelUsed": "Gemini 3 Pro",
+      "startedAt": {
+       "$agoMs": "80m"
+      },
+      "endedAt": {
+       "$agoMs": "62m"
+      },
+      "pushed": true,
+      "headSha": "4f1c2a9e0b7d",
+      "category": "🐞"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0516",
+      "title": "לתרגם את מסך ההגדרות לאנגלית",
+      "goal": "לתרגם את מסך ההגדרות לאנגלית",
+      "status": "waiting",
+      "runBy": "antigravity",
+      "branch": "agy/t-0516",
+      "model": "Gemini 3 Pro"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 2,
+      "from": "claude",
+      "id": "t-0515",
+      "title": "לסדר שמות קבצים בתיקיית ההורדות",
+      "goal": "לסדר שמות קבצים בתיקיית ההורדות",
+      "status": "queued",
+      "runBy": "local",
+      "branch": "local/t-0515"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0514",
+      "title": "להוסיף בדיקות ל-inbox-summary",
+      "goal": "להוסיף בדיקות ל-inbox-summary",
+      "status": "failed",
+      "runBy": "opencode",
+      "branch": "ocgo/t-0514",
+      "modelUsed": "OpenCode Go · kimi-k3",
+      "note": "typecheck נכשל: 2 שגיאות ב-inbox-summary.test.ts"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0513",
+      "title": "לבדוק את כפתור החזרה ב-390 פיקסלים",
+      "goal": "לבדוק את כפתור החזרה ב-390 פיקסלים",
+      "status": "deferred-quota",
+      "runBy": "antigravity",
+      "branch": "agy/t-0513",
+      "retryAt": {
+       "$inMs": "3h"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox?*",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [
+      "apps/web/",
+      "packages/shared/"
+     ],
+     "forbiddenPaths": [
+      "packages/core/src/secrets/"
+     ],
+     "commands": [
+      "pnpm -s typecheck",
+      "pnpm -s test"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0
+    },
+    "today": {
+     "date": "2026-12-12",
+     "used": 3
+    },
+    "busy": {
+     "free": true,
+     "reasons": []
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "tasks": [
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0518",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-0518",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "9m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "להוסיף בורר תאריכים",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ typecheck",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0517",
+      "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+      "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+      "status": "done",
+      "runBy": "antigravity",
+      "branch": "agy/t-0517",
+      "modelUsed": "Gemini 3 Pro",
+      "startedAt": {
+       "$agoMs": "80m"
+      },
+      "endedAt": {
+       "$agoMs": "62m"
+      },
+      "pushed": true,
+      "headSha": "4f1c2a9e0b7d",
+      "category": "🐞"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0516",
+      "title": "לתרגם את מסך ההגדרות לאנגלית",
+      "goal": "לתרגם את מסך ההגדרות לאנגלית",
+      "status": "waiting",
+      "runBy": "antigravity",
+      "branch": "agy/t-0516",
+      "model": "Gemini 3 Pro"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 2,
+      "from": "claude",
+      "id": "t-0515",
+      "title": "לסדר שמות קבצים בתיקיית ההורדות",
+      "goal": "לסדר שמות קבצים בתיקיית ההורדות",
+      "status": "queued",
+      "runBy": "local",
+      "branch": "local/t-0515"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0514",
+      "title": "להוסיף בדיקות ל-inbox-summary",
+      "goal": "להוסיף בדיקות ל-inbox-summary",
+      "status": "failed",
+      "runBy": "opencode",
+      "branch": "ocgo/t-0514",
+      "modelUsed": "OpenCode Go · kimi-k3",
+      "note": "typecheck נכשל: 2 שגיאות ב-inbox-summary.test.ts"
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0513",
+      "title": "לבדוק את כפתור החזרה ב-390 פיקסלים",
+      "goal": "לבדוק את כפתור החזרה ב-390 פיקסלים",
+      "status": "deferred-quota",
+      "runBy": "antigravity",
+      "branch": "agy/t-0513",
+      "retryAt": {
+       "$inMs": "3h"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox/tasks/t-0518",
+   "method": "GET",
+   "json": {
+    "executor": "auto",
+    "risk": "low",
+    "base": "main",
+    "allowedPaths": [
+     "apps/web/"
+    ],
+    "forbiddenPaths": [],
+    "check": "pnpm -s typecheck",
+    "maxMinutes": 30,
+    "maxFiles": 6,
+    "from": "claude",
+    "id": "t-0518",
+    "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+    "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+    "status": "running",
+    "runBy": "ghostcli",
+    "branch": "gcli/t-0518",
+    "modelUsed": "GhostCLI · claude-opus-5-5",
+    "startedAt": {
+     "$agoMs": "9m"
+    },
+    "plan": [
+     {
+      "content": "לקרוא את הדף",
+      "status": "completed"
+     },
+     {
+      "content": "להוסיף בורר תאריכים",
+      "status": "in_progress"
+     },
+     {
+      "content": "להריץ typecheck",
+      "status": "pending"
+     }
+    ],
+    "category": "🧩",
+    "steps": 7,
+    "stepLog": [
+     {
+      "tool": "read_file",
+      "target": "apps/web/src/pages/UsageLogPage.tsx",
+      "at": {
+       "$agoMs": "7m"
+      }
+     },
+     {
+      "tool": "grep",
+      "target": "dateRange",
+      "at": {
+       "$agoMs": "5m"
+      }
+     },
+     {
+      "tool": "edit_file",
+      "target": "apps/web/src/pages/UsageLogPage.tsx",
+      "at": {
+       "$agoMs": "2m"
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "apps/web/src/pages/UsageLogPage.tsx",
+      "added": 38,
+      "removed": 6
+     }
+    ],
+    "acceptance": "אפשר לבחור טווח תאריכים, והרשימה מתעדכנת בלי לטעון מחדש.",
+    "decisions": [
+     {
+      "verdict": "allow",
+      "what": "pnpm -s typecheck",
+      "rule": "on the command list"
+     },
+     {
+      "verdict": "allow",
+      "what": "apps/web/src/pages/UsageLogPage.tsx",
+      "rule": "inside the allowed paths"
+     },
+     {
+      "verdict": "deny",
+      "what": "npm install date-fns",
+      "rule": "no installs"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox/tasks/t-0517",
+   "method": "GET",
+   "json": {
+    "executor": "auto",
+    "risk": "low",
+    "base": "main",
+    "allowedPaths": [
+     "apps/web/"
+    ],
+    "forbiddenPaths": [],
+    "check": "pnpm -s typecheck",
+    "maxMinutes": 30,
+    "maxFiles": 6,
+    "from": "claude",
+    "id": "t-0517",
+    "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+    "goal": "ברשימת ההורדות בטלפון הגלילה נתקעת אחרי 20 פריטים. לתקן כך שהרשימה כולה נגללת.",
+    "status": "done",
+    "runBy": "antigravity",
+    "branch": "agy/t-0517",
+    "modelUsed": "Gemini 3 Pro",
+    "startedAt": {
+     "$agoMs": "80m"
+    },
+    "endedAt": {
+     "$agoMs": "62m"
+    },
+    "pushed": true,
+    "headSha": "4f1c2a9e0b7d",
+    "category": "🐞",
+    "acceptance": "ב-390 פיקסלים אפשר לגלול עד הפריט האחרון.",
+    "plan": [
+     {
+      "content": "למצוא את הגלילה הכפולה",
+      "status": "completed"
+     },
+     {
+      "content": "להסיר את overflow מהעטיפה",
+      "status": "completed"
+     },
+     {
+      "content": "להריץ typecheck",
+      "status": "completed"
+     }
+    ],
+    "files": [
+     {
+      "path": "apps/web/src/pages/Downloads.tsx",
+      "added": 4,
+      "removed": 9
+     },
+     {
+      "path": "apps/web/src/styles.css",
+      "added": 2,
+      "removed": 3
+     }
+    ],
+    "decisions": [
+     {
+      "verdict": "allow",
+      "what": "pnpm -s typecheck",
+      "rule": "on the command list"
+     },
+     {
+      "verdict": "allow",
+      "what": "apps/web/src/styles.css",
+      "rule": "inside the allowed paths"
+     }
+    ],
+    "checks": [
+     {
+      "name": "pnpm -s typecheck",
+      "command": "pnpm -s typecheck",
+      "ok": true,
+      "note": "עבר"
+     },
+     {
+      "name": "paths",
+      "ok": true,
+      "note": "2 קבצים, כולם מותרים"
+     },
+     {
+      "name": "secrets and privacy",
+      "ok": true,
+      "note": "נקי"
+     }
+    ],
+    "resultWritten": true,
+    "summary": "הוסרה הגלילה הכפולה: העטיפה כבר לא חותכת את הרשימה, והגלילה עוברת לעמוד עצמו. נבדק ב-390 פיקסלים."
+   }
+  },
+  {
+   "url": "**/api/task-inbox/tasks/t-0517/review",
+   "method": "GET",
+   "json": {
+    "branch": "agy/t-0517",
+    "base": "main",
+    "source": "live",
+    "totalFiles": 2,
+    "added": 6,
+    "removed": 12,
+    "truncated": false,
+    "decision": null,
+    "actions": {
+     "approve": true,
+     "reject": true,
+     "changes": true
+    },
+    "files": [
+     {
+      "path": "apps/web/src/pages/Downloads.tsx",
+      "oldPath": null,
+      "status": "modified",
+      "binary": false,
+      "added": 4,
+      "removed": 9,
+      "truncated": false,
+      "patch": "@@ -12,9 +12,4 @@\n-    <div className=\"dl-wrap\" style={{ overflow: \"auto\", maxHeight: 600 }}>\n+    <div className=\"dl-wrap\">"
+     },
+     {
+      "path": "apps/web/src/styles.css",
+      "oldPath": null,
+      "status": "modified",
+      "binary": false,
+      "added": 2,
+      "removed": 3,
+      "truncated": false,
+      "patch": "@@ -900,3 +900,2 @@\n-.dl-wrap { overflow: auto; max-height: 600px; }\n+.dl-wrap { min-width: 0; }"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "TinboxPageList",
+   "title": "תיבת משימות: הרשימה המלאה — רצה, ממתינה ל\"הפעל\", בתור, נכשלה ונדחתה למכסה, עם מסננים וחיפוש",
+   "titleEn": "Task inbox: the full list — running, waiting for Run, queued, failed and deferred by quota, with filters and search",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    }
+   ]
+  },
+  {
+   "id": "TinboxPageListEn",
+   "title": "תיבת משימות באנגלית: הרשימה המלאה עם מסננים וחיפוש",
+   "titleEn": "Task inbox in English: the full list with filters and search",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    }
+   ]
+  },
+  {
+   "id": "TinboxPageAll",
+   "title": "תיבת משימות: המסנן \"הכול\" — גם המשימות שהסתיימו (✓ הסתיים)",
+   "titleEn": "Task inbox: the \"All\" filter — the ended tasks too (✓ Done)",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    },
+    {
+     "click": ".tinbox-filters button:has-text('הכול')"
+    },
+    {
+     "wait": ".tinbox-row:has-text('t-0517')"
+    }
+   ]
+  },
+  {
+   "id": "TinboxPageEmpty",
+   "title": "תיבת משימות ריקה: \"עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.\"",
+   "titleEn": "Empty task inbox: \"No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.\"",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 0
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": []
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 0
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-empty"
+    }
+   ]
+  },
+  {
+   "id": "TinboxPageEmptyEn",
+   "title": "תיבת משימות ריקה באנגלית",
+   "titleEn": "Empty task inbox in English: \"No tasks yet\"",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 0
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": []
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 0
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-empty"
+    }
+   ]
+  },
+  {
+   "id": "TinboxPageLoading",
+   "title": "תיבת משימות בטעינה: שורות שלד ו\"טוען את המשימות…\" מתחת ללשוניות",
+   "titleEn": "Task inbox loading: skeleton rows and \"Loading the tasks…\" under the tabs",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0518",
+        "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/t-0518",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "9m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "להוסיף בורר תאריכים",
+          "status": "in_progress"
+         },
+         {
+          "content": "להריץ typecheck",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0517",
+        "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0517",
+        "modelUsed": "Gemini 3 Pro",
+        "startedAt": {
+         "$agoMs": "80m"
+        },
+        "endedAt": {
+         "$agoMs": "62m"
+        },
+        "pushed": true,
+        "headSha": "4f1c2a9e0b7d",
+        "category": "🐞"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0516",
+        "title": "לתרגם את מסך ההגדרות לאנגלית",
+        "goal": "לתרגם את מסך ההגדרות לאנגלית",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0516",
+        "model": "Gemini 3 Pro"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 2,
+        "from": "claude",
+        "id": "t-0515",
+        "title": "לסדר שמות קבצים בתיקיית ההורדות",
+        "goal": "לסדר שמות קבצים בתיקיית ההורדות",
+        "status": "queued",
+        "runBy": "local",
+        "branch": "local/t-0515"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0514",
+        "title": "להוסיף בדיקות ל-inbox-summary",
+        "goal": "להוסיף בדיקות ל-inbox-summary",
+        "status": "failed",
+        "runBy": "opencode",
+        "branch": "ocgo/t-0514",
+        "modelUsed": "OpenCode Go · kimi-k3",
+        "note": "typecheck נכשל: 2 שגיאות ב-inbox-summary.test.ts"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0513",
+        "title": "לבדוק את כפתור החזרה ב-390 פיקסלים",
+        "goal": "לבדוק את כפתור החזרה ב-390 פיקסלים",
+        "status": "deferred-quota",
+        "runBy": "antigravity",
+        "branch": "agy/t-0513",
+        "retryAt": {
+         "$inMs": "3h"
+        }
+       }
+      ]
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0518",
+        "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/t-0518",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "9m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "להוסיף בורר תאריכים",
+          "status": "in_progress"
+         },
+         {
+          "content": "להריץ typecheck",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0517",
+        "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0517",
+        "modelUsed": "Gemini 3 Pro",
+        "startedAt": {
+         "$agoMs": "80m"
+        },
+        "endedAt": {
+         "$agoMs": "62m"
+        },
+        "pushed": true,
+        "headSha": "4f1c2a9e0b7d",
+        "category": "🐞"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0516",
+        "title": "לתרגם את מסך ההגדרות לאנגלית",
+        "goal": "לתרגם את מסך ההגדרות לאנגלית",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0516",
+        "model": "Gemini 3 Pro"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 2,
+        "from": "claude",
+        "id": "t-0515",
+        "title": "לסדר שמות קבצים בתיקיית ההורדות",
+        "goal": "לסדר שמות קבצים בתיקיית ההורדות",
+        "status": "queued",
+        "runBy": "local",
+        "branch": "local/t-0515"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0514",
+        "title": "להוסיף בדיקות ל-inbox-summary",
+        "goal": "להוסיף בדיקות ל-inbox-summary",
+        "status": "failed",
+        "runBy": "opencode",
+        "branch": "ocgo/t-0514",
+        "modelUsed": "OpenCode Go · kimi-k3",
+        "note": "typecheck נכשל: 2 שגיאות ב-inbox-summary.test.ts"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0513",
+        "title": "לבדוק את כפתור החזרה ב-390 פיקסלים",
+        "goal": "לבדוק את כפתור החזרה ב-390 פיקסלים",
+        "status": "deferred-quota",
+        "runBy": "antigravity",
+        "branch": "agy/t-0513",
+        "retryAt": {
+         "$inMs": "3h"
+        }
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".state-loading"
+    }
+   ]
+  },
+  {
+   "id": "TinboxPageError",
+   "title": "תיבת משימות: הטעינה נכשלה — \"לא הצלחתי לטעון: המשימות. המחשב אולי עמוס.\" עם \"נסה שוב\"",
+   "titleEn": "Task inbox: loading failed — \"Could not load the tasks. The computer may be busy.\" with Retry",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "error": "שגיאת שרת"
+     },
+     "status": 500
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "error": "שגיאת שרת"
+     },
+     "status": 500
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".state-error"
+    }
+   ]
+  },
+  {
+   "id": "TinboxPageTaskRunning",
+   "title": "משימה אחת בדף שלה: רצה ב-GhostCLI — מטרה, קבלה, תוכנית חיה, צעדים, אישורים לפי כלל ושינויים",
+   "titleEn": "One task's page: running on GhostCLI — goal, acceptance, live plan, steps, rule decisions and changes",
+   "route": "#/task-inbox/t-0518",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1200,
+    "phone": 2200
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-task"
+    },
+    {
+     "wait": ".tinbox-plan"
+    }
+   ]
+  },
+  {
+   "id": "TinboxPageTaskDone",
+   "title": "משימה שהסתיימה: ✓ הסתיים — בדיקות KesherAI עברו, הענף נדחף, סיכום התוצאה וסקירת השינויים",
+   "titleEn": "A finished task: ✓ Done — KesherAI's checks passed, the branch pushed, the result summary and the change review",
+   "route": "#/task-inbox/t-0517",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "fullPage": true,
+   "height": {
+    "desktop": 1400,
+    "phone": 2600
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-task"
+    },
+    {
+     "wait": ".tinbox-check"
+    }
+   ]
+  },
+  {
+   "id": "TinboxPageTaskDoneEn",
+   "title": "משימה שהסתיימה באנגלית",
+   "titleEn": "A finished task in English: ✓ Done, checks, pushed branch and result",
+   "route": "#/task-inbox/t-0517",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "fullPage": true,
+   "height": {
+    "desktop": 1400,
+    "phone": 2600
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-task"
+    },
+    {
+     "wait": ".tinbox-check"
+    }
+   ]
+  }
+ ]
+}
