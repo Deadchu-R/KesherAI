@@ -4,6 +4,7 @@
  * No React and no network here, so it is tested on its own. The steps come from the computer
  * (packages/core/src/watch-notify-test.ts).
  */
+import { askAnswerLine, type AskAnswerRecord } from "@kesher/shared";
 import type { ResultExtra } from "./surfaces";
 
 /** The surface data kind the `watch_notification_test` chat tool sets. */
@@ -95,6 +96,57 @@ export function shouldPoll(v: TestView | undefined): boolean {
 }
 
 /**
+ * A short "how long ago" (its own few lines, so this card does not load the whole logs view).
+ *
+ * @param t - The time (ms).
+ * @param he - Hebrew.
+ * @param now - The time now (ms).
+ */
+function ago(t: number, he: boolean, now: number): string {
+  const m = Math.round(Math.max(0, now - t) / 60_000);
+  if (m < 1) return he ? "עכשיו" : "just now";
+  if (m < 60) return he ? `לפני ${m} דק'` : `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 48) return he ? `לפני ${h} שע'` : `${h} h ago`;
+  const d = Math.round(h / 24);
+  return he ? `לפני ${d} ימים` : `${d} days ago`;
+}
+
+/** The chat tools that open this card: the test, and the list of asks answered from devices. */
+const TOOLS = ["watch_notification_test", "device_answers_status"];
+
+/** One row of "Answered from your devices": what, from where, when, and the ask's title. */
+export interface AnswerRow {
+  key: string;
+  line: string;
+  /** Device name and how long ago, e.g. "Pixel · 5 min ago". */
+  meta: string;
+  title: string;
+  high: boolean;
+  /** The tap changed nothing (answered elsewhere a moment before). */
+  late: boolean;
+}
+
+/**
+ * The rows of the answers list (GET /api/notifications/answers), newest first.
+ *
+ * @param list - The answers as the computer sent them.
+ * @param he - Hebrew (else English).
+ * @param now - The time now (ms).
+ * @param max - How many rows at most.
+ */
+export function answerRows(list: AskAnswerRecord[] | undefined, he: boolean, now = Date.now(), max = 10): AnswerRow[] {
+  return (list ?? []).slice(0, max).map((r, i) => ({
+    key: `${r.at}-${i}`,
+    line: askAnswerLine(r, he ? "he" : "en"),
+    meta: [r.device, ago(r.at, he, now)].filter(Boolean).join(" · "),
+    title: r.title,
+    high: r.risk === "high",
+    late: !r.ok,
+  }));
+}
+
+/**
  * The chat item for the tool's result, or undefined when the step is not the tool, failed, or has no time.
  *
  * @param tool - The step's tool name.
@@ -102,8 +154,8 @@ export function shouldPoll(v: TestView | undefined): boolean {
  * @param extra - The step's surface data (`{ kind: "watch-notify-test", data: { at } }`).
  */
 export function watchTestFromResult(tool: string, ok: boolean, extra?: ResultExtra): { kind: string; id: string; title: string; data: string } | undefined {
-  if (tool !== "watch_notification_test" || !ok || extra?.surface?.kind !== WATCH_NOTIFY_TEST_KIND) return undefined;
+  if (!TOOLS.includes(tool) || !ok || extra?.surface?.kind !== WATCH_NOTIFY_TEST_KIND) return undefined;
   const raw = extra.surface.data as { at?: unknown } | undefined;
   const at = typeof raw?.at === "number" && Number.isFinite(raw.at) ? Math.round(raw.at) : undefined;
-  return at === undefined ? undefined : { kind: WATCH_NOTIFY_TEST_KIND, id: `watch-notify-test-${at}`, title: "Watch notification test", data: JSON.stringify({ at }) };
+  return at === undefined ? undefined : { kind: WATCH_NOTIFY_TEST_KIND, id: `watch-notify-test-${at}`, title: tool === "device_answers_status" ? "Answered from your devices" : "Watch notification test", data: JSON.stringify({ at }) };
 }

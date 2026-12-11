@@ -1,13 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import { deviceInfo } from "../handheld.js";
-import { BUILT_IN_CATEGORIES, branding, cleanShortcuts, features, watchStatusMessage } from "@kesher/shared";
+import { BUILT_IN_CATEGORIES, askAnswerVia, branding, cleanShortcuts, features, watchStatusMessage } from "@kesher/shared";
 import { detectHardware } from "@kesher/downloads";
 import { basename, join, resolve, sep } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { hostname, networkInterfaces } from "node:os";
 import type { KesherServices } from "../services.js";
 import { Tailscale } from "../tailscale.js";
-import { isLocalRequest } from "../auth.js";
+import { isLocalRequest, pairedDeviceOf } from "../auth.js";
 import { currentBusy } from "../busy.js";
 import { heavyGate } from "../heavy-gate.js";
 import { ALREADY_ANSWERED } from "../ask-note.js";
@@ -65,10 +65,13 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
     // The phone posts these with no body but a form content type (quick-body.ts): accepted, the body ignored.
     ignoreQuickBody(scope);
     for (const route of ["quick-approve", "quick-run", "quick-cancel", "quick-answer", "quick-stop"] as const) {
-      scope.post<{ Params: { code: string }; Querystring: { d?: string } }>(`/api/${route}/:code`, async (req, reply) => {
+      scope.post<{ Params: { code: string }; Querystring: { d?: string; via?: string } }>(`/api/${route}/:code`, async (req, reply) => {
         const d = req.query.d;
         if (route === "quick-approve" && d !== "allow" && d !== "deny") return reply.code(400).send({ error: "d must be allow or deny" });
-        const r = await s.notifier.quickAsk(route, req.params.code, d);
+        // For the answers log: the watch and ntfy name themselves (`?via=`); a paired key is the phone app.
+        const device = pairedDeviceOf(req);
+        const from = { via: askAnswerVia(req.query.via, !!device), ...(device ? { device } : {}) };
+        const r = await s.notifier.quickAsk(route, req.params.code, d, from);
         if (r === "answered") return reply.code(410).send({ error: ALREADY_ANSWERED, answered: true });
         if (r === "gone") return reply.code(410).send({ error: "This button no longer works: the request was answered or is too old." });
         return { ok: true };

@@ -103,17 +103,26 @@ export function askQuestionLine(text: string, home = homedir()): string {
   return line.length > QUESTION_CHARS ? `${line.slice(0, QUESTION_CHARS - 1).trimEnd()}…` : line;
 }
 
+/** What an ask's answer log keeps of it (ask-answers.ts): a safe short title and how risky it was. */
+export interface AskMeta {
+  /** The ask's safe question line or title (already made safe by {@link askQuestionLine}). */
+  title?: string;
+  /** "high": a high-risk ask (its yes stays on the phone). */
+  risk?: "high";
+}
+
 /** One live or used code. */
 interface Code {
   group: string;
   action: AskAction;
+  meta?: AskMeta;
   expires: number;
   /** Used, or its ask was answered elsewhere: a tap is told "Already answered". */
   used?: boolean;
 }
 
 /** What using a code gave: its action, "answered" (used before or answered elsewhere), or "gone" (unknown or too old). */
-export type AskTake = { action: AskAction } | "answered" | "gone";
+export type AskTake = { action: AskAction; meta?: AskMeta } | "answered" | "gone";
 
 /** The one-time codes behind ask buttons (see the file's notes). */
 export class AskCodes {
@@ -128,15 +137,16 @@ export class AskCodes {
    * @param group - The ask's id (a chat, or an inbox ask's request id).
    * @param actions - One action per button.
    * @param ms - How long they work (at most {@link ASK_CODE_MS}).
+   * @param meta - What the answer log keeps of the ask (title, risk); optional.
    * @returns One code per action, in the same order (32 URL-safe characters each).
    */
-  issue(group: string, actions: AskAction[], ms = ASK_CODE_MS): string[] {
+  issue(group: string, actions: AskAction[], ms = ASK_CODE_MS, meta?: AskMeta): string[] {
     this.sweep();
     this.close(group);
     const expires = this.now() + Math.max(0, Math.min(ms, ASK_CODE_MS));
     return actions.map((action) => {
       const code = randomBytes(24).toString("base64url");
-      this.codes.set(code, { group, action, expires });
+      this.codes.set(code, { group, action, expires, ...(meta ? { meta } : {}) });
       return code;
     });
   }
@@ -156,7 +166,7 @@ export class AskCodes {
     if (c.action.route === "quick-approve" && decision !== undefined && decision !== c.action.decision) return "gone";
     if (c.used) return "answered";
     this.close(c.group);
-    return { action: c.action };
+    return { action: c.action, ...(c.meta ? { meta: c.meta } : {}) };
   }
 
   /**

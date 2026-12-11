@@ -489,7 +489,8 @@ export const BUILT_IN: readonly ChatSurface[] = [
     phone: "edit",
     versions: "none",
   },
-  // Settings > Watch's "Send test notification" (watch_notification_test): the button and the three steps, in the card
+  // Settings > Watch's "Send test notification" (watch_notification_test) and the asks answered from the watch, the
+  // phone or ntfy (device_answers_status): the button, the three steps and the answers list, in the card
   // itself; acts through its own API call, and the phone runs it too, so "edit" (WatchNotifyTest.tsx).
   {
     id: "watch-notify-test",
@@ -497,7 +498,7 @@ export const BUILT_IN: readonly ChatSurface[] = [
     kinds: ["watch-notify-test"],
     card: () => import("./WatchNotifyTest").then((m) => ({ default: m.WatchNotifyTestCard })),
     panel: () => import("./WatchNotifyTest").then((m) => ({ default: m.WatchNotifyTestPanel })),
-    tools: ["watch_notification_test"],
+    tools: ["watch_notification_test", "device_answers_status"],
     phone: "edit",
     versions: "none",
   },

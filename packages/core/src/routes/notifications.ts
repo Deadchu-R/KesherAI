@@ -70,6 +70,10 @@ export async function notificationRoutes(app: FastifyInstance, s: KesherServices
     }
   });
 
+  // Asks answered away from the screen (watch, phone app, ntfy), newest first (ask-answers.ts): Settings › Watch and the
+  // chat's watch card. This computer or a paired device only.
+  app.get("/api/notifications/answers", { preHandler: local }, async () => ({ answers: await s.notifier.answersRecent() }));
+
   // "Send test notification" for the watch: a real ask (Settings > Watch and the chat's card); the phone app reports
   // each step back (POST /api/phone-push/report) and the screen polls the three steps.
   const watchTests = new WatchTestTracker();

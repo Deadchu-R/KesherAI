@@ -3,6 +3,7 @@
  * "Access from anywhere" link (Tailscale or a Cloudflare tunnel) and the full-drive warning. Auth, device keys and
  * the notifier still start in server.ts (they need the chats, made later).
  */
+import { AskAnswers } from "../ask-answers.js";
 import { mkdir, writeFile as writeFileFs } from "node:fs/promises";
 import { join } from "node:path";
 import type { ProviderRegistry } from "@kesher/providers";
@@ -117,6 +118,8 @@ export function buildNotifier(p: { config: KesherConfig; phonePush: PhonePush; w
     lang: () => config.remote.devices.find((d) => d.push && d.lang)?.lang ?? config.remote.devices.find((d) => d.lang)?.lang,
     // The notifications page lists them after a restart too (only the main app; the worker sends through it).
     ...(worker ? {} : { history: join(paths.root, "notifications.json") }),
+    // Asks answered from the watch, the phone or ntfy (ask-answers.ts; Settings › Watch shows them).
+    ...(worker ? {} : { answers: new AskAnswers(join(paths.root, "ask-answers.json")) }),
   });
 }
 

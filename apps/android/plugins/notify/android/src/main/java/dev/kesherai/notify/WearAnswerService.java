@@ -54,7 +54,8 @@ public class WearAnswerService extends WearableListenerService {
             status = 410;
         } else {
             // Runs on a background thread, as the Data Layer's callbacks do.
-            status = Http.send(app, "POST", path, "{}");
+            // `via=watch` names the source for the computer's answers log (packages/core/src/ask-answers.ts).
+            status = Http.send(app, "POST", path + (path.contains("?") ? "&" : "?") + "via=watch", "{}");
             NotificationManagerCompat.from(app).cancel("w:" + id, 0);
         }
         try {

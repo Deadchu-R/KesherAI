@@ -14,6 +14,10 @@ is polled. The same paths live in `WearPaths.kt`, `WearBridge.java` and `WATCH_P
 | `/kesher/state` | watch -> phone | `{notif}` | Whether the watch app may show notifications now (permission and channel). While `notif` is false the phone does not hold its bridged note back, and the "Send test notification" check says so. |
 | `/kesher/status` | phone -> watch | a status (below) | The status line for the Tile: counts and the next schedule change, words already written. Silent. |
 
+The phone posts a watch's answer with `via=watch` added to the path (`?via=watch`, or `&via=watch` after `?d=`), so
+the computer's answers log (packages/core/src/ask-answers.ts) can say it came from the watch; the path the watch sends
+stays exactly the card's.
+
 ## The card (`v: 1`, built by the computer: `watchCardOf` in packages/core/src/watch-card.ts)
 
 `{v, id, title (<=60), q? (<=120), risk: "high"|"normal", phoneOnly?: true, open?: "#/…", expiresAt? (ms), buttons}`;

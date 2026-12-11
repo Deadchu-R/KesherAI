@@ -65,7 +65,7 @@ test("an approval waiting: Approve / Deny buttons that work once", async () => {
   assert.match(j.message, /run_command/);
   assert.doesNotMatch(j.message, /rm -rf/);
   assert.deepEqual(j.actions.map((a) => [a.label, a.method]), [["אשר", "POST"], ["דחה", "POST"]], "Hebrew unless the phone said English");
-  const code = /quick-approve\/([\w-]{32})\?d=allow$/.exec(j.actions[0]!.url)![1]!;
+  const code = /quick-approve\/([\w-]{32})\?d=allow&via=ntfy$/.exec(j.actions[0]!.url)![1]!;
   assert.equal(await n.quickDecide(code, "allow"), true);
   assert.deepEqual(decided, ["c1/r1/allow"]);
   // Used once: the same code (or a made-up one) does nothing.
@@ -84,6 +84,9 @@ test("the button's address needs no token, only a code that is waiting", async (
     const app = server.app;
     const bad = await app.inject({ method: "POST", url: `/api/quick-approve/${"a".repeat(32)}?d=allow`, remoteAddress: "192.168.1.9" });
     assert.equal(bad.statusCode, 410);
+    // The answers log's `via` and a key that is not a paired phone's change nothing: the code is still the only key.
+    const named = await app.inject({ method: "POST", url: `/api/quick-approve/${"a".repeat(32)}?d=allow&via=watch`, remoteAddress: "192.168.1.9", headers: { authorization: "Bearer kd_not-a-device" } });
+    assert.equal(named.statusCode, 410);
     // Every ask button's route is open the same way (the code is the key), and only with a code's form.
     for (const route of ["quick-run", "quick-cancel", "quick-answer"]) {
       const r = await app.inject({ method: "POST", url: `/api/${route}/${"a".repeat(32)}`, remoteAddress: "192.168.1.9" });
