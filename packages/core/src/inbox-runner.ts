@@ -3359,8 +3359,12 @@ export class TaskInbox {
           const wait = pay ? nextUtcMidnight(this.now()) - this.now() : quota ? retryAfterMs((e as { rateHeaders?: Record<string, string> }).rateHeaders ?? {}, error, this.now()) : 60 * 60_000;
           // A free service that answers 402 or 429 cools down as a whole (Z.ai allows one request at a time).
           if (fp && (pay || quota)) this.stopFreeService(fp.id, this.now() + (wait && wait > 0 ? wait : OPENCODE_LIMIT_MS), order);
-          if (gh) this.blockGhostcliModel(model, wait);
-          else if (gem) this.blockGeminiCodeModel(model, wait);
+          // GhostCLI: only a real limit answer (429 / quota) cools the model for every lane. Any other error is this
+          // task's (it changed no files, a tool failed): the task tries its next model, but the other lanes keep this one
+          // (11.12: one task's error blocked Fable/Opus for an hour for all lanes and read as "too many requests").
+          if (gh) {
+            if (quota) this.blockGhostcliModel(model, wait);
+          } else if (gem) this.blockGeminiCodeModel(model, wait);
           else this.blockOpencodeModel(model, wait);
           tried.push(model);
           const paidTried = tried.filter((m) => !isFreeOpencodeModel(m) && !relayProviderOf(m)).length;
