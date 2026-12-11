@@ -68,6 +68,7 @@ import { partSegRoutes } from "./routes/part-seg.js";
 import { BgRemover } from "./bg-remove.js";
 import { bgRemoveRoutes } from "./routes/bg-remove.js";
 import { localCall } from "./local-call.js";
+import { connectorUpdates } from "./connector-updates.js";
 import { buildComponents, buildUpdateGuard } from "./server/build-update-guard.js";
 import { buildResume } from "./server/build-resume.js";
 import { matchRecommended, scanComputer, scanFolder } from "./model-scan.js";
@@ -1458,6 +1459,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       job: (id) => services.toolExposure?.job(id),
       cancel: (id) => services.toolExposure?.cancel(id),
     },
+    // kesher_updates: the version and the Updates page's two buttons, through the server's own update routes.
+    updates: connectorUpdates(<T,>(method: "GET" | "POST", path: string, body?: unknown) => localCall<T>(config.port, method, path, body)),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,
     // Each connector request goes to the app's log (op, task id, outcome; never a title or text).

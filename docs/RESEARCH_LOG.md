@@ -5927,3 +5927,11 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Follows the WORK_LIST "Drive upload follow-ups" item. Resumable-upload practice (Google Drive's own resumable sessions, rclone, Dropbox upload sessions): keep ids of what is already remote and send only the difference; never delete on a retry. Taken: a per-batch record of Drive ids. Left out: reuse of one Drive folder per design across batches (changes the layout Claude reads, needs `files.update`).
 - Language and weight: TypeScript in core, no new dependency; the record is a small JSON (ids, links, sizes), read only when the status or a retry asks.
 - Stopped at: built; cross-batch reuse waits for a layout decision.
+
+## 2026-12-11 Update check through the connector (`kesher_updates`, build note)
+- Home Assistant's update entity (developers.home-assistant.io/docs/core/entity/update): installed_version, latest_version, in_progress with update_percentage, release_summary / release notes, and an install action (optional backup, specific version). Its MCP server's `ha_manage_updates` (homeassistant-ai/ha-mcp): list / get / install / skip; install is marked destructive, a Core install restarts Home Assistant, a timeout does not mean it failed, and the result is checked again with `get`.
+- Taken: one tool with a read (`check`: installed, latest, what is new, what holds the update) and the Updates page's own two buttons (`when_free`, `now` with confirm); the answer tells Claude the PC restarts and to check again. KesherAI already "backs up" the running work before an install (resume record), which is HA's backup step.
+- Left: skip a version and pick a specific version (KesherAI has no downgrade path; the update guard already holds back a bad release), a progress percentage (the updater reports steps, not percent), an MCP App view.
+- Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
+- Stopped at: built on main; a real call waits for the release.
+

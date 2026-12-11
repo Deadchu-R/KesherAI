@@ -208,6 +208,7 @@ No dependency is mandatory in the core: each loads only when its tool is used, a
 
 ## State (update on each move)
 **Snapshot 11.12 13:00 (read this first; the 7.12 snapshot below is history).**
+- 11.12 16:50 on main, NOT released: connector tool `kesher_updates` (check / when_free / now+confirm) on the hub and the PC's `/mcp`; PC side `core/connector-updates.ts` over the server's own update routes; ops `update` / `update-act`. Reaches Roee's PC only with the next release (then the hub tool works; the hub deploys itself on push). Docs: CLAUDE_CONNECTOR.md, RESEARCH_LOG 11.12.
 - 11.12 audit Q4-Q8 and 0a design boards released in 0.6.627 (Q8 then as an interim fix). No 0a code branch is left unmerged; agent/c3 stays Roee's call.
 - 11.12 ~15:30 on main, NOT released: audit Q8 full (Roee chose "everything now"): the Android app moved to `https://app.kesherai.invalid` (capacitor.config.json `hostname`, `packages/shared/src/android-app.ts`), `localhost` is no longer trusted by auth.ts or the hub page. Next release (with the Android APK) MUST carry this line in its release note: "באפליקציה בטלפון: אחרי העדכון האפליקציה נפתחת בכתובת חדשה, ולכן רשימת המחשבים, הצ׳אטים בטלפון וההתחברות לגוגל מתאפסים פעם אחת. צריך: לחבר מחדש כל מחשב (סריקת קוד החיבור מהמחשב), ולהתחבר שוב לגוגל בהגדרות של האפליקציה."
 - Released: 0.6.626 (10.12 23:44, all jobs green incl. macOS). Roee's PC runs 0.6.626 (updated 11.12 08:48 with "Stop everything and update now"; the 00:38 and 08:16 tries failed: `mkdir '\\?'` and a cut download that failed the sha512 check).

@@ -111,6 +111,7 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 | Plugins (Locally Uncensored, Open WebUI) | Undocumented or app-specific | Documented SDK, manifest, example plugin, `pnpm create-plugin` | ✅ |
 | Skills | Each app its own format | Standard `SKILL.md`, compatible with Claude Code, Codex and LobeHub | ✅ |
 | OpenAI-compatible API (most) | — | Same, plus an Anthropic-style API (`/v1/messages`, `kai-` keys per app) and KesherAI as an MCP server (`/mcp`) | ✅ |
+| Updates from another app: check, install when free, or stop and update (`kesher_updates` on the hub connector and `/mcp`, 11.12) | Home Assistant (update entities + `ha_manage_updates` in its MCP server) | The update waits for running chats and agent tasks to end, and what it had to stop comes back after the restart | HA shows a progress percent and can skip a version | Progress percent, skip a version | ✅ code |
 | Hebrew and RTL | None of them | Full Hebrew interface, RTL layout | ✅ |
 | Updates inside the app (Locally Uncensored: signed updates) | — | Checks GitHub releases every few hours and installs from Settings, then restarts itself; Kesher Companion (a small PC program) opens, repairs, restarts, stops or updates KesherAI from the chat too; the release workflow can sign the Windows installer through SignPath, but the application is not approved yet, so it is unsigned today | 🟡 |
 

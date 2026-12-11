@@ -207,6 +207,8 @@ export interface HubClientDeps {
   modelJobs?: ConnectorDeps["modelJobs"];
   /** KesherAI's tools for other apps (tool-exposure.ts; see {@link ConnectorDeps}). */
   tools?: ConnectorDeps["tools"];
+  /** The PC's update for the connector's `kesher_updates` (connector-updates.ts). */
+  updates?: ConnectorDeps["updates"];
   moveResearch?: ConnectorDeps["moveResearch"];
   cancelResearch?: ConnectorDeps["cancelResearch"];
   /** The connector's research queue entry (the Research tab's "New research"). */
@@ -577,6 +579,7 @@ export class HubClient {
         ...(deps.cancelResearch ? { cancelResearch: deps.cancelResearch } : {}),
         ...(deps.modelJobs ? { modelJobs: deps.modelJobs } : {}),
         ...(deps.tools ? { tools: deps.tools } : {}),
+        ...(deps.updates ? { updates: deps.updates } : {}),
         ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m) } } : {}),
         ...(deps.allowApprovals ? { allowApprovals: deps.allowApprovals } : {}),
         ...(deps.log ? { log: deps.log } : {}),

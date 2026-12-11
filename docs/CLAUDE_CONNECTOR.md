@@ -36,6 +36,7 @@ Claude plan: custom connectors are part of the plan, and the hub runs on Cloudfl
 | `kesher_job` | `cancel` (leave the queue / interrupt) or `retry` (same graph again; refused while a game runs or ComfyUI is down, never starts ComfyUI). |
 | `kesher_approve` | Allows or denies one card. Needs the connector opt-in **and** "let the connected app answer approval cards" (Settings › Use KesherAI from other apps). Dangerous commands and screen control are never answered from here; Deny always works. "For N minutes" keeps the tool allowed in that chat, as the hub page's "Allow for a while". |
 | `kesher_agents` | The PC's agents and the task each works on, with its last step. |
+| `kesher_updates` | The PC's version, the newest KesherAI and what is new, and what running work an update would wait for. `when_free` turns on "Install when the computer is free" (running chats and agent tasks finish, new work waits, then it installs by itself); `now` with `confirm: true` is "Stop everything and update now" (what ran is written down and comes back after the restart). Same routes and checks as the Updates page and the phone. Needs a PC on the release that carries it (11.12). |
 | `kesher_tools` | Tool search: every tool with one line, or only those matching a word. Asks no device. |
 | `list_devices`, `get_agent_status`, `waiting_for_approval`, `list_tasks`, `send_task` | The earlier tools: what the hub itself sees (metadata only), and sending a task to a PC. |
 
@@ -68,7 +69,7 @@ bridge as `KESHER_MCP_URL` / `KESHER_TOKEN`; no key is ever packed) and `server/
 Claude Desktop runs on another computer than KesherAI.
 
 Tools: all of the local MCP server's (chat, models, knowledge, images, speech) plus the hub connector's six task tools
-(`kesher_tasks`, `kesher_task`, `kesher_add_task`, `kesher_task_action`, `kesher_quotas`, `kesher_agents`) from
+(`kesher_tasks`, `kesher_task`, `kesher_add_task`, `kesher_task_action`, `kesher_quotas`, `kesher_agents`, `kesher_updates`) from
 `packages/core/src/mcp-connector-tools.ts`. They go through the same desk as the hub's (`hub-connector.ts`): same allow-list,
 30 a minute, scrub and the same opt-in (off: they say how to turn it on). Approvals on the local server stay `kesher_approve`
 behind its own switch. Not signed and no auto-update (re-download after an update that changes tools). Manifest checked (07.12) with `npx -y @anthropic-ai/mcpb validate manifest.json` (CLI 2.1.2): "Manifest schema validation passes" for the manifest `buildManifest` writes; re-run it after changing the manifest. Not yet tried by installing it in Claude Desktop.

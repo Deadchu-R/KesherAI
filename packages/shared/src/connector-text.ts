@@ -3,7 +3,7 @@
  * Shared by the hub's MCP server (apps/hub/src/mcp.ts) and KesherAI's own MCP server (the Claude Desktop extension),
  * so Claude sees the same words from both. Plain data in, a string out; no Node or browser API.
  */
-import type { ConnectorAgent, ConnectorApproval, ConnectorJob, ConnectorTaskRow } from "./hub-connector.js";
+import type { ConnectorAgent, ConnectorApproval, ConnectorJob, ConnectorTaskRow, ConnectorUpdate } from "./hub-connector.js";
 import type { ConnectorAnswer } from "./hub-connector.js";
 import type { ProviderQuota } from "./provider-quotas.js";
 
@@ -74,4 +74,33 @@ export function approvalsText(items: readonly ConnectorApproval[], canAnswer: bo
 export function jobsText(jobs: readonly ConnectorJob[]): string {
   if (!jobs.length) return "No model jobs.";
   return jobs.map((j) => `${j.jobId} [${j.state}] ${j.kind}${j.title ? `: ${j.title}` : ""}${j.outputs ? ` (${j.outputs} file${j.outputs === 1 ? "" : "s"}${j.firstFile ? `, ${j.firstFile}` : ""})` : ""}${j.error ? ` - ${j.error}` : ""}${j.canRetry ? " [can retry]" : ""}`).join("\n");
+}
+
+/**
+ * The PC's version and its update, in words: installed and latest, what is new, what the update waits for, and what
+ * Claude may do next (the `kesher_updates` actions).
+ *
+ * @param u - The PC's update facts.
+ * @param done - A line about what was just done (`update-act`), shown first.
+ * @returns The text.
+ */
+export function updateText(u: ConnectorUpdate, done = ""): string {
+  const head = u.installing
+    ? `Updating now: ${u.installed}${u.latest ? ` -> ${u.latest}` : ""}${u.step ? ` (${u.step})` : ""}. KesherAI restarts when it is done and is offline for a few minutes.`
+    : u.restartRequired
+      ? `Installed${u.latest ? ` ${u.latest}` : ""}; KesherAI restarts into it.`
+      : u.newer && u.latest
+        ? `A newer version is out: ${u.latest} (installed: ${u.installed}).`
+        : u.building
+          ? `Installed: ${u.installed}. ${u.building} is out but its installer for this PC is still being built; check again in a few minutes.`
+          : `Up to date: ${u.installed}${u.checkError ? " (as far as known: the check could not reach GitHub)" : ""}.`;
+  const notes = u.newer && u.notes.length ? `What is new:\n${u.notes.map((n) => `- ${n}`).join("\n")}` : "";
+  const waits = u.holding
+    ? `The update waits for ${u.holding} thing${u.holding === 1 ? "" : "s"} running now:\n${u.waits.map((w) => `- ${w.what}${w.why ? ` (${w.why})` : ""}`).join("\n")}`
+    : u.newer && !u.installing ? "Nothing running holds the update." : "";
+  const mode = u.newer && !u.installing ? `Install when free: ${u.whenFree ? "on (it installs by itself once nothing runs)" : "off"}.` : "";
+  const next = u.newer && !u.installing && !u.restartRequired
+    ? `Next: action when_free installs it once the PC is free${u.holding ? "" : " (that is now)"}; action now with confirm stops everything that runs and installs at once (what ran comes back after the restart).${u.holding && !u.canForce ? " Some running work cannot be resumed after a cut; prefer when_free." : ""}`
+    : "";
+  return [done, head, u.error ? `Last install error: ${u.error}` : "", u.checkError && (u.newer || u.building) ? `Check: ${u.checkError}` : "", notes, waits, mode, next].filter(Boolean).join("\n");
 }

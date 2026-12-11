@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONNECTOR_LIMITS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, GEMINI_CONNECTOR_OPS, mapConnectorText, parseConnectorAnswer, parseConnectorQuery, sentUnconfirmed } from "./hub-connector.js";
+import { CONNECTOR_LIMITS, CONNECTOR_RETRY_OPS, CONNECTOR_UPDATE_LIMITS, CONNECTOR_WRITE_OPS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, GEMINI_CONNECTOR_OPS, mapConnectorText, parseConnectorAnswer, parseConnectorQuery, sentUnconfirmed } from "./hub-connector.js";
 import { DEFAULT_OPT_IN, cleanOptIn, parseSealedBody } from "./hub-protocol.js";
 import { BUILT_NOTE_MAX, cleanBuiltNote } from "./built-note.js";
 
@@ -181,4 +181,21 @@ test("connector action done (already built): an optional note, cleaned to one sh
   assert.equal(cleanBuiltNote("   "), undefined);
   assert.equal(cleanBuiltNote(42), undefined);
   assert.deepEqual(parseSealedBody({ type: "command", commandId: "c1", action: "inbox-built", taskId: "r-1", note: "apps/a.ts\u0007" }, "command"), { type: "command", commandId: "c1", action: "inbox-built", taskId: "r-1", note: "apps/a.ts" });
+});
+
+test("connector updates: update reads, update-act takes only the two actions; the answer's facts are checked and scrubbed", () => {
+  assert.deepEqual(parseConnectorQuery({ queryId: "q1", op: "update", at: 5 }), { queryId: "q1", op: "update", at: 5 });
+  assert.deepEqual(parseConnectorQuery({ queryId: "q2", op: "update-act", updateAction: "now", confirm: true }), { queryId: "q2", op: "update-act", updateAction: "now", confirm: true });
+  assert.equal(parseConnectorQuery({ queryId: "q3", op: "update-act", updateAction: "reinstall" }), null);
+  assert.equal(parseConnectorQuery({ queryId: "q4", op: "update-act" }), null);
+  assert.ok(CONNECTOR_WRITE_OPS.includes("update-act") && !CONNECTOR_RETRY_OPS.includes("update-act"), "an update is never sent twice");
+  assert.match(sentUnconfirmed("update-act")!.text, /kesher_updates with action check/);
+  const a = parseConnectorAnswer({ queryId: "q1", ok: true, at: 1, update: { installed: "0.6.626", latest: "not a version", newer: true, notes: ["a\nb", 5, "x".repeat(400)], installing: false, whenFree: true, holding: 2, canForce: false, waits: [{ what: "Chat working: C:\\Users\\someone\\x", why: "w" }, { why: "no what" }] } });
+  assert.equal(a?.update?.installed, "0.6.626");
+  assert.equal(a?.update?.latest, undefined, "a malformed version is dropped");
+  assert.deepEqual(a?.update?.notes.map((n) => n.length), [3, CONNECTOR_UPDATE_LIMITS.noteChars]);
+  assert.equal(a?.update?.waits.length, 1);
+  assert.equal(parseConnectorAnswer({ queryId: "q1", ok: true, update: { installed: "../x" } })?.update, undefined);
+  const scrubbed = mapConnectorText(a!, (s) => s.replace(/C:\\Users\\[^\\]+/g, "~"));
+  assert.equal(scrubbed.update?.waits[0]!.what, "Chat working: ~\\x");
 });

@@ -18,7 +18,7 @@ import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../
 import { designTaskGoal } from "../../../packages/shared/src/design-tab.js";
 import { BATCH_CLAIM, BATCH_COPY_ID, BATCH_PROVIDER, parseBatchClaim } from "../../../packages/shared/src/gemini-batch-claim.js";
 import { BATCH_REMOTE, parseBatchGet } from "../../../packages/shared/src/gemini-batch-remote.js";
-import { agentsText, approvalsText, jobsText, quotasText, taskText, tasksText } from "../../../packages/shared/src/connector-text.js";
+import { agentsText, approvalsText, jobsText, quotasText, taskText, tasksText, updateText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
 import { scrubSecrets } from "./diag.js";
 import type { Hub } from "./hub.js";
@@ -67,6 +67,26 @@ const BATCH_SELECT = {
 } as const;
 const DEVICE_ARG = { type: "string", description: "The PC's id or name (optional when one PC lets the connector in)." } as const;
 const TASK_ID_ARG = { type: "string", description: "The task's id (from kesher_tasks).", pattern: "^[\\w-]{1,64}$" } as const;
+
+/**
+ * `kesher_updates` (11.12): the PC's version, whether a newer KesherAI is out and what is new, what an update would
+ * wait for, and the Updates page's two buttons. KesherAI's own MCP server lists the same tool (mcp-connector-tools.ts).
+ */
+export const UPDATES_TOOL = {
+  name: "kesher_updates",
+  title: "KesherAI updates",
+  description: "Checks for KesherAI updates on the PC: the installed version, the newest one and what is new in it, and what running work an update would wait for. action when_free installs it by itself as soon as nothing runs (chats and agent tasks finish first; new work waits); action now with confirm: true stops everything that runs and installs at once (what ran is written down and comes back after the restart). KesherAI restarts and is offline for a few minutes. Ask the owner before now; call check again afterwards.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      action: { type: "string", enum: ["check", "when_free", "now"], description: "check (default): read only. when_free: install once the PC is free. now: stop everything and install at once (needs confirm)." },
+      confirm: { type: "boolean", description: "now only: yes, stop the running chats and tasks." },
+      device: DEVICE_ARG,
+    },
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+} as const;
 
 /** The tools, as `tools/list` returns them. */
 export const MCP_TOOLS = [
@@ -346,6 +366,7 @@ export const MCP_TOOLS = [
     inputSchema: { type: "object", properties: { device: DEVICE_ARG }, additionalProperties: false },
     annotations: READ_ONLY,
   },
+  UPDATES_TOOL,
   {
     name: "kesher_tools",
     title: "Find a KesherAI tool",
@@ -473,6 +494,13 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       const found = toolDirectory(MCP_TOOLS, str(args.query, 60));
       return toolResult({ tools: found, ...(found.length ? {} : { note: "No tool matches; call kesher_tools with no query to list them all." }) });
     }
+    case "kesher_updates": {
+      const action = args.action === undefined || args.action === "check" ? "check" : args.action === "when_free" ? "when-free" : args.action === "now" ? "now" : undefined;
+      if (!action) return toolError("action must be check, when_free or now.");
+      const shape = (a: ConnectorAnswer, pc: string): { data: Record<string, unknown>; text: string } => ({ data: { pc, ...(a.update ? { update: a.update } : {}), ...(a.text ? { text: a.text } : {}) }, text: a.update ? updateText(a.update, action === "check" ? "" : a.text ?? "") : a.text ?? "Done." });
+      if (action === "check") return viaPc(hub, grantId, args, { op: "update" }, shape);
+      return viaPc(hub, grantId, args, { op: "update-act", updateAction: action, ...(args.confirm === true ? { confirm: true } : {}) }, shape);
+    }
     case "kesher_agents":
       return viaPc(hub, grantId, args, { op: "agents" }, (a, pc) => ({
         data: { pc, agents: a.agents ?? [] },
@@ -589,7 +617,7 @@ export async function handleRpc(hub: Hub, msg: unknown, hubUrl: string, grantId:
         protocolVersion,
         capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
         serverInfo: { name: "kesher-hub", title: "Kesher Cloud hub", version: "1.0.0" },
-        instructions: "The owner's KesherAI hub. list_devices, get_agent_status, waiting_for_approval and list_tasks return metadata only (contents are end-to-end encrypted; share the hubUrl). The kesher_* tools ask the PC itself (tasks, one task, quotas, agents; add, run, queue, assign or stop a task; the approval cards waiting in its chats, and answering them when the user allows it) and work only while the PC's \"Claude connector may read and run\" setting is on.",
+        instructions: "The owner's KesherAI hub. list_devices, get_agent_status, waiting_for_approval and list_tasks return metadata only (contents are end-to-end encrypted; share the hubUrl). The kesher_* tools ask the PC itself (tasks, one task, quotas, agents; add, run, queue, assign or stop a task; the approval cards waiting in its chats, and answering them when the user allows it; KesherAI updates: check, install when free or now) and work only while the PC's \"Claude connector may read and run\" setting is on.",
       });
     }
     case "ping":

@@ -36,6 +36,8 @@ import {
   type ConnectorQuery,
   type ConnectorTaskDetail,
   type ConnectorTaskRow,
+  type ConnectorUpdate,
+  type ConnectorUpdateAction,
   type HubAgent,
   type HubCommandAction,
   type HubInboxTask,
@@ -103,6 +105,14 @@ export interface ConnectorDeps {
     job(id: string): ExposureJobView | undefined;
     cancel(id: string): ExposureJobView | undefined;
   };
+  /**
+   * The PC's update (connector-updates.ts): read the version and whether a newer one is out, and do what the Updates
+   * page's buttons do. `act` refuses `now` without `confirm`.
+   */
+  updates?: {
+    view(): Promise<ConnectorUpdate>;
+    act(action: ConnectorUpdateAction, confirm: boolean): Promise<{ ok: boolean; text: string; update?: ConnectorUpdate }>;
+  };
   /** One line to the app's log. */
   log?: (line: string) => void;
 }
@@ -162,7 +172,7 @@ export class ConnectorDesk {
    */
   async answer(q: ConnectorQuery, optedIn: boolean): Promise<ConnectorAnswer> {
     const at = this.now();
-    const what = `${q.op}${q.action ? `:${q.action}` : ""}${q.decision ? `:${q.decision}` : ""}${q.taskId ? ` ${q.taskId}` : ""}`;
+    const what = `${q.op}${q.action ? `:${q.action}` : ""}${q.updateAction ? `:${q.updateAction}` : ""}${q.decision ? `:${q.decision}` : ""}${q.taskId ? ` ${q.taskId}` : ""}`;
     const done = (a: Omit<ConnectorAnswer, "queryId" | "at">): ConnectorAnswer => {
       this.deps.log?.(`Claude connector: ${what} -> ${a.ok ? "ok" : "refused"}`);
       return fitConnectorAnswer(mapConnectorText({ queryId: q.queryId, at, ...a }, this.scrub));
@@ -392,6 +402,14 @@ export class ConnectorDesk {
         if (!this.deps.tools || !q.jobId) return { ok: false, text: "This PC does not open its tools to other apps (an older KesherAI)." };
         const j = q.toolAction === "cancel" ? this.deps.tools.cancel(q.jobId) : this.deps.tools.job(q.jobId);
         return j ? { ok: true, text: JSON.stringify(exposureJobData(j)) } : { ok: false, text: "No such job (it may be older than an hour, or the PC restarted)." };
+      }
+      case "update":
+        if (!this.deps.updates) return { ok: false, text: "This PC cannot report its updates here (an older KesherAI: update it once from its Updates page)." };
+        return { ok: true, update: await this.deps.updates.view() };
+      case "update-act": {
+        if (!this.deps.updates || !q.updateAction) return { ok: false, text: "This PC cannot update from here (an older KesherAI: update it once from its Updates page)." };
+        const r = await this.deps.updates.act(q.updateAction, q.confirm === true);
+        return { ok: r.ok, text: r.text, ...(r.update ? { update: r.update } : {}) };
       }
       case "approvals": {
         if (!this.deps.approvals) return { ok: false, text: "This PC has no approvals to show." };

@@ -5,7 +5,7 @@
  * With the opt-in off every tool says so, as the hub's do. Nothing here reaches approvals (the server's own
  * `kesher_approve` does that, behind its own switch), settings or files.
  */
-import { agentsText, codeArgsFault, parseConnectorQuery, quotasText, taskText, tasksText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
+import { agentsText, codeArgsFault, parseConnectorQuery, quotasText, taskText, tasksText, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
@@ -247,6 +247,26 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: READ_ONLY,
       run: () => viaDesk(ask, { op: "agents" }, (a) => agentsText(a.agents ?? [])),
+    },
+    {
+      // The hub's kesher_updates (apps/hub/src/mcp.ts UPDATES_TOOL): same arguments and words.
+      name: "kesher_updates",
+      description: "Checks for KesherAI updates: the installed version, the newest one and what is new in it, and what running work an update would wait for. action when_free installs it by itself as soon as nothing runs (chats and agent tasks finish first; new work waits); action now with confirm: true stops everything that runs and installs at once (what ran is written down and comes back after the restart). KesherAI restarts and is offline for a few minutes. Ask the owner before now; call check again afterwards.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["check", "when_free", "now"], description: "check (default): read only. when_free: install once the PC is free. now: stop everything and install at once (needs confirm)." },
+          confirm: { type: "boolean", description: "now only: yes, stop the running chats and tasks." },
+        },
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true },
+      run: async (args) => {
+        const action = args.action === undefined || args.action === "check" ? "check" : args.action === "when_free" ? "when-free" : args.action === "now" ? "now" : undefined;
+        if (!action) throw new Error("action must be check, when_free or now.");
+        const shape = (a: ConnectorAnswer): string => (a.update ? updateText(a.update, action === "check" ? "" : a.text ?? "") : a.text ?? "Done.");
+        return viaDesk(ask, action === "check" ? { op: "update" } : { op: "update-act", updateAction: action, ...(args.confirm === true ? { confirm: true } : {}) }, shape);
+      },
     },
   ];
 }

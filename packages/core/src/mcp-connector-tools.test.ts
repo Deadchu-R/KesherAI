@@ -14,7 +14,7 @@ const tool = (tools: ReturnType<typeof connectorTools>, name: string) => tools.f
 
 test("local connector tools: the hub's names, task tools only, read-only ones marked", () => {
   const { tools } = fake(() => ({ ok: true }));
-  assert.deepEqual(tools.map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_add_task", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_quotas", "kesher_agents"]);
+  assert.deepEqual(tools.map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_add_task", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_quotas", "kesher_agents", "kesher_updates"]);
   assert.ok(!tools.some((t) => /approve|settings|file/.test(t.name)), "no approvals, settings or files from here");
   assert.deepEqual(tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_batch_items", "kesher_batch_plan", "kesher_quotas", "kesher_agents"]);
 });
@@ -73,4 +73,21 @@ test("kesher_lead_inbox and kesher_lead_reply: the channel to Claude, behind the
   await assert.rejects(() => read.run({}, signal), /may read and run is off/);
   await assert.rejects(() => reply.run({ text: "x" }, signal), /may read and run is off/);
   assert.equal(inbox.send("nonsense", "q").kind, "question");
+});
+
+test("kesher_updates: check reads, when_free and now become update-act; the facts become the hub's words", async () => {
+  const update = { installed: "0.6.626", source: "package" as const, latest: "0.6.628", newer: true, notes: ["GhostCLI keeps a cut run's work"], installing: false, whenFree: true, holding: 1, canForce: true, waits: [{ what: "Chat working: Fix the hub", why: "It stops in the middle" }] };
+  const { tools, asked } = fake((q) => ({ ok: true, update, ...(q.op === "update-act" ? { text: "Install when free is on." } : {}) }));
+  const t = tool(tools, "kesher_updates");
+  const text = (await t.run({}, signal))[0]!.text;
+  assert.match(text, /A newer version is out: 0\.6\.628 \(installed: 0\.6\.626\)/);
+  assert.match(text, /- GhostCLI keeps a cut run's work/);
+  assert.match(text, /waits for 1 thing running now:\n- Chat working: Fix the hub/);
+  assert.equal(asked[0]!.op, "update");
+  assert.match((await t.run({ action: "when_free" }, signal))[0]!.text, /^Install when free is on\./);
+  assert.deepEqual({ op: asked[1]!.op, updateAction: asked[1]!.updateAction, confirm: asked[1]!.confirm }, { op: "update-act", updateAction: "when-free", confirm: undefined });
+  await t.run({ action: "now", confirm: true }, signal);
+  assert.deepEqual({ updateAction: asked[2]!.updateAction, confirm: asked[2]!.confirm }, { updateAction: "now", confirm: true });
+  await assert.rejects(() => t.run({ action: "reinstall" }, signal), /check, when_free or now/);
+  assert.equal(asked.length, 3);
 });

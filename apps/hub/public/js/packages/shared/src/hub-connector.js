@@ -20,9 +20,9 @@ import { AGENT_STATES, ATTENTION_REASONS } from "./agent-board.js";
  * ignore a repeat (`research` returns the number it already made, `research-move` and `cancel` set a state). `add`,
  * `action`, `approve` and `job-action` are never repeated by the hub: the first may have been done.
  */
-export const CONNECTOR_RETRY_OPS = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel"];
+export const CONNECTOR_RETRY_OPS = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel", "update"];
 /** The ops that change something on the PC (the rest only read). A timeout on one of these leaves the outcome unknown. */
-export const CONNECTOR_WRITE_OPS = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done"];
+export const CONNECTOR_WRITE_OPS = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done", "update-act"];
 /**
  * The "accepted but not yet received" state of a write that timed out after the hub sent it: not a failure and not a
  * success, so Claude neither says "done" nor queues it twice. Reads are never in this state (they are simply retried).
@@ -37,15 +37,17 @@ export function sentUnconfirmed(op, why = "") {
     const repeatSafe = CONNECTOR_RETRY_OPS.includes(op);
     const next = op === "research"
         ? "Call kesher_add_research again with the same topic: a repeat within 30 minutes returns the number already made, nothing is queued twice."
-        : repeatSafe
-            ? "Repeating it is safe (it only sets a state)."
-            : "Do not repeat it yet: look in the list (kesher_tasks) first, it may already be there.";
+        : op === "update-act"
+            ? "Do not repeat it yet: call kesher_updates with action check first; the PC may already be installing (it restarts and is offline for a few minutes)."
+            : repeatSafe
+                ? "Repeating it is safe (it only sets a state)."
+                : "Do not repeat it yet: look in the list (kesher_tasks) first, it may already be there.";
     const cause = why.replace(/^(busy|offline):\s*/, "").trim().slice(0, 240);
     return { state: "sent_unconfirmed", repeatSafe, text: `Sent to the PC, not yet confirmed as received${cause ? ` (${cause})` : ""}. ${next}` };
 }
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
-export const CONNECTOR_LANE_OPS = ["tasks", "task", "quotas", "agents", "jobs"];
-export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job"];
+export const CONNECTOR_LANE_OPS = ["tasks", "task", "quotas", "agents", "jobs", "update"];
+export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act"];
 /**
  * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
  * `kesher_batch_get` / the batch link, gemini-batch-remote.ts), not the Claude connector: they only mark copied items
@@ -141,6 +143,9 @@ export const CONNECTOR_LIMITS = {
     /** Queries a PC takes in a minute (and the hub sends per connection). */
     perMinute: 30,
 };
+export const CONNECTOR_UPDATE_ACTIONS = ["when-free", "now"];
+/** At most this many "what is new" lines and "what the update waits for" rows in one answer. */
+export const CONNECTOR_UPDATE_LIMITS = { notes: 8, noteChars: 160, waits: 6, waitChars: 160 };
 export const CONNECTOR_JOB_ACTIONS = ["cancel", "retry"];
 export const CONNECTOR_JOB_KINDS = ["image", "audio", "video", "model3d", "other"];
 export const CONNECTOR_JOB_STATES = ["waiting", "running", "done", "failed", "cancelled"];
@@ -282,6 +287,12 @@ export function parseConnectorQuery(x) {
                 return null;
             return { ...base, jobId: q.jobId, toolAction: q.toolAction === "cancel" ? "cancel" : "status" };
         }
+        case "update":
+            return base;
+        case "update-act": {
+            const updateAction = CONNECTOR_UPDATE_ACTIONS.find((u) => u === q.updateAction);
+            return updateAction ? { ...base, updateAction, ...(q.confirm === true ? { confirm: true } : {}) } : null;
+        }
         case "approve": {
             if (typeof q.conversationId !== "string" || !ID.test(q.conversationId) || typeof q.requestId !== "string" || !ID.test(q.requestId))
                 return null;
@@ -332,6 +343,53 @@ function cleanJob(x) {
     const file = str(j.firstFile, 120).split(/[\\/]/).pop()?.trim() ?? "";
     return [{ jobId: j.jobId, kind, state, title: str(j.title, CONNECTOR_LIMITS.jobTitleChars).trim(), ...optNum("outputs", j.outputs), ...(file ? { firstFile: file } : {}), ...optStr("error", j.error, 160), ...(j.canRetry === true ? { canRetry: true } : {}) }];
 }
+const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,6}(?:[-+][\w.-]{1,40})?$/;
+/**
+ * An update's facts from untrusted input: versions in their usual shape, texts one line and short, lists capped.
+ *
+ * @param x - The PC's `update` field.
+ * @returns The facts, or undefined when the installed version is missing or malformed.
+ */
+export function cleanConnectorUpdate(x) {
+    if (!x || typeof x !== "object")
+        return undefined;
+    const u = x;
+    const installed = str(u.installed, 60).trim();
+    if (!VERSION.test(installed))
+        return undefined;
+    const ver = (k) => {
+        const v = str(u[k], 60).trim();
+        return VERSION.test(v) ? { [k]: v } : {};
+    };
+    const L = CONNECTOR_UPDATE_LIMITS;
+    const notes = Array.isArray(u.notes) ? u.notes.slice(0, L.notes).map((n) => str(n, L.noteChars).trim()).filter(Boolean) : [];
+    const waits = Array.isArray(u.waits)
+        ? u.waits.slice(0, L.waits).flatMap((w) => {
+            if (!w || typeof w !== "object")
+                return [];
+            const r = w;
+            const what = str(r.what, L.waitChars).trim();
+            return what ? [{ what, why: str(r.why, L.waitChars).trim() }] : [];
+        })
+        : [];
+    return {
+        installed,
+        source: u.source === "git" ? "git" : "package",
+        ...ver("latest"),
+        newer: u.newer === true,
+        ...ver("building"),
+        notes,
+        installing: u.installing === true,
+        ...optStr("step", u.step, 120),
+        ...optStr("error", u.error, 240),
+        ...(u.restartRequired === true ? { restartRequired: true } : {}),
+        whenFree: u.whenFree === true,
+        holding: Math.min(num(u.holding) ?? 0, 999),
+        canForce: u.canForce === true,
+        waits,
+        ...optStr("checkError", u.checkError, 240),
+    };
+}
 /**
  * Checks an answer (on the hub after opening it): fields capped, unknown ones dropped.
  *
@@ -371,6 +429,9 @@ export function parseConnectorAnswer(x) {
     }
     if (typeof a.canAnswer === "boolean")
         out.canAnswer = a.canAnswer;
+    const update = cleanConnectorUpdate(a.update);
+    if (update)
+        out.update = update;
     if (Array.isArray(a.jobs))
         out.jobs = a.jobs.slice(0, CONNECTOR_LIMITS.jobs).flatMap(cleanJob);
     // A part of a batch copy keeps its lines; its size is checked in bytes on the PC, characters here are a backstop.
@@ -458,6 +519,9 @@ export function mapConnectorText(a, fn) {
         ...(a.quotas ? { quotas: a.quotas.map((q) => ({ ...q, name: fn(q.name), ...(q.model ? { model: fn(q.model) } : {}), ...(q.health ? { health: { ...q.health, model: fn(q.health.model) } } : {}), ...(q.movedTo ? { movedTo: q.movedTo.map((m) => ({ ...m, name: fn(m.name) })) } : {}) })) } : {}),
         ...(a.approvals ? { approvals: a.approvals.map((x) => ({ ...x, title: fn(x.title), tool: fn(x.tool), preview: fn(x.preview), reason: fn(x.reason), ...(x.who ? { who: fn(x.who) } : {}) })) } : {}),
         ...(a.jobs ? { jobs: a.jobs.map((j) => ({ ...j, title: fn(j.title), ...(j.firstFile ? { firstFile: fn(j.firstFile) } : {}), ...(j.error ? { error: fn(j.error) } : {}) })) } : {}),
+        ...(a.update
+            ? { update: { ...a.update, notes: a.update.notes.map(fn), waits: a.update.waits.map((w) => ({ what: fn(w.what), why: fn(w.why) })), ...(a.update.step ? { step: fn(a.update.step) } : {}), ...(a.update.error ? { error: fn(a.update.error) } : {}), ...(a.update.checkError ? { checkError: fn(a.update.checkError) } : {}) } }
+            : {}),
         ...(a.agents
             ? { agents: a.agents.map((g) => ({ ...g, ...(g.label ? { label: fn(g.label) } : {}), ...(g.task ? { task: { ...g.task, title: fn(g.task.title), ...(g.task.now ? { now: step(g.task.now) } : {}) } } : {}) })) }
             : {}),
