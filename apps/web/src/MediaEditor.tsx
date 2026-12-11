@@ -6,6 +6,7 @@ import { ExportSheet, L, preciseClock } from "./MediaExport";
 import { MediaTimeline } from "./MediaTimeline";
 import { MusicSheet, TextSheet } from "./MediaOverlays";
 import { type PrepInfo } from "./media-surface";
+import { checkKeptVideo, dropKept, keepEdit, keepStore, readKept } from "./media-edit-keep";
 import { laneLength, newText, putLane, putText, removeText } from "./media-sound";
 import { editLen, fitPps, history, locate, push, redo, removeClip, setClip, setTransition, splitAt, starts, undo, wholeFile, type History } from "./media-timeline";
 import SoundEditor from "./SoundEditor";
@@ -58,7 +59,9 @@ type Panel = { kind: "text"; i: number; t: TextOverlay } | { kind: "music"; i: n
  */
 function VideoEditor({ item, info, peaks, title, onClose, onExported }: MediaEditorProps) {
   const duration = info.duration ?? 0;
-  const [hist, setHist] = useState<History<MediaEdit>>(() => history(wholeFile(duration)));
+  /** An unfinished edit of this file kept on this device (a reload over remote lost it before; media-edit-keep.ts). */
+  const [kept] = useState(() => readKept(keepStore(), info.id, (v) => checkKeptVideo(v, duration)));
+  const [hist, setHist] = useState<History<MediaEdit>>(() => history(kept?.edit ?? wholeFile(duration)));
   /** The edit while a finger or a slider is changing it (not yet an undo step). */
   const [draft, setDraft] = useState<MediaEdit>();
   const edit = draft ?? hist.now;
@@ -71,7 +74,13 @@ function VideoEditor({ item, info, peaks, title, onClose, onExported }: MediaEdi
   const [exporting, setExporting] = useState(false);
   const [panel, setPanel] = useState<Panel>();
   /** The songs of the music lanes: source 1 is `extras[0]` (the opened video is source 0). */
-  const [extras, setExtras] = useState<PrepInfo[]>([]);
+  const [extras, setExtras] = useState<PrepInfo[]>(() => kept?.extras ?? []);
+  /** Whether there is something to lose: a change made here, or an edit brought back from before. */
+  const dirty = hist.past.length > 0 || !!kept;
+  // Keep the edit after every change, so a dropped connection or a reload does not lose it.
+  useEffect(() => {
+    if (dirty) keepEdit(keepStore(), info.id, { edit: hist.now, extras });
+  }, [hist.now, extras]);
   const vid = useRef<HTMLVideoElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const now = useRef({ edit, at, playing });
@@ -185,7 +194,8 @@ function VideoEditor({ item, info, peaks, title, onClose, onExported }: MediaEdi
     setDraft(tool.kind === "fade" ? setTransition(hist.now, selected, value) : setClip(hist.now, selected, { [tool.kind]: value }));
   };
   const close = (): void => {
-    if (hist.past.length && !window.confirm(L("לצאת בלי לייצא? העריכה תאבד.", "Leave without exporting? The edit is lost."))) return;
+    if (dirty && !window.confirm(L("לצאת בלי לייצא? העריכה תאבד.", "Leave without exporting? The edit is lost."))) return;
+    dropKept(keepStore(), info.id);
     onClose();
   };
 
@@ -293,7 +303,7 @@ function VideoEditor({ item, info, peaks, title, onClose, onExported }: MediaEdi
           <button type="button" onClick={() => setPanel({ kind: "music", i: -1 })}><span aria-hidden>♪</span>{L("מוזיקה", "Music")}</button>
         </nav>
       )}
-      {exporting && <ExportSheet item={item} sources={[info.id, ...extras.map((x) => x.id)]} seconds={editLen(hist.now)} edit={hist.now} onClose={() => setExporting(false)} onExported={onExported} />}
+      {exporting && <ExportSheet item={item} sources={[info.id, ...extras.map((x) => x.id)]} seconds={editLen(hist.now)} edit={hist.now} onClose={() => setExporting(false)} onExported={(path) => { dropKept(keepStore(), info.id); onExported(path); }} />}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { SPEED_MAX, SPEED_MIN } from "./media-surface";
 import { NEEDS_RANGE, opText, soundApply, soundEdit, soundLayout, soundLength, soundLocate, type SoundTool } from "./media-sound";
 import { fitPps, history, push, redo, undo, type History } from "./media-timeline";
 import { SoundTimeline } from "./SoundTimeline";
+import { checkKeptSound, dropKept, keepEdit, keepStore, readKept } from "./media-edit-keep";
 import type { MediaEditorProps } from "./MediaEditor";
 import type { Marks } from "./media-surface";
 
@@ -37,8 +38,16 @@ const TOOLS: Array<{ tool: SoundTool; icon: string; he: string; en: string }> = 
  */
 export default function SoundEditor({ item, info, peaks, title, onClose, onExported }: MediaEditorProps) {
   const duration = info.duration ?? 0;
-  const [hist, setHist] = useState<History<SoundOp[]>>(() => history<SoundOp[]>([]));
+  /** An unfinished edit of this file kept on this device (media-edit-keep.ts). */
+  const [kept] = useState(() => readKept(keepStore(), info.id, checkKeptSound));
+  const [hist, setHist] = useState<History<SoundOp[]>>(() => history<SoundOp[]>(kept ?? []));
   const ops = hist.now;
+  /** Whether there is something to lose: a change made here, or an edit brought back from before. */
+  const dirty = hist.past.length > 0 || !!kept?.length;
+  // Keep the edit after every change, so a dropped connection or a reload does not lose it.
+  useEffect(() => {
+    if (dirty) keepEdit(keepStore(), info.id, ops);
+  }, [ops]);
   const pieces = useMemo(() => soundLayout(ops, duration), [ops, duration]);
   const total = soundLength(pieces);
   const [at, setAt] = useState(0);
@@ -140,7 +149,8 @@ export default function SoundEditor({ item, info, peaks, title, onClose, onExpor
     else apply(tool);
   };
   const close = (): void => {
-    if (hist.past.length && !window.confirm(L("לצאת בלי לייצא? העריכה תאבד.", "Leave without exporting? The edit is lost."))) return;
+    if (dirty && !window.confirm(L("לצאת בלי לייצא? העריכה תאבד.", "Leave without exporting? The edit is lost."))) return;
+    dropKept(keepStore(), info.id);
     onClose();
   };
   const onKey = (e: React.KeyboardEvent): void => {
@@ -205,7 +215,7 @@ export default function SoundEditor({ item, info, peaks, title, onClose, onExpor
           ))}
         </nav>
       )}
-      {exporting && <ExportSheet item={item} sources={[info.id]} seconds={total} audio edit={soundEdit(ops)} onClose={() => setExporting(false)} onExported={onExported} />}
+      {exporting && <ExportSheet item={item} sources={[info.id]} seconds={total} audio edit={soundEdit(ops)} onClose={() => setExporting(false)} onExported={(path) => { dropKept(keepStore(), info.id); onExported(path); }} />}
     </div>
   );
 }
