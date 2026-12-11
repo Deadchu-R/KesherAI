@@ -717,6 +717,21 @@ export class UnityCli {
     return item;
   }
 
+  /**
+   * Queues a ProBuilder mesh mutation as one Undo group in the Unity Editor. The bridge opens an undo group,
+   * records or registers the target mesh, runs every op in order, refreshes wireframes, and collapses the group
+   * so Ctrl+Z reverts the whole batch (research gemini-2026-12-01-kesherai-engines-automating-un §Undo-Safe).
+   *
+   * @param project - The Unity project folder.
+   * @param path - The scene or prefab that holds the mesh.
+   * @param ops - Mesh operation specs (create_shape, extrude_faces, bevel_edges, …) for KesherProBuilderEngine.
+   * @param actionName - The Undo menu label (e.g. "Extrude Faces").
+   * @returns The queued edit, with kind "probuilder".
+   */
+  async enqueueProBuilderEdit(project: string, path: string, ops: unknown[], actionName: string): Promise<QueuedEdit> {
+    return this.enqueue({ project, path, graph: "", ops, kind: "probuilder", request: actionName });
+  }
+
   /** Where each project's sync stands (by folder), for the pages. */
   readonly syncState = new Map<string, { running: boolean; lastAt?: string; lastError?: string }>();
   private readonly syncing = new Map<string, Promise<{ applied: number; failed: number }>>();
