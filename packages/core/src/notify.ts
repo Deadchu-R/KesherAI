@@ -800,7 +800,8 @@ function ascii(s: string): string {
  * @returns True for an inbox run.
  */
 export function isInboxRunTitle(title: string): boolean {
-  return /^◈ OpenCode Go · /.test(title);
+  // 11.12: GhostCLI's and Gemini code's run chats too (each failed GhostCLI attempt sent "Stopped with an error" to the phone).
+  return /^(?:◈ OpenCode Go|👻 GhostCLI|✧ Gemini code) · /u.test(title);
 }
 
 /** A chat event that waits for the user: an approval card or an ask_user question. */

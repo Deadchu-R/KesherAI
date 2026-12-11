@@ -457,7 +457,7 @@ export function isConcurrencyError(msg: string): boolean {
 }
 
 /** Provider HTTP statuses that mean "the server is down or busy for now" (gateway and Cloudflare 52x errors). */
-const TRANSIENT_STATUS = /\b(502|503|504|52[0-4]|529)\b|upstream_error|Retry shortly/;
+const TRANSIENT_STATUS = /\b(502|503|504|52[0-4]|529)\b|upstream_error|Retry shortly|did not complete the request/i;
 
 /**
  * Whether a provider error is transient: a 502/503/504/520-524/529 status (GhostCLI: "upstream rejected, retry shortly") or an HTML error page where JSON was expected.
@@ -3322,8 +3322,10 @@ export class TaskInbox {
           error = (e as Error).message || String(e);
           const quota = isQuotaError(error);
           if (gh && !run.why && !quota && !isConcurrencyError(error) && isProviderTransientError(error)) {
-            // A 502/503/504/52x or an HTML error page: GhostCLI's server is down for now. The task waits and retries.
+            // A 502/503/504/52x, "did not complete the request" (11.12) or an HTML error page: GhostCLI's server is down
+            // for now. The task waits and retries; the trial report counts it as the server's, not the model's.
             transient = true;
+            this.noteRelay({ at: this.now(), id: t.id, model, status: "failed", ms: this.now() - attemptAt, why: "server" });
             error = cleanProviderError(error);
             break;
           }

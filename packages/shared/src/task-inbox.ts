@@ -1015,8 +1015,10 @@ export interface RelayRun {
   /** How long it ran (ms). */
   ms: number;
   /**
-   * KesherAI's own stop, not the model's failure (Roee, 11.12: measure success without them): `stop` = stopped by you,
-   * a watch reason (`stall`, `repeat`, `budget`, `ceiling`, `danger`), or `privacy` (a file it read held a secret).
+   * Why it ended, when it was not the model's own failure (Roee, 11.12: measure success without them): `server` =
+   * GhostCLI's server did not complete the request (502/503/504, "did not complete the request"); else KesherAI's own
+   * stop: `stop` = stopped by you, a watch reason (`stall`, `repeat`, `budget`, `ceiling`, `danger`), or `privacy` (a
+   * file it read held a secret).
    */
   why?: string;
 }
@@ -1053,16 +1055,21 @@ export interface RelayReport {
   handedOff: number;
   /** Attempts KesherAI itself stopped (by you, its watch or its privacy guard): not counted as failed. */
   stopped?: number;
+  /** Attempts GhostCLI's server did not complete (502/503/504, "did not complete the request"): not counted as failed. */
+  server?: number;
   /** "Too many requests" answers: none means no limit was seen. */
   rateLimited: number;
   /**
    * Per task, not per attempt (Roee, 11.12): a task counts once. `done` = some model finished it (done or partial);
    * `failed` = models failed it and nothing of KesherAI's stopped it; `stopped` = KesherAI or you stopped it;
-   * `limited` = it only met "too many requests"; `handedOff` = it went on to another agent.
+   * `server` = its attempts failed only because the server did not complete them; `limited` = it only met "too many
+   * requests"; `handedOff` = it went on to another agent.
    */
-  byTask?: { tasks: number; done: number; failed: number; stopped: number; limited: number; handedOff: number };
-  /** Tasks done ÷ (done + failed), in percent: KesherAI's own stops and limits left out. */
+  byTask?: { tasks: number; done: number; failed: number; stopped: number; server: number; limited: number; handedOff: number };
+  /** Tasks done ÷ (done + failed), in percent: the models' own work, without KesherAI's stops, server errors and limits. */
   taskSuccessPct?: number;
+  /** Tasks done ÷ (done + failed + server + limited), in percent: with the server's errors and limits counted as failures. */
+  taskSuccessPctAll?: number;
   /** The last one (ms). */
   lastRateLimitAt?: number;
   /** Average minutes of a finished (done or partial) run. */
@@ -1267,11 +1274,12 @@ export function relayTaskOutcomes(runs: readonly RelayRun[]): NonNullable<RelayR
     if (list) list.push(r);
     else by.set(r.id, [r]);
   }
-  const out = { tasks: by.size, done: 0, failed: 0, stopped: 0, limited: 0, handedOff: 0 };
+  const out = { tasks: by.size, done: 0, failed: 0, stopped: 0, server: 0, limited: 0, handedOff: 0 };
   for (const list of by.values()) {
     if (list.some((r) => r.status === "done" || r.status === "partial")) out.done++;
-    else if (list.some((r) => !!r.why)) out.stopped++;
-    else if (list.some((r) => r.status === "failed" || r.status === "declined")) out.failed++;
+    else if (list.some((r) => !!r.why && r.why !== "server")) out.stopped++;
+    else if (list.some((r) => (r.status === "failed" || r.status === "declined") && !r.why)) out.failed++;
+    else if (list.some((r) => r.why === "server")) out.server++;
     else if (list.some((r) => r.status === "handed-off")) out.handedOff++;
     else out.limited++;
   }
@@ -1311,10 +1319,12 @@ export function relayReport(log: readonly RelayRun[], tzOffsetMinutes = new Date
     partial: tasks.filter((r) => r.status === "partial").length,
     failed: tasks.filter((r) => (r.status === "failed" || r.status === "declined") && !r.why).length,
     handedOff: tasks.filter((r) => r.status === "handed-off").length,
-    stopped: tasks.filter((r) => (r.status === "failed" || r.status === "declined") && !!r.why).length,
+    stopped: tasks.filter((r) => (r.status === "failed" || r.status === "declined") && !!r.why && r.why !== "server").length,
+    server: tasks.filter((r) => r.why === "server").length,
     rateLimited: limited.length,
     byTask,
     ...(byTask.done + byTask.failed ? { taskSuccessPct: Math.round((byTask.done / (byTask.done + byTask.failed)) * 100) } : {}),
+    ...(byTask.done + byTask.failed + byTask.server + byTask.limited ? { taskSuccessPctAll: Math.round((byTask.done / (byTask.done + byTask.failed + byTask.server + byTask.limited)) * 100) } : {}),
     ...(limited.length ? { lastRateLimitAt: limited[limited.length - 1]!.at } : {}),
     ...(finished.length ? { avgMinutes: Math.round(finished.reduce((n, r) => n + r.ms, 0) / finished.length / 6_000) / 10 } : {}),
     ...(tasks.length ? { since: tasks[0]!.at } : {}),

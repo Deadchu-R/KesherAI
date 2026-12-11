@@ -83,8 +83,8 @@ export function GhostCliTrialCard({ s }: { s: InboxState }) {
         {r.byTask?.tasks ? (
           <li>
             {L(
-              `לפי משימה: ${r.byTask.done} מתוך ${r.byTask.tasks} הושלמו${r.taskSuccessPct !== undefined ? ` (${r.taskSuccessPct}% מאלה שמודל באמת ניסה)` : ""} · ${r.byTask.failed} נכשלו · ${r.byTask.stopped} נעצרו על ידי KesherAI או על ידך · ${r.byTask.limited} רק מגבלה`,
-              `Per task: ${r.byTask.done} of ${r.byTask.tasks} done${r.taskSuccessPct !== undefined ? ` (${r.taskSuccessPct}% of those a model really tried)` : ""} · ${r.byTask.failed} failed · ${r.byTask.stopped} stopped by KesherAI or you · ${r.byTask.limited} only limited`,
+              `לפי משימה: ${r.byTask.done} מתוך ${r.byTask.tasks} הושלמו${r.taskSuccessPct !== undefined ? ` (${r.taskSuccessPct}% מאלה שמודל באמת ניסה${r.taskSuccessPctAll !== undefined ? `, ${r.taskSuccessPctAll}% עם שגיאות השרת והמגבלות` : ""})` : ""} · ${r.byTask.failed} נכשלו · ${r.byTask.server ?? 0} השרת לא השלים · ${r.byTask.stopped} נעצרו על ידי KesherAI או על ידך · ${r.byTask.limited} רק מגבלה`,
+              `Per task: ${r.byTask.done} of ${r.byTask.tasks} done${r.taskSuccessPct !== undefined ? ` (${r.taskSuccessPct}% of those a model really tried${r.taskSuccessPctAll !== undefined ? `, ${r.taskSuccessPctAll}% with server errors and limits` : ""})` : ""} · ${r.byTask.failed} failed · ${r.byTask.server ?? 0} server did not complete · ${r.byTask.stopped} stopped by KesherAI or you · ${r.byTask.limited} only limited`,
             )}
           </li>
         ) : null}

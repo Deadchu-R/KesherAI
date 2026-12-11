@@ -66,8 +66,9 @@ test("GhostCLI: today's runs from the recent list (UTC day, checks left out), to
         failed: 2,
         stopped: 0,
         rateLimited: 1,
-        byTask: { tasks: 6, done: 4, failed: 1, stopped: 1, limited: 0, handedOff: 0 },
+        byTask: { tasks: 7, done: 4, failed: 1, stopped: 1, server: 1, limited: 0, handedOff: 0 },
         taskSuccessPct: 80,
+        taskSuccessPctAll: 67,
         lastRateLimitAt: NOW - 3 * 60 * MIN,
         avgMinutes: 7.5,
         since: NOW - 2 * 86_400_000,
@@ -86,7 +87,7 @@ test("GhostCLI: today's runs from the recent list (UTC day, checks left out), to
   assert.deepEqual(g.today, { runs: 3, done: 1, partial: 0, failed: 1, rateLimited: 1 });
   assert.equal(g.total!.runs, 9);
   assert.equal(g.avgMinutes, 7.5);
-  assert.deepEqual(g.byTask, { tasks: 6, done: 4, failed: 1, stopped: 1, limited: 0, successPct: 80 });
+  assert.deepEqual(g.byTask, { tasks: 7, done: 4, failed: 1, stopped: 1, server: 1, limited: 0, successPct: 80, successPctAll: 67 });
   assert.deepEqual(cleanProviderQuotas([g]).find((r) => r.id === "ghostcli")!.byTask, g.byTask);
   assert.deepEqual(g.health, { ok: true, model: "ghostcli/claude-opus", ms: 1200, at: NOW - 10 * MIN });
   assert.equal(g.state, "ok");

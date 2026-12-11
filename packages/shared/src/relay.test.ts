@@ -140,14 +140,18 @@ test("relayReport counts each task once: done if any model finished it, KesherAI
     // c: stopped by you; d: KesherAI's watch stopped it → neither is a model failure.
     { at, id: "c", model: "ghostcli/x", status: "failed" as const, ms: 1, why: "stop" },
     { at, id: "d", model: "ghostcli/x", status: "failed" as const, ms: 1, why: "stall" },
-    // e: only "too many requests".
+    // e: only "too many requests"; f: the server did not complete it, twice.
     { at, id: "e", model: "ghostcli/x", status: "rate-limited" as const, ms: 1 },
+    { at, id: "f", model: "ghostcli/x", status: "failed" as const, ms: 1, why: "server" },
+    { at, id: "f", model: "ghostcli/x", status: "failed" as const, ms: 1, why: "server" },
     { at, id: "probe", model: "ghostcli/x", status: "probe-ok" as const, ms: 1 },
   ];
-  assert.deepEqual(relayTaskOutcomes(log), { tasks: 5, done: 1, failed: 1, stopped: 2, limited: 1, handedOff: 0 });
+  assert.deepEqual(relayTaskOutcomes(log), { tasks: 6, done: 1, failed: 1, stopped: 2, server: 1, limited: 1, handedOff: 0 });
   const r = relayReport(log, -120);
   assert.equal(r.taskSuccessPct, 50);
+  assert.equal(r.taskSuccessPctAll, 25);
   assert.equal(r.failed, 3);
   assert.equal(r.stopped, 2);
-  assert.equal(r.runs, 7);
+  assert.equal(r.server, 2);
+  assert.equal(r.runs, 9);
 });

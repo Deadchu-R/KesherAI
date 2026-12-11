@@ -534,14 +534,16 @@ export function relayTaskOutcomes(runs) {
         else
             by.set(r.id, [r]);
     }
-    const out = { tasks: by.size, done: 0, failed: 0, stopped: 0, limited: 0, handedOff: 0 };
+    const out = { tasks: by.size, done: 0, failed: 0, stopped: 0, server: 0, limited: 0, handedOff: 0 };
     for (const list of by.values()) {
         if (list.some((r) => r.status === "done" || r.status === "partial"))
             out.done++;
-        else if (list.some((r) => !!r.why))
+        else if (list.some((r) => !!r.why && r.why !== "server"))
             out.stopped++;
-        else if (list.some((r) => r.status === "failed" || r.status === "declined"))
+        else if (list.some((r) => (r.status === "failed" || r.status === "declined") && !r.why))
             out.failed++;
+        else if (list.some((r) => r.why === "server"))
+            out.server++;
         else if (list.some((r) => r.status === "handed-off"))
             out.handedOff++;
         else
@@ -585,10 +587,12 @@ export function relayReport(log, tzOffsetMinutes = new Date().getTimezoneOffset(
         partial: tasks.filter((r) => r.status === "partial").length,
         failed: tasks.filter((r) => (r.status === "failed" || r.status === "declined") && !r.why).length,
         handedOff: tasks.filter((r) => r.status === "handed-off").length,
-        stopped: tasks.filter((r) => (r.status === "failed" || r.status === "declined") && !!r.why).length,
+        stopped: tasks.filter((r) => (r.status === "failed" || r.status === "declined") && !!r.why && r.why !== "server").length,
+        server: tasks.filter((r) => r.why === "server").length,
         rateLimited: limited.length,
         byTask,
         ...(byTask.done + byTask.failed ? { taskSuccessPct: Math.round((byTask.done / (byTask.done + byTask.failed)) * 100) } : {}),
+        ...(byTask.done + byTask.failed + byTask.server + byTask.limited ? { taskSuccessPctAll: Math.round((byTask.done / (byTask.done + byTask.failed + byTask.server + byTask.limited)) * 100) } : {}),
         ...(limited.length ? { lastRateLimitAt: limited[limited.length - 1].at } : {}),
         ...(finished.length ? { avgMinutes: Math.round(finished.reduce((n, r) => n + r.ms, 0) / finished.length / 6_000) / 10 } : {}),
         ...(tasks.length ? { since: tasks[0].at } : {}),

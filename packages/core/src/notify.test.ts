@@ -308,7 +308,10 @@ test("big downloads: a note for done and failed ones of 200 MB and up, none for 
 test("an inbox agent run is not announced as Done (the inbox sends its own end notice)", async () => {
   const { isInboxRunTitle } = await import("./notify.js");
   assert.equal(isInboxRunTitle("◈ OpenCode Go · Muse-parity asset pipelines"), true);
+  assert.equal(isInboxRunTitle("👻 GhostCLI · Phone mirror of every overlay piece"), true);
+  assert.equal(isInboxRunTitle("✧ Gemini code · Fix a label"), true);
   assert.equal(isInboxRunTitle("Fix the login page"), false);
+  assert.equal(isInboxRunTitle("About 👻 GhostCLI · notes"), false);
 });
 
 test("a scheduled run's end tells the phone with a short redacted excerpt, however short the run, and records it", async () => {

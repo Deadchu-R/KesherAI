@@ -94,7 +94,7 @@ export function buildProviderQuotas(input) {
             today: { runs: todays.length, done: count("done"), partial: count("partial"), failed: count("failed"), rateLimited: count("rate-limited") },
             total: { runs: r.runs, done: r.done, partial: r.partial, failed: r.failed, rateLimited: r.rateLimited, ...(r.since ? { since: r.since } : {}) },
             ...(r.avgMinutes !== undefined ? { avgMinutes: r.avgMinutes } : {}),
-            ...(r.byTask?.tasks ? { byTask: { tasks: r.byTask.tasks, done: r.byTask.done, failed: r.byTask.failed, stopped: r.byTask.stopped, limited: r.byTask.limited, ...(r.taskSuccessPct !== undefined ? { successPct: r.taskSuccessPct } : {}) } } : {}),
+            ...(r.byTask?.tasks ? { byTask: { tasks: r.byTask.tasks, done: r.byTask.done, failed: r.byTask.failed, stopped: r.byTask.stopped, server: r.byTask.server ?? 0, limited: r.byTask.limited, ...(r.taskSuccessPct !== undefined ? { successPct: r.taskSuccessPct } : {}), ...(r.taskSuccessPctAll !== undefined ? { successPctAll: r.taskSuccessPctAll } : {}) } } : {}),
             ...(h ? { health: { ok: h.ok, model: h.model.slice(0, QUOTA_LIMITS.nameChars), ms: h.ms, at: h.at } } : {}),
             ...(r.lastRateLimitAt ? { lastRateLimitAt: r.lastRateLimitAt } : {}),
             ...(r.recent[0] ? { readAt: Math.max(r.recent[0].at, h?.at ?? 0) } : h ? { readAt: h.at } : {}),
@@ -220,7 +220,8 @@ function cleanByTask(x) {
     if (tasks === undefined)
         return undefined;
     const pct = n0(c.successPct);
-    return { tasks, done: n0(c.done) ?? 0, failed: n0(c.failed) ?? 0, stopped: n0(c.stopped) ?? 0, limited: n0(c.limited) ?? 0, ...opt("successPct", pct !== undefined && pct <= 100 ? pct : undefined) };
+    const all = n0(c.successPctAll);
+    return { tasks, done: n0(c.done) ?? 0, failed: n0(c.failed) ?? 0, stopped: n0(c.stopped) ?? 0, server: n0(c.server) ?? 0, limited: n0(c.limited) ?? 0, ...opt("successPct", pct !== undefined && pct <= 100 ? pct : undefined), ...opt("successPctAll", all !== undefined && all <= 100 ? all : undefined) };
 }
 /** "Where the work went" from untrusted input: one-line names and whole counts, at most {@link QUOTA_LIMITS}.moves. */
 function cleanMoves(x) {
