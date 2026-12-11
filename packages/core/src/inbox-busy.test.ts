@@ -64,3 +64,12 @@ test("a program from a game library folder counts even when the stores' list mis
   ];
   assert.deepEqual(busyPrograms(programs, []).games.sort(), ["GTA5", "NewGame"]);
 });
+
+test("Wallpaper Engine started from a Steam library folder is not a game (it paused the inbox all night, 11.12)", () => {
+  const programs = [
+    { name: "wallpaper64", path: "D:\\Steam\\steamapps\\common\\wallpaper_engine\\wallpaper64.exe" },
+    { name: "wallpaper32.exe", path: "D:\\Steam\\steamapps\\common\\wallpaper_engine\\wallpaper32.exe" },
+    { name: "NewGame", path: "E:\\SteamLibrary\\steamapps\\common\\New Game\\NewGame.exe" },
+  ];
+  assert.deepEqual(busyPrograms(programs, []).games, ["NewGame"]);
+});

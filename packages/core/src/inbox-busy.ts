@@ -3,6 +3,7 @@ import { resolve, sep } from "node:path";
 import type { InboxBusy, InboxSettings } from "@kesher/shared";
 import { EDITOR } from "./heavy-folder.js";
 import { libraryGame } from "./game-signal.js";
+import { NOT_HEAVY } from "./heavy-app.js";
 import { parsePsLine } from "./proc-usage.js";
 
 /**
@@ -108,8 +109,10 @@ export function busyPrograms(programs: RunningProgram[], gameFolders: Array<{ na
           hit = true;
         }
     // Not in the stores' list (installed after the last read, or a store KesherAI does not read, e.g. Rockstar):
-    // a program started from a game library folder still counts (game-signal.ts).
-    const lib = hit ? undefined : libraryGame(p.path);
+    // a program started from a game library folder still counts (game-signal.ts), unless it is one of the programs
+    // that never count (Wallpaper Engine's wallpaper64 lives in steamapps\common and kept the inbox paused all night).
+    const notHeavy = NOT_HEAVY.has(p.name.toLowerCase().replace(/\.exe$/, ""));
+    const lib = hit || notHeavy ? undefined : libraryGame(p.path);
     if (lib) games.add(lib);
   }
   return { games: [...games], editors };
