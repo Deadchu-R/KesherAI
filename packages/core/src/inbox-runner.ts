@@ -683,7 +683,9 @@ export class TaskInbox {
    */
   private async closeWindow(): Promise<void> {
     if (!this.windowClosed()) return;
-    for (const t of this.saved.tasks.filter((x) => x.status === "running" && !this.byHand.has(x.id) && x.runBy !== "local")) {
+    // Roee 11.12: tasks may run at any hour; only work that needs this PC's own compute (the local model) is kept to the
+    // night. Cloud executors (Antigravity, OpenCode Go, GhostCLI, Gemini, Claude) are never stopped by the window.
+    for (const t of this.saved.tasks.filter((x) => x.status === "running" && !this.byHand.has(x.id) && x.runBy !== "local" && x.executor === "local")) {
       if (!(await this.stop(t.id).catch(() => false))) continue;
       this.userStops.delete(t.id);
       Object.assign(t, { status: "waiting" as InboxStatus, note: WINDOW_NOTE, resultWritten: false });
@@ -3089,8 +3091,9 @@ export class TaskInbox {
   private async drainNote(t: InboxTaskView): Promise<boolean> {
     const full = this.d.lowSpace?.() === true;
     const draining = this.d.draining?.() === true;
-    // Autonomous work hours: a task the user started by hand is always allowed (see windowClosed).
-    const shut = !full && !draining && !this.byHand.has(t.id) && this.windowClosed();
+    // Autonomous work hours: a task the user started by hand is always allowed (see windowClosed). Only tasks for the
+    // local model (this PC's own compute) wait for the night; cloud executors run at any hour (Roee 11.12).
+    const shut = !full && !draining && !this.byHand.has(t.id) && t.executor === "local" && this.windowClosed();
     if (!full && !draining && !shut) return false;
     const note = full ? LOW_SPACE_NOTE : draining ? DRAIN_NOTE : WINDOW_NOTE;
     if (t.note !== note) {
@@ -4983,7 +4986,7 @@ export class TaskInbox {
     if (this.dc.on) await this.refreshOrder().catch(() => undefined);
     const out: { started?: string; asked?: string } = {};
     // An update waits for a free moment: nothing new starts from the lines (the user's own tap still does).
-    if (!tapped && (this.d.draining?.() || this.windowClosed())) {
+    if (!tapped && this.d.draining?.()) {
       for (const ex of only ? [only] : QUEUE_EXECUTORS) {
         const head = this.saved.tasks.find((x) => x.id === (this.ordered(ex)[0] ?? this.lines.first(ex)));
         if (head) await this.drainNote(head);
@@ -4991,6 +4994,12 @@ export class TaskInbox {
       return out;
     }
     for (const ex of only ? [only] : QUEUE_EXECUTORS) {
+      // Outside the autonomous hours only the local model's line waits; the cloud lines run at any hour (Roee 11.12).
+      if (!tapped && ex === "local" && this.windowClosed()) {
+        const head = this.saved.tasks.find((x) => x.id === (this.ordered(ex)[0] ?? this.lines.first(ex)));
+        if (head) await this.drainNote(head);
+        continue;
+      }
       for (;;) {
         const id = this.ordered(ex)[0] ?? this.lines.first(ex);
         if (!id) break;
