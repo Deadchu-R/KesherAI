@@ -41,7 +41,17 @@
                 <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
             </intent-filter>
             <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/kesher_pending" />
-        </service>
+            </service>
+            <!-- The Java twin of the Tile (PendingApprovalsTileService.java): onStartListening fetches the pending approval
+                 count from the card store and updates the Tile. -->
+            <service android:name=".PendingApprovalsTileService" android:exported="true" android:label="@string/tile_label"
+                android:icon="@drawable/kesher_pending"
+                android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+                <intent-filter>
+                    <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+                </intent-filter>
+                <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/kesher_pending" />
+            </service>
         <!-- The watch-face complication: the pending count as short text. Pushed on every change (CardStore); the
              5-minute period only catches a card that expired in between. -->
         <service android:name=".PendingComplicationService" android:exported="true" android:label="@string/complication_label"
