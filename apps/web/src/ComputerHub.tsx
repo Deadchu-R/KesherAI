@@ -58,6 +58,8 @@ interface PcStatus {
   model: string | null;
   comfy: boolean;
   selfWork: string | null;
+  /** The active relay path (hub, ably, supabase) or "local" when no hub is configured. */
+  path?: string;
 }
 
 /** A percent bar (load). */
@@ -140,8 +142,17 @@ export function ComputerHub({ online, status, icon }: { online: boolean | null; 
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState<Info>({});
   const [others, setOthers] = useState<Other[]>([]);
+  const [path, setPath] = useState<string | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const tick = () => { if (!document.hidden) void api<PcStatus>("/api/pc-status").then((r) => alive && setPath(r.path), () => undefined); };
+    tick();
+    const id = setInterval(tick, 5000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -203,10 +214,11 @@ export function ComputerHub({ online, status, icon }: { online: boolean | null; 
       onPointerEnter={(e) => { if (e.pointerType !== "mouse") return; clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(true), 180); }}
       onPointerLeave={(e) => { if (e.pointerType !== "mouse") return; clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), 260); }}
     >
-      <button type="button" className={`bar-status ${online ? "ok" : online === false ? "off" : ""}`} aria-label={status} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {icon}
-        <span className="dot" aria-hidden="true" />
-      </button>
+      <button type="button" className={`bar-status ${online ? "ok" : online === false ? "off" : ""}`} aria-label={status} aria-expanded={open} onClick={() => setOpen(!open)} title={path && path !== "hub" && path !== "local" ? (getLocale() === "he" ? `נתיב: ${path}` : `Path: ${path}`) : undefined}>
+                {icon}
+                <span className="dot" aria-hidden="true" />
+                {path && path !== "hub" && path !== "local" && <span className="path-tag" aria-hidden="true">{path.charAt(0).toUpperCase()}</span>}
+              </button>
       {open && (
         <div className="hub-pop" role="dialog" aria-label={t("pcHubTitle")}>
           <div className="hub-head">

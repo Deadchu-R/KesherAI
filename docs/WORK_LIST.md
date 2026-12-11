@@ -65,6 +65,12 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
 - ✅ (07.12) Summary payload null-safety by type: shared `InboxTaskSummary` / `InboxSummaryState` (task-inbox.ts) mark the fields the summary list drops (`allowedPaths`, `forbiddenPaths`, `check`) optional; every `?fields=summary` caller (TaskInboxPage, Dispatcher, DesignsTab, CategoryChip, task-search, LeadChatPage, lead-live, ClaudeCodeCard) uses them, so a row reading a dropped field without a fallback no longer compiles; `StepEstimateInput.check` optional; the task page shows Allowed paths only when there are some. Tests: inbox-light (type and drop list in step), task-steps.
 - ✅ (06.12) Windows CI test hardening after 0.6.579/0.6.581: `packages/core/src/test-util.ts` (`retry`, `rmRetry`, `waitFor`, `lf`) used by the changed tests instead of fixed sleeps and bare `rm`; 20 core state writers now swap files with the retrying `replaceFile` (the design-proposals EPERM on rename was a product race). New tests: use these helpers for temp folders and background waits.
 
+## Backup path from phone to PC (X-23, 02.12)
+- ✅ Hub hot-write reduction: presence kept in memory, audit lines batched and capped at 100 in `cached-store.ts`; connect audit throttled to once per 10 min in `hub.ts`.
+- ✅ Active path exposed: `/api/pc-status` returns `path` (hub / ably / supabase / local) from `hub-client.status().path`.
+- ✅ Status-bar icon: `ComputerHub.tsx` polls `/api/pc-status` and shows a one-letter tag (A/S) on the computer button when traffic routes through a backup relay; tooltip says "נתיב: …" / "Path: …" in Hebrew and English.
+- ⬜ `/ws/signal` for WebRTC signalling: not added (the existing sealed-envelope relays already carry messages when the hub is down; WebRTC would be an optimization, not required for the backup path to work). Simulate hub 503 → phone switches path (covered by existing `relay-failover.test.ts` and `hub-client.test.ts`).
+
 ## Night 29→30.11 plan (Roee 20:39; until 07:00)
 Rules for tonight (Roee): research ONLY through Gemini (KesherAI# chats + the research reader); a task whose research is
 missing is skipped until morning. At most 2 Claude helpers at a time. One release in the morning (~07:00), plus a test

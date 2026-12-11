@@ -92,24 +92,26 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
    */
   let lastCheck = 0;
   app.get("/api/pc-status", async () => {
-    if (Date.now() - lastCheck > 2500) {
-      lastCheck = Date.now();
-      await s.guard.check().catch(() => undefined);
-    }
-    const g = s.guard.status();
-    const e = s.engine.status();
-    const sw = s.selfWork?.current;
-    return {
-      system: g.system,
-      cards: g.cards,
-      cooling: g.cooling,
-      running: g.running,
-      model: e.running && e.modelPath ? basename(e.modelPath) : null,
-      comfy: s.comfy.status().running,
-      selfWork: sw ? sw.status : s.workerHost?.url() ? "worker" : null,
-      at: Date.now(),
-    };
-  });
+        if (Date.now() - lastCheck > 2500) {
+          lastCheck = Date.now();
+          await s.guard.check().catch(() => undefined);
+        }
+        const g = s.guard.status();
+        const e = s.engine.status();
+        const sw = s.selfWork?.current;
+        const hubSt = s.hub?.status();
+        return {
+          system: g.system,
+          cards: g.cards,
+          cooling: g.cooling,
+          running: g.running,
+          model: e.running && e.modelPath ? basename(e.modelPath) : null,
+          comfy: s.comfy.status().running,
+          selfWork: sw ? sw.status : s.workerHost?.url() ? "worker" : null,
+          path: hubSt?.path ?? "local",
+          at: Date.now(),
+        };
+      });
 
   /**
    * Terminate: frees the computer — stops self-work, every chat, every model engine, ComfyUI and outside agents
