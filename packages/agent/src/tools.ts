@@ -10,6 +10,7 @@ import { buildExecutableTool } from "./build.js";
 import { SYSTEM_TOOLS } from "./system-tools.js";
 import { TODO_PROMPT } from "./prompt.js";
 import { MAX_OUTPUT, runShell } from "./shell.js";
+import { OUTPUT_FILTER_LEVELS, filterTerminalOutput, isOutputFilterLevel } from "./output-filter.js";
 import { checkCodeTool, codeMapTool, findAssetsTool, findSymbolTool } from "./code-intel.js";
 import { readDocumentTool } from "./documents.js";
 import { MIN_READ_LINES, OUTLINE_MIN_LINES, fileOutline } from "./read-memo.js";
@@ -69,6 +70,8 @@ export interface ToolContext {
   runOn?: string;
   /** The chat's web search settings (sites, depth). */
   web?: import("@kesher/shared").WebPrefs;
+  /** How much run_command's output is filtered before the model sees it (output-filter.ts); absent = "light". */
+  outputFilter?: import("./output-filter.js").OutputFilterLevel;
   /** Opens a page through Tor, for a page that does not open directly (when Tor is installed and the chat allows it). */
   viaTor?(url: string, signal: AbortSignal): Promise<{ url: string; status: number; type: string; body: string }>;
   /**
@@ -603,6 +606,7 @@ const runCommandTool: AgentTool = {
         purpose: { type: "string", description: "One short sentence for the user, in their language: what this command does and why it is needed now. Shown when they approve it." },
         timeout_seconds: { type: "integer", description: "Stop after this many seconds (default 120, max 600). Not used with background. A command still running at the timeout is not stopped: it moves to the background (you get its id)." },
         background: { type: "boolean", description: "Start it and return at once (see above); the output goes to a file." },
+        output_filter: { type: "string", enum: [...OUTPUT_FILTER_LEVELS], description: "Noise removed from the output: light (default: colours, progress rewrites, repeated lines), normal (also progress bars, download/compile chatter, passing tests when some fail), strict (long output: only errors, warnings and the end), off (everything)." },
       },
       required: ["command"],
     },
@@ -617,7 +621,11 @@ const runCommandTool: AgentTool = {
     if (input.background === true) throw new Error("Background commands are not available in this conversation; run it without background.");
     const timeoutMs = Math.min(600, Math.max(1, Number(input.timeout_seconds ?? 120))) * 1000;
     const r = await runShell(command, cwd, timeoutMs, ctx.signal, ctx.progress, ctx.env ?? {}, ctx.detach);
-    return { output: truncate(`${r.output.trim() || "(no output)"}\n\n${r.status}`) };
+    const level = isOutputFilterLevel(input.output_filter) ? input.output_filter : ctx.outputFilter ?? "light";
+    const f = filterTerminalOutput(r.output, level);
+    // Deterministic, so the same output always gives the same text and the prompt cache holds (output-filter.ts).
+    const note = f.linesOut < f.linesIn && level !== "light" ? `\n[${level} filter: ${f.linesOut} of ${f.linesIn} lines kept; output_filter "off" shows all]` : "";
+    return { output: truncate(`${f.text.trim() || "(no output)"}${note}\n\n${r.status}`) };
   },
 };
 
