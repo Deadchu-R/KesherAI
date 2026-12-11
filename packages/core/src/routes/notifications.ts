@@ -28,7 +28,7 @@ export async function notificationRoutes(app: FastifyInstance, s: KesherServices
   };
   // `?limit=` (1 to 20, default 10): the phone's digest reads the last 20.
   app.get<{ Querystring: { limit?: string } }>("/api/notifications", { preHandler: local }, async (req) => view(Math.min(20, Math.max(1, Math.round(Number(req.query.limit)) || 10))));
-  app.put<{ Body: { ntfy?: { enabled?: boolean; server?: string }; desktop?: boolean; minSeconds?: number; includeText?: boolean; waiting?: boolean; agents?: boolean; approveButtons?: boolean; runDone?: boolean; runFailed?: boolean; runApproval?: boolean; waitingSeconds?: number; newTopic?: boolean; categories?: Record<string, unknown> } }>(
+  app.put<{ Body: { ntfy?: { enabled?: boolean; server?: string }; desktop?: boolean; minSeconds?: number; includeText?: boolean; waiting?: boolean; agents?: boolean; approveButtons?: boolean; runDone?: boolean; runFailed?: boolean; runApproval?: boolean; waitingSeconds?: number; desktopIdleSeconds?: number; wristRiskTier?: "low" | "medium" | "phone_only"; newTopic?: boolean; categories?: Record<string, unknown> } }>(
     "/api/notifications",
     { preHandler: local },
     async (req, reply) => {
@@ -53,6 +53,8 @@ export async function notificationRoutes(app: FastifyInstance, s: KesherServices
       if (b.runApproval !== undefined) n.runApproval = !!b.runApproval;
       if (b.approveButtons !== undefined) n.approveButtons = !!b.approveButtons;
       if (b.waitingSeconds !== undefined) n.waitingSeconds = Math.min(3600, Math.max(0, Math.round(Number(b.waitingSeconds) || 0)));
+        if (b.desktopIdleSeconds !== undefined) n.desktopIdleSeconds = Math.min(86_400, Math.max(0, Math.round(Number(b.desktopIdleSeconds) || 0)));
+        if (b.wristRiskTier === "low" || b.wristRiskTier === "medium" || b.wristRiskTier === "phone_only") n.wristRiskTier = b.wristRiskTier;
       // What reaches the phone, per category: changeable from the phone too (untagged alerts are not affected,
       // so a phone cannot silence the security notes). Unknown ids and non-boolean values are ignored.
       if (b.categories !== undefined) n.categories = { ...n.categories, ...cleanCategorySwitches(b.categories) };

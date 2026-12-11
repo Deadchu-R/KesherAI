@@ -42,7 +42,7 @@ export interface PhoneMessage {
    */
   q?: string;
   /** A high-risk ask: the watch gets "Open on phone" in place of the buttons kept off it. */
-  risk?: "high";
+  risk?: "high" | "medium";
   /** Ms until the buttons stop working: the notification (and a watch's copy) goes away then. */
   ttl?: number;
   /**

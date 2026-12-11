@@ -44,8 +44,8 @@ export interface Note {
    * `watch: false`: not on a paired watch (Approve of a high-risk ask: the watch gets Deny and "Open on phone").
    */
   actions?: Array<{ label: string; path: string; watch?: false }>;
-  /** A high-risk ask (see {@link askRisk}): its Approve stays on the phone, never one tap on a watch. */
-  risk?: "high";
+  /** A risky ask (see {@link askRisk}): "high" stays on the phone only; "medium" follows the wrist tier and desktop-idle gate. */
+   risk?: "high" | "medium";
   /** How long the buttons work (ms): the phone removes the notification (and the watch's copy) then. */
   ttl?: number;
   /** A note about a chat waiting for the user: its conversation, so the note is marked answered when it is. */
@@ -103,7 +103,7 @@ export interface AskSpec {
   /** How long the buttons work (at most 15 minutes). */
   ms?: number;
   /** "high": Approve only on the phone (see {@link askRisk}); a watch gets Deny and "Open on phone". */
-  risk?: "high";
+      risk?: "high" | "medium";
   /** The watch test (watch-notify-test.ts): always sent, and the phone app reports under this id what it did with it. */
   probe?: string;
 }
@@ -224,29 +224,31 @@ export class Notifier {
    * @param opts - Where to send, and how to name and link things.
    */
   constructor(
-    private readonly settings: () => Settings,
-    private readonly opts: {
-      /** Shows a notification on this computer; resolves false when the window is in front (then nothing is shown). */
-      desktop?: (n: Note) => boolean | Promise<boolean>;
-      /** The address of KesherAI from anywhere, when the tunnel runs. */
-      publicUrl?: () => string | undefined;
-      /** Answers an approval request (the Approve / Deny buttons). */
-      decide?: (convId: string, requestId: string, decision: "allow" | "deny") => Promise<boolean>;
-      /** Answers a chat's ask_user question (an option button, or a sign-in card's continue / cancel). */
-      answer?: (convId: string, questionId: string, text: string) => Promise<boolean>;
-      /** The phone app's language (as it told this computer), for the buttons' labels; absent: Hebrew. */
-      lang?: () => AskLang | undefined;
-      fetch?: typeof fetch;
-      /** Keeps the last notifications in this file, so the notifications page still lists them after a restart. */
-      history?: string;
-      /** The KesherAI phone app's own notifications (live or UnifiedPush; phone-push.ts). */
-      app?: { deliver: (m: PhoneMessage) => Promise<boolean>; hasReceivers: () => boolean };
-      /** Whether a screen shows this chat's browser/computer approval now (the phone's live view, a visible card). */
-      watching?: (convId: string) => boolean;
-      /** The answers log (ask-answers.ts): every press of an ask's button is kept there; absent: not kept. */
-      answers?: AskAnswers;
-    } = {},
-  ) {
+        private readonly settings: () => Settings,
+        private readonly opts: {
+          /** Shows a notification on this computer; resolves false when the window is in front (then nothing is shown). */
+          desktop?: (n: Note) => boolean | Promise<boolean>;
+          /** The address of KesherAI from anywhere, when the tunnel runs. */
+          publicUrl?: () => string | undefined;
+          /** Answers an approval request (the Approve / Deny buttons). */
+          decide?: (convId: string, requestId: string, decision: "allow" | "deny") => Promise<boolean>;
+          /** Answers a chat's ask_user question (an option button, or a sign-in card's continue / cancel). */
+          answer?: (convId: string, questionId: string, text: string) => Promise<boolean>;
+          /** The phone app's language (as it told this computer), for the buttons' labels; absent: Hebrew. */
+          lang?: () => AskLang | undefined;
+          fetch?: typeof fetch;
+          /** Keeps the last notifications in this file, so the notifications page still lists them after a restart. */
+          history?: string;
+          /** The KesherAI phone app's own notifications (live or UnifiedPush; phone-push.ts). */
+          app?: { deliver: (m: PhoneMessage) => Promise<boolean>; hasReceivers: () => boolean };
+          /** Whether a screen shows this chat's browser/computer approval now (the phone's live view, a visible card). */
+          watching?: (convId: string) => boolean;
+          /** The answers log (ask-answers.ts): every press of an ask's button is kept there; absent: not kept. */
+          answers?: AskAnswers;
+          /** Desktop idle seconds, for the wrist risk-tier gate (desktop-idle delay). Absent: treated as 0 (no gate). */
+          idleSec?: () => number;
+        } = {},
+      ) {
     if (opts.history) void this.loadHistory(opts.history);
   }
 
@@ -653,8 +655,11 @@ export class Notifier {
     let actions: Note["actions"];
     if (allowed && a.buttons.length) {
       const codes = this.codes.issue(group, a.buttons.map((b) => b.action), a.ms, { title: askQuestionLine(a.question) || askQuestionLine(a.title), ...(a.risk ? { risk: a.risk } : {}) });
-      // A high-risk Approve is never one tap on a wrist (a sleeve, a bump): the watch gets Deny and "Open on phone".
-      actions = a.buttons.map((b, i) => ({ label: b.label, path: askButtonPath(b.action, codes[i]!), ...(a.risk === "high" && watchHidden(b.action) ? { watch: false as const } : {}) }));
+              // A high-risk Approve is never one tap on a wrist (a sleeve, a bump): the watch gets Deny and "Open on phone".
+              // Medium-risk (browser/computer steps) follows the wrist tier and desktop-idle gate.
+              const idleSec = this.opts.idleSec?.() ?? 0;
+              const wristOk = wristAllows(a.risk, s, idleSec);
+              actions = a.buttons.map((b, i) => ({ label: b.label, path: askButtonPath(b.action, codes[i]!), ...((a.risk === "high" || !wristOk) && watchHidden(b.action) ? { watch: false as const } : {}) }));
     } else this.codes.close(group);
     if (group !== a.ref) this.askRefs.set(group, a.ref);
     const question = askQuestionLine(a.question);
@@ -840,16 +845,39 @@ export function chatAskButtons(convId: string, e: ChatAsk, lang: AskLang | undef
  * @param e - The chat's ask.
  * @returns "high", or undefined.
  */
-export function askRisk(e: ChatAsk): "high" | undefined {
+export function askRisk(e: ChatAsk): "high" | "medium" | undefined {
   if (e.type !== "approval_request") return undefined;
-  return e.control || userOnlyApproval({ tool: e.name, reason: e.reason }) ? "high" : undefined;
+  // Browser and computer steps are medium: their picture cannot be seen on a wrist, but they are not as dangerous
+  // as a delete or a force push (userOnlyApproval). The wrist tier setting decides whether medium reaches the watch.
+  if (e.control) return "medium";
+  return userOnlyApproval({ tool: e.name, reason: e.reason }) ? "high" : undefined;
 }
 
-/** Whether a button stays off a watch for a high-risk ask: the ones that say yes (Approve, Run, Continue). */
+/** Whether a button stays off a watch for a risky ask: the ones that say yes (Approve, Run, Continue). */
 function watchHidden(a: AskAction): boolean {
   if (a.route === "quick-approve") return a.decision === "allow";
   if (a.route === "quick-answer") return a.text !== "cancel";
   return a.route === "quick-run";
+}
+
+/**
+ * Whether a wrist approval is allowed right now for a given risk tier, using the desktop-idle gate and the
+ * configured wrist tier. "phone_only" always blocks; "medium" allows only when the desktop has been idle at
+ * least desktopIdleSeconds (0 = no gate); "low" always allows.
+ *
+ * @param risk - The ask's risk ("high" → phone_only, "medium" → uses the tier setting).
+ * @param s - Notifications settings (desktopIdleSeconds, wristRiskTier).
+ * @param idleSec - Current desktop idle seconds.
+ * @returns True when the watch may show Approve.
+ */
+export function wristAllows(risk: "high" | "medium" | undefined, s: Pick<Settings, "desktopIdleSeconds" | "wristRiskTier">, idleSec: number): boolean {
+  if (!risk) return true;
+  const tier = risk === "high" ? "phone_only" : s.wristRiskTier;
+  if (tier === "phone_only") return false;
+  if (tier === "low") return true;
+  // medium: allow only when the desktop has been idle long enough (0 disables the gate).
+  if (s.desktopIdleSeconds <= 0) return true;
+  return idleSec >= s.desktopIdleSeconds;
 }
 
 /**

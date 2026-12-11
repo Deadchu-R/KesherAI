@@ -107,8 +107,8 @@ export function askQuestionLine(text: string, home = homedir()): string {
 export interface AskMeta {
   /** The ask's safe question line or title (already made safe by {@link askQuestionLine}). */
   title?: string;
-  /** "high": a high-risk ask (its yes stays on the phone). */
-  risk?: "high";
+  /** "high": a high-risk ask (its yes stays on the phone); "medium": follows the wrist tier and desktop-idle gate. */
+   risk?: "high" | "medium";
 }
 
 /** One live or used code. */

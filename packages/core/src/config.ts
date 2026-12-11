@@ -1016,7 +1016,19 @@ export const KesherConfigSchema = z.object({
       /** Approve and Deny buttons on that notification (on the phone and a watch), with "Access from anywhere" on. */
       approveButtons: z.boolean().default(true),
       /** Seconds an agent waits for an approval before the phone is told. */
-      waitingSeconds: z.number().int().min(0).max(3600).default(60),
+              waitingSeconds: z.number().int().min(0).max(3600).default(60),
+              /**
+               * Seconds the desktop must be idle before a wrist approval is allowed for medium-risk asks. When the desktop
+               * was touched more recently than this, medium-risk asks are treated as phone_only on the watch (the phone
+               * still shows Approve). 0 = no idle gate (default).
+               */
+              desktopIdleSeconds: z.number().int().min(0).max(86_400).default(0),
+              /**
+               * Wrist risk tier for high-risk asks (browser/computer steps, dangerous commands). "phone_only" blocks
+               * Approve on the watch entirely; "medium" allows it only when the desktop is idle past desktopIdleSeconds;
+               * "low" always allows it (not recommended). Default "phone_only".
+               */
+              wristRiskTier: z.enum(["low", "medium", "phone_only"]).default("phone_only"),
       /**
        * What reaches the phone, per category (see NOTIFY_CATEGORIES in @kesher/shared). Missing = the category's
        * default (6 on, 3 quiet). Off: its notes stay in this computer's list only.
