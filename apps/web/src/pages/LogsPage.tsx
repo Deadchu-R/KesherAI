@@ -3,7 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { RichText } from "../RichText";
-import { ago, fileRefs, LEVELS, linkedSource, loadSavedFilters, logQuery, MERGE_MAX, mergedQuery, matchesIncludeExclude, patternFromLine, RANGES, saveSavedFilters, sizeText, surgeText, surgingFirst, trendPath, safeLogEntries, safeLogMerged, safeLogPatterns, safeLogSearch, safeLogSources, type LogEntry, type LogFilters, type LogLabel, type LogLevel, type LogMergedResult, type LogPattern, type LogRange, type LogSearchResult, type LogSourceRow, type SavedFilter } from "../logs-view";
+import { ago, fileRefs, LEVELS, linkedSource, loadMutedSources, loadSavedFilters, logQuery, MERGE_MAX, mergedQuery, matchesIncludeExclude, patternFromLine, RANGES, saveMutedSources, saveSavedFilters, sizeText, surgeText, surgingFirst, trendPath, safeLogEntries, safeLogMerged, safeLogPatterns, safeLogSearch, safeLogSources, type LogEntry, type LogFilters, type LogLabel, type LogLevel, type LogMergedResult, type LogPattern, type LogRange, type LogSearchResult, type LogSourceRow, type SavedFilter } from "../logs-view";
 import type { ModelInfo, ModelListing } from "../api";
 import { LogAlertToggle } from "./LogAlertToggle";
 import { UsageLogView } from "./UsageLogView";
@@ -137,6 +137,10 @@ export function LogsPage() {
   const [addPath, setAddPath] = useState("");
   const [savedFilters, setSavedFilters] = useState<SavedFilter[]>([]);
   const [newFilterName, setNewFilterName] = useState("");
+  // Sources muted with "השתק מקור", kept in local settings so they stay muted after a reload.
+  const [mutedSources, setMutedSources] = useState<string[]>([]);
+  /** Which sources the sidebar shows: all of them, or only the muted ones. */
+  const [srcView, setSrcView] = useState<"all" | "muted">("all");
   // Merge mode (l-04, like lnav): several logs' lines in one time-ordered list, each line tagged with its log.
   const [usageView, setUsageView] = useState(false);
   const [merging, setMerging] = useState(false);
@@ -148,6 +152,7 @@ export function LogsPage() {
 
   useEffect(() => {
     setSavedFilters(loadSavedFilters());
+    setMutedSources(loadMutedSources());
   }, []);
 
   const addInclude = (msg: string) => {
@@ -173,6 +178,12 @@ export function LogsPage() {
     const list = savedFilters.filter((x) => x.name !== name);
     setSavedFilters(list);
     saveSavedFilters(list);
+  };
+  /** Mute or unmute a source: muted sources are hidden from patterns, lines and merge, kept in the sidebar. */
+  const toggleMute = (id: string) => {
+    const list = mutedSources.includes(id) ? mutedSources.filter((x) => x !== id) : [...mutedSources, id];
+    setMutedSources(list);
+    saveMutedSources(list);
   };
 
   const loadSources = () =>

@@ -91,6 +91,29 @@ export function saveSavedFilters(list: SavedFilter[]): void {
   }
 }
 
+const MUTED_KEY = "kesher.logs.mutedSources";
+
+/** The log sources the user muted ("השתק מקור"), loaded from localStorage (safe: returns [] on any error). */
+export function loadMutedSources(): string[] {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(MUTED_KEY) : null;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string" && !!x) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Save the muted log sources to localStorage (safe: swallows errors). */
+export function saveMutedSources(list: readonly string[]): void {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(MUTED_KEY, JSON.stringify(list));
+  } catch {
+    // ignore quota or privacy-mode errors
+  }
+}
+
 /**
  * The query string for GET /api/logs/search or /api/logs/patterns.
  *
