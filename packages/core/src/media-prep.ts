@@ -29,9 +29,11 @@ export type PrepStep = "proxy" | "sprite" | "peaks";
 /** What is kept about a prepared file, and what the status route answers. */
 export interface PrepStatus {
   id: string;
-  state: "queued" | "running" | "done" | "error";
+  state: "queued" | "running" | "done" | "error" | "cancelled";
   step?: PrepStep;
   error?: string;
+  /** Why it failed: decides the error card's fix button (matches Downloads.Job.errorKind). */
+  errorKind?: "disk-full" | "auth" | "network" | "changed" | "missing-model" | "other";
   /** "video" has a picture; "audio" has only sound (no sprite). */
   kind?: "video" | "audio";
   duration?: number;

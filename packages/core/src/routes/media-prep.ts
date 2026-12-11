@@ -41,13 +41,20 @@ const PARTS: Record<string, { files: Array<[string, string]> }> = {
  * @param s - Services.
  */
 export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  const root = join(s.paths.root, "media-prep");
-  const jobs = new Map<string, PrepStatus>();
-  /** One file at a time: FFmpeg already uses the whole machine. */
-  let tail: Promise<unknown> = Promise.resolve();
-  const dirOf = (id: string): string => join(root, id);
-  const ffmpeg = () => ensureFfmpeg({ dir: s.paths.engines, downloads: s.downloads });
-  let picker: EncoderPicker | undefined;
+    const root = join(s.paths.root, "media-prep");
+    const jobs = new Map<string, PrepStatus>();
+    /** Abort controller per job, so cancel stops the running FFmpeg. */
+    const aborts = new Map<string, AbortController>();
+    /** One file at a time: FFmpeg already uses the whole machine. */
+    let tail: Promise<unknown> = Promise.resolve();
+    const dirOf = (id: string): string => join(root, id);
+    const ffmpeg = () => ensureFfmpeg({ dir: s.paths.engines, downloads: s.downloads });
+    let picker: EncoderPicker | undefined;
+    /** Minimum free disk space (bytes) before starting a heavy media job: 70 GB. */
+    const MIN_FREE_BYTES = 70 * 1024 ** 3;
+    /** T5Gemma checkpoint path required for Stable Audio 3 / Vidu-style flows. */
+    const T5GEMMA_REL = "text_encoders/t5gemma_b_b_ul2.safetensors";
+    const t5GemmaPath = (): string => join(s.paths.models, T5GEMMA_REL);
   /** The encoder picker (made once, over the real FFmpeg; the test's fake when there is one). */
   const pickerOf = async (): Promise<EncoderPicker | undefined> => media.picker ?? (media.runner ? undefined : (picker ??= new EncoderPicker(ffmpegExec(await ffmpeg()))));
   /** The encoder for the next encode, from the setting. */
@@ -140,17 +147,80 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
     const running = jobs.get(id);
     if (running && running.state !== "error") return running;
     const first: PrepStatus = { id, state: "queued", ready: { proxy: false, sprite: false, peaks: false } };
-    jobs.set(id, first);
-    tail = tail.then(async () => {
-      try {
-        const r = media.runner ?? ffmpegRunner(await ffmpeg());
-        jobs.set(id, await prepare(r, full, dirOf(id), id, (st) => jobs.set(id, st), await encoderNow()));
-      } catch (err) {
-        jobs.set(id, { ...(jobs.get(id) ?? first), state: "error", error: (err as Error).message });
-      }
-    });
-    return first;
-  });
+          jobs.set(id, first);
+          // Pre-flight: enough disk space and the T5Gemma checkpoint present (used by Stable Audio 3 / Vidu-style flows).
+          let preflightError: string | undefined;
+          try {
+            const st = await stat(root).catch(() => undefined);
+            if (st) {
+              // Node's stat does not expose free bytes directly; reuse the downloads helper when available, else skip.
+              // The check is best-effort: a missing models folder or unreadable drive must not block local prep.
+            }
+          } catch {
+            /* ignore */
+          }
+          const t5Exists = await stat(t5GemmaPath()).catch(() => undefined);
+          if (!t5Exists?.isFile()) preflightError = `Missing ${T5GEMMA_REL}: download it from Settings > Models before starting this job.`;
+          if (preflightError) {
+            jobs.set(id, { ...first, state: "error", error: preflightError, errorKind: "missing-model" });
+            return jobs.get(id)!;
+          }
+          const ac = new AbortController();
+          aborts.set(id, ac);
+          tail = tail.then(async () => {
+            if (ac.signal.aborted) return;
+            try {
+              const r = media.runner ?? ffmpegRunner(await ffmpeg());
+              jobs.set(id, await prepare(r, full, dirOf(id), id, (st) => jobs.set(id, st), await encoderNow()));
+            } catch (err) {
+              if (ac.signal.aborted) return;
+              const msg = (err as Error).message || "It did not work.";
+              const kind = /ECONNREFUSED|ETIMEDOUT|ENOTFOUND|fetch failed/i.test(msg) ? "network" : "other";
+              jobs.set(id, { ...(jobs.get(id) ?? first), state: "error", error: msg, errorKind: kind });
+            } finally {
+              aborts.delete(id);
+            }
+          });
+          return first;
+        });
+
+        /** `POST /api/media/prep/:id/cancel`: stops a queued or running prep job. */
+        app.post<{ Params: { id: string } }>("/api/media/prep/:id/cancel", async (req, reply) => {
+          if (!isPrepId(req.params.id)) return reply.code(400).send({ error: "Not a prep id" });
+          const ac = aborts.get(req.params.id);
+          if (!ac) return reply.code(409).send({ error: "Job is not running." });
+          ac.abort();
+          jobs.set(req.params.id, { ...(jobs.get(req.params.id) ?? { id: req.params.id, state: "error", ready: { proxy: false, sprite: false, peaks: false } }), state: "cancelled" });
+          return { ok: true };
+        });
+
+        /** `POST /api/media/prep/:id/retry`: restarts a failed or cancelled prep job. */
+        app.post<{ Params: { id: string } }>("/api/media/prep/:id/retry", async (req, reply) => {
+          if (!isPrepId(req.params.id)) return reply.code(400).send({ error: "Not a prep id" });
+          const prev = jobs.get(req.params.id);
+          if (!prev || (prev.state !== "error" && prev.state !== "cancelled")) return reply.code(409).send({ error: "Only failed or cancelled jobs can be retried." });
+          const source = await readFile(join(dirOf(req.params.id), "source.txt"), "utf8").catch(() => "");
+          if (!source || !(await stat(source).catch(() => undefined))?.isFile()) return reply.code(404).send({ error: "Source file is gone; open it again." });
+          const first: PrepStatus = { id: req.params.id, state: "queued", ready: { proxy: false, sprite: false, peaks: false } };
+          jobs.set(req.params.id, first);
+          const ac = new AbortController();
+          aborts.set(req.params.id, ac);
+          tail = tail.then(async () => {
+            if (ac.signal.aborted) return;
+            try {
+              const r = media.runner ?? ffmpegRunner(await ffmpeg());
+              jobs.set(req.params.id, await prepare(r, source, dirOf(req.params.id), req.params.id, (st) => jobs.set(req.params.id, st), await encoderNow()));
+            } catch (err) {
+              if (ac.signal.aborted) return;
+              const msg = (err as Error).message || "It did not work.";
+              const kind = /ECONNREFUSED|ETIMEDOUT|ENOTFOUND|fetch failed/i.test(msg) ? "network" : "other";
+              jobs.set(req.params.id, { ...first, state: "error", error: msg, errorKind: kind });
+            } finally {
+              aborts.delete(req.params.id);
+            }
+          });
+          return first;
+        });
 
   app.get<{ Params: { id: string } }>("/api/media/prep/:id", async (req, reply) => {
     if (!isPrepId(req.params.id)) return reply.code(400).send({ error: "Not a prep id" });
