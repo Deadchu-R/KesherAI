@@ -129,8 +129,21 @@ export class CompanionRemote {
     }
   }
 
-  /** Saves the state (0600; the token and the private key are in it). */
-  private async save(): Promise<void> {
+  /** The save in progress: saves run one after another (see {@link save}). */
+  private saving: Promise<void> = Promise.resolve();
+
+  /**
+   * Saves the state (0600; the token and the private key are in it). Saves run one at a time, each writing the state as
+   * it is when its turn comes: on Windows a rename can wait for a reader and retry, so two saves at once could land in
+   * the wrong order and an older replay memory would overwrite a newer one (seen in the Windows release check, 11.12).
+   */
+  private save(): Promise<void> {
+    const run = this.saving.then(() => this.saveNow());
+    this.saving = run.catch(() => undefined);
+    return run;
+  }
+
+  private async saveNow(): Promise<void> {
     if (!this.state) return;
     this.state.nonces = this.nonces.snapshot();
     this.state.rate = this.limit.snapshot();
