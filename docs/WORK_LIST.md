@@ -65,6 +65,9 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
 - ✅ (07.12) Summary payload null-safety by type: shared `InboxTaskSummary` / `InboxSummaryState` (task-inbox.ts) mark the fields the summary list drops (`allowedPaths`, `forbiddenPaths`, `check`) optional; every `?fields=summary` caller (TaskInboxPage, Dispatcher, DesignsTab, CategoryChip, task-search, LeadChatPage, lead-live, ClaudeCodeCard) uses them, so a row reading a dropped field without a fallback no longer compiles; `StepEstimateInput.check` optional; the task page shows Allowed paths only when there are some. Tests: inbox-light (type and drop list in step), task-steps.
 - ✅ (06.12) Windows CI test hardening after 0.6.579/0.6.581: `packages/core/src/test-util.ts` (`retry`, `rmRetry`, `waitFor`, `lf`) used by the changed tests instead of fixed sleeps and bare `rm`; 20 core state writers now swap files with the retrying `replaceFile` (the design-proposals EPERM on rename was a product race). New tests: use these helpers for temp folders and background waits.
 
+## GE-13 Viewport render back to the collaborator (02.12)
+- ✅ (02.12) `renderBackAfterBatch` in `packages/core/src/routes/games.ts`: after a successful sync batch (applied > 0, no error/clash), captures the engine's viewport via `unityCapture` or Godot bridge, converts to WebP with `phoneFrame`, saves to `<heavy>/game-shots/<engine>-<name>-last.webp`, and sends a phone notification card with Hebrew/English title. Test in `games.test.ts`. Typecheck and lint pass.
+
 ## Night 29→30.11 plan (Roee 20:39; until 07:00)
 Rules for tonight (Roee): research ONLY through Gemini (KesherAI# chats + the research reader); a task whose research is
 missing is skipped until morning. At most 2 Claude helpers at a time. One release in the morning (~07:00), plus a test
