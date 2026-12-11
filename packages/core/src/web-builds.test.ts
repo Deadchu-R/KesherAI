@@ -104,3 +104,21 @@ test("the player page has back and reload in both languages", () => {
   assert.match(playerPage("a".repeat(32), "en"), /Reload/);
   assert.match(he, /src="\/a{32}\/"/);
 });
+
+test("the player page checks cross-origin isolation for a threaded build", () => {
+  const he = playerPage("d".repeat(32), "he", true);
+  assert.match(he, /threads: true/);
+  assert.match(he, /crossOriginIsolated/);
+  assert.match(he, /SharedArrayBuffer/);
+  assert.match(he, /לא במצב מבודד/);
+  assert.match(he, /Tailscale/);
+  const en = playerPage("d".repeat(32), "en", true);
+  assert.match(en, /threads: true/);
+  assert.match(en, /Not isolated/);
+  assert.match(en, /cross-origin isolated/);
+  // Without threads the self-check still reports, but never warns: such a build runs un-isolated.
+  const plain = playerPage("d".repeat(32), "he", false);
+  assert.match(plain, /threads: false/);
+  assert.match(plain, /crossOriginIsolated/);
+  assert.doesNotMatch(plain, /SharedArrayBuffer/);
+});

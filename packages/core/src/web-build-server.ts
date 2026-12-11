@@ -180,7 +180,7 @@ export class WebBuildServer {
     }
     const headers = { ...base, ...buildHeaders(b.threads) };
     if (rest === "__player") {
-      const html = playerPage(b.id, url.searchParams.get("lang") === "en" ? "en" : "he");
+      const html = playerPage(b.id, url.searchParams.get("lang") === "en" ? "en" : "he", b.threads);
       res.writeHead(200, { ...headers, "content-type": "text/html; charset=utf-8", "content-security-policy": "frame-ancestors 'self'" });
       res.end(req.method === "HEAD" ? undefined : html);
       return;
