@@ -20,6 +20,7 @@ export { OpenAICompatibleProvider, openAICompatibleFactory, toOpenAIMessages, ll
 export { AnthropicProvider, anthropicFactory, onUsageTelemetry, toAnthropicMessages, type UsageTelemetry } from "./anthropic.js";
 export { CacheKeeper, MAX_IDLE_KEEPALIVES, type KeepAliveResult } from "./cache-keeper.js";
 export { ModelSwitchGuard, isQuotaError, cooldownFrom, type ModelSwitch } from "./model-switch.js";
+export { normalizeProviderError, normalizeSseError, type ProviderFault, type NormalizedProviderError, type NormalizeOptions } from "./provider-errors.js";
 export { parseToolArguments } from "./tool-args.js";
 export { sortKeysDeep, stableTools } from "./stable-tools.js";
 export { GROUNDING_MODELS, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
