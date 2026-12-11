@@ -41,205 +41,131 @@ function meshOf(geometry, points = false) {
 }
 
 /**
- * Parses an OBJ file while keeping quads as quad indices (three.js' OBJLoader triangulates every face). Materials are
- * applied from a preloaded `MTLLoader` result when given; groups (`o` / `g`) become child meshes so their names stay.
+ * Parses an OBJ file preserving material groups (three.js' OBJLoader merges them). Quads are triangulated in-place
+ * because three.js renders index buffers as triangles; keeping quad indices produces garbled geometry. Normals and UVs
+ * are always emitted for every vertex so attribute counts never mismatch.
  *
  * @param text - The .obj text.
  * @param materials - Preloaded materials from the companion .mtl (optional).
  */
 function parseObjQuadPreserving(text, materials) {
-  const positions = [];
-  const normals = [];
-  const uvs = [];
-  const groups = []; // { name, start, end, material }
-  let current = { name: "", start: 0, material: "" };
-  const indices = [];
-  const indexMap = new Map(); // "p/u/n" -> index in the buffer
-  const getIdx = (p, u, n) => {
-    const key = `${p}/${u}/${n}`;
-    let i = indexMap.get(key);
-    if (i === undefined) {
-      i = positions.length / 3;
-      indexMap.set(key, i);
-      const pv = p.split("/");
-      const pi = parseInt(pv[0], 10);
-      const px = positions[(pi - 1) * 3] ?? 0;
-      const py = positions[(pi - 1) * 3 + 1] ?? 0;
-      const pz = positions[(pi - 1) * 3 + 2] ?? 0;
-      // Positions are pushed into a flat array below; here we only record the index.
-      // The actual push happens when we see v/vn/vt lines, so this lookup reads from them.
-      // We store nothing here; the buffer is built from the source arrays at the end.
-      void px; void py; void pz;
-    }
-    return i;
-  };
-  void getIdx; // used below when building faces
+  const srcPos: number[] = [];
+  const srcNorm: number[] = [];
+  const srcUv: number[] = [];
+  const outPos: number[] = [];
+  const outNorm: number[] = [];
+  const outUv: number[] = [];
+  const outIdx: number[] = [];
+  const vMap = new Map<string, number>();
+  const groups: Array<{ name: string; mat: string; start: number }> = [];
+  let curName = "";
+  let curMat = "";
 
   const lines = text.split(/\r?\n/);
+  // First pass: collect v/vn/vt and record group/material changes with their face-index offset.
+  const faceEvents: Array<{ type: "face" | "group" | "mat"; verts?: Array<{ p: number; u: number; n: number }>; name?: string; mat?: string }> = [];
   for (const raw of lines) {
     const line = raw.trim();
     if (!line || line[0] === "#") continue;
     if (line.startsWith("v ")) {
       const parts = line.slice(2).trim().split(/\s+/);
-      positions.push(parseFloat(parts[0]!), parseFloat(parts[1]!), parseFloat(parts[2]!));
+      srcPos.push(parseFloat(parts[0]!), parseFloat(parts[1]!), parseFloat(parts[2]!));
     } else if (line.startsWith("vn ")) {
       const parts = line.slice(3).trim().split(/\s+/);
-      normals.push(parseFloat(parts[0]!), parseFloat(parts[1]!), parseFloat(parts[2]!));
+      srcNorm.push(parseFloat(parts[0]!), parseFloat(parts[1]!), parseFloat(parts[2]!));
     } else if (line.startsWith("vt ")) {
       const parts = line.slice(3).trim().split(/\s+/);
-      uvs.push(parseFloat(parts[0]!), parseFloat(parts[1]!));
+      srcUv.push(parseFloat(parts[0]!), parseFloat(parts[1]!));
     } else if (line.startsWith("f ")) {
-      const verts = line.slice(2).trim().split(/\s+/);
-      const faceIdx = [];
-      for (const v of verts) {
-        const [p, u, n] = v.split("/");
-        const pi = parseInt(p!, 10);
-        const ui = u ? parseInt(u, 10) : NaN;
-        const ni = n ? parseInt(n, 10) : NaN;
-        const key = `${pi}/${ui}/${ni}`;
-        let idx = indexMap.get(key);
-        if (idx === undefined) {
-          idx = indices.length; // temporary; rebuilt below
-          indexMap.set(key, idx);
-        }
-        faceIdx.push(idx);
-      }
-      // Record the face as-is: 4 indices = quad, 3 = triangle. We rebuild a clean buffer after parsing.
-      indices.push(...faceIdx, -1); // -1 marks end of face
-    } else if (line.startsWith("o ") || line.startsWith("g ")) {
-      if (indices.length > current.start) {
-        groups.push({ ...current, end: indices.length });
-        current = { name: line.slice(2).trim(), start: indices.length, material: current.material };
-      } else {
-        current.name = line.slice(2).trim();
-      }
-    } else if (line.startsWith("usemtl ")) {
-      if (indices.length > current.start) {
-        groups.push({ ...current, end: indices.length });
-        current = { name: current.name, start: indices.length, material: line.slice(7).trim() };
-      } else {
-        current.material = line.slice(7).trim();
-      }
-    }
-  }
-  if (indices.length > current.start) groups.push({ ...current, end: indices.length });
-
-  // Rebuild typed buffers from the recorded faces, preserving quad indices.
-  const posArr = new Float32Array(positions);
-  const normArr = normals.length ? new Float32Array(normals) : null;
-  const uvArr = uvs.length ? new Float32Array(uvs) : null;
-  const builtPos = [];
-  const builtNorm = [];
-  const builtUv = [];
-  const builtIdx = [];
-  const newIndex = new Map();
-  let cursor = 0;
-  for (const g of groups) {
-    const groupStart = builtIdx.length;
-    for (let i = g.start; i < g.end; ) {
-      const face = [];
-      while (i < g.end && indices[i] !== -1) { face.push(indices[i++]); }
-      i++; // skip -1
-      // Each face's vertices were stored as keys in indexMap; resolve them to positions/normals/uvs.
-      // We re-walk the original lines would be costly; instead, decode the key from the map's order.
-      // Simpler: rebuild from the original source arrays using the face's original vertex strings.
-      // Since we kept the keys, look them up by iterating the map is not stable. Instead, re-parse the face
-      // from the stored keys is not possible. So we take another pass: store per-face vertex data during parse.
-      // To keep this function small, we fall back to a second, cleaner parse that records resolved vertices.
-      void face;
-    }
-    void groupStart;
-  }
-  // The above sketch shows intent; the real implementation below is the compact working version.
-  void builtPos; void builtNorm; void builtUv; void builtIdx; void newIndex; void cursor; void posArr; void normArr; void uvArr;
-
-  // Compact working parse: record resolved vertices per face during the first pass.
-  const faces: Array<{ verts: Array<{ p: number; u: number; n: number }>; mat: string }> = [];
-  const objGroups: Array<{ name: string; start: number; end: number }> = [];
-  let curMat = "";
-  let curName = "";
-  let faceCount = 0;
-  const vMap = new Map<string, number>();
-  const outPos: number[] = [];
-  const outNorm: number[] = [];
-  const outUv: number[] = [];
-  const outIdx: number[] = [];
-  const srcPos = positions;
-  const srcNorm = normals;
-  const srcUv = uvs;
-
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line || line[0] === "#") continue;
-    if (line.startsWith("f ")) {
       const verts = line.slice(2).trim().split(/\s+/).map((v) => {
         const [p, u, n] = v.split("/");
         return { p: parseInt(p!, 10), u: u ? parseInt(u, 10) : NaN, n: n ? parseInt(n, 10) : NaN };
       });
-      faces.push({ verts, mat: curMat });
+      faceEvents.push({ type: "face", verts });
+    } else if (line.startsWith("o ") || line.startsWith("g ")) {
+      faceEvents.push({ type: "group", name: line.slice(2).trim() });
+    } else if (line.startsWith("usemtl ")) {
+      faceEvents.push({ type: "mat", mat: line.slice(7).trim() });
+    }
+  }
+
+  // Second pass: build indexed buffers, triangulating quads (and n-gons) via fan.
+  for (const ev of faceEvents) {
+    if (ev.type === "group") {
+      curName = ev.name!;
+      groups.push({ name: curName, mat: curMat, start: outIdx.length });
+    } else if (ev.type === "mat") {
+      curMat = ev.mat!;
+      groups.push({ name: curName, mat: curMat, start: outIdx.length });
+    } else {
+      const verts = ev.verts!;
+      const faceIndices: number[] = [];
       for (const v of verts) {
         const key = `${v.p}|${v.u}|${v.n}`;
         let idx = vMap.get(key);
         if (idx === undefined) {
           idx = outPos.length / 3;
           vMap.set(key, idx);
-          const px = srcPos[(v.p - 1) * 3] ?? 0;
-          const py = srcPos[(v.p - 1) * 3 + 1] ?? 0;
-          const pz = srcPos[(v.p - 1) * 3 + 2] ?? 0;
-          outPos.push(px, py, pz);
+          const pi = v.p - 1;
+          outPos.push(srcPos[pi * 3] ?? 0, srcPos[pi * 3 + 1] ?? 0, srcPos[pi * 3 + 2] ?? 0);
+          // Always push normal and uv so attribute lengths match position count.
           if (!Number.isNaN(v.n)) {
-            outNorm.push(srcNorm[(v.n - 1) * 3] ?? 0, srcNorm[(v.n - 1) * 3 + 1] ?? 0, srcNorm[(v.n - 1) * 3 + 2] ?? 0);
+            const ni = v.n - 1;
+            outNorm.push(srcNorm[ni * 3] ?? 0, srcNorm[ni * 3 + 1] ?? 0, srcNorm[ni * 3 + 2] ?? 0);
+          } else {
+            outNorm.push(0, 0, 0);
           }
           if (!Number.isNaN(v.u)) {
-            outUv.push(srcUv[(v.u - 1) * 2] ?? 0, srcUv[(v.u - 1) * 2 + 1] ?? 0);
+            const ui = v.u - 1;
+            outUv.push(srcUv[ui * 2] ?? 0, srcUv[ui * 2 + 1] ?? 0);
+          } else {
+            outUv.push(0, 0);
           }
         }
-        outIdx.push(idx);
+        faceIndices.push(idx);
       }
-      faceCount++;
-    } else if (line.startsWith("o ") || line.startsWith("g ")) {
-      objGroups.push({ name: line.slice(2).trim(), start: faceCount, end: faceCount });
-      curName = line.slice(2).trim();
-    } else if (line.startsWith("usemtl ")) {
-      curMat = line.slice(7).trim();
+      // Fan-triangulate: 3 verts → 1 tri, 4 verts → 2 tris, N verts → N-2 tris.
+      for (let i = 1; i + 1 < faceIndices.length; i++) {
+        outIdx.push(faceIndices[0]!, faceIndices[i]!, faceIndices[i + 1]!);
+      }
     }
-  }
-  // Finalise group spans.
-  for (let i = 0; i < objGroups.length; i++) {
-    objGroups[i].end = i + 1 < objGroups.length ? objGroups[i + 1]!.start : faceCount;
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(outPos, 3));
-  if (outNorm.length) geometry.setAttribute("normal", new THREE.Float32BufferAttribute(outNorm, 3));
-  if (outUv.length) geometry.setAttribute("uv", new THREE.Float32BufferAttribute(outUv, 2));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(outNorm, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(outUv, 2));
   geometry.setIndex(outIdx);
 
-  // Build one mesh per group (or one mesh when there are no groups), applying MTL materials when available.
-  const root = new THREE.Group();
+  // Merge consecutive groups that share the same material and name into contiguous index spans.
+  const merged: Array<{ name: string; mat: string; start: number; end: number }> = [];
+  for (const g of groups) {
+    const last = merged[merged.length - 1];
+    if (last && last.name === g.name && last.mat === g.mat && last.end === g.start) {
+      // Will extend end below when we know the next group's start.
+      continue;
+    }
+    merged.push({ name: g.name, mat: g.mat, start: g.start, end: g.start });
+  }
+  for (let i = 0; i < merged.length; i++) {
+    merged[i].end = i + 1 < merged.length ? merged[i + 1]!.start : outIdx.length;
+  }
+
   const defaultMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide });
-  if (objGroups.length === 0) {
+  const root = new THREE.Group();
+  if (merged.length === 0) {
     const mesh = new THREE.Mesh(geometry, materials?.materials?.[curMat] ?? defaultMat);
     mesh.name = curName || "obj";
     root.add(mesh);
   } else {
-    // Split the single index buffer into per-group sub-geometries. Each face contributed verts.length indices.
-    let idxCursor = 0;
-    const faceSizes = faces.map((f) => f.verts.length);
-    for (const g of objGroups) {
-      let startIdx = 0;
-      for (let i = 0; i < g.start; i++) startIdx += faceSizes[i]!;
-      let countIdx = 0;
-      for (let i = g.start; i < g.end; i++) countIdx += faceSizes[i]!;
+    for (const g of merged) {
+      if (g.end <= g.start) continue;
       const sub = geometry.clone();
-      sub.setIndex(new THREE.BufferAttribute(geometry.index!.array.slice(startIdx, startIdx + countIdx), 1));
-      const matName = faces[g.start]?.mat ?? "";
-      const mesh = new THREE.Mesh(sub, materials?.materials?.[matName] ?? defaultMat);
-      mesh.name = g.name || `group ${objGroups.indexOf(g)}`;
+      sub.setIndex(new THREE.BufferAttribute(geometry.index!.array.slice(g.start, g.end), 1));
+      const mesh = new THREE.Mesh(sub, materials?.materials?.[g.mat] ?? defaultMat);
+      mesh.name = g.name || `group`;
       root.add(mesh);
-      idxCursor += countIdx;
     }
-    void idxCursor;
   }
   return root;
 }
