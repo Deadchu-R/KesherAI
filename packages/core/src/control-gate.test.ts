@@ -54,3 +54,49 @@ test("control gate: a site the user approves joins the task's sites", async () =
   g.decided?.("allow", "user");
   assert.ok(sites.has("shop.example"));
 });
+
+/** browser_open with its site taken from the address it opens, like the real tool. */
+function openSetup(s: Partial<PolicySettings> = {}) {
+  const open: AgentTool = withControlInfo(
+    { spec: { name: "browser_open", description: "", inputSchema: { type: "object" } }, risk: "exec", run: async () => ({ output: "ok" }) },
+    async (input) => ({ site: new URL(String(input.url)).hostname, url: String(input.url) }),
+  );
+  const log = new ControlLog();
+  const sites = new Set<string>();
+  const [g] = gateControlTools([open], { chatId: "c1", settings: () => ({ ...settings, ...s }), reviewer: () => undefined, log, sites });
+  return { g: g!, log, sites };
+}
+
+test("control gate Edit: the card names the editable field and an allowed edit is logged with what changed", async () => {
+  const { g, log, sites } = openSetup();
+  const r = await g.gate!({ url: "https://shop.example/a" }, ctx, info({ asked: ["hello"] }));
+  assert.equal(r.action, "ask");
+  assert.equal(r.control?.editField, "url");
+  const v = await r.recheck!({ url: "https://docs.example/b" }, "url: https://docs.example/b");
+  assert.equal(v.action, "allow");
+  const last = log.last()[0]!;
+  assert.deepEqual([last.decision, last.by, last.site, last.edited], ["allow", "user", "docs.example", "url: https://docs.example/b"]);
+  assert.ok(sites.has("docs.example"), "the edited site joins the task's sites");
+});
+
+test("control gate Edit: an edit onto a blocked site stays blocked and is logged; one onto a new sensitive site is refused", async () => {
+  const { g, log } = openSetup({ blocked: ["bad.example"], sensitive: ["bank.example"] });
+  const r = await g.gate!({ url: "https://shop.example/a" }, ctx, info({ asked: ["hello"] }));
+  const blocked = await r.recheck!({ url: "https://bad.example/" }, "url: https://bad.example/");
+  assert.equal(blocked.action, "deny");
+  assert.match(blocked.reason, /blocked list/);
+  assert.deepEqual([log.last()[0]!.decision, log.last()[0]!.by, log.last()[0]!.edited], ["deny", "policy", "url: https://bad.example/"]);
+  const sensitive = await r.recheck!({ url: "https://bank.example/" }, "url: https://bank.example/");
+  assert.equal(sensitive.action, "deny");
+  assert.match(sensitive.reason, /sensitive site/);
+});
+
+test("control gate Edit: a click has no Edit, and a helper's card never offers it", async () => {
+  const { c } = setup();
+  const r = await c.gate!({ ref: "e2" }, ctx, info());
+  assert.equal(r.control?.editField, undefined);
+  assert.equal(r.recheck, undefined);
+  const { g } = openSetup();
+  const h = await g.gate!({ url: "https://shop.example/a" }, ctx, info({ helper: "Shopper" }));
+  assert.equal(h.control?.editField, undefined);
+});

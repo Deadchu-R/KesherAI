@@ -478,7 +478,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private readonly assetExists?: AgentSessionOptions["assetExists"];
   private abort?: AbortController;
   private turn = 0;
-  private readonly approvals = new Map<string, (d: { decision: ApprovalDecision; feedback?: string }) => void>();
+  private readonly approvals = new Map<string, (d: { decision: ApprovalDecision; feedback?: string; edited?: { input: Record<string, unknown>; summary: string } }) => void>();
+  /** The gate's check of an edited action, per waiting request that offers "Edit" (approval card v2). */
+  private readonly editChecks = new Map<string, { name: string; input: Record<string, unknown>; recheck: NonNullable<GateResult["recheck"]> }>();
   private readonly questions = new Map<string, (text: string) => void>();
   private readonly alwaysAllowed = new Set<string>();
   private readonly isAlwaysAllowed?: (tool: string, modelId: string, command?: string, scope?: string, input?: Record<string, unknown>) => boolean;
@@ -853,6 +855,36 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.approvals.delete(requestId);
     resolve({ decision, ...(feedback ? { feedback } : {}) });
     return true;
+  }
+
+  /**
+   * Answers a browser or computer approval with the owner's edit (approval card v2's "Edit"): the edited input is
+   * checked again by the tool's gate (the same policy; the check logs it). A refused edit leaves the card waiting.
+   * An allowed one runs once with the edited input, never as "Always".
+   *
+   * @param requestId - From the `approval_request` event.
+   * @param edit - Builds the edited input from the tool's name and the asked input (`applyControlEdit`), or an error.
+   * @param feedback - Optional note for the model.
+   * @returns `ok`, or why not: `gone` (no such request waits), `invalid` (the edit itself is wrong) or `blocked`.
+   */
+  async approveEdited(
+    requestId: string,
+    edit: (name: string, input: Record<string, unknown>) => { input: Record<string, unknown>; summary: string } | { error: string },
+    feedback?: string,
+  ): Promise<{ ok: true } | { ok: false; why: "gone" | "invalid" | "blocked"; reason: string }> {
+    const check = this.editChecks.get(requestId);
+    if (!this.approvals.has(requestId)) return { ok: false, why: "gone", reason: "That request is no longer waiting." };
+    if (!check) return { ok: false, why: "invalid", reason: "This action cannot be edited." };
+    const made = edit(check.name, check.input);
+    if ("error" in made) return { ok: false, why: "invalid", reason: made.error };
+    const verdict = await check.recheck(made.input, made.summary).catch((e: Error) => ({ action: "deny" as const, reason: `The safety check failed (${e.message}).` }));
+    if (verdict.action === "deny") return { ok: false, why: "blocked", reason: verdict.reason };
+    // The card may have been answered (or timed out) while the edit was checked.
+    const resolve = this.approvals.get(requestId);
+    if (!resolve) return { ok: false, why: "gone", reason: "That request is no longer waiting." };
+    this.approvals.delete(requestId);
+    resolve({ decision: "allow", edited: made, ...(feedback ? { feedback } : {}) });
+    return { ok: true };
   }
 
   /**
@@ -2568,6 +2600,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       }
     }
     if (verdict.action === "deny") return fail(verdict.reason);
+    // What the tool runs with: the call's own input, or the owner's edit from approval card v2 (told to the model).
+    let runInput = call.arguments;
+    let editNote = "";
     if (verdict.action === "ask") {
       let preview = "";
       try {
@@ -2578,7 +2613,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       const requestId = randomUUID();
       // No "always" for what is always asked: a gate's sensitive step, a call the tool insists on, a dangerous command.
       const noAlways = gate?.noAlways === true || !!mustAsk || (!!command && !!dangerReason(command, this.workspace));
-      const { decision: answered, feedback } = await new Promise<{ decision: ApprovalDecision; feedback?: string }>((resolve) => {
+      const { decision: answered, feedback, edited } = await new Promise<{ decision: ApprovalDecision; feedback?: string; edited?: { input: Record<string, unknown>; summary: string } }>((resolve) => {
         // A gate's time limit (browser and computer: 5 minutes): no answer counts as denied, and the model is told.
         const timer = gate?.timeoutMs
           ? setTimeout(() => {
@@ -2589,11 +2624,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
             }, gate.timeoutMs)
           : undefined;
         timer?.unref?.();
-        const settle = (d: { decision: ApprovalDecision; feedback?: string }) => {
+        const settle = (d: { decision: ApprovalDecision; feedback?: string; edited?: { input: Record<string, unknown>; summary: string } }) => {
           if (timer) clearTimeout(timer);
+          this.editChecks.delete(requestId);
           resolve(d);
         };
         this.approvals.set(requestId, settle);
+        if (gate?.recheck && gate.control?.editField) this.editChecks.set(requestId, { name: tool.spec.name, input: call.arguments, recheck: gate.recheck });
         const given = typeof call.arguments.purpose === "string" ? call.arguments.purpose.trim() : "";
         const purpose = (given || this.lastSaid).slice(0, 400);
         const folder = tool.risk === "exec" ? this.workspace : undefined;
@@ -2604,8 +2641,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       });
       // "Always" where the card offers none (a sensitive site, a helper without the setting) counts as once.
       const decision: ApprovalDecision = answered === "always" && noAlways ? "allow" : answered;
-      gate?.decided?.(decision, feedback?.startsWith("No answer in 5 minutes") ? "timeout" : "user");
-      this.push({ type: "approval_result", requestId, decision, ...(feedback ? { feedback } : {}) });
+      // An edited answer was logged by the gate's recheck; the run below uses the edited input.
+      if (!edited) gate?.decided?.(decision, feedback?.startsWith("No answer in 5 minutes") ? "timeout" : "user");
+      this.push({ type: "approval_result", requestId, decision, ...(feedback ? { feedback } : {}), ...(edited ? { edited: edited.summary } : {}) });
+      if (edited) {
+        runInput = edited.input;
+        editNote = `[KesherAI] The user edited this action before allowing it (${edited.summary}); it ran with their version, not yours.`;
+      }
       if (decision === "deny" || decision === "expired") {
         const msg = `The user denied this action.${feedback ? ` Their note: ${feedback}` : ""} Do not retry it unchanged; ask or try another way.`;
         this.push({ type: "tool_result", callId: call.id, name: call.name, ok: false, output: "Denied by you." });
@@ -2621,7 +2663,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     }
 
     try {
-      const out = await tool.run(call.arguments, ctx);
+      const out = await tool.run(runInput, ctx);
       if (readKey) this.readMemo.record(readKey.key, readKey.file, call.id, step);
       const output = truncate(out.output);
       if (out.images?.length) this.pendingImages = out.images;
@@ -2641,18 +2683,19 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         ...(out.app ? { app: out.app } : {}),
         ...(out.surface ? { surface: out.surface } : {}),
       });
-      const feedback = await this.hooks?.postTool?.({ name: call.name, input: call.arguments }, { ok: true, output }).catch(() => undefined);
+      const feedback = await this.hooks?.postTool?.({ name: call.name, input: runInput }, { ok: true, output }).catch(() => undefined);
+      const told = editNote ? `${editNote}\n${output}` : output;
       if (feedback) {
         this.push({ type: "note", text: "A plugin's PostToolUse hook gave the agent feedback on this result." });
-        return `${output}\n\n[A plugin hook says about this result] ${feedback}`;
+        return `${told}\n\n[A plugin hook says about this result] ${feedback}`;
       }
-      return output;
+      return told;
     } catch (err) {
       if (signal.aborted) throw err;
       // A package that is not installed yet: the chat shows its one-tap Install card (the id is the installable's).
       const need = (err as { installId?: unknown } | undefined)?.installId;
       const hint = typeof need === "string" && /^[\w-]+$/.test(need) ? ` [offer_install:${need}]` : "";
-      return fail((err instanceof Error ? err.message : String(err)) + hint);
+      return fail(`${editNote ? `${editNote} ` : ""}${err instanceof Error ? err.message : String(err)}${hint}`);
     }
   }
 }

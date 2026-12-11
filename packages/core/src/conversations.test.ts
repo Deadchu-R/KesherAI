@@ -128,6 +128,10 @@ test("code conversation in a project: approval over HTTP writes the file", async
       return r.session.pendingApprovals[0];
     });
     assert.equal(existsSync(join(folder, "out.txt")), false);
+    // "Edit" is only for browser and computer actions (approval card v2): a file write refuses it and keeps waiting.
+    const edit = await app.inject({ method: "POST", url: `/api/conversations/${c.id}/approvals/${pending}`, payload: { decision: "allow", edit: "x" } });
+    assert.equal(edit.statusCode, 400);
+    assert.match(edit.body, /cannot be edited/);
     const ok = await app.inject({ method: "POST", url: `/api/conversations/${c.id}/approvals/${pending}`, payload: { decision: "allow" } });
     assert.equal(ok.statusCode, 200);
     await until(async () => (existsSync(join(folder, "out.txt")) ? true : undefined));

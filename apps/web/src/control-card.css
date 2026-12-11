@@ -90,3 +90,8 @@
 .control-steps-list { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 2px; }
 .control-steps-list li { overflow-wrap: anywhere; line-height: 1.4; }
 .control-steps-list li.bad { color: var(--live); }
+.cc-card .cc-edit { min-width: 0; gap: 6px; }
+.cc-card .cc-edit label { overflow-wrap: anywhere; }
+.cc-card .cc-edit-text { width: 100%; max-width: 100%; box-sizing: border-box; font-family: var(--mono, monospace); overflow-wrap: anywhere; resize: vertical; }
+.cc-card .cc-edit-err { margin: 0; color: var(--live); overflow-wrap: anywhere; }
+.approval-done .cc-edited { overflow-wrap: anywhere; word-break: break-word; }

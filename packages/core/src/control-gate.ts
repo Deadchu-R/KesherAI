@@ -4,7 +4,7 @@
  * the action log. The tools tell the gate where they act through `withControlInfo` (site, app, target, a picture).
  */
 import type { AgentTool, GateResult, ToolContext } from "@kesher/agent";
-import type { ControlCard } from "@kesher/shared";
+import { controlEditField, type ControlCard } from "@kesher/shared";
 import { CONTROL_APPROVAL_MS, ControlLog, actionClassOf, controlKindOf, decideControl, hostMatches, sitesInText, type PolicySettings } from "./control-policy.js";
 import type { ControlReviewer } from "./control-reviewer.js";
 
@@ -58,6 +58,15 @@ export interface ControlGateDeps {
   sites: Set<string>;
   /** Keeps the card's picture as an asset; its id. */
   saveCrop?(png: Buffer): Promise<string>;
+}
+
+/** The host of an address, or undefined when it is not one. */
+function hostOf(url: string): string | undefined {
+  try {
+    return new URL(url).hostname || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Short words for what a tool does, for the card ("click", "type"…); the card says them in the user's language. */
@@ -116,6 +125,8 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
         const png = await where.crop().catch(() => undefined);
         if (png?.length) crop = await d.saveCrop(png).catch(() => undefined);
       }
+      // "Edit" (approval card v2): only the chat's own actions; a helper's card is relayed from its own session.
+      const editField = gi.helper ? undefined : controlEditField(t.spec.name, input);
       const control: ControlCard = {
         kind,
         verb: verbOf(t.spec.name),
@@ -127,6 +138,28 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
         why,
         ...(dec.sensitive ? { sensitive: dec.sensitive } : {}),
         expiresAt: new Date(Date.now() + CONTROL_APPROVAL_MS).toISOString(),
+        ...(editField ? { editField } : {}),
+      };
+      /**
+       * The owner's edit, checked by the same policy as the agent's own call (never as "Always"): a rule that blocks
+       * it refuses it, and an edit that moves to a sensitive site the card was not about is refused too (that needs
+       * its own card, with the phone's number match). Both answers are logged with what was changed.
+       */
+      const recheck = async (edited: Record<string, unknown>, summary: string): Promise<{ action: "allow" | "deny"; reason: string }> => {
+        const w: ControlTarget = (await info?.(edited, ctx).catch(() => undefined)) ?? {};
+        const url = typeof edited.url === "string" ? edited.url : where.url;
+        const site2 = w.site ?? (editField === "url" && url ? hostOf(url) : site);
+        const mustAsk2 = t.askFirst?.(edited);
+        const dec2 = decideControl({ kind, tool: t.spec.name, action: actionClassOf(t.spec.name, edited), ...(site2 ? { site: site2 } : {}), ...(url ? { url } : {}), ...(app ? { app } : {}), always: false, taskSites, namedSites, ...(mustAsk2 ? { mustAsk: mustAsk2 } : {}), plan: gi.plan }, d.settings());
+        const entry2 = { ...entry, ...(site2 ? { site: site2 } : {}), ...(w.target ? { target: w.target } : {}), edited: summary };
+        const refused = dec2.action === "deny" ? dec2.reason : dec2.sensitive && !dec.sensitive ? "The edited action is on a sensitive site: deny this one and let the agent ask for it on its own card." : undefined;
+        if (refused) {
+          d.log.add({ ...entry2, decision: "deny", by: "policy", reason: refused });
+          return { action: "deny", reason: refused };
+        }
+        d.log.add({ ...entry2, decision: "allow", by: "user", reason: "Edited by you, then allowed once." });
+        if (site2 && kind === "browser" && !dec2.sensitive && ![...d.sites].some((x) => hostMatches(site2, x))) d.sites.add(site2);
+        return { action: "allow", reason: "Edited by you, then allowed once." };
       };
       return {
         action: "ask",
@@ -135,6 +168,7 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
         noAlways: dec.noAlways || (kind === "computer" && t.spec.name !== "computer_use_app"),
         control,
         timeoutMs: CONTROL_APPROVAL_MS,
+        ...(editField ? { recheck } : {}),
         decided: (decision, by) => {
           d.log.add({ ...entry, decision, by, reason });
           // A site the user let it act on or open joins the task's sites, so the origin gate stops asking for it.

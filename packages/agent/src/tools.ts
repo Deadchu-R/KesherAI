@@ -115,6 +115,11 @@ export interface GateResult {
   note?: string;
   /** Called with the final decision, for the action log. */
   decided?(decision: "allow" | "always" | "deny" | "expired", by: "user" | "timeout"): void;
+  /**
+   * The card's "Edit" answer: checks the owner's edited input with the same policy and logs the answer. "deny" keeps
+   * the card waiting (the edit is refused and the owner can answer again); "allow" runs the edited input once.
+   */
+  recheck?(input: Record<string, unknown>, summary: string): Promise<{ action: "allow" | "deny"; reason: string }>;
 }
 
 /**
