@@ -1318,23 +1318,48 @@ export class TaskInbox {
   }
 
   /**
+   * Gives a task that turned out to touch private data to Claude (Roee: a task with security issues or private data keeps
+   * its restrictions and Claude takes it, never another provider): Claude Code on the PC for code, Claude's own agent
+   * for research. It is locked there (its executor is set), and the work kept so far stays on its -partial branch.
+   *
+   * @param t - The task (its run just ended).
+   * @param why - Why it moves, for its note and log.
+   */
+  private async moveToClaude(t: InboxTaskView, why: string): Promise<void> {
+    const from = t.runBy;
+    const to = t.kind === "research" ? "opus" : "claude";
+    this.lines.remove(t.id);
+    delete t.boardState;
+    t.runBy = to;
+    t.executor = to;
+    if (t.model && !this.offersModel(to, t.model)) delete t.model;
+    for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt", "searchRetry"] as const) delete t[k];
+    t.status = "waiting";
+    if (!(t.headSha && t.branch.endsWith("-partial"))) t.branch = branchFor(t, to);
+    t.movedFrom = { from, at: this.now() };
+    t.resultWritten = false;
+    t.note = `Moved to ${EXECUTOR_NAMES[to]}: ${why}. ${to === "claude" ? this.claudeNote() : OPUS_WAIT_NOTE}`;
+    this.log(t, "handoff", "info", {}, `privacy: moved from ${from} to ${to}`);
+    await this.save();
+    if (to === "claude" && this.cs.askRun) this.makeAsk(t);
+    else if (to === "claude") void this.pumpClaude().catch(() => undefined);
+  }
+
+  /**
    * Moves a GhostCLI task to the next executor in its fallback order that may take it (Roee, 11.12): after
-   * {@link SERVER_DROPS_BEFORE_MOVE} cut runs in a row, or when the privacy guard kept a file it read from GhostCLI.
-   * OpenCode Go or a free service come first (they start by themselves); never a task marked sensitive at intake,
+   * {@link SERVER_DROPS_BEFORE_MOVE} cut runs in a row. OpenCode Go or a free service come first (they start by themselves); never a task marked sensitive at intake,
    * never one locked to "only this executor". The work kept so far goes with it (the -partial branch and the note at the
    * top of its prompt). LiteLLM and OpenRouter do the same per request (retries, then the next model); here it is per
    * task, because a run is long.
    *
    * @param t - The task (its run just ended).
    * @param why - Why it leaves GhostCLI, for its note and log.
-   * @param secret - A file it read holds a secret: only an executor that is not a relay and does not train may take it.
    * @returns Whether it moved.
    */
-  private async moveOffGhostcli(t: InboxTaskView, why: string, secret = false): Promise<boolean> {
+  private async moveOffGhostcli(t: InboxTaskView, why: string): Promise<boolean> {
     const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
-    const base = this.failoverTask(t);
-    if (!fo.enabled || base.sensitive) return false;
-    const task: FailoverTask = secret ? { ...base, relayOk: false, trainOk: false } : base;
+    const task = this.failoverTask(t);
+    if (!fo.enabled || task.sensitive) return false;
     const rooms = { ...this.failoverRooms(t), [t.runBy]: { open: false, reason: why, relay: true } };
     // The user said yes to this move for every task (11.12), so a hand-picked GhostCLI task moves too.
     const d = pickFailover(task, rooms, { ...fo, moveManual: true });
@@ -3468,13 +3493,12 @@ export class TaskInbox {
       await this.save();
       return;
     }
-    // The privacy guard kept a file it read from GhostCLI (11.12: r-20261205-234 just ended "failed"): the task is not
-    // sensitive, so it goes on to an executor that is not a relay and does not train, with any work kept.
+    // The privacy guard kept a file it read from GhostCLI (11.12: r-20261205-234 just ended "failed"): the task now
+    // touches private data, so it goes to Claude (Roee: such tasks keep their restrictions and Claude takes them, not
+    // another provider), with any work kept.
     if (gh && !run.why && isPrivacySkip(error) && t.status === "failed") {
-      const ended = t.endedAt;
-      t.status = "waiting";
-      if (await this.moveOffGhostcli(t, "a file it read holds a secret, so it is not sent there", true)) return;
-      Object.assign(t, { status: "failed" as InboxStatus, ...(ended !== undefined ? { endedAt: ended } : {}) });
+      await this.moveToClaude(t, "a file it read holds a secret, so it stays with Claude");
+      return;
     }
     // GhostCLI's put-off task goes again by itself when its first model is back (doGhostcli skips it until then).
     if ((gh || gem) && t.status === "deferred-quota" && until) {

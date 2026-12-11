@@ -113,7 +113,7 @@ test("serverDropNote: says what was kept, the last report and the acceptance, as
   assert.ok(serverDropNote({ drops: 1, summary: "Saved /home/roee/notes.txt" }, { home: "/home/roee", username: "roee" }).includes("/home/roee") === false);
 });
 
-test("ghostcli: when the privacy guard keeps a file from GhostCLI, a clean task moves on to an executor that does not train (11.12)", async () => {
+test("ghostcli: when the privacy guard keeps a file from GhostCLI, the task goes to Claude, never to another provider (11.12)", async () => {
   const id = "c-20261211-73";
   const { root, repo } = await setup({ [id]: TASK(id, "ghostcli") });
   const runs: string[] = [];
@@ -137,8 +137,9 @@ test("ghostcli: when the privacy guard keeps a file from GhostCLI, a clean task 
     await inbox.pumpOpencode();
     await inbox.idle();
     const t = await inbox.task(id);
-    assert.deepEqual([t.runBy, t.movedFrom?.from, t.status], ["opencode", "ghostcli", "done"], t.note);
-    assert.deepEqual(runs, ["ghostcli/claude-fable-5-2", "opencode-go/mimo-v2.6-pro"]);
+    assert.deepEqual([t.runBy, t.executor, t.movedFrom?.from, t.status], ["claude", "claude", "ghostcli", "waiting"], t.note);
+    assert.match(t.note ?? "", /Moved to .*Claude.*: a file it read holds a secret/);
+    assert.deepEqual(runs, ["ghostcli/claude-fable-5-2"]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
