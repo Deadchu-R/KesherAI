@@ -3092,8 +3092,9 @@ export class TaskInbox {
     const full = this.d.lowSpace?.() === true;
     const draining = this.d.draining?.() === true;
     // Autonomous work hours: a task the user started by hand is always allowed (see windowClosed). Only tasks for the
-    // local model (this PC's own compute) wait for the night; cloud executors run at any hour (Roee 11.12).
-    const shut = !full && !draining && !this.byHand.has(t.id) && t.executor === "local" && this.windowClosed();
+    // local model (this PC's own compute) wait for the night; cloud executors run at any hour (Roee 11.12). It goes by
+    // who runs the task now (`runBy`), so a task written for the local model and handed to a cloud executor still runs.
+    const shut = !full && !draining && !this.byHand.has(t.id) && t.runBy === "local" && this.windowClosed();
     if (!full && !draining && !shut) return false;
     const note = full ? LOW_SPACE_NOTE : draining ? DRAIN_NOTE : WINDOW_NOTE;
     if (t.note !== note) {
