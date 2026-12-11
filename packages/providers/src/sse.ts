@@ -36,12 +36,18 @@ export async function* readSSE(body: ReadableStream<Uint8Array>): AsyncGenerator
   if (dataLines.length > 0) yield dataLines.join("\n");
 }
 
+import { normalizeHttpError, normalizeSseError, type NormalizedProviderError } from "./provider-errors.js";
+
 /** An error from a non-2xx answer: the status and the rate-limit headers the server sent (never the request's own headers). */
 export interface HttpError extends Error {
   /** The HTTP status. */
   status: number;
   /** `retry-after` and the `x-ratelimit-*` / `ratelimit-*` headers of the answer, lower-cased. */
   rateHeaders: Record<string, string>;
+  /** Canonical fault classification for provider-specific errors. */
+  fault?: NormalizedProviderError["fault"];
+  /** Parsed vendor inner code or retry hint, when available. */
+  normalized?: NormalizedProviderError;
 }
 
 /**
@@ -72,7 +78,17 @@ export async function fetchOk(url: string, init?: RequestInit): Promise<Response
   const res = await fetch(url, init);
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw Object.assign(new Error(`${init?.method ?? "GET"} ${url} → ${res.status} ${res.statusText}: ${text.slice(0, 300)}`), { status: res.status, rateHeaders: rateHeadersOf(res.headers) }) as HttpError;
+    const headers = rateHeadersOf(res.headers);
+    const normalized = normalizeHttpError(res.status, text, headers);
+    throw Object.assign(new Error(`${init?.method ?? "GET"} ${url} → ${res.status} ${res.statusText}: ${text.slice(0, 300)}`), {
+      status: res.status,
+      rateHeaders: headers,
+      fault: normalized.fault,
+      normalized,
+    }) as HttpError;
   }
   return res;
 }
+
+/** Re-exported so SSE consumers can parse mid-stream error payloads without importing the normalizer directly. */
+export { normalizeSseError, type NormalizedProviderError } from "./provider-errors.js";
