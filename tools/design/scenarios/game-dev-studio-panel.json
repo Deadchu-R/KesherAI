@@ -1,0 +1,79 @@
+{
+  "group": "משחקים · Games",
+  "mocks": [
+    {
+      "url": "**/api/game-dev-studio/projects",
+      "json": {
+        "projects": [
+          {
+            "id": "p1",
+            "name": "DungeonKeep",
+            "engine": "unity",
+            "version": "6000.0.32f1",
+            "status": "open",
+            "lastBuild": { "$ago": "12m" },
+            "pendingChanges": 2,
+            "scene": "MainLevel"
+          },
+          {
+            "id": "p2",
+            "name": "SkyHarbor",
+            "engine": "unreal",
+            "version": "5.5",
+            "status": "closed",
+            "lastBuild": { "$ago": "300m" },
+            "pendingChanges": 0,
+            "scene": null
+          }
+        ],
+        "activeProject": "p1"
+      }
+    },
+    {
+      "url": "**/api/game-dev-studio/tasks",
+      "json": {
+        "tasks": [
+          {
+            "id": "t1",
+            "title": "Add enemy patrol behavior",
+            "status": "running",
+            "progress": 65,
+            "eta": "4m"
+          },
+          {
+            "id": "t2",
+            "title": "Fix lighting bake artifacts",
+            "status": "queued",
+            "progress": 0,
+            "eta": null
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "GameDevStudioPanelDesktop",
+      "title": "סטודיו פיתוח משחקים: לוח בקרה עם פרויקטים פעילים, משימות רצות וגישה מהירה לסצנה (שולחני RTL)",
+      "titleEn": "Game Dev Studio: dashboard with active projects, running tasks and quick scene access (desktop RTL)",
+      "route": "#/game-dev-studio",
+      "viewports": ["desktop"],
+      "height": { "desktop": 900 },
+      "steps": [
+        { "wait": ".game-dev-studio-panel" }
+      ]
+    },
+    {
+      "id": "GameDevStudioPanelPhone",
+      "title": "סטודיו פיתוח משחקים: כרטיס בתוך הצ'אט עם פרויקט נוכחי ומשימות (טלפון 390px)",
+      "titleEn": "Game Dev Studio: in-chat card with current project and tasks (phone 390px)",
+      "route": "#/game-dev-studio",
+      "viewports": ["phone"],
+      "height": { "phone": 680 },
+      "inChat": true,
+      "steps": [
+        { "wait": ".game-dev-studio-card" }
+      ]
+    }
+  ]
+}
