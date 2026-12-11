@@ -1,0 +1,98 @@
+{
+  "group": "הגדרות · Settings",
+  "now": "2026-12-11T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/control/settings",
+      "method": "GET",
+      "json": {
+        "stepBudget": 40
+      }
+    },
+    {
+      "url": "**/api/control/settings",
+      "method": "PUT",
+      "match": {
+        "body": {
+          "stepBudget": 60
+        }
+      },
+      "json": {
+        "stepBudget": 60
+      }
+    },
+    {
+      "url": "**/api/control/settings",
+      "method": "PUT",
+      "match": {
+        "body": {
+          "stepBudget": 40
+        }
+      },
+      "json": {
+        "stepBudget": 40
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "autonomy-budget-card-he",
+      "title": "תקציב צעדים לאוטונומיה – כרטיס בצ'אט (עברית, טלפון)",
+      "width": 390,
+      "locale": "he",
+      "surface": "AutonomyBudgetCard",
+      "item": {
+        "tool": "autonomy_budget_status",
+        "id": "ab1"
+      },
+      "notes": "כרטיס הצ'אט מציג את השורה עצמה: שינוי נשמר ב-PUT /api/control/settings בלי תור למודל. הכותרת 🪜 + 'תקציב צעדים לאוטונומיה', stateWord '40 צעדים', tone good."
+    },
+    {
+      "id": "autonomy-budget-card-en",
+      "title": "Autonomy budget – chat card (English, phone)",
+      "width": 390,
+      "locale": "en",
+      "surface": "AutonomyBudgetCard",
+      "item": {
+        "tool": "autonomy_budget_status",
+        "id": "ab1"
+      },
+      "notes": "Chat card shows the row itself: a change is PUT /api/control/settings with no model turn. Title 🪜 + 'Autonomy budget', stateWord '40 steps', tone good."
+    },
+    {
+      "id": "autonomy-budget-panel-he",
+      "title": "תקציב צעדים לאוטונומיה – חלונית צד (עברית, טלפון)",
+      "width": 390,
+      "locale": "he",
+      "surface": "AutonomyBudgetPanel",
+      "full": false,
+      "notes": "חלונית הצד מכילה את אותה שורה עם ההסבר מתחתיה ('זו ברירת המחדל של משימה בשליטה במחשב והתקרה שלה...'). שינוי מהטלפון או מרחוק עובד דרך אותו endpoint."
+    },
+    {
+      "id": "autonomy-budget-panel-en",
+      "title": "Autonomy budget – side panel (English, desktop)",
+      "width": 520,
+      "locale": "en",
+      "surface": "AutonomyBudgetPanel",
+      "full": false,
+      "notes": "Side panel holds the same row with its explanation below ('This is the default for a computer-control task and its ceiling...'). A change from the phone or remote uses the same endpoint."
+    },
+    {
+      "id": "autonomy-budget-row-options",
+      "title": "שורת תקציב – אפשרויות select (עברית, טלפון)",
+      "width": 390,
+      "locale": "he",
+      "surface": "AutonomyBudgetCard",
+      "item": {
+        "tool": "autonomy_budget_status",
+        "id": "ab2"
+      },
+      "state": {
+        "data": {
+          "stepBudget": 60
+        }
+      },
+      "notes": "ה-select מציג את BUDGET_STEPS ([10,20,40,60,80,120]) ומוסיף את הערך השמור אם אינו ברשימה. ברירת המחדל (40) מסומנת '(ברירת מחדל)'. הטווח בשרת: 5–120."
+    }
+  ]
+}
