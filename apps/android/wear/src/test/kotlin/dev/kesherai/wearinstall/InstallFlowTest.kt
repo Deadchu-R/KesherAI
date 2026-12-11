@@ -133,4 +133,22 @@ class LocalAddressTest {
         assertEquals(null, dev.kesherai.wearinstall.core.LocalAddress.split("192.168.1.50"))
         assertEquals(null, dev.kesherai.wearinstall.core.LocalAddress.split("192.168.1.50:99999"))
     }
+
+    @Test fun verifyingThenVerifiedVersion_orMismatchIsAnError() {
+        val f = at(Step.INSTALL)
+        f.working()
+        f.progress(200, 200)
+        f.verifyingVersion()
+        assertTrue(f.verifying()); assertEquals(Status.WORKING, f.status())
+        f.installedOk("0.6.610 (412)")
+        assertFalse(f.verifying()); assertEquals(Status.DONE, f.status())
+        assertEquals("0.6.610 (412)", f.verifiedVersion())
+        val g = at(Step.INSTALL)
+        g.working(); g.verifyingVersion()
+        g.failed(Problem.VERSION_MISMATCH, "watch has 400")
+        assertFalse(g.verifying()); assertEquals(Status.ERROR, g.status())
+        assertEquals("stays on install", Step.INSTALL, g.step())
+        g.retry(); g.working()
+        assertEquals("", g.verifiedVersion())
+    }
 }

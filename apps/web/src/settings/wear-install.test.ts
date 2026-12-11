@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STEP_COPY, PROBLEM_COPY, WEAR_STEPS, cleanAddress, cleanCode, typingAddress, isLocalAddress, problemText, versionLine } from "./wear-install";
+import { STEP_COPY, PROBLEM_COPY, WEAR_STEPS, cleanAddress, cleanCode, typingAddress, isLocalAddress, problemText, versionLine, installStatusLine } from "./wear-install";
 
 test("every step and problem has Hebrew and English, and steps warn about something", () => {
   for (const s of WEAR_STEPS) {
@@ -48,4 +48,16 @@ test("typing an address keeps a last dot or colon, so the user can go on typing"
   assert.equal(typingAddress(" 192.168.1.50 : 4123 "), "192.168.1.50:4123");
   assert.equal(typingAddress("192,168,1,50\u003a41235"), "192.168.1.50:41235");
   assert.equal(cleanAddress("192.168.1.50:41235."), "192.168.1.50:41235");
+});
+
+test("install status: connecting, sending, checking the version, done with the checked version", () => {
+  const base = { status: "WORKING" as const, percent: 0, installed: false };
+  assert.match(installStatusLine(base, false), /Connecting/);
+  assert.match(installStatusLine({ ...base, percent: 42 }, false), /42%/);
+  assert.match(installStatusLine({ ...base, percent: 100, verifying: true }, true), /בודק/);
+  assert.match(installStatusLine({ status: "DONE", percent: 100, installed: true, verifiedVersion: "0.6.610 (412)" }, false), /checked: version 0\.6\.610 \(412\)/);
+  assert.equal(installStatusLine({ status: "DONE", percent: 100, installed: true }, false), "Installed on the watch.");
+  assert.equal(installStatusLine({ status: "IDLE", percent: 0, installed: false }, false), "");
+  assert.match(problemText("VERSION_MISMATCH", true), /[֐-׿]/);
+  assert.match(problemText("VERSION_MISMATCH", false), /not the one that was sent/);
 });
