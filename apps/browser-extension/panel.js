@@ -1,3 +1,4 @@
+/* global kesherReadPage */
 // The side panel: KesherAI's own page from this computer, and "Ask about this page", which hands the page's text to
 // it (only to the KesherAI page in this panel, by postMessage to its exact address).
 const frame = document.getElementById("app");
@@ -36,7 +37,9 @@ async function readTab() {
   if (!tab?.id || !/^https?:/.test(tab.url || "")) return undefined;
   const [res] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
-    func: () => ({ title: document.title, url: location.href, text: (document.body?.innerText || "").slice(0, 20000), selection: String(window.getSelection?.() || "").slice(0, 20000) }),
+    // The main text as Markdown, without menus and ads (read-page.js; whole-page text when there is no clear article).
+    func: kesherReadPage,
+    args: [20000],
   });
   return res?.result;
 }
