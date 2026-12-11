@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { isLocalRequest, pairedDeviceOf } from "../auth.js";
 import { findBridgeFile, mcpbFromDisk } from "../claude-extension.js";
@@ -12,6 +12,8 @@ import { branding } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { speechTools } from "../speech-tools.js";
+import { BOARD_NAME, findDesignRepo, OUT_DIR, readDesignOut, setBoardNote } from "../design-render.js";
+import { readCanvas, mergeCanvas, applyBoardNotes, type Canvas } from "../design-canvas.js";
 
 /**
  * KesherAI as an MCP server, so other AI apps (Claude Code, Claude Desktop,
@@ -238,19 +240,178 @@ function ownTools(s: KesherServices): Tool[] {
       },
     },
     {
-      name: "transcribe_audio",
-      description: "Turn an audio or video file on this computer into text with KesherAI's speech engine (whisper, on this computer). Give the file's full path.",
-      inputSchema: { type: "object", properties: { path: { type: "string", description: "Full path of the file." }, language: { type: "string" }, timestamps: { type: "boolean" } }, required: ["path"] },
-      annotations: { readOnlyHint: true },
-      async run(args) {
-        const path = String(args.path ?? "");
-        if (!isAbsolute(path)) throw new Error("Give the file's full path.");
-        const r = await speech.run(args, { extraRoots: [path] } as never);
-        return text(r.output);
-      },
-    },
-  ];
-}
+            name: "transcribe_audio",
+            description: "Turn an audio or video file on this computer into text with KesherAI's speech engine (whisper, on this computer). Give the file's full path.",
+            inputSchema: { type: "object", properties: { path: { type: "string", description: "Full path of the file." }, language: { type: "string" }, timestamps: { type: "boolean" } }, required: ["path"] },
+            annotations: { readOnlyHint: true },
+            async run(args) {
+              const path = String(args.path ?? "");
+              if (!isAbsolute(path)) throw new Error("Give the file's full path.");
+              const r = await speech.run(args, { extraRoots: [path] } as never);
+              return text(r.output);
+            },
+          },
+          {
+            name: "list_design_boards",
+            description: "List the design-doc boards KesherAI renders itself (the Design page): name, title, group, viewport, size, whether it is newest since Claude last published, Roee's note and when it last changed.",
+            inputSchema: { type: "object", properties: {}, additionalProperties: false },
+            annotations: { readOnlyHint: true },
+            async run() {
+              const repo = findDesignRepo([s.config.taskInbox?.repo]);
+              if (!repo) return text("No KesherAI source folder with tools/design/scenarios (Settings → Task inbox → folder).");
+              const out = join(repo, OUT_DIR);
+              const { boards, baseVersion } = await readDesignOut(out);
+              if (!boards.length) return text(`No boards yet (base ${baseVersion || "(none)"}).`);
+              return text(boards.map((b) => `${b.name} — ${b.title} (${b.group}, ${b.viewport} ${b.w}×${b.h})${b.newest ? " [newest]" : ""}${b.note ? ` note: ${b.note}` : ""} changed ${b.changedAt}`).join("\n"));
+            },
+          },
+          {
+            name: "get_design_board",
+            description: "One design-doc board by name: its title, group, viewport, size, hash, newest flag, note and canvas position.",
+            inputSchema: { type: "object", properties: { name: { type: "string", description: "The board's file name (e.g. Chat.dc.html)." } }, required: ["name"], additionalProperties: false },
+            annotations: { readOnlyHint: true },
+            async run(args) {
+              const name = String(args.name ?? "");
+              if (!BOARD_NAME.test(name)) throw new Error("Bad board name.");
+              const repo = findDesignRepo([s.config.taskInbox?.repo]);
+              if (!repo) throw new Error("No KesherAI source folder with tools/design/scenarios.");
+              const out = join(repo, OUT_DIR);
+              const { boards } = await readDesignOut(out);
+              const b = boards.find((x) => x.name === name);
+              if (!b) throw new Error(`No board ${name}.`);
+              const canvas = readCanvas(await readFile(join(out, "project/canvas.json"), "utf8").catch(() => ""));
+              const pos = canvas.boards[name];
+              const lines = [`name: ${b.name}`, `title: ${b.title}`, `group: ${b.group}`, `viewport: ${b.viewport}`, `size: ${b.w}×${b.h}`, `hash: ${b.hash}`, `changed: ${b.changedAt}`, `newest: ${b.newest}`, `note: ${b.note || "(none)"}`];
+              if (pos) lines.push(`canvas: x=${pos.x} y=${pos.y} w=${pos.w} h=${pos.h}`);
+              return text(lines.join("\n"));
+            },
+          },
+          {
+            name: "add_design_board",
+            description: "Add a board to the design doc's canvas (a .dc.html file already rendered under project/). Places it below existing boards in its group and marks it newest so it goes in publish.json.",
+            inputSchema: { type: "object", properties: { name: { type: "string", description: "The board's file name (e.g. Chat.dc.html)." }, title: { type: "string", description: "Override the board's title (optional; defaults to the one in state.json)." } }, required: ["name"], additionalProperties: false },
+            async run(args) {
+              const name = String(args.name ?? "");
+              if (!BOARD_NAME.test(name)) throw new Error("Bad board name.");
+              const repo = findDesignRepo([s.config.taskInbox?.repo]);
+              if (!repo) throw new Error("No KesherAI source folder with tools/design/scenarios.");
+              const out = join(repo, OUT_DIR);
+              const state = JSON.parse(await readFile(join(out, "state.json"), "utf8").catch(() => "{}")) as { boards?: Record<string, { title: string; group: string; viewport: string; w: number; h: number }>; pending?: string[] };
+              const b = state.boards?.[name];
+              if (!b) throw new Error(`Board ${name} is not rendered yet (run a render first).`);
+              const title = typeof args.title === "string" && args.title.trim() ? args.title.trim() : b.title;
+              const canvasFile = join(out, "project/canvas.json");
+              const canvas = readCanvas(await readFile(canvasFile, "utf8").catch(() => ""));
+              const merged = mergeCanvas(canvas, [{ name, title, group: b.group, w: b.w, h: b.h }], { added: [name], changed: [] }, {});
+              await writeFile(canvasFile, JSON.stringify(merged, null, 1));
+              if (!state.pending?.includes(name)) {
+                state.pending = [...(state.pending ?? []), name];
+                await writeFile(join(out, "state.json"), JSON.stringify(state, null, 1));
+              }
+              return text(`Added ${name} to the canvas (${b.group}, ${b.viewport} ${b.w}×${b.h}).`);
+            },
+          },
+          {
+            name: "replace_design_board",
+            description: "Replace a board's picture and HTML with a new render: updates state.json, writes the shot and .dc.html, marks it newest and puts it in publish.json.",
+            inputSchema: { type: "object", properties: { name: { type: "string", description: "The board's file name." }, pngBase64: { type: "string", description: "The new picture, base64-encoded PNG." }, title: { type: "string", description: "New title (optional)." } }, required: ["name", "pngBase64"], additionalProperties: false },
+            async run(args) {
+              const name = String(args.name ?? "");
+              if (!BOARD_NAME.test(name)) throw new Error("Bad board name.");
+              const pngB64 = String(args.pngBase64 ?? "");
+              if (!pngB64) throw new Error("Give pngBase64.");
+              const png = Buffer.from(pngB64, "base64");
+              if (png.length < 24 || png.readUInt32BE(0) !== 0x89504e47) throw new Error("pngBase64 is not a valid PNG.");
+              const repo = findDesignRepo([s.config.taskInbox?.repo]);
+              if (!repo) throw new Error("No KesherAI source folder with tools/design/scenarios.");
+              const out = join(repo, OUT_DIR);
+              const state = JSON.parse(await readFile(join(out, "state.json"), "utf8").catch(() => "{}")) as { boards?: Record<string, { title: string; group: string; viewport: string; w: number; h: number; hash: string; changedAt: string }>; pending?: string[]; base?: string };
+              const prev = state.boards?.[name];
+              if (!prev) throw new Error(`Board ${name} is not in state.json (add it first or render).`);
+              const title = typeof args.title === "string" && args.title.trim() ? args.title.trim() : prev.title;
+              const w = prev.w;
+              const h = Math.round((png.readUInt32BE(20) * w) / png.readUInt32BE(16));
+              const hash = (await import("node:crypto")).createHash("sha256").update(png).digest("hex");
+              const at = new Date().toISOString();
+              state.boards = { ...(state.boards ?? {}), [name]: { ...prev, title, w, h, hash, changedAt: at } };
+              if (!state.pending?.includes(name)) state.pending = [...(state.pending ?? []), name];
+              await mkdir(join(out, "shots"), { recursive: true });
+              await mkdir(join(out, "project"), { recursive: true });
+              await writeFile(join(out, "shots", name.replace(/\.dc\.html$/, ".png")), png);
+              await writeFile(join(out, "project", name), (await import("../design-canvas.js")).boardHtml(title, w, h, png.toString("base64")));
+              await writeFile(join(out, "state.json"), JSON.stringify(state, null, 1));
+              const canvasFile = join(out, "project/canvas.json");
+              const canvas = readCanvas(await readFile(canvasFile, "utf8").catch(() => ""));
+              const merged = mergeCanvas(canvas, [{ name, title, group: prev.group, w, h }], { added: [], changed: [name] }, {});
+              await writeFile(canvasFile, JSON.stringify(merged, null, 1));
+              return text(`Replaced ${name} (${w}×${h}, hash ${hash.slice(0, 12)}…).`);
+            },
+          },
+          {
+            name: "move_design_board",
+            description: "Move a board on the design-doc canvas (changes its x,y in canvas.json).",
+            inputSchema: { type: "object", properties: { name: { type: "string", description: "The board's file name." }, x: { type: "number", description: "New x on the canvas." }, y: { type: "number", description: "New y on the canvas." } }, required: ["name", "x", "y"], additionalProperties: false },
+            async run(args) {
+              const name = String(args.name ?? "");
+              if (!BOARD_NAME.test(name)) throw new Error("Bad board name.");
+              const x = Number(args.x);
+              const y = Number(args.y);
+              if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error("x and y must be numbers.");
+              const repo = findDesignRepo([s.config.taskInbox?.repo]);
+              if (!repo) throw new Error("No KesherAI source folder with tools/design/scenarios.");
+              const out = join(repo, OUT_DIR);
+              const canvasFile = join(out, "project/canvas.json");
+              const canvas = readCanvas(await readFile(canvasFile, "utf8").catch(() => ""));
+              const b = canvas.boards[name];
+              if (!b) throw new Error(`Board ${name} is not on the canvas.`);
+              canvas.boards[name] = { ...b, x, y };
+              await writeFile(canvasFile, JSON.stringify(canvas, null, 1));
+              return text(`Moved ${name} to (${x}, ${y}).`);
+            },
+          },
+          {
+            name: "mark_design_board_newest",
+            description: "Mark a board newest (or clear the mark): it will carry the 'newest' note on the canvas and go in publish.json until Claude publishes.",
+            inputSchema: { type: "object", properties: { name: { type: "string", description: "The board's file name." }, newest: { type: "boolean", description: "True to mark newest, false to clear." } }, required: ["name", "newest"], additionalProperties: false },
+            async run(args) {
+              const name = String(args.name ?? "");
+              if (!BOARD_NAME.test(name)) throw new Error("Bad board name.");
+              const newest = args.newest !== false;
+              const repo = findDesignRepo([s.config.taskInbox?.repo]);
+              if (!repo) throw new Error("No KesherAI source folder with tools/design/scenarios.");
+              const out = join(repo, OUT_DIR);
+              const state = JSON.parse(await readFile(join(out, "state.json"), "utf8").catch(() => "{}")) as { boards?: Record<string, unknown>; pending?: string[] };
+              if (!state.boards?.[name]) throw new Error(`Board ${name} is not in state.json.`);
+              const pending = new Set(state.pending ?? []);
+              if (newest) pending.add(name);
+              else pending.delete(name);
+              state.pending = [...pending];
+              await writeFile(join(out, "state.json"), JSON.stringify(state, null, 1));
+              // Refresh the canvas notes so the newest sticker moves.
+              const canvasFile = join(out, "project/canvas.json");
+              const canvas = readCanvas(await readFile(canvasFile, "utf8").catch(() => ""));
+              const notes = JSON.parse(await readFile(join(out, "notes.json"), "utf8").catch(() => "{}")) as Record<string, string>;
+              const merged = applyBoardNotes(canvas, notes);
+              await writeFile(canvasFile, JSON.stringify(merged, null, 1));
+              return text(`${newest ? "Marked" : "Cleared"} ${name} as newest.`);
+            },
+          },
+          {
+            name: "comment_design_board",
+            description: "Set or clear Roee's note on a design-doc board (also updates the canvas note and publish.json).",
+            inputSchema: { type: "object", properties: { name: { type: "string", description: "The board's file name." }, note: { type: "string", description: "The note text; empty clears it." } }, required: ["name"], additionalProperties: false },
+            async run(args) {
+              const name = String(args.name ?? "");
+              if (!BOARD_NAME.test(name)) throw new Error("Bad board name.");
+              const repo = findDesignRepo([s.config.taskInbox?.repo]);
+              if (!repo) throw new Error("No KesherAI source folder with tools/design/scenarios.");
+              const out = join(repo, OUT_DIR);
+              await setBoardNote(out, name, String(args.note ?? ""));
+              return text(args.note ? `Saved note on ${name}.` : `Cleared note on ${name}.`);
+            },
+          },
+        ];
+      }
 
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
