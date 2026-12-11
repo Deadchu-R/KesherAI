@@ -1,10 +1,10 @@
 {
  "group": "עיצוב · Design",
- "now": "2026-11-20T10:00:00Z",
+ "now": "2026-12-11T22:00:00Z",
  "boards": [
   {
    "id": "DesignPage",
-   "title": "עיצוב: הלוחות שהאפליקציה מצלמת, מה חדש ומה הערה",
+   "title": "עיצוב: קנבס אישורים ולוחות עם Segmented משותף",
    "route": "#/design",
    "height": {
     "desktop": 900,
@@ -130,7 +130,7 @@
    ],
    "steps": [
     {
-     "wait": ".design-board"
+     "wait": ".design-page"
     },
     {
      "waitMs": 500
