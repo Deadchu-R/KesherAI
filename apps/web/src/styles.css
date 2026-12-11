@@ -6144,3 +6144,26 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .nc-table tbody th { font-weight: 400; width: 44%; }
 .nc-table td { font-variant-numeric: tabular-nums; }
 .native-capture progress { width: 100%; }
+
+/* ServerLinkConfirm (ServerLinkConfirm.tsx): a bottom sheet in the thumb zone on a 390 px phone, the same card as a
+   centered dialog of at most 480 px from 900 px up (1280 px desktop), and an inline card in the chat. Both buttons are
+   44 px targets, Reject and Approve are 12 px apart, and nothing here focuses Approve. */
+.slc-overlay { position: fixed; inset: 0; z-index: 300; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / 0.45); }
+.slc-card { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--sp-3); width: 100%; max-width: 480px; max-height: 86vh; overflow-y: auto; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-bottom: 0; border-radius: 20px 20px 0 0; padding: var(--sp-3) var(--sp-4) max(var(--sp-4), env(safe-area-inset-bottom, 0px)); }
+.slc-title { margin: 0; font-size: var(--fs-5); }
+.slc-body { margin: 0; color: var(--text-2); }
+.slc-host { padding: 10px var(--sp-3); background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: var(--fs-5); font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+.slc-disclosure { padding: 0 var(--sp-3) var(--sp-2); background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.slc-disclosure summary { display: flex; align-items: center; min-height: 44px; color: var(--text-2); cursor: pointer; font-size: var(--fs-3); }
+.slc-disclosure dl { display: grid; gap: 6px; margin: 0 0 var(--sp-2); }
+.slc-disclosure dt { color: var(--muted); font-size: var(--fs-2); }
+.slc-disclosure dd { margin: 0; overflow-wrap: anywhere; }
+.slc-disclosure bdi, .slc-host bdi { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-3); }
+.slc-actions { display: flex; gap: 12px; margin-top: var(--sp-1); }
+.slc-actions button { flex: 1 1 0; min-width: 44px; min-height: 44px; font-size: var(--fs-4); }
+.slc-chat { display: block; background: none; }
+.slc-chat .slc-card { max-width: 100%; max-height: none; padding: var(--sp-3); border-bottom: 1px solid var(--border); border-radius: var(--radius); box-shadow: none; }
+@media (min-width: 900px) {
+  .slc-overlay { align-items: center; padding: var(--sp-5); }
+  .slc-card { border-bottom: 1px solid var(--border); border-radius: var(--radius); padding-bottom: var(--sp-4); }
+}
