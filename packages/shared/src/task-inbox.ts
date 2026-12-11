@@ -625,6 +625,8 @@ export interface InboxDecision {
   answer?: "allow" | "deny" | "timeout";
   /** The tier this step met (always / ask / blocked); absent on older records (read it from the verdict). */
   tier?: import("./step-tiers.js").StepTier;
+  /** The owner pressed Edit: this step was not run, and the agent was told to run this command instead. */
+  edited?: string;
 }
 
 /** An agent step waiting for the user's answer. */
@@ -641,6 +643,8 @@ export interface InboxApprovalAsk {
   until: number;
   /** The step's kind for "Always allow this kind" / "Block this kind" (see step-tiers.ts); absent: the step has no kind to remember. */
   ruleKey?: string;
+  /** A command step: the card offers Edit (the owner changes the command; the edited one is checked again and runs). */
+  editable?: boolean;
 }
 
 /** One check KesherAI ran on the work. */

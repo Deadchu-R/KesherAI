@@ -5,7 +5,8 @@
  * The policy's hard rules (payments, secrets, outside the worktree, git history, installs) are not tiers and cannot be
  * widened from here: a remembered tier only decides a step the policy itself was unsure about.
  */
-import type { InboxApprovalAsk, StepRule, StepTier } from "@kesher/shared";
+import { useState } from "react";
+import { cleanStepEdit, STEP_EDIT_MAX, type InboxApprovalAsk, type StepRule, type StepTier } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
 import "./step-tiers.css";
 
@@ -32,16 +33,23 @@ function keyWords(key: string): [string, string] {
   return kind === "edit" ? [L("שינויים בתיקייה", "Edits in"), what] : [L("פקודה", "Command"), what];
 }
 
+/** The answers of a step approval card; `edit` comes with the owner's changed command. */
+export type StepAnswer = "allow" | "deny" | "allow-always" | "deny-always" | "edit";
+
 /**
- * The approval card of an agent step the policy asked about: what it wants, why, what KesherAI says, and four
- * answers: allow once, deny, always allow this kind, block this kind (the last two only when the step has a kind).
+ * The approval card of an agent step the policy asked about: what it wants, why, what KesherAI says, and the
+ * answers: allow once, deny, edit (a command step: the owner changes the command, KesherAI checks it by the same rules
+ * and the edited one runs), always allow this kind, block this kind (the last two only when the step has a kind).
  * Allow and Deny sit apart (12 px on the phone) and nothing is focused at first.
  *
  * @param props - `pending`: the ask; `ruleText`: the policy's reason in the owner's language; `left`: the time left
- *   as text; `busy`: an answer is being sent; `onAnswer`: sends one answer.
+ *   as text; `busy`: an answer is being sent; `onAnswer`: sends one answer (with the command for `edit`).
  */
-export function StepApprovalCard({ pending, ruleText, left, busy, onAnswer }: { pending: InboxApprovalAsk; ruleText: string; left: string; busy: boolean; onAnswer: (d: "allow" | "deny" | "allow-always" | "deny-always") => void }) {
+export function StepApprovalCard({ pending, ruleText, left, busy, onAnswer }: { pending: InboxApprovalAsk; ruleText: string; left: string; busy: boolean; onAnswer: (d: StepAnswer, edited?: string) => void }) {
   const [kindHe, kindWhat] = pending.ruleKey ? keyWords(pending.ruleKey) : ["", ""];
+  // The Edit box: undefined while closed; line breaks typed or pasted become spaces (a step is one command line).
+  const [draft, setDraft] = useState<string | undefined>(undefined);
+  const edited = draft === undefined ? undefined : cleanStepEdit(draft);
   return (
     <section className="card stack tinbox-approve step-approval" aria-label={L("אישור צעד", "Step approval")}>
       <div className="row wrap"><b className="grow" dir="auto">🔔 {L("הסוכן רוצה להריץ צעד שלא ברשימה המותרת", "The agent wants a step that is not on the allowed list")}</b><TierChip tier="ask" /><span className="small muted" dir="auto">{left}</span></div>
@@ -51,7 +59,18 @@ export function StepApprovalCard({ pending, ruleText, left, busy, onAnswer }: { 
       <div className="row wrap step-answers">
         <button type="button" className="primary" disabled={busy} onClick={() => onAnswer("allow")}>✓ {L("אשר פעם אחת", "Allow once")}</button>
         <button type="button" disabled={busy} onClick={() => onAnswer("deny")}>✕ {L("דחה", "Deny")}</button>
+        {pending.editable && draft === undefined && <button type="button" disabled={busy} onClick={() => setDraft(pending.what)}>✎ {L("ערוך", "Edit")}</button>}
       </div>
+      {pending.editable && draft !== undefined && (
+        <div className="stack step-edit">
+          <label className="small" dir="auto" htmlFor={`step-edit-${pending.requestId}`}>{L("הפקודה שתרוץ במקום (שורה אחת). KesherAI בודק אותה באותם כללים:", "The command to run instead (one line). KesherAI checks it by the same rules:")}</label>
+          <textarea id={`step-edit-${pending.requestId}`} className="step-edit-text" dir="ltr" rows={3} maxLength={STEP_EDIT_MAX} spellCheck={false} value={draft} onChange={(e) => setDraft(e.target.value.replace(/[\r\n\t]+/g, " "))} />
+          <div className="row wrap step-answers">
+            <button type="button" className="primary" disabled={busy || !edited || edited === pending.what} onClick={() => edited && onAnswer("edit", edited)}>✓ {L("אשר את הגרסה הערוכה", "Allow the edited step")}</button>
+            <button type="button" disabled={busy} onClick={() => setDraft(undefined)}>{L("ביטול", "Cancel")}</button>
+          </div>
+        </div>
+      )}
       {pending.ruleKey && (
         <div className="stack step-always">
           <p className="small muted" dir="auto">{L("זוכר את סוג הצעד הזה:", "Remember this kind of step:")} <bdi>{kindHe}</bdi> <code dir="ltr" className="step-key">{kindWhat}</code></p>

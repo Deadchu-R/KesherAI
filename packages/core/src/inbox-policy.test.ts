@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import type { AcpPermission } from "./acp.js";
-import { applyStepRules, stepRuleKey, changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff, writeGuardFor } from "./inbox-policy.js";
+import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff, writeGuardFor } from "./inbox-policy.js";
 import { INBOX_DEFAULTS } from "./task-inbox.js";
 
 const WT = join("/", "w", "repo", ".kesher", "worktrees", "agy-c-1-1");
@@ -202,4 +202,21 @@ test("step tiers: the key of a step, and a rule only changes an asked step", () 
   const hard = decideStep(step("execute", { command: "git push origin HEAD" }), ctx);
   assert.equal(hard.verdict, "deny");
   assert.equal(applyStepRules(hard, "cmd:git push", [{ key: "cmd:git push", tier: "always", at: 1 }]).verdict, "deny");
+});
+
+test("step edit: the owner's command is checked by the same policy and tiers, and only that command matches", () => {
+  // Only command steps can be edited.
+  assert.equal(stepCommandOf(step("execute", { command: "python gen.py" })), "python gen.py");
+  assert.equal(stepCommandOf(step("edit", { path: join(WT, "apps/web/src/a.ts") })), undefined);
+  // An unsure command stays "ask" (the owner's edit is the approval); a listed one is allowed.
+  assert.equal(checkStepEdit("python gen.py --dry-run", ctx, []).verdict, "ask");
+  // Hard rules refuse an edit: no push, no installs, no network, no secret files, nothing outside the worktree.
+  for (const c of ["git push origin HEAD", "pnpm add left-pad", "curl https://x.example", "cat .env", "python gen.py && git push"]) assert.equal(checkStepEdit(c, ctx, []).verdict, "deny", c);
+  // A Blocked kind refuses an edit too, and an Always kind still cannot widen a hard rule.
+  assert.equal(checkStepEdit("python gen.py", ctx, [{ key: "cmd:python gen.py", tier: "blocked", at: 1 }]).verdict, "deny");
+  assert.equal(checkStepEdit("git push", ctx, [{ key: "cmd:git push", tier: "always", at: 1 }]).verdict, "deny");
+  // The agent's next step matches only the edited command (re-spaced is the same; anything else is not).
+  assert.equal(isEditedStep(step("execute", { command: "python  gen.py --dry-run" }), "python gen.py --dry-run"), true);
+  assert.equal(isEditedStep(step("execute", { command: "python gen.py" }), "python gen.py --dry-run"), false);
+  assert.equal(isEditedStep(step("edit", { path: join(WT, "a.ts") }), "python gen.py"), false);
 });

@@ -60,3 +60,20 @@ export function stepRulesOf(raw: unknown): StepRule[] {
   }
   return [...out.values()].slice(-STEP_RULES_MAX);
 }
+
+/** The longest command the owner may put in place of an asked step ("Edit" on the approval card). */
+export const STEP_EDIT_MAX = 200;
+
+/**
+ * Cleans the owner's edit of an asked command step: one line (no line breaks or other control characters), spaces
+ * collapsed, at most {@link STEP_EDIT_MAX} characters. The core still runs the cleaned text through the same policy
+ * and tiers as the agent's own step, so an edit never gets past a hard rule or a Blocked kind.
+ *
+ * @param raw - What the owner wrote.
+ * @returns The command, or undefined when it is empty, too long or not one line.
+ */
+export function cleanStepEdit(raw: unknown): string | undefined {
+  if (typeof raw !== "string" || [...raw].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return undefined;
+  const s = raw.replace(/ {2,}/g, " ").trim();
+  return s && s.length <= STEP_EDIT_MAX ? s : undefined;
+}
