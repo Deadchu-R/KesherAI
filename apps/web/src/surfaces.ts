@@ -30,7 +30,7 @@ import type { ComponentType } from "react";
 import { GRAPH_FILES } from "@kesher/shared";
 import { ITEM_KINDS, type ItemKind } from "./doc-items";
 import { EDITOR_FILES, EDITOR_NAMES, type EditorId } from "./editor-handoff";
-import { BLUEPRINT_TOOLS, CODE_FILES, COMPARE_DATA_KIND, IMAGE_FILES, MODEL_FILES, SCENE_TOOLS, SOUND_FILES, VIDEO_FILES } from "./surface-files";
+import { BEST_DATA_KIND, BLUEPRINT_TOOLS, CODE_FILES, COMPARE_DATA_KIND, IMAGE_FILES, MODEL_FILES, SCENE_TOOLS, SOUND_FILES, VIDEO_FILES } from "./surface-files";
 import { pluginSurface, type PluginSurfaceDecl } from "./plugin-surfaces";
 
 /** What a surface lets the phone do: edit there, view and ask the model, or only "Open on the PC". */
@@ -340,6 +340,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./TravelCompare").then((m) => ({ default: m.TravelComparePanel })),
     panelClass: "flights-panel",
     tools: ["travel_compare"],
+  }),
+  viewSurface({
+    id: "travel-best",
+    title: { he: "האפשרות הכי טובה", en: "Best option" },
+    kinds: [BEST_DATA_KIND],
+    card: () => import("./TravelBest").then((m) => ({ default: m.TravelBestCard })),
+    panel: () => import("./TravelBest").then((m) => ({ default: m.TravelBestPanel })),
+    panelClass: "flights-panel",
+    tools: ["travel_best_option"],
   }),
   viewSurface({
     id: "tours",

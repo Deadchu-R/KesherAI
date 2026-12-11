@@ -19,6 +19,7 @@ import { pageFromResult } from "./page-surface";
 import { flightsFromResult } from "./flights-surface";
 import { staysFromResult } from "./stays-surface";
 import { compareFromResult } from "./travel-compare-surface";
+import { bestFromResult } from "./travel-best-surface";
 import { toursFromResult } from "./tours-surface";
 import { readerFromResult } from "./research-reader-surface";
 import { usageFromResult } from "./provider-usage";
@@ -98,6 +99,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   flights: { fromResult: (tool, ok, _output, extra) => flightsFromResult(tool, ok, extra) },
   stays: { fromResult: (tool, ok, _output, extra) => staysFromResult(tool, ok, extra) },
   "travel-compare": { fromResult: (tool, ok, _output, extra) => compareFromResult(tool, ok, extra) },
+  "travel-best": { fromResult: (tool, ok, _output, extra) => bestFromResult(tool, ok, extra) },
   tours: { fromResult: (tool, ok, _output, extra) => toursFromResult(tool, ok, extra) },
   "research-reader": { fromResult: (tool, ok, _output, extra) => readerFromResult(tool, ok, extra) },
   "engine-agent": { fromResult: (tool, ok, _output, extra) => engineAgentFromResult(tool, ok, extra) },

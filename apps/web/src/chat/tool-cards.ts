@@ -44,6 +44,7 @@ const TOOLS: Record<string, ToolInfo> = {
   recent_chats: { icon: "🕘", he: "שיחות אחרונות", en: "Recent chats" },
   read_chat: { icon: "🕘", he: "קריאת שיחה קודמת", en: "Read a past chat" },
   travel_search_flights: { icon: "✈️", he: "חיפוש טיסות", en: "Search flights" },
+  travel_best_option: { icon: "🏆", he: "השוואת אפשרויות טיסה", en: "Best trip option" },
   travel_search_stays: { icon: "🏨", he: "חיפוש מלונות", en: "Search stays" },
   travel_watch: { icon: "🔔", he: "מעקב מחיר", en: "Watch a price" },
   travel_watches: { icon: "🔔", he: "מעקבי מחיר", en: "Price watches" },

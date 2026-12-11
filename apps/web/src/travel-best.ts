@@ -85,6 +85,8 @@ export interface BestOptionData extends BestTrip {
 
 /** What `POST /api/travel/best` answers. */
 export interface BestData {
+  /** The origin the chat searched from (the chat card only; the page knows its own). */
+  from?: string;
   options: BestOptionData[];
   errors: string[];
   weatherCredit: string;
@@ -122,6 +124,7 @@ export function parseBest(raw: unknown): BestData | undefined {
     });
   }
   return {
+    ...(typeof raw.from === "string" && /^[A-Z]{3}$/.test(raw.from) ? { from: raw.from } : {}),
     options: options.sort((a, b) => a.rank - b.rank),
     errors: Array.isArray(raw.errors) ? raw.errors.filter((e): e is string => typeof e === "string") : [],
     weatherCredit: typeof raw.weatherCredit === "string" ? raw.weatherCredit : "Weather data by Open-Meteo.com",

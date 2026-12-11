@@ -48,6 +48,17 @@ function defined<T extends object>(o: T): Partial<T> {
 }
 
 /**
+ * The Travel page's flights form for one trip of the chat's "best option" ranking: set days (not flexible).
+ *
+ * @param t - The origin (when the chat named one), the destination and the dates.
+ * @returns The hand-off for the flights tab.
+ */
+export function prefillFromBest(t: { from?: unknown; to: unknown; depart: unknown; back?: unknown }): TravelPrefill {
+  const airport = (v: unknown) => (typeof v === "string" && /^[A-Za-z]{3}$/.test(v) ? v.toUpperCase() : undefined);
+  return { tab: "flights", flights: defined({ from: airport(t.from), to: airport(t.to), depart: day(t.depart), back: day(t.back) ?? "", flexible: false }) };
+}
+
+/**
  * The Travel page's flights form for a price calendar shown in the chat: the same route, the whole month (flexible).
  *
  * @param d - The flights surface's data: airports, month and the return month when it is a round trip.

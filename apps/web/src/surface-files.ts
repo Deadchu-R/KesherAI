@@ -28,5 +28,8 @@ export const SCENE_TOOLS: Record<string, SceneEngine> = {
   unreal_inspect_level: "unreal", unreal_apply_material: "unreal", unreal_blockout: "unreal", unreal_vfx: "unreal", level_move: "unreal", level_arrange: "unreal", level_describe: "unreal", level_check: "unreal",
 };
 
+/** The surface data kind `travel_best_option` sets (core travel/tools.ts `BEST_DATA_KIND`). */
+export const BEST_DATA_KIND = "travel-best";
+
 /** The surface data kind `travel_compare` sets. */
 export const COMPARE_DATA_KIND = "travel-compare";

@@ -12,6 +12,9 @@ import { isGateCall } from "../gate/gate-turn.js";
 import { publicHttp, tripFromLink, tripFromLinkText } from "./trip-from-link.js";
 import { TravelError, type FlightQuery, type HttpFetch, type StayQuery } from "./types.js";
 import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Watch } from "./watches.js";
+import { BEST_MAX_OPTIONS, bestText } from "./best-option.js";
+import { bestTrips, cleanBestBody, runBest } from "./best-run.js";
+import type { TripWeather } from "./weather.js";
 
 /**
  * The chat's travel tools. Search only: no booking, no payment, ever. `travel_search_flights` and
@@ -21,7 +24,7 @@ import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Wa
 
 /** The one line the model gets when these tools are offered (the group's words decide when that is). */
 export const TRAVEL_NOTE =
-  "Travel: for the cheapest days of a month (price calendar, split tickets, self-transfer via a hub) use flight_prices; for flights on set dates use travel_search_flights (merges the airline APIs, Travelpayouts and Google Flights / Skyscanner / Kayak read in the private browser, each row with its source; no key needed when the private browser is there; ★ marks El Al, Israir, Arkia) and for hotels travel_search_stays (prices in shekels with the original currency); for where to sleep (hotel, hostel, dorm, apartment; near a place or the cheapest) use stay_search, and for organized tours and places to visit use tour_search: flights, stays and tours are three separate searches, run only the one the user asked for unless they ask for more; offer travel_watch for a price alert. You only search: never book, pay or enter card details, and say so if asked to.";
+  "Travel: for the cheapest days of a month (price calendar, split tickets, self-transfer via a hub) use flight_prices; for flights on set dates use travel_search_flights (merges the airline APIs, Travelpayouts and Google Flights / Skyscanner / Kayak read in the private browser, each row with its source; no key needed when the private browser is there; ★ marks El Al, Israir, Arkia) and for hotels travel_search_stays (prices in shekels with the original currency); for where to sleep (hotel, hostel, dorm, apartment; near a place or the cheapest) use stay_search, and for organized tours and places to visit use tour_search: flights, stays and tours are three separate searches, run only the one the user asked for unless they ask for more; to choose between several destinations and/or date pairs (\"Rome or Athens, first or second week of May?\") use travel_best_option; offer travel_watch for a price alert. You only search: never book, pay or enter card details, and say so if asked to.";
 
 /** What the tools need. */
 export interface TravelToolDeps {
@@ -41,6 +44,8 @@ export interface TravelToolDeps {
   ask?: () => AskJson | undefined;
   /** The saved options of the Travel page (saved.ts); without them there is no `travel_compare`. */
   saved?: SavedTravel;
+  /** The Open-Meteo lookups for `travel_best_option` (weather.ts); without them trips are ranked without weather. */
+  weather?: TripWeather;
   /** The CPU pool's gate model's JSON call: `trip_from_link` uses it when the gate itself calls the tool (gate-turn.ts). */
   gateAsk?: () => AskJson | undefined;
 }
@@ -413,7 +418,7 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
         },
       ]
     : [];
-  return [
+  const tools: AgentTool[] = [
     ...monthTool,
     ...stayTool,
     ...tourTool,
@@ -557,6 +562,9 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
     },
     ...(d.saved ? [compareTool(d.saved)] : []),
   ];
+  // "Best option" reuses this very list's flights search, so the chat and the Travel page rank with the same rules.
+  const flightSearch = tools.find((t) => t.spec.name === "travel_search_flights");
+  return flightSearch ? [...tools, bestTool(flightSearch, d.weather)] : tools;
 }
 
 /** Most saved options compared side by side. */
@@ -583,6 +591,54 @@ function compareTool(saved: SavedTravel): AgentTool {
       if (items.length < 2) return { output: "Error: save at least two options on the Travel page (☆ Save) to compare them." };
       const line = (s: SavedItem) => `${s.id}: ${s.label || s.card.name || s.kind} · ${s.title} · ${s.card.ils !== undefined ? `₪${s.card.ils}` : `${s.card.price} ${s.card.currency}`}${s.card.out ? ` · ${s.card.out.stops === 0 ? "direct" : `${s.card.out.stops} stop(s)`}` : ""}${s.card.bags !== undefined ? ` · bag ${s.card.bags ? "included" : "not included"}` : ""}`;
       return { output: [`Comparing ${items.length} saved options (the user sees the card):`, ...items.map(line)].join("\n"), surface: { kind: "travel-compare", data: { items } } };
+    },
+  };
+}
+
+/** The data kind of the chat's best-option card and panel (web travel-best-surface.ts). */
+export const BEST_DATA_KIND = "travel-best";
+
+/**
+ * `travel_best_option`: the Travel page's "Best option" in the chat. Every destination on every date pair (2-6 trips)
+ * is searched with the flights tool, its weather looked up, and the trips ranked (price 50 %, flying time 20 %,
+ * connections 10 %, weather 20 %; best-run.ts, the same runner as `POST /api/travel/best`). Search only.
+ *
+ * @param flights - The chat's `travel_search_flights` tool.
+ * @param weather - The Open-Meteo lookups (none: ranked without weather).
+ */
+export function bestTool(flights: AgentTool, weather: TripWeather | undefined): AgentTool {
+  return {
+    risk: "read",
+    spec: {
+      name: "travel_best_option",
+      description: `USE THIS when the user weighs several destinations and/or several date pairs ("Rome or Athens?", "the first or the second week of May?", "which is best?"). Search only, no booking. Every destination is tried on every date pair (${BEST_MAX_OPTIONS} trips at most, at least 2), each searched for flights on its exact dates, its weather looked up (forecast within 16 days, else the past years' average for those days), and the trips ranked: price 50 %, flying time 20 %, connections 10 %, weather 20 %, with a short reason each. The user sees the ranked cards and opens each one's flights by themselves. For one trip use travel_search_flights; for "when is it cheapest" use flight_prices.`,
+      inputSchema: {
+        type: "object",
+        properties: {
+          from: { type: "string", description: "Departure airport, 3-letter IATA code. Default: the user's home airport (TLV)." },
+          destinations: { type: "array", items: { type: "string" }, minItems: 1, maxItems: BEST_MAX_OPTIONS, description: "Destination airports or city codes, 3 letters each (e.g. [\"FCO\", \"ATH\"])." },
+          dates: {
+            type: "array",
+            minItems: 1,
+            maxItems: BEST_MAX_OPTIONS,
+            description: "Date pairs to try, each { depart, return } as YYYY-MM-DD (return left out for one way). Use real dates (today's date is in the conversation).",
+            items: { type: "object", properties: { depart: { type: "string" }, return: { type: "string" } }, required: ["depart"] },
+          },
+          adults: { type: "integer", description: "Adult passengers, 1-9 (default 1)." },
+        },
+        required: ["destinations", "dates"],
+      },
+    },
+    async run(input, ctx) {
+      const q = cleanBestBody({ from: input.from, adults: input.adults, options: bestTrips(input.destinations, input.dates) });
+      if ("error" in q) return { output: `Error: ${q.error} (destinations × date pairs = the trips)` };
+      try {
+        const r = await runBest(q, flights, weather, ctx.signal);
+        if (!r.options.some((o) => o.price)) return { output: `Error: no flights were found for these trips. ${r.errors.join("; ")}`.trim() };
+        return { output: `${bestText(r)}\n(The user sees the ranked cards.)`, surface: { kind: BEST_DATA_KIND, data: { ...r, ...(q.from ? { from: q.from } : {}) } } };
+      } catch (e) {
+        return failure(e);
+      }
     },
   };
 }

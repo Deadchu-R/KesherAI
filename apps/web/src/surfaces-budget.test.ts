@@ -30,6 +30,7 @@ const BUDGET_KB: Record<string, number> = {
   page: 7.4, // 2026-12-07: measured 6.7 KB (6829 B), budget ~10% above; 3.7 KB measured 2026-11-29: the in-chat page map (about 60 settings, tool, list and app pages with Hebrew and English titles)
   flights: 19.2, // 2026-12-07: measured 17.4 KB (17789 B), budget ~10% above; 2026-11-29: +date grid (FlightGridView) measured 12.7 KB
   stays: 12.8, // 2026-12-07: measured 11.6 KB (11888 B), budget ~10% above; 2026-11-29: StaysSurface.tsx + stays-surface.ts + the shared travel-ui measured 5.7 KB
+  "travel-best": 9, // 2026-12-11: new (the chat's best-option card + panel share TravelBest.tsx + travel-best.ts/css with the Travel page): estimate until `pnpm measure:surfaces` runs
   "travel-compare": 13.2, // 2026-12-07: measured 11.9 KB (12229 B), budget ~10% above; 2026-11-29: TravelCompare.tsx + travel-saved.ts measured 7.0 KB
   tours: 13.4, // 2026-12-07: measured 12.1 KB (12428 B), budget ~10% above; 2026-11-29: ToursSurface.tsx + tours-surface.ts measured 5.3 KB
   "research-reader": 10.5, // 2026-12-07: measured 10.0 KB after "Copy next" copies the rest of a split batch (next-part button); 2026-12-06: measured 9.9 KB (10137 B), at the edge: shave before the next addition; 2026-12-05: ResearchTab is lazy inside the panel (measured 9.7 KB; eager it was 33.5); 2026-11-30: + GeminiConnectorCard 5.2 KB; 2026-11-29: ResearchReaderSurface.tsx + GeminiReaderCard.tsx + research-reader-surface.ts measured 3.7 KB

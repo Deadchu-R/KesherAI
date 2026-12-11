@@ -132,7 +132,7 @@ export function gateStepSchema(tools: readonly ToolSpec[]): Record<string, unkno
 }
 
 /** The travel tools (their arguments are held to their schema, see {@link checkGateArgs}). */
-const TRAVEL_TOOL = /^(travel_search_|flight_prices$|stay_search$|tour_search$|travel_watches$|trip_from_link$)/;
+const TRAVEL_TOOL = /^(travel_search_|travel_best_option$|flight_prices$|stay_search$|tour_search$|travel_watches$|trip_from_link$)/;
 
 /**
  * The gate's system prompt.

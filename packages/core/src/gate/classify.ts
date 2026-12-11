@@ -35,11 +35,11 @@ export const LIGHT_TOOLS: readonly string[] = ["web_search", "web_fetch", "get_w
 
 /**
  * The travel searches the gate runs itself (Roee 29.11 20:06; core travel/tools.ts): flights (and their month price
- * calendar with split tickets), stays, tours, the user's price watches (list, pause, resume, delete: their own) and the
+ * calendar with split tickets, and the best of several trips), stays, tours, the user's price watches (list, pause, resume, delete: their own) and the
  * link reader. Not `travel_watch` (creating a watch stays with the big model).
  */
 function travelLightTools(): string[] {
-  return ["flight_prices", "travel_search_flights", "travel_search_stays", "stay_search", "tour_search", "travel_watches", "trip_from_link"];
+  return ["flight_prices", "travel_search_flights", "travel_best_option", "travel_search_stays", "stay_search", "tour_search", "travel_watches", "trip_from_link"];
 }
 
 /**

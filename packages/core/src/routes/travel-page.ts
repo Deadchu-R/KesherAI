@@ -4,9 +4,9 @@ import type { FlightPricesService } from "../travel/flights.js";
 import { FLIGHT_PRICES_NO_KEY, FLIGHTS_NO_SOURCE } from "../travel/tools.js";
 import { TravelError } from "../travel/types.js";
 import { NO_KEY_TEXT } from "../travel/service.js";
-import { BEST_MAX_OPTIONS, rankBest, type BestCandidate, type BestInput, type BestResult } from "../travel/best-option.js";
-import type { FlightRow, FlightRowsResult } from "../travel/flight-sites.js";
-import { WEATHER_CREDIT, type TripWeather } from "../travel/weather.js";
+import type { BestResult } from "../travel/best-option.js";
+import { cleanBestBody, runBest } from "../travel/best-run.js";
+import type { TripWeather } from "../travel/weather.js";
 
 /**
  * The searches of the Travel page (`#/travel`, computer and phone), one route for each tab. Each runs the SAME chat tool
@@ -108,37 +108,8 @@ export function travelPageRoutes(app: FastifyInstance, tools: () => AgentTool[],
   });
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const CODE = /^[A-Za-z]{3}$/;
-
-/**
- * Checks the body of `POST /api/travel/best`.
- *
- * @param body - `{ from?, adults?, sources?, options: [{ to, depart, return?, city? }] }`.
- * @returns The checked parts, or the reason it is refused.
- */
-export function cleanBestBody(body: unknown): { from?: string; adults: number; sources?: string[]; options: BestCandidate[] } | { error: string } {
-  const b = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
-  const list = Array.isArray(b.options) ? b.options : [];
-  if (list.length < 2 || list.length > BEST_MAX_OPTIONS) return { error: `Pick 2 to ${BEST_MAX_OPTIONS} trips to compare.` };
-  const options: BestCandidate[] = [];
-  for (const raw of list) {
-    const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-    const to = typeof o.to === "string" && CODE.test(o.to) ? o.to.toUpperCase() : undefined;
-    const depart = typeof o.depart === "string" && DAY.test(o.depart) && !Number.isNaN(Date.parse(o.depart)) ? o.depart : undefined;
-    const back = o.return === undefined || o.return === "" ? undefined : typeof o.return === "string" && DAY.test(o.return) && o.return >= (depart ?? "") ? o.return : null;
-    if (!to || !depart || back === null) return { error: "Each trip needs a 3-letter destination code and dates (the return not before the departure)." };
-    const city = typeof o.city === "string" ? o.city.replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 60) : "";
-    options.push({ to, depart, ...(back ? { return: back } : {}), ...(city ? { city } : {}) });
-  }
-  const from = typeof b.from === "string" && CODE.test(b.from) ? b.from.toUpperCase() : undefined;
-  const adults = Math.min(9, Math.max(1, Math.round(Number(b.adults)) || 1));
-  const sources = Array.isArray(b.sources) ? b.sources.filter((x): x is string => typeof x === "string").slice(0, 8) : undefined;
-  return { ...(from ? { from } : {}), adults, ...(sources?.length ? { sources } : {}), options };
-}
-
-/** @returns The total flying time of a row, or undefined when a leg does not say. */
-const rowMinutes = (r: FlightRow): number | undefined => (r.out.minutes === undefined || (r.back && r.back.minutes === undefined) ? undefined : r.out.minutes + (r.back?.minutes ?? 0));
+/** The body check of `POST /api/travel/best` (it lives with the shared runner, travel/best-run.ts). */
+export { cleanBestBody };
 
 /**
  * Registers `POST /api/travel/best`: each ticked trip is searched with the chat's own `travel_search_flights` (one after
@@ -157,33 +128,7 @@ function bestRoute(app: FastifyInstance, tools: () => AgentTool[], weather: () =
     if (!tool) return reply.code(404).send({ error: "This search is not available here." });
     const stop = new AbortController();
     reply.raw.once("close", () => stop.abort());
-    const w = weather();
-    const errors: string[] = [];
-    // The weather of every trip at once (Open-Meteo is quick); a failure only leaves that trip without a weather score.
-    const weathers = Promise.all(body.options.map(async (o) => {
-      if (!w) return undefined;
-      try {
-        const place = await w.place(o.to, o.city, stop.signal);
-        if (!place) return undefined;
-        const end = o.return ?? new Date(Date.parse(`${o.depart}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
-        return await w.forTrip(place, o.depart, end, stop.signal);
-      } catch {
-        return undefined;
-      }
-    }));
-    const found: BestInput[] = [];
-    for (const o of body.options) {
-      if (stop.signal.aborted) break;
-      const input = { ...(body.from ? { from: body.from } : {}), to: o.to, depart: o.depart, ...(o.return ? { return: o.return } : {}), adults: body.adults, ...(body.sources ? { sources: body.sources } : {}) };
-      const out = await tool.run(input, { signal: stop.signal, recordChange: () => undefined }).catch(() => ({ output: "Error: the search failed." }) as { output: string; surface?: { kind: string; data: unknown } });
-      const data = out.surface?.kind === "flight-offers" ? (out.surface.data as FlightRowsResult) : undefined;
-      const row = data?.rows[0];
-      if (!row) errors.push(`${o.to} ${o.depart}: ${out.output.startsWith("Error:") ? out.output.slice(6).trim() : "no flights found"}`);
-      const minutes = row ? rowMinutes(row) : undefined;
-      found.push({ ...o, ...(row ? { price: { amount: row.price, currency: row.currency, ...(row.ils !== undefined ? { ils: row.ils } : {}) }, stops: Math.max(row.out.stops, row.back?.stops ?? 0), ...(row.airline ? { airline: row.airline } : {}), ...(minutes !== undefined ? { minutes } : {}) } : {}) });
-    }
-    const ws = await weathers;
-    const result: BestResult = { options: rankBest(found.map((f, i) => (ws[i] ? { ...f, weather: ws[i] } : f))), errors, weatherCredit: WEATHER_CREDIT };
+    const result: BestResult = await runBest(body, tool, weather(), stop.signal);
     return result;
   });
 }

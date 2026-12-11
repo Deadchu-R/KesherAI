@@ -1,9 +1,12 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useMemo, useState } from "react";
+import { closePanel, openSurface } from "./ArtifactPanel";
+import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { prefillFromBest } from "./travel-prefill";
 import { api } from "./api";
 import { getLocale } from "./i18n";
 import { amountText, durationText } from "./flight-filters";
 import { priceText, type FlightData, type FlightOption, type SecondCurrency } from "./flights-surface";
-import { L, dayText, openPage } from "./travel-ui";
+import { L, dayText, openPage, openTravelPage } from "./travel-ui";
 import { BEST_MAX, bestCandidates, parseBest, parseDestinations, splitDeals, type BestData, type BestReason, type DatePair } from "./travel-best";
 import "./travel-best.css";
 
@@ -90,36 +93,48 @@ export function BestOption({ from, to, depart, back, adults, sources, onPick }: 
       {err && <p className="travel-err small" role="alert" dir="auto">{err}</p>}
       {res && (
         <>
-          <ol className="tb-list">
-            {res.options.map((o) => {
-              const t = o.price ? amountText(o.price, null, getLocale()) : undefined;
-              return (
-                <li key={`${o.to}${o.depart}${o.return ?? ""}`} className={`tb-card${o.rank === 1 && o.price ? " top" : ""}`}>
-                  <div className="fl-row">
-                    <b className="tb-rank">#{o.rank}</b>
-                    <b dir="ltr">{o.to}</b>
-                    <span className="small muted"><bdi>{tripText(o.depart, o.return)}</bdi></span>
-                    <span className="tb-score" title={L("ציון משוקלל: מחיר 50%, זמן 20%, עצירות 10%, מזג אוויר 20%", "Weighted score: price 50%, time 20%, stops 10%, weather 20%")}><bdi>{o.score}</bdi>/100</span>
-                  </div>
-                  <div className="fl-row small">
-                    {t ? <b><bdi>{t.main}</bdi></b> : <span className="muted">{L("אין מחיר", "No price")}</span>}
-                    {o.overCheapest ? <span className="muted">+<bdi>{o.price?.ils !== undefined ? `₪${o.overCheapest}` : o.overCheapest}</bdi></span> : null}
-                    {o.minutes !== undefined && <span className="muted" dir="ltr">{durationText(o.minutes)}</span>}
-                    {o.stops !== undefined && <span className="muted">{o.stops === 0 ? L("ישירה", "Direct") : L(`${o.stops} עצירות`, `${o.stops} stop(s)`)}</span>}
-                    {o.airline && <span className="muted" dir="auto"><bdi>{o.airline}</bdi></span>}
-                  </div>
-                  {o.weather && <div className="small">{o.weather.score >= 70 ? "☀️" : o.weather.score >= 40 ? "⛅" : "🌧"} <bdi dir="ltr">{o.weather.tempMax}°C</bdi> · {L(`${o.weather.rainyDays} ימי גשם מתוך ${o.weather.days}`, `${o.weather.rainyDays} of ${o.weather.days} days rainy`)} · <span className="muted">{o.weather.kind === "forecast" ? L("תחזית", "forecast") : L("ממוצע של שנים קודמות", "past years' average")}</span></div>}
-                  {o.reasons.length > 0 && <div className="fl-row">{o.reasons.map((r) => <span key={r} className={`fl-chip${r === "rainy" || r === "no-price" ? " fo-out" : " acc"}`}>{REASON_TEXT[r]()}</span>)}</div>}
-                  <button type="button" className="ghost" onClick={() => onPick(o.to, o.depart, o.return)}>✈ {L("הטיסות של האפשרות הזו", "Flights for this option")}</button>
-                </li>
-              );
-            })}
-          </ol>
+          <BestList res={res} onPick={onPick} />
           {res.errors.length > 0 && <p className="small muted" dir="auto">{res.errors.join("; ")}</p>}
           <p className="small muted">{L("מזג אוויר: ", "Weather: ")}<button type="button" className="link-btn tb-credit" onClick={() => openPage("https://open-meteo.com/")}>{res.weatherCredit}</button></p>
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * The ranked trips: one card each with its score, price, time, stops, weather and the reasons (the Travel page's Best
+ * option and the chat's best-option panel).
+ *
+ * @param props - `res`: the ranking; `onPick`: shows one trip's flights (the page's form, or the Travel page from the chat).
+ */
+function BestList({ res, onPick }: { res: BestData; onPick: (to: string, depart: string, back?: string) => void }) {
+  return (
+    <ol className="tb-list">
+      {res.options.map((o) => {
+        const t = o.price ? amountText(o.price, null, getLocale()) : undefined;
+        return (
+          <li key={`${o.to}${o.depart}${o.return ?? ""}`} className={`tb-card${o.rank === 1 && o.price ? " top" : ""}`}>
+            <div className="fl-row">
+              <b className="tb-rank">#{o.rank}</b>
+              <b dir="ltr">{o.to}</b>
+              <span className="small muted"><bdi>{tripText(o.depart, o.return)}</bdi></span>
+              <span className="tb-score" title={L("ציון משוקלל: מחיר 50%, זמן 20%, עצירות 10%, מזג אוויר 20%", "Weighted score: price 50%, time 20%, stops 10%, weather 20%")}><bdi>{o.score}</bdi>/100</span>
+            </div>
+            <div className="fl-row small">
+              {t ? <b><bdi>{t.main}</bdi></b> : <span className="muted">{L("אין מחיר", "No price")}</span>}
+              {o.overCheapest ? <span className="muted">+<bdi>{o.price?.ils !== undefined ? `₪${o.overCheapest}` : o.overCheapest}</bdi></span> : null}
+              {o.minutes !== undefined && <span className="muted" dir="ltr">{durationText(o.minutes)}</span>}
+              {o.stops !== undefined && <span className="muted">{o.stops === 0 ? L("ישירה", "Direct") : L(`${o.stops} עצירות`, `${o.stops} stop(s)`)}</span>}
+              {o.airline && <span className="muted" dir="auto"><bdi>{o.airline}</bdi></span>}
+            </div>
+            {o.weather && <div className="small">{o.weather.score >= 70 ? "☀️" : o.weather.score >= 40 ? "⛅" : "🌧"} <bdi dir="ltr">{o.weather.tempMax}°C</bdi> · {L(`${o.weather.rainyDays} ימי גשם מתוך ${o.weather.days}`, `${o.weather.rainyDays} of ${o.weather.days} days rainy`)} · <span className="muted">{o.weather.kind === "forecast" ? L("תחזית", "forecast") : L("ממוצע של שנים קודמות", "past years' average")}</span></div>}
+            {o.reasons.length > 0 && <div className="fl-row">{o.reasons.map((r) => <span key={r} className={`fl-chip${r === "rainy" || r === "no-price" ? " fo-out" : " acc"}`}>{REASON_TEXT[r]()}</span>)}</div>}
+            <button type="button" className="ghost" onClick={() => onPick(o.to, o.depart, o.return)}>✈ {L("הטיסות של האפשרות הזו", "Flights for this option")}</button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -163,5 +178,60 @@ export function SplitTickets({ data, depart, back, flex }: { data: FlightData; d
       <p className="small muted">{L("בכרטיסים נפרדים אין הגנה: איחור בטיסה הראשונה לא מזכה בטיסה השנייה, ואוספים מזוודות ועוברים ביקורת בעיר הביניים.", "Separate tickets have no protection: a late first flight does not cover the second, and you collect bags and pass border control in the hub.")}</p>
       {warn && <Suspense fallback={null}><WarningSheet o={warn} d={data} mode={sec ? "both" : "usd"} onClose={() => setWarn(undefined)} /></Suspense>}
     </section>
+  );
+}
+
+/** @returns The ranking kept in a chat item, or undefined when it is not one. */
+function useBest(data: string | undefined): BestData | undefined {
+  return useMemo(() => {
+    try {
+      const d = parseBest(data ? JSON.parse(data) : undefined);
+      return d && d.options.length >= 2 ? d : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [data]);
+}
+
+/** The best-option card in a chat message (`travel_best_option`): the winner and how many trips were compared. */
+export function TravelBestCard({ item }: SurfaceCardProps) {
+  const res = useBest(item.data);
+  if (!res) return null;
+  const top = res.options[0]!;
+  const t = top.price ? amountText(top.price, null, getLocale()) : undefined;
+  return (
+    <button type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("האפשרות הכי טובה", "Best option")}`}>
+      <span className="item-card-icon" aria-hidden="true">🏆</span>
+      <span className="item-card-text" dir="auto">
+        <strong>{L(`הכי כדאי מתוך ${res.options.length}`, `Best of ${res.options.length} trips`)}</strong>
+        <small><bdi dir="ltr">{top.to}</bdi> · <bdi>{tripText(top.depart, top.return)}</bdi>{t ? <> · <bdi>{t.main}</bdi></> : null}</small>
+      </span>
+      <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
+    </button>
+  );
+}
+
+/** The best-option panel: the ranked cards with the chat's frame; each card's flights open in the Travel page. */
+export function TravelBestPanel({ item, full, onFull }: SurfacePanelProps) {
+  const res = useBest(item.data);
+  const pick = (to: string, depart: string, back?: string) => openTravelPage(prefillFromBest({ from: res?.from, to, depart, back }));
+  return (
+    <div className="fl-sf">
+      <div className="artifact-bar">
+        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <strong className="grow" dir="auto">🏆 {L("האפשרות הכי טובה", "Best option")}</strong>
+        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
+        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+      </div>
+      <div className="fl-body" dir="auto">
+        {res ? (
+          <>
+            <BestList res={res} onPick={pick} />
+            {res.errors.length > 0 && <p className="small muted" dir="auto">{res.errors.join("; ")}</p>}
+            <p className="small muted">{L("ציון משוקלל: מחיר 50%, זמן 20%, עצירות 10%, מזג אוויר 20%. ", "Weighted score: price 50%, time 20%, stops 10%, weather 20%. ")}{L("מזג אוויר: ", "Weather: ")}<button type="button" className="link-btn tb-credit" onClick={() => openPage("https://open-meteo.com/")}>{res.weatherCredit}</button></p>
+          </>
+        ) : <p className="muted small">{L("אין מה להציג.", "Nothing to show.")}</p>}
+      </div>
+    </div>
   );
 }
