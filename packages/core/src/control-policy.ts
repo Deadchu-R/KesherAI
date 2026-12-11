@@ -326,6 +326,8 @@ export interface ControlDecision {
   by: "policy" | "reviewer" | "always" | "skip" | "user" | "timeout";
   /** The reason, short. */
   reason?: string;
+  /** The owner edited the action on its card first: what changed ("url: https://…", typed text only as its length). */
+  edited?: string;
 }
 
 /** Every browser and computer decision of the last day (at most 500), for the action log in the steps panel. */

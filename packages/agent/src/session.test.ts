@@ -1440,3 +1440,38 @@ test("the Hebrew rewrite of an answer makes no summary call when shortened outpu
   assert.ok(!tight.session.events.some((e) => e.type === "compacted"));
   assert.match(String(tight.seen[2]!.messages.find((m) => m.role === "tool")?.content), /shortened to save space/);
 });
+
+test("Edit on a gated action: a blocked edit keeps the card waiting; an allowed one runs once with the edited input and the model is told", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-"));
+  const { model, seen } = scripted([{ calls: [{ name: "browser_open", arguments: { url: "https://a.example/" } }] }, { text: "Opened." }]);
+  const ran: unknown[] = [];
+  const checked: string[] = [];
+  const open: AgentTool = {
+    spec: { name: "browser_open", description: "", inputSchema: { type: "object" } },
+    risk: "exec",
+    run: async (input) => (ran.push(input.url), { output: `opened ${String(input.url)}` }),
+    gate: async () => ({
+      action: "ask",
+      reason: "Leaves the task's sites.",
+      control: { kind: "browser", verb: "open", why: ["origin"], expiresAt: new Date(Date.now() + 60_000).toISOString(), editField: "url" },
+      recheck: async (input, summary) => (checked.push(summary), String(input.url).includes("bad") ? { action: "deny", reason: "blocked" } : { action: "allow", reason: "ok" }),
+    }),
+  };
+  const session = new AgentSession({ id: "s", modelId: "m", model, mode: "ask", workspace, tools: [open], systemPrompt: "sys" });
+  session.send("go");
+  const req = await waitFor(session, (e) => e.type === "approval_request");
+  const id = req.type === "approval_request" ? req.requestId : "";
+  const edit = (url: string) => (_name: string, input: Record<string, unknown>) => ({ input: { ...input, url }, summary: `url: ${url}` });
+  assert.deepEqual(await session.approveEdited(id, edit("https://bad.example/")), { ok: false, why: "blocked", reason: "blocked" });
+  assert.equal(session.info().status, "waiting", "the card still waits");
+  assert.deepEqual(await session.approveEdited(id, () => ({ error: "Nothing was changed." })), { ok: false, why: "invalid", reason: "Nothing was changed." });
+  assert.deepEqual(await session.approveEdited(id, edit("https://b.example/")), { ok: true });
+  await waitFor(session, (e) => e.type === "assistant" && e.text === "Opened.");
+  assert.deepEqual(ran, ["https://b.example/"], "only the edited action ran");
+  assert.deepEqual(checked, ["url: https://bad.example/", "url: https://b.example/"]);
+  const res = session.events.find((e) => e.type === "approval_result");
+  assert.ok(res?.type === "approval_result" && res.decision === "allow" && res.edited === "url: https://b.example/");
+  const told = seen[1]?.messages.at(-1);
+  assert.match(typeof told?.content === "string" ? told.content : "", /user edited this action before allowing it \(url: https:\/\/b\.example\/\)/);
+  assert.equal((await session.approveEdited(id, edit("https://c.example/"))).ok, false, "answered: gone");
+});

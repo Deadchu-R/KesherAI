@@ -199,6 +199,13 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - ⬜ [L] Run the audit (an Opus helper agent; one section per helper is fine), then show Roee the report before any refactor.
 0b. **Remote control of the PC with several monitors** (was far future): pick a monitor, switch, the phone sees and drives it.
    - ✅ Step approval card "Edit" (agent/b1): a command step can be changed before allowing; the edit is checked by the same policy and tiers (hard rules and Blocked kinds refuse it), the agent is told to run it instead, it is allowed once, and the step log shows it (task page, phone, chat card). Design task: add the open Edit box to the step-approval board (390/1280).
+   - ✅ Chat computer-control card "Edit" (agent/d5): approval card v2 (ControlApproval.tsx) offers Edit for the
+     address to open, the text to type or the keys to press (`packages/shared/src/control-edit.ts`: which field, cleaning,
+     http(s) only); the edit goes through `POST /api/conversations/:id/approvals/:rid` `{ edit }` (its own API call, phone
+     included, number match kept) and is re-checked by the same policy (`GateResult.recheck` in control-gate.ts): blocked
+     stays blocked (409, the card waits with the reason), a move onto a new sensitive site is refused, an allowed edit runs
+     once (never Always) and the model is told; both are in the action log (`edited`, typed text only as its length).
+     Not for a helper's relayed card. Design task: the open Edit box on the approval card v2 board (390/1280).
    - ✅ Monitor list (Electron screen: bounds, DPI scale, primary, numbered left→right), live: a key on each picture
      changes when monitors are added/moved/rescaled and the phone reloads the list (apps/desktop/src/displays.ts).
    - ✅ Per-monitor capture (desktopCapturer, JPEG, only the chosen monitor sent) and "All" (the whole desktop).

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { AgentEvent } from "@kesher/shared";
-import { api, withToken } from "./api";
+import { CONTROL_EDIT_MAX, cleanControlEdit, type AgentEvent, type ControlEditField } from "@kesher/shared";
+import { api, ApiError, withToken } from "./api";
 import { getLocale, he$, t } from "./i18n";
 import { helperAskerName } from "./Helpers";
 import { useNumberMatch } from "./chat/NumberMatch";
@@ -12,7 +12,9 @@ import "./control-card.css";
  * asks (the helper's name), what happens if approved, where (site or app and window), a picture of the target cut
  * from a screenshot, why it is asked, and a countdown — unanswered for 5 minutes counts as denied (the server
  * decides that; the countdown only shows it). Buttons: Allow (this time, or for this chat, 1 hour or until revoked
- * on that site or app, only where the server allows it), Deny, Stop everything. The same card shows on the phone (it is the chat's own thread).
+ * on that site or app, only where the server allows it), Deny, Edit (the address, text or keys, where the server
+ * offers it: the edited action is checked by the same policy, a blocked edit keeps the card waiting with the reason,
+ * and an allowed one runs once), Stop everything. The same card shows on the phone (it is the chat's own thread).
  */
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -95,6 +97,16 @@ function reviewerSaid(reason: string): string {
   return /^The local reviewer left it to you: (.*?)\.?$/.exec(reason)?.[1] ?? "";
 }
 
+/** The Edit box's label: what the owner changes, in their language. */
+function editLabel(f: ControlEditField): string {
+  switch (f) {
+    case "url": return L("הכתובת שתיפתח במקום:", "The address to open instead:");
+    case "keys":
+    case "key": return L("המקשים שיילחצו במקום:", "The keys to press instead:");
+    default: return L("הטקסט שייכתב במקום:", "The text to type instead:");
+  }
+}
+
 /** "4:12" left until the card counts as denied. */
 function useLeft(until: string): string {
   const [now, setNow] = useState(() => Date.now());
@@ -122,6 +134,12 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   const [grant, setGrant] = useState<GrantChoice>("once");
   const left = useLeft(c.expiresAt);
   const nm = useNumberMatch(convId, ev.requestId, pending);
+  // The Edit box: undefined while closed; `editErr` is the server's reason when it refused the edit (the card waits on).
+  const field = !ev.helper ? c.editField : undefined;
+  const original = field && typeof ev.input[field] === "string" ? (ev.input[field] as string) : "";
+  const [draft, setDraft] = useState<string | undefined>(undefined);
+  const [editErr, setEditErr] = useState("");
+  const edited = field && draft !== undefined ? cleanControlEdit(field, draft) : undefined;
   // While the card waits on a screen that is in front, the computer is told so: no phone notification for it then.
   useEffect(() => {
     if (!pending) return;
@@ -135,6 +153,18 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
     await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision, ...(decision === "allow" ? nm.body : {}), ...(decision === "allow" && choice !== "once" ? { grant: choice } : {}), ...(note ? { feedback: note } : {}) } }).catch(nm.fail);
     setBusy(false);
   };
+  const sendEdit = async () => {
+    if (!edited) return;
+    setBusy(true);
+    setEditErr("");
+    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision: "allow", edit: edited, ...nm.body, ...(note ? { feedback: note } : {}) } })
+      .catch((e: Error) => {
+        // A refused edit (409 `blocked`) is the policy's answer, not the phone's number code.
+        if (!(e instanceof ApiError && e.body?.blocked)) nm.fail(e);
+        setEditErr(/sensitive site/.test(e.message) ? L("הגרסה הערוכה באתר רגיש: דחו את זו ותנו לסוכן לבקש אותה בכרטיס משלה.", e.message) : e.message);
+      });
+    setBusy(false);
+  };
   const stopAll = async () => {
     setBusy(true);
     await Promise.all([api("/api/browser/stop", { method: "POST" }), api("/api/computer/stop", { method: "POST" }), api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision: "deny", feedback: "The user pressed Stop everything." } })].map((p) => p.catch(() => undefined)));
@@ -146,6 +176,7 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
     return (
       <p className="muted approval-done">
         <span dir="auto">{verbText(c.verb)} {c.target ?? ""}{where ? ` · ${where}` : ""}</span> · {d === "deny" ? t("denied") : d === "expired" ? L("לא נענה ב-5 דקות: נדחה", "No answer in 5 minutes: denied") : t("allowed")}
+        {result?.edited && <> · <span dir="auto">{L("נערך לפני האישור:", "Edited first:")} <bdi className="cc-edited">{result.edited}</bdi></span></>}
       </p>
     );
   }
@@ -192,8 +223,20 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
         {/* Only there (this site or app): this time, this chat, 1 hour, or until revoked in Settings › Approvals. */}
         {canAlways && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} where={c.kind === "browser" ? L(`ב-${where}`, `on ${where}`) : L(`ב-${where}`, `in ${where}`)} />}
         <button type="button" disabled={busy} onClick={() => void decide("deny")}>{t("deny")}</button>
+        {field && draft === undefined && <button type="button" disabled={busy} onClick={() => setDraft(original)}>✎ {L("ערוך", "Edit")}</button>}
         <button type="button" className="danger-btn" disabled={busy} onClick={() => void stopAll()}>■ {L("עצור הכול", "Stop everything")}</button>
       </div>
+      {field && draft !== undefined && (
+        <div className="stack cc-edit">
+          <label className="small" dir="auto" htmlFor={`cc-edit-${ev.requestId}`}>{editLabel(field)} <span className="muted">{L("KesherAI בודק אותו באותם כללים, ומאשר פעם אחת.", "KesherAI checks it by the same rules and allows it once.")}</span></label>
+          <textarea id={`cc-edit-${ev.requestId}`} className="cc-edit-text" dir={field === "text" || field === "value" ? "auto" : "ltr"} rows={field === "text" || field === "value" ? 3 : 2} maxLength={CONTROL_EDIT_MAX[field]} spellCheck={false} value={draft} onChange={(e) => (setEditErr(""), setDraft(field === "text" || field === "value" ? e.target.value : e.target.value.replace(/[\r\n\t]+/g, "")))} />
+          {editErr && <p className="small cc-edit-err" role="alert" dir="auto">{L("העריכה נחסמה:", "The edit was refused:")} <bdi>{editErr}</bdi></p>}
+          <div className="cc-buttons">
+            <button type="button" className="primary" disabled={busy || nm.blocked || !edited || edited === original} onClick={() => void sendEdit()}>✓ {L("אשר את הגרסה הערוכה", "Allow the edited action")}</button>
+            <button type="button" disabled={busy} onClick={() => (setDraft(undefined), setEditErr(""))}>{L("ביטול", "Cancel")}</button>
+          </div>
+        </div>
+      )}
       <p className="muted small cc-left" aria-live="off">{L(`בלי תשובה תוך ${left} — נחשב כדחייה`, `No answer in ${left} counts as denied`)}</p>
     </div>
   );

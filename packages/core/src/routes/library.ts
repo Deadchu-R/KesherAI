@@ -9,7 +9,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { basename, dirname, join, resolve as resolvePath, sep as pathSep } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentEvent, ConversationKind, PermissionMode, Project, RunChoice, Teammate, ThinkingLevel } from "@kesher/shared";
-import { cleanRunChoice, NumberMatchStore, phoneView, STOP_AND_UPDATE_LABEL, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, updatesAllowedNow, VOICE_CUT_MAX } from "@kesher/shared";
+import { applyControlEdit, cleanRunChoice, NumberMatchStore, phoneView, STOP_AND_UPDATE_LABEL, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, updatesAllowedNow, VOICE_CUT_MAX } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
 import { assertFolder, NoModelError } from "../conversations.js";
@@ -664,7 +664,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     return isLocalRequest(req) ? { required: true, ...v } : { required: true, ...phoneView(v) };
   });
 
-  app.post<{ Params: { id: string; requestId: string }; Body: { decision?: "allow" | "always" | "deny"; match?: string; feedback?: string; scope?: "conversation" | "model" | "everywhere"; minutes?: number; command?: string; grant?: GrantChoice } }>(
+  app.post<{ Params: { id: string; requestId: string }; Body: { decision?: "allow" | "always" | "deny"; match?: string; feedback?: string; scope?: "conversation" | "model" | "everywhere"; minutes?: number; command?: string; grant?: GrantChoice; edit?: string } }>(
     "/api/conversations/:id/approvals/:requestId",
     async (req, reply) => {
       const opened = await s.conversations.open(req.params.id);
@@ -683,6 +683,15 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
           return reply.code(403).send({ error: "Wrong number: the ask was denied.", denied: true });
         }
         if (r !== "ok") return reply.code(409).send({ error: "That code is no longer valid.", match: r });
+      }
+      // Approval card v2's "Edit": the owner's version of the action, checked by the same policy, allowed once. A
+      // blocked edit is refused (409) and the card keeps waiting; no grant or "Always" comes with an edit.
+      if (req.body.edit !== undefined) {
+        if (d === "deny") return reply.code(400).send({ error: "An edit is an Allow answer." });
+        const edit = req.body.edit;
+        const r = await opened.session.approveEdited(req.params.requestId, (name, input) => applyControlEdit(name, input, edit), req.body.feedback);
+        if (!r.ok) return reply.code(r.why === "gone" ? 404 : r.why === "invalid" ? 400 : 409).send({ error: r.reason, ...(r.why === "blocked" ? { blocked: true } : {}) });
+        return { ok: true };
       }
       // The card's "This time / For this chat / For 1 hour / Until I revoke" (approval-grants.ts): one grant for the
       // tool and where it acts, a helper's kept apart and stricter, never for an always-ask step. The session itself

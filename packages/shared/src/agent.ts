@@ -11,6 +11,7 @@
 
 import type { ChecklistMark, SpecialistId } from "./engine-specialists.js";
 import type { TodoItem } from "./todo-list.js";
+import type { ControlEditField } from "./control-edit.js";
 
 /** A media job's progress, as a tool reports it (ComfyUI's `/ws` messages, the built-in engine's console). */
 export interface JobProgress {
@@ -199,6 +200,8 @@ export interface ControlCard {
   sensitive?: string;
   /** When an unanswered card counts as denied (ISO time). */
   expiresAt: string;
+  /** The field the card's "Edit" answer may change (control-edit.ts); absent when the action has no Edit. */
+  editField?: ControlEditField;
 }
 
 /** The sub-agent behind an approval request shown in its chat (the card and the notification name it). */
@@ -407,7 +410,14 @@ export type AgentEvent = EventBase &
         /** A browser or computer action: approval card v2 (site or app, target, picture, why, time limit). */
         control?: ControlCard;
       }
-    | { type: "approval_result"; requestId: string; decision: ApprovalDecision; feedback?: string }
+    | {
+        type: "approval_result";
+        requestId: string;
+        decision: ApprovalDecision;
+        feedback?: string;
+        /** The owner changed the action before allowing it (approval card v2's Edit): what changed, e.g. "url: https://…". */
+        edited?: string;
+      }
     /** Plan mode: the agent's plan, for the user to approve (then it runs) or change. */
     | { type: "plan"; callId: string; text: string }
     /** The chat's live task list, whole, after a `todo` call (todo-list.ts); the newest one is the list. */
