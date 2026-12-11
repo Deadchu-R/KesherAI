@@ -1,0 +1,2391 @@
+{
+ "group": "מחקרים · Research",
+ "now": "2026-12-12T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/design-proposals/publish-folder",
+   "method": "GET",
+   "json": {
+    "dir": "G:\\My Drive\\KesherAI",
+    "isDefault": false,
+    "check": {
+     "exists": true,
+     "writable": true,
+     "reason": "",
+     "looksLikeDrive": true
+    },
+    "approved": 3,
+    "lastBatch": {
+     "batchId": "b-20261212T040000Z-7c2e",
+     "at": {
+      "$ago": "6h"
+     },
+     "dir": "G:\\My Drive\\KesherAI",
+     "written": 4,
+     "failed": [
+      {
+       "id": "d-20261211-d1",
+       "error": "לעיצוב הזה אין דף לכתוב."
+      }
+     ]
+    },
+    "drive": {
+     "available": true,
+     "on": true
+    },
+    "lastDrive": {
+     "uploaded": 9,
+     "total": 11,
+     "pending": [
+      {
+       "file": "tasks-search-r-20261210-12/board.html",
+       "error": "המכסה היומית של Drive נגמרה"
+      },
+      {
+       "file": "tasks-search-r-20261210-12/phone.png"
+      }
+     ],
+     "link": "https://drive.google.com/drive/folders/1kesherDesignsBatch7c2e",
+     "designs": [
+      {
+       "folder": "pc-health-r-20261210-15",
+       "link": "https://drive.google.com/drive/folders/1kesherPcHealth",
+       "board": "https://drive.google.com/file/d/1kesherPcHealthBoard/view"
+      },
+      {
+       "folder": "travel-r-20261206-31",
+       "link": "https://drive.google.com/drive/folders/1kesherTravel",
+       "board": "https://drive.google.com/file/d/1kesherTravelBoard/view"
+      },
+      {
+       "folder": "chat-composer-r-20261209-40",
+       "link": "https://drive.google.com/drive/folders/1kesherComposer"
+      }
+     ]
+    },
+    "incoming": [
+     {
+      "id": "gi-1",
+      "file": "gemini-2026-12-12-lead-card.html",
+      "title": "כרטיס שיחת הניהול (מצ'אט Gemini)",
+      "partial": false,
+      "savedAt": {
+       "$ago": "50m"
+      }
+     },
+     {
+      "id": "gi-2",
+      "file": "gemini-2026-12-11-settings.html",
+      "title": "הגדרות › תיקיית פרסום",
+      "partial": true,
+      "savedAt": {
+       "$ago": "1d"
+      }
+     },
+     {
+      "id": "gi-3",
+      "file": "gemini-2026-12-10-downloads.html",
+      "title": "מסך ההורדות",
+      "partial": false,
+      "savedAt": {
+       "$ago": "2d"
+      },
+      "folder": {
+       "path": "G:\\My Drive\\KesherAI\\incoming-downloads",
+       "at": {
+        "$ago": "2d"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/design-proposals/*/shot/phone*",
+   "bodyBase64": "iVBORw0KGgoAAAANSUhEUgAAAMMAAAGGCAIAAABJ/6KWAAADj0lEQVR42u3cQQ3DMAxA0WBoAVQahp18CpBiGJPyGMuOwlRLaZI+6SNw3smJUrbtJeUrRiCSRJJIkkgSSSJJJEkk3VFEnTuSSCKJJJJIIkkkkUQSSSSRJJJIIokkkkiS2xKJJJEkkkSSRJJIEklSWZZVykeSSBJJIkkiSSSJJJEkkSSSRJJIkkgSSSJJuijJM66HR5JIEkkiiSSRJJJEkkgiSSSJJJFkmiQ1kzT9z69DfEBLkkgiiSSSSCKJJJJEEkkkkUSSzaTsuEUSSSJJJIkkkUSSSJLNpP0hSSSRRBJJJJFEEkkkkUQSSSSRRBJJspkkSSSJJJEkkkgSSSJJJJEkkkSSSBJJeUn7cQ4XIiSRRBJJJJFEEkkkkUQSSSSRRJJIIokkkkgiiSSSRBJJJJFEkkgiSSSJJJFEkkgSSSJJJK1SPpJEkkgSSRJJIkkkiSSJJJEkkkSSG1x5CyCSRJJIIkkkiSSRRJJIEkkiSSSRpE4kRVR1HkkiSSSRRBJJIkkkOSeSSCLJZlJ23CJJJJEkkkSSSCJJJMn7pOH3eCSRRBJJJJFEEkkkkUQSSSSRRBJJJJkmSSSJJJEkkkgSSSJJJIkkkkSSSBJJIomk7nt/P3dFEkkkiSSRRBJJJJFEkkgiiSSSSCKJJJJEEkkkkSQ3uCJJJJEkkkSSSCJJJIkkkSSSpGwkiSSRJJIkkkSSSBJJEkkiSSSJJDe48hZAJIkkkUSSSBJJIokkkSSSRJJIIkmdSIqo+jOSSCKJJJJIIokkkUQSSSSRRBJJJMlmkiSRJJJEkkgiSSSJJJFkM2nnSRJJJIkkB0kSSSSRJJJEEkkk2UyKJJEkkkgSSSJJJIkkkkSSSBJJIokkkSSSRBJJJJEkkkSSSCJJJIkkkSSSSBJJIkkkmSZJJIkkkSSSSBJJIkkkiSSS1FqSRJJIEkkiSSJJJIkkiSSRJJJEkkSSSBJJIkkiSSSJJIkkkSSSRJJEkkgSSSJJIkkkiSSRZAQiSSSJJIkkkSSSRJJEkkgSSSJJIkkkiSSJJJEkkkSSRJJIEkkiSSJJJIkkiSSRJJJEkkSSSNKMkvbj1JMjSSSJJJFEkkgSSSJJJJEkkkSSSDJNkkgSSSJJJJEkkkSSSBJJJIkkkSSSRBJJIkkkiSSSRJJIEkkiiSSRJJJEkkjyO6D8MymSRJJEkkgSSSLJFESSSBJJEkkiSSSJJIkkte4HLC6PASQYI3IAAAAASUVORK5CYII=",
+   "contentType": "image/png"
+  },
+  {
+   "url": "**/api/design-proposals/*/shot/desktop*",
+   "bodyBase64": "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",
+   "contentType": "image/png"
+  },
+  {
+   "url": "**/api/design-proposals/*/page",
+   "json": {
+    "html": "<!DOCTYPE html><html dir=\"rtl\" lang=\"he\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\"><style>:root{--bg:#121213;--panel:#18181a;--panel-2:#1f1f22;--border:rgb(255 255 255/.07);--border-strong:rgb(255 255 255/.12);--text:#ededee;--muted:#94949c;--accent:#98a3ff;--accent-ink:#121213;--good:#6fd3a5}body{margin:0;padding:16px;background:var(--bg);color:var(--text);font:15px/1.5 Heebo,Rubik,system-ui,sans-serif}.bar{display:flex;gap:8px;align-items:center;margin-bottom:12px}.bar h1{font-size:18px;margin:0;flex:1}.btn{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--border-strong);background:var(--panel-2);color:var(--text);display:inline-flex;align-items:center}.btn.p{background:var(--accent);color:var(--accent-ink);border:0;font-weight:600}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px}.pill{display:inline-flex;padding:3px 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--panel-2);font-size:12.5px;color:var(--good)}.m{color:var(--muted);font-size:13px}</style></head><body><div class=\"bar\"><h1>מחקרים</h1><span class=\"btn p\">＋ מחקר חדש</span></div><div class=\"grid\"><div class=\"card\"><span class=\"pill\">הושלם</span><h3>שיבוט קול ל-TTS מקומי</h3><p class=\"m\">29.11 · 6 משימות · Gemini MCP</p><span class=\"btn\">לדוח</span></div><div class=\"card\"><span class=\"pill\">הושלם</span><h3>עלות תמונה לכל ספק</h3><p class=\"m\">28.11 · 4 משימות</p><span class=\"btn\">לדוח</span></div><div class=\"card\"><span class=\"pill\">הושלם</span><h3>זרימת התחברות של GitHub</h3><p class=\"m\">27.11 · 3 משימות</p><span class=\"btn\">לדוח</span></div></div></body></html>"
+   }
+  },
+  {
+   "url": "**/api/design-proposals?*",
+   "method": "GET",
+   "json": {
+    "items": [
+     {
+      "kind": "change",
+      "notes": "הכרטיס מראה קודם מה מחכה לאישור, ואחר כך את המשימות שרצות. בטלפון הכפתורים בשורה אחת מתחת לכותרת.",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261212-a1",
+      "group": "g-20261212-a",
+      "title": "שיחת ניהול › כרטיס סטטוס — וריאנט A",
+      "screen": "שיחת ניהול",
+      "variant": "A",
+      "taskId": "r-20261211-31",
+      "receivedAt": {
+       "$ago": "40m"
+      },
+      "state": "new"
+     },
+     {
+      "kind": "change",
+      "notes": "וריאנט קומפקטי: מונה אחד לכל סוג ופס צבע בצד הימני.",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261212-a2",
+      "group": "g-20261212-a",
+      "title": "שיחת ניהול › כרטיס סטטוס — וריאנט B",
+      "screen": "שיחת ניהול",
+      "variant": "B",
+      "taskId": "r-20261211-31",
+      "receivedAt": {
+       "$ago": "40m"
+      },
+      "state": "new"
+     },
+     {
+      "kind": "new",
+      "notes": "שדה נתיב, בדיקת כתיבה ומתג העתקה ל-Google Drive.",
+      "render": "no-browser",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261212-b1",
+      "group": "g-20261212-b",
+      "title": "הגדרות › תיקיית פרסום",
+      "screen": "הגדרות",
+      "taskId": "r-20261211-32",
+      "receivedAt": {
+       "$ago": "3h"
+      },
+      "state": "changes",
+      "note": "הכפתור הראשי צריך להיות בתחתית המסך בטלפון"
+     },
+     {
+      "kind": "change",
+      "notes": "כפתור השליחה גדל ל-44 פיקסלים, וצ'יפים של קבצים מעל השורה.",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261212-h2",
+      "group": "g-20261212-h2",
+      "title": "צ'אט › שורת הכתיבה",
+      "screen": "צ'אט",
+      "taskId": "r-20261209-40",
+      "receivedAt": {
+       "$ago": "1h"
+      },
+      "state": "new",
+      "updateOf": "d-20261210-h1"
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261210-h1",
+      "group": "g-20261210-h1",
+      "title": "צ'אט › שורת הכתיבה",
+      "screen": "צ'אט",
+      "taskId": "r-20261209-40",
+      "receivedAt": {
+       "$ago": "2d"
+      },
+      "state": "accepted"
+     },
+     {
+      "kind": "change",
+      "notes": "חיפוש מיידי עם הדגשה בתוצאות.",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261211-c1",
+      "group": "g-20261211-c1",
+      "title": "תיבת משימות › חיפוש",
+      "screen": "תיבת משימות",
+      "taskId": "r-20261210-12",
+      "receivedAt": {
+       "$ago": "20h"
+      },
+      "state": "accepted"
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261210-c0",
+      "group": "g-20261210-c0",
+      "title": "תיבת משימות › חיפוש",
+      "screen": "תיבת משימות",
+      "taskId": "r-20261210-12",
+      "receivedAt": {
+       "$ago": "2d"
+      },
+      "state": "superseded",
+      "was": "changes",
+      "supersededBy": "d-20261211-c1"
+     },
+     {
+      "kind": "new",
+      "notes": "",
+      "render": "failed",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261211-d1",
+      "group": "g-20261211-d1",
+      "title": "מסך ההורדות",
+      "screen": "הורדות",
+      "taskId": "r-20261210-14",
+      "receivedAt": {
+       "$ago": "22h"
+      },
+      "state": "accepted",
+      "renderError": "Timeout 30000ms exceeded"
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261211-e1",
+      "group": "g-20261211-e1",
+      "title": "בריאות המחשב › כיבוי ועבודות כבדות",
+      "screen": "בריאות המחשב",
+      "taskId": "r-20261210-15",
+      "receivedAt": {
+       "$ago": "1d"
+      },
+      "state": "folder",
+      "folder": {
+       "path": "G:\\My Drive\\KesherAI\\pc-health-r-20261210-15",
+       "at": {
+        "$ago": "5h"
+       }
+      }
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261209-f1",
+      "group": "g-20261209-f1",
+      "title": "יומן השימוש",
+      "screen": "שימוש",
+      "taskId": "r-20261208-08",
+      "receivedAt": {
+       "$ago": "3d"
+      },
+      "state": "published",
+      "published": {
+       "at": {
+        "$ago": "2d"
+       },
+       "doc": "KesherAI design doc",
+       "version": "v-0611"
+      }
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261208-f2",
+      "group": "g-20261208-f2",
+      "title": "ספריית מחקרים",
+      "screen": "מחקרים",
+      "taskId": "r-20261207-21",
+      "receivedAt": {
+       "$ago": "4d"
+      },
+      "state": "published",
+      "published": {
+       "at": {
+        "$ago": "3d"
+       },
+       "doc": "KesherAI design doc",
+       "version": "v-0609"
+      }
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261208-f3",
+      "group": "g-20261208-f3",
+      "title": "מסך הבית בטלפון",
+      "screen": "בית",
+      "taskId": "r-20261207-22",
+      "receivedAt": {
+       "$ago": "4d"
+      },
+      "state": "published",
+      "published": {
+       "at": {
+        "$ago": "3d"
+       }
+      }
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261207-f4",
+      "group": "g-20261207-f4",
+      "title": "מודלים › צוות",
+      "screen": "מודלים",
+      "taskId": "r-20261206-30",
+      "receivedAt": {
+       "$ago": "5d"
+      },
+      "state": "published",
+      "published": {
+       "at": {
+        "$ago": "4d"
+       },
+       "doc": "KesherAI design doc",
+       "version": "v-0605"
+      }
+     },
+     {
+      "kind": "change",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261207-f5",
+      "group": "g-20261207-f5",
+      "title": "נסיעות › טיסות",
+      "screen": "נסיעות",
+      "taskId": "r-20261206-31",
+      "receivedAt": {
+       "$ago": "5d"
+      },
+      "state": "folder",
+      "folder": {
+       "path": "G:\\My Drive\\KesherAI\\travel-r-20261206-31",
+       "at": {
+        "$ago": "4d"
+       }
+      }
+     },
+     {
+      "kind": "new",
+      "notes": "",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "id": "d-20261206-g1",
+      "group": "g-20261206-g1",
+      "title": "מסך התחברות",
+      "screen": "התחברות",
+      "taskId": "r-20261205-02",
+      "receivedAt": {
+       "$ago": "6d"
+      },
+      "state": "rejected",
+      "note": "לא בסגנון של KesherAI: רקע בהיר"
+     }
+    ],
+    "candidates": "design-proposals/candidates"
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "GeminiDesignsStateWaiting",
+   "title": "עיצובים מ-Gemini: \"ממתינים (3)\" — וריאנטים A/B עם תמונה, \"אשר\" ו\"גם משימה לבנות את המסך\", ועדכון לעיצוב מאושר",
+   "titleEn": "Designs from Gemini: \"Waiting (3)\": variants A/B with a picture, Accept and \"Also a build task\", and an update of an approved design",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 2200,
+    "phone": 3600
+   },
+   "steps": [
+    {
+     "wait": ".gdesign-card img.gdesign-img"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "GeminiDesignsStatePhoneShot",
+   "title": "עיצובים מ-Gemini: מעבר ל\"טלפון 390\" בכרטיס — תמונת הטלפון של העיצוב",
+   "titleEn": "Designs from Gemini: switching a card to \"Phone 390\": the design's phone picture",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".gdesign-card .gdesign-vp"
+    },
+    {
+     "click": ".gdesign-card >> nth=0 >> .gdesign-vp button:nth-of-type(2)"
+    },
+    {
+     "wait": ".gdesign-img-phone"
+    },
+    {
+     "top": ".gdesign-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiDesignsStateNoBrowser",
+   "title": "עיצובים מ-Gemini: \"צריך שינויים\" בלי דפדפן ציור — תצוגה חיה מבודדת, ההערה, שדה \"מה לשנות?\" ו\"צייר שוב\"",
+   "titleEn": "Designs from Gemini: \"Needs changes\" with no render browser: an isolated live preview, the note, \"What should change?\" and \"Render again\"",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2200
+   },
+   "steps": [
+    {
+     "wait": ".gdesign-changes iframe"
+    },
+    {
+     "top": ".gdesign-changes"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "GeminiDesignsStateChoose",
+   "title": "עיצובים מ-Gemini: \"אשר\" על עדכון כשיש עיצוב מאושר — \"החלף את המאושר\" או \"השאר את שניהם\"",
+   "titleEn": "Designs from Gemini: Accept on an update while an approved design exists: \"Replace the approved one\" or \"Keep both\"",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals/*/decide",
+     "method": "POST",
+     "status": 409,
+     "json": {
+      "error": "This screen and task already have an approved design.",
+      "code": "approved-exists"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gdesign-card:has(.ddup-update)"
+    },
+    {
+     "click": ".gdesign-card:has(.ddup-update) button.primary"
+    },
+    {
+     "wait": ".ddup-choice"
+    },
+    {
+     "top": ".gdesign-card:has(.ddup-update)"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "GeminiDesignsStateAccepted",
+   "title": "עיצובים מ-Gemini אחרי \"אשר\": \"אושר: נוסף למועמדים למסמך העיצוב\"",
+   "titleEn": "Designs from Gemini after Accept: \"Accepted: added to the design-doc candidates\"",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals/*/decide",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gdesign-card"
+    },
+    {
+     "click": ".gdesign-card >> nth=0 >> button.primary"
+    },
+    {
+     "wait": ".toast"
+    },
+    {
+     "waitMs": 200
+    }
+   ]
+  },
+  {
+   "id": "GeminiDesignsStateDecided",
+   "title": "עיצובים מ-Gemini › הוחלט: מאושר (גם עם ציור שנכשל), פורסם לתיקייה, פורסם עם מסמך וגרסה, ונדחה עם ההערה",
+   "titleEn": "Designs from Gemini › Decided: approved (one with a failed render), published to folder, published with doc and version, and rejected with its note",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 2600,
+    "phone": 4200
+   },
+   "steps": [
+    {
+     "wait": ".gdesign-card"
+    },
+    {
+     "click": ".gdesigns > .row > button:nth-of-type(2)"
+    },
+    {
+     "wait": ".gdesign-published"
+    },
+    {
+     "top": ".gdesign-card"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "GeminiDesignsStateOlder",
+   "title": "עיצובים מ-Gemini: \"גרסאות קודמות (1)\" פתוח — התמונה, התאריך ו\"היה: צריך שינויים\" (לא נמחק)",
+   "titleEn": "Designs from Gemini: \"Older versions (1)\" open: the picture, the date and \"Was: Needs changes\" (never deleted)",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1200,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".gdesign-card"
+    },
+    {
+     "click": ".gdesigns > .row > button:nth-of-type(2)"
+    },
+    {
+     "wait": ".ddup-older"
+    },
+    {
+     "click": ".ddup-older summary"
+    },
+    {
+     "wait": ".ddup-old"
+    },
+    {
+     "top": ".gdesign-card:has(.ddup-older)"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "GeminiDesignsStateEmpty",
+   "title": "עיצובים מ-Gemini ריק: \"אין עיצובים שממתינים. צרו בקשת עיצוב והדביקו ב-Gemini.\"",
+   "titleEn": "Designs from Gemini, empty: \"No designs waiting. Make a design prompt and paste it into Gemini.\"",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals?*",
+     "method": "GET",
+     "json": {
+      "items": [],
+      "candidates": "design-proposals/candidates"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gdesigns > p.muted:not(.small)"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiDesignsStateLoading",
+   "title": "עיצובים מ-Gemini בטעינה: שורות דילוג ו\"טוען את העיצובים…\"",
+   "titleEn": "Designs from Gemini, loading: skeleton rows and \"Loading the designs…\"",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals?*",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "kind": "change",
+        "notes": "הכרטיס מראה קודם מה מחכה לאישור, ואחר כך את המשימות שרצות. בטלפון הכפתורים בשורה אחת מתחת לכותרת.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-a1",
+        "group": "g-20261212-a",
+        "title": "שיחת ניהול › כרטיס סטטוס — וריאנט A",
+        "screen": "שיחת ניהול",
+        "variant": "A",
+        "taskId": "r-20261211-31",
+        "receivedAt": {
+         "$ago": "40m"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "וריאנט קומפקטי: מונה אחד לכל סוג ופס צבע בצד הימני.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-a2",
+        "group": "g-20261212-a",
+        "title": "שיחת ניהול › כרטיס סטטוס — וריאנט B",
+        "screen": "שיחת ניהול",
+        "variant": "B",
+        "taskId": "r-20261211-31",
+        "receivedAt": {
+         "$ago": "40m"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "new",
+        "notes": "שדה נתיב, בדיקת כתיבה ומתג העתקה ל-Google Drive.",
+        "render": "no-browser",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-b1",
+        "group": "g-20261212-b",
+        "title": "הגדרות › תיקיית פרסום",
+        "screen": "הגדרות",
+        "taskId": "r-20261211-32",
+        "receivedAt": {
+         "$ago": "3h"
+        },
+        "state": "changes",
+        "note": "הכפתור הראשי צריך להיות בתחתית המסך בטלפון"
+       },
+       {
+        "kind": "change",
+        "notes": "כפתור השליחה גדל ל-44 פיקסלים, וצ'יפים של קבצים מעל השורה.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-h2",
+        "group": "g-20261212-h2",
+        "title": "צ'אט › שורת הכתיבה",
+        "screen": "צ'אט",
+        "taskId": "r-20261209-40",
+        "receivedAt": {
+         "$ago": "1h"
+        },
+        "state": "new",
+        "updateOf": "d-20261210-h1"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261210-h1",
+        "group": "g-20261210-h1",
+        "title": "צ'אט › שורת הכתיבה",
+        "screen": "צ'אט",
+        "taskId": "r-20261209-40",
+        "receivedAt": {
+         "$ago": "2d"
+        },
+        "state": "accepted"
+       },
+       {
+        "kind": "change",
+        "notes": "חיפוש מיידי עם הדגשה בתוצאות.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-c1",
+        "group": "g-20261211-c1",
+        "title": "תיבת משימות › חיפוש",
+        "screen": "תיבת משימות",
+        "taskId": "r-20261210-12",
+        "receivedAt": {
+         "$ago": "20h"
+        },
+        "state": "accepted"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261210-c0",
+        "group": "g-20261210-c0",
+        "title": "תיבת משימות › חיפוש",
+        "screen": "תיבת משימות",
+        "taskId": "r-20261210-12",
+        "receivedAt": {
+         "$ago": "2d"
+        },
+        "state": "superseded",
+        "was": "changes",
+        "supersededBy": "d-20261211-c1"
+       },
+       {
+        "kind": "new",
+        "notes": "",
+        "render": "failed",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-d1",
+        "group": "g-20261211-d1",
+        "title": "מסך ההורדות",
+        "screen": "הורדות",
+        "taskId": "r-20261210-14",
+        "receivedAt": {
+         "$ago": "22h"
+        },
+        "state": "accepted",
+        "renderError": "Timeout 30000ms exceeded"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-e1",
+        "group": "g-20261211-e1",
+        "title": "בריאות המחשב › כיבוי ועבודות כבדות",
+        "screen": "בריאות המחשב",
+        "taskId": "r-20261210-15",
+        "receivedAt": {
+         "$ago": "1d"
+        },
+        "state": "folder",
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\pc-health-r-20261210-15",
+         "at": {
+          "$ago": "5h"
+         }
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261209-f1",
+        "group": "g-20261209-f1",
+        "title": "יומן השימוש",
+        "screen": "שימוש",
+        "taskId": "r-20261208-08",
+        "receivedAt": {
+         "$ago": "3d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "2d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0611"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261208-f2",
+        "group": "g-20261208-f2",
+        "title": "ספריית מחקרים",
+        "screen": "מחקרים",
+        "taskId": "r-20261207-21",
+        "receivedAt": {
+         "$ago": "4d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "3d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0609"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261208-f3",
+        "group": "g-20261208-f3",
+        "title": "מסך הבית בטלפון",
+        "screen": "בית",
+        "taskId": "r-20261207-22",
+        "receivedAt": {
+         "$ago": "4d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "3d"
+         }
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261207-f4",
+        "group": "g-20261207-f4",
+        "title": "מודלים › צוות",
+        "screen": "מודלים",
+        "taskId": "r-20261206-30",
+        "receivedAt": {
+         "$ago": "5d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "4d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0605"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261207-f5",
+        "group": "g-20261207-f5",
+        "title": "נסיעות › טיסות",
+        "screen": "נסיעות",
+        "taskId": "r-20261206-31",
+        "receivedAt": {
+         "$ago": "5d"
+        },
+        "state": "folder",
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\travel-r-20261206-31",
+         "at": {
+          "$ago": "4d"
+         }
+        }
+       },
+       {
+        "kind": "new",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261206-g1",
+        "group": "g-20261206-g1",
+        "title": "מסך התחברות",
+        "screen": "התחברות",
+        "taskId": "r-20261205-02",
+        "receivedAt": {
+         "$ago": "6d"
+        },
+        "state": "rejected",
+        "note": "לא בסגנון של KesherAI: רקע בהיר"
+       }
+      ],
+      "candidates": "design-proposals/candidates"
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gdesigns .state-loading"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiDesignsStateError",
+   "title": "עיצובים מ-Gemini כשהמחשב לא עונה: הרשימה ריקה עם \"אין עיצובים שממתינים\" ולא מסך שבור",
+   "titleEn": "Designs from Gemini when the PC does not answer: the list is empty with \"No designs waiting\", not a broken page",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals?*",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "The design store could not be read."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gdesigns > p.muted:not(.small)"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiDesignsStateEn",
+   "title": "עיצובים מ-Gemini באנגלית: הממתינים עם תמונה ופעולות",
+   "titleEn": "Designs from Gemini in English: the waiting designs with pictures and actions",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 2200,
+    "phone": 3600
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals?*",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "kind": "change",
+        "notes": "The card shows what waits for approval first, then the running tasks. On the phone the buttons sit in one row under the title.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-a1",
+        "group": "g-20261212-a",
+        "title": "Lead chat › status card: variant A",
+        "screen": "Lead chat",
+        "variant": "A",
+        "taskId": "r-20261211-31",
+        "receivedAt": {
+         "$ago": "40m"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "A compact variant: one counter per kind and a colour bar on the right.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-a2",
+        "group": "g-20261212-a",
+        "title": "Lead chat › status card: variant B",
+        "screen": "Lead chat",
+        "variant": "B",
+        "taskId": "r-20261211-31",
+        "receivedAt": {
+         "$ago": "40m"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "new",
+        "notes": "A path field, a write check and a Google Drive copy switch.",
+        "render": "no-browser",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-b1",
+        "group": "g-20261212-b",
+        "title": "Settings › Publish folder",
+        "screen": "Settings",
+        "taskId": "r-20261211-32",
+        "receivedAt": {
+         "$ago": "3h"
+        },
+        "state": "changes",
+        "note": "The main button should sit at the bottom of the phone screen"
+       },
+       {
+        "kind": "change",
+        "notes": "The send button grows to 44 px, and file chips sit above the line.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-h2",
+        "group": "g-20261212-h2",
+        "title": "Chat › composer",
+        "screen": "Chat",
+        "taskId": "r-20261209-40",
+        "receivedAt": {
+         "$ago": "1h"
+        },
+        "state": "new",
+        "updateOf": "d-20261210-h1"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261210-h1",
+        "group": "g-20261210-h1",
+        "title": "Chat › composer",
+        "screen": "Chat",
+        "taskId": "r-20261209-40",
+        "receivedAt": {
+         "$ago": "2d"
+        },
+        "state": "accepted"
+       },
+       {
+        "kind": "change",
+        "notes": "Instant search with highlights in the results.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-c1",
+        "group": "g-20261211-c1",
+        "title": "Task inbox › search",
+        "screen": "Task inbox",
+        "taskId": "r-20261210-12",
+        "receivedAt": {
+         "$ago": "20h"
+        },
+        "state": "accepted"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261210-c0",
+        "group": "g-20261210-c0",
+        "title": "Task inbox › search",
+        "screen": "Task inbox",
+        "taskId": "r-20261210-12",
+        "receivedAt": {
+         "$ago": "2d"
+        },
+        "state": "superseded",
+        "was": "changes",
+        "supersededBy": "d-20261211-c1"
+       },
+       {
+        "kind": "new",
+        "notes": "",
+        "render": "failed",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-d1",
+        "group": "g-20261211-d1",
+        "title": "Downloads screen",
+        "screen": "Downloads",
+        "taskId": "r-20261210-14",
+        "receivedAt": {
+         "$ago": "22h"
+        },
+        "state": "accepted",
+        "renderError": "Timeout 30000ms exceeded"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-e1",
+        "group": "g-20261211-e1",
+        "title": "PC health › shutdown and heavy jobs",
+        "screen": "PC health",
+        "taskId": "r-20261210-15",
+        "receivedAt": {
+         "$ago": "1d"
+        },
+        "state": "folder",
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\pc-health-r-20261210-15",
+         "at": {
+          "$ago": "5h"
+         }
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261209-f1",
+        "group": "g-20261209-f1",
+        "title": "Usage log",
+        "screen": "Usage",
+        "taskId": "r-20261208-08",
+        "receivedAt": {
+         "$ago": "3d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "2d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0611"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261208-f2",
+        "group": "g-20261208-f2",
+        "title": "Research library",
+        "screen": "Research",
+        "taskId": "r-20261207-21",
+        "receivedAt": {
+         "$ago": "4d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "3d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0609"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261208-f3",
+        "group": "g-20261208-f3",
+        "title": "Phone home screen",
+        "screen": "Home",
+        "taskId": "r-20261207-22",
+        "receivedAt": {
+         "$ago": "4d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "3d"
+         }
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261207-f4",
+        "group": "g-20261207-f4",
+        "title": "Models › team",
+        "screen": "Models",
+        "taskId": "r-20261206-30",
+        "receivedAt": {
+         "$ago": "5d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "4d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0605"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261207-f5",
+        "group": "g-20261207-f5",
+        "title": "Travel › flights",
+        "screen": "Travel",
+        "taskId": "r-20261206-31",
+        "receivedAt": {
+         "$ago": "5d"
+        },
+        "state": "folder",
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\travel-r-20261206-31",
+         "at": {
+          "$ago": "4d"
+         }
+        }
+       },
+       {
+        "kind": "new",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261206-g1",
+        "group": "g-20261206-g1",
+        "title": "Sign-in screen",
+        "screen": "Sign-in",
+        "taskId": "r-20261205-02",
+        "receivedAt": {
+         "$ago": "6d"
+        },
+        "state": "rejected",
+        "note": "Not KesherAI's style: a light background"
+       }
+      ],
+      "candidates": "design-proposals/candidates"
+     }
+    },
+    {
+     "url": "**/api/design-proposals/publish-folder",
+     "method": "GET",
+     "json": {
+      "dir": "G:\\My Drive\\KesherAI",
+      "isDefault": false,
+      "check": {
+       "exists": true,
+       "writable": true,
+       "reason": "",
+       "looksLikeDrive": true
+      },
+      "approved": 3,
+      "lastBatch": {
+       "batchId": "b-20261212T040000Z-7c2e",
+       "at": {
+        "$ago": "6h"
+       },
+       "dir": "G:\\My Drive\\KesherAI",
+       "written": 4,
+       "failed": [
+        {
+         "id": "d-20261211-d1",
+         "error": "This design has no page to write."
+        }
+       ]
+      },
+      "drive": {
+       "available": true,
+       "on": true
+      },
+      "lastDrive": {
+       "uploaded": 9,
+       "total": 11,
+       "pending": [
+        {
+         "file": "tasks-search-r-20261210-12/board.html",
+         "error": "Drive quota for the day is used up"
+        },
+        {
+         "file": "tasks-search-r-20261210-12/phone.png"
+        }
+       ],
+       "link": "https://drive.google.com/drive/folders/1kesherDesignsBatch7c2e",
+       "designs": [
+        {
+         "folder": "pc-health-r-20261210-15",
+         "link": "https://drive.google.com/drive/folders/1kesherPcHealth",
+         "board": "https://drive.google.com/file/d/1kesherPcHealthBoard/view"
+        },
+        {
+         "folder": "travel-r-20261206-31",
+         "link": "https://drive.google.com/drive/folders/1kesherTravel",
+         "board": "https://drive.google.com/file/d/1kesherTravelBoard/view"
+        },
+        {
+         "folder": "chat-composer-r-20261209-40",
+         "link": "https://drive.google.com/drive/folders/1kesherComposer"
+        }
+       ]
+      },
+      "incoming": [
+       {
+        "id": "gi-1",
+        "file": "gemini-2026-12-12-lead-card.html",
+        "title": "Lead chat card (from a Gemini chat)",
+        "partial": false,
+        "savedAt": {
+         "$ago": "50m"
+        }
+       },
+       {
+        "id": "gi-2",
+        "file": "gemini-2026-12-11-settings.html",
+        "title": "Settings › Publish folder",
+        "partial": true,
+        "savedAt": {
+         "$ago": "1d"
+        }
+       },
+       {
+        "id": "gi-3",
+        "file": "gemini-2026-12-10-downloads.html",
+        "title": "Downloads screen",
+        "partial": false,
+        "savedAt": {
+         "$ago": "2d"
+        },
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\incoming-downloads",
+         "at": {
+          "$ago": "2d"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gdesign-card img.gdesign-img"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "GeminiDesignsStateDecidedEn",
+   "title": "עיצובים מ-Gemini › הוחלט באנגלית: תיקיית הפרסום והעיצובים שהוחלטו",
+   "titleEn": "Designs from Gemini › Decided in English: the publish folder and the decided designs",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 2600,
+    "phone": 4200
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals?*",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "kind": "change",
+        "notes": "The card shows what waits for approval first, then the running tasks. On the phone the buttons sit in one row under the title.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-a1",
+        "group": "g-20261212-a",
+        "title": "Lead chat › status card: variant A",
+        "screen": "Lead chat",
+        "variant": "A",
+        "taskId": "r-20261211-31",
+        "receivedAt": {
+         "$ago": "40m"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "A compact variant: one counter per kind and a colour bar on the right.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-a2",
+        "group": "g-20261212-a",
+        "title": "Lead chat › status card: variant B",
+        "screen": "Lead chat",
+        "variant": "B",
+        "taskId": "r-20261211-31",
+        "receivedAt": {
+         "$ago": "40m"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "new",
+        "notes": "A path field, a write check and a Google Drive copy switch.",
+        "render": "no-browser",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-b1",
+        "group": "g-20261212-b",
+        "title": "Settings › Publish folder",
+        "screen": "Settings",
+        "taskId": "r-20261211-32",
+        "receivedAt": {
+         "$ago": "3h"
+        },
+        "state": "changes",
+        "note": "The main button should sit at the bottom of the phone screen"
+       },
+       {
+        "kind": "change",
+        "notes": "The send button grows to 44 px, and file chips sit above the line.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261212-h2",
+        "group": "g-20261212-h2",
+        "title": "Chat › composer",
+        "screen": "Chat",
+        "taskId": "r-20261209-40",
+        "receivedAt": {
+         "$ago": "1h"
+        },
+        "state": "new",
+        "updateOf": "d-20261210-h1"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261210-h1",
+        "group": "g-20261210-h1",
+        "title": "Chat › composer",
+        "screen": "Chat",
+        "taskId": "r-20261209-40",
+        "receivedAt": {
+         "$ago": "2d"
+        },
+        "state": "accepted"
+       },
+       {
+        "kind": "change",
+        "notes": "Instant search with highlights in the results.",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-c1",
+        "group": "g-20261211-c1",
+        "title": "Task inbox › search",
+        "screen": "Task inbox",
+        "taskId": "r-20261210-12",
+        "receivedAt": {
+         "$ago": "20h"
+        },
+        "state": "accepted"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261210-c0",
+        "group": "g-20261210-c0",
+        "title": "Task inbox › search",
+        "screen": "Task inbox",
+        "taskId": "r-20261210-12",
+        "receivedAt": {
+         "$ago": "2d"
+        },
+        "state": "superseded",
+        "was": "changes",
+        "supersededBy": "d-20261211-c1"
+       },
+       {
+        "kind": "new",
+        "notes": "",
+        "render": "failed",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-d1",
+        "group": "g-20261211-d1",
+        "title": "Downloads screen",
+        "screen": "Downloads",
+        "taskId": "r-20261210-14",
+        "receivedAt": {
+         "$ago": "22h"
+        },
+        "state": "accepted",
+        "renderError": "Timeout 30000ms exceeded"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261211-e1",
+        "group": "g-20261211-e1",
+        "title": "PC health › shutdown and heavy jobs",
+        "screen": "PC health",
+        "taskId": "r-20261210-15",
+        "receivedAt": {
+         "$ago": "1d"
+        },
+        "state": "folder",
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\pc-health-r-20261210-15",
+         "at": {
+          "$ago": "5h"
+         }
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261209-f1",
+        "group": "g-20261209-f1",
+        "title": "Usage log",
+        "screen": "Usage",
+        "taskId": "r-20261208-08",
+        "receivedAt": {
+         "$ago": "3d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "2d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0611"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261208-f2",
+        "group": "g-20261208-f2",
+        "title": "Research library",
+        "screen": "Research",
+        "taskId": "r-20261207-21",
+        "receivedAt": {
+         "$ago": "4d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "3d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0609"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261208-f3",
+        "group": "g-20261208-f3",
+        "title": "Phone home screen",
+        "screen": "Home",
+        "taskId": "r-20261207-22",
+        "receivedAt": {
+         "$ago": "4d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "3d"
+         }
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261207-f4",
+        "group": "g-20261207-f4",
+        "title": "Models › team",
+        "screen": "Models",
+        "taskId": "r-20261206-30",
+        "receivedAt": {
+         "$ago": "5d"
+        },
+        "state": "published",
+        "published": {
+         "at": {
+          "$ago": "4d"
+         },
+         "doc": "KesherAI design doc",
+         "version": "v-0605"
+        }
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261207-f5",
+        "group": "g-20261207-f5",
+        "title": "Travel › flights",
+        "screen": "Travel",
+        "taskId": "r-20261206-31",
+        "receivedAt": {
+         "$ago": "5d"
+        },
+        "state": "folder",
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\travel-r-20261206-31",
+         "at": {
+          "$ago": "4d"
+         }
+        }
+       },
+       {
+        "kind": "new",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261206-g1",
+        "group": "g-20261206-g1",
+        "title": "Sign-in screen",
+        "screen": "Sign-in",
+        "taskId": "r-20261205-02",
+        "receivedAt": {
+         "$ago": "6d"
+        },
+        "state": "rejected",
+        "note": "Not KesherAI's style: a light background"
+       }
+      ],
+      "candidates": "design-proposals/candidates"
+     }
+    },
+    {
+     "url": "**/api/design-proposals/publish-folder",
+     "method": "GET",
+     "json": {
+      "dir": "G:\\My Drive\\KesherAI",
+      "isDefault": false,
+      "check": {
+       "exists": true,
+       "writable": true,
+       "reason": "",
+       "looksLikeDrive": true
+      },
+      "approved": 3,
+      "lastBatch": {
+       "batchId": "b-20261212T040000Z-7c2e",
+       "at": {
+        "$ago": "6h"
+       },
+       "dir": "G:\\My Drive\\KesherAI",
+       "written": 4,
+       "failed": [
+        {
+         "id": "d-20261211-d1",
+         "error": "This design has no page to write."
+        }
+       ]
+      },
+      "drive": {
+       "available": true,
+       "on": true
+      },
+      "lastDrive": {
+       "uploaded": 9,
+       "total": 11,
+       "pending": [
+        {
+         "file": "tasks-search-r-20261210-12/board.html",
+         "error": "Drive quota for the day is used up"
+        },
+        {
+         "file": "tasks-search-r-20261210-12/phone.png"
+        }
+       ],
+       "link": "https://drive.google.com/drive/folders/1kesherDesignsBatch7c2e",
+       "designs": [
+        {
+         "folder": "pc-health-r-20261210-15",
+         "link": "https://drive.google.com/drive/folders/1kesherPcHealth",
+         "board": "https://drive.google.com/file/d/1kesherPcHealthBoard/view"
+        },
+        {
+         "folder": "travel-r-20261206-31",
+         "link": "https://drive.google.com/drive/folders/1kesherTravel",
+         "board": "https://drive.google.com/file/d/1kesherTravelBoard/view"
+        },
+        {
+         "folder": "chat-composer-r-20261209-40",
+         "link": "https://drive.google.com/drive/folders/1kesherComposer"
+        }
+       ]
+      },
+      "incoming": [
+       {
+        "id": "gi-1",
+        "file": "gemini-2026-12-12-lead-card.html",
+        "title": "Lead chat card (from a Gemini chat)",
+        "partial": false,
+        "savedAt": {
+         "$ago": "50m"
+        }
+       },
+       {
+        "id": "gi-2",
+        "file": "gemini-2026-12-11-settings.html",
+        "title": "Settings › Publish folder",
+        "partial": true,
+        "savedAt": {
+         "$ago": "1d"
+        }
+       },
+       {
+        "id": "gi-3",
+        "file": "gemini-2026-12-10-downloads.html",
+        "title": "Downloads screen",
+        "partial": false,
+        "savedAt": {
+         "$ago": "2d"
+        },
+        "folder": {
+         "path": "G:\\My Drive\\KesherAI\\incoming-downloads",
+         "at": {
+          "$ago": "2d"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gdesign-card"
+    },
+    {
+     "click": ".gdesigns > .row > button:nth-of-type(2)"
+    },
+    {
+     "wait": ".gdesign-published"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "GeminiDesignsStateEmptyEn",
+   "title": "עיצובים מ-Gemini ריק באנגלית: \"No designs waiting\"",
+   "titleEn": "Designs from Gemini, empty, in English: \"No designs waiting\"",
+   "route": "#/research/designs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals?*",
+     "method": "GET",
+     "json": {
+      "items": [],
+      "candidates": "design-proposals/candidates"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gdesigns > p.muted:not(.small)"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
