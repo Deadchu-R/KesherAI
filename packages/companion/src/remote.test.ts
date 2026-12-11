@@ -115,8 +115,13 @@ test("the state is saved before a command runs, and the rate limit survives a re
   r.stop();
   const send = async (id: string) => hub.queue.push((await sealMessage({ from: "phone1", to: "comp1", kind: "companion_cmd" }, makeCompanionCmd("companion-restart", id, NOW), phone.privateKey, hub.companionKey)) as unknown as CompanionEnvelope);
   for (const id of ["a1", "a2", "a3", "a4", "a5", "a6"]) await send(id);
-  await r.pollOnce();
-  await r.pollOnce();
+  // The pairing starts its own background poll only after its save, which can land after the stop above; while that
+  // poll runs, pollOnce returns at once (busy). Poll until all six ran (two polls of five and one), then stop again.
+  await waitFor(async () => {
+    await r.pollOnce();
+    return ran.length >= 6;
+  });
+  r.stop();
   assert.equal(ran.length, 6, "six commands fit in the window");
   assert.ok(savedBeforeRun.every(Boolean), "the replay memory and the rate count are on disk before each command runs");
   // The Companion restarts (a new object reads the file): the seventh command is still refused.
