@@ -166,6 +166,8 @@ export interface ConversationParts {
   translator?: Translator;
   /** Saves the settings. */
   persist: () => Promise<void>;
+  /** True while a game runs on this PC (game-signal.ts), read on each light job. */
+  gameRunning?: () => boolean | Promise<boolean>;
 }
 
 /**
@@ -258,6 +260,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     translatorModel: (pick: string) => translatorModelId(sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })), pick),
     // The distill layer's small model (agent distill.ts; Settings → Chats → Model team): a chosen GGUF file loaded
     // only for the call, else the model already beside the main one. Not in a self-work worker (not its engine).
+    ...(p.gameRunning ? { gameRunning: p.gameRunning } : {}),
     ...(worker ? {} : { distillAsk: distillAsk({ file: () => config.distill?.model, beside: () => sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })).endpoint(), engine: () => llamaOnDemand({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs }) }) }),
     tor,
     faults,

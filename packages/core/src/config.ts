@@ -516,10 +516,11 @@ export const KesherConfigSchema = z.object({
    */
   distill: z.object({ on: z.boolean().optional(), model: z.string().max(1000).optional(), minChars: z.number().int().min(1000).max(100_000).optional() }).optional(),
   /**
-   * Light jobs for the small non-reasoning local model (light-model.ts): a better chat title after the first message.
-   * Uses the distill model (above). Off unless `on`; `perHour` caps the calls (default 30).
+   * Light jobs for the small non-reasoning local model (light-model.ts), each off unless its switch is true: `on` a
+   * better chat title after the first message, `tags` topic tags for a saved chat, `query` a long knowledge question
+   * rewritten as a short search query. Uses the distill model (above); `perHour` caps the calls (default 30).
    */
-  light: z.object({ on: z.boolean().optional(), perHour: z.number().int().min(1).max(600).optional() }).optional(),
+  light: z.object({ on: z.boolean().optional(), tags: z.boolean().optional(), query: z.boolean().optional(), perHour: z.number().int().min(1).max(600).optional() }).optional(),
   /** Background commands are stopped (newest first) when the computer runs low on memory (background-commands.ts). On unless false. */
   stopOnLowMemory: z.boolean().optional(),
   /**

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { LightJobsRow, type LightJobs, type LightJobsChange } from "./LightJobsRow";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -20,6 +21,8 @@ export function ModelTeamSection() {
   const [shortAnswers, setShortAnswers] = useState(true);
   const [stopOnLow, setStopOnLow] = useState(true);
   const [guardAdvise, setGuardAdvise] = useState(true);
+  // The small model's light jobs (light-model.ts): titles, tags, query rewrite; each off by default.
+  const [light, setLight] = useState<LightJobs | null>(null);
   // Long command output shortened by a small local model (agent distill.ts): off by default; "" = the model beside.
   const [distill, setDistill] = useState(false);
   const [distillModel, setDistillModel] = useState("");
@@ -27,6 +30,9 @@ export function ModelTeamSection() {
   const [models, setModels] = useState<Model[]>([]);
   // Downloaded translation models (TranslateGemma…): chosen by file, loaded beside the main model when needed.
   const [files, setFiles] = useState<Array<{ path: string; name: string }>>([]);
+  useEffect(() => {
+    void api<LightJobs>("/api/light-jobs").then(setLight, () => undefined);
+  }, []);
   useEffect(() => {
     void api<{ translator: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; stopOnLowMemory?: boolean; runGuardAdvise?: boolean; distill?: boolean; distillModel?: string }>("/api/model-team").then((r) => {
       setTranslator(r.translator);
@@ -67,6 +73,10 @@ export function ModelTeamSection() {
     if (body.distill !== undefined) setDistill(body.distill);
     if (body.distillModel !== undefined) setDistillModel(body.distillModel);
     void api("/api/model-team", { method: "PUT", body }).catch((e: Error) => toast(e.message));
+  };
+  const saveLight = (change: LightJobsChange) => {
+    setLight((v) => (v ? { ...v, ...change } : v));
+    void api<LightJobs>("/api/light-jobs", { method: "PUT", body: change }).then(setLight, (e: Error) => toast(e.message));
   };
   const saveStopOnLow = (on: boolean) => {
     setStopOnLow(on);
@@ -125,6 +135,12 @@ export function ModelTeamSection() {
             {ggufs.map((f) => <option key={f.path} value={f.path}>{f.name} ({L("נטען רק לקריאה", "loaded only for the call")})</option>)}
           </select>
         </label>
+      )}
+      {light && (
+        <>
+          <h3 dir="auto">🪶 {L("עבודות קלות למודל קטן", "Small-model light jobs")}</h3>
+          <LightJobsRow value={light} save={saveLight} />
+        </>
       )}
       <label className="row">
         <input type="checkbox" checked={guardAdvise} onChange={(e) => saveGuard(e.target.checked)} />

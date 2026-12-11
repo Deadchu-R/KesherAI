@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LightCeiling, cleanQuery, cleanTags, cleanTitle, lightJob } from "./light-model.js";
+import { LightCeiling, LightJobs, cleanQuery, cleanTags, cleanTitle, lightJob, lightSwitchOn, worthRewriting } from "./light-model.js";
 
 const signal = new AbortController().signal;
 
@@ -45,4 +45,65 @@ test("lightJob cuts the input and returns tags as an array", async () => {
   const ask = async (r: { user: string }) => ((seen = r.user), "aa, bb");
   assert.deepEqual(await lightJob({ ask, ceiling: new LightCeiling(5), kind: "tags", text: "z".repeat(5000), signal }), ["aa", "bb"]);
   assert.equal(seen.length, 1500);
+});
+
+
+test("each light job has its own switch, all off by default", () => {
+  assert.equal(lightSwitchOn(undefined, "title"), false);
+  assert.equal(lightSwitchOn({ on: true }, "tags"), false);
+  assert.equal(lightSwitchOn({ tags: true }, "tags"), true);
+  assert.equal(lightSwitchOn({ tags: true }, "query"), false);
+  assert.equal(lightSwitchOn({ query: true }, "query"), true);
+});
+
+test("only a sentence is worth rewriting, not a few keywords", () => {
+  assert.equal(worthRewriting("rome museums"), false);
+  assert.equal(worthRewriting("what did the lecture say about the french revolution causes"), true);
+  assert.equal(worthRewriting("מה אמרו בהרצאה על הסיבות למהפכה הצרפתית"), true);
+});
+
+test("LightJobs: off, no model and a running game load nothing; the ceiling counts all jobs", async () => {
+  let calls = 0;
+  const ask = async () => ((calls++), "Rome, Food, Wine");
+  let settings: { on?: boolean; tags?: boolean; query?: boolean; perHour?: number } = {};
+  let game = false;
+  let model = true;
+  const jobs = new LightJobs({ ask: () => (model ? ask : undefined), settings: () => settings, gameRunning: () => game, now: () => 0 });
+  assert.equal(await jobs.run("tags", "a trip to rome", signal), undefined);
+  assert.equal(jobs.lastSkip, "off");
+  settings = { tags: true, query: true, perHour: 2 };
+  model = false;
+  assert.equal(await jobs.run("tags", "a trip to rome", signal), undefined);
+  assert.equal(jobs.lastSkip, "no-model");
+  model = true;
+  game = true;
+  assert.equal(await jobs.run("tags", "a trip to rome", signal), undefined);
+  assert.equal(jobs.lastSkip, "game");
+  assert.equal(calls, 0);
+  game = false;
+  assert.deepEqual(await jobs.run("tags", "a trip to rome", signal), ["rome", "food", "wine"]);
+  assert.equal(jobs.lastSkip, undefined);
+  assert.equal(await jobs.run("query", "where to eat in rome near the colosseum tonight", signal), "Rome, Food, Wine");
+  assert.equal(await jobs.run("tags", "again", signal), undefined);
+  assert.equal(jobs.lastSkip, "ceiling");
+  assert.equal(calls, 2);
+  assert.equal(jobs.usedThisHour(), 2);
+});
+
+test("LightJobs: a game check that fails counts as a game (nothing loads)", async () => {
+  let calls = 0;
+  const jobs = new LightJobs({ ask: () => async () => ((calls++), "x y"), settings: () => ({ on: true }), gameRunning: () => Promise.reject(new Error("unreadable")) });
+  assert.equal(await jobs.run("title", "hello there", signal), undefined);
+  assert.equal(jobs.lastSkip, "game");
+  assert.equal(calls, 0);
+});
+
+test("LightJobs: a raised hourly limit keeps the calls already made", async () => {
+  let settings = { on: true, perHour: 1 };
+  const jobs = new LightJobs({ ask: () => async () => "A title", settings: () => settings, gameRunning: () => false, now: () => 0 });
+  assert.equal(await jobs.run("title", "first", signal), "A title");
+  assert.equal(await jobs.run("title", "second", signal), undefined);
+  settings = { on: true, perHour: 2 };
+  assert.equal(await jobs.run("title", "third", signal), "A title");
+  assert.equal(await jobs.run("title", "fourth", signal), undefined);
 });

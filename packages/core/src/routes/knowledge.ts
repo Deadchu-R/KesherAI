@@ -36,7 +36,15 @@ export async function knowledgeRoutes(app: FastifyInstance, s: KesherServices): 
   app.post<{ Body: { query?: string; base?: string; limit?: number } }>("/api/knowledge/search", async (req, reply) => {
     const q = String(req.body?.query ?? "").trim();
     if (!q) return reply.code(400).send({ error: "Type something to search for." });
-    return { hits: await s.knowledge.search(q, req.body?.base, Math.min(30, Math.max(1, Number(req.body?.limit ?? 8)))) };
+    const limit = Math.min(30, Math.max(1, Number(req.body?.limit ?? 8)));
+    // A long question goes through the small model's query rewrite first when Settings turn it on (light-model.ts);
+    // when the short query finds nothing, the question as typed is searched, so the rewrite never loses a result.
+    const rewritten = await s.conversations.rewriteQuery(q, AbortSignal.timeout(30_000)).catch(() => undefined);
+    if (rewritten) {
+      const hits = await s.knowledge.search(rewritten, req.body?.base, limit);
+      if (hits.length) return { hits, rewritten };
+    }
+    return { hits: await s.knowledge.search(q, req.body?.base, limit) };
   });
   app.post<{ Body: Partial<KnowledgeBase> & { name?: string } }>("/api/knowledge", { preHandler: local }, async (req, reply) => {
     const b = req.body ?? {};

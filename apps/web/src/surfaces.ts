@@ -576,6 +576,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./settings/AutonomyBudgetSurface").then((m) => ({ default: m.AutonomyBudgetPanel })),
     tools: ["autonomy_budget_status"],
   }),
+  // Settings › Model team › light jobs (light_jobs_status): titles, tags and query rewrite for the small model (settings/LightJobsSurface.tsx).
+  viewSurface({
+    id: "light-jobs",
+    title: { he: "עבודות קלות למודל קטן", en: "Small-model light jobs" },
+    kinds: ["light-jobs"],
+    card: () => import("./settings/LightJobsSurface").then((m) => ({ default: m.LightJobsCard })),
+    panel: () => import("./settings/LightJobsSurface").then((m) => ({ default: m.LightJobsPanel })),
+    tools: ["light_jobs_status"],
+  }),
   // Settings › Task inbox's "when a provider hits its limit" (limit_fallback_status): the switch, the order, who waits for a reset (settings/LimitFallbackSurface.tsx).
   viewSurface({
     id: "limit-fallback",
