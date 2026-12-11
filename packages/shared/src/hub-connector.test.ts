@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONNECTOR_LIMITS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, GEMINI_CONNECTOR_OPS, mapConnectorText, parseConnectorAnswer, parseConnectorQuery, sentUnconfirmed } from "./hub-connector.js";
 import { DEFAULT_OPT_IN, cleanOptIn, parseSealedBody } from "./hub-protocol.js";
+import { BUILT_NOTE_MAX, cleanBuiltNote } from "./built-note.js";
 
 test("connector queries: only the listed ops and the hub page's actions; ids and fields checked", () => {
   assert.deepEqual(parseConnectorQuery({ queryId: "q1", op: "tasks", filter: "weird" }), { queryId: "q1", op: "tasks", filter: "all" });
@@ -171,4 +172,13 @@ test("sentUnconfirmed: a timed-out write is 'sent, not yet confirmed'; a read is
   assert.match(research.text, /same topic/);
   assert.doesNotMatch(research.text, /\(\)/, "no empty parentheses without a reason");
   assert.ok(sentUnconfirmed("add", "x".repeat(900))!.text.length < 500);
+});
+
+test("connector action done (already built): an optional note, cleaned to one short line; the hub command keeps it too", () => {
+  assert.deepEqual(parseConnectorQuery({ queryId: "q1", op: "action", taskId: "r-1", action: "done" }), { queryId: "q1", op: "action", taskId: "r-1", action: "done" });
+  assert.deepEqual(parseConnectorQuery({ queryId: "q1", op: "action", taskId: "r-1", action: "done", note: "  commit 35a18b84\nin x.ts " }), { queryId: "q1", op: "action", taskId: "r-1", action: "done", note: "commit 35a18b84 in x.ts" });
+  assert.equal(cleanBuiltNote("x".repeat(500))!.length, BUILT_NOTE_MAX);
+  assert.equal(cleanBuiltNote("   "), undefined);
+  assert.equal(cleanBuiltNote(42), undefined);
+  assert.deepEqual(parseSealedBody({ type: "command", commandId: "c1", action: "inbox-built", taskId: "r-1", note: "apps/a.ts\u0007" }, "command"), { type: "command", commandId: "c1", action: "inbox-built", taskId: "r-1", note: "apps/a.ts" });
 });

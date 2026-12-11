@@ -8,6 +8,7 @@
  * the phone page share one copy.
  */
 import { cleanAgentLabel, type AgentLabel } from "./agent-label.js";
+import { cleanBuiltNote } from "./built-note.js";
 import { parseAssignTo, type AssignTo } from "./task-assign.js";
 import { cleanAwayNote, type AwayNote } from "./device-status.js";
 import { cleanDowntime, cleanQuietHint, type DowntimeRecord, type QuietHint } from "./pc-downtime.js";
@@ -266,7 +267,7 @@ export type SealedBody =
    * user's yes to stopping a running task or running a finished one again (task-assign.ts). An `assign` with `model`
    * (to `antigravity`) only picks the model the task runs on ("" = the default for its kind; inbox-models.ts).
    */
-  | { type: "command"; commandId: string; action: HubCommandAction; taskId: string; label?: AgentLabel; to?: AssignTo; confirm?: boolean; on?: boolean; board?: HubBoardCommand; model?: string }
+  | { type: "command"; commandId: string; action: HubCommandAction; taskId: string; label?: AgentLabel; to?: AssignTo; confirm?: boolean; on?: boolean; board?: HubBoardCommand; model?: string; note?: string }
   /** The PC's answer to a command: done, or why not (a short line); `ask`: an `assign` that needs the user's yes. */
   | { type: "command_result"; commandId: string; taskId: string; ok: boolean; text: string; ask?: "running" | "finished" }
   | { type: "cloud_started"; taskId: string; sessionUrl?: string; error?: string }
@@ -339,14 +340,15 @@ export interface HubAskNote {
  * a task or a work-list item to another executor ("Who does it", task-assign.ts). `inbox-ask` makes the PC ask again
  * "Run this task in Antigravity?" for a task whose earlier ask expired (one ask, nothing runs until Run is pressed).
  */
-export type HubCommandAction = "inbox-run" | "inbox-cancel" | "inbox-ask" | "inbox-queue" | "inbox-unqueue" | "inbox-asknext" | "agent-label" | "assign" | "board";
+export type HubCommandAction = "inbox-run" | "inbox-cancel" | "inbox-ask" | "inbox-queue" | "inbox-unqueue" | "inbox-asknext" | "inbox-built" | "agent-label" | "assign" | "board";
 
 /**
  * Queue commands (task-inbox queue per executor, inbox-queue.ts): `inbox-queue` adds a task to its executor's line,
  * `inbox-unqueue` takes it out; `inbox-asknext` sets "ask before the next task" for the executor named in `taskId`
- * (`antigravity` or `local`) to `on`.
+ * (`antigravity` or `local`) to `on`. `inbox-built` marks a task "already built" (it ends as done without a run), with
+ * an optional `note` (a commit or file, see `cleanBuiltNote`).
  */
-export const HUB_COMMAND_ACTIONS: readonly HubCommandAction[] = ["inbox-run", "inbox-cancel", "inbox-ask", "inbox-queue", "inbox-unqueue", "inbox-asknext", "agent-label", "assign", "board"];
+export const HUB_COMMAND_ACTIONS: readonly HubCommandAction[] = ["inbox-run", "inbox-cancel", "inbox-ask", "inbox-queue", "inbox-unqueue", "inbox-asknext", "inbox-built", "agent-label", "assign", "board"];
 
 /**
  * One approval waiting on a PC, as the hub page's "Waiting for you" shows it: what (the chat or task, the tool and a
@@ -817,6 +819,10 @@ export function parseSealedBody(x: unknown, kind: SealedKind): SealedBody | null
         return to ? { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId, to, ...(b.confirm === true ? { confirm: true } : {}), ...(model !== undefined ? { model } : {}) } : null;
       }
       if (b.action === "agent-label") return { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId, label: cleanAgentLabel(b.label) };
+      if (b.action === "inbox-built") {
+        const note = cleanBuiltNote(b.note);
+        return { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId, ...(note ? { note } : {}) };
+      }
       return { type: "command", commandId: b.commandId, action: b.action as HubCommandAction, taskId: b.taskId };
     case "companion_cmd":
       return parseCompanionCmd(b);

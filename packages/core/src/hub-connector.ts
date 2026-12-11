@@ -59,7 +59,7 @@ export interface ConnectorDeps {
   /** The agents this PC has. */
   agents?: () => HubAgent[];
   /** Run / queue / take out / cancel-or-stop, as from the phone (hub-commands.ts). */
-  inboxCommand?: (action: HubCommandAction, taskId: string, from: { id: string; kind: string }) => Promise<{ ok: boolean; text: string }>;
+  inboxCommand?: (action: HubCommandAction, taskId: string, from: { id: string; kind: string }, on?: boolean, note?: string) => Promise<{ ok: boolean; text: string }>;
   /** "Who does it" (task-assign.ts). */
   assign?: (taskId: string, to: AssignTo, confirm: boolean) => Promise<AssignResult>;
   /** "+ Task": a new inbox task (inbox-runner.ts `add`). */
@@ -108,7 +108,7 @@ export interface ConnectorDeps {
 }
 
 /** The connector's actions as the hub page's commands. */
-const ACTION_COMMAND: Record<"run" | "queue" | "unqueue" | "stop", HubCommandAction> = { run: "inbox-run", queue: "inbox-queue", unqueue: "inbox-unqueue", stop: "inbox-cancel" };
+const ACTION_COMMAND: Record<"run" | "queue" | "unqueue" | "stop" | "done", HubCommandAction> = { run: "inbox-run", queue: "inbox-queue", unqueue: "inbox-unqueue", stop: "inbox-cancel", done: "inbox-built" };
 
 /** How many last good answers the fast lane keeps. */
 const LANE_MEMORY_MAX = 64;
@@ -417,7 +417,7 @@ export class ConnectorDesk {
           return { ok: r.ok, text: r.ask ? `${r.text} (call again with confirm: true to go on)` : r.text };
         }
         if (!this.deps.inboxCommand || !q.action) return { ok: false, text: "This PC has no task inbox." };
-        return this.deps.inboxCommand(ACTION_COMMAND[q.action], id, FROM);
+        return this.deps.inboxCommand(ACTION_COMMAND[q.action], id, FROM, false, q.action === "done" ? q.note : undefined);
       }
     }
   }

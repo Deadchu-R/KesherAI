@@ -52,3 +52,14 @@ test("inbox-run: a press that waits behind another run says Queued, still ok (th
   assert.equal(r.ok, true);
   assert.match(r.text, /^Queued/);
 });
+
+test("inbox-built: marks the task already built with its note; a PC without it says so", async () => {
+  const { d } = inbox();
+  const marked: string[] = [];
+  d.built = async (id, note) => void marked.push(`${id} ${note ?? "-"}`);
+  assert.deepEqual(await inboxCommand(d, "inbox-built", "agy-1", { id: "dphone" }, false, "abc123"), { ok: true, text: "Marked as already built." });
+  assert.equal((await inboxCommand(d, "inbox-built", "d-rec", { id: "dphone" })).ok, true);
+  assert.deepEqual(marked, ["agy-1 abc123", "agy-1 -"]);
+  delete d.built;
+  assert.equal((await inboxCommand(d, "inbox-built", "agy-1", { id: "dphone" })).ok, false);
+});

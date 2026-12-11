@@ -14,6 +14,7 @@ import { BATCH_REMOTE, parseBatchGet } from "./gemini-batch-remote.js";
 import type { ProviderQuota } from "./provider-quotas.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo, type AssignTo } from "./task-assign.js";
+import { cleanBuiltNote } from "./built-note.js";
 import type { StepNote } from "./task-steps.js";
 import { AGENT_STATES, ATTENTION_REASONS, type AgentState, type AttentionReason } from "./agent-board.js";
 
@@ -77,10 +78,10 @@ export type ConnectorKind = "research" | "deep-research" | "design" | "code" | "
 
 export const CONNECTOR_KINDS: readonly ConnectorKind[] = ["research", "deep-research", "design", "code", "task"];
 
-/** The task actions the hub page already offers, and nothing else: Run, add to / take out of the queue, Stop, "Who does it". */
-export type ConnectorAction = "run" | "queue" | "unqueue" | "stop" | "assign";
+/** The task actions the hub page already offers, and nothing else: Run, add to / take out of the queue, Stop, "Who does it", "Already built" (`done`). */
+export type ConnectorAction = "run" | "queue" | "unqueue" | "stop" | "assign" | "done";
 
-export const CONNECTOR_ACTIONS: readonly ConnectorAction[] = ["run", "queue", "unqueue", "stop", "assign"];
+export const CONNECTOR_ACTIONS: readonly ConnectorAction[] = ["run", "queue", "unqueue", "stop", "assign", "done"];
 
 /** Which tasks `tasks` lists: still to do (waiting, queued, deferred), running now, ended, or all of them. */
 export type ConnectorFilter = "open" | "running" | "ended" | "all";
@@ -221,6 +222,8 @@ export interface ConnectorQuery {
   action?: ConnectorAction;
   to?: AssignTo;
   confirm?: boolean;
+  /** `action` `done` ("already built"): an optional commit or file that shows it (see `cleanBuiltNote`). */
+  note?: string;
   /** `approve`: the chat and the request (from `approvals`), the decision, and for `allow` how long to keep allowing that tool in that chat. */
   conversationId?: string;
   requestId?: string;
@@ -455,6 +458,10 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
     case "action": {
       if (typeof q.taskId !== "string" || !ID.test(q.taskId) || !CONNECTOR_ACTIONS.includes(q.action as ConnectorAction)) return null;
       const action = q.action as ConnectorAction;
+      if (action === "done") {
+        const note = cleanBuiltNote(q.note);
+        return { ...base, taskId: q.taskId, action, ...(note ? { note } : {}) };
+      }
       if (action !== "assign") return { ...base, taskId: q.taskId, action };
       const to = parseAssignTo(q.to);
       return to ? { ...base, taskId: q.taskId, action, to, ...(q.confirm === true ? { confirm: true } : {}) } : null;

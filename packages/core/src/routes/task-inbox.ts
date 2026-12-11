@@ -369,6 +369,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   // Settings › Connections › Claude Code: check the install and the login again (Claude Code's own `auth status`).
   app.post("/api/task-inbox/claude/check", async (_req, reply) => (await inbox.claudeCheckNow()) ?? reply.code(404).send({ error: "Claude Code is not available here." }));
   app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/stop", async (req) => ({ stopped: await inbox.stop(req.params.id) }));
+  // "Already built": the feature is found in the code; the task ends as done with an optional commit or file note.
+  app.post<{ Params: { id: string }; Body: { note?: unknown } }>("/api/task-inbox/tasks/:id/built", async (req, reply) => inbox.markBuilt(req.params.id, typeof req.body?.note === "string" ? req.body.note : undefined).catch((e) => failed(reply, e)));
   app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/skip", async (req, reply) => inbox.skip(req.params.id).catch((e) => failed(reply, e)));
   app.post<{ Params: { id: string }; Body: { to?: string } }>("/api/task-inbox/tasks/:id/reassign", async (req, reply) => {
     const ALL = ["local", "opus", "antigravity", "gemini", "opencode", "ghostcli", "gemini-code", "claude"] as const;

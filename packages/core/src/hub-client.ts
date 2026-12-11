@@ -171,7 +171,7 @@ export interface HubClientDeps {
    */
   /** The inbox's "ask before the next task" settings per executor (reported with each task). */
   inboxAskNext?: () => { antigravity: boolean; local: boolean };
-  inboxCommand?: (action: HubCommandAction, taskId: string, from: { id: string; kind: string }, on?: boolean) => Promise<{ ok: boolean; text: string }>;
+  inboxCommand?: (action: HubCommandAction, taskId: string, from: { id: string; kind: string }, on?: boolean, note?: string) => Promise<{ ok: boolean; text: string }>;
   /** "Who does it" for a task or a work-list item, from the owner's phone or hub page (task-assign.ts). */
   assign?: (taskId: string, to: AssignTo, confirm: boolean) => Promise<AssignResult>;
   /** The models Antigravity offers (names, inbox-models.ts `pickableModels`), sent with tasks that have not started. */
@@ -396,7 +396,7 @@ export function hubInboxTask(t: InboxTaskView, now: number, order: { priority?: 
   // A local task the local agent has claimed on the board is running (the queue keeps it "queued" until it ends).
   if (state === "waiting" && t.runBy === "local" && t.boardState === "claimed") state = "running";
   const ended = state === "done" || state === "partial" || state === "failed";
-  const result = (ended ? (t.status === "skipped" ? "Skipped." : t.status === "declined" ? t.note : (t.summary ?? t.note)) : t.status === "needs-approval" ? "Waits for an approval on the PC or the phone." : t.note)?.replace(/\s+/g, " ").trim().slice(0, 300);
+  const result = (ended ? (t.status === "skipped" ? "Skipped." : t.status === "declined" || t.built ? t.note : (t.summary ?? t.note)) : t.status === "needs-approval" ? "Waits for an approval on the PC or the phone." : t.note)?.replace(/\s+/g, " ").trim().slice(0, 300);
   const going = (t.runBy === "antigravity" && (state === "running" || state === "waiting-run")) || ((t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code") && state === "running");
   return {
     taskId: t.id,
@@ -1593,7 +1593,7 @@ export class HubClient {
                 : await this.deps.agentLabel(body.taskId, body.label ?? {}, { id: env.from, kind }).catch(failed)
               : !this.deps.inboxCommand
                 ? { ok: false, text: "This PC has no task inbox." }
-                : await this.deps.inboxCommand(body.action, body.taskId, { id: env.from, kind }, body.on === true).catch(failed);
+                : await this.deps.inboxCommand(body.action, body.taskId, { id: env.from, kind }, body.on === true, body.note).catch(failed);
         if (kind === "phone") await this.sendSealed(env.from, "command_result", { type: "command_result", commandId: body.commandId, taskId: body.taskId, ok: r.ok, text: r.text.slice(0, 300), ...(r.ask ? { ask: r.ask } : {}) }, HUB_LIMITS.approvalTtl);
         return ack();
       }

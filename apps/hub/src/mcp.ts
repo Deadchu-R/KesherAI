@@ -264,8 +264,8 @@ export const MCP_TOOLS = [
   },
   {
     name: "kesher_task_action",
-    title: "Run, queue, assign or stop a task",
-    description: "Does what the hub page's task buttons do: run (start it now; Antigravity too), queue / unqueue (its executor's line), stop (stops a running task, cancels a waiting one), assign (give it to another executor: to).",
+    title: "Run, queue, assign, stop or mark a task built",
+    description: "Does what the hub page's task buttons do: run (start it now; Antigravity too), queue / unqueue (its executor's line), stop (stops a running task, cancels a waiting one), assign (give it to another executor: to), done (mark it already built: the feature is in the code; it ends as done without a run, with an optional note: the commit or file).",
     inputSchema: {
       type: "object",
       properties: {
@@ -273,6 +273,7 @@ export const MCP_TOOLS = [
         action: { type: "string", enum: [...CONNECTOR_ACTIONS] },
         to: { type: "string", description: "assign only: antigravity, local, opencode, ghostcli, gemini, claude or claude-code." },
         confirm: { type: "boolean", description: "assign only: yes to stopping a running task (or re-running an ended one) first." },
+        note: { type: "string", maxLength: 200, description: "done only: the commit or file that shows it is built (optional)." },
         device: DEVICE_ARG,
       },
       required: ["taskId", "action"],
@@ -460,7 +461,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     case "kesher_cancel":
       return viaPc(hub, grantId, args, { op: "cancel", taskId: args.taskId, confirm: args.confirm }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Cancelled." }));
     case "kesher_task_action":
-      return viaPc(hub, grantId, args, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
+      return viaPc(hub, grantId, args, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm, note: args.note }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "kesher_quotas":
       return viaPc(hub, grantId, args, { op: "quotas" }, (a, pc) => ({
         data: { pc, quotas: a.quotas ?? [] },

@@ -10,7 +10,7 @@ import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, reme
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
-import { attentionNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
+import { attentionNote, cleanBuiltNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
@@ -5590,6 +5590,39 @@ export class TaskInbox {
   private async handToLocal(t: InboxTaskView): Promise<InboxTaskView> {
     await this.reassign(t.id, "local", { again: true });
     t.boardState = "open";
+    await this.save();
+    return t;
+  }
+
+  /**
+   * Marks a task "already built": the feature it asks for is found in the code, so it ends as done (counted with the
+   * done tasks, not the failed ones) without a run. A waiting, queued, failed, partial or deferred task can be marked;
+   * a running one must be stopped first, and a done, declined or skipped one has already ended. Its board item (if
+   * any) is closed as done too.
+   *
+   * @param id - The inbox id.
+   * @param note - Optional: the commit or file that shows it is built (cleaned, one short line).
+   * @returns The task as it is now.
+   * @throws 409 when it runs or has already ended.
+   */
+  async markBuilt(id: string, note?: string): Promise<InboxTaskView> {
+    await this.load();
+    const t = this.find(id);
+    if (t.status === "running" || t.status === "needs-approval") throw fail("Stop it first.", 409);
+    if (t.status === "done" || t.status === "declined" || t.status === "skipped") throw fail("It has already ended.", 409);
+    const clean = cleanBuiltNote(note);
+    t.status = "done";
+    t.endedAt = this.now();
+    t.built = { at: t.endedAt, ...(clean ? { note: clean } : {}) };
+    t.note = clean ? `Already built: ${clean}` : "Already built.";
+    this.lines.remove(id);
+    this.userNext.delete(id);
+    delete t.runAsk;
+    delete t.retryAt;
+    t.resultWritten = false;
+    if (t.boardId) await this.d.board?.change("roee", [{ op: "done", id: t.boardId, result: t.note }]).catch(() => undefined);
+    await this.save();
+    await this.writeResult(t).catch(() => undefined);
     await this.save();
     return t;
   }

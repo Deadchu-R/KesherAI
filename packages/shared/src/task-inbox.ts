@@ -726,6 +726,11 @@ export interface InboxTaskView extends InboxTaskSpec {
   summary?: string;
   /** Why it failed, was declined or deferred. */
   note?: string;
+  /**
+   * Marked "already built" by the owner (Tasks page, hub/phone or the connector's `done` action): the feature was
+   * found in the code, so the task ended as done without a run; `note` is an optional commit or file that shows it.
+   */
+  built?: { at: number; note?: string };
   startedAt?: number;
   endedAt?: number;
   /** A free-Gemini research task's report (the result file carries it whole; the page shows it). */

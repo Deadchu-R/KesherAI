@@ -4,7 +4,8 @@
  *
  * Pure rules shared by the server (inbox-runner.ts, chat-run-guard.ts), the settings page and the chat tools. The
  * detector itself is `RunWatch` in packages/core/src/agent-watch.ts (progress = a new step, token, event or changed
- * file; `holdWhile` pauses it for an approval, a model load or an engine job).
+ * file; `holdWhile` pauses it for an approval, a model load, an engine job or a running game; the person using a chat
+ * counts as progress). Every stop is recorded and told once (core stuck-stops.ts).
  */
 import { inAutonomousWindow } from "./autonomous-hours.js";
 /** The default minutes without progress. */
@@ -73,4 +74,48 @@ export function stuckNote(minutes, outcome) {
  */
 export function isStuckNote(note) {
     return !!note && note.startsWith(STUCK_NOTE_PREFIX);
+}
+/** How many stops the record keeps (newest first). */
+export const STUCK_RECENT_MAX = 20;
+/**
+ * The grey note put in a chat whose turn was stopped (English then Hebrew; starts with {@link STUCK_NOTE_PREFIX}).
+ *
+ * @param minutes - The window that ran out.
+ */
+export function stuckChatNote(minutes) {
+    return `${STUCK_NOTE_PREFIX} ${minutes} min. "Continue what was running" brings it back. / נעצר: אין התקדמות במשך ${minutes} דק׳. "המשך את מה שרץ" מחזיר אותו.`;
+}
+/**
+ * What the model is told when a stopped chat is continued (it checks what was done before going on).
+ *
+ * @param minutes - The window that ran out.
+ */
+export function stuckResumePrompt(minutes) {
+    return `This turn was stopped by itself after ${minutes} minutes without progress (autonomous mode). Continue the task from where it stopped. First look at the last tool results above to see what was already done, do not repeat finished steps, and if the same step keeps failing try another way or say what blocks you.`;
+}
+/**
+ * One line for the phone and the lead channel, in the owner's language.
+ *
+ * @param r - The stop.
+ * @param lang - `he` or `en`.
+ */
+export function stuckStopLine(r, lang) {
+    const what = r.kind === "chat" ? (lang === "he" ? "צ׳אט" : "Chat") : lang === "he" ? "משימה" : "Task";
+    if (lang === "he")
+        return `${what} "${r.title}" נעצר: אין התקדמות במשך ${r.minutes} דק׳. ${r.outcome === "requeue" ? "חזר לתור פעם אחת." : "\"המשך את מה שרץ\" מחזיר אותו."}`;
+    return `${what} "${r.title}" stopped: no progress for ${r.minutes} min. ${r.outcome === "requeue" ? "It went back to the queue once." : "\"Continue what was running\" brings it back."}`;
+}
+/**
+ * The record's entries that are valid, newest first, at most {@link STUCK_RECENT_MAX} (a damaged file is read safely).
+ *
+ * @param raw - What the file held.
+ */
+export function cleanStuckRecords(raw) {
+    if (!Array.isArray(raw))
+        return [];
+    const ok = raw.filter((x) => {
+        const r = x;
+        return !!r && (r.kind === "chat" || r.kind === "task") && typeof r.ref === "string" && r.ref.length <= 200 && typeof r.title === "string" && typeof r.minutes === "number" && (r.outcome === "requeue" || r.outcome === "waits") && typeof r.at === "number";
+    });
+    return ok.map((r) => ({ kind: r.kind, ref: r.ref, title: r.title.slice(0, 120), minutes: r.minutes, outcome: r.outcome, at: r.at })).sort((a, b) => b.at - a.at).slice(0, STUCK_RECENT_MAX);
 }
