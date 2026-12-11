@@ -1,0 +1,142 @@
+{
+ "group": "סוכנים · Agents",
+ "mocks": [
+  {
+   "url": "**/api/task-inbox/sensitivity/recheck",
+   "method": "POST",
+   "json": {
+    "changed": 1
+   }
+  },
+  {
+   "url": "**/api/task-inbox",
+   "json": {
+    "tasks": [
+     {
+      "id": "t-0601",
+      "title": "לעדכן את מפתח ה-API של השירות החיצוני בקובץ ההגדרות",
+      "status": "waiting",
+      "category": "code",
+      "sensitivity": "sensitive",
+      "sensitivityReasons": ["secret-key"]
+     },
+     {
+      "id": "t-0602",
+      "title": "לתקן כותרת בדף הבית",
+      "status": "running",
+      "category": "code",
+      "sensitivity": "clean"
+     },
+     {
+      "id": "t-0603",
+      "title": "למחוק לוגים עם כתובות אימייל של משתמשים",
+      "status": "waiting",
+      "category": "code",
+      "sensitivity": "sensitive",
+      "sensitivityReasons": ["private-data"]
+     },
+     {
+      "id": "t-0604",
+      "title": "להוסיף טסט לפונקציית חישוב",
+      "status": "waiting",
+      "category": "code",
+      "sensitivity": "clean"
+     },
+     {
+      "id": "t-0605",
+      "title": "לשנות הרשאות בנתיב /etc/shadow",
+      "status": "deferred-quota",
+      "category": "code",
+      "sensitivity": "sensitive",
+      "sensitivityReasons": ["sensitive-path"]
+     },
+     {
+      "id": "t-0606",
+      "title": "לעדכן גרסת תלות ב-package.json",
+      "status": "done",
+      "category": "code",
+      "sensitivity": "clean"
+     }
+    ]
+   }
+  }
+ ],
+ "screens": [
+  {
+   "id": "SensitivityChatCardPhone",
+   "title": "כרטיס משימות רגישות בצ׳אט: סינון רגישות/נקיות, צ׳יפ לכל משימה, ארבע שורות ראשונות וכפתור בדיקה מחדש (טלפון 390px)",
+   "titleEn": "Sensitive tasks chat card: sensitive/clean filter, a chip per task, first four rows and a Check again button (390 px phone)",
+   "route": "#/chat",
+   "width": 390,
+   "height": {
+    "desktop": 420,
+    "phone": 420
+   },
+   "steps": [
+    {
+     "wait": ".task-sensitivity-card"
+    },
+    {
+     "top": ".task-sensitivity-card"
+    }
+   ]
+  },
+  {
+   "id": "SensitivityChatCardDesktop",
+   "title": "כרטיס משימות רגישות בצ׳אט: אותו כרטיס ברוחב מלא על מסך עבודה, עם מצב \"3 רגישות\" וטון warn",
+   "titleEn": "Sensitive tasks chat card: same card full-width on a desktop screen, with \"3 sensitive\" state word and warn tone",
+   "route": "#/chat",
+   "width": 1280,
+   "height": {
+    "desktop": 380,
+    "phone": 380
+   },
+   "steps": [
+    {
+     "wait": ".task-sensitivity-card"
+    },
+    {
+     "top": ".task-sensitivity-card"
+    }
+   ]
+  },
+  {
+   "id": "SensitivityPanelPhone",
+   "title": "פאנל משימות רגישות בטלפון: רשימה ארוכה (עד 60), הסבר מהי משימה רגישה, וכפתור בדיקה מחדש שמריץ POST ומראה toast",
+   "titleEn": "Sensitive tasks panel on phone: long list (up to 60), an explanation of what makes a task sensitive, and a Check again button that POSTs and shows a toast",
+   "route": "#/task-sensitivity",
+   "width": 390,
+   "height": {
+    "desktop": 1100,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "wait": ".task-sensitivity-panel"
+    },
+    {
+     "top": ".task-sensitivity-panel"
+    }
+   ]
+  },
+  {
+   "id": "SensitivityPanelDesktop",
+   "title": "פאנל משימות רגישות בחלון צד: אותה רשימה והסבר, ברוחב צד-פאנל, עם פילטר מקומי שלא שולח הודעת צ׳אט",
+   "titleEn": "Sensitive tasks panel in a side window: same list and explanation at side-panel width, with a local filter that does not send a chat message",
+   "route": "#/task-sensitivity",
+   "width": 480,
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".task-sensitivity-panel"
+    },
+    {
+     "top": ".task-sensitivity-panel"
+    }
+   ]
+  }
+ ]
+}
