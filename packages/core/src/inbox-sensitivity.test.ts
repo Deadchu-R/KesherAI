@@ -16,7 +16,7 @@ test("add: a sensitive auto task goes to Claude, a clean one stays out of Claude
   const dirty = await inbox.add({ ...base, title: "Rename the keys label", goal: "Change the label of the API keys list.", executor: "auto" });
   const clean = await inbox.add({ ...base, title: "Add a clear button", goal: "Add a Clear all button to the list.", executor: "auto" });
   assert.equal(dirty.sensitivity?.level, "sensitive");
-  assert.deepEqual(dirty.sensitivity?.reasons, ["word: keys"]);
+  assert.deepEqual(dirty.sensitivity?.reasons, ["word: api keys"]);
   assert.equal(dirty.runBy, "opus");
   assert.equal(clean.sensitivity?.level, "clean");
   assert.notEqual(clean.runBy, "opus");
@@ -27,7 +27,7 @@ test("add: a task the user assigned by hand is labelled but never moved", async 
   const { root, repo } = await setup({});
   const { inbox } = inboxFor(repo, root);
   await inbox.sync();
-  const t = await inbox.add({ ...base, title: "Fix the token screen", goal: "Token text.", executor: "antigravity" });
+  const t = await inbox.add({ ...base, title: "Fix the password screen", goal: "Password text.", executor: "antigravity" });
   assert.equal(t.sensitivity?.level, "sensitive");
   assert.equal(t.runBy, "antigravity");
 });
@@ -36,7 +36,7 @@ test("recheckSensitivity: labels are already right after add, so nothing changes
   const { root, repo } = await setup({});
   const { inbox } = inboxFor(repo, root);
   await inbox.sync();
-  const t = await inbox.add({ ...base, title: "Fix the token screen", goal: "Token text.", executor: "antigravity" });
+  const t = await inbox.add({ ...base, title: "Fix the password screen", goal: "Password text.", executor: "antigravity" });
   const r = await inbox.recheckSensitivity();
   assert.equal(r.changed, 0);
   assert.equal(r.sensitive, 1);

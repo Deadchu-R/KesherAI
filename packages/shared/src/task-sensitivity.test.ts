@@ -7,9 +7,9 @@ test("taskSensitivity: clean text is clean, with no reasons", () => {
 });
 
 test("taskSensitivity: security words, English and Hebrew, come back as the reasons", () => {
-  const en = taskSensitivity({ title: "Rotate the API keys", goal: "Change the Token handling." });
+  const en = taskSensitivity({ title: "Rotate the API keys", goal: "Change the access token handling." });
   assert.equal(en.level, "sensitive");
-  assert.deepEqual(en.reasons, ["word: keys", "word: token"]);
+  assert.deepEqual(en.reasons, ["word: api keys", "word: access token"]);
   const he = taskSensitivity({ title: "החלפת סיסמה", goal: "טקסט" });
   assert.equal(he.level, "sensitive");
   assert.ok(he.reasons.includes("word: סיסמ") || he.reasons.some((r) => r.startsWith("word: ")));
@@ -34,9 +34,9 @@ test("taskSensitivity: never weaker than touchesSecurity (same answer on every s
 });
 
 test("taskSensitivity: the reasons stay short and repeated words count once", () => {
-  const r = taskSensitivity({ title: "token token Token", goal: "secret password key auth crypto sandbox relay installer" });
+  const r = taskSensitivity({ title: "secret secret Secret", goal: "secret password api key auth crypto sandbox pairing installer" });
   assert.ok(r.reasons.length <= 6);
-  assert.equal(r.reasons.filter((x) => x === "word: token").length, 1);
+  assert.equal(r.reasons.filter((x) => x === "word: secret").length, 1);
 });
 
 test("isTaskSensitivity: only the stored shape passes", () => {
@@ -56,4 +56,34 @@ test("the filter keeps the order it is given, counts add up, and category order 
   assert.deepEqual(sensitivityCounts(tasks), { all: 4, sensitive: 2, clean: 2 });
   assert.deepEqual(byCategoryOrder(filterBySensitivity(tasks, "sensitive")).map((t) => t.id), ["c", "a"]);
   assert.equal(sensitivityReasonText(tasks[0]!), "token");
+});
+
+test("taskSensitivity: words that only look like security stay clean (Roee 11.12)", () => {
+  const clean = [
+    // Every design task's goal says "use tokens only" (design tokens).
+    { kind: "design", title: "עיצוב: PartsPage", goal: "Hebrew and English, 390 px phone; Style: like Gemini's approved boards (use tokens only). Claude only reviews and publishes." },
+    { title: "Add Hebrew strings missing in editors (he/en parity scan)", goal: "Add the missing translation keys and string keys to he.json." },
+    { title: "Token savings chart", goal: "Show tokens saved per day and the token budget." },
+    { title: "Keyboard keys", goal: "Add the key prop and keyboard shortcut keys; works over the phone relay too." },
+    { title: "כלי למפתחים", goal: "סקירה יסודית של הממשק, מסודר ובסיסי; חיסכון בטוקנים." },
+    { title: "Author line", goal: "Show the author's name." },
+    // A design board for a permissions screen is mock-up JSON only.
+    { kind: "design", title: "עיצוב: StepPermissionsSurface", goal: "Board for the permissions card and the sign-in screen." },
+  ];
+  for (const t of clean) assert.deepEqual(taskSensitivity(t), { level: "clean", reasons: [] }, JSON.stringify(t));
+});
+
+test("taskSensitivity: real security subjects stay sensitive, English and Hebrew", () => {
+  const sensitive = [
+    { title: "הוספת אחסון מאובטח למפתח GEMINI_API_KEY", goal: "x" },
+    { title: "Scoped Watch Device Pairing & Secure Token Storage", goal: "x" },
+    { title: "Desktop Risk Classifier", goal: "Block prompt injection in commands." },
+    { title: "x", goal: "Fix the sandbox escape in the agent shell." },
+    { title: "החלפת מפתח הצפנה", goal: "x" },
+    { title: "שמירת סודות", goal: "x" },
+    { title: "x", goal: "Store the refresh token in the keychain." },
+    { kind: "design", title: "עיצוב: Login", goal: "Board for the password reset screen." },
+    { title: "Login screen", goal: "x" },
+  ];
+  for (const t of sensitive) assert.equal(taskSensitivity(t).level, "sensitive", JSON.stringify(t));
 });

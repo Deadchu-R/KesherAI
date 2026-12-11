@@ -417,7 +417,7 @@ test("free services: a medium-risk task, an M task, or the setting off never rea
 });
 
 test("free services: a task about security stays off services that may train, but may use Z.ai", async () => {
-  const text = lowS("c-20261123-36").replace("Add a clear button", "Fix the token check on the button");
+  const text = lowS("c-20261123-36").replace("Add a clear button", "Fix the password check on the button");
   const { root, repo } = await setup({ "c-20261123-36": text });
   const { coder, runs } = fakeCoder({ listed: ["opencode-go/mimo-v2.6-flash"], free: { zai: ["zai/glm-4.7-flash"], mistral: ["mistral/devstral-small-latest"] }, idle: (m) => m === "zai/glm-4.7-flash" });
   const { inbox } = inboxFor(repo, root, coder, { opencode: { dailyCap: 5 } });

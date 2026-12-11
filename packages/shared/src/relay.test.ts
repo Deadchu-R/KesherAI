@@ -115,3 +115,14 @@ test("GhostCLI's automatic order puts Fable before Opus and Sonnet", async () =>
   assert.equal(got[0], "ghostcli/claude-fable-5-2");
   assert.equal(got[1], "ghostcli/claude-opus-5-5");
 });
+
+test("the relay goes by the task's stored intake mark, not a new scan of its text (Roee 11.12)", () => {
+  const base = { risk: "low", allowedPaths: ["apps/web/**"], title: "Tidy the list" };
+  assert.equal(safeForRelay({ ...base, sensitivity: { level: "sensitive", reasons: ["word: secret"] } }).ok, false);
+  assert.match(safeForRelay({ ...base, sensitivity: { level: "sensitive", reasons: ["word: secret"] } }).why ?? "", /marked sensitive/);
+  assert.equal(safeForRelay({ ...base, sensitivity: { level: "clean", reasons: [] } }).ok, true);
+  // No stored mark yet (a spec): classified now.
+  assert.equal(safeForRelay({ ...base, title: "Rotate the API token" }).ok, false);
+  // A design task's boilerplate ("use tokens only") no longer blocks it.
+  assert.equal(safeForRelay({ kind: "design", risk: "low", allowedPaths: ["tools/design/scenarios/**"], title: "עיצוב: PartsPage", goal: "Style: like Gemini's boards (use tokens only)." }).ok, true);
+});
