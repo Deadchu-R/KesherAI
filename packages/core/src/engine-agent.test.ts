@@ -94,6 +94,26 @@ test("verifier: read-back, compile errors from the console, screenshot only when
   assert.deepEqual(errorLines("Build ok, 0 errors\nNullReferenceException at Foo"), ["NullReferenceException at Foo"]);
 });
 
+test("verifier compile check: only NEW errors fail; older ones are noted, not blamed", async () => {
+  const console = (text: string) =>
+    chat().map((t) => (t.spec.name === "unity_console" ? { ...t, run: async () => ({ output: text }) } : t));
+  const ok: EngineChange[] = [{ tool: "unity_blockout", input: {}, ok: true, output: "Placed 4" }];
+  // The same error was already in the console before the step: pass, with a note about the older errors.
+  let v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, console("Assets/X.cs(3,1): error CS1002: ; expected"), ctx(), false, ["Assets/X.cs(3,1): error CS1002: ; expected"]);
+  const compile = v.checks.find((c) => c.step === "compile")!;
+  assert.equal(compile.ok, true, "an error that was already there does not fail the check");
+  assert.match(compile.detail, /older error\(s\) already there/);
+  // A new error after the step: fail, and its detail names the new one.
+  v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, console("error CS0103: name does not exist"), ctx(), false, ["Assets/X.cs(3,1): error CS1002: ; expected"]);
+  const failed = v.checks.find((c) => c.step === "compile")!;
+  assert.equal(failed.ok, false, "a new error fails the check");
+  assert.match(failed.detail, /CS0103/);
+  assert.doesNotMatch(failed.detail, /CS1002/, "the older error is not blamed");
+  // The same message repeated (twice before, once after): not new.
+  v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, console("error CS1002: ; expected"), ctx(), false, ["error CS1002: ; expected", "error CS1002: ; expected"]);
+  assert.equal(v.checks.find((c) => c.step === "compile")!.ok, true, "a repeated message is matched by message+file+line, so not new");
+});
+
 test("verifier retry: a failed check goes back to the same agent once, then the result is reported as it is", async () => {
   const bad: VerifyCheck[] = [{ step: "compile", ok: false, detail: "error CS1002" }];
   const good: VerifyCheck[] = [{ step: "compile", ok: true, detail: "no errors" }];
