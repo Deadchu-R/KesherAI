@@ -70,6 +70,13 @@
     .cchip.on { color: var(--accent); background: rgb(152 163 255 / 0.12); border-color: rgb(152 163 255 / 0.45); }
     .cicon { width: 40px; min-height: 40px; height: 40px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 20px; background: transparent; color: #c9c9ce; }
     .cicon.on { color: var(--accent); background: rgb(152 163 255 / 0.12); }
+    /* The voice input field: opens under the composer row while the microphone is on. */
+    .voice-field { display: none; gap: 8px; padding: 6px 8px; border: 1px solid rgb(152 163 255 / 0.35); border-radius: 14px; background: rgb(152 163 255 / 0.08); }
+    .voice-field.open { display: flex; align-items: center; }
+    .voice-field input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; color: var(--text); font-size: 15px; padding: 6px 2px; }
+    .vf-stop { width: 32px; min-height: 32px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: rgb(255 255 255 / 0.1); color: var(--text); flex: none; }
+    .vf-meter { display: flex; align-items: center; gap: 3px; height: 22px; flex: none; }
+    .vf-meter i { width: 3px; height: 20px; border-radius: 2px; background: var(--accent); transform: scaleY(0.25); transition: transform 0.08s linear; }
     .composer .circle { width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 22px; display: grid; place-items: center; background: #2e2e3a; color: var(--text); }
     .composer .circle.send { background: var(--accent); color: #121213; }
     .composer .circle.stop { background: var(--text); color: var(--bg); }
@@ -446,8 +453,14 @@
         <span class="grow"></span>
         <button type="button" id="mic" class="cicon" aria-label="Dictate"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         <button class="circle" id="send" type="submit" aria-label="Send"></button>
-      </div>
-    </form>
+        </div>
+        <!-- The voice input field: shows while dictating, the words as they arrive. -->
+        <div class="voice-field" id="voiceField" aria-live="polite">
+        <span class="vf-meter" id="voiceMeter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <input type="text" id="voiceText" data-ph-he="דבר/י כאן…" data-ph-en="Speak here…" placeholder="דבר/י כאן…" autocomplete="off" />
+        <button type="button" class="vf-stop" id="voiceStop" aria-label="Stop"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="3"/></svg></button>
+        </div>
+        </form>
   </footer>
 
 <script type="module">
@@ -460,6 +473,7 @@
   for (const el of document.querySelectorAll("[data-he]")) el.textContent = lang === "he" ? (globalThis.kesherHebrew && !el.hasAttribute("data-raw") ? globalThis.kesherHebrew(el.dataset.he) : el.dataset.he) : el.dataset.en;
   $("input").placeholder = $("input").dataset[he ? "phHe" : "phEn"];
   $("chatSearch").placeholder = $("chatSearch").dataset[he ? "phHe" : "phEn"];
+  $("voiceText").placeholder = $("voiceText").dataset[he ? "phHe" : "phEn"];
   $("back").textContent = he ? "→" : "←";
   /** The note the chat models get about her (Settings → About you): her name and how to address her in Hebrew. */
   function aboutMe() {
@@ -2450,18 +2464,83 @@
       await SPEECH.speak({ text: clean, language: speakLang(), ...(o.pitch ? { pitch: o.pitch } : {}), ...(o.rate ? { rate: o.rate } : {}) }).catch(() => { sub.remove?.(); res(); });
     });
   }
-  $("mic").onclick = async () => {
-    if ($("mic").classList.contains("on")) { SPEECH?.stop(); return; }
-    $("mic").classList.add("on");
-    const before = $("input").value;
+  // The voice input field: the words it hears land there (editable), then go into the message box.
+  let voice = null; // { rec, base, final, partial, done } while the field is open
+  const voiceField = () => $("voiceField");
+  const voiceShow = () => voiceSet([voice.base, voice.final, voice.partial].filter(Boolean).join(" ").replace(/\s+/g, " ").trim());
+  const voiceSet = (t) => { const f = $("voiceText"); f.value = t; f.scrollLeft = f.scrollWidth; };
+  const voiceOpen = (on) => { voiceField().classList.toggle("open", on); $("mic").classList.toggle("on", on); $("mic").setAttribute("aria-pressed", String(on)); if (!on) voiceBarsOff(); };
+  const voiceBars = (lv) => voiceField().querySelectorAll(".vf-meter i").forEach((b, i) => (b.style.transform = `scaleY(${Math.min(1, 0.2 + Math.max(0, lv) * 0.8 * (1 - Math.abs(i - 2) * 0.15)).toFixed(2)})`));
+  function voiceBarsOff() { voiceField().querySelectorAll(".vf-meter i").forEach((b) => (b.style.transform = "scaleY(0.25)")); }
+  /** Close the voice input field and put its words into the message box. */
+  function voiceFinish() {
+    if (!voice) return;
+    const text = [$("voiceText").value, voice.final].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+    voice.done = true;
+    voiceOpen(false);
+    voice = null;
+    if (text) { $("input").value = ($("input").value ? $("input").value.trimEnd() + " " : "") + text; autosize(); paintSend(); }
+  }
+  /** Stop the recognizer: a native stop, or the browser's own end (which calls voiceFinish). */
+  function voiceStop() {
+    if (!voice) return;
+    const rec = voice.rec;
+    if (rec) { rec.onend = null; rec.onresult = null; rec.onerror = null; try { rec.stop(); } catch {} }
+    SPEECH?.stop();
+    voiceFinish();
+  }
+  /** Voice input with the phone's own recognizer; falls back to the browser's Web Speech API elsewhere. */
+  async function voiceStart() {
+    if (voice) { voiceStop(); return; }
+    voiceOpen(true);
+    voiceSet("");
+    voice = { rec: null, base: "", final: "", partial: "", done: false };
+    const bad = (e) => { if (!voice) return; voiceStop(); addMsg("note", String(e?.message || e)); };
+    if (SPEECH) {
+      // The app's recognizer: partials fill the field while it listens, "level" drives the bars.
+      const subs = [];
+      try {
+        subs.push(await SPEECH.addListener("partial", (e) => { if (voice && !voice.done) { voice.partial = e.text || ""; voiceShow(); } }));
+        subs.push(await SPEECH.addListener("level", (e) => { if (voice && !voice.done) voiceBars(e.level); }));
+        if (!voice || voice.done) { subs.forEach((s) => s.remove?.()); return; }
+        const t = await SPEECH.start({ language: speakLang(), partial: true });
+        subs.forEach((s) => s.remove?.());
+        if (voice && !voice.done) { voice.final = String(t?.text || "").trim(); voice.partial = ""; voiceShow(); voiceFinish(); }
+      } catch (e) { subs.forEach((s) => s.remove?.()); bad(e); }
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { voice = null; voiceOpen(false); addMsg("note", T("אין זיהוי דיבור בדפדפן. בתוך האפליקציה הטלפון שומע אותך.", "No speech recognition in a browser. In the app the phone hears you.")); return; }
     try {
-      const text = await listenOnce((p) => { $("input").value = (before ? before + " " : "") + p; autosize(); });
-      $("input").value = (before ? before + " " : "") + text;
-      autosize();
-      paintSend();
-    } catch (e) { addMsg("note", String(e.message || e)); }
-    $("mic").classList.remove("on");
-  };
+      const rec = new SR();
+      rec.lang = speakLang();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = (ev) => {
+        if (!voice || voice.done) return;
+        let interim = "";
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const r = ev.results[i];
+          if (r.isFinal) voice.final += ` ${r[0].transcript}`;
+          else interim += r[0].transcript;
+        }
+        voice.partial = interim;
+        voiceShow();
+      };
+      rec.onerror = (e) => bad(e.error === "not-allowed" ? new Error(T("המיקרופון חסום. תן/י לאפליקציה הרשאה.", "The microphone is blocked. Allow it.")) : e.error);
+      rec.onend = () => voiceFinish();
+      voice.rec = rec;
+      rec.start();
+    } catch (e) { bad(e); }
+  }
+  // Words typed into the field while it listens belong to the speaker, not to the recognizer.
+  $("voiceText").addEventListener("input", () => { if (voice && !voice.done) { voice.base = $("voiceText").value; voice.final = ""; voice.partial = ""; } });
+  // Enter in the field: stop listening and keep what was heard.
+  $("voiceText").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); voiceStop(); } });
+  $("mic").onclick = () => voiceStart();
+  $("voiceStop").onclick = () => voiceStop();
+  // Leaving the chat while the field is open: never leave the microphone on.
+  document.addEventListener("visibilitychange", () => { if (document.hidden && voice) voiceStop(); });
 
   // ---------- live conversation: talk, it answers aloud, show it things with the camera ----------
   let live = null;
