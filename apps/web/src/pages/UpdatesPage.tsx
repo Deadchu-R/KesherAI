@@ -132,7 +132,9 @@ function Updates() {
         setAsking((e.body?.waits as UpdateWaits | undefined) ?? null);
         return;
       }
-      setError((e as Error).message);
+      // The installer's lock (in this process or another one, install-lock.ts): say it in the page's language.
+      const msg = (e as Error).message;
+      setError(/being installed/.test(msg) ? (getLocale() === "he" ? "עדכון כבר מותקן עכשיו; KesherAI יופעל מחדש כשיסתיים. אם ההתקנה נכשלה, אפשר לנסות שוב בעוד כמה דקות." : "An update is being installed now; KesherAI restarts when it ends. If the install failed, you can try again in a few minutes.") : msg);
     }
   };
 
