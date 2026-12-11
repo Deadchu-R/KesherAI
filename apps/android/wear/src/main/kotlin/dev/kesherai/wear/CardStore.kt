@@ -66,7 +66,9 @@ object CardStore {
         list.forEach { a.put(it.toJson()) }
         c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, a.toString()).apply()
         try {
-            TileService.getUpdater(c).requestUpdate(PendingTileService::class.java)
+            val updater = TileService.getUpdater(c)
+            updater.requestUpdate(PendingTileService::class.java)
+            updater.requestUpdate(QuickLaunchTileService::class.java)
             ComplicationDataSourceUpdateRequester.create(c, ComponentName(c, PendingComplicationService::class.java)).requestUpdateAll()
         } catch (_: Exception) {
             // No Tile or complication added: nothing to redraw.

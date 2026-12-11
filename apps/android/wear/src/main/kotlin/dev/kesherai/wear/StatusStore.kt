@@ -37,10 +37,12 @@ object StatusStore {
         _status.value = s
         c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, s.toJson()).apply()
         try {
-            TileService.getUpdater(c).requestUpdate(PendingTileService::class.java)
-        } catch (_: Exception) {
-            // No Tile added: nothing to redraw.
-        }
+         val updater = TileService.getUpdater(c)
+         updater.requestUpdate(PendingTileService::class.java)
+         updater.requestUpdate(QuickLaunchTileService::class.java)
+         } catch (_: Exception) {
+         // No Tile added: nothing to redraw.
+         }
         RunningComplicationService.refresh(c)
     }
 }
