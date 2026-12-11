@@ -48,7 +48,7 @@ import { capTasks, isClosedStatus, parseResultFile, rememberClosed } from "./inb
 import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, INBOX_DEFAULTS, parseTaskFile, priorityOf, pushRef, resultFileText, routeTask, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, pushRef, resultFileText, routeTask, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 
 /**
  * The task inbox on the PC (docs/RESEARCH_LOG.md, "A task inbox", plan steps 2, 4 and 6): fetches the `kesher-inbox`
@@ -5782,8 +5782,9 @@ export class TaskInbox {
     t.files = files.slice(0, 200);
     const diff = (await git(["diff", "--cached", base])).out;
     t.diff = diff.slice(0, 60_000);
-    const paths = checkPaths(files.map((f) => f.path), t);
-    checks.push({ name: "paths", ok: !paths.outside.length && !paths.tooMany, note: paths.outside.length ? `outside the allowed paths: ${paths.outside.slice(0, 5).join(", ")}` : paths.tooMany ? `${files.length} files, more than ${t.maxFiles}` : `${files.length} files inside the allowed paths` });
+    const cap = fileCap(t);
+    const paths = checkPaths(files.map((f) => f.path), { ...t, maxFiles: cap });
+    checks.push({ name: "paths", ok: !paths.outside.length && !paths.tooMany, note: paths.outside.length ? `outside the allowed paths: ${paths.outside.slice(0, 5).join(", ")}` : paths.tooMany ? `${files.length} files, more than ${cap}` : `${files.length} files inside the allowed paths` });
     const found = scanDiff(diff, this.d.me);
     checks.push({ name: "secrets and privacy", ok: !found.length, note: found.length ? found.map((f) => `${f.kind} in ${f.file}`).slice(0, 5).join(", ") : "nothing found" });
     // A run on a relay or a service that may train (third parties) must not change security files: checked on the real

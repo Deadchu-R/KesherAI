@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, INBOX_DEFAULTS, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
 
 const FILE = `---
 id: c-20261119-04
@@ -228,4 +228,14 @@ test("a task file keeps the research report it came from (source)", async () => 
   assert.ok("spec" in p && p.spec);
   assert.equal(p.spec!.source, "docs/research/r-20261126-06.md");
   assert.match(taskFileText(p.spec!), /^source: docs\/research\/r-20261126-06\.md$/m);
+});
+
+test("fileCap: a task made from a research report may change more files than its saved cap; other tasks keep theirs", () => {
+  const base = { risk: "low" as const, kind: "code" as const };
+  assert.equal(fileCap({ ...base, size: "S", maxFiles: 3, from: "self-work" }), 10, "S: raised from 3 to 10");
+  assert.equal(fileCap({ ...base, size: "M", maxFiles: 15, from: "self-work" }), 25);
+  assert.equal(fileCap({ ...base, size: "L", maxFiles: 30, from: "self-work" }), 40);
+  assert.equal(fileCap({ ...base, size: "S", maxFiles: 50, from: "self-work" }), 50, "a bigger saved cap stays");
+  assert.equal(fileCap({ ...base, size: "S", maxFiles: 3 }), 3, "a task the user wrote keeps its cap");
+  assert.equal(fileCap({ ...base, kind: "design", size: "S", maxFiles: 3, from: "self-work" }), 3, "design keeps its cap");
 });

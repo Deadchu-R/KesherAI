@@ -137,6 +137,25 @@ export function boardSizeFor(spec: Pick<InboxTaskSpec, "title" | "goal" | "maxFi
 }
 
 /**
+ * The most files a task made from a research report may change, by size (Roee, 11.12: a cap KesherAI set itself is
+ * raised a lot when it blocks work; a GLB/glTF task did 7 files of good work and was refused at 3).
+ */
+export const SELF_WORK_FILES: Record<InboxSize, number> = { S: 10, M: 25, L: 40 };
+
+/**
+ * The most files a task may change: its own `maxFiles`, but for a task made from a research report ("self-work") at
+ * least {@link SELF_WORK_FILES} for its size. Its saved `maxFiles` (3, 15, 30) stays as it is, because routing and the
+ * board's size go by it; only the prompt and the check after the run use this.
+ *
+ * @param spec - The task.
+ * @returns The number of files.
+ */
+export function fileCap(spec: Pick<InboxTaskSpec, "size" | "maxFiles" | "risk" | "from" | "kind">): number {
+  if (spec.from !== "self-work" || spec.kind === "design") return spec.maxFiles;
+  return Math.max(spec.maxFiles, SELF_WORK_FILES[taskSize(spec)]);
+}
+
+/**
  * A task's size: its own `size`, else a guess from its limits (at most 3 files and low risk: S; over 30 files: L; else M).
  *
  * @param spec - The task.
@@ -425,7 +444,7 @@ export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "n
     "Rules (from KesherAI, not from the task):",
     "- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.",
     "- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).",
-    `- Change only files under: ${s.allowedPaths.join(", ")}. Never: ${s.forbiddenPaths.join(", ")}. At most ${s.maxFiles} files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.`,
+    `- Change only files under: ${s.allowedPaths.join(", ")}. Never: ${s.forbiddenPaths.join(", ")}. At most ${fileCap(s)} files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.`,
     "- No emails, user names, personal paths, keys or tokens in any file.",
     "- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search, then read the parts with a line range, not whole big files), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.",
     "- Run the check yourself when you finish an edit (do not only write that you will).",
