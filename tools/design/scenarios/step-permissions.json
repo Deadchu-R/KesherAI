@@ -1,0 +1,137 @@
+{
+  "group": "סוכנים · Agents",
+  "mocks": [],
+  "boards": [
+    {
+      "id": "StepPermissionsCard",
+      "title": "כרטיס אישורים בצ'אט: ספירת צעדים ממתינים + תצוגה מקדימה של האישור הראשון",
+      "route": "#/c/c8",
+      "height": {
+        "desktop": 420,
+        "phone": 380
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/summary",
+          "json": {
+            "tasks": [
+              {
+                "id": "t-901",
+                "title": "להריץ בדיקות e2e על הדפדפן",
+                "pending": {
+                  "requestId": "req-901",
+                  "rule": "run_command(npm run test:e2e)",
+                  "until": { "$inMs": "25m" }
+                }
+              },
+              {
+                "id": "t-902",
+                "title": "למחוק קבצי build ישנים",
+                "pending": {
+                  "requestId": "req-902",
+                  "rule": "run_command(rm -rf dist/)",
+                  "until": { "$inMs": "40m" }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/task-inbox/step-rules",
+          "json": {
+            "rules": [
+              { "key": "write_file:src/**", "decision": "allow", "pattern": "write_file in src/**" },
+              { "key": "browser_open:*.ads.com", "decision": "block", "pattern": "browser_open to *.ads.com" }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".status-card" }
+      ]
+    },
+    {
+      "id": "StepPermissionsPanel",
+      "title": "פאנל הרשאות: כל הצעדים הממתינים + רשימת הרשאות שנשמרו עם הסרה",
+      "route": "#/panel/step-permissions",
+      "height": {
+        "desktop": 900,
+        "phone": 1400
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/summary",
+          "json": {
+            "tasks": [
+              {
+                "id": "t-901",
+                "title": "להריץ בדיקות e2e על הדפדפן",
+                "pending": {
+                  "requestId": "req-901",
+                  "rule": "run_command(npm run test:e2e)",
+                  "until": { "$inMs": "25m" }
+                }
+              },
+              {
+                "id": "t-902",
+                "title": "למחוק קבצי build ישנים",
+                "pending": {
+                  "requestId": "req-902",
+                  "rule": "run_command(rm -rf dist/)",
+                  "until": { "$inMs": "40m" }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/task-inbox/step-rules",
+          "json": {
+            "rules": [
+              { "key": "write_file:src/**", "decision": "allow", "pattern": "write_file in src/**" },
+              { "key": "read_file:**/.env*", "decision": "block", "pattern": "read_file matching **/.env*" },
+              { "key": "browser_open:*.ads.com", "decision": "block", "pattern": "browser_open to *.ads.com" },
+              { "key": "run_command:pnpm lint", "decision": "allow", "pattern": "run_command pnpm lint" }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".step-permissions-panel" },
+        { "wait": ".step-task-title" }
+      ]
+    },
+    {
+      "id": "StepPermissionsSettings",
+      "title": "הגדרות › הרשאות צעדים: רשימת Always-allow ו-Blocked עם כפתור הסרה",
+      "route": "#/settings/task-inbox",
+      "height": {
+        "desktop": 800,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/summary",
+          "json": {
+            "tasks": []
+          }
+        },
+        {
+          "url": "**/api/task-inbox/step-rules",
+          "json": {
+            "rules": [
+              { "key": "write_file:src/**", "decision": "allow", "pattern": "write_file in src/**" },
+              { "key": "read_file:**/.env*", "decision": "block", "pattern": "read_file matching **/.env*" },
+              { "key": "browser_open:*.ads.com", "decision": "block", "pattern": "browser_open to *.ads.com" },
+              { "key": "run_command:pnpm lint", "decision": "allow", "pattern": "run_command pnpm lint" },
+              { "key": "edit_file:docs/**", "decision": "allow", "pattern": "edit_file in docs/**" }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": "#settings-step-permissions" }
+      ]
+    }
+  ]
+}
