@@ -10,7 +10,7 @@ import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, reme
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
-import { attentionNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
+import { attentionNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { applyStepRules, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
@@ -138,6 +138,10 @@ export interface TaskInboxDeps {
   chatCodeChanged?: () => void;
   /** Saves a finished research task's report into the research library (the Research page); absent: not saved there. */
   saveReport?: (name: string, text: string) => Promise<unknown>;
+  /** Whether a game runs now: "stop what is stuck" never counts that time (the stall clock pauses). */
+  gameActive?: () => boolean;
+  /** Hears every stop for no progress once (stuck-stops.ts records it, tells the lead channel and, when it waits, the phone). */
+  onStuckStop?: (r: StuckStopRecord) => void;
   /** The dispatcher's run-results store (dispatch-runs.ts): one row per ended run. Absent: nothing is recorded. */
   runs?: DispatchRuns;
   /** The dispatcher's decision log (D6, dispatch-runs.ts): one row per "auto" assignment and reorder. Absent: nothing is logged. */
@@ -3919,7 +3923,7 @@ export class TaskInbox {
 
   /** Whether a run legitimately waits now (the owner's approval, a model load or an engine job): the stall clock stops. */
   private waitingNow(t: InboxTaskView): boolean {
-    return t.status === "needs-approval" || !!this.heavyJob() || localRuns.active().length > 0;
+    return t.status === "needs-approval" || !!this.heavyJob() || localRuns.active().length > 0 || this.d.gameActive?.() === true;
   }
 
   /** Tasks whose current stop was a stall that "stop what is stuck" handles (see {@link finish}). */
@@ -5686,7 +5690,10 @@ export class TaskInbox {
     // Stopped for no progress (stuck-stop.ts): counted here; put back in the queue below, after the run is logged.
     const stuck = this.stuckRuns.delete(t.id) && (status === "failed" || status === "partial");
     const requeue = stuck && stuckOutcome(t.stuckStops) === "requeue";
-    if (stuck) t.stuckStops = (t.stuckStops ?? 0) + 1;
+    if (stuck) {
+      t.stuckStops = (t.stuckStops ?? 0) + 1;
+      this.d.onStuckStop?.({ kind: "task", ref: t.id, title: t.title, minutes: stuckMinutes(this.s.stuckStop), outcome: requeue ? "requeue" : "waits", at: this.now() });
+    }
     t.status = status;
     t.endedAt = this.now();
     if (!requeue) stampFailure(t, t.endedAt);

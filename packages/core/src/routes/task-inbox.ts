@@ -426,6 +426,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   // The research backlog (research-tasks.ts): what the loop will feed next, and the lead tasks waiting for a decision.
   app.get("/api/task-inbox/research", async () => inbox.researchBacklog());
 
+  // "Stop what is stuck": the last stops for no progress (stuck-stops.ts), for the settings row, the chat card and the phone.
+  app.get("/api/task-inbox/stuck-stops", async () => ({ stops: (await s.stuckStops?.recent()) ?? [] }));
   app.put<{ Body: Record<string, unknown> }>("/api/task-inbox/settings", async (req, reply) => {
     const b = req.body ?? {};
     const cur = s.config.taskInbox;

@@ -106,7 +106,7 @@ const routeName = (id: string) => shortModelName(id).replace(/[-_.](?:UD[-_])?(?
 /** The apps a chat can be imported from, by name (Settings › Accounts, backup and data › Import chats). */
 const IMPORT_NAMES: Record<string, string> = { chatgpt: "ChatGPT", claude: "Claude", gemini: "Gemini", openwebui: "Open WebUI", lmstudio: "LM Studio", jan: "Jan", "claude-code": "Claude Code" };
 
-type Loaded = ConversationSummary & { session: AgentSessionInfo; events: AgentEvent[]; interruptedAt?: string };
+type Loaded = ConversationSummary & { session: AgentSessionInfo; events: AgentEvent[]; interruptedAt?: string; interruptedWhy?: "stuck" };
 type Ev<T extends AgentEvent["type"]> = Extract<AgentEvent, { type: T }>;
 
 /**
@@ -661,7 +661,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
   // A shared chat with replies: its guests see that the owner is typing (chat/ShareReplies.tsx).
   useOwnerTyping(id, input, conv?.kind === "chat" && !!conv.projectId && !conv.incognito);
   const resume = (dismiss: boolean) => {
-    setConv((c) => (c ? { ...c, interruptedAt: undefined } : c));
+    setConv((c) => (c ? { ...c, interruptedAt: undefined, interruptedWhy: undefined } : c));
     void api(`/api/conversations/${id}/resume`, { method: "POST", body: { dismiss } }).catch((e: Error) => setError(e.message));
   };
   if (!conv) return <div className="page">{error ? <p className="error">{error}</p> : <p className="muted">…</p>}</div>;
@@ -1354,7 +1354,9 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           )}
           {conv.interruptedAt && !busy && (
             <div className="card row resume-card" role="status">
-              <span className="grow small">{L("KesherAI נסגר (עדכון או הפעלה מחדש) באמצע העבודה כאן. אפשר להמשיך מאיפה שעצר — הוא יבדוק מה כבר נעשה ולא יחזור על זה.", "KesherAI closed (an update or a restart) while working here. You can continue from where it stopped: it checks what was already done and does not repeat it.")}</span>
+              <span className="grow small" dir="auto" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{conv.interruptedWhy === "stuck"
+                ? L("העבודה כאן נעצרה לבד כי לא הייתה התקדמות (מצב אוטונומי). אפשר להמשיך מאיפה שעצר — הוא יבדוק מה כבר נעשה וינסה דרך אחרת.", "The work here stopped by itself after no progress (autonomous mode). You can continue from where it stopped: it checks what was already done and tries another way.")
+                : L("KesherAI נסגר (עדכון או הפעלה מחדש) באמצע העבודה כאן. אפשר להמשיך מאיפה שעצר — הוא יבדוק מה כבר נעשה ולא יחזור על זה.", "KesherAI closed (an update or a restart) while working here. You can continue from where it stopped: it checks what was already done and does not repeat it.")}</span>
               <button type="button" className="primary" onClick={() => resume(false)}>{L("המשך מאיפה שעצר", "Continue where it stopped")}</button>
               <button type="button" onClick={() => resume(true)}>{L("לא צריך", "Dismiss")}</button>
             </div>

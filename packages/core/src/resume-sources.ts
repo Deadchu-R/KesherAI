@@ -17,7 +17,7 @@ export interface ChatResumeDeps {
   /** The tool a working chat is in. */
   runningTool: (id: string) => string | undefined;
   /** Chats a close stopped (kept by the conversations themselves). */
-  interrupted: () => Promise<Array<{ id: string; at: string }>>;
+  interrupted: () => Promise<Array<{ id: string; at: string; why?: "stuck"; minutes?: number }>>;
   /** Continues one (the agent checks what was done first), or only takes it off the list. */
   resume: (id: string, dismiss: boolean) => Promise<boolean>;
   title: (id: string) => string | undefined;
@@ -46,7 +46,8 @@ export function chatResumeSource(d: ChatResumeDeps): ResumeSource {
   });
   return {
     snapshot: () => d.working().filter((id) => id !== d.skip?.()).map((id) => item(id, nowIso(), d.runningTool(id))),
-    found: async () => (await d.interrupted()).filter((x) => x.id !== d.skip?.()).map((x) => item(x.id, x.at)),
+    // A turn "stop what is stuck" stopped (stuck-stops.ts) says so on the card.
+    found: async () => (await d.interrupted()).filter((x) => x.id !== d.skip?.()).map((x) => (x.why === "stuck" ? { ...item(x.id, x.at), detail: `Stopped: no progress for ${Number(x.minutes) || 15} min` } : item(x.id, x.at))),
     alive: async (i) => (await d.interrupted()).some((x) => x.id === i.ref),
     continue: async (i) => {
       if (!(await d.resume(i.ref, false))) throw new Error("This chat is no longer waiting to continue.");

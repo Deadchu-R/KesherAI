@@ -214,6 +214,19 @@ export class ResumeBoard {
   }
 
   /**
+   * Puts one item on the card while KesherAI runs (a run "stop what is stuck" stopped, stuck-stops.ts), replacing an
+   * item with the same id. Its area must be registered, or it is ignored.
+   *
+   * @param item - The item.
+   */
+  async push(item: ResumeItem): Promise<void> {
+    await this.start();
+    if (!this.sources.has(item.source) || !isResumeItem(item)) return;
+    this.saved.items = [item, ...this.saved.items.filter((i) => i.id !== item.id)].slice(0, MAX_ITEMS);
+    await this.write();
+  }
+
+  /**
    * Continues or drops one item, then takes it off the card.
    *
    * @param id - The item.

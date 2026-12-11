@@ -436,7 +436,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (!opened) return reply.code(404).send({ error: "Conversation not found" });
     const { summary } = opened;
     const interrupted = (await s.conversations.interrupted()).find((x) => x.id === req.params.id);
-    return { ...summary, session: opened.session.info(), events: opened.session.events, ...(interrupted ? { interruptedAt: interrupted.at } : {}) };
+    return { ...summary, session: opened.session.info(), events: opened.session.events, ...(interrupted ? { interruptedAt: interrupted.at, ...(interrupted.why === "stuck" ? { interruptedWhy: "stuck" as const } : {}) } : {}) };
   });
 
   // "Continue on the phone" when the computer drops: the chat's title and last messages, kept by the page ahead of
@@ -609,6 +609,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (!typed) return reply.code(400).send({ error: "Empty message" });
     // A Game Helper chat: the picture taken when its key was pressed goes with the question.
     const text = `${takeGameShot(req.params.id)}${typed}`;
+    // The person is using this chat: "stop what is stuck" never counts it as stuck (chat-run-guard.ts).
+    s.conversations.touch(req.params.id);
     try {
       const r = await s.conversations.send(req.params.id, text, { web: req.body?.web === true, ...(req.body?.steer === true ? { steer: true } : {}), ...(req.body?.voice === true ? { voice: true, ...(typeof req.body.voiceCut === "string" && req.body.voiceCut.trim() ? { voiceCut: req.body.voiceCut.slice(0, VOICE_CUT_MAX) } : {}) } : {}) });
       // Written on the phone: its answer notifies the phone even when it is short.
@@ -668,6 +670,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       let d = req.body?.decision;
       if (!opened) return reply.code(404).send({ error: "Conversation not found" });
       if (d !== "allow" && d !== "always" && d !== "deny") return reply.code(400).send({ error: "decision must be allow, always or deny" });
+      s.conversations.touch(req.params.id);
       // A high-risk ask from another device (the phone) needs the matching number first: a wrong one is a Deny, logged.
       if (d !== "deny" && !isLocalRequest(req) && matchAsk(opened.session.events, req.params.requestId)) {
         const picked = req.body.match;

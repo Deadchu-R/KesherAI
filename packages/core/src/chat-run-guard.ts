@@ -11,11 +11,14 @@
  *
  * "Stop what is stuck" (stuck-stop.ts, Roee 9.12): while `autoStop` gives a number of minutes (autonomous mode, inside the
  * autonomous hours or on for the day) a turn with no progress for that long is stopped by itself with a grey note, in
- * any chat that is not an unattended run, and `hold` (a model load, an engine job) pauses the clock like an approval.
+ * any chat that is not an unattended run, and `hold` (a model load, an engine job, a running game) pauses the clock like
+ * an approval. The person using the chat (a message, an approval answer: `touched`) counts as progress, so a chat
+ * someone is working in is never "stuck". `onStuck` hears each automatic stop once (recorded, told, put on the
+ * "Continue what was running" card).
  */
 import type { AgentEvent, RunGuardReason } from "@kesher/shared";
 import { limitsFor, RunGuard, RunWatch } from "./agent-watch.js";
-import { stuckNote } from "@kesher/shared";
+import { stuckChatNote } from "@kesher/shared";
 
 /** What the chat guard needs from a chat's session (an AgentSession fits). */
 export interface GuardedChat {
@@ -51,10 +54,12 @@ export const CHAT_GUARD_EVERY_MS = 30_000;
  * @param o.now - The clock (tests replace it).
  * @param o.everyMs - How often the guard looks (tests make it short).
  * @param o.autoStop - Minutes without progress after which a turn is stopped by itself; undefined while it does not apply.
- * @param o.hold - True while the turn legitimately waits for a model load or an engine job.
+ * @param o.hold - True while the turn legitimately waits for a model load, an engine job or a running game.
+ * @param o.touched - When the person last used this chat (ms; a message, an approval answer): it counts as progress.
+ * @param o.onStuck - Hears an automatic stop (the minutes that ran out), once per turn.
  * @returns A function that stops watching.
  */
-export function watchChatTurns(chat: GuardedChat, o: { on: () => boolean; limits: () => { maxMinutes?: number; stallMinutes?: number; maxRequests?: number }; now?: () => number; everyMs?: number; autoStop?: () => number | undefined; hold?: () => boolean }): () => void {
+export function watchChatTurns(chat: GuardedChat, o: { on: () => boolean; limits: () => { maxMinutes?: number; stallMinutes?: number; maxRequests?: number }; now?: () => number; everyMs?: number; autoStop?: () => number | undefined; hold?: () => boolean; touched?: () => number; onStuck?: (minutes: number) => void }): () => void {
   const now = o.now ?? Date.now;
   let turn: { guard: RunGuard; timer: ReturnType<typeof setInterval> } | undefined;
   // Every event of the turn is progress; while it waits for the user, the clock does not count.
@@ -67,15 +72,16 @@ export function watchChatTurns(chat: GuardedChat, o: { on: () => boolean; limits
   const start = () => {
     seen = 0;
     waiting = false;
-    const probe = async () => ({ fp: waiting ? `w${now()}` : String(seen), files: [] });
+    const probe = async () => ({ fp: waiting ? `w${now()}` : `${seen}:${o.touched?.() ?? 0}`, files: [] });
     const auto = o.autoStop?.();
     const lim = limitsFor(0, auto ? { ...o.limits(), stallMinutes: auto } : o.limits());
     const watch = new RunWatch(lim, now, probe, o.hold);
     const stop = auto && chat.stop
       ? (reason: string) => {
           if (reason !== "stall") return;
-          chat.note?.(stuckNote(auto, "fail"));
+          chat.note?.(stuckChatNote(auto));
           chat.stop?.();
+          o.onStuck?.(auto);
         }
       : undefined;
     const guard = new RunGuard(watch, { log: () => undefined, ...(stop ? { stop } : { advise: ({ reason }) => chat.runGuardAdvice(reason === "danger" ? "stuck" : reason) }) }, now);
