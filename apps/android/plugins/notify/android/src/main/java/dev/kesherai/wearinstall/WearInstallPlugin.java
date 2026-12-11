@@ -23,6 +23,7 @@ import com.google.android.gms.wearable.Wearable;
 
 import dev.kesherai.wearinstall.core.AdbClient;
 import dev.kesherai.wearinstall.core.InstallFlow;
+import dev.kesherai.wearinstall.core.InstalledVersion;
 import dev.kesherai.wearinstall.core.AdbService;
 import dev.kesherai.wearinstall.core.LocalAddress;
 import dev.kesherai.wearinstall.core.NetworkHint;
@@ -251,9 +252,26 @@ public class WearInstallPlugin extends Plugin {
             try (InputStream in = new FileInputStream(apk)) {
                 client.install(in, apk.length());
             }
-            synchronized (flow) { flow.installedOk(); }
+            synchronized (flow) { flow.verifyingVersion(); }
+            publish();
+            // Read the version back from the watch: "Success" alone does not prove the new build is the one installed.
             JSONObject info = bundledInfo();
-            if (info != null) watchVersion = info.optLong("versionCode", watchVersion);
+            long expectedCode = info == null ? -1 : info.optLong("versionCode", -1);
+            String expectedName = info == null ? "" : info.optString("versionName", "");
+            AdbClient.Verified v;
+            try {
+                v = client.verifyInstalled(WATCH_PACKAGE, expectedCode, expectedName);
+            } catch (IOException e) {
+                v = null; // could not ask (the watch went to sleep right after): the installer's "Success" stands
+            }
+            if (v != null && (v.verdict == InstalledVersion.Verdict.MISMATCH || v.verdict == InstalledVersion.Verdict.NOT_INSTALLED)) {
+                watchVersion = v.version.versionCode;
+                String found = v.version.label().isEmpty() ? "none" : v.version.label();
+                throw new WearInstallException(Problem.VERSION_MISMATCH, "expected " + expectedName + " (" + expectedCode + "), watch has " + found);
+            }
+            if (v != null && v.version.versionCode >= 0) watchVersion = v.version.versionCode;
+            else if (expectedCode >= 0) watchVersion = expectedCode;
+            synchronized (flow) { flow.installedOk(v == null ? "" : v.version.label()); }
             publish();
             try {
                 client.exec("am start -n " + WATCH_ACTIVITY); // open it on the watch; fine if this fails
@@ -399,6 +417,8 @@ public class WearInstallPlugin extends Plugin {
             o.put("detail", flow.detail());
             o.put("percent", flow.percent());
             o.put("askOnWatch", flow.askOnWatch());
+            o.put("verifying", flow.verifying());
+            o.put("verifiedVersion", flow.verifiedVersion());
             o.put("canNext", flow.canNext());
             o.put("canBack", flow.canBack());
             o.put("revision", flow.revision());

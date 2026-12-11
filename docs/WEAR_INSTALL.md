@@ -19,6 +19,8 @@ Phone app > Settings > Watch > "Install on watch" / בטלפון: הגדרות >
 5. Pair: on the watch "Pair new device"; type the 6-digit code into the phone (the address fills in by itself).
    Older watches with only "Debug over Wi-Fi": "Already paired / only Debug over Wi-Fi", then tap "Allow" on the watch.
 6. Install: about a minute; stay on the screen and keep the watch awake. It opens on the watch when done.
+   After sending, the phone reads the installed version back from the watch (`dumpsys package`, else
+   `pm list packages --show-versioncode`) and shows it; a different version is an error to retry, not "done".
 7. Done: turn "Wireless debugging" and "ADB debugging" off again (battery, and no open door on the Wi-Fi).
 
 Remembered watches (09.12): after a successful install the phone keeps the watch's name, its last address and port and

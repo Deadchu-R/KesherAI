@@ -33,6 +33,8 @@ public final class InstallFlow {
     private String detail = "";
     private int percent;
     private boolean askOnWatch;
+    private boolean verifying;
+    private String verifiedVersion = "";
     private int revision;
 
     private String watchName;
@@ -57,6 +59,10 @@ public final class InstallFlow {
     public int percent() { return percent; }
     /** True while the watch shows "Allow debugging?" and waits for a tap. */
     public boolean askOnWatch() { return askOnWatch; }
+    /** True after the APK was sent, while the phone asks the watch which version it now has. */
+    public boolean verifying() { return verifying; }
+    /** The version the watch reported after the last install ("0.6.610 (412)"), or "" when not read. */
+    public String verifiedVersion() { return verifiedVersion; }
     /** Grows with every change, so the screen can skip repaints. */
     public int revision() { return revision; }
     /** The paired watch's name, or null when none was found. */
@@ -163,6 +169,8 @@ public final class InstallFlow {
         detail = "";
         percent = 0;
         askOnWatch = false;
+        verifying = false;
+        verifiedVersion = "";
         changed();
     }
 
@@ -187,8 +195,27 @@ public final class InstallFlow {
         changed();
     }
 
+    /** All bytes are on the watch and the installer said "Success": now reading back the installed version. */
+    public void verifyingVersion() {
+        verifying = true;
+        askOnWatch = false;
+        percent = 100;
+        changed();
+    }
+
     /** The install worked. */
     public void installedOk() {
+        installedOk("");
+    }
+
+    /**
+     * The install worked and the watch confirmed it.
+     *
+     * @param version what the watch reports now ("0.6.610 (412)"); "" when it could not be read
+     */
+    public void installedOk(String version) {
+        verifiedVersion = version == null ? "" : version;
+        verifying = false;
         installed = true;
         askOnWatch = false;
         percent = 100;
@@ -204,6 +231,7 @@ public final class InstallFlow {
      */
     public void failed(Problem p, String why) {
         askOnWatch = false;
+        verifying = false;
         if (p == Problem.NOT_PAIRED && step == Step.INSTALL) {
             paired = false;
             step = Step.PAIR;
