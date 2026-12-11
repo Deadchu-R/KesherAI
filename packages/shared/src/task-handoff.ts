@@ -17,7 +17,7 @@
  */
 import { redactLeaks, type LeakContext } from "./leak-guard.js";
 import { cleanFailoverOrder, EXECUTOR_NAMES, failoverBlock, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask } from "./quota-failover.js";
-import type { HandoffStep, HandoffTarget, InboxExecutor, InboxHandoff, InboxStatus } from "./task-inbox.js";
+import type { HandoffStep, HandoffTarget, InboxExecutor, InboxHandoff, InboxSize, InboxStatus } from "./task-inbox.js";
 
 export type { HandoffStep, HandoffTarget, InboxHandoff };
 
@@ -49,9 +49,11 @@ export function handoffWorth(r: { status: InboxStatus; files: number; pushed?: b
  * @param size - The task's size.
  * @param filesDone - Files the stopped run changed.
  */
-export function leftoverSize(size: "S" | "M" | "L", filesDone: number): "S" | "M" | "L" {
-  if (filesDone <= 0) return size;
-  return size === "L" ? "M" : "S";
+export function leftoverSize(size: InboxSize, filesDone: number): InboxSize {
+ if (filesDone <= 0) return size;
+ if (size === "L") return "M";
+ if (size === "M") return "S";
+ return "Micro";
 }
 
 /** What the note is built from. */

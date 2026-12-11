@@ -6,6 +6,8 @@
  * Shared by the core (packages/core/src/autonomy.ts runs the loop) and the interface (the review list and its settings).
  */
 
+import type { InboxSize } from "./task-inbox.js";
+
 /** What the self-release does: nothing, write what it would do (dry run), or really release. */
 export type ReleaseMode = "off" | "dry-run" | "on";
 
@@ -59,18 +61,18 @@ export function autonomySettingsOf(s: Partial<AutonomySettings> | undefined): Au
 export type AutonomyStage = "watching" | "fixing" | "needs-roee" | "merged" | "closed";
 
 /** One pull request the loop opened, as the review list shows it. */
-export interface AutonomyPr {
-  /** The inbox task it came from. */
-  taskId: string;
-  number: number;
-  url: string;
-  title: string;
-  branch: string;
-  /** The head commit CI is read for. */
-  sha: string;
-  /** Who did the work (an inbox executor: local, opencode, ghostcli, antigravity...). */
-  executor: string;
-  size: "S" | "M" | "L";
+ export interface AutonomyPr {
+ /** The inbox task it came from. */
+ taskId: string;
+ number: number;
+ url: string;
+ title: string;
+ branch: string;
+ /** The head commit CI is read for. */
+ sha: string;
+ /** Who did the work (an inbox executor: local, opencode, ghostcli, antigravity...). */
+ executor: string;
+ size: InboxSize;
   files: number;
   /** Lines added + removed. */
   lines: number;

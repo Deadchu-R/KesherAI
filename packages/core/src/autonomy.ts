@@ -27,7 +27,7 @@ import { parseReview, reviewPrompt, type ReviewVerdict } from "./agent-watch.js"
 import type { Checks, PrInfo } from "./github-pr.js";
 import { checkPaths } from "./inbox-policy.js";
 import { AUTOMERGE_POLICY_FILE, policyWhy, readPolicyView, tightenSettings } from "./automerge-policy.js";
-import { pushAllowed, taskSize, validBranchName } from "./task-inbox.js";
+import { pushAllowed, taskSize, validBranchName, type InboxSize } from "./task-inbox.js";
 import type { SelfWorkState } from "./self-work.js";
 
 /** The title prefix of the loop's notes (like research's "🔬 מחקר:"). */
@@ -43,8 +43,8 @@ export const VERSION_FILES = ["package.json", "apps/desktop/package.json", "apps
 const BASE = "main";
 
 /** What a change looks like for the policy. */
-export interface ChangeFacts {
-  size: "S" | "M" | "L";
+ export interface ChangeFacts {
+ size: InboxSize;
   files: ReadonlyArray<{ path: string; added: number; removed: number }>;
   allowedPaths: string[];
   forbiddenPaths: string[];
@@ -385,11 +385,11 @@ export interface AutonomyDeps {
 }
 
 /** One finished piece of work that can become a PR. */
-interface Candidate extends PrSource {
-  key: string;
-  branch: string;
-  sha: string;
-  size: "S" | "M" | "L";
+  interface Candidate extends PrSource {
+    key: string;
+    branch: string;
+    sha: string;
+    size: InboxSize;
   diff: string;
   /** The branch still has to be pushed (self-work). */
   push: boolean;

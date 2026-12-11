@@ -20,8 +20,8 @@ import type { InboxCounts } from "./inbox-counts.js";
  */
 export type InboxExecutor = "auto" | "antigravity" | "local" | "opus" | "gemini" | "opencode" | "ghostcli" | "gemini-code" | "gemini-chat" | "claude";
 
-/** How big a task is (research reports' "Size S/M/L"; picks the OpenCode Go model). */
-export type InboxSize = "S" | "M" | "L";
+/** How big a task is (research reports' "Size S/M/L"; picks the OpenCode Go model). Micro-S added for <4K token jobs. */
+export type InboxSize = "Micro" | "S" | "M" | "L";
 
 /** The connection id of the user's OpenCode Go plan (packages/providers/src/presets.ts). */
 export const OPENCODE_PROVIDER = "opencode-go";

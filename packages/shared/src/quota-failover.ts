@@ -15,7 +15,7 @@
  *
  * Pure (no I/O), so the PC, the page and the tests share it.
  */
-import type { InboxExecutor, InboxKind, InboxStatus } from "./task-inbox.js";
+import type { InboxExecutor, InboxKind, InboxSize, InboxStatus } from "./task-inbox.js";
 
 /** An executor a task may move to when its own is out of quota. */
 export type FailoverTarget = "ghostcli" | "opencode" | "antigravity" | "local" | "gemini" | "gemini-code";
@@ -86,10 +86,10 @@ export interface ExecutorRoom {
 export const MAX_QUOTA_MOVES = 3;
 
 /** The task as the decision sees it. */
-export interface FailoverTask {
-  kind?: InboxKind;
-  /** S, M or L. */
-  size: "S" | "M" | "L";
+ export interface FailoverTask {
+ kind?: InboxKind;
+ /** Micro, S, M or L. */
+ size: InboxSize;
   risk: "low" | "medium" | "high";
   status: InboxStatus;
   /** What the task asked for (`auto`, or an executor picked by hand or in its file). */

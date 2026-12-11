@@ -1,5 +1,7 @@
 import { DESIGN_TASK_PATH, RELAY_PIN, isTaskCategory, type TaskCategory, ghostcliCompat, safeForTrainingProvider, handoffPromptHead, type InboxHandoff, type InboxExecutor, type InboxFrom, type InboxKind, type InboxRisk, type InboxSettings, type InboxSize, type InboxStatus, type InboxTaskSpec, type InboxTaskView } from "@kesher/shared";
 
+export type { InboxSize };
+
 /**
  * The task inbox's files and rules (docs/RESEARCH_LOG.md, "A task inbox"; docs/INBOX.md has the template Claude
  * writes). Tasks travel on the `kesher-inbox` git branch as `tasks/<id>.md`; KesherAI answers with `results/<id>.md`
@@ -137,13 +139,15 @@ export function boardSizeFor(spec: Pick<InboxTaskSpec, "title" | "goal" | "maxFi
 }
 
 /**
- * A task's size: its own `size`, else a guess from its limits (at most 3 files and low risk: S; over 30 files: L; else M).
+ * A task's size tier by estimated tokens: Micro-S (<4K), S (<30K), M (50K-200K), L (>200K).
+ * Uses maxFiles as a proxy (1 file ≈ 2-4K tokens of context; 3 files ≈ 10-30K; 15 files ≈ 50-200K).
  *
  * @param spec - The task.
- * @returns S, M or L.
+ * @returns Micro, S, M or L.
  */
 export function taskSize(spec: Pick<InboxTaskSpec, "size" | "maxFiles" | "risk">): InboxSize {
   if (spec.size) return spec.size;
+  if (spec.maxFiles <= 1 && spec.risk === "low") return "Micro";
   if (spec.maxFiles <= 3 && spec.risk === "low") return "S";
   return spec.maxFiles > 30 ? "L" : "M";
 }
@@ -152,9 +156,9 @@ export function taskSize(spec: Pick<InboxTaskSpec, "size" | "maxFiles" | "risk">
 const SENSITIVE = /secur|auth|token|password|secret|share.?link|updater|release|migrat|\bgit\b|\bacp\b|אבטח|טוקן|סיסמ/i;
 
 /**
- * Picks the executor for a task whose spec says `auto`: the local model for small mechanical work, OpenCode Go (with
- * the free services and the relay first) for medium well-specified work with a check, Claude's Opus agent for hard,
- * risky, vague or security work. A research task goes to the free Gemini key. All of these run by themselves;
+ * Picks the executor for a task whose spec says `auto`: the local model for micro mechanical work, Gemini code or
+ * GhostCLI for small/medium well-specified work with a check (cheap/free primaries first), Claude's Opus agent for
+ * hard, risky, vague or security work. A research task goes to the free Gemini key. All of these run by themselves;
  * Antigravity, which needs a Run tap, gets a task only when it is chosen.
  *
  * @param spec - The task.
@@ -169,9 +173,28 @@ export function routeTask(spec: Pick<InboxTaskSpec, "executor" | "risk" | "title
   if (spec.kind === "research") return "gemini";
   if (spec.risk === "high" || SENSITIVE.test(`${spec.title}\n${spec.goal}`)) return "opus";
   if (!spec.check.trim() || !spec.acceptance?.trim()) return "opus";
-  if (spec.maxFiles <= 2 && spec.risk === "low") return "local";
-  if (spec.maxFiles <= 15) return "opencode";
+  const size = taskSize(spec);
+  // Micro-S (<4K tokens): local model first (cheapest, fastest).
+  if (size === "Micro") return "local";
+  // S (<30K tokens): prefer cheap/free primaries (gemini-code, ghostcli) before paid opencode.
+  if (size === "S") return "gemini-code";
+  // M (50K-200K tokens): opencode (paid but capable) before flagship.
+  if (size === "M") return "opencode";
   return "opus";
+}
+
+/**
+ * Escalates a task to a higher-effort executor after a verification gate (test, linter, compiler) fails.
+ * The escalation chain is: local → gemini-code → opencode → opus. A task already at opus stays there.
+ *
+ * @param current - The executor that just failed the gate.
+ * @returns The next executor to try, or the same one if already at the top.
+ */
+export function escalateAfterGateFailure(current: InboxExecutor): InboxExecutor {
+  const chain: InboxExecutor[] = ["local", "gemini-code", "opencode", "opus"];
+  const idx = chain.indexOf(current);
+  if (idx < 0 || idx >= chain.length - 1) return current;
+  return chain[idx + 1]!;
 }
 
 /** Splits a frontmatter list: `[a, "b"]` on one line, or `- a` lines after the key. */
@@ -241,8 +264,9 @@ export function parseTaskFile(text: string, fileId: string, defaults: Pick<Inbox
   // (checked below, once the whole spec is known).
   // GhostCLI takes code and research (Roee, 27.11); OpenCode Go only code.
   if (executor === "opencode" && kind !== "code") return { error: "executor opencode is only for code tasks." };
-  const size = str("size", 2).toUpperCase();
-  if (size && size !== "S" && size !== "M" && size !== "L") return { error: "size must be S, M or L." };
+  const size = str("size", 6).toUpperCase();
+      if (size && size !== "MICRO" && size !== "S" && size !== "M" && size !== "L") return { error: "size must be Micro, S, M or L." };
+      const normalizedSize = size === "MICRO" ? "Micro" : size;
   const risk = (str("risk", 10) || "medium") as InboxRisk;
   if (!RISKS.has(risk)) return { error: "risk must be low, medium or high." };
   const from = (str("from", 20) || "claude") as InboxFrom;
@@ -285,7 +309,7 @@ export function parseTaskFile(text: string, fileId: string, defaults: Pick<Inbox
     title,
     executor,
     ...(kind === "research" || kind === "design" ? { kind } : {}),
-    ...(size ? { size: size as InboxSize } : {}),
+    ...(normalizedSize ? { size: normalizedSize as InboxSize } : {}),
     risk,
     from,
     base,

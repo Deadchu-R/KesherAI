@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, INBOX_DEFAULTS, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, escalateAfterGateFailure, INBOX_DEFAULTS, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
 
 const FILE = `---
 id: c-20261119-04
@@ -85,14 +85,24 @@ test("inbox: KesherAI may push only agy/* branches and the inbox branch", async 
   assert.ok(!calls[0]!.some((a) => /force|^\+/.test(a)));
 });
 
-test("inbox: routing picks the executor for auto tasks", () => {
-  const base = { executor: "auto" as const, risk: "low" as const, title: "Hebrew strings", goal: "Add strings", check: "pnpm -s typecheck", acceptance: "builds", maxFiles: 2 };
-  assert.equal(routeTask(base), "local");
-  assert.equal(routeTask({ ...base, maxFiles: 8, risk: "medium" }), "opencode", "medium code runs by itself; Antigravity only when chosen");
-  assert.equal(routeTask({ ...base, maxFiles: 8, title: "Refresh the remote token" }), "opus");
-  assert.equal(routeTask({ ...base, risk: "high" }), "opus");
-  assert.equal(routeTask({ ...base, check: "" }), "opus", "no check: Claude's");
-  assert.equal(routeTask({ ...base, executor: "antigravity" }), "antigravity");
+test("inbox: routing picks the executor for auto tasks by size tier", () => {
+ const base = { executor: "auto" as const, risk: "low" as const, title: "Hebrew strings", goal: "Add strings", check: "pnpm -s typecheck", acceptance: "builds", maxFiles: 1 };
+ assert.equal(routeTask(base), "local", "Micro-S (<4K): local model first");
+ assert.equal(routeTask({ ...base, maxFiles: 3 }), "gemini-code", "S (<30K): cheap/free primary");
+ assert.equal(routeTask({ ...base, maxFiles: 8, risk: "medium" }), "opencode", "M (50K-200K): paid capable model");
+ assert.equal(routeTask({ ...base, maxFiles: 40 }), "opus", "L (>200K): flagship");
+ assert.equal(routeTask({ ...base, maxFiles: 8, title: "Refresh the remote token" }), "opus", "security-sensitive: always opus");
+ assert.equal(routeTask({ ...base, risk: "high" }), "opus", "high risk: always opus");
+ assert.equal(routeTask({ ...base, check: "" }), "opus", "no check: Claude's");
+ assert.equal(routeTask({ ...base, executor: "antigravity" }), "antigravity", "manual choice honored");
+});
+
+test("inbox: gate failure escalates through the executor chain", () => {
+ assert.equal(escalateAfterGateFailure("local"), "gemini-code", "local → gemini-code");
+ assert.equal(escalateAfterGateFailure("gemini-code"), "opencode", "gemini-code → opencode");
+ assert.equal(escalateAfterGateFailure("opencode"), "opus", "opencode → opus");
+ assert.equal(escalateAfterGateFailure("opus"), "opus", "opus stays at opus");
+ assert.equal(escalateAfterGateFailure("antigravity"), "antigravity", "manual choice unchanged");
 });
 
 test("inbox: a task's check runs only in parts on the allowed command list, as plain argument lists", () => {
