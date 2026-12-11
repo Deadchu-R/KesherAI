@@ -12,7 +12,7 @@ import type {
 } from "./provider.js";
 import { parseToolArguments } from "./tool-args.js";
 import { stableTools } from "./stable-tools.js";
-import { fetchOk, readSSE } from "./sse.js";
+import { fetchOk, readSSE, readSSEWithTimeouts, type SSETimeouts } from "./sse.js";
 import { SERIAL_PROVIDERS, providerLine } from "./rate-limit.js";
 import { ThinkSplitter } from "./think-split.js";
 import { GROUNDING_MODELS, GROUNDING_REDIRECT_HOST, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
@@ -53,13 +53,15 @@ export class OpenAICompatibleProvider implements Provider {
   /** Google's Gemini API only: the key, for the native search-grounding request ({@link googleSearch}). Never logged. */
   private readonly geminiKey?: string;
   /** Set only on a Gemini API connection with a key: Google Search grounding (see {@link Provider.webSearch}). */
-  readonly webSearch?: (query: string, signal?: AbortSignal) => Promise<GroundedHit[]>;
+      readonly webSearch?: (query: string, signal?: AbortSignal) => Promise<GroundedHit[]>;
+      /** Per-provider SSE stream guards: TTFT and inter-chunk stall limits. */
+      private readonly sseTimeouts?: SSETimeouts;
 
-  /**
-   * @param config - Needs `baseUrl` ending in `/v1` (or the API's equivalent).
-   * @throws Error if `baseUrl` is missing.
-   */
-  constructor(config: ProviderConfig) {
+      /**
+       * @param config - Needs `baseUrl` ending in `/v1` (or the API's equivalent).
+       * @throws Error if `baseUrl` is missing.
+       */
+      constructor(config: ProviderConfig) {
     if (!config.baseUrl) throw new Error(`Provider "${config.id}" needs a baseUrl`);
     this.id = config.id;
     this.name = config.name ?? config.id;
@@ -67,7 +69,12 @@ export class OpenAICompatibleProvider implements Provider {
     this.location = config.location ?? (isOwnNetworkUrl(config.baseUrl ?? "") ? "server" : "cloud");
     this.baseUrl = config.baseUrl.replace(/\/+$/, "");
     this.waitMs = Number(config.options?.waitForServerMs ?? 0) || 0;
-    const llama = config.options?.llamaCpp;
+          const sseTtft = Number(config.options?.sseTtftMs ?? 0) || undefined;
+          const sseInter = Number(config.options?.sseInterChunkMs ?? 0) || undefined;
+          if (sseTtft !== undefined || sseInter !== undefined) {
+            this.sseTimeouts = { ttftMs: sseTtft, interChunkMs: sseInter };
+          }
+          const llama = config.options?.llamaCpp;
     if (llama) this.llamaCpp = typeof llama === "object" ? (llama as { slots?: () => number; parallelChats?: () => number }) : {};
     // OpenCode Go refuses chats without a stable per-conversation id ("MissingSessionID", 2026-11-22) and asks clients
     // to name themselves instead of a generic HTTP library (opencode.ai/docs/console/go, "Where can I use it").
@@ -210,9 +217,9 @@ export class OpenAICompatibleProvider implements Provider {
     let thought = false;
     let cutOff = false;
     const split = new ThinkSplitter();
-    for await (const data of readSSE(res.body)) {
-      if (data === "[DONE]") break;
-      const chunk = JSON.parse(data) as UsageReport & { choices?: Array<{ delta?: StreamDelta; finish_reason?: string | null }> };
+    for await (const data of readSSEWithTimeouts(res.body, this.sseTimeouts)) {
+            if (data === "[DONE]") break;
+            const chunk = JSON.parse(data) as UsageReport & { choices?: Array<{ delta?: StreamDelta; finish_reason?: string | null }> };
       const choice = chunk.choices?.[0];
       if (choice?.finish_reason === "length") cutOff = true;
       const think = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning;
@@ -335,17 +342,17 @@ export class OpenAICompatibleProvider implements Provider {
       if (part && reasoning.length < MAX_KEPT_REASONING) reasoning += part;
     };
     const split = new ThinkSplitter();
-    for await (const data of readSSE(res.body)) {
-      if (data === "[DONE]") break;
-      const chunk = JSON.parse(data) as UsageReport & {
-        choices?: Array<{
-          delta?: StreamDelta & {
-            tool_calls?: Array<{ index?: number; id?: string; function?: { name?: string; arguments?: string } }>;
-          };
-          finish_reason?: string | null;
-        }>;
-        error?: { message?: string };
-      };
+    for await (const data of readSSEWithTimeouts(res.body, this.sseTimeouts)) {
+            if (data === "[DONE]") break;
+            const chunk = JSON.parse(data) as UsageReport & {
+              choices?: Array<{
+                delta?: StreamDelta & {
+                  tool_calls?: Array<{ index?: number; id?: string; function?: { name?: string; arguments?: string } }>;
+                };
+                finish_reason?: string | null;
+              }>;
+              error?: { message?: string };
+            };
       if (chunk.error) throw new Error(chunk.error.message ?? "Model server error");
       const delta = chunk.choices?.[0]?.delta;
       if (chunk.choices?.[0]?.finish_reason === "length") truncated = true;

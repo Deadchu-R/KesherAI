@@ -239,16 +239,30 @@ export class RateLimiter {
 }
 
 /**
- * Skips a provider after repeated errors. Closed: requests go. After `threshold` errors in a row it opens for
- * `openMs`; then one trial goes through (half-open), and one more error opens it again. A rejected key opens it for
- * an hour at once (trying a wrong key again and again helps nobody).
+ * What tripped the circuit breaker. Only server-side and transport faults open
+ * it; rate limits (429) are handled by {@link RateLimiter} alone so the
+ * breaker never double-punishes a healthy but throttled provider.
+ *
+ * - `server`: 5xx or 529 (Cloudflare origin error).
+ * - `transport`: DNS, TCP, TLS, fetch abort without an HTTP status.
+ * - `corrupt`: HTTP 200 with an unreadable or malformed SSE stream.
+ */
+export type BreakerFault = "server" | "transport" | "corrupt";
+
+/**
+ * Skips a provider after repeated server/transport/corrupt faults. Closed:
+ * requests go. After `threshold` qualifying failures in a row it opens for
+ * `openMs`; then one trial goes through (half-open), and one more qualifying
+ * failure opens it again. A rejected key opens it for an hour at once (trying
+ * a wrong key again and again helps nobody). Rate-limit (429) responses never
+ * count here — they are owned by {@link RateLimiter}.
  */
 export class CircuitBreaker {
   private failures = 0;
   private openUntil = 0;
 
   /**
-   * @param threshold - Errors in a row that open it.
+   * @param threshold - Qualifying failures in a row that open it.
    * @param openMs - How long it stays open.
    */
   constructor(private readonly threshold = 3, private readonly openMs = 10 * MINUTE) {}
@@ -270,12 +284,14 @@ export class CircuitBreaker {
   }
 
   /**
-   * A request failed.
+   * A qualifying fault occurred. Pass the fault kind so 429s and other
+   * non-faults can be filtered out before calling this.
    *
    * @param now - Now (ms).
+   * @param fault - The kind of fault (server, transport, corrupt).
    * @param hard - The key was rejected: open at once, for an hour.
    */
-  failure(now: number, hard = false): void {
+  failure(now: number, fault: BreakerFault, hard = false): void {
     this.failures++;
     if (hard) this.openUntil = now + HOUR;
     else if (this.failures >= this.threshold) this.openUntil = now + this.openMs;
@@ -470,16 +486,33 @@ export class FreeCloudPool {
     const { status, headers } = httpInfo(err);
     m.lastError = message.slice(0, 240);
     if (status === 429) {
+      // Rate limits are owned by the limiter alone; the circuit breaker never
+      // counts them so a healthy but throttled provider is not double-punished.
       m.limiter.rejected(headers, message, now);
       return "limit";
     }
     if (status === 401 || status === 403) {
-      m.breaker.failure(now, true);
+      m.breaker.failure(now, "server", true);
       m.lastError = `The key was rejected (${status}). Check it in Settings.`;
       return "auth";
     }
     if (/Stopped|aborted/i.test(message) && !status) return "abort";
-    m.breaker.failure(now);
+    // Server-side faults: 5xx and Cloudflare 529 (origin error).
+    if (status !== undefined && (status >= 500 || status === 529)) {
+      m.breaker.failure(now, "server");
+      return "error";
+    }
+    // Corrupt 200: the server answered OK but the SSE stream was unreadable.
+    if (status === 200 && /SSE.*timeout|malformed|corrupt|parse/i.test(message)) {
+      m.breaker.failure(now, "corrupt");
+      return "error";
+    }
+    // Transport: no HTTP status at all (DNS, TCP, TLS, fetch abort).
+    if (status === undefined) {
+      m.breaker.failure(now, "transport");
+      return "error";
+    }
+    // Other non-qualifying statuses (e.g. 400, 422) do not open the breaker.
     return "error";
   }
 
