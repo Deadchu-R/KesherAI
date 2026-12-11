@@ -5,11 +5,13 @@ import { redactLeaks } from "@kesher/shared";
 import { isLocalRequest, pairedDeviceOf } from "../auth.js";
 import { modelTurnFor } from "../model-turn.js";
 import { findGameProjects } from "../game-projects.js";
+import { gameBlockedMessage } from "../game-signal.js";
 import { findIdes, openInIde } from "../ide.js";
 import { LOG_ALERT_EVERY_MS, logAlertNote } from "../log-alerts.js";
 import { resolveLogFile } from "../log-open.js";
 import { LOG_LEVELS, type LogLevel } from "../log-parse.js";
 import { PATTERN_LABELS, type PatternLabel } from "../log-patterns.js";
+import { cpuExplainReady, explainRunners, type ExplainRunner } from "../log-explain-runner.js";
 import { explainPrompt, LogReader, summaryPrompt } from "../log-reader.js";
 import { privacyContext } from "../privacy-guard.js";
 import type { KesherServices } from "../services.js";
@@ -20,6 +22,11 @@ const levelsOf = (v?: string): LogLevel[] | undefined => {
   return l.length ? l : undefined;
 };
 const numOf = (v?: string): number | undefined => (v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined);
+
+/** Longest answer of the small CPU model for Explain (tokens): a few short paragraphs. */
+const CPU_EXPLAIN_TOKENS = 500;
+/** How long the CPU model may take (load + answer) before the next runner is tried (ms). */
+const CPU_EXPLAIN_MS = 90_000;
 
 /** Sends a reader error with its status (404 for an unknown source, 400 for a refused search or file). */
 function fail(reply: FastifyReply, err: unknown, status = 400) {
@@ -38,7 +45,8 @@ function fail(reply: FastifyReply, err: unknown, status = 400) {
  * - GET /api/logs/patterns?source=&levels=&since=&look=0 · GET /api/logs/patterns/:id/lines?source=&limit=
  * - PUT /api/logs/patterns/:id/label { source, label: "bug" | "known" | "ignore" | null, rebase?: true }
  *   (rebase with "ignore" = "Keep ignoring": the pattern's current rate becomes its baseline, so the surge pill goes)
- * - POST /api/logs/explain { kind: "pattern" | "hour", source?, patternId?, modelId?, lang? }
+ * - POST /api/logs/explain { kind: "pattern" | "hour", source?, patternId?, modelId?, lang? } (without a pick, the
+ *   small watchdog model on the processor answers first; 409 `game` while a game runs, unless a cloud model was picked)
  * - POST /api/logs/open { file, line } (the computer itself only: opens a file named in a line in the code editor)
  * - POST /api/logs/files { path } · DELETE /api/logs/files/:id
  * - GET /api/logs/alert · PUT /api/logs/alert { on } (a phone note for a new error pattern in KesherAI's own log)
@@ -139,36 +147,42 @@ export function logRoutes(app: FastifyInstance, s: KesherServices): void {
   });
 
   /**
-   * The model for Explain: the one the user picked, else the small model beside the main one, else the main engine's
-   * loaded model when it is not loading, else the chat model when it runs on this computer. Never a cloud model
-   * unless picked.
+   * The runners for Explain, best first (log-explain-runner.ts): the user's pick alone, else the small watchdog model
+   * on the processor, then the model beside the main one, the main engine's loaded model and a local chat model.
+   * Never a cloud model unless picked.
    */
-  const pickModel = (asked?: string): { id: string; cloud: boolean } | undefined => {
-    const loc = (id: string) => {
+  const runners = (asked?: string): ExplainRunner[] => {
+    const locate = (id: string) => {
       try {
         return s.registry.resolve(id).provider.location;
       } catch {
         return undefined;
       }
     };
-    if (asked) {
-      const l = loc(asked);
-      return l ? { id: asked, cloud: l === "cloud" } : undefined;
-    }
-    const beside = besideModelOf(s.registry);
-    if (beside) return { id: beside, cloud: false };
     const st = s.engine.status();
-    if (st.running && st.modelPath && !st.job) return { id: `llamacpp/${basename(st.modelPath).replace(/\.gguf$/i, "")}`, cloud: false };
+    const cpu = s.cpuModels;
+    const beside = besideModelOf(s.registry);
     const chat = s.config.activeModels.chat;
-    if (chat && loc(chat) !== undefined && loc(chat) !== "cloud") return { id: chat, cloud: false };
-    return undefined;
+    return explainRunners({
+      ...(asked ? { asked } : {}),
+      locate,
+      cpuReady: cpuExplainReady(cpu?.pool.status(), cpu?.enabled() ?? false, s.gameSignal?.blocksLocal() ?? false),
+      ...(beside ? { beside } : {}),
+      ...(st.running && st.modelPath && !st.job ? { main: `llamacpp/${basename(st.modelPath).replace(/\.gguf$/i, "")}` } : {}),
+      ...(chat ? { chat } : {}),
+    });
   };
 
   app.post<{ Body: { kind?: "pattern" | "hour"; source?: string; patternId?: string; modelId?: string; lang?: string } }>("/api/logs/explain", async (req, reply) => {
     const b = req.body ?? {};
     const he = b.lang === "he";
-    const model = pickModel(b.modelId ? String(b.modelId) : undefined);
-    if (!model) {
+    let list = runners(b.modelId ? String(b.modelId) : undefined);
+    // While a game runs nothing local answers (Roee, 07.12: no local model may slow a game); a picked cloud model still does.
+    if (s.gameSignal?.blocksLocal()) {
+      list = list.filter((r) => r.kind === "model" && r.cloud);
+      if (!list.length) return reply.code(409).send({ error: gameBlockedMessage(s.gameSignal.apps())[he ? "he" : "en"], code: "game" });
+    }
+    if (!list.length) {
       return reply.code(400).send({ error: b.modelId ? "That model is not available." : "Load a local model first (Models), or pick a model for Explain.", code: "no-local-model" });
     }
     let prompt: { system: string; user: string };
@@ -187,20 +201,41 @@ export function logRoutes(app: FastifyInstance, s: KesherServices): void {
     } catch (err) {
       return fail(reply, err);
     }
-    // Logs go to a cloud model only when the user picked it, and then with keys, emails, paths and the like hidden.
-    let hidden = 0;
-    if (model.cloud) {
-      const { ctx } = privacyContext();
-      const r = redactLeaks(prompt.user, ctx);
-      prompt = { ...prompt, user: r.text };
-      hidden = r.hits.length;
+    const clean = (t: string) => t.replace(/<think>[\s\S]*?<\/think>\s*/g, "").trim();
+    let last: Error | undefined;
+    for (const r of list) {
+      if (r.kind === "cpu") {
+        // The small watchdog model on the processor (the pool loads it on first use and unloads it after its idle
+        // minutes). No model here, over the memory budget or too slow: the next runner answers.
+        const cpu = s.cpuModels!;
+        try {
+          const text = clean(await cpu.complete("watchdog", [{ role: "system", content: prompt.system }, { role: "user", content: prompt.user }], { temperature: 0.2, maxTokens: CPU_EXPLAIN_TOKENS }, AbortSignal.timeout(CPU_EXPLAIN_MS)));
+          if (text) {
+            const file = cpu.pool.status().roles.find((x) => x.role === "watchdog")?.model?.replace(/\.gguf$/i, "");
+            return { text, model: `${file ?? "watchdog"} (CPU)`, hidden: 0 };
+          }
+        } catch (err) {
+          last = err as Error;
+        }
+        continue;
+      }
+      // Logs go to a cloud model only when the user picked it, and then with keys, emails, paths and the like hidden.
+      let hidden = 0;
+      let p = prompt;
+      if (r.cloud) {
+        const { ctx } = privacyContext();
+        const red = redactLeaks(prompt.user, ctx);
+        p = { ...prompt, user: red.text };
+        hidden = red.hits.length;
+      }
+      try {
+        const out = await modelTurnFor(s.registry, r.id)({ messages: [{ role: "system", content: p.system }, { role: "user", content: p.user }], tools: [] }, AbortSignal.timeout(180_000), () => undefined);
+        return { text: clean(out.text), model: r.id, hidden };
+      } catch (err) {
+        last = err as Error;
+      }
     }
-    try {
-      const out = await modelTurnFor(s.registry, model.id)({ messages: [{ role: "system", content: prompt.system }, { role: "user", content: prompt.user }], tools: [] }, AbortSignal.timeout(180_000), () => undefined);
-      return { text: out.text.replace(/<think>[\s\S]*?<\/think>\s*/g, "").trim(), model: model.id, hidden };
-    } catch (err) {
-      return reply.code(502).send({ error: (err as Error).message });
-    }
+    return reply.code(502).send({ error: last?.message ?? "No model could explain this." });
   });
 
   /**

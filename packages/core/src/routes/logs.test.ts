@@ -47,6 +47,35 @@ test("/api/logs: sources, search, patterns, labels; Explain needs a local model;
     assert.equal(ex.statusCode, 400);
     assert.equal((ex.json() as { code: string }).code, "no-local-model");
 
+    // The small watchdog model on the processor answers first; it failing hands over to the next runner (none here: 502).
+    const asked: string[] = [];
+    let cpuFails = false;
+    const pool = { status: () => ({ playing: false, stopped: false, throttle: "none", roles: [{ role: "watchdog", model: "router-2b.gguf" }] }) };
+    (s as { cpuModels?: unknown }).cpuModels = {
+      enabled: () => true,
+      pool,
+      complete: async (role: string) => {
+        asked.push(role);
+        if (cpuFails) throw new Error("No watchdog model on this computer.");
+        return "<think>x</think>The hub was down.";
+      },
+    };
+    const cpu = (await app.inject({ method: "POST", url: "/api/logs/explain", payload: { kind: "pattern", source: "kesher-main", patternId: id } })).json() as { text: string; model: string };
+    assert.deepEqual(asked, ["watchdog"]);
+    assert.equal(cpu.text, "The hub was down.");
+    assert.equal(cpu.model, "router-2b (CPU)");
+    cpuFails = true;
+    assert.equal((await app.inject({ method: "POST", url: "/api/logs/explain", payload: { kind: "pattern", source: "kesher-main", patternId: id } })).statusCode, 502);
+    // While a game runs nothing local answers (and the CPU model is not asked).
+    asked.length = 0;
+    (s as { gameSignal?: unknown }).gameSignal = { blocksLocal: () => true, active: () => true, apps: () => ["GTA5"] };
+    const game = await app.inject({ method: "POST", url: "/api/logs/explain", payload: { kind: "pattern", source: "kesher-main", patternId: id, lang: "he" } });
+    assert.equal(game.statusCode, 409);
+    assert.equal((game.json() as { code: string }).code, "game");
+    assert.deepEqual(asked, []);
+    delete (s as { gameSignal?: unknown }).gameSignal;
+    delete (s as { cpuModels?: unknown }).cpuModels;
+
     // From a phone (not this computer) a file cannot be added or removed.
     const remote = { remoteAddress: "192.168.1.20" };
     assert.equal((await app.inject({ method: "POST", url: "/api/logs/files", payload: { path: "/etc/passwd" }, ...remote })).statusCode, 403);
