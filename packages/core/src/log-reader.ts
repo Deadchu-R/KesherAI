@@ -15,6 +15,7 @@ import path from "node:path";
 import { join } from "node:path";
 import { carriedTimes, parseLogAsync, type LogEntry, type LogLevel } from "./log-parse.js";
 import { groupPatterns, isSurging, PATTERN_LABELS, recentPerHour, SURGE_FACTOR, surgeRatio, templateMatches, type LogPattern, type PatternLabel } from "./log-patterns.js";
+import { topSurges, type SurgeBucket } from "./log-burst.js";
 import { DEFAULT_HITS, MAX_HITS, searchEntries, type LogQuery, type LogSearchResult } from "./log-search.js";
 import { findProjectLog } from "./unreal-log.js";
 import { editorLogPath } from "./unity-compile.js";
@@ -498,14 +499,16 @@ export class LogReader {
 
   /**
    * A source's patterns, with the user's labels applied and the ones not seen at the last look marked new. The
-   * call is the look: the patterns returned are remembered as seen (the first look marks none as new).
+   * call is the look: the patterns returned are remembered as seen (the first look marks none as new). Beside
+   * them come the surge buckets — bursts of identical lines collapsed by pattern hash and time window into
+   * count, firstSeen and sampleLines (design board LogsIgnoredSurging).
    *
    * @param id - The source's id.
    * @param opts.levels - Only these levels.
    * @param opts.since - Only lines from this time (ms).
    * @param opts.look - Remember these patterns as seen (default true).
    */
-  async patterns(id: string, opts: { levels?: readonly LogLevel[]; since?: number; look?: boolean } = {}): Promise<{ source: LogSourceInfo; patterns: LogPattern[]; total: number; readTruncated: boolean }> {
+  async patterns(id: string, opts: { levels?: readonly LogLevel[]; since?: number; look?: boolean } = {}): Promise<{ source: LogSourceInfo; patterns: LogPattern[]; surges: SurgeBucket[]; total: number; readTruncated: boolean }> {
     const { source, entries, truncated } = await this.entries(id);
     let list = entries;
     let times = carriedTimes(entries);
@@ -537,7 +540,9 @@ export class LogReader {
       store.seen[id] = [...new Set([...(seen ?? []), ...patterns.map((p) => p.id)])].slice(-SEEN_MAX);
       void this.save();
     }
-    return { source, patterns, total: list.length, readTruncated: truncated };
+    // Bursts of identical lines, collapsed by pattern hash and window, emitted with the patterns and their ignore tags.
+    const surges = topSurges(list.map((e, i) => ({ msg: e.msg, t: times[i] })));
+    return { source, patterns, surges, total: list.length, readTruncated: truncated };
   }
 
   /**
