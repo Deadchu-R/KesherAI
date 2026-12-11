@@ -5,6 +5,8 @@ import { desktop } from "./library";
 import { getLocale, he$ } from "./i18n";
 import { clipboardWrite } from "./clipboard";
 import { startPolling } from "./poll";
+import { AllowedSitesRows } from "./settings/SitesRows";
+import { SITES_PATH, type SitesInfo } from "./settings/sites-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -68,16 +70,6 @@ export function BrowserSection() {
   );
 }
 
-/** One standing site permission, as the server lists it. */
-interface SiteRow { site: string; level: "open" | "act"; at?: string; source: "always" | "grant" }
-interface SitesInfo {
-  entries: SiteRow[];
-  sensitive: { builtIn: Record<string, string[]>; own: string[] };
-  blocked: string[];
-  canAdd: boolean;
-  helperAlways?: boolean;
-}
-
 const KIND_NAMES: Record<string, [string, string]> = {
   bank: ["בנקים", "Banks"],
   payment: ["תשלומים", "Payments"],
@@ -94,62 +86,18 @@ const KIND_NAMES: Record<string, [string, string]> = {
 export function BrowserSitesSection() {
   const [info, setInfo] = useState<SitesInfo | null>(null);
   const [helperAlways, setHelperAlways] = useState(false);
-  const [host, setHost] = useState("");
-  const [level, setLevel] = useState<"open" | "act">("act");
-  const [error, setError] = useState("");
   const apply = (r: SitesInfo) => {
     setInfo(r);
     setHelperAlways(r.helperAlways === true);
   };
-  const load = () => void api<SitesInfo>("/api/browser/sites").then(apply, () => setInfo(null));
+  const load = () => void api<SitesInfo>(SITES_PATH).then(apply, () => setInfo(null));
   useEffect(load, []);
   if (!info) return null;
-  const day = (iso: string) => new Date(iso).toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
-  const add = () => {
-    setError("");
-    void api<SitesInfo>("/api/browser/sites", { method: "POST", body: { site: host, level } }).then(
-      (r) => {
-        apply(r);
-        setHost("");
-      },
-      (e: Error) => setError(e.message),
-    );
-  };
   return (
     <section className="card stack" id="settings-sites">
       <h2>{L("אתרים (הרשאות קבועות)", "Sites (standing permissions)")}</h2>
       <p className="muted small">{L("באתרים האלה המודל פועל בלי לשאול כל פעם (בחרתם \"תמיד באתר הזה\" או הוספתם כאן). סיסמאות והורדות — אף פעם.", "On these sites the model acts without asking each time (you chose \"Always on this site\" or added it here). Passwords and downloads: never.")}</p>
-      {info.entries.length ? (
-        <ul className="plain-list">
-          {info.entries.map((e) => (
-            <li key={e.site} className="row">
-              <span className="grow">
-                <code dir="ltr">{e.site}</code>
-                <span className="muted small" dir="auto"> · {e.level === "open" ? L("פתיחה וקריאה בלבד", "Open and read only") : L("פתיחה, לחיצה והקלדה", "Open, click and type")}{e.at ? ` · ${L("מאז", "since")} ${day(e.at)}` : ""}</span>
-              </span>
-              <button type="button" onClick={() => void api<SitesInfo>(`/api/browser/sites?site=${encodeURIComponent(e.site)}`, { method: "DELETE" }).then(apply)}>{L("הסר", "Remove")}</button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted small">{L("עוד אין. אישורים לצ'אט או לשעה נמצאים בהגדרות › אישורים.", "None yet. Approvals for a chat or 1 hour are in Settings › Approvals.")}</p>
-      )}
-      {info.canAdd ? (
-        <div className="stack">
-          <div className="row" style={{ flexWrap: "wrap" }}>
-            <input dir="ltr" className="grow" style={{ minWidth: "12rem" }} value={host} placeholder="example.com  /  *.example.com" aria-label={L("אתר", "Site")} onChange={(e) => setHost(e.target.value)} onKeyDown={(e) => e.key === "Enter" && host.trim() && add()} />
-            <select value={level} aria-label={L("מה מותר", "What is allowed")} onChange={(e) => setLevel(e.target.value as "open" | "act")}>
-              <option value="act">{L("פתיחה, לחיצה והקלדה", "Open, click and type")}</option>
-              <option value="open">{L("פתיחה וקריאה בלבד", "Open and read only")}</option>
-            </select>
-            <button type="button" disabled={!host.trim()} onClick={add}>{L("הוסף אתר", "Add site")}</button>
-          </div>
-          {error && <p className="small" role="alert" dir="auto">{error}</p>}
-          <p className="muted small">{L("שם האתר בלבד, בלי כתובת או נתיב. \"*.\" בהתחלה כולל גם תת-אתרים.", "Only the site's name, no address or path. A leading \"*.\" also covers its subdomains.")}</p>
-        </div>
-      ) : (
-        <p className="muted small">{L("הוספת אתר ידנית אפשרית רק במחשב עצמו; מכאן אפשר לצפות ולהסיר.", "Adding a site by hand is possible only on the computer; here you can view and remove.")}</p>
-      )}
+      <AllowedSitesRows info={info} apply={apply} />
       <h3>{L("תמיד שואלים (לקריאה בלבד)", "Always asks (read-only)")}</h3>
       <p className="muted small">{L("באתרים האלה אין \"תמיד\": כל פעולה מבקשת אישור. הרשימה שלכם — בהגדרות הבטיחות למעלה.", "These sites have no \"always\": every action asks. Your own list is in the safety settings above.")}</p>
       <ul className="plain-list">

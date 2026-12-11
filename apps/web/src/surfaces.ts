@@ -585,6 +585,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./settings/LightJobsSurface").then((m) => ({ default: m.LightJobsPanel })),
     tools: ["light_jobs_status"],
   }),
+  // Settings › Browser and computer › Sites (sites_status): allowed and blocked sites, add and remove (settings/SitesSurface.tsx).
+  viewSurface({
+    id: "sites",
+    title: { he: "אתרים מותרים וחסומים", en: "Allowed and blocked sites" },
+    kinds: ["sites"],
+    card: () => import("./settings/SitesSurface").then((m) => ({ default: m.SitesCard })),
+    panel: () => import("./settings/SitesSurface").then((m) => ({ default: m.SitesPanel })),
+    tools: ["sites_status"],
+  }),
   // Settings › Task inbox's "when a provider hits its limit" (limit_fallback_status): the switch, the order, who waits for a reset (settings/LimitFallbackSurface.tsx).
   viewSurface({
     id: "limit-fallback",
