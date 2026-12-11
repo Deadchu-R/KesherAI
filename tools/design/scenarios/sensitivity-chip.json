@@ -1,0 +1,305 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-11T10:30:00Z",
+  "boards": [
+    {
+      "id": "SensitivityChipTaskInbox",
+      "title": "תיבת משימות: שבב רגיש + סינון הכול/רגישות/נקיות עם ספירה",
+      "titleEn": "Task inbox: sensitive chip plus all/sensitive/clean filter with counts",
+      "route": "#/task-inbox",
+      "height": {
+        "desktop": 900,
+        "phone": 900
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "KesherAI",
+              "branch": "main",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [],
+              "forbiddenPaths": [],
+              "commands": [
+                "pnpm -s typecheck"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0
+            },
+            "today": {
+              "date": "2026-12-11",
+              "used": 1
+            },
+            "busy": {
+              "free": true,
+              "reasons": []
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "1m"
+            },
+            "tasks": [
+              {
+                "id": "t-0501",
+                "title": "לעדכן את מפתח ה-API של השירות החיצוני",
+                "executor": "claude",
+                "risk": "high",
+                "from": "roee",
+                "base": "main",
+                "allowedPaths": [
+                  "packages/core/"
+                ],
+                "forbiddenPaths": [],
+                "check": "pnpm -s typecheck",
+                "maxMinutes": 30,
+                "maxFiles": 4,
+                "goal": "לעדכן את מפתח ה-API של השירות החיצוני",
+                "status": "waiting",
+                "runBy": "claude",
+                "branch": "agy/t-0501",
+                "category": "security",
+                "sensitivity": {
+                  "level": "sensitive",
+                  "reasons": [
+                    "word: token",
+                    "high-risk",
+                    "path: packages/core/src/auth/**"
+                  ]
+                }
+              },
+              {
+                "id": "t-0502",
+                "title": "להוסיף בדיקת יחידה ל-SensitivityFilterRow",
+                "executor": "auto",
+                "risk": "low",
+                "from": "self-work",
+                "base": "main",
+                "allowedPaths": [
+                  "apps/web/"
+                ],
+                "forbiddenPaths": [],
+                "check": "pnpm -s test",
+                "maxMinutes": 20,
+                "maxFiles": 3,
+                "goal": "להוסיף בדיקת יחידה ל-SensitivityFilterRow",
+                "status": "queued",
+                "runBy": "local",
+                "branch": "agy/t-0502",
+                "category": "tests",
+                "sensitivity": {
+                  "level": "clean",
+                  "reasons": []
+                }
+              },
+              {
+                "id": "t-0503",
+                "title": "לתקן כיתוב בעברית במסך ההגדרות",
+                "executor": "auto",
+                "risk": "low",
+                "from": "claude",
+                "base": "main",
+                "allowedPaths": [
+                  "apps/web/"
+                ],
+                "forbiddenPaths": [],
+                "check": "pnpm -s typecheck",
+                "maxMinutes": 15,
+                "maxFiles": 2,
+                "goal": "לתקן כיתוב בעברית במסך ההגדרות",
+                "status": "queued",
+                "runBy": "local",
+                "branch": "agy/t-0503",
+                "category": "ui",
+                "sensitivity": {
+                  "level": "clean",
+                  "reasons": []
+                }
+              },
+              {
+                "id": "t-0504",
+                "title": "לבדוק הרשאות גישה לקבצי .env",
+                "executor": "claude",
+                "risk": "high",
+                "from": "roee",
+                "base": "main",
+                "allowedPaths": [
+                  "packages/shared/"
+                ],
+                "forbiddenPaths": [],
+                "check": "pnpm -s typecheck",
+                "maxMinutes": 25,
+                "maxFiles": 4,
+                "goal": "לבדוק הרשאות גישה לקבצי .env",
+                "status": "waiting",
+                "runBy": "claude",
+                "branch": "agy/t-0504",
+                "category": "security",
+                "sensitivity": {
+                  "level": "sensitive",
+                  "reasons": [
+                    "path: **/.env*",
+                    "word: secret"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/task-inbox/work-list",
+          "json": {
+            "items": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".tinbox-sens"
+        },
+        {
+          "wait": "text=רגישות"
+        },
+        {
+          "click": "text=רגישות"
+        },
+        {
+          "wait": "text=t-0501"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".tinbox-sens"
+        },
+        {
+          "wait": "text=Sensive",
+          "optional": true
+        },
+        {
+          "click": "text=Sensitive",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "SensitivityChipChatCard",
+      "title": "כרטיס צ'אט: שבב רגיש בטולטיפ עם סיבת הרגישות",
+      "titleEn": "Chat card: sensitive chip with tooltip showing the reason",
+      "route": "#/c/c-sens",
+      "height": {
+        "desktop": 700,
+        "phone": 700
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/c-sens",
+          "json": {
+            "id": "c-sens",
+            "projectId": null,
+            "title": "עדכון מפתח API",
+            "kind": "code",
+            "modelId": "claude-opus",
+            "mode": "work",
+            "workspace": "KesherAI",
+            "createdAt": {
+              "$ago": "10m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 2,
+            "session": {
+              "id": "c-sens",
+              "status": "idle",
+              "modelId": "claude-opus",
+              "mode": "work",
+              "workspace": "KesherAI",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "10m"
+                },
+                "type": "user",
+                "text": "תעדכן את המפתח"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "9m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "קיבלתי. זו משימה רגישה (token, path: auth/**)."
+              }
+            ],
+            "task": {
+              "id": "t-0501",
+              "title": "לעדכן את מפתח ה-API של השירות החיצוני",
+              "sensitivity": {
+                "level": "sensitive",
+                "reasons": [
+                  "word: token",
+                  "high-risk",
+                  "path: packages/core/src/auth/**"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "url": "**/api/conversations/c-sens/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/c-sens/events*",
+          "json": null
+        },
+        {
+          "url": "**/api/comfy/live",
+          "json": {
+            "installed": false,
+            "up": false,
+            "managed": false,
+            "running": 0,
+            "pending": 0
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".tinbox-sens"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".tinbox-sens"
+        }
+      ]
+    }
+  ]
+}
