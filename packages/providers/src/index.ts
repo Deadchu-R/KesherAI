@@ -9,6 +9,7 @@ import { anthropicFactory } from "./anthropic.js";
 import { comfyUIFactory } from "./comfyui.js";
 import { openAICompatibleFactory } from "./openai-compatible.js";
 import { localEngineFactory } from "./local-engine.js";
+import { viduS3Factory } from "./vidu-s3.js";
 import type { ProviderFactory } from "./provider.js";
 
 export * from "./provider.js";
@@ -24,7 +25,8 @@ export { parseToolArguments } from "./tool-args.js";
 export { sortKeysDeep, stableTools } from "./stable-tools.js";
 export { GROUNDING_MODELS, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
 export { ComfyUIProvider, comfyUIFactory, defaultTextToImageWorkflow, type ComfyWorkflow } from "./comfyui.js";
+export { ViduS3Provider, viduS3Factory, VIDU_S3_VARIANTS, VIDU_S3_RTX3090_WARNING, viduS3VramWarning, resolveViduVariant, type ViduS3Variant, type ViduS3VariantMeta, type ViduS3Options } from "./vidu-s3.js";
 
 /** The factories the core server registers before loading plugins. */
 export { LOCAL_ENGINE_TYPE, LocalEngineProvider, localEngineFactory, parseEngineUrl, engineId, probeEngine, setLocalEngineGate, type EngineProbe, type EngineProblem, type EngineUrl } from "./local-engine.js";
-export const BUILT_IN_FACTORIES: readonly ProviderFactory[] = [openAICompatibleFactory, localEngineFactory, anthropicFactory, comfyUIFactory];
+export const BUILT_IN_FACTORIES: readonly ProviderFactory[] = [openAICompatibleFactory, localEngineFactory, anthropicFactory, comfyUIFactory, viduS3Factory];
