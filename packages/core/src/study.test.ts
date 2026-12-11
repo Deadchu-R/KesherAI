@@ -241,6 +241,40 @@ test("the daily goal: off by default, counts lectures and quizzes, and reminds o
   }
 });
 
+test("the minute reminder reads the courses only when a reminder can be due, and pauses after the goal is reached", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "study-"));
+  try {
+    const st = new Study(dir, fake);
+    let reads = 0;
+    const spy = st as unknown as { allData: () => Promise<unknown[]> };
+    const real = spy.allData.bind(st);
+    spy.allData = async () => (reads++, real());
+    const send = async () => undefined;
+    const c = await st.addCourse("Pharmacology");
+    await st.setGoal({ on: true, targets: { lectures: 1, minutes: 0 }, remind: "20:00" });
+    // Before the reminder time: 600 minute ticks read no course.
+    for (let m = 0; m < 600; m++) assert.equal(await st.remindIfDue(send, new Date(2026, 11, 11, 8, m)), false);
+    assert.equal(reads, 0);
+    // Goal reached: one full read finds it, then none for the next 10 minutes, then one again.
+    await st.addLecture(c.id, { title: "x", text: "y" });
+    await new Promise((r) => setTimeout(r, 50));
+    const at = (min: number) => new Date(2026, 11, 11, 20, min);
+    assert.equal(await st.remindIfDue(send, at(0)), false);
+    assert.equal(reads, 1);
+    for (let m = 1; m < 10; m++) await st.remindIfDue(send, at(m));
+    assert.equal(reads, 1);
+    await st.remindIfDue(send, at(10));
+    assert.equal(reads, 2);
+    // A raised target is judged at the next minute and reminds; after that the day reads nothing.
+    await st.setGoal({ targets: { lectures: 2 } });
+    assert.equal(await st.remindIfDue(send, at(11)), true);
+    for (let m = 12; m < 60; m++) assert.equal(await st.remindIfDue(send, at(m)), false);
+    assert.equal(reads, 3);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("timetable: only her courses' classes, and one reminder per class a day", async () => {
   const dir = await mkdtemp(join(tmpdir(), "kesher-tt-"));
   try {
