@@ -1,0 +1,143 @@
+{
+  "group": "עדכונים · Updates",
+  "target": "app",
+  "boards": [
+    {
+      "id": "UpdateWaitListHolding",
+      "title": "רשימת המתנה לעדכון: צ'אט עובד מעכב, הורדה ממשיכה, כפתור עצור לכל אחד ועצור הכל ועדכן עכשיו",
+      "titleEn": "Update wait list: a working chat holds, a download goes on, Stop per item and Stop everything and update now",
+      "route": "#/updates",
+      "height": {
+        "desktop": 620,
+        "phone": 760
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/waiting",
+          "json": {
+            "items": [
+              {
+                "kind": "chat",
+                "name": "GhostCLI · Usage page",
+                "model": "claude-fable-5.2",
+                "id": "c/ghostcli-usage",
+                "holds": true,
+                "forceable": true
+              },
+              {
+                "kind": "download",
+                "name": "qwen-image-2512-Q4_K_M.gguf",
+                "id": "d/qwen-image",
+                "holds": false,
+                "forceable": true
+              },
+              {
+                "kind": "build",
+                "name": "unreal-package:Android",
+                "holds": false,
+                "forceable": false
+              }
+            ],
+            "holding": 1,
+            "canForce": true,
+            "at": 1733958600000
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".update-waits-box"
+        }
+      ]
+    },
+    {
+      "id": "UpdateWaitListIdleChats",
+      "title": "רשימת המתנה: צ'אטים במצב ממתין לא מעכבים את העדכון ומופיעים כממשיכים",
+      "titleEn": "Wait list: waiting chats do not hold the update and appear as going on",
+      "route": "#/updates",
+      "height": {
+        "desktop": 560,
+        "phone": 700
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/waiting",
+          "json": {
+            "items": [
+              {
+                "kind": "waiting-chat",
+                "name": "Design review: hub cards",
+                "id": "c/design-review",
+                "holds": false,
+                "forceable": false
+              },
+              {
+                "kind": "waiting-chat",
+                "name": "Travel plan: Rome May",
+                "id": "c/travel-rome",
+                "holds": false,
+                "forceable": false
+              }
+            ],
+            "holding": 0,
+            "canForce": true,
+            "at": 1733958600000
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".update-waits-free"
+        }
+      ]
+    },
+    {
+      "id": "UpdateWaitChoiceDialog",
+      "title": "דיאלוג בחירת עדכון: רשימה חיה, המתן, ועצור הכל ועדכן עכשיו כשהכל ניתן לחיתוך",
+      "titleEn": "Update choice dialog: live list, Wait, and Stop everything and update now when all can be cut",
+      "route": "#/updates",
+      "height": {
+        "desktop": 720,
+        "phone": 880
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/waiting",
+          "json": {
+            "items": [
+              {
+                "kind": "chat",
+                "name": "Fix the hub layout",
+                "model": "gemini-2.5-flash",
+                "id": "c/hub-fix",
+                "holds": true,
+                "forceable": true
+              },
+              {
+                "kind": "agent-task",
+                "name": "t26: update wait list board",
+                "id": "t26",
+                "holds": true,
+                "forceable": true
+              },
+              {
+                "kind": "local-run",
+                "name": "making music",
+                "holds": true,
+                "forceable": true
+              }
+            ],
+            "holding": 3,
+            "canForce": true,
+            "at": 1733958600000
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".update-wait-choice"
+        }
+      ]
+    }
+  ]
+}
