@@ -203,7 +203,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     return reply.code(202).send(await routerState());
   });
 
-  app.get("/api/engines/llamacpp", async () => ({ ...s.engine.status(), fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, lastModel: s.config.engines.lastModel ? basename(s.config.engines.lastModel) : null }));
+  app.get("/api/engines/llamacpp", async () => ({ ...s.engine.status(), fitTargetMiB: s.config.engines.fitTargetMiB ?? 2560, lastModel: s.config.engines.lastModel ? basename(s.config.engines.lastModel) : null }));
 
   /**
    * "Check the graphics card": what KesherAI sees and which engine build it uses, in one place, to read out or
@@ -547,7 +547,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     await s.saveConfig();
     const st = s.engine.status();
     if (reload && st.running && st.modelPath) void loadModel(s, st.modelPath, undefined, { kind: "settings" }).catch((err) => s.engine.fail(err));
-    return { ...s.engine.status(), mtpDraft: s.config.engines.mtpDraft ?? null, fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, kvType: s.config.engines.kvType ?? "q8_0" };
+    return { ...s.engine.status(), mtpDraft: s.config.engines.mtpDraft ?? null, fitTargetMiB: s.config.engines.fitTargetMiB ?? 2560, kvType: s.config.engines.kvType ?? "q4_0" };
   });
 
   /** A model's settings with the engine's own arguments added, so a `--temp` there counts as the user's sampling. */
@@ -594,7 +594,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
    */
   let cal: { model: string; status: "running" | "done" | "failed" | "stopped"; step: number; steps: number; rows: CalRow[]; advice?: CalAdvice; error?: string; startedAt: string; ctrl?: AbortController } | undefined;
   const calView = () => (cal ? { model: cal.model, status: cal.status, step: cal.step, steps: cal.steps, rows: cal.rows, ...(cal.advice ? { advice: cal.advice } : {}), ...(cal.error ? { error: cal.error } : {}), startedAt: cal.startedAt } : null);
-  app.get("/api/models/calibrate", async () => ({ run: calView(), kvType: s.config.engines.kvType ?? "q8_0", saved: s.config.engines.calibrations }));
+  app.get("/api/models/calibrate", async () => ({ run: calView(), kvType: s.config.engines.kvType ?? "q4_0", saved: s.config.engines.calibrations }));
   app.post<{ Body: { modelPath?: string } }>("/api/models/calibrate", async (req, reply) => {
     const path = req.body?.modelPath ?? "";
     if (!allowedModelPath(s, path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added can be calibrated" });
