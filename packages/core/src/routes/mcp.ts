@@ -92,8 +92,9 @@ export async function mcpRoutes(app: FastifyInstance, s: KesherServices): Promis
       if (!r) return reply.code(404).send({ error: "The server has no such view." });
       if (r.text.length > 8 * 1024 * 1024) return reply.code(413).send({ error: "The view is larger than 8 MB." });
       const ui = (r.meta as { ui?: { csp?: Record<string, unknown>; prefersBorder?: boolean } } | undefined)?.ui;
-      const list = (k: string) => (Array.isArray(ui?.csp?.[k]) ? (ui!.csp![k] as unknown[]).filter((d): d is string => typeof d === "string" && /^https:\/\/[\w.*:-]+$/.test(d)).slice(0, 20) : []);
-      return { html: r.text, csp: { connect: list("connectDomains"), resource: list("resourceDomains") }, prefersBorder: ui?.prefersBorder !== false };
+      // `_meta.ui.csp`: only https origins (wss too for connecting); anything else is dropped, so it stays blocked.
+      const list = (k: string, scheme = /^https:\/\//) => (Array.isArray(ui?.csp?.[k]) ? (ui!.csp![k] as unknown[]).filter((d): d is string => typeof d === "string" && scheme.test(d) && /^[a-z]+:\/\/(\*\.)?[\w-]+(\.[\w-]+)*(:\d{1,5})?$/.test(d)).slice(0, 20) : []);
+      return { html: r.text, csp: { connect: list("connectDomains", /^(https|wss):\/\//), resource: list("resourceDomains"), frame: list("frameDomains") }, prefersBorder: ui?.prefersBorder !== false };
     } catch (e) {
       return reply.code(502).send({ error: (e as Error).message });
     }
