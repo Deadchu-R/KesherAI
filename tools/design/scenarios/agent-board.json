@@ -1,0 +1,90 @@
+{
+  "group": "סוכנים · Agents",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox/agent-board",
+      "method": "GET",
+      "json": {
+        "counts": {
+          "working": 2,
+          "needs-you": 1,
+          "done": 1,
+          "failed": 0,
+          "queued": 1,
+          "idle": 0
+        },
+        "rows": [
+          {
+            "id": "t-0812",
+            "title": "לתקן את מסך ההתחברות",
+            "state": "needs-you",
+            "reason": "approval",
+            "reasonText": {
+              "he": "מחכה לאישור על שינוי קובץ",
+              "en": "Waiting for approval on a file change"
+            }
+          },
+          {
+            "id": "t-0813",
+            "title": "להשוות את מסך ההגדרות למתחרים",
+            "state": "working"
+          },
+          {
+            "id": "t-0814",
+            "title": "לעדכן את גרסת ה-API בדוקומנטציה",
+            "state": "working"
+          },
+          {
+            "id": "t-0815",
+            "title": "להוסיף בדיקות לרכיב החיפוש",
+            "state": "queued"
+          },
+          {
+            "id": "t-0816",
+            "title": "לנקות קוד ישן במודול התשלום",
+            "state": "done"
+          }
+        ],
+        "overlaps": [
+          {
+            "a": "t-0813",
+            "b": "t-0814",
+            "where": ["apps/web/src/pages/Settings.tsx"]
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "AgentBoardDesktop",
+      "title": "כל הסוכנים: סטטוס, הערות והתנגשויות",
+      "route": "#/task-inbox",
+      "height": {
+        "desktop": 900
+      },
+      "steps": [
+        {
+          "wait": ".agent-board"
+        },
+        {
+          "waitMs": 800
+        }
+      ]
+    },
+    {
+      "id": "AgentBoardPhone",
+      "title": "כל הסוכנים בטלפון: שורות וסינון",
+      "route": "#/task-inbox",
+      "phone": true,
+      "steps": [
+        {
+          "wait": ".agent-board"
+        },
+        {
+          "waitMs": 800
+        }
+      ]
+    }
+  ]
+}

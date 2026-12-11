@@ -1,0 +1,143 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-10T21:00:00Z",
+  "mocks": [],
+  "boards": [
+    {
+      "id": "ReviewPaneDesktop",
+      "title": "סקירת שינויים: הפרשים מאוחדים לכל קובץ עם אישור / דחייה / בקשת שינויים, אישור כפול לפני מיזוג או סגירה",
+      "route": "#/task-inbox/c-20261210-86/review",
+      "height": {
+        "desktop": 1400,
+        "phone": 2200
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/tasks/c-20261210-86/review",
+          "method": "GET",
+          "json": {
+            "branch": "gcli/r-20261209-86-reviewpane",
+            "base": "main",
+            "source": "live",
+            "prNumber": 86,
+            "totalFiles": 3,
+            "added": 142,
+            "removed": 18,
+            "truncated": false,
+            "decision": null,
+            "actions": {
+              "approve": true,
+              "reject": true,
+              "changes": true
+            },
+            "files": [
+              {
+                "path": "apps/web/src/pages/ReviewPane.tsx",
+                "oldPath": null,
+                "status": "modified",
+                "binary": false,
+                "added": 120,
+                "removed": 12,
+                "truncated": false,
+                "patch": "@@ -40,6 +40,12 @@ export function ReviewPane({ id, compact, onChanged }) {\n+  const [ask, setAsk] = useState<\"approve\" | \"reject\" | \"changes\" | null>(null);\n+  const [note, setNote] = useState(\"\");\n   const can = data.actions;\n+  return (\n+    <section className=\"stack review-pane\">\n+      <CardHead icon=\"box\" title={L(\"סקירת שינויים\", \"Review changes\")} />\n+      {data.files.map((f) => <FileRow key={f.path} f={f} />)}\n+    </section>\n+  );"
+              },
+              {
+                "path": "apps/web/src/pages/review-pane.css",
+                "oldPath": null,
+                "status": "modified",
+                "binary": false,
+                "added": 18,
+                "removed": 4,
+                "truncated": false,
+                "patch": "@@ -1,5 +1,8 @@\n-.review-pane { gap: var(--sp-2); }\n+.review-pane { min-width: 0; gap: var(--sp-2); }\n+.review-path { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 12px; }\n+.review-diff { max-height: 360px; overflow: auto; background: #0e0e10; color: #d6d6dc; }\n+.review-actions button { min-height: 44px; }\n @media (max-width: 600px) { .review-actions button { flex: 1 1 100%; } }"
+              },
+              {
+                "path": "packages/shared/src/review.ts",
+                "oldPath": null,
+                "status": "modified",
+                "binary": false,
+                "added": 4,
+                "removed": 2,
+                "truncated": false,
+                "patch": "@@ -10,4 +10,6 @@ export const REVIEW_LIMITS = {\n   keepDays: 14,\n-  noteChars: 500\n+  noteChars: 500,\n+  maxFiles: 200,\n+  maxPatchLines: 4000\n };"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/task-inbox/tasks/c-20261210-86/review/approve",
+          "method": "POST",
+          "status": 204
+        },
+        {
+          "url": "**/api/task-inbox/tasks/c-20261210-86/review/reject",
+          "method": "POST",
+          "status": 204
+        },
+        {
+          "url": "**/api/task-inbox/tasks/c-20261210-86/review/changes",
+          "method": "POST",
+          "status": 204
+        }
+      ]
+    },
+    {
+      "id": "ReviewPanePhone",
+      "title": "סקירת שינויים בטלפון: כפתורים ברוחב מלא, דיף בגלילה פנימית, אישור כפול גם במסך צר",
+      "route": "#/task-inbox/c-20261210-86/review",
+      "width": 390,
+      "height": {
+        "desktop": 1600,
+        "phone": 2400
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/tasks/c-20261210-86/review",
+          "method": "GET",
+          "json": {
+            "branch": "gcli/r-20261209-86-reviewpane",
+            "base": "main",
+            "source": "stored",
+            "prNumber": null,
+            "totalFiles": 3,
+            "added": 142,
+            "removed": 18,
+            "truncated": true,
+            "decision": {
+              "decision": "changes",
+              "note": "השורות הארוכות עדיין לא נשברות ב-390px",
+              "at": { "$agoMs": "2h" }
+            },
+            "actions": {
+              "approve": true,
+              "reject": true,
+              "changes": true
+            },
+            "files": [
+              {
+                "path": "apps/web/src/pages/ReviewPane.tsx",
+                "oldPath": null,
+                "status": "modified",
+                "binary": false,
+                "added": 120,
+                "removed": 12,
+                "truncated": true,
+                "patch": "@@ -40,6 +40,12 @@ export function ReviewPane({ id, compact, onChanged }) {\n+  const [ask, setAsk] = useState<\"approve\" | \"reject\" | \"changes\" | null>(null);\n+  const [note, setNote] = useState(\"\");\n   const can = data.actions;\n+  return (\n+    <section className=\"stack review-pane\">\n+      <CardHead icon=\"box\" title={L(\"סקירת שינויים\", \"Review changes\")} />\n+      {data.files.map((f) => <FileRow key={f.path} f={f} />)}\n+    </section>\n+  );"
+              },
+              {
+                "path": "apps/web/src/pages/review-pane.css",
+                "oldPath": null,
+                "status": "modified",
+                "binary": false,
+                "added": 18,
+                "removed": 4,
+                "truncated": false,
+                "patch": "@@ -1,5 +1,8 @@\n-.review-pane { gap: var(--sp-2); }\n+.review-pane { min-width: 0; gap: var(--sp-2); }\n+.review-path { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 12px; }\n+.review-diff { max-height: 360px; overflow: auto; background: #0e0e10; color: #d6d6dc; }\n+.review-actions button { min-height: 44px; }\n @media (max-width: 600px) { .review-actions button { flex: 1 1 100%; } }"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

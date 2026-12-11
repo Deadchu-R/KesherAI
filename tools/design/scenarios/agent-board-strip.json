@@ -1,0 +1,286 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-11T13:05:00Z",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox/agent-board",
+      "method": "GET",
+      "json": {
+        "counts": {
+          "working": 1,
+          "needs-you": 2,
+          "done": 0,
+          "failed": 1,
+          "queued": 1,
+          "idle": 0
+        },
+        "rows": [
+          {
+            "id": "c-20261211-07",
+            "title": "תיקון גלילה ברשימת ההורדות בטלפון",
+            "state": "needs-you",
+            "reason": "approval",
+            "reasonText": {
+              "he": "מבקש אישור לצעד",
+              "en": "asks you to approve a step"
+            }
+          },
+          {
+            "id": "sw-1211-2",
+            "title": "עבודה עצמית: בדיקות לסינון ביומן השימוש",
+            "state": "needs-you",
+            "reason": "run-ask",
+            "reasonText": {
+              "he": "מחכה לאישור להרצה",
+              "en": "waits for your go to run"
+            }
+          },
+          {
+            "id": "c-20261211-04",
+            "title": "שדרוג תלויות אבטחה ב-packages/core",
+            "state": "working",
+            "reasonText": null
+          },
+          {
+            "id": "c-20261210-19",
+            "title": "הוספת מסך השוואת טיסות",
+            "state": "failed",
+            "reasonText": null
+          },
+          {
+            "id": "c-20261211-09",
+            "title": "ניקוי לוגים ישנים ב-Apps/Desktop",
+            "state": "queued",
+            "reasonText": null
+          }
+        ],
+        "overlaps": [
+          {
+            "a": "c-20261211-07",
+            "b": "c-20261211-04",
+            "where": [
+              "apps/web/src/pages/Downloads.tsx"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "AgentBoardStripNeedsYouHe",
+      "title": "פס הסוכנים בעברית: כותרת \"כל הסוכנים\" עם \"2 מחכים לך\", אזהרת התנגשות קבצים, צ'יפים ורשימת שורות עם סיבת ההמתנה",
+      "titleEn": "Agent strip in Hebrew: title \"All agents\" with \"2 waiting for you\", a file-collision warning, chips and rows with the wait reason",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 820,
+        "phone": 900
+      },
+      "steps": [
+        {
+          "wait": ".agent-board-card"
+        },
+        {
+          "wait": ".agent-board-rows"
+        },
+        {
+          "top": ".agent-board-card"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "AgentBoardStripNeedsYouEn",
+      "title": "פס הסוכנים באנגלית: כותרת \"All agents\" עם \"2 waiting for you\", אזהרת התנגשות ושורות עם הסיבה",
+      "titleEn": "Agent strip in English: title \"All agents\" with \"2 waiting for you\", collision warning and rows with the reason",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 820,
+        "phone": 900
+      },
+      "steps": [
+        {
+          "wait": ".agent-board-card"
+        },
+        {
+          "wait": ".agent-board-rows"
+        },
+        {
+          "top": ".agent-board-card"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "AgentBoardStripInChatHe",
+      "title": "פס הסוכנים בתוך צ'אט: הכרטיס יושב בתוך זרם ההודעות, מציג את האזהרה והשורות בלי לגלול את הצ'אט",
+      "titleEn": "Agent strip inside a chat: the card sits in the message stream, shows the warning and rows without scrolling the chat",
+      "route": "#/c/c301",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 820,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c301",
+          "method": "GET",
+          "json": {
+            "id": "c301",
+            "projectId": null,
+            "title": "פס הסוכנים בצ'אט",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "20m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 2,
+            "session": {
+              "id": "c301",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "user",
+                "text": "תראה לי את פס הסוכנים כאן"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "1m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "הנה הפס — הוא מופיע ככרטיס בתוך הצ'אט ומתרענן כל 15 שניות."
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".agent-board-card"
+        },
+        {
+          "wait": ".agent-board-rows"
+        },
+        {
+          "top": ".agent-board-card"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "AgentBoardStripEmptyHe",
+      "title": "פס הסוכנים ריק: כשאין משימות פעילות או ממתינות, הפס לא מופיע כלל (העמוד נשאר כשהיה)",
+      "titleEn": "Empty agent strip: when no task is active or waiting, the strip does not show at all (the page stays as it was)",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 820,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/agent-board",
+          "method": "GET",
+          "json": {
+            "counts": {
+              "working": 0,
+              "needs-you": 0,
+              "done": 0,
+              "failed": 0,
+              "queued": 0,
+              "idle": 0
+            },
+            "rows": [],
+            "overlaps": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".page"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "AgentBoardStripErrorHe",
+      "title": "פס הסוכנים בשגיאה: כשה-API נכשל, מופיעה תיבת \"כל הסוכנים לא נטען\" עם כפתור נסה שוב במקום רווח ריק",
+      "titleEn": "Agent strip on error: when the API fails, a \"All agents did not load\" box with Retry appears instead of a blank gap",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 820,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/agent-board",
+          "method": "GET",
+          "status": 502,
+          "json": {
+            "error": "upstream timeout"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".state-error"
+        },
+        {
+          "top": ".state-error"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    }
+  ]
+}
