@@ -130,3 +130,24 @@
 }
 /* The full picture hides the small one under it: a narrow full picture (a panel) must not show the small picture of another shape around it (Batch199). */
 .dcv-frame img.dcv-full { background: var(--panel, var(--bg)); }
+
+/* Comment thread overlay on artboards: fixed-size like the action bar, never zoomed, 44px targets, wraps at 390px. */
+.dcv-comments {
+  position: absolute; inset-inline-start: 0; bottom: calc(ARTBOARD.bar + 8px); min-width: 260px; max-width: min(360px, 90vw);
+  pointer-events: auto; display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2); box-sizing: border-box;
+  background: var(--panel-2, var(--bg)); border: 1px solid var(--border-strong, var(--border)); border-radius: 12px;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.25); z-index: 4;
+}
+.dcv-comments-toggle { min-height: 44px; min-width: 44px; white-space: nowrap; align-self: flex-start; }
+.dcv-comments-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.dcv-comments-title { font-weight: 600; font-size: var(--fs-5); }
+.dcv-comments-list { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 220px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.dcv-comment { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-1); border-radius: 8px; background: var(--panel, var(--bg)); word-break: break-word; overflow-wrap: anywhere; }
+.dcv-comment-text { font-size: var(--fs-5); color: var(--text); }
+.dcv-comment-date { font-size: 11px; }
+.dcv-comments-add { display: flex; gap: var(--sp-1); align-items: stretch; }
+.dcv-comments-add input { flex: 1 1 auto; min-height: 44px; min-width: 0; box-sizing: border-box; }
+.dcv-comments-add button { min-height: 44px; min-width: 44px; flex: 0 0 auto; }
+@media (max-width: 600px) {
+  .dcv-comments { max-width: calc(100vw - 32px); min-width: 0; inset-inline-start: 8px; }
+}

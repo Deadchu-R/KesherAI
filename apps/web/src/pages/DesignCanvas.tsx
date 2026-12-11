@@ -227,8 +227,88 @@ function Pair({ p, zoom, onRender }: { p: CanvasProposal; zoom: number; onRender
   return <div className="dcv-pair" style={{ gap: ARTBOARD.gap }}>{pic("phone")}{pic("desktop")}</div>;
 }
 
+/** A single comment on an artboard (kept locally per proposal id). */
+interface CanvasComment {
+  id: string;
+  text: string;
+  at: string;
+}
+
+const COMMENTS_KEY = "kesher.designCanvas.comments";
+function readComments(): Record<string, CanvasComment[]> {
+  try {
+    const raw = localStorage.getItem(COMMENTS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (typeof parsed !== "object" || parsed === null) return {};
+    const out: Record<string, CanvasComment[]> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (!Array.isArray(v)) continue;
+      out[k] = v.filter((c): c is CanvasComment => typeof c === "object" && c !== null && typeof (c as CanvasComment).text === "string");
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+function writeComments(all: Record<string, CanvasComment[]>) {
+  try { localStorage.setItem(COMMENTS_KEY, JSON.stringify(all)); } catch { /* storage off */ }
+}
+
+/** Comment thread overlay for one artboard: fixed-size like the action bar, never zoomed. */
+function CommentThread({ id, visible }: { id: string; visible: boolean }) {
+  const [all, setAll] = useState<Record<string, CanvasComment[]>>(readComments);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const list = all[id] ?? [];
+  const add = () => {
+    const t = draft.trim();
+    if (!t) return;
+    const next: CanvasComment = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, text: t, at: new Date().toISOString() };
+    const updated = { ...all, [id]: [...list, next] };
+    setAll(updated);
+    writeComments(updated);
+    setDraft("");
+  };
+  if (!visible && !open) return null;
+  return (
+    <div className={`dcv-comments${open ? " open" : ""}`} dir="auto">
+      {!open ? (
+        <button type="button" className="dcv-comments-toggle" onClick={() => setOpen(true)}>
+          💬 {list.length ? L(`${list.length} הערות`, `${list.length} comments`) : L("הערה", "Comment")}
+        </button>
+      ) : (
+        <>
+          <div className="dcv-comments-head">
+            <span className="dcv-comments-title">{L("הערות", "Comments")}</span>
+            <button type="button" className="ghost" onClick={() => setOpen(false)}>✕</button>
+          </div>
+          <div className="dcv-comments-list">
+            {list.length === 0 && <span className="muted small">{L("אין עדיין הערות", "No comments yet")}</span>}
+            {list.map((c) => (
+              <div key={c.id} className="dcv-comment">
+                <span className="dcv-comment-text">{c.text}</span>
+                <span className="dcv-comment-date muted small">{when(c.at)}</span>
+              </div>
+            ))}
+          </div>
+          <form className="dcv-comments-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={L("כתוב הערה…", "Write a comment…")}
+              maxLength={400}
+            />
+            <button type="submit" className="primary" disabled={!draft.trim()}>↑</button>
+          </form>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** An artboard on the canvas: the label, the pictures, then room for the fixed bar; old before new for a redesign. */
-function Artboard({ a, x, y, selected, zoom, onRender }: { a: CanvasArtboard; x: number; y: number; selected: boolean; zoom: number; onRender: (id: string) => void }) {
+function Artboard({ a, x, y, selected, zoom, onRender, hovered }: { a: CanvasArtboard; x: number; y: number; selected: boolean; zoom: number; onRender: (id: string) => void; hovered: boolean }) {
   const col = (p: CanvasProposal, side?: "old" | "new", isNewest = false) => (
     <div className="dcv-col">
       <div style={{ height: ARTBOARD.label }}><ArtLabel p={p} newest={isNewest} {...(side ? { side } : {})} /></div>
@@ -241,6 +321,7 @@ function Artboard({ a, x, y, selected, zoom, onRender }: { a: CanvasArtboard; x:
     <div className={`dcv-art${selected ? " sel" : ""}${a.old ? " redesign" : ""}`} style={{ left: x, top: y, gap: ARTBOARD.between }} data-id={a.p.id}>
       {a.old && col(a.old, "old")}
       {col(a.p, a.old ? "new" : undefined, a.newest)}
+      <CommentThread id={a.p.id} visible={selected || hovered} />
     </div>
   );
 }
@@ -622,7 +703,7 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
                 </div>
               );
             })}
-            {shown.map(({ a, box }) => <Artboard key={a.p.id} a={a} x={box.x} y={box.y} selected={a.p.id === selected} zoom={settledZoom} onRender={renderAgain} />)}
+            {shown.map(({ a, box }) => <Artboard key={a.p.id} a={a} x={box.x} y={box.y} selected={a.p.id === selected} hovered={a.p.id === hoverId} zoom={settledZoom} onRender={renderAgain} />)}
           </div>
         )}
         {/* The bars live outside the zoomed layer: always the same size, for the selected or hovered board only, always under it. */}
