@@ -7,8 +7,10 @@ import { join } from "node:path";
 import { CREATIVE_PROMPT, SUMMARY_PROMPT, fallbackDirections, splitTranscript, peekIdeas, cleanIdeas, editIdea, ideaNote, ideaQuery, ideaTask, mergeIdeas, researchPrompt, sessionMatches, splitIdea, type Idea } from "@kesher/shared";
 import { Ideas, type IdeasDeps } from "./ideas.js";
 
+/** Polls until `f` is true, up to 20 s (a slow Windows runner took more than 2 s, 11.12); the assertions after it say what failed. */
 const wait = async (f: () => Promise<boolean>) => {
-  for (let i = 0; i < 100 && !(await f()); i++) await new Promise((r) => setTimeout(r, 20));
+  const until = Date.now() + 20_000;
+  while (!(await f()) && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
 };
 
 const deps = (over: Partial<IdeasDeps> = {}): IdeasDeps & { started: string[]; notes: string[]; tasks: Array<{ title: string; goal: string; acceptance?: string }> } => {
