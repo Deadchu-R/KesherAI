@@ -756,6 +756,24 @@ test("ghostcli: an old saved task (opencode + ghostcli/*) and an old task file a
   }
 });
 
+test("ghostcli: a task's own error (not a limit) moves that task to the next model but cools no model for the other lanes (11.12)", async () => {
+  const { root, repo } = await setup({ "c-20261127-58": TASK("c-20261127-58", "ghostcli") });
+  const own = new Error("The edit tool failed: old_string not found.");
+  const { coder, runs } = fakeCoder({ free: { ghostcli: ["ghostcli/claude-opus-5-5", "ghostcli/claude-sonnet-5"] }, fail: (m) => (m === "ghostcli/claude-opus-5-5" ? own : undefined) });
+  const { inbox } = inboxFor(repo, root, coder);
+  try {
+    await inbox.sync();
+    await inbox.pumpGhostcli();
+    await inbox.idle();
+    assert.deepEqual(runs.map((r) => r.model), ["ghostcli/claude-opus-5-5", "ghostcli/claude-sonnet-5"]);
+    const st = await inbox.state(true);
+    assert.equal(st.ghostcli?.cooldowns?.["ghostcli/claude-opus-5-5"], undefined);
+    assert.equal((await inbox.task("c-20261127-58")).status, "done");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("ghostcli: a 429 cools that GhostCLI model only and the next one goes on; OpenCode Go's cooldowns stay untouched", async () => {
   const { root, repo } = await setup({ "c-20261127-57": TASK("c-20261127-57", "ghostcli") });
   const busy = Object.assign(new Error("429 Too Many Requests"), { retryAfterMs: 60_000 });
