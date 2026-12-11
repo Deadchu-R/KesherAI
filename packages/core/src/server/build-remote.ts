@@ -20,6 +20,7 @@ import { AccessLog } from "../access-log.js";
 import type { ApiKeys } from "../api-keys.js";
 import { registerRemoteAuth } from "../auth.js";
 import { DeviceKeys, type DeviceKey } from "../device-keys.js";
+import { WatchTokens } from "../watch-tokens.js";
 import { freeSpace, type DownloadManager } from "@kesher/downloads";
 import type { DataPaths, KesherConfig } from "../config.js";
 import { Notifier, type Note } from "../notify.js";
@@ -79,21 +80,23 @@ export function watchDisk(paths: DataPaths, notifier: Notifier): void {
  *
  * @param app - The server.
  * @param p - The paths, settings and their saving, the notifier (for the access log's warnings) and the API keys.
- * @returns The access log and the device keys (the routes for paired devices use both).
+ * @returns The access log, the device keys (the routes for paired devices use both) and the paired watches' keys.
  */
-export function setupRemoteAccess(app: FastifyInstance, p: { paths: DataPaths; config: KesherConfig; persist: () => Promise<void>; notifier: Notifier; apiKeys: ApiKeys }): { accessLog: AccessLog; deviceKeys: DeviceKeys } {
+export function setupRemoteAccess(app: FastifyInstance, p: { paths: DataPaths; config: KesherConfig; persist: () => Promise<void>; notifier: Notifier; apiKeys: ApiKeys }): { accessLog: AccessLog; deviceKeys: DeviceKeys; watchTokens: WatchTokens } {
   const { paths, config, persist, notifier, apiKeys } = p;
   const accessLog = new AccessLog(join(paths.root, "access-log.json"), (title, body) => void notifier.send({ title, body, path: "#/settings/phone", tags: ["rotating_light"], priority: 4 }).catch(() => undefined));
   const deviceKeys = new DeviceKeys(() => config.remote.devices, persist);
+  // Watches' keys: hashed, the list sealed with the system's protection (watch-tokens.ts), read in watchPairingRoutes.
+  const watchTokens = new WatchTokens(join(paths.root, "watch-tokens.json"));
   if (features.remote) {
     registerRemoteAuth(app, () => config.remote.token, { verify: (k) => apiKeys.verify(k), requireLocally: () => config.apiAuth.requireKeyLocally }, (r) => accessLog.note(r), {
       find: (k) => deviceKeys.find(k),
       seen: (d, a) => deviceKeys.seen(d as DeviceKey, a),
       devicesOnly: () => config.remote.anywhereDevicesOnly,
       idleDays: () => config.remote.anywhereIdleDays,
-    });
+    }, watchTokens);
   }
-  return { accessLog, deviceKeys };
+  return { accessLog, deviceKeys, watchTokens };
 }
 
 /**
