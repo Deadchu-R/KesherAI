@@ -79,6 +79,7 @@ const HE = {
   modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", mSubdiv: "חלוקה והחלקה", levels: "רמות", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", lockedBy: "נעול על ידי {name}: אי אפשר לבחור אותו.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
+  dragChip: "{name} מזיז", dragHeld: "{name} מזיז את זה עכשיו: אפשר להזיז כשישחרר.",
 };
 let he = false;
 const T = (k, en) => (he && HE[k]) || en;
@@ -368,13 +369,115 @@ function drawPeople() {
   }
 }
 $("followStop").onclick = () => { following = null; drawPeople(); };
+// ---------- live co-editing (COLLAB_PLAN.md GE-10): last writer wins per property, a soft lock while dragging ----------
+// A drag here grabs the object on the main PC, streams its position/rotation/scale, and lets go at the end. An object
+// someone else drags shows a chip with their name and the gizmo leaves it alone; each beat brings the others' writes.
+let lastRev = 0; // the highest edit revision applied here
+let drags = []; // the drag locks in the room now: [{ object, holder, colour }]
+let myDrag = null; // { id, part, start: [p, r, s], clashed, sent } while this tab drags an object of the scene
+const dragChips = new Map(); // object id → its chip sprite
+/** The engine id of a part or its nearest parent that has one. */
+function engineIdOf(o) {
+  for (let p = o; p; p = p.parent) if (idOf(p)) return idOf(p);
+  return undefined;
+}
+/** The drag lock someone else holds on this object id, or undefined (this tab's own drag never counts). */
+const heldByOther = (id) => (id && id !== myDrag?.id ? drags.find((d) => d.object === id) : undefined);
+/** A name chip over an object, in the holder's colour (a sprite like the camera labels). */
+function chipSprite(text, colour) {
+  const c = document.createElement("canvas");
+  c.width = 384; c.height = 72;
+  const x = c.getContext("2d");
+  x.fillStyle = colour; x.beginPath(); x.roundRect(4, 4, 376, 64, 32); x.fill();
+  x.fillStyle = "#111"; x.font = "bold 32px Heebo, Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText(text.slice(0, 22), 192, 38);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  s.userData.generated = true;
+  s.renderOrder = 999;
+  return s;
+}
+/** Redraws the chips on objects others drag, and keeps the gizmo off the chosen object while it is held. */
+function drawDragChips() {
+  for (const s of dragChips.values()) { s.removeFromParent(); s.material.map.dispose(); s.material.dispose(); }
+  dragChips.clear();
+  const size = model ? new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).length() || 1 : 1;
+  for (const d of drags) {
+    const obj = heldByOther(d.object) && byId(d.object);
+    if (!obj) continue;
+    const box = new THREE.Box3().setFromObject(obj);
+    const s = chipSprite(T("dragChip", "{name} is moving it").replace("{name}", d.holder), d.colour);
+    s.position.set((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2);
+    s.scale.set(size * 0.16, size * 0.03, 1);
+    scene.add(s);
+    dragChips.set(d.object, s);
+  }
+  // The same rule as syncBoneGizmo: off in the four views, in bone mode, and on an object someone else drags.
+  if (!myDrag) gizmo.enabled = !quad && !(boneAt >= 0 && !guestRole) && !heldByOther(engineIdOf(chosen));
+}
+/** Applies the others' accepted writes (position, rotation, scale) to the scene's objects; not the one dragged here. */
+function applyEdits(edits) {
+  for (const e of edits ?? []) {
+    lastRev = Math.max(lastRev, e.rev ?? 0);
+    if (e.object === myDrag?.id || !["position", "rotation", "scale"].includes(e.property) || !Array.isArray(e.value) || e.value.length !== 3) continue;
+    const obj = byId(e.object);
+    if (!obj) continue;
+    if (e.property === "rotation") obj.rotation.set(e.value[0], e.value[1], e.value[2]);
+    else obj[e.property].fromArray(e.value);
+  }
+}
+/** The transform writes of a part, as `room.edit` takes them. */
+const opsOf = (id, o) => [
+  { object: id, property: "position", value: o.position.toArray() },
+  { object: id, property: "rotation", value: [o.rotation.x, o.rotation.y, o.rotation.z] },
+  { object: id, property: "scale", value: o.scale.toArray() },
+];
+/** Sends the dragged part's transform (at most every 150 ms, and once more at the end with `release`). */
+async function sendDrag(end = false) {
+  const d = myDrag;
+  if (!d || d.clashed || (!end && Date.now() - d.sent < 150)) return;
+  d.sent = Date.now();
+  try {
+    const r = await kesher.call("room.edit", { tab, ops: opsOf(d.id, d.part), drag: !end, ...(end ? { release: [d.id] } : {}) });
+    if (r?.drags) drags = r.drags;
+    if (r?.clashes?.length) {
+      // Someone grabbed it first: this drag does not count; the part goes back when the drag ends.
+      d.clashed = true;
+      msg(T("dragHeld", "{name} is moving this now: you can move it when they let go.").replace("{name}", String(r.clashes[0].heldBy ?? "").slice(0, 60)));
+    }
+  } catch { /* the next beat brings the state */ }
+}
+/** The gizmo began a drag: grab the object on the main PC (only a part with its own engine id is shared). */
+function coDragStart() {
+  if (!together || guestRole || !chosen || !idOf(chosen)) return;
+  myDrag = { id: idOf(chosen), part: chosen, start: [chosen.position.clone(), chosen.rotation.clone(), chosen.scale.clone()], clashed: false, sent: 0 };
+  void kesher.call("room.edit", { tab, grab: myDrag.id }).catch((e) => {
+    if (!myDrag) return;
+    myDrag.clashed = true;
+    msg(T("dragHeld", "{name} is moving this now: you can move it when they let go.").replace("{name}", String(e?.message ?? "").replace(/ is moving it\.$/, "").slice(0, 60)));
+  });
+}
+/** The drag ended: send the last transform and let go, or put the part back when someone else held it. */
+function coDragEnd() {
+  const d = myDrag;
+  if (!d) return;
+  if (d.clashed) {
+    d.part.position.copy(d.start[0]); d.part.rotation.copy(d.start[1]); d.part.scale.copy(d.start[2]);
+    void kesher.call("room.edit", { tab, release: [d.id] }).catch(() => undefined);
+  } else void sendDrag(true);
+  myDrag = null;
+}
 async function beat() {
   if (document.hidden || !model) return;
   const chosenId = idOf(chosen) ?? (() => { for (let o = chosen; o; o = o.parent) if (idOf(o)) return idOf(o); return undefined; })();
   let r;
   try {
-    r = await kesher.call("room.beat", { tab, camera: { p: camera.position.toArray(), t: controls.target.toArray(), fov: camera.fov }, selection: chosenId && guestRole !== "read" ? [chosenId] : [] });
+    r = await kesher.call("room.beat", { tab, camera: { p: camera.position.toArray(), t: controls.target.toArray(), fov: camera.fov }, selection: chosenId && guestRole !== "read" ? [chosenId] : [], since: lastRev });
   } catch { return; }
+  // Live co-editing: the others' writes since the last revision, and who drags what (the chips).
+  applyEdits(r?.edits);
+  if (typeof r?.rev === "number") lastRev = Math.max(lastRev, r.rev);
+  drags = Array.isArray(r?.drags) ? r.drags : [];
+  drawDragChips();
   // The owner's PC refused the selection: someone else holds a lock on it. Let go of it and say who.
   if (guestRole && r?.refused?.length && chosen) {
     msg(T("lockedBy", "Locked by {name}: you cannot select it.").replace("{name}", String(r.refused[0].heldBy ?? "").slice(0, 60)));
@@ -1240,7 +1343,9 @@ function choose(obj) {
   glow = new THREE.BoxHelper(chosen, 0xffa040);
   scene.add(glow);
   if (!chosen.userData.locked && !chosen.userData.readOnly && !guestRole) gizmo.attach(chosen);
-  syncBoneGizmo(); // in bone mode the bone's gizmo shows, not the part's
+  syncBoneGizmo(); // also keeps the gizmo off an object someone else drags (live co-editing)
+  const held = heldByOther(engineIdOf(chosen));
+  if (held) msg(T("dragHeld", "{name} is moving this now: you can move it when they let go.").replace("{name}", held.holder)); // in bone mode the bone's gizmo shows, not the part's
   if (chosen.userData.readOnly) msg(chosen.userData.readOnly === "tilemap" ? T("readOnlyTile", "Tilemaps: edit in Unity") : T("readOnly", "UI and prefab children: edit in Unity"));
   const mesh = chosen.isMesh ? chosen : chosen.getObjectByProperty("isMesh", true);
   const m = mesh && matOf(mesh);
@@ -1295,7 +1400,9 @@ gizmo.addEventListener("dragging-changed", (e) => {
     // Auto-key: the part keeps its rest pose and the drag becomes a key; otherwise the dragged pose is the new rest pose.
     dragKey = chosen && autoKeying() ? autoKeyStart(chosen) : null;
     if (chosen && !dragKey) adoptPose(chosen);
+    coDragStart();
   } else {
+    coDragEnd();
     if (dragKey && chosen === dragKey.part) autoKeyDone(chosen, dragKey.before);
     dragKey = null;
     showChannels();
@@ -1303,7 +1410,7 @@ gizmo.addEventListener("dragging-changed", (e) => {
 });
 /** The auto-key gesture in progress (the part and its pose when the drag began), or null. */
 let dragKey = null;
-gizmo.addEventListener("objectChange", () => showChannels());
+gizmo.addEventListener("objectChange", () => { showChannels(); void sendDrag(); });
 function setMode(mode) {
   gizmo.setMode(mode);
   lockAxis(null);
@@ -3183,7 +3290,7 @@ function syncBoneGizmo() {
   const on = boneAt >= 0 && !quad && !guestRole;
   if (on) boneGizmo.attach(boneHandle); else boneGizmo.detach();
   boneGizmo.enabled = on; boneGizmo.getHelper().visible = on;
-  gizmo.enabled = !quad && !on; gizmo.getHelper().visible = !quad && !on && !!gizmo.object;
+  gizmo.enabled = !quad && !on && !heldByOther(engineIdOf(chosen)); gizmo.getHelper().visible = !quad && !on && !!gizmo.object;
 }
 /** Fills the parent and grab choosers for the chosen bone (a bone cannot take itself or anything below it as parent). */
 function fillBoneTree() {
