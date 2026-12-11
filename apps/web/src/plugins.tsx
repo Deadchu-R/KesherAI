@@ -737,23 +737,28 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
           return { path };
         }
         case "image.generate":
-        case "image.edit": {
-          need("image");
-          const body = {
-            modelId: await imageModel(p.model),
-            prompt: String(p.prompt ?? ""),
-            ...(typeof p.negativePrompt === "string" ? { negativePrompt: p.negativePrompt } : {}),
-            ...(typeof p.width === "number" ? { width: p.width } : {}),
-            ...(typeof p.height === "number" ? { height: p.height } : {}),
-            ...(typeof p.steps === "number" ? { steps: p.steps } : {}),
-            ...(typeof p.seed === "number" ? { seed: p.seed } : {}),
-            ...(typeof p.image === "string" ? { initImage: p.image } : {}),
-            ...(typeof p.mask === "string" ? { mask: p.mask } : {}),
-            ...(typeof p.strength === "number" ? { strength: p.strength } : {}),
-          };
-          const r = await api<{ assets: Array<{ id: string }> }>("/api/images", { method: "POST", body });
-          return Promise.all(r.assets.map(async (a) => dataUrl(await fetch(withToken(`/api/assets/${a.id}`)).then((x) => x.blob()))));
-        }
+                  case "image.edit": {
+                    need("image");
+                    const body = {
+                      modelId: await imageModel(p.model),
+                      prompt: String(p.prompt ?? ""),
+                      ...(typeof p.negativePrompt === "string" ? { negativePrompt: p.negativePrompt } : {}),
+                      ...(typeof p.width === "number" ? { width: p.width } : {}),
+                      ...(typeof p.height === "number" ? { height: p.height } : {}),
+                      ...(typeof p.steps === "number" ? { steps: p.steps } : {}),
+                      ...(typeof p.seed === "number" ? { seed: p.seed } : {}),
+                      ...(typeof p.image === "string" ? { initImage: p.image } : {}),
+                      ...(typeof p.mask === "string" ? { mask: p.mask } : {}),
+                      ...(typeof p.strength === "number" ? { strength: p.strength } : {}),
+                      // Stream step previews back to the editor so Generative Fill / Outpaint / Relight can show
+                                    // progressive updates while sampling. The editor passes an onPartial callback that receives
+                                    // JobProgress-shaped messages (phase, step/steps, preview data URL). The Call type does not
+                                    // declare onPartial, but the runtime bridge attaches it when the plugin asked for streaming.
+                                    stream: typeof (msg as unknown as { onPartial?: unknown }).onPartial === "function",
+                    };
+                    const r = await api<{ assets: Array<{ id: string }> }>("/api/images", { method: "POST", body });
+                    return Promise.all(r.assets.map(async (a) => dataUrl(await fetch(withToken(`/api/assets/${a.id}`)).then((x) => x.blob()))));
+                  }
         case "image.upscale": {
           need("image");
           const png = await fromDataUrl(p.image).then((x) => x.blob());
