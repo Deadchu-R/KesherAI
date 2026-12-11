@@ -1,0 +1,130 @@
+{
+  "group": "משחקים · Games",
+  "mocks": [
+    {
+      "url": "**/api/conversations/gds1",
+      "method": "GET",
+      "json": {
+        "id": "gds1",
+        "projectId": null,
+        "title": "Game Dev Studio Card",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "20m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 4,
+        "session": {
+          "id": "gds1",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": { "$ago": "5m" },
+            "type": "user",
+            "text": "תפתח את מצב הסטודיו למשחקים"
+          },
+          {
+            "seq": 2,
+            "at": { "$ago": "4m" },
+            "type": "tool_call",
+            "callId": "gds1k0",
+            "name": "open_in_chat",
+            "input": { "item": "#/games/studio" }
+          },
+          {
+            "seq": 3,
+            "at": { "$ago": "4m" },
+            "type": "tool_result",
+            "callId": "gds1k0",
+            "name": "open_in_chat",
+            "ok": true,
+            "output": "Opened in the chat: #/games/studio\nThe user sees it in the side panel."
+          },
+          {
+            "seq": 4,
+            "at": { "$ago": "3m" },
+            "type": "assistant",
+            "turn": 1,
+            "text": "כרטיס ה-Game Dev Studio נפתח כאן. הוא מציג את הפרויקטים הפעילים, המנועים והסטטוס שלהם בתצוגה שמותאמת לנייד ולדסקטופ."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/gds1/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/games/studio",
+      "method": "GET",
+      "json": {
+        "projects": [
+          {
+            "engine": "unity",
+            "name": "DungeonKeep",
+            "version": "6000.0.32f1",
+            "status": "open",
+            "lastBuild": { "$ago": "12m" },
+            "platforms": ["windows", "android"],
+            "tasks": 3
+          },
+          {
+            "engine": "unreal",
+            "name": "SkyHarbor",
+            "version": "5.5",
+            "status": "closed",
+            "lastBuild": { "$ago": "3h" },
+            "platforms": ["windows"],
+            "tasks": 0
+          },
+          {
+            "engine": "godot",
+            "name": "Platformer",
+            "version": "4.4",
+            "status": "building",
+            "lastBuild": { "$ago": "2m" },
+            "platforms": ["android", "webgl"],
+            "tasks": 1
+          }
+        ],
+        "activeEngine": "unity",
+        "studioMode": true
+      }
+    },
+    {
+      "url": "**/api/plugins/ui",
+      "json": {
+        "pages": [],
+        "panels": [],
+        "surfaces": [],
+        "styles": [],
+        "composerActions": []
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "GameDevStudioCard",
+      "title": "כרטיס Game Dev Studio בצ'אט: פרויקטים, מנועים וסטטוס במבט אחד (RTL עברית + LTR קוד), 390px נייד + 1280px דסקטופ, נפתח בפאנל או במסך מלא",
+      "titleEn": "Game Dev Studio card in chat: projects, engines and status at a glance (Hebrew RTL + code LTR), 390px mobile + 1280px desktop, opens in panel or full screen",
+      "route": "#/c/gds1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "steps": [
+        { "wait": ".item-card" },
+        { "click": ".item-card" },
+        { "wait": ".page-panel-body" }
+      ]
+    }
+  ]
+}
