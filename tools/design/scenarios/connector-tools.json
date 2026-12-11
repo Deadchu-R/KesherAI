@@ -1,0 +1,124 @@
+{
+ "group": "מחברים · Connectors",
+ "now": "2026-12-10T23:22:00Z",
+ "mocks": [
+  {
+   "url": "**/api/connector-tools",
+   "json": {
+    "connectorOn": true,
+    "areas": [
+     { "id": "design", "on": true, "defaultOn": true, "changesFiles": false, "tools": 8 },
+     { "id": "3d", "on": false, "defaultOn": false, "changesFiles": true, "tools": 12 },
+     { "id": "sound", "on": true, "defaultOn": true, "changesFiles": false, "tools": 7 },
+     { "id": "pictures", "on": true, "defaultOn": true, "changesFiles": false, "tools": 14 },
+     { "id": "video", "on": false, "defaultOn": false, "changesFiles": true, "tools": 3 },
+     { "id": "engines", "on": false, "defaultOn": false, "changesFiles": true, "tools": 22 },
+     { "id": "study", "on": true, "defaultOn": true, "changesFiles": false, "tools": 5 }
+    ],
+    "pending": [
+     {
+      "jobId": "jb-allow-demo",
+      "tool": "generate_image",
+      "area": "pictures",
+      "state": "awaiting_approval",
+      "argsPreview": "{ \"prompt\": \"a small wooden cabin in a forest, sunset\" }",
+      "preview": "generate_image · a small wooden cabin in a forest, sunset",
+      "clientApp": "Claude Desktop",
+      "createdAt": 1765394400000
+     }
+    ],
+    "recent": [],
+    "log": [
+     { "at": 1765394300000, "tool": "kesher_tools", "area": "design", "result": "ok" },
+     { "at": 1765394200000, "tool": "make_music", "area": "sound", "result": "approval" },
+     { "at": 1765394100000, "tool": "unity_build", "area": "engines", "result": "refused", "note": "area off" },
+     { "at": 1765394000000, "tool": "export_image", "area": "pictures", "result": "ok" },
+     { "at": 1765393900000, "tool": "model_bones", "area": "3d", "result": "denied" }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ConnectorToolsPage",
+   "title": "מחבר: הכלים של KesherAI לאפליקציות אחרות — מתג לכל תחום, קריאות שמחכות לאישור, ולוג; כל פעולה דרך API ישיר",
+   "route": "#/settings/connector",
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "steps": [
+    { "wait": ".connector-tools" }
+   ]
+  },
+  {
+   "id": "ConnectorToolsChatCard",
+   "title": "צ'אט: כרטיס מחבר — מתגים וקריאה ממתינה בתוך ההודעה (עד 560px), פתיחה למסך מלא בטלפון",
+   "route": "#/c/ct1",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ct1",
+     "json": {
+      "id": "ct1",
+      "projectId": null,
+      "title": "כלי מחבר",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "8m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 2,
+      "session": {
+       "id": "ct1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": { "$ago": "5m" },
+        "type": "user",
+        "text": "תראה לי מה פתוח במחבר עכשיו"
+       },
+       {
+        "seq": 2,
+        "at": { "$ago": "4m" },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה כרטיס המחבר: המתגים, הקריאה שמחכה לאישור, והלוג. אפשר לפתוח אותו במסך מלא.",
+        "surfaces": [
+         {
+          "kind": "connector-tools",
+          "id": "ct-conn-1",
+          "title": "מחבר: כלים לאפליקציות אחרות"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ct1/helpers",
+     "json": { "runs": [], "agents": [] }
+    },
+    {
+     "url": "**/api/conversations/ct1/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    { "wait": ".connector-tools-card" }
+   ]
+  }
+ ]
+}
