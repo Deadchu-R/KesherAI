@@ -145,6 +145,10 @@ public class KesherLlmPlugin extends Plugin {
                 File f = new File(dir(), name);
                 if (!f.exists()) throw new Exception("The model is not downloaded.");
                 if (name.endsWith(".litertlm")) {
+                    // Bind an isolated Hexagon HTP dispatch dir for the detected Snapdragon before the NPU backend loads.
+                    SoCProfileDetector.Profile soc = SoCProfileDetector.detect();
+                    File dispatchDir = SoCProfileDetector.bindDispatchDirs(getContext(), soc);
+                    android.util.Log.i("KesherAI", SoCProfileDetector.logLine(soc, dispatchDir));
                     if (lm == null) lm = new LiteRtLm(getContext().getCacheDir().getPath());
                     String usedLm = lm.load(f.getAbsolutePath(), !"cpu".equals(backend));
                     lmLoaded = true;
@@ -153,6 +157,10 @@ public class KesherLlmPlugin extends Plugin {
                     r.put("name", loaded);
                     r.put("backend", usedLm);
                     r.put("vision", lm.getSeesImages());
+                    if (soc.isQualcommHtp()) {
+                        r.put("soc", soc.socModel);
+                        r.put("htp", soc.htpVersion);
+                    }
                     call.resolve(r);
                     return;
                 }
