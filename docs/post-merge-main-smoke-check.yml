@@ -1,0 +1,151 @@
+# The safety net after an auto-merge (research: "safe auto-merge for AI agent pull requests", step 6).
+# main gets its own lint, typecheck, test and smoke run on every push. When that fails within 15 minutes of a
+# pull request that merged itself through the `automerge:eligible` label, this workflow reverts that merge
+# through an opened pull request and pauses the queue: every open pull request loses `automerge:eligible`
+# and gets `automerge:paused`, until a maintainer moves the labels back. Nothing here merges or publishes.
+#
+# READY TO BE PLACED AT: .github/workflows/post-merge-main-smoke-check.yml
+name: Post-merge main smoke check
+
+on:
+  push:
+    branches: [main]
+  # To watch the safety net itself: Actions → "Post-merge main smoke check" → Run workflow with
+  # "Fail the smoke on purpose" ticked. The real checks still run; only the last step fails, and the
+  # guard job then behaves exactly as it would after a real break on main.
+  workflow_dispatch:
+    inputs:
+      simulate:
+        description: "Fail the smoke on purpose, to see the revert and the pause"
+        type: boolean
+        default: false
+
+# One run at a time: two pushes that fail together must not open two revert PRs at once.
+concurrency:
+  group: post-merge-main-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Smoke on main
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      # The same core as ci.yml's check job, kept in this workflow on purpose: the guard below needs a
+      # verdict that belongs to this run (and can be simulated), not a read of another workflow's result.
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: node tools/check-temp-leaks.mjs pnpm test
+      - run: pnpm --filter @kesher/web build
+      # The real server, started empty: it answers, serves the interface and refuses foreign websites.
+      - run: node scripts/smoke.mjs
+      # The flag is only set on a manual run; on a push github.event.inputs is empty, so this stays false.
+      - if: ${{ github.event.inputs.simulate == 'true' }}
+        name: The failure you asked to simulate
+        run: |
+          echo "simulate was ticked: failing the smoke on purpose so the guard job runs."
+          exit 1
+
+  # Only after the smoke above failed: find what auto-merged, revert it, stop the queue.
+  guard:
+    name: Revert and pause auto-merge
+    needs: smoke
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the revert branch
+      pull-requests: write # the revert pull request
+      issues: write # the labels that pause and later resume the queue
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A revert needs the merge commit and its parents, not just the tip.
+          fetch-depth: 0
+      - name: Revert the auto-merged commit and pause automerge:eligible
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REPO="$GITHUB_REPOSITORY"
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+          # The rule: main may only be blamed on an auto-merge seen within 15 minutes. The clock starts at
+          # the push that broke main, not at this job (the smoke suite above takes minutes of its own).
+          REF_TIME="${{ github.event.head_commit.timestamp }}"
+          if [ -n "$REF_TIME" ]; then REF=$(date -u -d "$REF_TIME" +%s); else REF=$(date -u +%s); fi
+          SINCE=$((REF - 900))
+
+          # Walk main's commits newest first; the first one whose pull request was merged, carries the
+          # automerge:eligible label and was merged inside that window is the one that broke main.
+          CULPRIT=""
+          CULPRIT_SHA=""
+          for sha in $(gh api "repos/$REPO/commits?sha=$GITHUB_SHA&per_page=60" --jq '.[].sha' || true); do
+            prs=$(gh api "repos/$REPO/commits/$sha/pulls" --jq '.[] | select(.merged_at != null) | [(.number|tostring), .merged_at, (.labels | map(.name) | join("|"))] | @tsv' 2>/dev/null || true)
+            while IFS=$'\t' read -r num merged labels; do
+              [ -n "$num" ] || continue
+              case ",$labels," in
+                *,automerge:eligible,*)
+                  if [ "$(date -u -d "$merged" +%s)" -ge "$SINCE" ]; then CULPRIT="$num"; CULPRIT_SHA="$sha"; break 2; fi
+                  ;;
+              esac
+            done <<< "$prs"
+          done
+
+          if [ -z "$CULPRIT" ]; then
+            echo "main is red, but no pull request with the automerge:eligible label was merged into it"
+            echo "within 15 minutes of this push. Nothing is reverted and nothing is paused: this failure"
+            echo "is not attributed to an agent auto-merge, so it needs a person to look at it."
+            exit 0
+          fi
+          echo "Auto-merged pull request #$CULPRIT ($CULPRIT_SHA) is the suspected cause."
+
+          # Pause first, so nothing else merges while the revert is being made. The labels are created
+          # when they are missing, so the pause and the later reset work on a fresh repository too.
+          gh label create automerge:eligible --color 0E8A16 --description "Small reviewed change that may merge by itself" 2>/dev/null || true
+          gh label create automerge:paused --color B60205 --description "Auto-merge stopped after a break on main; a maintainer moves it back" 2>/dev/null || true
+          paused=0
+          for pr in $(gh pr list --label automerge:eligible --state open --json number --jq '.[].number' 2>/dev/null || true); do
+            gh pr edit "$pr" --remove-label automerge:eligible --add-label automerge:paused > /dev/null
+            paused=$((paused + 1))
+          done
+          echo "Auto-merge paused: $paused open pull request(s) moved from automerge:eligible to automerge:paused."
+
+          # The revert: a squash or plain commit is reverted as a whole, a merge commit with -m 1 (the
+          # pull request's own side). The bot author is built here rather than written out in this file.
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@${GITHUB_REPOSITORY_OWNER}.users.noreply.github.com"
+          branch="revert/automerge-pr-$CULPRIT"
+          git checkout -b "$branch"
+          args=(--no-edit)
+          if git rev-parse --verify --quiet "$CULPRIT_SHA^2" > /dev/null; then args+=(-m 1); fi
+          if ! git revert "${args[@]}" "$CULPRIT_SHA"; then
+            git revert --abort 2>/dev/null || true
+            echo "The revert does not apply cleanly (main moved on over it)."
+            echo "Auto-merge stays paused, but a person has to take pull request #$CULPRIT out of main by hand."
+            exit 0
+          fi
+          git push origin "$branch"
+
+          BODY=$(cat <<EOF
+          The post-merge smoke check failed on \`main\` right after pull request #$CULPRIT ($CULPRIT_SHA)
+          merged itself with the \`automerge:eligible\` label.
+
+          - The run that failed: $RUN_URL
+          - Auto-merge is paused: every open pull request lost \`automerge:eligible\` and got \`automerge:paused\`.
+
+          Merging this pull request takes the change back out of \`main\`. To let auto-merge run again, a
+          maintainer first fixes the cause, then moves \`automerge:paused\` back to \`automerge:eligible\`.
+          EOF
+          )
+          url=$(gh pr create --base main --head "$branch" --title "Revert the auto-merge of #$CULPRIT (it broke main)" --body "$BODY")
+          echo "Revert pull request: $url"
