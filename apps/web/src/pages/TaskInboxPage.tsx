@@ -42,6 +42,8 @@ import { clipboardWrite } from "../clipboard";
 import { RefreshNow } from "../RefreshNow";
 import { WindowedRows } from "../ShowMoreRows";
 import { ProviderUsage } from "../ProviderUsage";
+import { barView } from "../provider-usage";
+import type { ProviderQuota } from "@kesher/shared";
 import { matchesQuery, taskSearchText, waitingForRun } from "../task-search";
 import { INBOX_SUMMARY_PATH } from "../inbox-delta";
 
@@ -475,7 +477,8 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       <TermsNote />
 
       {s.agQuota && <AgQuotaLine q={s.agQuota} />}
-      {!s.agQuota && s.agQuotaWhy && <p className="small muted" dir="auto">✦ {L("מכסת Antigravity לא נקראה:", "Antigravity's quota was not read:")} <span dir="ltr">{s.agQuotaWhy}</span></p>}
+              {!s.agQuota && s.agQuotaWhy && <p className="small muted" dir="auto">✦ {L("מכסת Antigravity לא נקראה:", "Antigravity's quota was not read:")} <span dir="ltr">{s.agQuotaWhy}</span></p>}
+              <ProviderMeterStrip />
 
       {s.quota && (
         <section className="card tinbox-quota">
@@ -633,6 +636,56 @@ function AgQuotaLine({ q }: { q: AntigravityQuota }) {
         </span>
       ))}
       <span className="muted"> {old ? L("(קריאה ישנה)", "(old reading)") : L(`נקרא ${new Date(q.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`, `read ${new Date(q.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`)}</span>
+    </div>
+  );
+}
+
+/**
+ * A compact strip at the top of the task inbox showing each active provider's remaining share and burn rate.
+ * Fetches `/api/provider-quotas` on mount and polls every 60 s; reuses {@link barView} for the words.
+ * Works at 390 px (chips wrap) and in remote (one API call).
+ */
+function ProviderMeterStrip() {
+  const [items, setItems] = useState<ProviderQuota[]>([]);
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    let stale = false;
+    const load = () => void api<{ items: unknown[] }>("/api/provider-quotas").then((r) => {
+      if (stale) return;
+      const clean = (Array.isArray(r?.items) ? r.items : []).filter((x): x is ProviderQuota => !!x && typeof x === "object" && "id" in x && "state" in x);
+      setItems(clean as ProviderQuota[]);
+      setAt(Date.now());
+    }, () => undefined);
+    load();
+    const t = setInterval(load, 60_000);
+    return () => { stale = true; clearInterval(t); };
+  }, []);
+  if (!items.length) return null;
+  const now = Date.now();
+  const active = items.filter((q) => q.state !== "off");
+  if (!active.length) return null;
+  return (
+    <div className="small tinbox-meter" role="group" aria-label={L("מד ספקים", "Provider meter")}>
+      {active.map((q) => {
+        // Each provider may have several bars (day/week/5h); pick the tightest (lowest share left).
+        const bars = (q.bars ?? []).map((b) => barView(b, now));
+        const tightest = bars.reduce<ReturnType<typeof barView> | undefined>((best, b) => {
+          if (!best) return b;
+          if (b.pct === undefined && best.pct !== undefined) return best;
+          if (b.pct !== undefined && best.pct === undefined) return b;
+          if (b.pct !== undefined && best.pct !== undefined && b.pct < best.pct) return b;
+          return best;
+        }, undefined);
+        if (!tightest) return null;
+        const name = providerName(q.id);
+        const warn = q.state === "out" || q.state === "low";
+        return (
+          <span key={q.id} className={`tinbox-chip${warn ? " tinbox-err" : ""}`} dir="ltr" title={`${name}: ${tightest.left.en}${tightest.reset ? ` · ${tightest.reset.en}` : ""}${tightest.burn ? ` · ${tightest.burn.en}` : ""}`}>
+            {name} · {tightest.pct !== undefined ? `${tightest.pct}%` : tightest.left.en}{tightest.reset ? ` · ${tightest.reset.en}` : ""}
+          </span>
+        );
+      })}
+      {at > 0 && <span className="muted"> {L(`נקרא ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`, `read ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`)}</span>}
     </div>
   );
 }
