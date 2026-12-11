@@ -41,6 +41,7 @@ import { isBackgroundStart, isRelaunchStart, relaunchArgs, takeLock } from "./si
 import { confirmParts, startParts, type ActiveParts } from "./parts-active.js";
 import { PARTS_PUBLIC_KEYS } from "./update-keys.js";
 import { updateConfirmBox } from "./update-confirm.js";
+import { IPC_CHANNELS } from "./ipc-channels.js";
 
 /**
  * The project's Google and GitHub sign-in clients. Release builds get it from the
@@ -767,7 +768,7 @@ function setupBrowserPane(): BrowserPane | undefined {
   // `remote`: the owner's phone drives the pane now ("Open the PC's browser"); the pane shows a note.
   const send = () => {
     const win = paneWin;
-    if (win && !win.isDestroyed() && pane) win.webContents.send("kesher:browser-state", { ...pane.state(), remote: bridge.driving() });
+    if (win && !win.isDestroyed() && pane) win.webContents.send(IPC_CHANNELS.browserState, { ...pane.state(), remote: bridge.driving() });
   };
   bridge.onDriving = send;
   // A switch that marks the app as automated (navigator.webdriver) would make sign-ins fail; KesherAI never sets one.
@@ -951,7 +952,7 @@ async function registerGlobalKeys(): Promise<Record<string, "ok" | "taken" | "of
 }
 
 // Settings → Keyboard: register the global keys again after a change, and say which ones another program holds.
-ipcMain.handle("kesher:keys", async (event, reload: unknown) => {
+ipcMain.handle(IPC_CHANNELS.keys, async (event, reload: unknown) => {
   if (!fromApp(event)) return {};
   return reload === true ? await registerGlobalKeys() : globalKeyState;
 });
@@ -1009,7 +1010,7 @@ async function toggleLens(coreUrl: string): Promise<void> {
 }
 
 // The lens window: close itself, or open a chat in the main window ("continue in chat"). Only from the lens window.
-ipcMain.handle("kesher:lens", async (event, cmd: unknown, arg: unknown) => {
+ipcMain.handle(IPC_CHANNELS.lens, async (event, cmd: unknown, arg: unknown) => {
   if (!fromApp(event) || !lensWin || lensWin.isDestroyed() || event.sender !== lensWin.webContents) return { error: "Not allowed." };
   lensWin.hide();
   if (cmd === "open" && typeof arg === "string" && /^#\/c\/[\w-]{1,80}$/.test(arg) && mainWin && !mainWin.isDestroyed()) {
@@ -1031,7 +1032,7 @@ let dictWin: BrowserWindow | undefined;
  */
 async function toggleDictation(coreUrl: string): Promise<void> {
   if (dictWin && !dictWin.isDestroyed() && dictWin.isVisible()) {
-    dictWin.webContents.send("kesher:dictate-stop");
+    dictWin.webContents.send(IPC_CHANNELS.dictateStop);
     return;
   }
   const base = coreUrl.replace(/\/$/, "");
@@ -1064,13 +1065,13 @@ async function toggleDictation(coreUrl: string): Promise<void> {
     await dictWin.loadURL(`${base}/#/dictate`);
   } else {
     dictWin.setBounds(bounds);
-    dictWin.webContents.send("kesher:dictate-start");
+    dictWin.webContents.send(IPC_CHANNELS.dictateStart);
   }
   dictWin.showInactive();
 }
 
 // The dictation bar's words: typed where the cursor is (only from that bar's own window).
-ipcMain.handle("kesher:dictate-done", async (event, text: unknown) => {
+ipcMain.handle(IPC_CHANNELS.dictateDone, async (event, text: unknown) => {
   if (!fromApp(event) || !dictWin || dictWin.isDestroyed() || event.sender !== dictWin.webContents) return { error: "Not allowed." };
   dictWin.hide();
   if (typeof text !== "string" || !text.trim() || text.length > 20_000) return { pasted: false };
@@ -1079,7 +1080,7 @@ ipcMain.handle("kesher:dictate-done", async (event, text: unknown) => {
 });
 
 // The Text Helper's "Replace": only its own window may paste into the app behind it.
-ipcMain.handle("kesher:text-paste", async (event, text: unknown) => {
+ipcMain.handle(IPC_CHANNELS.textPaste, async (event, text: unknown) => {
   if (!fromApp(event) || !textWin || textWin.isDestroyed() || event.sender !== textWin.webContents || typeof text !== "string" || !text || text.length > 50_000) return { error: "Not allowed." };
   textWin.hide();
   // Give Windows a moment to bring back the app that had the selection.
@@ -1088,7 +1089,7 @@ ipcMain.handle("kesher:text-paste", async (event, text: unknown) => {
   return { pasted };
 });
 
-ipcMain.handle("kesher:browser", async (event, cmd: unknown, arg: unknown) => {
+ipcMain.handle(IPC_CHANNELS.browser, async (event, cmd: unknown, arg: unknown) => {
   if (!fromApp(event) || !pane) return { error: "Not allowed." };
   try {
     if (cmd === "state") return pane.state();
@@ -1264,7 +1265,7 @@ function setupTray(coreUrl: string): void {
  * its main frame, on KesherAI's own address — never a frame inside it
  * (ComfyUI, a plugin page) or a page it was tricked into opening.
  */
-function fromApp(event: Electron.IpcMainInvokeEvent): boolean {
+function fromApp(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): boolean {
   const frame = event.senderFrame;
   const port = core?.port();
   return !!frame && !!port && frame === event.sender.mainFrame && frame.url.startsWith(`http://127.0.0.1:${port}/`);
@@ -1280,7 +1281,8 @@ async function madeByKesher(path: string): Promise<boolean> {
 
 // The folder picker for "New code session" and the sync folder setting.
 // After a confirm() or alert(): blur and focus the window so its page takes typing again (Electron on Windows).
-ipcMain.on("kesher:refocus", (event) => {
+ipcMain.on(IPC_CHANNELS.refocus, (event) => {
+  if (!fromApp(event)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) return;
   win.blur();
@@ -1290,7 +1292,7 @@ ipcMain.on("kesher:refocus", (event) => {
   setTimeout(() => { if (!win.isDestroyed()) { win.focus(); event.sender.focus(); } }, 120);
 });
 
-ipcMain.handle("kesher:pick-folder", async (event) => {
+ipcMain.handle(IPC_CHANNELS.pickFolder, async (event) => {
   if (!fromApp(event)) return null;
   const win = BrowserWindow.fromWebContents(event.sender);
   const result = win ? await dialog.showOpenDialog(win, { properties: ["openDirectory", "createDirectory"] }) : await dialog.showOpenDialog({ properties: ["openDirectory"] });
@@ -1298,7 +1300,7 @@ ipcMain.handle("kesher:pick-folder", async (event) => {
 });
 
 // The paper-clip button in a conversation: attach files for the agent to use.
-ipcMain.handle("kesher:pick-files", async (event) => {
+ipcMain.handle(IPC_CHANNELS.pickFiles, async (event) => {
   if (!fromApp(event)) return [];
   const win = BrowserWindow.fromWebContents(event.sender);
   const opts = { properties: ["openFile", "multiSelections"] as Array<"openFile" | "multiSelections"> };
@@ -1307,7 +1309,7 @@ ipcMain.handle("kesher:pick-files", async (event) => {
 });
 
 // "Open folder" in a conversation's Files panel. Only folders, never files, so nothing is run.
-ipcMain.handle("kesher:open-path", async (event, path: unknown) => {
+ipcMain.handle(IPC_CHANNELS.openPath, async (event, path: unknown) => {
   if (!fromApp(event) || typeof path !== "string") return;
   const st = await stat(path).catch(() => undefined);
   if (st?.isDirectory()) await shell.openPath(path);
@@ -1315,7 +1317,7 @@ ipcMain.handle("kesher:open-path", async (event, path: unknown) => {
 
 // "Run" on a program the agent built. Only files inside KesherAI's outputs folder or a
 // conversation's folder reach here, and only when the user clicks.
-ipcMain.handle("kesher:run-file", async (event, path: unknown) => {
+ipcMain.handle(IPC_CHANNELS.runFile, async (event, path: unknown) => {
   if (!fromApp(event) || typeof path !== "string" || !(await madeByKesher(path))) return;
   const st = await stat(path).catch(() => undefined);
   if (st?.isFile()) await shell.openPath(path);
@@ -1323,7 +1325,7 @@ ipcMain.handle("kesher:run-file", async (event, path: unknown) => {
 
 // After an update: start the app again with the new code.
 /** Start with the computer, in the background (no window): `{ on }`, or read it. */
-ipcMain.handle("kesher:startup", (event, on: unknown) => {
+ipcMain.handle(IPC_CHANNELS.startup, (event, on: unknown) => {
   if (typeof on === "boolean" && fromApp(event)) app.setLoginItemSettings({ openAtLogin: on, args: ["--headless"] });
   return app.getLoginItemSettings({ args: ["--headless"] }).openAtLogin;
 });
@@ -1347,7 +1349,7 @@ async function renderPdf(html: string): Promise<Uint8Array | undefined> {
 }
 
 /** Saves a chat as a PDF: its print-ready page, printed in a hidden window. */
-ipcMain.handle("kesher:chat-pdf", async (event, id: unknown) => {
+ipcMain.handle(IPC_CHANNELS.chatPdf, async (event, id: unknown) => {
   if (!fromApp(event) || typeof id !== "string" || !/^[\w-]{1,80}$/.test(id) || !core) return null;
   const page = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
   try {
@@ -1368,21 +1370,21 @@ ipcMain.handle("kesher:chat-pdf", async (event, id: unknown) => {
 
 // Another computer with KesherAI (Settings → Phone → "Connect this app to another computer").
 const appIcon = () => join(app.isPackaged ? join(resourcesDir(), "web") : join(resourcesDir(), "apps/web/dist"), "icon-192.png");
-ipcMain.handle("kesher:computers", async (event) => (fromApp(event) ? listComputers() : []));
-ipcMain.handle("kesher:computer-connect", async (event, link: unknown) => (fromApp(event) && typeof link === "string" && link.length < 2000 ? connectComputer(link, appIcon()) : { error: "Not allowed." }));
-ipcMain.handle("kesher:computer-open", async (event, origin: unknown) => (fromApp(event) && typeof origin === "string" ? openComputer(origin, appIcon()) : { error: "Not allowed." }));
+ipcMain.handle(IPC_CHANNELS.computers, async (event) => (fromApp(event) ? listComputers() : []));
+ipcMain.handle(IPC_CHANNELS.computerConnect, async (event, link: unknown) => (fromApp(event) && typeof link === "string" && link.length < 2000 ? connectComputer(link, appIcon()) : { error: "Not allowed." }));
+ipcMain.handle(IPC_CHANNELS.computerOpen, async (event, origin: unknown) => (fromApp(event) && typeof origin === "string" ? openComputer(origin, appIcon()) : { error: "Not allowed." }));
 // "My devices" (same Google account): open one of them; the address and token stay in this process.
-ipcMain.handle("kesher:open-device", async (event, id: unknown) => {
+ipcMain.handle(IPC_CHANNELS.openDevice, async (event, id: unknown) => {
   if (!fromApp(event) || typeof id !== "string" || !core) return { error: "Not allowed." };
   const p = await core.devicePeer(id).catch(() => undefined);
   if (!p) return { error: "That computer is not in My devices any more. Press Check now." };
   return connectComputer(`${p.url.replace(/\/$/, "")}/?token=${encodeURIComponent(p.token)}`, appIcon());
 });
-ipcMain.handle("kesher:computer-forget", async (event, origin: unknown) => {
+ipcMain.handle(IPC_CHANNELS.computerForget, async (event, origin: unknown) => {
   if (fromApp(event) && typeof origin === "string") await forgetComputer(origin);
 });
 
-ipcMain.handle("kesher:restart", (event) => {
+ipcMain.handle(IPC_CHANNELS.restart, (event) => {
   if (!fromApp(event)) return;
   app.relaunch({ args: relaunchArgs(process.argv) });
   app.quit();
