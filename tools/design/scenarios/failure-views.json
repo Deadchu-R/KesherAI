@@ -1,0 +1,1219 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-12T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox?*",
+      "method": "GET",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 10,
+          "dailyCap": 10,
+          "maxMinutes": 30,
+          "model": "",
+          "allowedPaths": [],
+          "forbiddenPaths": [],
+          "commands": [
+            "pnpm -s typecheck"
+          ],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0
+        },
+        "today": {
+          "date": "2026-12-12",
+          "used": 4
+        },
+        "busy": {
+          "free": true,
+          "reasons": []
+        },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": {
+          "$agoMs": "2m"
+        },
+        "tasks": [
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0601",
+            "title": "לקצר את כותרות הכרטיסים בטלפון",
+            "goal": "לקצר את כותרות הכרטיסים בטלפון",
+            "status": "deferred-quota",
+            "runBy": "ghostcli",
+            "branch": "gcli/t-0601",
+            "lastFail": {
+              "at": {
+                "$agoMs": "25m"
+              },
+              "status": "deferred-quota",
+              "note": "HTTP 429 מהספק, מנסה שוב בעוד 20 דקות"
+            },
+            "failure": {
+              "side": "provider",
+              "code": "rate-limit",
+              "detail": "HTTP 429",
+              "hint": {
+                "he": "הספק הגביל את קצב הבקשות. המשימה תחכה ותנסה שוב; אפשר גם להעביר לספק אחר.",
+                "en": "The provider limited the request rate. The task waits and tries again; you can also move it to another provider."
+              },
+              "at": {
+                "$agoMs": "25m"
+              }
+            }
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0602",
+            "title": "לתקן את מיון ההורדות לפי גודל",
+            "goal": "לתקן את מיון ההורדות לפי גודל",
+            "status": "waiting",
+            "runBy": "opencode",
+            "branch": "oc/t-0602",
+            "lastFail": {
+              "at": {
+                "$agoMs": "1h"
+              },
+              "status": "failed",
+              "note": "2 בדיקות נכשלו ב-downloads.test.ts"
+            },
+            "failure": {
+              "side": "model",
+              "code": "tests-failed",
+              "detail": "downloads.test.ts",
+              "hint": {
+                "he": "הבדיקות נכשלו אחרי העבודה. פתחו את הבדיקה במשימה לראות מה נשבר.",
+                "en": "The tests failed after the work. Open the check on the task to see what broke."
+              },
+              "at": {
+                "$agoMs": "1h"
+              }
+            }
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0603",
+            "title": "להוסיף לוח עיצוב למסך ההגדרות",
+            "goal": "להוסיף לוח עיצוב למסך ההגדרות",
+            "status": "waiting",
+            "runBy": "local",
+            "branch": "agy/t-0603",
+            "lastFail": {
+              "at": {
+                "$agoMs": "3h"
+              },
+              "status": "failed",
+              "note": "ניסה לכתוב ל-tools/design/x.json"
+            },
+            "failure": {
+              "side": "ours",
+              "code": "path-not-allowed",
+              "detail": "tools/design/x.json",
+              "hint": {
+                "he": "המשימה ניסתה לכתוב מחוץ לנתיבים המותרים שלה. הוסיפו את הנתיב ל-allowedPaths ותנו לה לרוץ שוב.",
+                "en": "The task tried to write outside its allowed paths. Add the path to allowedPaths and run it again."
+              },
+              "at": {
+                "$agoMs": "3h"
+              }
+            }
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0604",
+            "title": "להוסיף ייצוא CSV ליומן השימוש",
+            "goal": "להוסיף ייצוא CSV ליומן השימוש",
+            "status": "running",
+            "runBy": "ghostcli",
+            "branch": "gcli/t-0604",
+            "startedAt": {
+              "$agoMs": "8m"
+            },
+            "steps": 5
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0605",
+            "title": "מחקר: איך מתחרים מציגים כשלונות",
+            "goal": "מחקר: איך מתחרים מציגים כשלונות",
+            "status": "done",
+            "runBy": "gemini",
+            "kind": "research",
+            "branch": ""
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/task-inbox",
+      "method": "GET",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 10,
+          "dailyCap": 10,
+          "maxMinutes": 30,
+          "model": "",
+          "allowedPaths": [],
+          "forbiddenPaths": [],
+          "commands": [
+            "pnpm -s typecheck"
+          ],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0
+        },
+        "today": {
+          "date": "2026-12-12",
+          "used": 4
+        },
+        "busy": {
+          "free": true,
+          "reasons": []
+        },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": {
+          "$agoMs": "2m"
+        },
+        "tasks": [
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0601",
+            "title": "לקצר את כותרות הכרטיסים בטלפון",
+            "goal": "לקצר את כותרות הכרטיסים בטלפון",
+            "status": "deferred-quota",
+            "runBy": "ghostcli",
+            "branch": "gcli/t-0601",
+            "lastFail": {
+              "at": {
+                "$agoMs": "25m"
+              },
+              "status": "deferred-quota",
+              "note": "HTTP 429 מהספק, מנסה שוב בעוד 20 דקות"
+            },
+            "failure": {
+              "side": "provider",
+              "code": "rate-limit",
+              "detail": "HTTP 429",
+              "hint": {
+                "he": "הספק הגביל את קצב הבקשות. המשימה תחכה ותנסה שוב; אפשר גם להעביר לספק אחר.",
+                "en": "The provider limited the request rate. The task waits and tries again; you can also move it to another provider."
+              },
+              "at": {
+                "$agoMs": "25m"
+              }
+            }
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0602",
+            "title": "לתקן את מיון ההורדות לפי גודל",
+            "goal": "לתקן את מיון ההורדות לפי גודל",
+            "status": "waiting",
+            "runBy": "opencode",
+            "branch": "oc/t-0602",
+            "lastFail": {
+              "at": {
+                "$agoMs": "1h"
+              },
+              "status": "failed",
+              "note": "2 בדיקות נכשלו ב-downloads.test.ts"
+            },
+            "failure": {
+              "side": "model",
+              "code": "tests-failed",
+              "detail": "downloads.test.ts",
+              "hint": {
+                "he": "הבדיקות נכשלו אחרי העבודה. פתחו את הבדיקה במשימה לראות מה נשבר.",
+                "en": "The tests failed after the work. Open the check on the task to see what broke."
+              },
+              "at": {
+                "$agoMs": "1h"
+              }
+            }
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0603",
+            "title": "להוסיף לוח עיצוב למסך ההגדרות",
+            "goal": "להוסיף לוח עיצוב למסך ההגדרות",
+            "status": "waiting",
+            "runBy": "local",
+            "branch": "agy/t-0603",
+            "lastFail": {
+              "at": {
+                "$agoMs": "3h"
+              },
+              "status": "failed",
+              "note": "ניסה לכתוב ל-tools/design/x.json"
+            },
+            "failure": {
+              "side": "ours",
+              "code": "path-not-allowed",
+              "detail": "tools/design/x.json",
+              "hint": {
+                "he": "המשימה ניסתה לכתוב מחוץ לנתיבים המותרים שלה. הוסיפו את הנתיב ל-allowedPaths ותנו לה לרוץ שוב.",
+                "en": "The task tried to write outside its allowed paths. Add the path to allowedPaths and run it again."
+              },
+              "at": {
+                "$agoMs": "3h"
+              }
+            }
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0604",
+            "title": "להוסיף ייצוא CSV ליומן השימוש",
+            "goal": "להוסיף ייצוא CSV ליומן השימוש",
+            "status": "running",
+            "runBy": "ghostcli",
+            "branch": "gcli/t-0604",
+            "startedAt": {
+              "$agoMs": "8m"
+            },
+            "steps": 5
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0605",
+            "title": "מחקר: איך מתחרים מציגים כשלונות",
+            "goal": "מחקר: איך מתחרים מציגים כשלונות",
+            "status": "done",
+            "runBy": "gemini",
+            "kind": "research",
+            "branch": ""
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/task-inbox/work-list",
+      "json": {
+        "items": []
+      }
+    },
+    {
+      "url": "**/api/task-inbox/failures*",
+      "json": {
+        "days": 7,
+        "total": 11,
+        "bySide": {
+          "ours": 2,
+          "provider": 4,
+          "model": 3,
+          "user": 1,
+          "unknown": 1
+        },
+        "byCode": [
+          {
+            "code": "rate-limit",
+            "side": "provider",
+            "count": 4,
+            "example": {
+              "id": "t-0601",
+              "title": "לקצר את כותרות הכרטיסים בטלפון",
+              "executor": "ghostcli",
+              "detail": "HTTP 429"
+            }
+          },
+          {
+            "code": "tests-failed",
+            "side": "model",
+            "count": 3,
+            "example": {
+              "id": "t-0602",
+              "title": "לתקן את מיון ההורדות לפי גודל",
+              "executor": "opencode",
+              "detail": "downloads.test.ts"
+            }
+          },
+          {
+            "code": "path-not-allowed",
+            "side": "ours",
+            "count": 2,
+            "example": {
+              "id": "t-0603",
+              "title": "להוסיף לוח עיצוב למסך ההגדרות",
+              "executor": "local",
+              "detail": "tools/design/x.json"
+            }
+          },
+          {
+            "code": "stopped-by-user",
+            "side": "user",
+            "count": 1,
+            "example": {
+              "id": "t-0588",
+              "title": "לסדר מחדש את תפריט הצד",
+              "executor": "antigravity"
+            }
+          },
+          {
+            "code": "unknown",
+            "side": "unknown",
+            "count": 1,
+            "example": {
+              "id": "t-0579",
+              "title": "לעדכן את מסך הפתיחה",
+              "executor": "gemini-code"
+            }
+          }
+        ],
+        "top": [
+          {
+            "code": "rate-limit",
+            "side": "provider",
+            "count": 4,
+            "example": {
+              "id": "t-0601",
+              "title": "לקצר את כותרות הכרטיסים בטלפון",
+              "executor": "ghostcli",
+              "detail": "HTTP 429"
+            }
+          },
+          {
+            "code": "tests-failed",
+            "side": "model",
+            "count": 3,
+            "example": {
+              "id": "t-0602",
+              "title": "לתקן את מיון ההורדות לפי גודל",
+              "executor": "opencode",
+              "detail": "downloads.test.ts"
+            }
+          },
+          {
+            "code": "path-not-allowed",
+            "side": "ours",
+            "count": 2,
+            "example": {
+              "id": "t-0603",
+              "title": "להוסיף לוח עיצוב למסך ההגדרות",
+              "executor": "local",
+              "detail": "tools/design/x.json"
+            }
+          },
+          {
+            "code": "stopped-by-user",
+            "side": "user",
+            "count": 1,
+            "example": {
+              "id": "t-0588",
+              "title": "לסדר מחדש את תפריט הצד",
+              "executor": "antigravity"
+            }
+          },
+          {
+            "code": "unknown",
+            "side": "unknown",
+            "count": 1,
+            "example": {
+              "id": "t-0579",
+              "title": "לעדכן את מסך הפתיחה",
+              "executor": "gemini-code"
+            }
+          }
+        ],
+        "byExecutor": [
+          {
+            "executor": "ghostcli",
+            "total": 5,
+            "bySide": {
+              "ours": 0,
+              "provider": 4,
+              "model": 1,
+              "user": 0,
+              "unknown": 0
+            },
+            "topCode": "rate-limit"
+          },
+          {
+            "executor": "opencode",
+            "total": 2,
+            "bySide": {
+              "ours": 0,
+              "provider": 0,
+              "model": 2,
+              "user": 0,
+              "unknown": 0
+            },
+            "topCode": "tests-failed"
+          },
+          {
+            "executor": "local",
+            "total": 2,
+            "bySide": {
+              "ours": 2,
+              "provider": 0,
+              "model": 0,
+              "user": 0,
+              "unknown": 0
+            },
+            "topCode": "path-not-allowed"
+          },
+          {
+            "executor": "antigravity",
+            "total": 1,
+            "bySide": {
+              "ours": 0,
+              "provider": 0,
+              "model": 0,
+              "user": 1,
+              "unknown": 0
+            },
+            "topCode": "stopped-by-user"
+          },
+          {
+            "executor": "gemini-code",
+            "total": 1,
+            "bySide": {
+              "ours": 0,
+              "provider": 0,
+              "model": 0,
+              "user": 0,
+              "unknown": 1
+            },
+            "topCode": "unknown"
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "WhyFailWeek",
+      "title": "תיבת משימות: \"למה נכשלו\" — 7 ימים: 11 כשלונות לפי צד (אצלנו, אצל הספק, המודל, מצדך, לא ידוע), חמשת הקודים עם משימה לדוגמה, וטבלה לפי מבצע",
+      "titleEn": "Task inbox: \"Why tasks fail\", 7 days: 11 failures by side (ours, provider, model, yours, unknown), top five codes with an example task, a table per executor",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".fail-panel .fail-top"
+        },
+        {
+          "top": ".fail-panel"
+        }
+      ]
+    },
+    {
+      "id": "WhyFailMonth",
+      "title": "למה נכשלו — 30 יום: 37 כשלונות, הגבלת קצב ומכסה של הספק בראש, \"30 ימים\" לחוץ",
+      "titleEn": "Why tasks fail, 30 days: 37 failures, the provider's rate limit and quota on top, \"30 days\" pressed",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/failures*days=30*",
+          "json": {
+            "days": 30,
+            "total": 37,
+            "bySide": {
+              "ours": 3,
+              "provider": 18,
+              "model": 13,
+              "user": 2,
+              "unknown": 1
+            },
+            "byCode": [
+              {
+                "code": "rate-limit",
+                "side": "provider",
+                "count": 12,
+                "example": {
+                  "id": "t-0601",
+                  "title": "לקצר את כותרות הכרטיסים בטלפון",
+                  "executor": "ghostcli",
+                  "detail": "HTTP 429"
+                }
+              },
+              {
+                "code": "tests-failed",
+                "side": "model",
+                "count": 9,
+                "example": {
+                  "id": "t-0602",
+                  "title": "לתקן את מיון ההורדות לפי גודל",
+                  "executor": "opencode",
+                  "detail": "downloads.test.ts"
+                }
+              },
+              {
+                "code": "quota",
+                "side": "provider",
+                "count": 6,
+                "example": {
+                  "id": "t-0540",
+                  "title": "תרגום מסך הלימודים לאנגלית",
+                  "executor": "antigravity",
+                  "detail": "Claude+GPT"
+                }
+              },
+              {
+                "code": "build-failed",
+                "side": "model",
+                "count": 4,
+                "example": {
+                  "id": "t-0521",
+                  "title": "להעביר את הטבלה לקומפוננטה משותפת",
+                  "executor": "opencode",
+                  "detail": "tsc: 3 errors"
+                }
+              },
+              {
+                "code": "path-not-allowed",
+                "side": "ours",
+                "count": 3,
+                "example": {
+                  "id": "t-0603",
+                  "title": "להוסיף לוח עיצוב למסך ההגדרות",
+                  "executor": "local",
+                  "detail": "tools/design/x.json"
+                }
+              }
+            ],
+            "top": [
+              {
+                "code": "rate-limit",
+                "side": "provider",
+                "count": 12,
+                "example": {
+                  "id": "t-0601",
+                  "title": "לקצר את כותרות הכרטיסים בטלפון",
+                  "executor": "ghostcli",
+                  "detail": "HTTP 429"
+                }
+              },
+              {
+                "code": "tests-failed",
+                "side": "model",
+                "count": 9,
+                "example": {
+                  "id": "t-0602",
+                  "title": "לתקן את מיון ההורדות לפי גודל",
+                  "executor": "opencode",
+                  "detail": "downloads.test.ts"
+                }
+              },
+              {
+                "code": "quota",
+                "side": "provider",
+                "count": 6,
+                "example": {
+                  "id": "t-0540",
+                  "title": "תרגום מסך הלימודים לאנגלית",
+                  "executor": "antigravity",
+                  "detail": "Claude+GPT"
+                }
+              },
+              {
+                "code": "build-failed",
+                "side": "model",
+                "count": 4,
+                "example": {
+                  "id": "t-0521",
+                  "title": "להעביר את הטבלה לקומפוננטה משותפת",
+                  "executor": "opencode",
+                  "detail": "tsc: 3 errors"
+                }
+              },
+              {
+                "code": "path-not-allowed",
+                "side": "ours",
+                "count": 3,
+                "example": {
+                  "id": "t-0603",
+                  "title": "להוסיף לוח עיצוב למסך ההגדרות",
+                  "executor": "local",
+                  "detail": "tools/design/x.json"
+                }
+              }
+            ],
+            "byExecutor": [
+              {
+                "executor": "ghostcli",
+                "total": 15,
+                "bySide": {
+                  "ours": 0,
+                  "provider": 12,
+                  "model": 3,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "rate-limit"
+              },
+              {
+                "executor": "opencode",
+                "total": 11,
+                "bySide": {
+                  "ours": 0,
+                  "provider": 0,
+                  "model": 10,
+                  "user": 0,
+                  "unknown": 1
+                },
+                "topCode": "tests-failed"
+              },
+              {
+                "executor": "antigravity",
+                "total": 8,
+                "bySide": {
+                  "ours": 0,
+                  "provider": 6,
+                  "model": 0,
+                  "user": 2,
+                  "unknown": 0
+                },
+                "topCode": "quota"
+              },
+              {
+                "executor": "local",
+                "total": 3,
+                "bySide": {
+                  "ours": 3,
+                  "provider": 0,
+                  "model": 0,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "path-not-allowed"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".fail-panel .fail-top"
+        },
+        {
+          "click": ".fail-panel button.pill >> nth=1"
+        },
+        {
+          "wait": ".fail-sides:has-text('18')"
+        },
+        {
+          "top": ".fail-panel"
+        }
+      ]
+    },
+    {
+      "id": "WhyFailWeekEn",
+      "title": "למה נכשלו באנגלית: \"Why tasks fail\" ל-7 ימים, עם צבעי הצדדים",
+      "titleEn": "Why tasks fail in English: the 7-day panel with each side's color",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".fail-panel .fail-top"
+        },
+        {
+          "top": ".fail-panel"
+        }
+      ]
+    },
+    {
+      "id": "WhyFailEmpty",
+      "title": "למה נכשלו: אין כשלונות בשבוע האחרון — \"אין כשלונות בתקופה הזו.\"",
+      "titleEn": "Why tasks fail: none this week: \"No failures in this period.\"",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/failures*",
+          "json": {
+            "days": 7,
+            "total": 0,
+            "bySide": {
+              "ours": 0,
+              "provider": 0,
+              "model": 0,
+              "user": 0,
+              "unknown": 0
+            },
+            "byCode": [],
+            "top": [],
+            "byExecutor": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".fail-panel p.muted:not([role])"
+        },
+        {
+          "top": ".fail-panel"
+        }
+      ]
+    },
+    {
+      "id": "WhyFailLoading",
+      "title": "למה נכשלו בטעינה: הלוח עם \"…\" עד שהמחשב עונה",
+      "titleEn": "Why tasks fail loading: the panel shows \"…\" until the PC answers",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/failures*",
+          "json": {
+            "days": 7,
+            "total": 11,
+            "bySide": {
+              "ours": 2,
+              "provider": 4,
+              "model": 3,
+              "user": 1,
+              "unknown": 1
+            },
+            "byCode": [
+              {
+                "code": "rate-limit",
+                "side": "provider",
+                "count": 4,
+                "example": {
+                  "id": "t-0601",
+                  "title": "לקצר את כותרות הכרטיסים בטלפון",
+                  "executor": "ghostcli",
+                  "detail": "HTTP 429"
+                }
+              },
+              {
+                "code": "tests-failed",
+                "side": "model",
+                "count": 3,
+                "example": {
+                  "id": "t-0602",
+                  "title": "לתקן את מיון ההורדות לפי גודל",
+                  "executor": "opencode",
+                  "detail": "downloads.test.ts"
+                }
+              },
+              {
+                "code": "path-not-allowed",
+                "side": "ours",
+                "count": 2,
+                "example": {
+                  "id": "t-0603",
+                  "title": "להוסיף לוח עיצוב למסך ההגדרות",
+                  "executor": "local",
+                  "detail": "tools/design/x.json"
+                }
+              },
+              {
+                "code": "stopped-by-user",
+                "side": "user",
+                "count": 1,
+                "example": {
+                  "id": "t-0588",
+                  "title": "לסדר מחדש את תפריט הצד",
+                  "executor": "antigravity"
+                }
+              },
+              {
+                "code": "unknown",
+                "side": "unknown",
+                "count": 1,
+                "example": {
+                  "id": "t-0579",
+                  "title": "לעדכן את מסך הפתיחה",
+                  "executor": "gemini-code"
+                }
+              }
+            ],
+            "top": [
+              {
+                "code": "rate-limit",
+                "side": "provider",
+                "count": 4,
+                "example": {
+                  "id": "t-0601",
+                  "title": "לקצר את כותרות הכרטיסים בטלפון",
+                  "executor": "ghostcli",
+                  "detail": "HTTP 429"
+                }
+              },
+              {
+                "code": "tests-failed",
+                "side": "model",
+                "count": 3,
+                "example": {
+                  "id": "t-0602",
+                  "title": "לתקן את מיון ההורדות לפי גודל",
+                  "executor": "opencode",
+                  "detail": "downloads.test.ts"
+                }
+              },
+              {
+                "code": "path-not-allowed",
+                "side": "ours",
+                "count": 2,
+                "example": {
+                  "id": "t-0603",
+                  "title": "להוסיף לוח עיצוב למסך ההגדרות",
+                  "executor": "local",
+                  "detail": "tools/design/x.json"
+                }
+              },
+              {
+                "code": "stopped-by-user",
+                "side": "user",
+                "count": 1,
+                "example": {
+                  "id": "t-0588",
+                  "title": "לסדר מחדש את תפריט הצד",
+                  "executor": "antigravity"
+                }
+              },
+              {
+                "code": "unknown",
+                "side": "unknown",
+                "count": 1,
+                "example": {
+                  "id": "t-0579",
+                  "title": "לעדכן את מסך הפתיחה",
+                  "executor": "gemini-code"
+                }
+              }
+            ],
+            "byExecutor": [
+              {
+                "executor": "ghostcli",
+                "total": 5,
+                "bySide": {
+                  "ours": 0,
+                  "provider": 4,
+                  "model": 1,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "rate-limit"
+              },
+              {
+                "executor": "opencode",
+                "total": 2,
+                "bySide": {
+                  "ours": 0,
+                  "provider": 0,
+                  "model": 2,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "tests-failed"
+              },
+              {
+                "executor": "local",
+                "total": 2,
+                "bySide": {
+                  "ours": 2,
+                  "provider": 0,
+                  "model": 0,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "path-not-allowed"
+              },
+              {
+                "executor": "antigravity",
+                "total": 1,
+                "bySide": {
+                  "ours": 0,
+                  "provider": 0,
+                  "model": 0,
+                  "user": 1,
+                  "unknown": 0
+                },
+                "topCode": "stopped-by-user"
+              },
+              {
+                "executor": "gemini-code",
+                "total": 1,
+                "bySide": {
+                  "ours": 0,
+                  "provider": 0,
+                  "model": 0,
+                  "user": 0,
+                  "unknown": 1
+                },
+                "topCode": "unknown"
+              }
+            ]
+          },
+          "delayMs": 20000
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".fail-panel p[role=status]"
+        },
+        {
+          "top": ".fail-panel"
+        }
+      ]
+    },
+    {
+      "id": "WhyFailError",
+      "title": "למה נכשלו: אין חיבור — \"אין חיבור למחשב.\" בכתום במקום הספירה",
+      "titleEn": "Why tasks fail: no connection: \"Cannot reach the PC.\" in amber instead of the counts",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/failures*",
+          "status": 500,
+          "json": {
+            "error": "internal"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".fail-panel p.warn"
+        },
+        {
+          "top": ".fail-panel"
+        }
+      ]
+    },
+    {
+      "id": "FailChipRows",
+      "title": "שורות המשימות: צ'יפ הכשלון הצבעוני בכל שורה — \"אצל הספק · הגבלת קצב\", \"המודל · בדיקות נכשלו\", \"אצלנו · נתיב לא מותר\"",
+      "titleEn": "Task rows: the colored failure chip on each row: \"Provider · rate limit\", \"Model · tests failed\", \"Ours · path not allowed\"",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".tinbox-row .fail-chip"
+        },
+        {
+          "top": ".tinbox-row:has-text('t-0601')"
+        }
+      ]
+    },
+    {
+      "id": "FailChipOpen",
+      "title": "צ'יפ כשלון פתוח: לחיצה על \"אצל הספק · הגבלת קצב\" מראה מה לעשות ואת הפרט (HTTP 429)",
+      "titleEn": "A failure chip opened: tapping \"Provider · rate limit\" shows what to do and the detail (HTTP 429)",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".tinbox-row:has-text('t-0601') .fail-chip summary"
+        },
+        {
+          "click": ".tinbox-row:has-text('t-0601') .fail-chip summary"
+        },
+        {
+          "wait": ".fail-chip[open] p"
+        },
+        {
+          "top": ".tinbox-row:has-text('t-0601')"
+        }
+      ]
+    },
+    {
+      "id": "FailChipOpenEn",
+      "title": "צ'יפ כשלון פתוח באנגלית: \"Ours · path not allowed\" עם ההסבר והנתיב",
+      "titleEn": "A failure chip opened in English: \"Ours · path not allowed\" with the hint and the path",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".tinbox-row:has-text('t-0603') .fail-chip summary"
+        },
+        {
+          "click": ".tinbox-row:has-text('t-0603') .fail-chip summary"
+        },
+        {
+          "wait": ".fail-chip[open] p"
+        },
+        {
+          "top": ".tinbox-row:has-text('t-0603')"
+        }
+      ]
+    }
+  ]
+}

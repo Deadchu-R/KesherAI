@@ -1,0 +1,1371 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-10T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/provider-quotas",
+   "method": "GET",
+   "json": {
+    "items": [
+     {
+      "id": "antigravity",
+      "kind": "antigravity",
+      "group": "tasks",
+      "name": "Antigravity",
+      "state": "ok",
+      "bars": [
+       {
+        "label": "Gemini Pro",
+        "left": 0.7,
+        "resetAt": {
+         "$inMs": "3h"
+        }
+       },
+       {
+        "label": "Claude",
+        "left": 0.42,
+        "resetAt": {
+         "$inMs": "3h"
+        }
+       }
+      ],
+      "tokensToday": 1840000
+     },
+     {
+      "id": "opencode",
+      "kind": "opencode",
+      "group": "tasks",
+      "name": "OpenCode Go",
+      "state": "low",
+      "bars": [
+       {
+        "label": "week",
+        "left": 0.18,
+        "resetAt": {
+         "$inMs": "31h"
+        },
+        "outAt": {
+         "$inMs": "4h"
+        },
+        "pace": 0.04
+       }
+      ]
+     },
+     {
+      "id": "ghostcli",
+      "kind": "ghostcli",
+      "group": "tasks",
+      "name": "GhostCLI",
+      "state": "out",
+      "bars": [
+       {
+        "label": "day",
+        "used": 50,
+        "limit": 50,
+        "left": 0,
+        "resetAt": {
+         "$inMs": "9h"
+        }
+       }
+      ],
+      "until": {
+       "$inMs": "9h"
+      },
+      "movedTo": [
+       {
+        "name": "OpenCode Go",
+        "tasks": 3
+       },
+       {
+        "name": "Antigravity",
+        "tasks": 1
+       }
+      ]
+     },
+     {
+      "id": "claude",
+      "kind": "claude",
+      "group": "tasks",
+      "name": "Claude Code",
+      "state": "unknown",
+      "bars": [],
+      "model": "claude-opus-5-5"
+     },
+     {
+      "id": "gemini-chat",
+      "kind": "gemini-chat",
+      "group": "chat",
+      "name": "Gemini (צ'אט)",
+      "state": "ok",
+      "bars": [
+       {
+        "label": "day",
+        "used": 112,
+        "limit": 250,
+        "resetAt": {
+         "$inMs": "14h"
+        }
+       }
+      ],
+      "tokensToday": 412000
+     },
+     {
+      "id": "cloud-groq",
+      "kind": "free",
+      "group": "chat",
+      "name": "Groq",
+      "state": "off",
+      "bars": []
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox/failures?days=7",
+   "method": "GET",
+   "json": {
+    "days": 7,
+    "total": 19,
+    "bySide": {
+     "ours": 4,
+     "provider": 11,
+     "model": 4,
+     "user": 0,
+     "unknown": 0
+    },
+    "byCode": [],
+    "top": [],
+    "byExecutor": [
+     {
+      "executor": "ghostcli",
+      "total": 9,
+      "bySide": {
+       "ours": 1,
+       "provider": 8,
+       "model": 0,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "rate-limit"
+     },
+     {
+      "executor": "opencode",
+      "total": 6,
+      "bySide": {
+       "ours": 1,
+       "provider": 2,
+       "model": 3,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "tests-failed"
+     },
+     {
+      "executor": "codex",
+      "total": 4,
+      "bySide": {
+       "ours": 2,
+       "provider": 1,
+       "model": 1,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "timeout"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox/failures?days=30",
+   "method": "GET",
+   "json": {
+    "days": 30,
+    "total": 64,
+    "bySide": {
+     "ours": 12,
+     "provider": 38,
+     "model": 14,
+     "user": 0,
+     "unknown": 0
+    },
+    "byCode": [],
+    "top": [],
+    "byExecutor": [
+     {
+      "executor": "ghostcli",
+      "total": 31,
+      "bySide": {
+       "ours": 4,
+       "provider": 27,
+       "model": 0,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "rate-limit"
+     },
+     {
+      "executor": "opencode",
+      "total": 21,
+      "bySide": {
+       "ours": 4,
+       "provider": 7,
+       "model": 10,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "tests-failed"
+     },
+     {
+      "executor": "antigravity",
+      "total": 6,
+      "bySide": {
+       "ours": 0,
+       "provider": 4,
+       "model": 2,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "quota"
+     },
+     {
+      "executor": "codex",
+      "total": 6,
+      "bySide": {
+       "ours": 4,
+       "provider": 0,
+       "model": 2,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "timeout"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/pu71",
+   "method": "GET",
+   "json": {
+    "id": "pu71",
+    "projectId": null,
+    "title": "מכסות הספקים",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "pu71",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "user",
+      "text": "כמה מכסה נשארה לסוכנים?"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_call",
+      "callId": "pu71t",
+      "name": "provider_usage",
+      "input": {}
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_result",
+      "callId": "pu71t",
+      "name": "provider_usage",
+      "ok": true,
+      "output": "Antigravity ok (70% Gemini Pro). OpenCode Go low: 18% of the week, runs out in 4h at this pace. GhostCLI out until its reset in 9h; 4 tasks moved.",
+      "surface": {
+       "kind": "provider-usage",
+       "data": {
+        "items": [
+         {
+          "id": "antigravity",
+          "kind": "antigravity",
+          "group": "tasks",
+          "name": "Antigravity",
+          "state": "ok",
+          "bars": [
+           {
+            "label": "Gemini Pro",
+            "left": 0.7,
+            "resetAt": {
+             "$inMs": "3h"
+            }
+           },
+           {
+            "label": "Claude",
+            "left": 0.42,
+            "resetAt": {
+             "$inMs": "3h"
+            }
+           }
+          ],
+          "tokensToday": 1840000
+         },
+         {
+          "id": "opencode",
+          "kind": "opencode",
+          "group": "tasks",
+          "name": "OpenCode Go",
+          "state": "low",
+          "bars": [
+           {
+            "label": "week",
+            "left": 0.18,
+            "resetAt": {
+             "$inMs": "31h"
+            },
+            "outAt": {
+             "$inMs": "4h"
+            },
+            "pace": 0.04
+           }
+          ]
+         },
+         {
+          "id": "ghostcli",
+          "kind": "ghostcli",
+          "group": "tasks",
+          "name": "GhostCLI",
+          "state": "out",
+          "bars": [
+           {
+            "label": "day",
+            "used": 50,
+            "limit": 50,
+            "left": 0,
+            "resetAt": {
+             "$inMs": "9h"
+            }
+           }
+          ],
+          "until": {
+           "$inMs": "9h"
+          },
+          "movedTo": [
+           {
+            "name": "OpenCode Go",
+            "tasks": 3
+           },
+           {
+            "name": "Antigravity",
+            "tasks": 1
+           }
+          ]
+         },
+         {
+          "id": "claude",
+          "kind": "claude",
+          "group": "tasks",
+          "name": "Claude Code",
+          "state": "unknown",
+          "bars": [],
+          "model": "claude-opus-5-5"
+         },
+         {
+          "id": "gemini-chat",
+          "kind": "gemini-chat",
+          "group": "chat",
+          "name": "Gemini (צ'אט)",
+          "state": "ok",
+          "bars": [
+           {
+            "label": "day",
+            "used": 112,
+            "limit": 250,
+            "resetAt": {
+             "$inMs": "14h"
+            }
+           }
+          ],
+          "tokensToday": 412000
+         },
+         {
+          "id": "cloud-groq",
+          "kind": "free",
+          "group": "chat",
+          "name": "Groq",
+          "state": "off",
+          "bars": []
+         }
+        ],
+        "failures": {
+         "days": 7,
+         "total": 19,
+         "bySide": {
+          "ours": 4,
+          "provider": 11,
+          "model": 4,
+          "user": 0,
+          "unknown": 0
+         },
+         "byCode": [],
+         "top": [],
+         "byExecutor": [
+          {
+           "executor": "ghostcli",
+           "total": 9,
+           "bySide": {
+            "ours": 1,
+            "provider": 8,
+            "model": 0,
+            "user": 0,
+            "unknown": 0
+           },
+           "topCode": "rate-limit"
+          },
+          {
+           "executor": "opencode",
+           "total": 6,
+           "bySide": {
+            "ours": 1,
+            "provider": 2,
+            "model": 3,
+            "user": 0,
+            "unknown": 0
+           },
+           "topCode": "tests-failed"
+          },
+          {
+           "executor": "codex",
+           "total": 4,
+           "bySide": {
+            "ours": 2,
+            "provider": 1,
+            "model": 1,
+            "user": 0,
+            "unknown": 0
+           },
+           "topCode": "timeout"
+          }
+         ]
+        },
+        "at": {
+         "$agoMs": "3m"
+        }
+       }
+      }
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "ב-Antigravity יש מקום (70% ב-Gemini Pro). OpenCode Go כמעט נגמר: 18% מהשבוע, ובקצב הזה ייגמר בעוד 4 שעות. GhostCLI נגמר עד האיפוס בעוד 9 שעות, ו-4 משימות עברו לסוכנים אחרים."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/pu71/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/pu72",
+   "method": "GET",
+   "json": {
+    "id": "pu72",
+    "projectId": null,
+    "title": "Provider quotas",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "pu72",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "user",
+      "text": "How much quota do the agents have left?"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_call",
+      "callId": "pu72t",
+      "name": "provider_usage",
+      "input": {}
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_result",
+      "callId": "pu72t",
+      "name": "provider_usage",
+      "ok": true,
+      "output": "Antigravity ok (70% Gemini Pro). OpenCode Go low: 18% of the week, runs out in 4h at this pace. GhostCLI out until its reset in 9h; 4 tasks moved.",
+      "surface": {
+       "kind": "provider-usage",
+       "data": {
+        "items": [
+         {
+          "id": "antigravity",
+          "kind": "antigravity",
+          "group": "tasks",
+          "name": "Antigravity",
+          "state": "ok",
+          "bars": [
+           {
+            "label": "Gemini Pro",
+            "left": 0.7,
+            "resetAt": {
+             "$inMs": "3h"
+            }
+           },
+           {
+            "label": "Claude",
+            "left": 0.42,
+            "resetAt": {
+             "$inMs": "3h"
+            }
+           }
+          ],
+          "tokensToday": 1840000
+         },
+         {
+          "id": "opencode",
+          "kind": "opencode",
+          "group": "tasks",
+          "name": "OpenCode Go",
+          "state": "low",
+          "bars": [
+           {
+            "label": "week",
+            "left": 0.18,
+            "resetAt": {
+             "$inMs": "31h"
+            },
+            "outAt": {
+             "$inMs": "4h"
+            },
+            "pace": 0.04
+           }
+          ]
+         },
+         {
+          "id": "ghostcli",
+          "kind": "ghostcli",
+          "group": "tasks",
+          "name": "GhostCLI",
+          "state": "out",
+          "bars": [
+           {
+            "label": "day",
+            "used": 50,
+            "limit": 50,
+            "left": 0,
+            "resetAt": {
+             "$inMs": "9h"
+            }
+           }
+          ],
+          "until": {
+           "$inMs": "9h"
+          },
+          "movedTo": [
+           {
+            "name": "OpenCode Go",
+            "tasks": 3
+           },
+           {
+            "name": "Antigravity",
+            "tasks": 1
+           }
+          ]
+         },
+         {
+          "id": "claude",
+          "kind": "claude",
+          "group": "tasks",
+          "name": "Claude Code",
+          "state": "unknown",
+          "bars": [],
+          "model": "claude-opus-5-5"
+         },
+         {
+          "id": "gemini-chat",
+          "kind": "gemini-chat",
+          "group": "chat",
+          "name": "Gemini (chat)",
+          "state": "ok",
+          "bars": [
+           {
+            "label": "day",
+            "used": 112,
+            "limit": 250,
+            "resetAt": {
+             "$inMs": "14h"
+            }
+           }
+          ],
+          "tokensToday": 412000
+         },
+         {
+          "id": "cloud-groq",
+          "kind": "free",
+          "group": "chat",
+          "name": "Groq",
+          "state": "off",
+          "bars": []
+         }
+        ],
+        "failures": {
+         "days": 7,
+         "total": 19,
+         "bySide": {
+          "ours": 4,
+          "provider": 11,
+          "model": 4,
+          "user": 0,
+          "unknown": 0
+         },
+         "byCode": [],
+         "top": [],
+         "byExecutor": [
+          {
+           "executor": "ghostcli",
+           "total": 9,
+           "bySide": {
+            "ours": 1,
+            "provider": 8,
+            "model": 0,
+            "user": 0,
+            "unknown": 0
+           },
+           "topCode": "rate-limit"
+          },
+          {
+           "executor": "opencode",
+           "total": 6,
+           "bySide": {
+            "ours": 1,
+            "provider": 2,
+            "model": 3,
+            "user": 0,
+            "unknown": 0
+           },
+           "topCode": "tests-failed"
+          },
+          {
+           "executor": "codex",
+           "total": 4,
+           "bySide": {
+            "ours": 2,
+            "provider": 1,
+            "model": 1,
+            "user": 0,
+            "unknown": 0
+           },
+           "topCode": "timeout"
+          }
+         ]
+        },
+        "at": {
+         "$agoMs": "3m"
+        }
+       }
+      }
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "Antigravity has room (70% on Gemini Pro). OpenCode Go is low: 18% of the week, and at this pace it runs out in 4 hours. GhostCLI is out until its reset in 9 hours, and 4 tasks moved to other agents."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/pu72/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "ProviderUsageFull",
+   "title": "ספקים: כל הספקים — יש מקום / כמעט נגמר / נגמר (עד האיפוס, העבודה עברה) / לא ידוע, עם כשלונות לפי צד",
+   "titleEn": "Providers: every provider: room left / low / out (until the reset, work moved) / unknown, with failures by side",
+   "route": "#/task-inbox?usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "steps": [
+    {
+     "wait": ".pu-row"
+    },
+    {
+     "top": ".pu"
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsageChatGroup",
+   "title": "ספקים: \"עוזרי הצ'אט בענן\" (Gemini עם טוקנים היום, Groq כבוי) ו\"כשלונות של סוכנים בלי שורת מכסה\"",
+   "titleEn": "Providers: \"Chat cloud helpers\" (Gemini with tokens today, Groq off) and \"Failures of agents without a quota row\"",
+   "route": "#/task-inbox?usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "steps": [
+    {
+     "wait": ".pu-row"
+    },
+    {
+     "top": ".pu-group:has(h3:has-text(\"עוזרי\"))"
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsage30Days",
+   "title": "ספקים: חלון כשלונות של 30 יום — המספרים בצ'יפים גדלים, \"30 ימים\" מסומן",
+   "titleEn": "Providers: the 30-day failure window: bigger counts in the chips, \"30 days\" selected",
+   "route": "#/task-inbox?usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "steps": [
+    {
+     "wait": ".pu-row"
+    },
+    {
+     "click": ".pu-head .chip-text:has-text(\"30\")"
+    },
+    {
+     "wait": ".pu-head .chip-text.on:has-text(\"30\")"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "top": ".pu"
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsageLoading",
+   "title": "ספקים, טוען: \"טוען את השימוש בספקים…\" ו\"מרענן…\" עד שהמחשב עונה",
+   "titleEn": "Providers, loading: \"Loading the provider usage…\" and \"Refreshing…\" until the PC answers",
+   "route": "#/task-inbox?usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/provider-quotas",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "antigravity",
+        "kind": "antigravity",
+        "group": "tasks",
+        "name": "Antigravity",
+        "state": "ok",
+        "bars": [
+         {
+          "label": "Gemini Pro",
+          "left": 0.7,
+          "resetAt": {
+           "$inMs": "3h"
+          }
+         },
+         {
+          "label": "Claude",
+          "left": 0.42,
+          "resetAt": {
+           "$inMs": "3h"
+          }
+         }
+        ],
+        "tokensToday": 1840000
+       },
+       {
+        "id": "opencode",
+        "kind": "opencode",
+        "group": "tasks",
+        "name": "OpenCode Go",
+        "state": "low",
+        "bars": [
+         {
+          "label": "week",
+          "left": 0.18,
+          "resetAt": {
+           "$inMs": "31h"
+          },
+          "outAt": {
+           "$inMs": "4h"
+          },
+          "pace": 0.04
+         }
+        ]
+       },
+       {
+        "id": "ghostcli",
+        "kind": "ghostcli",
+        "group": "tasks",
+        "name": "GhostCLI",
+        "state": "out",
+        "bars": [
+         {
+          "label": "day",
+          "used": 50,
+          "limit": 50,
+          "left": 0,
+          "resetAt": {
+           "$inMs": "9h"
+          }
+         }
+        ],
+        "until": {
+         "$inMs": "9h"
+        },
+        "movedTo": [
+         {
+          "name": "OpenCode Go",
+          "tasks": 3
+         },
+         {
+          "name": "Antigravity",
+          "tasks": 1
+         }
+        ]
+       },
+       {
+        "id": "claude",
+        "kind": "claude",
+        "group": "tasks",
+        "name": "Claude Code",
+        "state": "unknown",
+        "bars": [],
+        "model": "claude-opus-5-5"
+       },
+       {
+        "id": "gemini-chat",
+        "kind": "gemini-chat",
+        "group": "chat",
+        "name": "Gemini (צ'אט)",
+        "state": "ok",
+        "bars": [
+         {
+          "label": "day",
+          "used": 112,
+          "limit": 250,
+          "resetAt": {
+           "$inMs": "14h"
+          }
+         }
+        ],
+        "tokensToday": 412000
+       },
+       {
+        "id": "cloud-groq",
+        "kind": "free",
+        "group": "chat",
+        "name": "Groq",
+        "state": "off",
+        "bars": []
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".pu .state-loading"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsageError",
+   "title": "ספקים, שגיאה: \"לא הצלחתי לקרוא את המכסות מהמחשב.\" ו\"↻ רענון\"",
+   "titleEn": "Providers, error: \"Could not read the quotas from the PC.\" and Refresh",
+   "route": "#/task-inbox?usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/provider-quotas",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "quota snapshot failed"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".pu p.warn"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsageEmpty",
+   "title": "ספקים, ריק: אין ספקים מוגדרים — רק הכותרת, החלון ורענון",
+   "titleEn": "Providers, empty: no provider set up: only the title, the window and Refresh",
+   "route": "#/task-inbox?usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/provider-quotas",
+     "method": "GET",
+     "json": {
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/task-inbox/failures*",
+     "method": "GET",
+     "json": {
+      "days": 7,
+      "total": 0,
+      "bySide": {
+       "ours": 0,
+       "provider": 0,
+       "model": 0,
+       "user": 0,
+       "unknown": 0
+      },
+      "byCode": [],
+      "top": [],
+      "byExecutor": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".pu-head"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsageEn",
+   "title": "ספקים באנגלית: כל הספקים, הפסים, \"בקצב הזה\" והכשלונות",
+   "titleEn": "Providers in English: every provider, the bars, \"at this pace\" and the failures",
+   "route": "#/task-inbox?usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/provider-quotas",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "antigravity",
+        "kind": "antigravity",
+        "group": "tasks",
+        "name": "Antigravity",
+        "state": "ok",
+        "bars": [
+         {
+          "label": "Gemini Pro",
+          "left": 0.7,
+          "resetAt": {
+           "$inMs": "3h"
+          }
+         },
+         {
+          "label": "Claude",
+          "left": 0.42,
+          "resetAt": {
+           "$inMs": "3h"
+          }
+         }
+        ],
+        "tokensToday": 1840000
+       },
+       {
+        "id": "opencode",
+        "kind": "opencode",
+        "group": "tasks",
+        "name": "OpenCode Go",
+        "state": "low",
+        "bars": [
+         {
+          "label": "week",
+          "left": 0.18,
+          "resetAt": {
+           "$inMs": "31h"
+          },
+          "outAt": {
+           "$inMs": "4h"
+          },
+          "pace": 0.04
+         }
+        ]
+       },
+       {
+        "id": "ghostcli",
+        "kind": "ghostcli",
+        "group": "tasks",
+        "name": "GhostCLI",
+        "state": "out",
+        "bars": [
+         {
+          "label": "day",
+          "used": 50,
+          "limit": 50,
+          "left": 0,
+          "resetAt": {
+           "$inMs": "9h"
+          }
+         }
+        ],
+        "until": {
+         "$inMs": "9h"
+        },
+        "movedTo": [
+         {
+          "name": "OpenCode Go",
+          "tasks": 3
+         },
+         {
+          "name": "Antigravity",
+          "tasks": 1
+         }
+        ]
+       },
+       {
+        "id": "claude",
+        "kind": "claude",
+        "group": "tasks",
+        "name": "Claude Code",
+        "state": "unknown",
+        "bars": [],
+        "model": "claude-opus-5-5"
+       },
+       {
+        "id": "gemini-chat",
+        "kind": "gemini-chat",
+        "group": "chat",
+        "name": "Gemini (chat)",
+        "state": "ok",
+        "bars": [
+         {
+          "label": "day",
+          "used": 112,
+          "limit": 250,
+          "resetAt": {
+           "$inMs": "14h"
+          }
+         }
+        ],
+        "tokensToday": 412000
+       },
+       {
+        "id": "cloud-groq",
+        "kind": "free",
+        "group": "chat",
+        "name": "Groq",
+        "state": "off",
+        "bars": []
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".pu-row"
+    },
+    {
+     "top": ".pu"
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsageInChat",
+   "title": "ספקים בצ'אט: הכרטיס אחרי provider_usage — \"שימוש בספקים\" עם סיכום נגמר/כמעט נגמר ו\"פתיחה\"",
+   "titleEn": "Providers in a chat: the card after provider_usage: \"Provider usage\" with the out/low summary and Open",
+   "route": "#/c/pu71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 760,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsageInChatPanel",
+   "title": "ספקים בצ'אט: \"פתיחה\" פותחת את הלוח — אותו דף, חי מהמחשב, עם \"חזרה לצ'אט\" ומסך מלא",
+   "titleEn": "Providers in a chat: Open shows the panel: the same page, live from the PC, with Back to chat and full screen",
+   "route": "#/c/pu71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".fl-sf .pu-row"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsageInChatEn",
+   "title": "ספקים בצ'אט באנגלית: הכרטיס ותשובת המודל",
+   "titleEn": "Providers in a chat in English: the card and the model's answer",
+   "route": "#/c/pu72",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 760,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/provider-quotas",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "antigravity",
+        "kind": "antigravity",
+        "group": "tasks",
+        "name": "Antigravity",
+        "state": "ok",
+        "bars": [
+         {
+          "label": "Gemini Pro",
+          "left": 0.7,
+          "resetAt": {
+           "$inMs": "3h"
+          }
+         },
+         {
+          "label": "Claude",
+          "left": 0.42,
+          "resetAt": {
+           "$inMs": "3h"
+          }
+         }
+        ],
+        "tokensToday": 1840000
+       },
+       {
+        "id": "opencode",
+        "kind": "opencode",
+        "group": "tasks",
+        "name": "OpenCode Go",
+        "state": "low",
+        "bars": [
+         {
+          "label": "week",
+          "left": 0.18,
+          "resetAt": {
+           "$inMs": "31h"
+          },
+          "outAt": {
+           "$inMs": "4h"
+          },
+          "pace": 0.04
+         }
+        ]
+       },
+       {
+        "id": "ghostcli",
+        "kind": "ghostcli",
+        "group": "tasks",
+        "name": "GhostCLI",
+        "state": "out",
+        "bars": [
+         {
+          "label": "day",
+          "used": 50,
+          "limit": 50,
+          "left": 0,
+          "resetAt": {
+           "$inMs": "9h"
+          }
+         }
+        ],
+        "until": {
+         "$inMs": "9h"
+        },
+        "movedTo": [
+         {
+          "name": "OpenCode Go",
+          "tasks": 3
+         },
+         {
+          "name": "Antigravity",
+          "tasks": 1
+         }
+        ]
+       },
+       {
+        "id": "claude",
+        "kind": "claude",
+        "group": "tasks",
+        "name": "Claude Code",
+        "state": "unknown",
+        "bars": [],
+        "model": "claude-opus-5-5"
+       },
+       {
+        "id": "gemini-chat",
+        "kind": "gemini-chat",
+        "group": "chat",
+        "name": "Gemini (chat)",
+        "state": "ok",
+        "bars": [
+         {
+          "label": "day",
+          "used": 112,
+          "limit": 250,
+          "resetAt": {
+           "$inMs": "14h"
+          }
+         }
+        ],
+        "tokensToday": 412000
+       },
+       {
+        "id": "cloud-groq",
+        "kind": "free",
+        "group": "chat",
+        "name": "Groq",
+        "state": "off",
+        "bars": []
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

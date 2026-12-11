@@ -1,0 +1,1087 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-04T18:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 5,
+          "dailyCap": 10,
+          "maxMinutes": 120,
+          "model": "",
+          "allowedPaths": [
+            "apps/**",
+            "packages/**"
+          ],
+          "forbiddenPaths": [],
+          "commands": [
+            "pnpm -s typecheck",
+            "pnpm -s lint"
+          ],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "askBeforeNext": {
+            "antigravity": true,
+            "local": false
+          },
+          "opencode": {
+            "enabled": true,
+            "small": "opencode-go/mimo-v2.6-flash",
+            "strong": "opencode-go/mimo-v2.6-pro",
+            "dailyCap": 15
+          },
+          "claude": {
+            "enabled": true,
+            "askRun": true,
+            "dailyCap": 5,
+            "fiveHourMax": 80,
+            "weekMax": 85,
+            "model": ""
+          },
+          "loop": true
+        },
+        "today": {
+          "date": "2026-11-24",
+          "used": 1
+        },
+        "busy": {
+          "free": true,
+          "reasons": []
+        },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": {
+          "$agoMs": "2m"
+        },
+        "models": [],
+        "opencode": {
+          "ready": true,
+          "used": 3,
+          "models": [
+            "opencode-go/mimo-v2.6-flash",
+            "opencode-go/mimo-v2.6-pro"
+          ]
+        },
+        "claude": {
+          "installed": true,
+          "loggedIn": true,
+          "account": "subscription",
+          "used": 1,
+          "quota": {
+            "at": {
+              "$agoMs": "5m"
+            },
+            "fiveHour": {
+              "usedPercentage": 12,
+              "resetsAt": {
+                "$inMs": "3h"
+              }
+            },
+            "sevenDay": {
+              "usedPercentage": 38,
+              "resetsAt": {
+                "$inMs": "7h"
+              }
+            }
+          }
+        },
+        "loop": {
+          "state": "running"
+        },
+        "tasks": [
+          {
+            "id": "r-20261204-02",
+            "title": "טלמטריה ב-Electron על Node 20",
+            "executor": "opencode",
+            "runBy": "opencode",
+            "status": "done",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "40m"
+            }
+          },
+          {
+            "id": "r-20261204-14",
+            "title": "מחקר 14: סיכום מתחרים למנהל משימות",
+            "executor": "gemini",
+            "runBy": "gemini",
+            "status": "done",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "3h"
+            }
+          },
+          {
+            "id": "r-20261204-09",
+            "title": "כפתור 'נקה הכל' ברשימת ההורדות",
+            "executor": "local",
+            "runBy": "local",
+            "status": "done",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "6h"
+            }
+          },
+          {
+            "id": "r-20261204-11",
+            "title": "תרגום מסך הבריאות לאנגלית",
+            "executor": "ghostcli",
+            "runBy": "ghostcli",
+            "status": "partial",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "5h"
+            }
+          },
+          {
+            "id": "r-20261203-72",
+            "title": "פיצול בדיקות inbox-runner לקבצים קטנים",
+            "executor": "opencode",
+            "runBy": "opencode",
+            "status": "failed",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "2h"
+            },
+            "note": "No output"
+          },
+          {
+            "id": "r-20261204-05",
+            "title": "מנהל דיסק: סורק MFT ב-Rust",
+            "executor": "claude",
+            "runBy": "claude",
+            "status": "waiting",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "size": "L",
+            "runAsk": {
+              "requestId": "a1",
+              "at": {
+                "$agoMs": "10m"
+              },
+              "until": {
+                "$inMs": "20m"
+              },
+              "left": 3
+            }
+          },
+          {
+            "id": "r-20261204-06",
+            "title": "בדיקת פרטיות לקבצי המחקר",
+            "executor": "local",
+            "runBy": "local",
+            "status": "needs-approval",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude"
+          },
+          {
+            "id": "r-20261204-07",
+            "title": "כרטיס ספקים בצ'אט",
+            "executor": "opencode",
+            "runBy": "opencode",
+            "status": "running",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "plan": [
+              {
+                "content": "a",
+                "status": "completed"
+              },
+              {
+                "content": "b",
+                "status": "in_progress"
+              },
+              {
+                "content": "c",
+                "status": "pending"
+              }
+            ],
+            "startedAt": {
+              "$agoMs": "2h"
+            }
+          },
+          {
+            "id": "r-20261204-08",
+            "title": "שורת 'לא הותקן' בדף העדכונים",
+            "executor": "gemini-code",
+            "runBy": "gemini-code",
+            "status": "waiting",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "queued": 1
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/task-inbox?*",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 5,
+          "dailyCap": 10,
+          "maxMinutes": 120,
+          "model": "",
+          "allowedPaths": [
+            "apps/**",
+            "packages/**"
+          ],
+          "forbiddenPaths": [],
+          "commands": [
+            "pnpm -s typecheck",
+            "pnpm -s lint"
+          ],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "askBeforeNext": {
+            "antigravity": true,
+            "local": false
+          },
+          "opencode": {
+            "enabled": true,
+            "small": "opencode-go/mimo-v2.6-flash",
+            "strong": "opencode-go/mimo-v2.6-pro",
+            "dailyCap": 15
+          },
+          "claude": {
+            "enabled": true,
+            "askRun": true,
+            "dailyCap": 5,
+            "fiveHourMax": 80,
+            "weekMax": 85,
+            "model": ""
+          },
+          "loop": true
+        },
+        "today": {
+          "date": "2026-11-24",
+          "used": 1
+        },
+        "busy": {
+          "free": true,
+          "reasons": []
+        },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": {
+          "$agoMs": "2m"
+        },
+        "models": [],
+        "opencode": {
+          "ready": true,
+          "used": 3,
+          "models": [
+            "opencode-go/mimo-v2.6-flash",
+            "opencode-go/mimo-v2.6-pro"
+          ]
+        },
+        "claude": {
+          "installed": true,
+          "loggedIn": true,
+          "account": "subscription",
+          "used": 1,
+          "quota": {
+            "at": {
+              "$agoMs": "5m"
+            },
+            "fiveHour": {
+              "usedPercentage": 12,
+              "resetsAt": {
+                "$inMs": "3h"
+              }
+            },
+            "sevenDay": {
+              "usedPercentage": 38,
+              "resetsAt": {
+                "$inMs": "7h"
+              }
+            }
+          }
+        },
+        "loop": {
+          "state": "running"
+        },
+        "tasks": [
+          {
+            "id": "r-20261204-02",
+            "title": "טלמטריה ב-Electron על Node 20",
+            "executor": "opencode",
+            "runBy": "opencode",
+            "status": "done",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "40m"
+            }
+          },
+          {
+            "id": "r-20261204-14",
+            "title": "מחקר 14: סיכום מתחרים למנהל משימות",
+            "executor": "gemini",
+            "runBy": "gemini",
+            "status": "done",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "3h"
+            }
+          },
+          {
+            "id": "r-20261204-09",
+            "title": "כפתור 'נקה הכל' ברשימת ההורדות",
+            "executor": "local",
+            "runBy": "local",
+            "status": "done",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "6h"
+            }
+          },
+          {
+            "id": "r-20261204-11",
+            "title": "תרגום מסך הבריאות לאנגלית",
+            "executor": "ghostcli",
+            "runBy": "ghostcli",
+            "status": "partial",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "5h"
+            }
+          },
+          {
+            "id": "r-20261203-72",
+            "title": "פיצול בדיקות inbox-runner לקבצים קטנים",
+            "executor": "opencode",
+            "runBy": "opencode",
+            "status": "failed",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "2h"
+            },
+            "note": "No output"
+          },
+          {
+            "id": "r-20261204-05",
+            "title": "מנהל דיסק: סורק MFT ב-Rust",
+            "executor": "claude",
+            "runBy": "claude",
+            "status": "waiting",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "size": "L",
+            "runAsk": {
+              "requestId": "a1",
+              "at": {
+                "$agoMs": "10m"
+              },
+              "until": {
+                "$inMs": "20m"
+              },
+              "left": 3
+            }
+          },
+          {
+            "id": "r-20261204-06",
+            "title": "בדיקת פרטיות לקבצי המחקר",
+            "executor": "local",
+            "runBy": "local",
+            "status": "needs-approval",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude"
+          },
+          {
+            "id": "r-20261204-07",
+            "title": "כרטיס ספקים בצ'אט",
+            "executor": "opencode",
+            "runBy": "opencode",
+            "status": "running",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "plan": [
+              {
+                "content": "a",
+                "status": "completed"
+              },
+              {
+                "content": "b",
+                "status": "in_progress"
+              },
+              {
+                "content": "c",
+                "status": "pending"
+              }
+            ],
+            "startedAt": {
+              "$agoMs": "2h"
+            }
+          },
+          {
+            "id": "r-20261204-08",
+            "title": "שורת 'לא הותקן' בדף העדכונים",
+            "executor": "gemini-code",
+            "runBy": "gemini-code",
+            "status": "waiting",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "queued": 1
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/task-inbox/work-list",
+      "json": {
+        "items": []
+      }
+    },
+    {
+      "url": "**/api/approvals",
+      "json": [
+        {
+          "conversationId": "c1",
+          "requestId": "q1",
+          "kind": "chat",
+          "title": "בדיקה: פרויקט Unity",
+          "tool": "run_command",
+          "preview": "pnpm -s typecheck",
+          "at": {
+            "$ago": "5m"
+          }
+        },
+        {
+          "conversationId": "c2",
+          "requestId": "q2",
+          "kind": "chat",
+          "title": "תיקון בדף ההורדות",
+          "tool": "write_file",
+          "preview": "apps/web/src/pages/DownloadsPage.tsx (+12 −3)",
+          "at": {
+            "$ago": "2m"
+          }
+        }
+      ]
+    },
+    {
+      "url": "**/api/lead-chat/channel",
+      "json": [
+        {
+          "id": "ab12cd34",
+          "at": {
+            "$agoMs": "12m"
+          },
+          "from": "lead",
+          "kind": "task-too-big",
+          "read": false,
+          "text": "Task r-20261204-05 \"מנהל דיסק: סורק MFT ב-Rust\" (L) is routed to Claude Code but the quota guard holds it: Claude's weekly usage is at 96% (KesherAI stops at 95%). Take it in a session, split it, or move it to another executor."
+        },
+        {
+          "id": "ef56ab78",
+          "at": {
+            "$agoMs": "5m"
+          },
+          "from": "claude",
+          "kind": "reply",
+          "read": true,
+          "text": "קיבלתי. אפצל את סורק ה-MFT לשלוש משימות S ואעביר אותן ל-OpenCode."
+        }
+      ]
+    },
+    {
+      "url": "**/api/lead-chat/morning",
+      "method": "GET",
+      "json": {
+        "proposals": [
+          {
+            "id": "split:r-20261204-05",
+            "kind": "split",
+            "action": {
+              "type": "split",
+              "id": "r-20261204-05"
+            },
+            "task": {
+              "id": "r-20261204-05",
+              "title": "מנהל דיסק: סורק MFT ב-Rust"
+            },
+            "reason": {
+              "he": "משימה בגודל L שמחכה יותר מיומיים: עדיף לפצל לחלקים קטנים",
+              "en": "An L task waiting over two days: better split into small parts"
+            },
+            "at": {
+              "$agoMs": "1h"
+            }
+          },
+          {
+            "id": "close:r-20261204-08:dup:r-20261204-09",
+            "kind": "close",
+            "action": {
+              "type": "close",
+              "id": "r-20261204-08",
+              "duplicateOf": "r-20261204-09"
+            },
+            "task": {
+              "id": "r-20261204-08",
+              "title": "שורת 'לא הותקן' בדף העדכונים"
+            },
+            "reason": {
+              "he": "כפילות של משימה קיימת: \"כפתור 'נקה הכל' ברשימת ההורדות\"",
+              "en": "Duplicate of an existing task: \"'Clear all' button in the downloads list\""
+            },
+            "at": {
+              "$agoMs": "1h"
+            }
+          }
+        ],
+        "remembered": 3
+      }
+    },
+    {
+      "url": "**/api/lead-chat/live*",
+      "body": "data: {\"card\":{\"id\":\"c1\",\"at\":1796404200000,\"kind\":\"started\",\"title\":\"כרטיס ספקים בצ'אט\",\"detail\":\"OpenCode\",\"path\":\"#/task-inbox?task=r-20261204-07\"}}\n\ndata: {\"card\":{\"id\":\"c2\",\"at\":1796404800000,\"kind\":\"done\",\"title\":\"טלמטריה ב-Electron על Node 20\",\"detail\":\"3 קבצים, הבדיקות עברו\",\"path\":\"#/task-inbox?task=r-20261204-02\"}}\n\ndata: {\"card\":{\"id\":\"c3\",\"at\":1796405400000,\"kind\":\"step\",\"title\":\"כרטיס ספקים בצ'אט\",\"step\":{\"n\":2,\"m\":3},\"path\":\"#/task-inbox?task=r-20261204-07\"}}\n\ndata: {\"card\":{\"id\":\"c4\",\"at\":1796406000000,\"kind\":\"failed\",\"title\":\"פיצול בדיקות inbox-runner לקבצים קטנים\",\"detail\":\"No output\",\"path\":\"#/task-inbox?task=r-20261203-72\"}}\n\ndata: {\"card\":{\"id\":\"c5\",\"at\":1796406480000,\"kind\":\"quota\",\"title\":\"מנהל דיסק: סורק MFT ב-Rust\",\"detail\":\"המכסה השבועית של קלוד ב-96%\"}}\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/updates/ready",
+      "json": {
+        "chats": 0,
+        "selfWork": false,
+        "downloads": 0,
+        "updating": false,
+        "agentTask": "כרטיס ספקים בצ'אט",
+        "whenFree": true,
+        "wait": {
+          "waitingSince": {
+            "$agoMs": "50m"
+          },
+          "blockedBy": [
+            "משימת סוכן רצה"
+          ]
+        },
+        "guard": null
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "LeadPageOpen",
+      "title": "דף שיחת הניהול (#/lead): שורת ההסבר (מודל קטן במעבד, Claude Code רק לעבודה גדולה), החלק החי ומתחת הצ'אט",
+      "titleEn": "The lead chat page (#/lead): the note (small CPU model, Claude Code only for big work), the live part and the chat below",
+      "route": "#/lead",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "steps": [
+        {
+          "wait": ".lead-page .lead-live .lead-daily"
+        },
+        {
+          "wait": ".lead-page .lead-chat"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "LeadPageChatBox",
+      "title": "הצ'אט בתחתית דף שיחת הניהול: כותרת '🧭 שיחת ניהול', מונה ממתינות, הסבר מה אפשר לבקש, כפתורים מהירים ותיבת ההודעה",
+      "titleEn": "The chat at the bottom of the lead page: '🧭 Lead chat' title, waiting count, what you can ask, quick buttons and the message box",
+      "route": "#/lead",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".lead-page .lead-chat"
+        },
+        {
+          "top": ".lead-page .lead-chat"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "LeadPageChatBoxEn",
+      "title": "הצ'אט בדף שיחת הניהול באנגלית",
+      "titleEn": "The lead page's chat in English",
+      "route": "#/lead",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".lead-page .lead-chat"
+        },
+        {
+          "top": ".lead-page .lead-chat"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "LeadPageRouted",
+      "title": "בקשה בשיחת הניהול: 'תחקור ספריות OCR לעברית' → הצעה (מחקר) עם החל/בטל, 'נשלח אל: Gemini · פתח', גודל M וחשוב",
+      "titleEn": "A request in the lead chat: 'research Hebrew OCR libraries' → a proposal (research) with Apply/Cancel, 'Sent to: Gemini · Open', size M, important",
+      "route": "#/lead",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "mocks": [
+        {
+          "url": "**/api/lead-chat/stream",
+          "method": "POST",
+          "body": "data: {\"partial\":\"אפתח משימת מחקר\"}\n\ndata: {\"answer\":{\"chatId\":\"a7\",\"kind\":\"reply\",\"text\":\"אפתח משימת מחקר בתור של Gemini: השוואת ספריות OCR שעובדות טוב בעברית (Tesseract, PaddleOCR, Surya), מהירות על המעבד ודיוק על סריקות.\",\"proposal\":{\"id\":\"p7\",\"actions\":[{\"op\":\"research\",\"title\":\"ספריות OCR לעברית\",\"topic\":\"השוואת ספריות OCR לעברית: דיוק, מהירות על CPU, רישיון\"}]},\"lead\":{\"route\":\"research\",\"worker\":\"Gemini\",\"link\":\"#/task-inbox?research\",\"estimate\":{\"size\":\"M\",\"priority\":\"important\",\"why\":\"work-list\"}}}}\n\n",
+          "contentType": "text/event-stream"
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".lead-chat .tinbox-chat-send textarea"
+        },
+        {
+          "fill": ".lead-chat .tinbox-chat-send textarea",
+          "value": "תחקור ספריות OCR לעברית"
+        },
+        {
+          "click": ".lead-chat .tinbox-chat-send button[type=submit]"
+        },
+        {
+          "wait": ".lead-chat .tinbox-proposal"
+        },
+        {
+          "top": ".lead-page .lead-chat"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "LeadPageOwnAnswer",
+      "title": "'מה מחכה?' נענה מהנתונים החיים בלי מודל: מה צריך אותך, מה רץ ומה בתור, מיד",
+      "titleEn": "'What is waiting?' answered from the live data with no model: what needs you, what runs and what is queued, at once",
+      "route": "#/lead",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "steps": [
+        {
+          "wait": ".lead-page .lead-live .lead-daily"
+        },
+        {
+          "wait": ".lead-chat .tinbox-chat-send textarea"
+        },
+        {
+          "fill": ".lead-chat .tinbox-chat-send textarea",
+          "value": "מה מחכה?"
+        },
+        {
+          "click": ".lead-chat .tinbox-chat-send button[type=submit]"
+        },
+        {
+          "wait": ".lead-chat .tinbox-chat-msg.pc"
+        },
+        {
+          "top": ".lead-page .lead-chat"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "LeadPageThinking",
+      "title": "שיחת הניהול עובדת: ההודעה נשלחה והמודל הקטן עוד לא ענה ('עובד על זה…', הכפתורים נעולים)",
+      "titleEn": "The lead chat working: the message is sent and the small model has not answered yet ('Working on it…', buttons locked)",
+      "route": "#/lead",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/lead-chat/stream",
+          "method": "POST",
+          "delayMs": 30000,
+          "body": "",
+          "contentType": "text/event-stream"
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".lead-chat .tinbox-chat-send textarea"
+        },
+        {
+          "fill": ".lead-chat .tinbox-chat-send textarea",
+          "value": "תחקור ספריות OCR לעברית"
+        },
+        {
+          "click": ".lead-chat .tinbox-chat-send button[type=submit]"
+        },
+        {
+          "wait": ".lead-chat .tinbox-chat-log p[role=status]"
+        },
+        {
+          "top": ".lead-page .lead-chat"
+        }
+      ]
+    },
+    {
+      "id": "LeadPageModelBusy",
+      "title": "שיחת הניהול נכשלה: המודל הקטן לא ענה, הודעה קופצת עם הסיבה וההודעה שלך נשארת בשיחה",
+      "titleEn": "The lead chat failed: the small model did not answer, a toast with the reason and your message stays in the chat",
+      "route": "#/lead",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/lead-chat/stream",
+          "method": "POST",
+          "status": 503,
+          "json": {
+            "error": "המודל הקטן תפוס במשימה אחרת. נסו שוב בעוד רגע."
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".lead-chat .tinbox-chat-send textarea"
+        },
+        {
+          "fill": ".lead-chat .tinbox-chat-send textarea",
+          "value": "תחקור ספריות OCR לעברית"
+        },
+        {
+          "click": ".lead-chat .tinbox-chat-send button[type=submit]"
+        },
+        {
+          "wait": ".toast"
+        },
+        {
+          "top": ".lead-page .lead-chat"
+        }
+      ]
+    },
+    {
+      "id": "LeadPageFirstVisitEn",
+      "title": "דף שיחת הניהול כשהלוח ריק (באנגלית): 'Nothing in line', אין סיכום, והצ'אט עם ההסבר בלבד",
+      "titleEn": "The lead page with an empty board (English): 'Nothing in line', no summary, and the chat with only its hint",
+      "route": "#/lead",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1100,
+        "phone": 1600
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 5,
+              "dailyCap": 10,
+              "maxMinutes": 120,
+              "model": "",
+              "allowedPaths": [
+                "apps/**",
+                "packages/**"
+              ],
+              "forbiddenPaths": [],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s lint"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "askBeforeNext": {
+                "antigravity": true,
+                "local": false
+              },
+              "opencode": {
+                "enabled": true,
+                "small": "opencode-go/mimo-v2.6-flash",
+                "strong": "opencode-go/mimo-v2.6-pro",
+                "dailyCap": 15
+              },
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "dailyCap": 5,
+                "fiveHourMax": 80,
+                "weekMax": 85,
+                "model": ""
+              },
+              "loop": true
+            },
+            "today": {
+              "date": "2026-11-24",
+              "used": 1
+            },
+            "busy": {
+              "free": true,
+              "reasons": []
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "models": [],
+            "opencode": {
+              "ready": true,
+              "used": 3,
+              "models": [
+                "opencode-go/mimo-v2.6-flash",
+                "opencode-go/mimo-v2.6-pro"
+              ]
+            },
+            "claude": {
+              "installed": true,
+              "loggedIn": true,
+              "account": "subscription",
+              "used": 1
+            },
+            "loop": {
+              "state": "idle"
+            },
+            "tasks": []
+          }
+        },
+        {
+          "url": "**/api/task-inbox?*",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 5,
+              "dailyCap": 10,
+              "maxMinutes": 120,
+              "model": "",
+              "allowedPaths": [
+                "apps/**",
+                "packages/**"
+              ],
+              "forbiddenPaths": [],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s lint"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "askBeforeNext": {
+                "antigravity": true,
+                "local": false
+              },
+              "opencode": {
+                "enabled": true,
+                "small": "opencode-go/mimo-v2.6-flash",
+                "strong": "opencode-go/mimo-v2.6-pro",
+                "dailyCap": 15
+              },
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "dailyCap": 5,
+                "fiveHourMax": 80,
+                "weekMax": 85,
+                "model": ""
+              },
+              "loop": true
+            },
+            "today": {
+              "date": "2026-11-24",
+              "used": 1
+            },
+            "busy": {
+              "free": true,
+              "reasons": []
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "models": [],
+            "opencode": {
+              "ready": true,
+              "used": 3,
+              "models": [
+                "opencode-go/mimo-v2.6-flash",
+                "opencode-go/mimo-v2.6-pro"
+              ]
+            },
+            "claude": {
+              "installed": true,
+              "loggedIn": true,
+              "account": "subscription",
+              "used": 1
+            },
+            "loop": {
+              "state": "idle"
+            },
+            "tasks": []
+          }
+        },
+        {
+          "url": "**/api/task-inbox/work-list",
+          "json": {
+            "items": []
+          }
+        },
+        {
+          "url": "**/api/approvals",
+          "json": []
+        },
+        {
+          "url": "**/api/lead-chat/channel",
+          "json": []
+        },
+        {
+          "url": "**/api/lead-chat/morning",
+          "method": "GET",
+          "json": {
+            "proposals": [],
+            "remembered": 0
+          }
+        },
+        {
+          "url": "**/api/lead-chat/live*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        },
+        {
+          "url": "**/api/updates/ready",
+          "json": {
+            "chats": 0,
+            "selfWork": false,
+            "downloads": 0,
+            "updating": false,
+            "whenFree": false,
+            "guard": null
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".lead-page .lead-chat"
+        },
+        {
+          "waitMs": 1500
+        }
+      ]
+    },
+    {
+      "id": "LeadPageNoServer",
+      "title": "דף שיחת הניהול בלי חיבור למחשב: פס 'אין חיבור', הפאנל ריק והצ'אט עדיין פתוח לכתיבה",
+      "titleEn": "The lead page with no connection to the PC: the 'No connection' strip, an empty panel and the chat still open for writing",
+      "route": "#/lead",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/**",
+          "abort": true
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".server-busy"
+        },
+        {
+          "wait": ".lead-page .lead-chat"
+        }
+      ]
+    }
+  ]
+}

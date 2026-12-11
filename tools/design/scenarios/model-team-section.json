@@ -1,0 +1,543 @@
+{
+ "group": "צוות המודלים · The model team",
+ "now": "2026-12-12T10:00:00.000Z",
+ "mocks": [
+  {
+   "url": "**/api/model-team",
+   "method": "GET",
+   "json": {
+    "translator": "main",
+    "toolCap": 24,
+    "smallTurns": true,
+    "shortAnswers": true,
+    "stopOnLowMemory": true,
+    "runGuardAdvise": true,
+    "distill": false,
+    "distillModel": ""
+   }
+  },
+  {
+   "url": "**/api/models",
+   "method": "GET",
+   "json": {
+    "models": [
+     {
+      "id": "local/gemma-3-12b",
+      "name": "Gemma 3 12B (מקומי)",
+      "category": "chat"
+     },
+     {
+      "id": "gemini/gemini-3-flash",
+      "name": "Gemini 3 Flash",
+      "category": "chat"
+     },
+     {
+      "id": "local/flux",
+      "name": "FLUX",
+      "category": "image"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/models/local",
+   "method": "GET",
+   "json": [
+    {
+     "path": "D:/Models/KesherAI/translategemma-4b-q4.gguf",
+     "name": "translategemma-4b-q4.gguf",
+     "gguf": true,
+     "source": "KesherAI"
+    },
+    {
+     "path": "D:/Models/KesherAI/qwen3-1.7b-q4.gguf",
+     "name": "qwen3-1.7b-q4.gguf",
+     "gguf": true,
+     "source": "KesherAI"
+    },
+    {
+     "path": "D:/Models/gemma-3-12b-q4.gguf",
+     "name": "gemma-3-12b-q4.gguf",
+     "gguf": true,
+     "source": "LM Studio"
+    }
+   ]
+  },
+  {
+   "url": "**/api/light-jobs",
+   "method": "GET",
+   "json": {
+    "title": true,
+    "tags": false,
+    "query": false,
+    "perHour": 30,
+    "used": 4
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ModelTeamSectionFull",
+   "title": "הגדרות › צ'אטים › צוות המודלים: המתרגם, כלים מלאים בכל סבב, המודל הקטן, תשובות קצרות, זיכרון, עבודות קלות",
+   "titleEn": "Settings › Chats › The model team: the translator, tools per turn, the small model, short answers, memory, light jobs",
+   "route": "#/settings/chats",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": "#settings-model-team"
+    },
+    {
+     "top": "#settings-model-team"
+    }
+   ]
+  },
+  {
+   "id": "ModelTeamSectionFullEn",
+   "title": "הגדרות › צ'אטים › צוות המודלים באנגלית",
+   "titleEn": "Settings › Chats › The model team in English",
+   "route": "#/settings/chats",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": "#settings-model-team"
+    },
+    {
+     "top": "#settings-model-team"
+    }
+   ]
+  },
+  {
+   "id": "ModelTeamSectionTranslator",
+   "title": "צוות המודלים: מודל תרגום קטן (TranslateGemma) נבחר כמתרגם, ותקרת כלים 16",
+   "titleEn": "The model team: a small translation model (TranslateGemma) picked as the translator, and a 16-tool cap",
+   "route": "#/settings/chats",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": "#settings-model-team"
+    },
+    {
+     "top": "#settings-model-team"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/model-team",
+     "method": "GET",
+     "json": {
+      "translator": "D:/Models/KesherAI/translategemma-4b-q4.gguf",
+      "toolCap": 16,
+      "smallTurns": true,
+      "shortAnswers": true,
+      "stopOnLowMemory": true,
+      "runGuardAdvise": true,
+      "distill": false,
+      "distillModel": ""
+     }
+    },
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "models": [
+       {
+        "id": "local/gemma-3-12b",
+        "name": "Gemma 3 12B (מקומי)",
+        "category": "chat"
+       },
+       {
+        "id": "gemini/gemini-3-flash",
+        "name": "Gemini 3 Flash",
+        "category": "chat"
+       },
+       {
+        "id": "local/flux",
+        "name": "FLUX",
+        "category": "image"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/models/local",
+     "method": "GET",
+     "json": [
+      {
+       "path": "D:/Models/KesherAI/translategemma-4b-q4.gguf",
+       "name": "translategemma-4b-q4.gguf",
+       "gguf": true,
+       "source": "KesherAI"
+      },
+      {
+       "path": "D:/Models/KesherAI/qwen3-1.7b-q4.gguf",
+       "name": "qwen3-1.7b-q4.gguf",
+       "gguf": true,
+       "source": "KesherAI"
+      },
+      {
+       "path": "D:/Models/gemma-3-12b-q4.gguf",
+       "name": "gemma-3-12b-q4.gguf",
+       "gguf": true,
+       "source": "LM Studio"
+      }
+     ]
+    },
+    {
+     "url": "**/api/light-jobs",
+     "method": "GET",
+     "json": {
+      "title": true,
+      "tags": false,
+      "query": false,
+      "perHour": 30,
+      "used": 4
+     }
+    }
+   ]
+  },
+  {
+   "id": "ModelTeamSectionDistill",
+   "title": "צוות המודלים: \"לקצר פלט ארוך\" פעיל עם בורר המודל המקצר, ועבודות קלות שנעצרו בגלל משחק",
+   "titleEn": "The model team: \"Shorten long output\" on with its model picker, and light jobs held back by a game",
+   "route": "#/settings/chats",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": "#settings-model-team"
+    },
+    {
+     "scroll": "#settings-model-team h3"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/model-team",
+     "method": "GET",
+     "json": {
+      "translator": "main",
+      "toolCap": 24,
+      "smallTurns": true,
+      "shortAnswers": true,
+      "stopOnLowMemory": true,
+      "runGuardAdvise": true,
+      "distill": true,
+      "distillModel": "D:/Models/KesherAI/qwen3-1.7b-q4.gguf"
+     }
+    },
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "models": [
+       {
+        "id": "local/gemma-3-12b",
+        "name": "Gemma 3 12B (מקומי)",
+        "category": "chat"
+       },
+       {
+        "id": "gemini/gemini-3-flash",
+        "name": "Gemini 3 Flash",
+        "category": "chat"
+       },
+       {
+        "id": "local/flux",
+        "name": "FLUX",
+        "category": "image"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/models/local",
+     "method": "GET",
+     "json": [
+      {
+       "path": "D:/Models/KesherAI/translategemma-4b-q4.gguf",
+       "name": "translategemma-4b-q4.gguf",
+       "gguf": true,
+       "source": "KesherAI"
+      },
+      {
+       "path": "D:/Models/KesherAI/qwen3-1.7b-q4.gguf",
+       "name": "qwen3-1.7b-q4.gguf",
+       "gguf": true,
+       "source": "KesherAI"
+      },
+      {
+       "path": "D:/Models/gemma-3-12b-q4.gguf",
+       "name": "gemma-3-12b-q4.gguf",
+       "gguf": true,
+       "source": "LM Studio"
+      }
+     ]
+    },
+    {
+     "url": "**/api/light-jobs",
+     "method": "GET",
+     "json": {
+      "title": true,
+      "tags": true,
+      "query": true,
+      "perHour": 30,
+      "used": 12,
+      "lastSkip": "game"
+     }
+    }
+   ]
+  },
+  {
+   "id": "ModelTeamSectionOff",
+   "title": "צוות המודלים כשהכול כבוי: המתרגם כבוי וכל המתגים כבויים",
+   "titleEn": "The model team with everything off: the translator off and every switch off",
+   "route": "#/settings/chats",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": "#settings-model-team"
+    },
+    {
+     "top": "#settings-model-team"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/model-team",
+     "method": "GET",
+     "json": {
+      "translator": "off",
+      "toolCap": 24,
+      "smallTurns": false,
+      "shortAnswers": false,
+      "stopOnLowMemory": false,
+      "runGuardAdvise": false,
+      "distill": false,
+      "distillModel": ""
+     }
+    },
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "models": [
+       {
+        "id": "local/gemma-3-12b",
+        "name": "Gemma 3 12B (מקומי)",
+        "category": "chat"
+       },
+       {
+        "id": "gemini/gemini-3-flash",
+        "name": "Gemini 3 Flash",
+        "category": "chat"
+       },
+       {
+        "id": "local/flux",
+        "name": "FLUX",
+        "category": "image"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/models/local",
+     "method": "GET",
+     "json": [
+      {
+       "path": "D:/Models/KesherAI/translategemma-4b-q4.gguf",
+       "name": "translategemma-4b-q4.gguf",
+       "gguf": true,
+       "source": "KesherAI"
+      },
+      {
+       "path": "D:/Models/KesherAI/qwen3-1.7b-q4.gguf",
+       "name": "qwen3-1.7b-q4.gguf",
+       "gguf": true,
+       "source": "KesherAI"
+      },
+      {
+       "path": "D:/Models/gemma-3-12b-q4.gguf",
+       "name": "gemma-3-12b-q4.gguf",
+       "gguf": true,
+       "source": "LM Studio"
+      }
+     ]
+    },
+    {
+     "url": "**/api/light-jobs",
+     "method": "GET",
+     "json": {
+      "title": false,
+      "tags": false,
+      "query": false,
+      "perHour": 30,
+      "used": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "ModelTeamSectionLoading",
+   "title": "צוות המודלים בטעינה: החלק לא מוצג עד שהתשובה מגיעה (אין שלד), רק סרגל הצ'אט שמתחתיו",
+   "titleEn": "The model team loading: the part is not drawn until the answer comes (no skeleton), only the chat bar under it",
+   "route": "#/settings/chats",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/model-team",
+     "method": "GET",
+     "json": {
+      "translator": "main",
+      "toolCap": 24,
+      "smallTurns": true,
+      "shortAnswers": true,
+      "stopOnLowMemory": true,
+      "runGuardAdvise": true,
+      "distill": false,
+      "distillModel": ""
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "models": [
+       {
+        "id": "local/gemma-3-12b",
+        "name": "Gemma 3 12B (מקומי)",
+        "category": "chat"
+       },
+       {
+        "id": "gemini/gemini-3-flash",
+        "name": "Gemini 3 Flash",
+        "category": "chat"
+       },
+       {
+        "id": "local/flux",
+        "name": "FLUX",
+        "category": "image"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/models/local",
+     "method": "GET",
+     "json": [
+      {
+       "path": "D:/Models/KesherAI/translategemma-4b-q4.gguf",
+       "name": "translategemma-4b-q4.gguf",
+       "gguf": true,
+       "source": "KesherAI"
+      },
+      {
+       "path": "D:/Models/KesherAI/qwen3-1.7b-q4.gguf",
+       "name": "qwen3-1.7b-q4.gguf",
+       "gguf": true,
+       "source": "KesherAI"
+      },
+      {
+       "path": "D:/Models/gemma-3-12b-q4.gguf",
+       "name": "gemma-3-12b-q4.gguf",
+       "gguf": true,
+       "source": "LM Studio"
+      }
+     ]
+    },
+    {
+     "url": "**/api/light-jobs",
+     "method": "GET",
+     "json": {
+      "title": true,
+      "tags": false,
+      "query": false,
+      "perHour": 30,
+      "used": 4
+     }
+    }
+   ]
+  },
+  {
+   "id": "ModelTeamSectionError",
+   "title": "צוות המודלים כשהשרת נכשל: החלק נעלם בלי הודעה (אין מצב שגיאה)",
+   "titleEn": "The model team when the server fails: the part is missing with no message (there is no error state)",
+   "route": "#/settings/chats",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/model-team",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "שגיאת שרת"
+     }
+    }
+   ]
+  }
+ ]
+}
