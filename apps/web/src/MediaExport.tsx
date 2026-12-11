@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { checkMediaEdit, type MediaEdit } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { mayResend } from "./media-edit-keep";
+import { netFailure } from "./net-errors";
 import { estimateBytes, sizeText, type ExportChoice } from "./media-timeline";
 import { estimateSoundBytes } from "./media-sound";
 import type { SurfaceItem } from "./surfaces";
@@ -55,6 +57,12 @@ export function ExportSheet({ item, sources, seconds, audio = false, edit, onClo
   const [st, setSt] = useState<ExportState>();
   const [lost, setLost] = useState(false);
   const [error, setError] = useState("");
+  /** True while an export is being sent again after the network dropped (the edit stays here meanwhile). */
+  const [resending, setResending] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => () => {
+    alive.current = false;
+  }, []);
   const total = seconds;
   const problem = useMemo(() => {
     try {
@@ -95,14 +103,26 @@ export function ExportSheet({ item, sources, seconds, audio = false, edit, onClo
     };
   }, [job]);
 
+  /** Sends the render; when the network is down (the request never reached the PC) it is sent again every 3 s. */
   const start = async (): Promise<void> => {
     setError("");
-    try {
-      const r = await api<{ job: string }>("/api/media/export", { method: "POST", body: { conversation: item.convId, sources, edit, ...choice } });
-      setSt({ state: "running", progress: 0 });
-      setJob(r.job);
-    } catch (e) {
-      setError((e as Error).message);
+    for (let tries = 0; ; tries++) {
+      try {
+        const r = await api<{ job: string }>("/api/media/export", { method: "POST", body: { conversation: item.convId, sources, edit, ...choice } });
+        setResending(false);
+        setSt({ state: "running", progress: 0 });
+        setJob(r.job);
+        return;
+      } catch (e) {
+        if (!mayResend(netFailure(e), tries) || !alive.current) {
+          setResending(false);
+          setError((e as Error).message);
+          return;
+        }
+        setResending(true);
+        await new Promise((ok) => setTimeout(ok, 3000));
+        if (!alive.current) return;
+      }
     }
   };
   const running = st?.state === "running";
@@ -130,7 +150,10 @@ export function ExportSheet({ item, sources, seconds, audio = false, edit, onClo
               <small>{Math.round((st?.progress ?? 0) * 100)}%{lost ? ` · ${L("החיבור אבד, מנסה שוב (העבודה נמשכת במחשב)", "connection lost, retrying (the PC keeps working)")}` : ""}</small>
             </div>
           ) : (
-            <button type="button" className="me-export" onClick={() => void start()} disabled={!!problem}>{st?.state === "error" ? L("ניסיון חוזר", "Try again") : L("ייצוא", "Export")}</button>
+            <>
+              {resending && <p className="me-error" role="status" dir="auto">{L("אין חיבור למחשב. העריכה נשמרה כאן ותישלח שוב לבד.", "No connection to the PC. The edit is kept here and will be sent again by itself.")}</p>}
+              <button type="button" className="me-export" onClick={() => void start()} disabled={!!problem || resending}>{st?.state === "error" ? L("ניסיון חוזר", "Try again") : L("ייצוא", "Export")}</button>
+            </>
           )}
           {st?.state === "error" && <p className="me-error" role="alert">{st.error}</p>}
         </>
