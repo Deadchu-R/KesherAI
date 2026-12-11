@@ -508,7 +508,86 @@
       ]
     },
     {
-      "id": "ImagesDeviceProgressSent",
+            "id": "ChatDeviceTargetChoicePinned",
+            "title": "בחירת מחשב לצ'אט (ca787c1): הפאנל עם בחירה ב-Desk-PC והתשובה \"עבודה כבדה עוברת ל-Desk-PC כפי שנבחר לצ'אט הזה\"",
+            "titleEn": "Chat computer choice (ca787c1): the panel with Desk-PC picked and the answer \"Heavy work goes to Desk-PC as chosen for this chat\"",
+            "route": "#/c/c361",
+            "viewports": ["desktop", "phone"],
+            "locale": "he",
+            "height": { "desktop": 900, "phone": 1100 },
+            "steps": [
+              { "wait": ".status-card .item-card-open" },
+              { "click": ".status-card .item-card-open" },
+              { "wait": ".device-target-panel .device-target-choice" },
+              { "waitMs": 400 }
+            ],
+            "mocks": [
+              {
+                "url": "**/api/devices/target*",
+                "method": "GET",
+                "json": {
+                  "target": "peer",
+                  "reason": "pinned",
+                  "heavy": true,
+                  "id": "pc1",
+                  "name": "Desk-PC",
+                  "runOn": "device-pc1",
+                  "here": { "ramMb": 16384, "vramMb": 4096, "battery": true, "power": "battery" },
+                  "me": "Laptop"
+                }
+              }
+            ]
+          },
+          {
+            "id": "ChatDeviceTargetChoiceRefused",
+            "title": "בחירה שסורבה (ca787c1): ניסיון לנעול על לפטופ על סוללה מציג אזהרה \"לא הצלחתי לשמור\" או note שמסביר למה",
+            "titleEn": "Refused choice (ca787c1): trying to pin a laptop on battery shows the warn line explaining why",
+            "route": "#/c/c361",
+            "viewports": ["desktop", "phone"],
+            "locale": "he",
+            "height": { "desktop": 900, "phone": 1100 },
+            "steps": [
+              { "wait": ".status-card .item-card-open" },
+              { "click": ".status-card .item-card-open" },
+              { "wait": ".device-target-panel .device-target-answer.warn" },
+              { "waitMs": 400 }
+            ],
+            "mocks": [
+              {
+                "url": "**/api/devices/target*",
+                "method": "GET",
+                "json": {
+                  "target": "peer",
+                  "reason": "battery",
+                  "heavy": true,
+                  "id": "pc1",
+                  "name": "Desk-PC",
+                  "runOn": "here",
+                  "refused": "here",
+                  "note": "המחשב הזה על סוללה, ולכן עבודה כבדה לא יכולה לרוץ בו.",
+                  "here": { "ramMb": 16384, "vramMb": 4096, "battery": true, "power": "battery" },
+                  "me": "Laptop"
+                }
+              }
+            ]
+          },
+          {
+            "id": "ChatDeviceTargetChoiceAuto",
+            "title": "בחירה אוטומטית (ca787c1): הפאנל עם Auto מסומן והתשובה הרגילה של הראוטר",
+            "titleEn": "Auto choice (ca787c1): the panel with Auto selected and the router's normal sentence",
+            "route": "#/c/c361",
+            "viewports": ["desktop", "phone"],
+            "locale": "he",
+            "height": { "desktop": 900, "phone": 1100 },
+            "steps": [
+              { "wait": ".status-card .item-card-open" },
+              { "click": ".status-card .item-card-open" },
+              { "wait": ".device-target-panel .device-target-choice" },
+              { "waitMs": 400 }
+            ]
+          },
+          {
+            "id": "ImagesDeviceProgressSent",
       "title": "רגע השליחה: \"Desk-PC עובד על זה · נשלח\" לפני הצעד הראשון, בלי פס",
       "titleEn": "Just sent: \"Desk-PC is making it · Sent\" before the first step, no bar yet",
       "route": "#/images",
