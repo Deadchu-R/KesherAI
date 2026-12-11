@@ -2277,9 +2277,311 @@
      "wait": ".updates-panel .updates-setting"
     },
     {
-     "waitMs": 400
-    }
-   ]
-  }
- ]
-}
+           "waitMs": 400
+          }
+         ]
+        },
+        {
+         "id": "PluginUpdatesSurfaceLoading",
+         "title": "עדכוני תוספים › טעינה: סקלטון של רשימת התוספים עם שורות אפורות, בטלפון ובמחשב",
+         "titleEn": "Plugin updates › Loading: skeleton of the plugin list with grey rows, on phone and desktop",
+         "route": "#/plugins/updates",
+         "viewports": ["desktop", "phone"],
+         "locale": "he",
+         "height": { "desktop": 800, "phone": 900 },
+         "mocks": [
+          {
+           "url": "**/api/claude-plugins/auto-update",
+           "method": "GET",
+           "delayMs": 8000,
+           "json": { "on": true, "hours": 24, "last": null }
+          },
+          {
+           "url": "**/api/claude-plugins",
+           "method": "GET",
+           "delayMs": 8000,
+           "json": { "plugins": [], "marketplaces": [] }
+          }
+         ],
+         "steps": [{ "waitMs": 300 }]
+        },
+        {
+         "id": "PluginUpdatesSurfaceEmpty",
+         "title": "עדכוני תוספים › ריק: אין תוספים מותקנים, הודעה מרכזית וכפתור להתקנה מהחיבורים",
+         "titleEn": "Plugin updates › Empty: no plugins installed, centred message and a button to install from Connections",
+         "route": "#/plugins/updates",
+         "viewports": ["desktop", "phone"],
+         "locale": "he",
+         "height": { "desktop": 700, "phone": 800 },
+         "mocks": [
+          {
+           "url": "**/api/claude-plugins/auto-update",
+           "method": "GET",
+           "json": { "on": false, "hours": 24, "last": null }
+          },
+          {
+           "url": "**/api/claude-plugins",
+           "method": "GET",
+           "json": { "plugins": [], "marketplaces": [] }
+          }
+         ],
+         "steps": [{ "wait": ".updates-empty" }]
+        },
+        {
+         "id": "PluginUpdatesSurfaceError",
+         "title": "עדכוני תוספים › שגיאה: הודעת כשל עם סיבה וכפתור נסה שוב, בטלפון ובמחשב",
+         "titleEn": "Plugin updates › Error: failure message with reason and Retry button, on phone and desktop",
+         "route": "#/plugins/updates",
+         "viewports": ["desktop", "phone"],
+         "locale": "he",
+         "height": { "desktop": 700, "phone": 800 },
+         "mocks": [
+          {
+           "url": "**/api/claude-plugins/auto-update",
+           "method": "GET",
+           "status": 502,
+           "json": { "error": "לא ניתן לקרוא את מצב העדכונים" }
+          },
+          {
+           "url": "**/api/claude-plugins",
+           "method": "GET",
+           "status": 502,
+           "json": { "error": "שגיאה בטעינת התוספים" }
+          }
+         ],
+         "steps": [{ "wait": ".updates-error" }]
+        },
+        {
+         "id": "PluginUpdatesSurfaceDone",
+         "title": "עדכוני תוספים › מוכן: שורת תוסף עם גרסה ישנה/חדשה, מתג עדכון אוטומטי, כפתור עדכון עכשיו, זמן בדיקה אחרונה; 44px touch targets, RTL",
+         "titleEn": "Plugin updates › Done: plugin row with old/new version, auto-update toggle, Update now button, last checked time; 44px touch targets, RTL",
+         "route": "#/plugins/updates",
+         "viewports": ["desktop", "phone"],
+         "locale": "he",
+         "height": { "desktop": 900, "phone": 1100 },
+         "mocks": [
+          {
+           "url": "**/api/claude-plugins/auto-update",
+           "method": "GET",
+           "json": {
+            "on": true,
+            "hours": 24,
+            "last": {
+             "at": { "$agoMs": "45m" },
+             "refreshed": ["market"],
+             "updated": ["review-tools"],
+             "failed": [{ "name": "acme", "reason": "git fetch failed: timeout" }]
+            }
+           }
+          },
+          {
+           "url": "**/api/claude-plugins",
+           "method": "GET",
+           "json": {
+            "plugins": [
+             {
+              "name": "acme",
+              "version": "1.0.0",
+              "description": "Code review helpers.",
+              "enabled": true,
+              "source": { "kind": "marketplace", "where": "market/acme", "marketplace": "market" },
+              "pinned": false,
+              "installedAt": "2026-11-29T09:00:00Z"
+             },
+             {
+              "name": "review-tools",
+              "version": "0.5.0",
+              "description": "More review tools.",
+              "enabled": true,
+              "source": { "kind": "marketplace", "where": "market/review-tools", "marketplace": "market" },
+              "pinned": false,
+              "installedAt": "2026-11-20T08:00:00Z"
+             }
+            ],
+            "marketplaces": [
+             {
+              "name": "market",
+              "owner": "Acme",
+              "kind": "git",
+              "where": "github.com/acme/market.git",
+              "commit": "c0ffee1",
+              "plugins": [
+               { "name": "acme", "description": "Code review helpers", "version": "1.2.0", "installed": true, "installedVersion": "1.0.0", "update": true, "source": { "kind": "path", "path": "./acme" } },
+               { "name": "review-tools", "description": "More review tools", "version": "0.5.0", "installed": true, "installedVersion": "0.5.0", "update": false, "source": { "kind": "path", "path": "./rt" } }
+              ]
+             }
+            ]
+           }
+          }
+         ],
+         "steps": [
+          { "wait": ".updates-list" },
+          { "scroll": ".updates-list" },
+          { "waitMs": 400 }
+         ]
+        },
+        {
+         "id": "PluginUpdatesOldNew",
+         "title": "עדכוני תוספים › ישן מול חדש: לוח השוואה עם גרסה נוכחית, גרסה זמינה, מה השתנה ותאריך פרסום",
+         "titleEn": "Plugin updates › Old vs new: comparison board with current version, available version, changelog highlights and release date",
+         "route": "#/plugins/updates",
+         "viewports": ["desktop", "phone"],
+         "locale": "he",
+         "height": { "desktop": 900, "phone": 1200 },
+         "mocks": [
+          {
+           "url": "**/api/claude-plugins/auto-update",
+           "method": "GET",
+           "json": {
+            "on": true,
+            "hours": 24,
+            "last": { "at": { "$agoMs": "2h" }, "refreshed": ["market"], "updated": [], "failed": [] }
+           }
+          },
+          {
+           "url": "**/api/claude-plugins",
+           "method": "GET",
+           "json": {
+            "plugins": [
+             {
+              "name": "acme",
+              "version": "1.0.0",
+              "description": "Code review helpers.",
+              "enabled": true,
+              "source": { "kind": "marketplace", "where": "market/acme", "marketplace": "market" },
+              "pinned": false,
+              "installedAt": "2026-11-29T09:00:00Z"
+             }
+            ],
+            "marketplaces": [
+             {
+              "name": "market",
+              "owner": "Acme",
+              "kind": "git",
+              "where": "github.com/acme/market.git",
+              "commit": "c0ffee1",
+              "plugins": [
+               {
+                "name": "acme",
+                "description": "Code review helpers",
+                "version": "1.2.0",
+                "installed": true,
+                "installedVersion": "1.0.0",
+                "update": true,
+                "releasedAt": "2026-12-10T12:00:00Z",
+                "changelog": ["תמיכה בפקודות מרובות שורות", "תיקון קריסה ב-review ארוך", "שיפור ביצועים ב-hook של PreCompact"],
+                "source": { "kind": "path", "path": "./acme" }
+               }
+              ]
+             }
+            ]
+           }
+          }
+         ],
+         "steps": [
+          { "wait": ".updates-old-new" },
+          { "scroll": ".updates-old-new" },
+          { "waitMs": 400 }
+         ]
+        },
+        {
+         "id": "PluginUpdatesInChatCard",
+         "title": "עדכוני תוספים › כרטיס בצ׳אט: תקציר מצב העדכונים, מתג וכפתור בדיקה, רוחב מקסימלי 560px, RTL",
+         "titleEn": "Plugin updates › In-chat card: update status summary, toggle and check-now button, max width 560px, RTL",
+         "route": "#/chat/c93",
+         "viewports": ["desktop", "phone"],
+         "locale": "he",
+         "height": { "desktop": 800, "phone": 900 },
+         "mocks": [
+          {
+           "url": "**/api/conversations/c93",
+           "json": {
+            "id": "c93",
+            "title": "Plugin updates",
+            "messageCount": 3,
+            "session": {
+             "id": "c93",
+             "status": "idle",
+             "modelId": "qwen3",
+             "mode": "ask",
+             "pendingApprovals": [],
+             "pendingQuestions": [],
+             "canUndo": false,
+             "grants": [],
+             "queued": []
+            },
+            "events": [
+             { "seq": 1, "at": { "$ago": "1m" }, "type": "user", "text": "מה מצב עדכוני התוספים?" },
+             { "seq": 2, "at": { "$ago": "1m" }, "type": "tool_call", "callId": "u2", "name": "plugin_update_status", "input": {} },
+             {
+              "seq": 3,
+              "at": { "$ago": "1m" },
+              "type": "tool_result",
+              "callId": "u2",
+              "name": "plugin_update_status",
+              "ok": true,
+              "output": "עדכון אוטומטי פעיל כל 24 שעות. בדיקה אחרונה לפני 45 דקות: review-tools עודכן, acme נכשל (timeout). לתוסף אחד יש גרסה חדשה: acme.",
+              "surface": { "kind": "plugin-updates", "data": { "at": { "$agoMs": "1m" } } }
+             },
+             { "seq": 4, "at": { "$ago": "1m" }, "type": "assistant", "turn": 1, "text": "העדכון האוטומטי פעיל. בכרטיס אפשר לשנות את המתג או לבדוק עכשיו בלי לצאת מהצ׳אט." }
+            ]
+           }
+          },
+          {
+           "url": "**/api/conversations/c93/events*",
+           "body": ": hi\n\n",
+           "contentType": "text/event-stream"
+          },
+          {
+           "url": "**/api/claude-plugins/auto-update",
+           "method": "GET",
+           "json": {
+            "on": true,
+            "hours": 24,
+            "last": {
+             "at": { "$agoMs": "45m" },
+             "refreshed": ["market"],
+             "updated": ["review-tools"],
+             "failed": [{ "name": "acme", "reason": "git fetch failed: timeout" }]
+            }
+           }
+          },
+          {
+           "url": "**/api/claude-plugins",
+           "method": "GET",
+           "json": {
+            "plugins": [
+             {
+              "name": "acme",
+              "version": "1.0.0",
+              "description": "Code review helpers.",
+              "enabled": true,
+              "source": { "kind": "marketplace", "where": "market/acme", "marketplace": "market" },
+              "pinned": false,
+              "installedAt": "2026-11-29T09:00:00Z"
+             }
+            ],
+            "marketplaces": [
+             {
+              "name": "market",
+              "owner": "Acme",
+              "kind": "git",
+              "where": "github.com/acme/market.git",
+              "commit": "c0ffee1",
+              "plugins": [
+               { "name": "acme", "description": "Code review helpers", "version": "1.2.0", "installed": true, "installedVersion": "1.0.0", "update": true, "source": { "kind": "path", "path": "./acme" } }
+              ]
+             }
+            ]
+           }
+          }
+         ],
+         "steps": [
+          { "wait": ".updates-card" },
+          { "click": ".updates-card" },
+          { "wait": ".updates-panel .updates-setting" },
+          { "waitMs": 400 }
+         ]
+        }
+       ]
+      }
