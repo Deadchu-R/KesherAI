@@ -157,6 +157,8 @@ function statusChip(t: InboxTaskSummary): { text: string; cls: string } {
     "deferred-quota": ["⏸ נדחה: מכסה", "⏸ Deferred: quota", "warn"],
     skipped: ["דולג", "Skipped", ""],
   };
+  // Marked "already built" by the owner: done without a run (the feature was found in the code).
+  if (t.status === "done" && t.built) return { text: L("✓ כבר נבנה", "✓ Already built"), cls: "good" };
   // Stopped by itself for no progress (stuck-stop.ts): back in the queue once ("waiting"), the second time "failed".
   if (isStuckNote(t.note) && (t.status === "waiting" || t.status === "failed")) {
     return t.status === "waiting" ? { text: L("⏸ נעצר: אין התקדמות · חוזר לתור", "⏸ Stopped for no progress · back in the queue"), cls: "warn" } : { text: L("✕ נעצר: אין התקדמות · לבדיקה", "✕ Stopped for no progress · needs review"), cls: "bad" };
@@ -166,6 +168,23 @@ function statusChip(t: InboxTaskSummary): { text: string; cls: string } {
   // A free-Gemini task deferred by its quota tries once more by itself at the reset: show when.
   const until = t.status === "deferred-quota" && t.retryAt ? ` · ${L("עד", "until")} ${new Date(t.retryAt).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "";
   return { text: L(he, en) + until, cls };
+}
+
+/** The statuses "Already built" may end: the task has not ended well and does not run now. */
+const BUILT_FROM = new Set<InboxStatus>(["waiting", "queued", "failed", "partial", "deferred-quota"]);
+
+/**
+ * "Already built": the feature the task asks for is found in the code, so it ends as done without a run. Asks for an
+ * optional note (the commit or file that shows it); Cancel in that box sends nothing.
+ */
+function BuiltButton({ t, busy, act }: { t: Pick<InboxTaskSummary, "id" | "status">; busy: boolean; act: Act }) {
+  if (!BUILT_FROM.has(t.status)) return null;
+  const mark = () => {
+    const note = prompt(L("לסמן שהמשימה כבר נבנתה? אפשר לציין קומיט או קובץ (לא חובה)", "Mark it as already built? You can add the commit or file (optional)"), "");
+    if (note === null) return;
+    void act(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/built`, { note: note.trim() });
+  };
+  return <button type="button" disabled={busy} title={L("התכונה כבר קיימת בקוד: מסיים כהושלם בלי ריצה", "The feature is already in the code: ends as done without a run")} onClick={mark}>✓ {L("כבר נבנה", "Already built")}</button>;
 }
 
 /** The executor's chip. */
@@ -723,6 +742,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
           ? <><span className="tinbox-chip">{L(`בתור #${t.queued}`, `Queued #${t.queued}`)}</span><button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/unqueue`)}>{L("הסר מהתור", "Take out")}</button></>
           : <button type="button" className={busyRun ? "primary" : ""} disabled={busy} onClick={() => { clearBusy?.(); void act(`/api/task-inbox/tasks/${t.id}/queue`); }}>＋ {L("הוסף לתור", "Add to queue")}</button>)}
         {t.status === "waiting" && <button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/skip`)}>{L("דלג", "Skip")}</button>}
+        <BuiltButton t={t} busy={busy} act={act} />
         {t.order && <WhyButton t={t} exploration={dispatchConfigOf(state.settings.dispatch).exploration} />}
         {t.status === "done" && <button type="button" onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</button>}
         {t.runBy === "opus" && t.status === "queued" && <span className="small muted">{L("Claude מריץ", "Claude runs it")}</span>}
@@ -870,6 +890,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
         <RunWidget run={run} />
         {(t.status === "running" || t.status === "needs-approval") && <button type="button" className="danger" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/stop`)}>■ {L("עצור", "Stop")}</button>}
         {t.status === "done" && <button type="button" onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</button>}
+        <BuiltButton t={t} busy={busy} act={act} />
         {t.status !== "declined" && t.status !== "skipped" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} {...modelProp(t, state)} {...onlyProp(t)} />}
       </div>
       <MovedLine t={t} />

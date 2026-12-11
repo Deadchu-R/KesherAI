@@ -996,7 +996,8 @@ function taskControls(t: PageTask): HTMLElement | null {
     { class: "row wrap tctl", onclick: stop },
     assignBox({ device, render, taskId: t.taskId, pcs, current: assignOfExecutor(ex === "claude" ? "opus" : ex), ...inboxModel(t) }),
     queueable ? (place ? h("span", { class: "row" }, h("span", { class: "tag t-run" }, L(`בתור #${place}`, `Queued #${place}`)), h("button", { type: "button", class: "btn sm-btn", onclick: () => void device.inboxCommand(t, "inbox-unqueue") }, L("הסר מהתור", "Take out"))) : h("button", { type: "button", class: "btn sm-btn", onclick: () => void device.inboxCommand(t, "inbox-queue") }, L("＋ הוסף לתור", "＋ Add to queue"))) : null,
-    a && (a.action === "inbox-queue" || a.action === "inbox-unqueue") && a.result && !a.result.ok ? h("span", { class: "xs warn wrapl", dir: "auto" }, a.result.text) : null,
+    h("button", { type: "button", class: "btn sm-btn", title: L("התכונה כבר קיימת בקוד: מסיים כהושלם בלי ריצה", "The feature is already in the code: ends as done without a run"), onclick: () => { if (confirm(L(`לסמן ש"${t.title}" כבר נבנתה?`, `Mark "${t.title}" as already built?`))) void device.inboxCommand(t, "inbox-built"); } }, L("✓ כבר נבנה", "✓ Already built")),
+    a && (a.action === "inbox-queue" || a.action === "inbox-unqueue" || a.action === "inbox-built") && a.result && !a.result.ok ? h("span", { class: "xs warn wrapl", dir: "auto" }, a.result.text) : null,
   );
 }
 

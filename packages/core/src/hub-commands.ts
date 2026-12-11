@@ -24,6 +24,8 @@ export interface InboxCommandDeps {
   unqueue?: (id: string) => Promise<unknown>;
   /** Sets "ask before the next task" of an executor (saved in the settings). */
   askNext?: (executor: "antigravity" | "local", on: boolean) => Promise<unknown>;
+  /** "Already built" (inbox-runner.ts markBuilt): ends the task as done without a run, with an optional note. */
+  built?: (id: string, note?: string) => Promise<unknown>;
 }
 
 /**
@@ -33,9 +35,11 @@ export interface InboxCommandDeps {
  * @param action - Run or Cancel.
  * @param taskId - The inbox id, or the Drive record id of a task another device wrote.
  * @param from - The verified device that pressed it.
+ * @param on - `inbox-asknext` only: the setting's new value.
+ * @param note - `inbox-built` only: the optional commit or file that shows it is built.
  * @returns Done, or why not (the inbox's own words).
  */
-export async function inboxCommand(d: InboxCommandDeps, action: HubCommandAction, taskId: string, from: { id: string }, on = false): Promise<{ ok: boolean; text: string }> {
+export async function inboxCommand(d: InboxCommandDeps, action: HubCommandAction, taskId: string, from: { id: string }, on = false, note?: string): Promise<{ ok: boolean; text: string }> {
   if (action === "agent-label" || action === "assign" || action === "board") return { ok: false, text: "Not a task command." };
   if (action === "inbox-asknext") {
     if (!d.askNext || (taskId !== "antigravity" && taskId !== "local")) return { ok: false, text: "This PC cannot change that yet." };
@@ -55,6 +59,11 @@ export async function inboxCommand(d: InboxCommandDeps, action: HubCommandAction
       if (!d.queue) return { ok: false, text: "This PC cannot queue yet." };
       await d.queue(id, `hub:${from.id}`);
       return { ok: true, text: "Added to the queue." };
+    }
+    if (action === "inbox-built") {
+      if (!d.built) return { ok: false, text: "This PC cannot mark a task as built yet." };
+      await d.built(id, note);
+      return { ok: true, text: "Marked as already built." };
     }
     if (action === "inbox-unqueue") {
       await d.unqueue?.(id);

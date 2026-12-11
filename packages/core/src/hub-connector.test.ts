@@ -362,3 +362,12 @@ test("connector desk: kesher_task carries the changed files read only, with a cu
   const { d: plain } = desk();
   assert.equal((await plain.answer({ queryId: "q", op: "task", taskId: "r-3" }, true)).task!.review, undefined);
 });
+
+test("connector desk: action done goes to the PC as inbox-built with its note", async () => {
+  const notes: Array<string | undefined> = [];
+  const { d, did } = desk({ inboxCommand: async (action, taskId, from, _on, note) => (did.push(`${action} ${taskId} ${from.id}`), notes.push(note), { ok: true, text: "Marked as already built." }) });
+  const a = await d.answer({ queryId: "q", op: "action", taskId: "r-1", action: "done", note: "commit abc" }, true);
+  assert.deepEqual([a.ok, a.text], [true, "Marked as already built."]);
+  assert.deepEqual(did, ["inbox-built r-1 connector"]);
+  assert.deepEqual(notes, ["commit abc"]);
+});

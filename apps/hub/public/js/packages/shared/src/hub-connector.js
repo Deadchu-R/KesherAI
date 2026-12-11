@@ -13,6 +13,7 @@ import { parseBatchClaim } from "./gemini-batch-claim.js";
 import { BATCH_REMOTE, parseBatchGet } from "./gemini-batch-remote.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo } from "./task-assign.js";
+import { cleanBuiltNote } from "./built-note.js";
 import { AGENT_STATES, ATTENTION_REASONS } from "./agent-board.js";
 /**
  * The ops the hub may send a second time after a try without an answer: reads (nothing changes) and the ones that
@@ -52,7 +53,7 @@ export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "resea
  */
 export const GEMINI_CONNECTOR_OPS = ["batch-claim", "batch-done", "batch-get"];
 export const CONNECTOR_KINDS = ["research", "deep-research", "design", "code", "task"];
-export const CONNECTOR_ACTIONS = ["run", "queue", "unqueue", "stop", "assign"];
+export const CONNECTOR_ACTIONS = ["run", "queue", "unqueue", "stop", "assign", "done"];
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
 export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code"];
 /** Who may do a `kesher_add_code` task (the executors of the task inbox that write code). */
@@ -238,6 +239,10 @@ export function parseConnectorQuery(x) {
             if (typeof q.taskId !== "string" || !ID.test(q.taskId) || !CONNECTOR_ACTIONS.includes(q.action))
                 return null;
             const action = q.action;
+            if (action === "done") {
+                const note = cleanBuiltNote(q.note);
+                return { ...base, taskId: q.taskId, action, ...(note ? { note } : {}) };
+            }
             if (action !== "assign")
                 return { ...base, taskId: q.taskId, action };
             const to = parseAssignTo(q.to);

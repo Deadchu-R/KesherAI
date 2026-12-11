@@ -8,6 +8,7 @@
  * the phone page share one copy.
  */
 import { cleanAgentLabel } from "./agent-label.js";
+import { cleanBuiltNote } from "./built-note.js";
 import { parseAssignTo } from "./task-assign.js";
 import { cleanAwayNote } from "./device-status.js";
 import { cleanDowntime, cleanQuietHint } from "./pc-downtime.js";
@@ -96,9 +97,10 @@ const EXECUTORS = ["auto", "claude-cloud", "pc-local", "pc-antigravity", "pc-any
 /**
  * Queue commands (task-inbox queue per executor, inbox-queue.ts): `inbox-queue` adds a task to its executor's line,
  * `inbox-unqueue` takes it out; `inbox-asknext` sets "ask before the next task" for the executor named in `taskId`
- * (`antigravity` or `local`) to `on`.
+ * (`antigravity` or `local`) to `on`. `inbox-built` marks a task "already built" (it ends as done without a run), with
+ * an optional `note` (a commit or file, see `cleanBuiltNote`).
  */
-export const HUB_COMMAND_ACTIONS = ["inbox-run", "inbox-cancel", "inbox-ask", "inbox-queue", "inbox-unqueue", "inbox-asknext", "agent-label", "assign", "board"];
+export const HUB_COMMAND_ACTIONS = ["inbox-run", "inbox-cancel", "inbox-ask", "inbox-queue", "inbox-unqueue", "inbox-asknext", "inbox-built", "agent-label", "assign", "board"];
 /**
  * Fits a PC's approvals into one sealed snapshot: the newest {@link HUB_LIMITS.approvalItems}, fields capped, and
  * previews shortened until the whole is at most {@link HUB_LIMITS.approvalsChars} characters.
@@ -424,6 +426,10 @@ export function parseSealedBody(x, kind) {
             }
             if (b.action === "agent-label")
                 return { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId, label: cleanAgentLabel(b.label) };
+            if (b.action === "inbox-built") {
+                const note = cleanBuiltNote(b.note);
+                return { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId, ...(note ? { note } : {}) };
+            }
             return { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId };
         case "companion_cmd":
             return parseCompanionCmd(b);

@@ -1306,7 +1306,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     inboxTasks: () => taskInbox.list(),
     inboxAskNext: () => ({ antigravity: config.taskInbox.askBeforeNext.antigravity, local: config.taskInbox.askBeforeNext.local }),
     // Run / Cancel pressed on the owner's phone or hub page (hub-client.ts checks the sender; hub-commands.ts).
-    inboxCommand: (action, taskId, from, on) =>
+    inboxCommand: (action, taskId, from, on, note) =>
       inboxCommand(
         {
           ids: async () => (await taskInbox.list()).map((t) => t.id),
@@ -1315,6 +1315,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
           running: async (id) => ["running", "needs-approval"].includes((await taskInbox.task(id)).status),
           stop: (id) => taskInbox.stop(id),
           skip: (id) => taskInbox.skip(id),
+          built: (id, n) => taskInbox.markBuilt(id, n),
           ask: (id) => taskInbox.askRun(id),
           queue: (id, by) => taskInbox.queueAdd(id, by),
           unqueue: (id) => taskInbox.queueRemove(id),
@@ -1327,6 +1328,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         taskId,
         from,
         on,
+        note,
       ),
     // "Who does it" for a task or a work-list item, from the owner's phone or hub page (task-assign.ts).
     assign: (taskId, to, confirm) => assignTask(assignDeps, taskId, to, confirm),
