@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "../i18n";
+import { debugOffLine, diagnose } from "./wear-diagnose";
 import { cleanAddress, isLocalAddress, problemText, typingAddress, type WearProblem, type WearState } from "./wear-install";
 import { SAVED_COPY, connectSaved, forgetWatch, rememberWatch, seenText, type AttemptResult, type KeyValue, type SavedWatch } from "./wear-saved";
 import "./wear-install.css";
@@ -100,7 +101,7 @@ export function SavedWatches({ p, s, watches, store, onChange, onGuide }: Props)
     setBusy(null);
     if (out.kind === "ok") {
       onChange(rememberWatch(store, { name: latest.current?.watchName ?? w.name, address: out.address, now: Date.now() }));
-      setNote({ id: w.id, text: W(out.changed ? SAVED_COPY.doneMoved : SAVED_COPY.done) });
+      setNote({ id: w.id, text: `${W(out.changed ? SAVED_COPY.doneMoved : SAVED_COPY.done)} ${debugOffLine(he)}` });
     } else if (out.kind === "manual") {
       setNote({ id: w.id, text: W(SAVED_COPY.manual), bad: true });
       setManual({ id: w.id, at: address });
@@ -108,7 +109,8 @@ export function SavedWatches({ p, s, watches, store, onChange, onGuide }: Props)
       setNote(null);
       onGuide(address);
     } else {
-      setNote({ id: w.id, text: problemText(out.problem as WearProblem, he), bad: true });
+      const why = diagnose({ status: "ERROR", problem: out.problem as WearProblem, networkHint: latest.current?.networkHint, networkHintText: latest.current?.networkHintText, detail: latest.current?.detail }, he);
+      setNote({ id: w.id, text: why ? [why.cause, why.hint].filter(Boolean).join(" ") : problemText(out.problem as WearProblem, he), bad: true });
     }
   };
 

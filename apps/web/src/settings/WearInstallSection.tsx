@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "../i18n";
 import { STEP_COPY, WEAR_STEPS, cleanAddress, cleanCode, typingAddress, installStatusLine, isLocalAddress, pick, problemText, versionLine, type WearState } from "./wear-install";
+import { ACTION_COPY, DEBUG_OFF_REMINDER, actionSends, diagnose, installAction, type RecoveryAction } from "./wear-diagnose";
 import { SavedWatches } from "./SavedWatches";
 import { loadWatches, rememberWatch, type SavedWatch } from "./wear-saved";
 import "./wear-install.css";
@@ -44,6 +45,7 @@ export function WearInstallSection() {
   const [watches, setWatches] = useState<SavedWatch[]>(() => (p ? loadWatches(window.localStorage) : []));
   const [guide, setGuide] = useState(false);
   const usedAt = useRef("");
+  const codeBox = useRef<HTMLInputElement>(null);
 
   const run = useCallback((f: () => Promise<WearState>) => {
     void f().then(setS, () => undefined);
@@ -96,7 +98,24 @@ export function WearInstallSection() {
     );
   }
 
+  /** Runs one recovery button: clears the error, then does what the diagnosis asked for. */
+  const recover = (a: RecoveryAction) => {
+    if (a === "newCode") { setCode(""); codeBox.current?.focus(); }
+    if (a === "fixAddress") { if (s.step === "PAIR") setPairAt(""); else setConnectAt(""); }
+    if (a === "restart") setCode("");
+    run(async () => {
+      let st = await p.retry();
+      if (a === "checkNetwork") st = await p.check();
+      if (a === "restart") st = await p.restart();
+      for (let i = 0; a === "pairAgain" && i < 3 && st.step !== "PAIR" && st.canBack; i++) st = await p.back();
+      return st;
+    });
+  };
+
   const copy = STEP_COPY[s.step];
+  const action = installAction(s);
+  const why = diagnose(s, he);
+  const startInstall = () => { usedAt.current = cleanAddress(connectAt); run(() => p.install({ address: cleanAddress(connectAt) })); };
   const index = WEAR_STEPS.indexOf(s.step);
   const working = s.status === "WORKING";
   const done = s.status === "DONE";
@@ -146,7 +165,7 @@ export function WearInstallSection() {
       {s.step === "PAIR" && (
         <div className="wear-form">
           <label dir="auto">{L("קוד הצימוד (6 ספרות)", "Pairing code (6 digits)")}
-            <input className="wear-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code}
+            <input ref={codeBox} className="wear-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code}
               onChange={(e) => setCode(cleanCode(e.target.value))} placeholder="123456" disabled={working} />
           </label>
           <label dir="auto">{L("כתובת הצימוד (IP:פורט)", "Pairing address (IP:port)")}
@@ -165,7 +184,9 @@ export function WearInstallSection() {
 
       {s.step === "INSTALL" && (
         <div className="wear-form">
-          <p className="muted" dir="auto">{versionLine(s, he)}</p>
+          <p className={action === "upToDate" ? "wear-check ok" : "muted"} dir="auto">
+            {action === "upToDate" ? `${pick(ACTION_COPY.upToDate, he)}: ` : ""}{versionLine(s, he)}
+          </p>
           <label dir="auto">{L("כתובת השעון (IP:פורט)", "Watch address (IP:port)")}
             <input dir="ltr" inputMode="text" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={connectAt} onChange={(e) => setConnectAt(typingAddress(e.target.value))} placeholder="192.168.1.50:41235" disabled={working} />
           </label>
@@ -177,22 +198,43 @@ export function WearInstallSection() {
           {working && <p className="muted small" dir="auto" aria-live="polite">{installStatusLine(s, he)}</p>}
           {s.askOnWatch && <p className="wear-check ask" role="alert" dir="auto">{L("בשעון: להקיש \"Allow\" (ולסמן \"Always allow\").", "On the watch: tap \"Allow\" (and tick \"Always allow\").")}</p>}
           {done && <p className="wear-check ok" dir="auto">{installStatusLine({ ...s, installed: true }, he)}</p>}
-          {!done && (
-            <button className="primary wear-big" disabled={working || !isLocalAddress(connectAt) || !s.bundled.available}
-              onClick={() => { usedAt.current = cleanAddress(connectAt); run(() => p.install({ address: cleanAddress(connectAt) })); }}>
-              {working ? L("מתקין…", "Installing…") : s.watchAppFound || s.watchVersion >= 0 ? L("עדכון", "Update") : L("התקנה", "Install")}
+          {!done && (actionSends(action) || working) && (
+            <button className="primary wear-big" disabled={working || !isLocalAddress(connectAt)} onClick={startInstall}>
+              {working ? L("מתקין…", "Installing…") : pick(ACTION_COPY[action], he)}
             </button>
+          )}
+          {!done && !working && action === "upToDate" && (
+            <>
+              <button className="primary wear-big" disabled>{pick(ACTION_COPY.upToDate, he)}</button>
+              <button className="wear-link" disabled={!isLocalAddress(connectAt)} onClick={startInstall}>{L("להתקין שוב בכל זאת", "Install again anyway")}</button>
+            </>
           )}
         </div>
       )}
 
-      {s.status === "ERROR" && s.problem && (
+      {why && (
         <div className="wear-problem" role="alert" dir="auto">
-          <p>{problemText(s.problem, he)}</p>
+          <p>{why.cause}</p>
+          {why.hint && <p className="small">{why.hint}</p>}
+          {why.recovery.length > 0 && (
+            <div className="wear-nav">
+              {why.recovery.map((r, i) => (
+                <button key={r.action} className={i === 0 ? "primary wear-big" : "wear-big"} onClick={() => recover(r.action)}>{pick(r.label, he)}</button>
+              ))}
+            </div>
+          )}
           {s.detail && (
             <button className="wear-link" onClick={() => setShowDetail(!showDetail)}>{showDetail ? L("להסתיר פרטים", "Hide details") : L("פרטים", "Details")}</button>
           )}
           {showDetail && s.detail && <pre className="wear-detail" dir="ltr">{s.detail}</pre>}
+        </div>
+      )}
+
+      {s.step === "FINISH" && (
+        <div className="wear-check ask wear-reminder" role="status" dir="auto">
+          <p>{pick(DEBUG_OFF_REMINDER.title, he)}</p>
+          <ol className="wear-how">{DEBUG_OFF_REMINDER.steps.map((w, i) => <li key={i}>{pick(w, he)}</li>)}</ol>
+          <p className="small">{pick(DEBUG_OFF_REMINDER.why, he)}</p>
         </div>
       )}
 
@@ -204,7 +246,6 @@ export function WearInstallSection() {
 
       <div className="wear-nav">
         <button className="wear-big" disabled={!s.canBack} onClick={() => run(() => p.back())}>{L("חזרה", "Back")}</button>
-        {s.status === "ERROR" && <button className="wear-big" onClick={() => run(() => p.retry())}>{L("לנסות שוב", "Try again")}</button>}
         {(s.step === "WATCH" || s.step === "NETWORK") && !working && (
           <button className="wear-big" onClick={() => run(() => p.check())}>{L("לבדוק שוב", "Check again")}</button>
         )}
