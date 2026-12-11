@@ -17,6 +17,7 @@ import { cleanRelayKeys, type RelayKeys } from "./relay-keys.js";
 import { cleanProviderQuotas, type ProviderQuota } from "./provider-quotas.js";
 import { parseTaskChatAnswer, parseTaskChatAsk, parseTaskChatPartial, type TaskChatAnswer, type TaskChatAsk, type TaskChatPartial } from "./hub-task-chat.js";
 import { RESEARCH_LIMITS } from "./research-submit.js";
+import { cleanStepEdit } from "./step-tiers.js";
 import { parseCompanionCmd, parseCompanionResult, type CompanionCmd, type CompanionResult } from "./companion-remote.js";
 import { parseLeaseEvents, type LeaseEvent } from "./research-agents.js";
 
@@ -255,9 +256,11 @@ export type SealedBody =
   | { type: "approval_request"; requestId: string; conversationId: string; title: string; tool: string; preview: string; reason: string }
   /**
    * The answer to an approval. `forMinutes` (allow only): "Allow for a while", a rule for that chat's tool that ends by
-   * itself, as the PC's own card makes it; a PC that does not know it allows once.
+   * itself, as the PC's own card makes it; a PC that does not know it allows once. `edited` (allow only, an editable
+   * step): the owner's one-line command to run instead (step-tiers.ts `cleanStepEdit`); the PC checks it again with the
+   * same policy and tiers, and a PC that does not know it treats the answer as a plain deny, never as an allow.
    */
-  | { type: "approval_answer"; requestId: string; conversationId: string; decision: "allow" | "deny" | "clear"; forMinutes?: number }
+  | { type: "approval_answer"; requestId: string; conversationId: string; decision: "allow" | "deny" | "clear"; forMinutes?: number; edited?: string }
   /** Everything waiting for the user's approval on a PC, whole (the newest snapshot replaces the last). */
   | { type: "approvals"; items: HubApproval[]; at: number }
   /**
@@ -373,6 +376,8 @@ export interface HubApproval {
   next?: boolean;
   /** Whether "Allow for a while" applies (a chat's own tool step that is not dangerous or limited to one site). */
   forWhile: boolean;
+  /** A background task's command step at a Needs-approval gate that the owner may Edit before allowing it. */
+  editable?: boolean;
   /** When it was asked (ms since epoch). */
   at: number;
 }
@@ -415,6 +420,7 @@ export function cleanApproval(x: unknown): HubApproval | null {
     kind,
     ...(kind === "run" && a.next === true ? { next: true } : {}),
     forWhile: kind === "tool" && a.forWhile === true,
+    ...(kind === "tool" && a.editable === true ? { editable: true } : {}),
     at: num(a.at),
   };
 }
@@ -804,7 +810,11 @@ export function parseSealedBody(x: unknown, kind: SealedKind): SealedBody | null
       // "clear" is only for the "Next in line" ask of the task queue; elsewhere it counts as "deny".
       const decision = b.decision === "allow" ? "allow" : b.decision === "clear" ? "clear" : "deny";
       const mins = decision === "allow" && typeof b.forMinutes === "number" && Number.isFinite(b.forMinutes) ? Math.floor(b.forMinutes) : 0;
-      return { type: "approval_answer", requestId: b.requestId, conversationId: b.conversationId, decision, ...(mins > 0 ? { forMinutes: Math.min(mins, HUB_LIMITS.approvalForMaxMin) } : {}) };
+      // An edit rides only an allow, and only as one clean line; a bad edit is dropped with its allow (a deny), never
+      // turned into an allow of the agent's own step.
+      const edited = decision === "allow" && b.edited !== undefined ? cleanStepEdit(b.edited) : undefined;
+      if (decision === "allow" && b.edited !== undefined && !edited) return { type: "approval_answer", requestId: b.requestId, conversationId: b.conversationId, decision: "deny" };
+      return { type: "approval_answer", requestId: b.requestId, conversationId: b.conversationId, decision, ...(mins > 0 && !edited ? { forMinutes: Math.min(mins, HUB_LIMITS.approvalForMaxMin) } : {}), ...(edited ? { edited } : {}) };
     }
     case "command":
       if (!isHubId(b.commandId) || !isHubId(b.taskId) || !HUB_COMMAND_ACTIONS.includes(b.action as HubCommandAction)) return null;

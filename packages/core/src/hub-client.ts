@@ -127,6 +127,8 @@ export interface PendingApproval {
   forWhile?: boolean;
   /** Only the user may allow it, never a connected app (hub-approvals.ts `userOnlyApproval`); stays on this PC. */
   userOnly?: boolean;
+  /** A background task's command step the owner may Edit before allowing it (the answer then carries `edited`). */
+  editable?: boolean;
   /** When it was asked (ISO time). */
   at?: string;
   /** When the ask ends (ISO time); otherwise 30 minutes after `at` (the life of a sealed answer). */
@@ -154,8 +156,9 @@ export interface HubClientDeps {
     /**
      * `from`: the device whose signed, sealed message carried the answer, and its kind as the hub lists it.
      * `forMinutes`: "Allow for a while" from the hub page (the app decides whether it applies; otherwise once).
+     * `edited`: the owner's edited command for an editable step (checked again by the app's own policy).
      */
-    answer(conversationId: string, requestId: string, decision: "allow" | "deny" | "clear", from?: { id: string; kind?: string }, forMinutes?: number): Promise<boolean>;
+    answer(conversationId: string, requestId: string, decision: "allow" | "deny" | "clear", from?: { id: string; kind?: string }, forMinutes?: number, edited?: string): Promise<boolean>;
   };
   fetch?: typeof fetch;
   openSocket?: (url: string, on: HubSocketEvents) => HubSocket;
@@ -1530,7 +1533,7 @@ export class HubClient {
         // The envelope opened with the sender's own key, so `from` is that paired device. Only the owner's phones (the
         // phone app and the hub page, both paired by a code the signed-in owner approved) answer approvals.
         const kind = this.devices.find((d) => d.id === env.from)?.kind;
-        if (kind === "phone") await this.deps.approvals?.answer(body.conversationId, body.requestId, body.decision, { id: env.from, kind }, body.forMinutes).catch(() => false);
+        if (kind === "phone") await this.deps.approvals?.answer(body.conversationId, body.requestId, body.decision, { id: env.from, kind }, body.forMinutes, body.edited).catch(() => false);
         // The answered approval leaves the snapshot at once (not at the next check).
         void this.sendApprovals().catch(() => undefined);
         return ack();
@@ -2018,7 +2021,7 @@ export function askNoteOf(pending: readonly PendingApproval[], now: number): Hub
  */
 export function toHubApproval(a: PendingApproval): HubApproval {
   const at = a.at ? Date.parse(a.at) : NaN;
-  return { requestId: a.requestId, conversationId: a.conversationId, title: a.title, tool: a.tool, ...(a.who ? { who: a.who } : {}), reason: a.reason, preview: a.preview, kind: a.kind ?? "tool", forWhile: a.forWhile === true, at: Number.isFinite(at) ? at : 0 };
+  return { requestId: a.requestId, conversationId: a.conversationId, title: a.title, tool: a.tool, ...(a.who ? { who: a.who } : {}), reason: a.reason, preview: a.preview, kind: a.kind ?? "tool", forWhile: a.forWhile === true, ...(a.editable ? { editable: true } : {}), at: Number.isFinite(at) ? at : 0 };
 }
 
 /** One of Gemini's last connection attempts as the hub traced it (apps/hub/src/gemini-trace.ts): shapes only. */
