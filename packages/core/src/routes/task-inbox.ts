@@ -648,19 +648,19 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         }
         cur.geminiChat = gc as typeof cur.geminiChat;
       }
-      // Claude Code (Settings › Task inbox card): on/off, Run tap per task, the daily cap, the two quota thresholds, the model.
+      // Claude Code (Settings › Task inbox card): on/off, Run tap per task, pulling unstarted tasks, the two quota thresholds, the model.
       if (b.claude && typeof b.claude === "object") {
         const o = b.claude as Record<string, unknown>;
         const cl = { ...cur.claude };
         if (typeof o.enabled === "boolean") cl.enabled = o.enabled;
         if (typeof o.askRun === "boolean") cl.askRun = o.askRun;
-        const n = (k: "dailyCap" | "fiveHourMax" | "weekMax", min: number, max: number) => {
+        if (typeof o.pullUnstarted === "boolean") cl.pullUnstarted = o.pullUnstarted;
+        const n = (k: "fiveHourMax" | "weekMax", min: number, max: number) => {
           if (o[k] === undefined) return;
           const v = Number(o[k]);
           if (!Number.isInteger(v) || v < min || v > max) throw new Error(`The Claude Code ${k} must be ${min}–${max}.`);
           cl[k] = v;
         };
-        n("dailyCap", 0, 50);
         n("fiveHourMax", 10, 100);
         n("weekMax", 10, 100);
         if (o.model !== undefined) {

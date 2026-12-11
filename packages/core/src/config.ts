@@ -385,7 +385,8 @@ export const KesherConfigSchema = z.object({
         .object({
           enabled: z.boolean().default(true),
           askRun: z.boolean().default(true),
-          dailyCap: z.number().int().min(0).max(50).default(5),
+          pullUnstarted: z.boolean().default(true),
+          // The old `dailyCap` (removed 11.12) is still accepted in old config files: the object drops unknown keys.
           fiveHourMax: z.number().int().min(10).max(100).default(80),
           weekMax: z.number().int().min(10).max(100).default(85),
           model: z.string().max(80).default(""),

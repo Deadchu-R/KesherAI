@@ -187,7 +187,7 @@ test("claude: a usage-limit message defers the task until the reset, and Run wai
   }
 });
 
-test("claude: an API-key login, a missing login and today's cap are refused before anything starts", async () => {
+test("claude: an API-key login and a missing login are refused before anything starts; there is no daily cap", async () => {
   const id = "c-20261124-05";
   for (const [account, re] of [["api-key", /only with your Claude subscription/], ["none", /not signed in/]] as const) {
     const { root, repo } = await setup([id]);
@@ -204,12 +204,15 @@ test("claude: an API-key login, a missing login and today's cap are refused befo
   const ids = ["c-20261124-06", "c-20261124-07"];
   const { root, repo } = await setup(ids);
   const f = fakeClaude();
+  // An old config file's `dailyCap` is ignored: the second task starts too.
   const { inbox } = inboxFor(repo, root, f.claude, { claude: { dailyCap: 1 } });
   try {
     await inbox.sync();
     await inbox.run(ids[0]!, { here: true });
     await inbox.idle();
-    await assert.rejects(inbox.run(ids[1]!, { here: true }), /Today's limit of 1 Claude Code tasks/);
+    await inbox.run(ids[1]!, { here: true });
+    await inbox.idle();
+    assert.equal(f.runs.length, 2);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -232,5 +235,37 @@ test("claude: with Run tap per task off, its tasks run by themselves, one at a t
     assert.equal((await inbox.task(ids[0]!)).runAsk, undefined, "no ask when it runs by itself");
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("claude: idle Claude Code pulls a task that has not started on another provider; the switch off keeps it there", async () => {
+  for (const on of [true, false]) {
+    const id = on ? "c-20261212-01" : "c-20261212-02";
+    const { root, repo } = await setup([id]);
+    const f = fakeClaude();
+    let clock = Date.now();
+    const { inbox } = inboxFor(repo, root, f.claude, { claude: { pullUnstarted: on } }, () => clock);
+    try {
+      await inbox.sync();
+      await inbox.reassign(id, "antigravity");
+      await inbox.pumpClaude();
+      assert.equal((await inbox.task(id)).runBy, "antigravity", "its own line goes first");
+      clock += 11 * 60_000;
+      await inbox.pumpClaude();
+      const t = await inbox.task(id);
+      if (!on) {
+        assert.equal(t.runBy, "antigravity");
+        continue;
+      }
+      assert.equal(t.runBy, "claude");
+      assert.equal(t.status, "waiting");
+      assert.equal(t.movedFrom?.reason, "claude-pull");
+      assert.equal(t.movedFrom?.from, "antigravity");
+      assert.match(t.watchLog?.at(-1)?.text ?? "", /Claude Code took it from Antigravity/);
+      assert.ok(t.runAsk, "Run tap per task: it waits for the Run");
+      assert.equal(f.runs.length, 0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }
 });
