@@ -126,6 +126,8 @@ export interface Conversation {
   test?: boolean;
   /** Pinned: the test cleanup keeps this chat. */
   pinned?: boolean;
+  /** Topic tags from the small local model after the first message (Settings › Model team › light jobs; light-model.ts). */
+  tags?: string[];
   /** For a branch: the conversation and event it was branched from. */
   branchOf?: { id: string; seq: number; title: string };
   /** Where the chat is from: `telegram` chats ask before every change and get no computer or browser control; `routine` chats were started by a routine (the sidebar keeps them in their own group). */

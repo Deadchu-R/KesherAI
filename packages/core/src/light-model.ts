@@ -119,3 +119,102 @@ export async function lightJob(o: { ask: DistillAsk; ceiling: LightCeiling; kind
   const tags = cleanTags(answer);
   return tags.length ? tags : undefined;
 }
+
+/** The light-job switches (config `light`): each job is off unless its own switch is on. */
+export interface LightSettings {
+  /** A better chat title after the first message. */
+  on?: boolean;
+  /** Topic tags for a saved chat after its first message (searchable in the chat search). */
+  tags?: boolean;
+  /** A long knowledge-base question rewritten as a short search query first. */
+  query?: boolean;
+  /** Calls per hour, all jobs together (default {@link LIGHT_PER_HOUR}). */
+  perHour?: number;
+}
+
+/**
+ * Whether a job's switch is on.
+ *
+ * @param s - The settings (undefined: all off).
+ * @param kind - The job.
+ */
+export function lightSwitchOn(s: LightSettings | undefined, kind: LightKind): boolean {
+  return kind === "title" ? s?.on === true : kind === "tags" ? s?.tags === true : s?.query === true;
+}
+
+/** Fewest words a knowledge question needs before it is worth rewriting (keywords are searched as typed). */
+export const REWRITE_MIN_WORDS = 6;
+
+/**
+ * Whether a search question is long enough to be rewritten: a sentence, not a few keywords.
+ *
+ * @param q - The question as typed.
+ */
+export function worthRewriting(q: string): boolean {
+  return q.trim().split(/\s+/).filter(Boolean).length >= REWRITE_MIN_WORDS;
+}
+
+/** Why the last call did not run (for the status line). */
+export type LightSkip = "off" | "no-model" | "game" | "ceiling";
+
+/**
+ * The light jobs with their switches, the shared hourly ceiling and the game rule, in one place for every caller (chat
+ * titles and tags in conversations.ts, the knowledge search route). Nothing is loaded here: the model is the distill
+ * call's, which starts the small model at first use and stops it when the call ends (models stay closed otherwise).
+ */
+export class LightJobs {
+  private ceiling?: LightCeiling;
+  private ceilingSize = 0;
+  private stamps: number[] = [];
+  /** Why the last job did not run, if it did not. */
+  lastSkip?: LightSkip;
+
+  /**
+   * @param d.ask - The small model's call; undefined when none is set up (no worker copy, for example).
+   * @param d.settings - The switches, read on every call (Settings change them live).
+   * @param d.gameRunning - True while a game runs: no model is loaded then, the caller keeps what it has.
+   * @param d.now - The clock (tests pass their own).
+   */
+  constructor(private readonly d: { ask: () => DistillAsk | undefined; settings: () => LightSettings | undefined; gameRunning: () => boolean | Promise<boolean>; now?: () => number }) {}
+
+  /**
+   * Runs one job when its switch is on, a model is set up, no game runs and the hour's ceiling allows it.
+   *
+   * @param kind - The job.
+   * @param text - What to work on.
+   * @param signal - Stops it (default: one minute).
+   * @returns The cleaned answer, or undefined (the caller keeps what it had).
+   */
+  async run(kind: "title" | "query", text: string, signal?: AbortSignal): Promise<string | undefined>;
+  /** The tags job (see the overload above): up to 5 tags. */
+  async run(kind: "tags", text: string, signal?: AbortSignal): Promise<string[] | undefined>;
+  /** Implementation of the overloads above. */
+  async run(kind: LightKind, text: string, signal: AbortSignal = AbortSignal.timeout(60_000)): Promise<string | string[] | undefined> {
+    const s = this.d.settings();
+    const ask = this.d.ask();
+    const skip = (why: LightSkip) => ((this.lastSkip = why), undefined);
+    if (!lightSwitchOn(s, kind)) return skip("off");
+    if (!ask) return skip("no-model");
+    if (await Promise.resolve(this.d.gameRunning()).catch(() => true)) return skip("game");
+    const size = s?.perHour ?? LIGHT_PER_HOUR;
+    // A new hourly size from Settings starts a new ceiling that keeps the calls already made this hour.
+    if (!this.ceiling || this.ceilingSize !== size) {
+      this.ceiling = new LightCeiling(size, this.d.now);
+      this.ceilingSize = size;
+      for (let i = 0; i < this.usedThisHour(); i++) this.ceiling.take();
+    }
+    if (!this.ceiling.take()) return skip("ceiling");
+    this.stamps.push((this.d.now ?? Date.now)());
+    // The ceiling was taken above, so lightJob gets an open one for this single call.
+    const once = new LightCeiling(1, this.d.now);
+    this.lastSkip = undefined;
+    return kind === "tags" ? lightJob({ ask, ceiling: once, kind, text, signal }) : lightJob({ ask, ceiling: once, kind, text, signal });
+  }
+
+  /** @returns How many light calls were made in the last hour (for Settings). */
+  usedThisHour(): number {
+    const t = (this.d.now ?? Date.now)();
+    this.stamps = this.stamps.filter((x) => t - x < 3_600_000);
+    return this.stamps.length;
+  }
+}

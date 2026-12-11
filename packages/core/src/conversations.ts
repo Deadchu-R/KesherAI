@@ -17,7 +17,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as resolvePath } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { LightCeiling, lightJob } from "./light-model.js";
+import { LightJobs, worthRewriting } from "./light-model.js";
 import { AgentSession, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
 import { stuckMinutes, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
@@ -179,8 +179,11 @@ export class ConversationManager {
     return this.deps.travelTools?.() ?? [];
   }
 
-  /** Hourly ceiling on small-model light jobs (light-model.ts). */
-  private lightCeiling?: LightCeiling;
+  /**
+   * The small model's light jobs (light-model.ts): chat titles and tags here, the knowledge search's query rewrite
+   * through {@link ConversationManager.rewriteQuery}. Each behind its own switch, one hourly ceiling, never while a game runs.
+   */
+  readonly light = new LightJobs({ ask: () => this.deps.distillAsk, settings: () => this.deps.config.light, gameRunning: () => this.deps.gameRunning?.() ?? false });
   private readonly router = new ToolRouter({ ask: () => this.deps.routeAsk?.() });
   /** "Auto" as a chat model (auto-model.ts): per message, which of the user's models answers. */
   private readonly auto = new AutoModel({
@@ -1698,7 +1701,7 @@ export class ConversationManager {
     session.systemPrompt = await this.promptFor(conversation, notes);
     if (session.messages.length === 0 && /^New (chat|code session)$/.test(conversation.title)) {
       await this.deps.library.saveConversation({ ...conversation, title: titleFrom(text), messages: session.messages, events: session.events });
-      void this.refineTitle(id, titleFrom(text), text);
+      void this.refineTitle(id, titleFrom(text), text).catch(() => undefined).then(() => this.tagChat(id, text)).catch(() => undefined);
     }
     // "Search the web" in the composer: KesherAI searches first and gives the model the results, so even
     // models without tool calling answer from current information (models with tools can also search themselves).
@@ -2002,13 +2005,39 @@ export class ConversationManager {
    * @param text - The first message.
    */
   private async refineTitle(id: string, first: string, text: string): Promise<void> {
-    const ask = this.deps.distillAsk;
-    const light = this.deps.config.light;
-    if (!ask || light?.on !== true) return;
-    this.lightCeiling ??= new LightCeiling(light.perHour);
-    const title = await lightJob({ ask, ceiling: this.lightCeiling, kind: "title", text, signal: AbortSignal.timeout(60_000) });
+    const title = await this.light.run("title", text).catch(() => undefined);
     if (!title || title === first || this.deps.library.summary(id)?.title !== first) return;
     await this.update(id, { title }).catch(() => undefined);
+  }
+
+  /**
+   * Topic tags for a new chat from the small local model (light-model.ts), when Settings turn them on: kept on the chat
+   * and found by the chat search. Runs after the title (one model load at a time); incognito chats are not tagged, and
+   * tags already there are never replaced. Fire and forget: any failure leaves the chat untagged.
+   *
+   * @param id - The chat.
+   * @param text - The first message.
+   */
+  private async tagChat(id: string, text: string): Promise<void> {
+    const sum = this.deps.library.summary(id);
+    if (!sum || sum.incognito || sum.tags?.length) return;
+    const tags = await this.light.run("tags", text).catch(() => undefined);
+    if (!tags?.length || this.deps.library.summary(id)?.tags?.length) return;
+    await this.update(id, { tags }).catch(() => undefined);
+  }
+
+  /**
+   * A long knowledge question rewritten by the small local model as a short search query (light-model.ts), when the
+   * switch is on and the question is a sentence rather than a few keywords.
+   *
+   * @param question - The question as typed.
+   * @param signal - Stops it.
+   * @returns The query to search for, or undefined: search the question as typed.
+   */
+  async rewriteQuery(question: string, signal?: AbortSignal): Promise<string | undefined> {
+    if (!worthRewriting(question)) return undefined;
+    const q = await this.light.run("query", question, signal).catch(() => undefined);
+    return q && q.toLowerCase() !== question.trim().toLowerCase() ? q : undefined;
   }
 
   /**
@@ -2018,7 +2047,7 @@ export class ConversationManager {
    * @param patch - Fields to change.
    * @returns The updated conversation.
    */
-  async update(id: string, patch: Partial<Pick<Conversation, "title" | "modelId" | "mode" | "projectId" | "team" | "group" | "prWatch" | "web" | "bar" | "toolsOff">> & { personaId?: string | null; thinking?: ThinkingLevel | null; debate?: "on" | "off" | null; runOn?: RunChoice | null; archived?: boolean; auto?: boolean; gate?: boolean; test?: boolean; pinned?: boolean }): Promise<Conversation | undefined> {
+  async update(id: string, patch: Partial<Pick<Conversation, "title" | "tags" | "modelId" | "mode" | "projectId" | "team" | "group" | "prWatch" | "web" | "bar" | "toolsOff">> & { personaId?: string | null; thinking?: ThinkingLevel | null; debate?: "on" | "off" | null; runOn?: RunChoice | null; archived?: boolean; auto?: boolean; gate?: boolean; test?: boolean; pinned?: boolean }): Promise<Conversation | undefined> {
     const opened = await this.open(id);
     if (!opened) return undefined;
     const { session, conversation } = opened;

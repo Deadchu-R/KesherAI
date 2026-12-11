@@ -74,6 +74,8 @@ export function KnowledgePage() {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<KbKind | "all">("all");
   const [hits, setHits] = useState<Hit[] | null>(null);
+  // The short query the small model searched for instead of a long question (Settings › Model team › light jobs).
+  const [rewritten, setRewritten] = useState<string | undefined>();
   const load = () => api<{ bases: Base[]; semantic: Semantic }>("/api/knowledge").then((r) => { setBases(r.bases); setSem(r.semantic); }, (e: Error) => toast(e.message));
   // Every 4 s while shown, 10 s while the tab is hidden, never two reads at once (poll.ts).
   useEffect(() => {
@@ -82,7 +84,9 @@ export function KnowledgePage() {
   const search = async () => {
     if (!query.trim()) return;
     try {
-      setHits((await api<{ hits: Hit[] }>("/api/knowledge/search", { method: "POST", body: { query } })).hits);
+      const r = await api<{ hits: Hit[]; rewritten?: string }>("/api/knowledge/search", { method: "POST", body: { query } });
+      setHits(r.hits);
+      setRewritten(r.rewritten);
     } catch (e) {
       toast((e as Error).message);
     }
@@ -164,6 +168,7 @@ export function KnowledgePage() {
             <input className="grow" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={L("נסו חיפוש — כך המודל רואה את הידע שלכם", "Try a search — this is what the model sees")} />
             <button type="submit">{L("חיפוש", "Search")}</button>
           </form>
+          {hits && rewritten && <p className="muted small kb-rewritten" dir="auto" style={{ overflowWrap: "anywhere", minWidth: 0 }}>{L("חיפשתי: ", "Searched for: ")}<bdi>{rewritten}</bdi></p>}
           {hits && !hits.length && <p className="muted">{L("לא נמצא. נסו מילים אחרות.", "Nothing found. Try other words.")}</p>}
           {hits?.map((h, i) => (
             <div key={i} className="kb-hit">

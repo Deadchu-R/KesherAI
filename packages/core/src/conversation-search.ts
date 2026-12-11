@@ -75,6 +75,8 @@ export class ConversationSearch {
     for (const c of convs) {
       // The title counts as a passage too.
       all.push({ text: c.title, seq: 0, role: "user", conv: c });
+      // So do its tags (light-model.ts), so "rome" finds a chat tagged "rome" whatever its words.
+      if (c.tags?.length) all.push({ text: c.tags.join(" "), seq: 0, role: "user", conv: c });
       for (const p of await this.passages(c.id, c.updatedAt)) all.push({ ...p, conv: c });
     }
     const seen = new Set<string>();

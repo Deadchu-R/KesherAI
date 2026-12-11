@@ -25,6 +25,7 @@ import { isLocalRequest } from "../auth.js";
 import { ASK_CODE_MS } from "../ask-note.js";
 import { askRisk } from "../notify.js";
 import { DEFAULT_TOOL_CAP } from "@kesher/agent";
+import { applyLightChange, lightJobsView } from "../light-jobs-tools.js";
 import { blockingChats, InstallWhenFree, type FreeState } from "../install-when-free.js";
 import { applyPartsOrInstaller } from "./parts-update.js";
 import { feedName, newestFeed, parseRange, safeFeedFile } from "../update-feed.js";
@@ -1055,6 +1056,17 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   // Also the token budget's per-turn tool cap (budget.ts in the agent package) and model size per turn.
   const team = () => ({ translator: s.config.translator ?? "main", toolCap: s.config.toolCap ?? DEFAULT_TOOL_CAP, smallTurns: s.config.smallTurns !== false, shortAnswers: s.config.shortAnswers !== false, shortAnswerLines: s.config.shortAnswerLines ?? 25, stopOnLowMemory: s.config.stopOnLowMemory !== false, runGuardAdvise: s.config.chat?.runGuardAdvise !== false, distill: s.config.distill?.on === true, distillModel: s.config.distill?.model ?? "" });
   app.get("/api/model-team", async () => team());
+  // The small model's light jobs (light-model.ts): chat titles, chat tags and the knowledge query rewrite, each off
+  // unless turned on, with one hourly limit. Settings › Model team and the chat card (light_jobs_status) use these.
+  const lightView = () => lightJobsView(s.config.light, s.conversations.light.usedThisHour(), s.conversations.light.lastSkip);
+  app.get("/api/light-jobs", async () => lightView());
+  app.put<{ Body: Record<string, unknown> }>("/api/light-jobs", async (req, reply) => {
+    const r = applyLightChange(s.config.light, req.body);
+    if ("error" in r) return reply.code(400).send({ error: r.error });
+    s.config.light = r.settings;
+    await s.saveConfig();
+    return lightView();
+  });
   app.put<{ Body: { translator?: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; shortAnswerLines?: number; stopOnLowMemory?: boolean; runGuardAdvise?: boolean; distill?: boolean; distillModel?: string } }>("/api/model-team", async (req, reply) => {
     if (req.body?.translator !== undefined) {
       const t = String(req.body.translator).trim();
