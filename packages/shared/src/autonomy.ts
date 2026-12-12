@@ -144,6 +144,10 @@ export interface AutomergePolicyView {
   /** Gitignore-style patterns; empty: anywhere the inbox allows. */
   allowedPaths: string[];
   forbiddenPaths: string[];
+  /** Paths that never merge by themselves (the defaults plus the file's own); missing: the defaults. */
+  protectedPaths?: string[];
+  /** A change that deletes a test file never merges by itself (default true). */
+  forbidTestDeletion?: boolean;
   /** Why the file could not be read; auto-merge is off until it is fixed. */
   error?: string;
 }
