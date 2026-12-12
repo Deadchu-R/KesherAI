@@ -3,6 +3,7 @@ import { watchScopeAllows } from "./watch-tokens.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { ANDROID_APP_ORIGIN } from "@kesher/shared";
 import { isLocalRequest, isLoopback, markPairedDevice } from "./request-origin.js";
+import { registerDeviceSocket } from "./device-sockets.js";
 
 export { isLocalRequest, isLoopback, localHost, pairedDeviceIdOf, pairedDeviceOf } from "./request-origin.js";
 
@@ -195,7 +196,7 @@ export function registerRemoteAuth(
     if (request.method === "POST" && /^\/api\/remote-desktop\/decide\/[0-9a-f]{32}$/.test(path)) return;
     // A guest opening an invite link (guests.ts): the one-time token is the key; only this route takes it.
     if (/^\/api\/join\/[A-Za-z0-9_-]{32,64}(\/google)?$/.test(path) && (request.method === "GET" || request.method === "POST")) return;
-    // A watch trading its one-time pairing code for its own key (routes/watch-pairing.ts): the code is the key.
+    // A watch trading its one-time pairing code for its own key (routes/watch.ts): the code is the key.
     if (request.method === "POST" && path === "/api/watch/redeem") return;
     if (path === "/api/pair" || /^\/api\/pair\/[0-9a-f-]{36}$/.test(path)) {
       if (request.method === "POST" && path === "/api/pair") return;
@@ -230,6 +231,12 @@ export function registerRemoteAuth(
       return;
     }
     if (device) {
+      // A new device waits for approval on the computer (Trusted Devices): until the user allows it on
+      // Settings → Phone, it cannot open anything here — not a session, not a stream.
+      if (device.trust === "pending") {
+        await reply.code(403).send({ error: "This device is waiting for approval on the computer. Open KesherAI there and allow it.", code: "device-pending" });
+        return;
+      }
       // A connector key (for an AI app) opens KesherAI's MCP server and nothing else.
       if ((device as { scope?: string }).scope === "mcp" && path !== "/mcp") {
         await reply.code(403).send({ error: "This key is only for KesherAI's MCP server (/mcp)." });
@@ -250,6 +257,8 @@ export function registerRemoteAuth(
       devices!.seen(device, who);
       deviceOf.set(request.raw, device.name);
       markPairedDevice(request.raw, device.name, device.id);
+      // Its connection is remembered, so removing the device closes it at once (device-sockets.ts).
+      if (device.id) registerDeviceSocket(device.id, request.raw.socket);
       return;
     }
     if (shared && viaTunnel && devices?.devicesOnly()) {

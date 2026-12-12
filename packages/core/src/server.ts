@@ -185,7 +185,7 @@ import { WhisperEngine } from "./whisper.js";
 import { trainingRoutes } from "./routes/training.js";
 import { resetRoutes } from "./routes/reset.js";
 import { remoteDeviceRoutes } from "./routes/remote-devices.js";
-import { watchPairingRoutes } from "./routes/watch-pairing.js";
+import { watchRoutes } from "./routes/watch.js";
 import { guestRoutes } from "./routes/guests.js";
 import { CanvasStore } from "./canvas.js";
 import { GitHubAuth } from "./github.js";
@@ -1734,7 +1734,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // Paired devices (their own keys) and how the internet link lets them in: Settings → Phone.
   await remoteDeviceRoutes(app, services, deviceKeys, accessLog);
   // Paired watches: scoped keys for approvals only, and "Revoke watch" (Settings → Phone → Watches).
-  await watchPairingRoutes(app, {
+  await watchRoutes(app, {
     tokens: watchTokens,
     remoteEnabled: () => config.remote.enabled,
     port: () => config.port,

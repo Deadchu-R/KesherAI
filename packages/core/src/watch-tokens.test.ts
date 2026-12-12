@@ -6,7 +6,7 @@ import { join } from "node:path";
 import Fastify from "fastify";
 import { registerRemoteAuth } from "./auth.js";
 import { useSecretBox } from "./config.js";
-import { watchPairingRoutes, type WatchPendingApproval } from "./routes/watch-pairing.js";
+import { watchRoutes, type WatchPendingApproval } from "./watch.js";
 import { WATCH_IDLE_DAYS, WatchTokens, watchRisk, watchScopeAllows } from "./watch-tokens.js";
 
 async function tmp(): Promise<string> {
@@ -98,7 +98,7 @@ test("through the server: a watch reads and answers low-risk approvals, never ap
     const a = Fastify();
     registerRemoteAuth(a, () => "shared-token-123", {}, undefined, undefined, tokens);
     a.get("/api/settings", async () => ({ ok: true }));
-    await watchPairingRoutes(a, {
+    await watchRoutes(a, {
       tokens,
       remoteEnabled: () => true,
       port: () => 7420,

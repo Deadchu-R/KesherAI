@@ -51,7 +51,7 @@ sides together.
 ## Direct watch keys (PC side built; phone/watch side TODO)
 
 For a watch that talks to the computer itself (Wi-Fi/LTE, without the phone), the computer mints a key per watch
-(packages/core/src/watch-tokens.ts, routes in packages/core/src/routes/watch-pairing.ts, Settings → Phone → Watches).
+(packages/core/src/watch-tokens.ts, routes in packages/core/src/routes/watch.ts, Settings → Phone → Watches).
 
 - Pairing: the PC shows an 8-digit code and a QR code with `{v: 1, k: "kesher-watch", code, port, computer}` (no key in
   it). The watch sends `POST /api/watch/redeem {code, device}` once, on the home network or Tailscale (refused through

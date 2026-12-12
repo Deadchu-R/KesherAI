@@ -1,5 +1,5 @@
 /**
- * Watch pairing and the watch's own API (watch-tokens.ts; Settings → Phone → Watches):
+ * Watch pairing, revocation and the watch's own API (watch-tokens.ts; Settings → Phone → Watches):
  * - On this computer: open a pairing code (`POST /api/watch/pair`, shown as digits and a QR code), cancel it, list the
  *   paired watches, and "Revoke watch" (one or all; revoking also works from a paired phone).
  * - From the watch (no key yet): `POST /api/watch/redeem` {code, device} trades the code for its token, once. Only on
@@ -43,12 +43,12 @@ export interface WatchPairingDeps {
 const ONLY_HERE = { error: "Only available on this computer" };
 
 /**
- * Registers the watch pairing routes.
+ * Registers the watch pairing, revocation and approval routes.
  *
  * @param app - Fastify instance (the remote auth hook is already registered).
  * @param d - The watch tokens and the approvals.
  */
-export async function watchPairingRoutes(app: FastifyInstance, d: WatchPairingDeps): Promise<void> {
+export async function watchRoutes(app: FastifyInstance, d: WatchPairingDeps): Promise<void> {
   await d.tokens.load();
 
   /** The waiting approvals with their risk for a watch, oldest first. */

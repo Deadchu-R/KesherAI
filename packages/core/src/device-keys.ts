@@ -19,6 +19,11 @@ export interface DeviceKey {
    * `project:<id>:read|edit`: a guest in one shared project; the key opens only /api/guest/* (guests.ts).
    */
   scope?: string;
+  /**
+   * A device that paired with the shared token (`POST /api/remote/devices/exchange`) waits for approval on the
+   * computer before its key works; the user allows it on the Settings → Phone card. Absent = trusted already.
+   */
+  trust?: "pending" | "trusted";
   /** A guest who signed in with Google: their verified email (guests.ts). */
   email?: string;
   /** The phone app's language (it says so when it opens), for the notification buttons' labels. */
@@ -46,14 +51,27 @@ export class DeviceKeys {
    * @param name - What the device called itself.
    * @param scope - What the key may open (see DeviceKey.scope); none: everything.
    * @param email - A guest's verified email (Google sign-in).
+   * @param pending - The key waits for approval on the computer before it works (a new phone pairing).
    * @returns The key (given to the device once; only its hash is kept).
    */
-  async issue(name: string, scope?: DeviceKey["scope"], email?: string): Promise<string> {
+   async issue(name: string, scope?: DeviceKey["scope"], email?: string, pending = false): Promise<string> {
     const key = `kd_${randomBytes(32).toString("base64url")}`;
-    this.list().push({ id: randomUUID(), name: name.replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 40) || "Device", hash: hashOf(key), createdAt: new Date().toISOString(), ...(scope ? { scope } : {}), ...(email ? { email } : {}) });
+    this.list().push({ id: randomUUID(), name: name.replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 40) || "Device", hash: hashOf(key), createdAt: new Date().toISOString(), ...(scope ? { scope } : {}), ...(email ? { email } : {}), ...(pending ? { trust: "pending" as const } : {}) });
     await this.save();
     return key;
-  }
+   }
+
+   /**
+   * @param id - The device's id.
+   * @returns Whether it existed and was waiting for approval.
+   */
+   approve(id: string): boolean {
+    const d = this.list().find((x) => x.id === id);
+    if (!d || d.trust !== "pending") return false;
+    d.trust = "trusted";
+    void this.save().catch(() => undefined);
+    return true;
+   }
 
   /**
    * @param key - What a request presented.
