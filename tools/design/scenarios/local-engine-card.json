@@ -4,336 +4,340 @@
  "mocks": [],
  "boards": [
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "LocalEngineEmpty",
-   "title": "חיבורים › \"מנוע מקומי חיצוני\" ריק: כתובת (127.0.0.1:8080 כרמז), שם ומפתח לא חובה; \"בדוק חיבור\" ו\"הוסף\" כבויים עד שיש כתובת",
-   "titleEn": "Connections › \"External local engine\" empty: Address (127.0.0.1:8080 as a hint), optional Name and Key; Test and Add stay off until there is an address",
-   "route": "#/connections",
-   "height": {
-    "desktop": 900,
-    "phone": 1600
-   },
-   "mocks": [
-    {
-     "url": "**/api/providers",
-     "method": "GET",
-     "json": [
-      {
-       "id": "llamacpp",
-       "type": "openai-compatible",
-       "name": "llama.cpp (managed)",
-       "baseUrl": "http://127.0.0.1:8081/v1",
-       "location": "local",
-       "hasApiKey": false,
-       "healthy": true,
-       "autodetected": false
-      },
-      {
-       "id": "ollama",
-       "type": "openai-compatible",
-       "name": "Ollama",
-       "baseUrl": "http://127.0.0.1:11434/v1",
-       "location": "local",
-       "hasApiKey": false,
-       "healthy": true,
-       "autodetected": true
-      },
-      {
-       "id": "gemini",
-       "type": "openai-compatible",
-       "name": "Google Gemini",
-       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
-       "location": "cloud",
-       "hasApiKey": true,
-       "healthy": true,
-       "autodetected": false
-      },
-      {
-       "id": "openrouter",
-       "type": "openai-compatible",
-       "name": "OpenRouter",
-       "baseUrl": "https://openrouter.ai/api/v1",
-       "location": "cloud",
-       "hasApiKey": true,
-       "healthy": false,
-       "autodetected": false
-      }
-     ]
-    },
-    {
-     "url": "**/api/providers/presets",
-     "method": "GET",
-     "json": [
-      {
-       "config": {
-        "id": "openrouter",
-        "type": "openai-compatible",
-        "name": "OpenRouter",
-        "baseUrl": "https://openrouter.ai/api/v1",
-        "location": "cloud"
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "LocalEngineEmpty",
+       "title": "חיבורים › \"מנוע מקומי חיצוני\" ריק: כתובת, שם ומפתח לא חובה; \"בדוק חיבור\" ו\"הוסף\" כבויים עד שיש כתובת",
+       "titleEn": "Connections › \"External local engine\" empty: Address, optional Name and Key; Test and Add stay off until there is an address",
+       "route": "#/connections",
+       "height": {
+        "desktop": 900,
+        "phone": 1600
        },
-       "description": "Many cloud models behind one key",
-       "needsApiKey": true
+       "mocks": [
+        {
+         "url": "**/api/providers",
+         "method": "GET",
+         "json": [
+          {
+           "id": "llamacpp",
+           "type": "openai-compatible",
+           "name": "llama.cpp (managed)",
+           "baseUrl": "http://127.0.0.1:8081/v1",
+           "location": "local",
+           "hasApiKey": false,
+           "healthy": true,
+           "autodetected": false
+          },
+          {
+           "id": "ollama",
+           "type": "openai-compatible",
+           "name": "Ollama",
+           "baseUrl": "http://127.0.0.1:11434/v1",
+           "location": "local",
+           "hasApiKey": false,
+           "healthy": true,
+           "autodetected": true
+          },
+          {
+           "id": "gemini",
+           "type": "openai-compatible",
+           "name": "Google Gemini",
+           "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+           "location": "cloud",
+           "hasApiKey": true,
+           "healthy": true,
+           "autodetected": false
+          },
+          {
+           "id": "openrouter",
+           "type": "openai-compatible",
+           "name": "OpenRouter",
+           "baseUrl": "https://openrouter.ai/api/v1",
+           "location": "cloud",
+           "hasApiKey": true,
+           "healthy": false,
+           "autodetected": false
+          }
+         ]
+        },
+        {
+         "url": "**/api/providers/presets",
+         "method": "GET",
+         "json": [
+          {
+           "config": {
+            "id": "openrouter",
+            "type": "openai-compatible",
+            "name": "OpenRouter",
+            "baseUrl": "https://openrouter.ai/api/v1",
+            "location": "cloud"
+           },
+           "description": "Many cloud models behind one key",
+           "needsApiKey": true
+          },
+          {
+           "config": {
+            "id": "groq",
+            "type": "openai-compatible",
+            "name": "Groq",
+            "baseUrl": "https://api.groq.com/openai/v1",
+            "location": "cloud"
+           },
+           "description": "Fast cloud inference",
+           "needsApiKey": true
+          },
+          {
+           "config": {
+            "id": "lmstudio",
+            "type": "openai-compatible",
+            "name": "LM Studio",
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "location": "local"
+           },
+           "description": "LM Studio's local server"
+          }
+         ]
+        },
+        {
+         "url": "**/api/providers/types",
+         "method": "GET",
+         "json": [
+          {
+           "type": "openai-compatible",
+           "displayName": "OpenAI-compatible"
+          },
+          {
+           "type": "anthropic",
+           "displayName": "Anthropic"
+          },
+          {
+           "type": "google",
+           "displayName": "Google Gemini"
+          }
+         ]
+        },
+        {
+         "url": "**/api/plugins",
+         "method": "GET",
+         "json": [
+          {
+           "id": "kesher-roll",
+           "name": "Piano roll",
+           "version": "1.4.0",
+           "status": "loaded"
+          }
+         ]
+        }
+       ],
+       "steps": [
+        {
+         "local": {
+          "key": "kesher-token",
+          "value": "design"
+         }
+        },
+        {
+         "wait": "section.card:has(input[placeholder='127.0.0.1:8080'])"
+        },
+        {
+         "top": "section.card:has(input[placeholder='127.0.0.1:8080'])"
+        }
+       ],
+       "shot": {
+        "desktop": "section.card:has(input[placeholder='127.0.0.1:8080'])",
+        "phone": "section.card:has(input[placeholder='127.0.0.1:8080'])"
+       }
       },
-      {
-       "config": {
-        "id": "groq",
-        "type": "openai-compatible",
-        "name": "Groq",
-        "baseUrl": "https://api.groq.com/openai/v1",
-        "location": "cloud"
-       },
-       "description": "Fast cloud inference",
-       "needsApiKey": true
-      },
-      {
-       "config": {
-        "id": "lmstudio",
-        "type": "openai-compatible",
-        "name": "LM Studio",
-        "baseUrl": "http://127.0.0.1:1234/v1",
-        "location": "local"
-       },
-       "description": "LM Studio's local server"
-      }
-     ]
-    },
-    {
-     "url": "**/api/providers/types",
-     "method": "GET",
-     "json": [
-      {
-       "type": "openai-compatible",
-       "displayName": "OpenAI-compatible"
-      },
-      {
-       "type": "anthropic",
-       "displayName": "Anthropic"
-      },
-      {
-       "type": "google",
-       "displayName": "Google Gemini"
-      }
-     ]
-    },
-    {
-     "url": "**/api/plugins",
-     "method": "GET",
-     "json": [
-      {
-       "id": "kesher-roll",
-       "name": "Piano roll",
-       "version": "1.4.0",
-       "status": "loaded"
-      }
-     ]
-    }
-   ],
-   "steps": [
-    {
-     "local": {
-      "key": "kesher-token",
-      "value": "design"
-     }
-    },
-    {
-     "wait": "section.card:has(input[placeholder='127.0.0.1:8080'])"
-    },
-    {
-     "top": "section.card:has(input[placeholder='127.0.0.1:8080'])"
-    }
-   ],
-   "shot": {
-    "desktop": "section.card:has(input[placeholder='127.0.0.1:8080'])",
-    "phone": "section.card:has(input[placeholder='127.0.0.1:8080'])"
-   }
-  },
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "LocalEngineConnected",
-   "title": "בדיקה הצליחה: \"מחובר (38 ms). מודלים: …\" בירוק עם 6 מודלים ו-\"+3\"; המפתח מוסתר בנקודות",
-   "titleEn": "Test passed: \"Connected (38 ms). Models: …\" in green, six models and \"+3\"; the key is hidden as dots",
-   "route": "#/connections",
-   "height": {
-    "desktop": 900,
-    "phone": 1600
-   },
-   "mocks": [
-    {
-     "url": "**/api/providers",
-     "method": "GET",
-     "json": [
-      {
-       "id": "llamacpp",
-       "type": "openai-compatible",
-       "name": "llama.cpp (managed)",
-       "baseUrl": "http://127.0.0.1:8081/v1",
-       "location": "local",
-       "hasApiKey": false,
-       "healthy": true,
-       "autodetected": false
-      },
-      {
-       "id": "ollama",
-       "type": "openai-compatible",
-       "name": "Ollama",
-       "baseUrl": "http://127.0.0.1:11434/v1",
-       "location": "local",
-       "hasApiKey": false,
-       "healthy": true,
-       "autodetected": true
-      },
-      {
-       "id": "gemini",
-       "type": "openai-compatible",
-       "name": "Google Gemini",
-       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
-       "location": "cloud",
-       "hasApiKey": true,
-       "healthy": true,
-       "autodetected": false
-      },
-      {
-       "id": "openrouter",
-       "type": "openai-compatible",
-       "name": "OpenRouter",
-       "baseUrl": "https://openrouter.ai/api/v1",
-       "location": "cloud",
-       "hasApiKey": true,
-       "healthy": false,
-       "autodetected": false
-      }
-     ]
-    },
-    {
-     "url": "**/api/providers/presets",
-     "method": "GET",
-     "json": [
-      {
-       "config": {
-        "id": "openrouter",
-        "type": "openai-compatible",
-        "name": "OpenRouter",
-        "baseUrl": "https://openrouter.ai/api/v1",
-        "location": "cloud"
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "LocalEngineConnected",
+       "title": "בדיקה הצליחה: \"מחובר (38 ms). מודלים: …\" בירוק עם 6 מודלים ו-\"+3\"; שדה שם ומפתח מוסתר",
+       "titleEn": "Test passed: \"Connected (38 ms). Models: …\" in green, six models and \"+3\"; Name field and hidden key",
+       "route": "#/connections",
+       "height": {
+        "desktop": 900,
+        "phone": 1600
        },
-       "description": "Many cloud models behind one key",
-       "needsApiKey": true
+       "mocks": [
+        {
+         "url": "**/api/providers",
+         "method": "GET",
+         "json": [
+          {
+           "id": "llamacpp",
+           "type": "openai-compatible",
+           "name": "llama.cpp (managed)",
+           "baseUrl": "http://127.0.0.1:8081/v1",
+           "location": "local",
+           "hasApiKey": false,
+           "healthy": true,
+           "autodetected": false
+          },
+          {
+           "id": "ollama",
+           "type": "openai-compatible",
+           "name": "Ollama",
+           "baseUrl": "http://127.0.0.1:11434/v1",
+           "location": "local",
+           "hasApiKey": false,
+           "healthy": true,
+           "autodetected": true
+          },
+          {
+           "id": "gemini",
+           "type": "openai-compatible",
+           "name": "Google Gemini",
+           "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+           "location": "cloud",
+           "hasApiKey": true,
+           "healthy": true,
+           "autodetected": false
+          },
+          {
+           "id": "openrouter",
+           "type": "openai-compatible",
+           "name": "OpenRouter",
+           "baseUrl": "https://openrouter.ai/api/v1",
+           "location": "cloud",
+           "hasApiKey": true,
+           "healthy": false,
+           "autodetected": false
+          }
+         ]
+        },
+        {
+         "url": "**/api/providers/presets",
+         "method": "GET",
+         "json": [
+          {
+           "config": {
+            "id": "openrouter",
+            "type": "openai-compatible",
+            "name": "OpenRouter",
+            "baseUrl": "https://openrouter.ai/api/v1",
+            "location": "cloud"
+           },
+           "description": "Many cloud models behind one key",
+           "needsApiKey": true
+          },
+          {
+           "config": {
+            "id": "groq",
+            "type": "openai-compatible",
+            "name": "Groq",
+            "baseUrl": "https://api.groq.com/openai/v1",
+            "location": "cloud"
+           },
+           "description": "Fast cloud inference",
+           "needsApiKey": true
+          },
+          {
+           "config": {
+            "id": "lmstudio",
+            "type": "openai-compatible",
+            "name": "LM Studio",
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "location": "local"
+           },
+           "description": "LM Studio's local server"
+          }
+         ]
+        },
+        {
+         "url": "**/api/providers/types",
+         "method": "GET",
+         "json": [
+          {
+           "type": "openai-compatible",
+           "displayName": "OpenAI-compatible"
+          },
+          {
+           "type": "anthropic",
+           "displayName": "Anthropic"
+          },
+          {
+           "type": "google",
+           "displayName": "Google Gemini"
+          }
+         ]
+        },
+        {
+         "url": "**/api/plugins",
+         "method": "GET",
+         "json": [
+          {
+           "id": "kesher-roll",
+           "name": "Piano roll",
+           "version": "1.4.0",
+           "status": "loaded"
+          }
+         ]
+        },
+        {
+         "url": "**/api/providers/local-engine/test",
+         "method": "POST",
+         "json": {
+          "ok": true,
+          "models": [
+           "qwen3.8-27b-q4_k_m",
+           "gemma-4-31b-it",
+           "qwen3-coder-30b-a3b",
+           "dicta-lm-3.0-24b",
+           "hebatron-30b-a3b",
+           "llama-4-scout-17b",
+           "phi-5-mini",
+           "mistral-small-4",
+           "nomic-embed-v2"
+          ],
+          "ms": 38
+         }
+        }
+       ],
+       "steps": [
+        {
+         "local": {
+          "key": "kesher-token",
+          "value": "design"
+         }
+        },
+        {
+         "wait": "section.card:has(input[placeholder='127.0.0.1:8080'])"
+        },
+        {
+         "top": "section.card:has(input[placeholder='127.0.0.1:8080'])"
+        },
+        {
+         "fill": "section.card:has(input[placeholder='127.0.0.1:8080']) input[placeholder='127.0.0.1:8080']",
+         "value": "127.0.0.1:8080"
+        },
+        {
+         "fill": "section.card:has(input[placeholder='127.0.0.1:8080']) input[type=password]",
+         "value": "sk-local-PLACEHOLDER"
+        },
+        {
+         "fill": "section.card:has(input[placeholder='127.0.0.1:8080']) label:nth-child(2) input",
+         "value": "My Local Engine"
+        },
+        {
+         "click": "section.card:has(input[placeholder='127.0.0.1:8080']) button:not(.primary)"
+        },
+        {
+         "wait": "section.card:has(input[placeholder='127.0.0.1:8080']) p.good"
+        }
+       ],
+       "shot": {
+        "desktop": "section.card:has(input[placeholder='127.0.0.1:8080'])",
+        "phone": "section.card:has(input[placeholder='127.0.0.1:8080'])"
+       }
       },
-      {
-       "config": {
-        "id": "groq",
-        "type": "openai-compatible",
-        "name": "Groq",
-        "baseUrl": "https://api.groq.com/openai/v1",
-        "location": "cloud"
-       },
-       "description": "Fast cloud inference",
-       "needsApiKey": true
-      },
-      {
-       "config": {
-        "id": "lmstudio",
-        "type": "openai-compatible",
-        "name": "LM Studio",
-        "baseUrl": "http://127.0.0.1:1234/v1",
-        "location": "local"
-       },
-       "description": "LM Studio's local server"
-      }
-     ]
-    },
-    {
-     "url": "**/api/providers/types",
-     "method": "GET",
-     "json": [
-      {
-       "type": "openai-compatible",
-       "displayName": "OpenAI-compatible"
-      },
-      {
-       "type": "anthropic",
-       "displayName": "Anthropic"
-      },
-      {
-       "type": "google",
-       "displayName": "Google Gemini"
-      }
-     ]
-    },
-    {
-     "url": "**/api/plugins",
-     "method": "GET",
-     "json": [
-      {
-       "id": "kesher-roll",
-       "name": "Piano roll",
-       "version": "1.4.0",
-       "status": "loaded"
-      }
-     ]
-    },
-    {
-     "url": "**/api/providers/local-engine/test",
-     "method": "POST",
-     "json": {
-      "ok": true,
-      "models": [
-       "qwen3.8-27b-q4_k_m",
-       "gemma-4-31b-it",
-       "qwen3-coder-30b-a3b",
-       "dicta-lm-3.0-24b",
-       "hebatron-30b-a3b",
-       "llama-4-scout-17b",
-       "phi-5-mini",
-       "mistral-small-4",
-       "nomic-embed-v2"
-      ],
-      "ms": 38
-     }
-    }
-   ],
-   "steps": [
-    {
-     "local": {
-      "key": "kesher-token",
-      "value": "design"
-     }
-    },
-    {
-     "wait": "section.card:has(input[placeholder='127.0.0.1:8080'])"
-    },
-    {
-     "top": "section.card:has(input[placeholder='127.0.0.1:8080'])"
-    },
-    {
-     "fill": "section.card:has(input[placeholder='127.0.0.1:8080']) input[placeholder='127.0.0.1:8080']",
-     "value": "127.0.0.1:8080"
-    },
-    {
-     "fill": "section.card:has(input[placeholder='127.0.0.1:8080']) input[type=password]",
-     "value": "sk-local-PLACEHOLDER"
-    },
-    {
-     "click": "section.card:has(input[placeholder='127.0.0.1:8080']) button:not(.primary)"
-    },
-    {
-     "wait": "section.card:has(input[placeholder='127.0.0.1:8080']) p.good"
-    }
-   ],
-   "shot": {
-    "desktop": "section.card:has(input[placeholder='127.0.0.1:8080'])",
-    "phone": "section.card:has(input[placeholder='127.0.0.1:8080'])"
-   }
-  },
   {
    "viewports": [
     "desktop",
