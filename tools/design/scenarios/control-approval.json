@@ -152,8 +152,8 @@
    ],
    "locale": "he",
    "id": "ControlApprovalEditOpen",
-   "title": "כרטיס אישור אחרי \"ערוך\": תיבת \"הטקסט שייכתב במקום\" עם הטקסט המקורי, \"אשר את הגרסה הערוכה\" ו\"ביטול\"",
-   "titleEn": "Approval card after Edit: the \"text to type instead\" box with the original text, \"Allow the edited action\" and Cancel",
+       "title": "כרטיס אישור אחרי \"ערוך\": תיבה עם הטקסט המקורי, הסבר קטן \"KesherAI בודק...\", כפתורי \"אשר את הגרסה הערוכה\" ו\"ביטול\"",
+       "titleEn": "Approval card after Edit: a box with the original text, a small note \"KesherAI checks...\", buttons \"Allow the edited action\" and Cancel",
    "route": "#/c/he2",
    "height": {
     "desktop": 1100,
@@ -294,12 +294,160 @@
    ]
   },
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "ControlApprovalEditBlocked",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ControlApprovalEditWithNote",
+       "title": "כרטיס אישור אחרי \"ערוך\": תיבה עם 3 שורות, הסבר קטן \"KesherAI בודק...\" וכפתורים",
+       "titleEn": "Approval card after Edit: a 3-line box, small note \"KesherAI checks...\" and buttons",
+       "route": "#/c/he7",
+       "height": {
+        "desktop": 1100,
+        "phone": 1700
+       },
+       "mocks": [
+        {
+         "url": "**/api/conversations/he7",
+         "json": {
+          "id": "he7",
+          "projectId": null,
+          "title": "חיפוש באתר",
+          "kind": "chat",
+          "modelId": "qwen3-8b",
+          "mode": "ask",
+          "createdAt": {
+           "$ago": "20m"
+          },
+          "updatedAt": {
+           "$ago": "1m"
+          },
+          "messageCount": 3,
+          "session": {
+           "id": "he7",
+           "status": "waiting",
+           "modelId": "qwen3-8b",
+           "mode": "ask",
+           "pendingApprovals": [
+            "r1"
+           ],
+           "pendingQuestions": [],
+           "canUndo": false,
+           "grants": [],
+           "queued": []
+          },
+          "events": [
+           {
+            "seq": 1,
+            "at": {
+             "$ago": "6m"
+            },
+            "type": "user",
+            "text": "תמצא לי אוזניות עם ביטול רעשים עד 400 ש\"ח"
+           },
+           {
+            "seq": 2,
+            "at": {
+             "$ago": "5m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "אני מחפש באתר. לפני ההקלדה צריך את האישור שלך."
+           },
+           {
+            "seq": 3,
+            "at": {
+             "$ago": "1m"
+            },
+            "type": "approval_request",
+            "requestId": "r1",
+            "callId": "b1",
+            "name": "browser_type",
+            "input": {
+             "ref": "e7",
+             "text": "אוזניות אלחוטיות עם ביטול רעשים מתקדמות מאוד"
+            },
+            "preview": "type תיבת החיפוש",
+            "reason": "Manual mode: every browser action is asked.",
+            "purpose": "לחפש אוזניות עם ביטול רעשים בחנות",
+            "scope": "site:shop.example.com",
+            "control": {
+             "kind": "browser",
+             "verb": "type",
+             "site": "shop.example.com",
+             "target": "תיבת החיפוש",
+             "crop": "crop-search",
+             "why": [
+              "manual"
+             ],
+             "expiresAt": {
+              "$in": "252s"
+             },
+             "editField": "text"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/conversations/he7/helpers",
+         "json": {
+          "runs": [],
+          "agents": []
+         }
+        },
+        {
+         "url": "**/api/conversations/he7/events*",
+         "json": null
+        },
+        {
+         "url": "**/api/conversations/he7/approvals/r1/match",
+         "json": {
+          "required": false
+         }
+        },
+        {
+         "url": "**/api/control/seen",
+         "method": "POST",
+         "json": {
+          "ok": true
+         }
+        },
+        {
+         "url": "**/api/assets/crop-search*",
+         "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+         "contentType": "image/svg+xml"
+        }
+       ],
+       "steps": [
+        {
+         "local": {
+          "key": "kesher-token",
+          "value": "design"
+         }
+        },
+        {
+         "wait": ".cc-card"
+        },
+        {
+         "top": ".cc-card"
+        },
+        {
+         "click": ".cc-buttons button:has-text(\"ערוך\")"
+        },
+        {
+         "wait": ".cc-edit textarea"
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ControlApprovalEditBlocked",
    "title": "כרטיס אישור כשהעריכה נחסמה (409): \"העריכה נחסמה:\" עם הסיבה, והכרטיס ממשיך לחכות",
    "titleEn": "Approval card when the edit is refused (409): \"The edit was refused:\" with the reason, and the card keeps waiting",
    "route": "#/c/he5",
