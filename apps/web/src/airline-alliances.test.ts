@@ -19,6 +19,24 @@ test("alliances: a carrier by name, by code, and by a code in brackets; unknown 
   assert.equal(allianceOfCarrier(""), undefined);
 });
 
+test("alliances: a name with its code after it, with or without brackets, and a bare code", () => {
+  assert.equal(allianceOfCarrier("Aegean A3"), "star");
+  assert.equal(allianceOfCarrier("Aegean (A3)"), "star");
+  assert.equal(allianceOfCarrier("Aegean(A3)"), "star");
+  assert.equal(allianceOfCarrier("A3"), "star");
+  assert.equal(allianceOfCarrier("(A3)"), "star");
+  assert.equal(allianceOfCarrier("British Airways BA"), "oneworld");
+  assert.equal(allianceOfCarrier("Air France AF"), "skyteam");
+  // An unknown code after a known name still matches by the name; an unknown name with an unknown code matches none.
+  assert.equal(allianceOfCarrier("Turkish Airlines ZZ"), "star");
+  assert.equal(allianceOfCarrier("El Al LY"), undefined);
+  assert.equal(allianceOfCarrier("Wizz Air W6"), undefined);
+  // A name's own short last word is not read as a code.
+  assert.equal(allianceOfCarrier("EVA Air"), "star");
+  assert.equal(allianceOf("Aegean A3, Lufthansa LH"), "star");
+  assert.deepEqual(alliancesOf([row("y", "Aegean A3")]), [{ alliance: "star", count: 1 }]);
+});
+
 test("alliances: a mixed trip counts only when every carrier is in the same alliance", () => {
   assert.deepEqual(carriersOf("Lufthansa, Swiss + Austrian"), ["Lufthansa", "Swiss", "Austrian"]);
   assert.equal(allianceOf("Lufthansa, Swiss"), "star");

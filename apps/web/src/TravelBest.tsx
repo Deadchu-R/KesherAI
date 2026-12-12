@@ -8,6 +8,10 @@ import { amountText, durationText } from "./flight-filters";
 import { priceText, type FlightData, type FlightOption, type SecondCurrency } from "./flights-surface";
 import { L, dayText, openPage, openTravelPage } from "./travel-ui";
 import { BEST_MAX, bestCandidates, parseBest, parseDestinations, splitDeals, type BestData, type BestReason, type DatePair } from "./travel-best";
+// The cards use the flights styles (fl-row, fl-chip, fl-sf, fo-out): loaded here too, so the chat's best-option card
+// and panel are laid out even when the Travel page (which also loads them) was never opened.
+import "./flights.css";
+import "./flight-offers.css";
 import "./travel-best.css";
 
 /**
