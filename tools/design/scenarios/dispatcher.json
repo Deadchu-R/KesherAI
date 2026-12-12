@@ -223,10 +223,10 @@
    ]
   },
   {
-   "target": "hub",
-   "id": "DispatcherChatDesktop",
-   "title": "שיחת המתזמן בדף המשימות: מודל קטן על המעבד מציע העברות וסדר חדש בכרטיס עם החל / בטל",
-   "titleEn": "Dispatcher chat on the Tasks page: a small CPU model proposes moves and a new order in a card with Apply / Cancel",
+       "target": "hub",
+       "id": "DispatcherChatDesktop",
+       "title": "שיחת המתזמן: סטרימינג של תשובת המודל הקטן בחלון KesherAI עם בועת \"כותב…\" והצעת שינויים",
+       "titleEn": "Dispatcher chat: streaming the small model's reply in KesherAI's window with a \"Writing…\" bubble and a proposal card",
    "route": "/__d5/DispatcherChatDesktop.html",
    "viewports": [
     "desktop"
@@ -244,10 +244,10 @@
    ]
   },
   {
-   "target": "hub",
-   "id": "DispatcherChat",
-   "title": "שיחת המתזמן בטלפון: כרטיס ההצעה ברוחב מלא וכפתורי החל / בטל בגובה האגודל",
-   "titleEn": "Dispatcher chat on the phone: full-width proposal card with Apply / Cancel at thumb height",
+       "target": "hub",
+       "id": "DispatcherChat",
+       "title": "שיחת המתזמן בטלפון: סטרימינג של התשובה עם בועת \"כותב…\" וכפתורי החל / בטל בגובה האגודל",
+       "titleEn": "Dispatcher chat on the phone: streaming reply with a \"Writing…\" bubble and Apply / Cancel at thumb height",
    "route": "/__d5/DispatcherChat.html",
    "viewports": [
     "phone"
@@ -307,9 +307,31 @@
    ]
   },
   {
-   "id": "ChatDispatcherCard",
-   "title": "מתזמן המשימות בתוך צ'אט: כרטיס בהודעה אחרי dispatcher_status — שלוש המשימות הראשונות בתור, כל אחת עם הסיבה",
-   "titleEn": "Task dispatcher inside a chat: the card after dispatcher_status, the first three queued tasks, each with its reason",
+       "target": "hub",
+       "id": "DispatcherChatStreaming",
+       "title": "שיחת המתזמן: בועת \"כותב…\" עם טקסט חלקי בזמן סטרימינג של המודל הקטן בחלון KesherAI",
+       "titleEn": "Dispatcher chat: \"Writing…\" bubble with partial text while the small model streams in KesherAI's window",
+       "route": "/__d5/DispatcherChatDesktop.html",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "height": {
+        "desktop": 820,
+        "phone": 844
+       },
+       "mocks": [
+        {
+         "url": "**/__d5/DispatcherChatDesktop.html",
+         "body": "<!doctype html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>d5</title><style>\n:root{--bg:#121213;--panel:#18181a;--panel-2:#1f1f22;--raised:#29292d;--border:rgb(255 255 255/.07);--bs:rgb(255 255 255/.12);--text:#ededee;--text-2:#c6c6cb;--muted:#94949c;--accent:#98a3ff;--ink:#121213;--soft:rgb(152 163 255/.13);--good:#6fd3a5;--warn:#f2b66d;--bad:#f08a8a}\n*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Heebo,Rubik,system-ui,sans-serif;-webkit-font-smoothing:antialiased}\nbody{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}\n.card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px 20px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px}\nh2{margin:0;font-size:16px;font-weight:700}\n.msg{display:flex;flex-direction:column;gap:4px;padding:10px 14px;border-radius:14px;background:var(--panel-2);border:1px solid var(--border)}\n.msg.pc.writing{border-color:#98a3ff40;background:rgb(152 163 255/.08)}\n.msg p{margin:0;font-size:14px;line-height:1.5;color:var(--text)}\n.msg .small{font-size:12.5px;color:var(--muted)}\n.label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--accent);font-weight:600}\n.dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 1.2s ease-in-out infinite}\n@keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}\n</style></head><body><div class=\"card\"><h2>שיחה עם המתזמן</h2><div class=\"msg pc writing\"><p dir=\"auto\">המשימה הבאה היא סינון לפי רמה ביומן השימוש, כי היא דחופה ו-</p><span class=\"label\"><span class=\"dot\"></span> כותב…</span></div></div></body></html>",
+         "contentType": "text/html; charset=utf-8"
+        }
+       ]
+      },
+      {
+       "id": "ChatDispatcherCard",
+       "title": "מתזמן המשימות בתוך צ'אט: כרטיס בהודעה אחרי dispatcher_status — שלוש המשימות הראשונות בתור, כל אחת עם הסיבה",
+       "titleEn": "Task dispatcher inside a chat: the card after dispatcher_status, the first three queued tasks, each with its reason",
    "route": "#/c/c72",
    "viewports": [
     "desktop",
