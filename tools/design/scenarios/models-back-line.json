@@ -1,0 +1,955 @@
+{
+ "group": "מחשב · Computer",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "ModelsBackLineGame",
+   "title": "שורת המשחק בצ'אט: \"משחק רץ: המודלים המקומיים בהפסקה\" ולמה הוא נחשב משחק (כרטיס מסך 97%, סף 85%), עם ×",
+   "titleEn": "The chat's game line: \"A game is running: local models are paused\" and why it counts as a game (GPU 97%, limit 85%), with ×",
+   "route": "#/c/c371",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/light-profile",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "enabled": true,
+      "apps": [],
+      "unloaded": [],
+      "freed": [],
+      "waits": [],
+      "settings": {
+       "enabled": true,
+       "unloadGpu": true,
+       "keepCpuPool": false,
+       "pauseInbox": true,
+       "reloadWhenDone": true,
+       "programs": {}
+      },
+      "game": {
+       "active": true,
+       "apps": [
+        "Cyberpunk2077.exe"
+       ],
+       "since": {
+        "$agoMs": "25m"
+       },
+       "blocksLocal": true,
+       "message": {
+        "he": "🎮 משחק רץ (Cyberpunk 2077): המודלים המקומיים בהפסקה עד שייסגר",
+        "en": "🎮 A game is running (Cyberpunk 2077): local models are paused until it closes"
+       }
+      },
+      "why": [
+       {
+        "app": "Cyberpunk2077.exe",
+        "kind": "gpu",
+        "value": 97,
+        "limit": 85,
+        "vramMb": 9800
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c371",
+     "method": "GET",
+     "json": {
+      "id": "c371",
+      "projectId": null,
+      "title": "עבודה בזמן משחק",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c371",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "40m"
+        },
+        "type": "user",
+        "text": "תסכם לי את המחקר על המתזמן"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "39m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "סיכום: המתזמן מדרג משימות לפי דחיפות, סיכוי הצלחה ומקום פנוי."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c371/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c371/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".models-back-line"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ModelsBackLineBackCpu",
+   "title": "אחרי המשחק בלי מודלי GPU: \"המשחק נסגר — המודלים על המעבד והעבודה המקומית חזרו\"",
+   "titleEn": "After the game with no GPU models: \"The game closed: the CPU models and local work are back\"",
+   "route": "#/c/c371",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/light-profile",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "enabled": true,
+      "apps": [],
+      "unloaded": [],
+      "freed": [],
+      "waits": [],
+      "settings": {
+       "enabled": true,
+       "unloadGpu": true,
+       "keepCpuPool": false,
+       "pauseInbox": true,
+       "reloadWhenDone": true,
+       "programs": {}
+      },
+      "back": {
+       "at": {
+        "$agoMs": "2m"
+       },
+       "models": []
+      }
+     }
+    },
+    {
+     "url": "**/api/conversations/c371",
+     "method": "GET",
+     "json": {
+      "id": "c371",
+      "projectId": null,
+      "title": "עבודה בזמן משחק",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c371",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "40m"
+        },
+        "type": "user",
+        "text": "תסכם לי את המחקר על המתזמן"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "39m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "סיכום: המתזמן מדרג משימות לפי דחיפות, סיכוי הצלחה ומקום פנוי."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c371/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c371/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".models-back-line"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ModelsBackLineNone",
+   "title": "אין משחק ואין חזרה (או שהשורה נסגרה): הצ'אט בלי שורה בכלל — זה המצב הריק",
+   "titleEn": "No game and nothing came back (or the line was closed): the chat has no line at all, the empty state",
+   "route": "#/c/c371",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/light-profile",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "enabled": true,
+      "apps": [],
+      "unloaded": [],
+      "freed": [],
+      "waits": [],
+      "settings": {
+       "enabled": true,
+       "unloadGpu": true,
+       "keepCpuPool": false,
+       "pauseInbox": true,
+       "reloadWhenDone": true,
+       "programs": {}
+      }
+     }
+    },
+    {
+     "url": "**/api/conversations/c371",
+     "method": "GET",
+     "json": {
+      "id": "c371",
+      "projectId": null,
+      "title": "עבודה בזמן משחק",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c371",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "40m"
+        },
+        "type": "user",
+        "text": "תסכם לי את המחקר על המתזמן"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "39m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "סיכום: המתזמן מדרג משימות לפי דחיפות, סיכוי הצלחה ומקום פנוי."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c371/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c371/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "ModelsBackLineLoading",
+   "title": "בזמן ש-/api/light-profile עוד לא ענה: השורה לא מוצגת עד שהנתונים מגיעים; הצ'אט עצמו רגיל",
+   "titleEn": "While /api/light-profile has not answered: the line shows nothing until the data arrives; the chat itself is normal",
+   "route": "#/c/c371",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/light-profile",
+     "method": "GET",
+     "json": {},
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/conversations/c371",
+     "method": "GET",
+     "json": {
+      "id": "c371",
+      "projectId": null,
+      "title": "עבודה בזמן משחק",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c371",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "40m"
+        },
+        "type": "user",
+        "text": "תסכם לי את המחקר על המתזמן"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "39m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "סיכום: המתזמן מדרג משימות לפי דחיפות, סיכוי הצלחה ומקום פנוי."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c371/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c371/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "ModelsBackLineError",
+   "title": "/api/light-profile נכשל (500): השורה שקטה ולא מוצגת, בלי הודעת שגיאה; בחזרה לחלון היא שואלת שוב",
+   "titleEn": "/api/light-profile fails (500): the line stays silent and shows nothing, no error; it asks again when the window comes back",
+   "route": "#/c/c371",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/light-profile",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "internal"
+     }
+    },
+    {
+     "url": "**/api/conversations/c371",
+     "method": "GET",
+     "json": {
+      "id": "c371",
+      "projectId": null,
+      "title": "עבודה בזמן משחק",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c371",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "40m"
+        },
+        "type": "user",
+        "text": "תסכם לי את המחקר על המתזמן"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "39m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "סיכום: המתזמן מדרג משימות לפי דחיפות, סיכוי הצלחה ומקום פנוי."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c371/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c371/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "ModelsBackLineLongHe",
+   "title": "שורת משחק ארוכה בעברית עם שתי סיבות (מסך מלא וזיכרון): נשברת בתוך השורה ב-390 px וה-× נשאר בצד",
+   "titleEn": "A long Hebrew game line with two reasons (full screen and memory): wraps inside the line at 390 px, the × stays at the side",
+   "route": "#/c/c371",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/light-profile",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "enabled": true,
+      "apps": [],
+      "unloaded": [],
+      "freed": [],
+      "waits": [],
+      "settings": {
+       "enabled": true,
+       "unloadGpu": true,
+       "keepCpuPool": false,
+       "pauseInbox": true,
+       "reloadWhenDone": true,
+       "programs": {}
+      },
+      "game": {
+       "active": true,
+       "apps": [
+        "FlightSimulator2024.exe",
+        "obs64.exe"
+       ],
+       "since": {
+        "$agoMs": "25m"
+       },
+       "blocksLocal": true,
+       "message": {
+        "he": "🎮 משחק רץ (Microsoft Flight Simulator 2024 ועוד תוכנה אחת): המודלים המקומיים, תור המשימות ועבודת הרקע בהפסקה עד שהמשחק ייסגר",
+        "en": "A game is running (Microsoft Flight Simulator 2024 and one more program): local models, the task queue and background work are paused"
+       }
+      },
+      "why": [
+       {
+        "app": "FlightSimulator2024.exe",
+        "kind": "fullscreen"
+       },
+       {
+        "app": "obs64.exe",
+        "kind": "ram",
+        "value": 14,
+        "limit": 12
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c371",
+     "method": "GET",
+     "json": {
+      "id": "c371",
+      "projectId": null,
+      "title": "עבודה בזמן משחק",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c371",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "40m"
+        },
+        "type": "user",
+        "text": "תסכם לי את המחקר על המתזמן"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "39m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "סיכום: המתזמן מדרג משימות לפי דחיפות, סיכוי הצלחה ומקום פנוי."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c371/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c371/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".models-back-line"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ModelsBackLineEn",
+   "title": "The game line in English with its reason (graphics card 97%, limit 85%) and ×",
+   "titleEn": "The game line in English with its reason (graphics card 97%, limit 85%) and ×",
+   "route": "#/c/c372",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/light-profile",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "enabled": true,
+      "apps": [],
+      "unloaded": [],
+      "freed": [],
+      "waits": [],
+      "settings": {
+       "enabled": true,
+       "unloadGpu": true,
+       "keepCpuPool": false,
+       "pauseInbox": true,
+       "reloadWhenDone": true,
+       "programs": {}
+      },
+      "game": {
+       "active": true,
+       "apps": [
+        "Cyberpunk2077.exe"
+       ],
+       "since": {
+        "$agoMs": "25m"
+       },
+       "blocksLocal": true,
+       "message": {
+        "he": "🎮 משחק רץ (Cyberpunk 2077): המודלים המקומיים בהפסקה עד שייסגר",
+        "en": "🎮 A game is running (Cyberpunk 2077): local models are paused until it closes"
+       }
+      },
+      "why": [
+       {
+        "app": "Cyberpunk2077.exe",
+        "kind": "gpu",
+        "value": 97,
+        "limit": 85,
+        "vramMb": 9800
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c372",
+     "method": "GET",
+     "json": {
+      "id": "c372",
+      "projectId": null,
+      "title": "Work during a game",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c372",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "40m"
+        },
+        "type": "user",
+        "text": "Sum up the scheduler research"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "39m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Summary: the scheduler ranks tasks by urgency, chance of success and free room."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c372/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c372/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".models-back-line"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ModelsBackLineBackEn",
+   "title": "השורה אחרי המשחק באנגלית, עם שני מודלים בשם",
+   "titleEn": "The after-game line in English: \"The game closed: the models are back (Qwen3.8-27B, gemma-4-12b)\"",
+   "route": "#/c/c372",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/light-profile",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "enabled": true,
+      "apps": [],
+      "unloaded": [],
+      "freed": [],
+      "waits": [],
+      "settings": {
+       "enabled": true,
+       "unloadGpu": true,
+       "keepCpuPool": false,
+       "pauseInbox": true,
+       "reloadWhenDone": true,
+       "programs": {}
+      },
+      "back": {
+       "at": {
+        "$agoMs": "2m"
+       },
+       "models": [
+        "Qwen3.8-27B",
+        "gemma-4-12b"
+       ]
+      }
+     }
+    },
+    {
+     "url": "**/api/conversations/c372",
+     "method": "GET",
+     "json": {
+      "id": "c372",
+      "projectId": null,
+      "title": "Work during a game",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c372",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "40m"
+        },
+        "type": "user",
+        "text": "Sum up the scheduler research"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "39m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Summary: the scheduler ranks tasks by urgency, chance of success and free room."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c372/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c372/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".models-back-line"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}

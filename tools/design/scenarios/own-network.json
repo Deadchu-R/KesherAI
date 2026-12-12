@@ -1,0 +1,959 @@
+{
+ "group": "פרטיות · Privacy",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "OwnNetworkSettings",
+   "title": "הגדרות › פרטיות: \"רשת ה-Tailscale שלי\" עם tail1234 שמור, ההסבר על ‎*.ts.net‎, השדה ו\"שמור\" כבוי עד שינוי",
+   "titleEn": "Settings › Privacy: \"My Tailscale network\" with tail1234 saved, the *.ts.net note, the field and Save off until a change",
+   "route": "#/settings/privacy",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/own-network",
+     "method": "GET",
+     "json": {
+      "tailnet": "tail1234"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#own-network"
+    },
+    {
+     "top": "#own-network"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "OwnNetworkSettingsEmpty",
+   "title": "אין רשת שמורה: השדה ריק עם הדוגמה tail1234.ts.net — אף כתובת ts.net לא נחשבת שלך",
+   "titleEn": "No network saved: the empty field with the tail1234.ts.net example; no ts.net address counts as yours",
+   "route": "#/settings/privacy",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/own-network",
+     "method": "GET",
+     "json": {
+      "tailnet": ""
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#own-network"
+    },
+    {
+     "top": "#own-network"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "OwnNetworkSettingsInvalid",
+   "title": "שם לא תקין בשדה: הודעה באדום \"זה לא שם של רשת Tailscale\" ו\"שמור\" כבוי",
+   "titleEn": "An invalid name in the field: the red \"That is not a Tailscale network name\" note and Save off",
+   "route": "#/settings/privacy",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/own-network",
+     "method": "GET",
+     "json": {
+      "tailnet": "tail1234"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#own-network"
+    },
+    {
+     "top": "#own-network"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "fill": "#own-network input",
+     "value": "my home/net!"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "OwnNetworkSettingsNormalize",
+   "title": "כתובת מלאה בשדה: \"יישמר כ tail9876\" ו\"שמור\" פעיל",
+   "titleEn": "A full address in the field: \"Will be saved as tail9876\" and Save on",
+   "route": "#/settings/privacy",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/own-network",
+     "method": "GET",
+     "json": {
+      "tailnet": "tail1234"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#own-network"
+    },
+    {
+     "top": "#own-network"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "fill": "#own-network input",
+     "value": "https://pc.Tail9876.ts.net/"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "OwnNetworkSettingsLoading",
+   "title": "בזמן ש-/api/own-network עוד לא ענה (או נכשל): הכרטיס בהגדרות לא מוצג עד שהנתונים מגיעים",
+   "titleEn": "While /api/own-network has not answered (or failed): the Settings card shows nothing until the data arrives",
+   "route": "#/settings/privacy",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/own-network",
+     "method": "GET",
+     "json": {
+      "tailnet": "tail1234"
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "OwnNetworkChatCard",
+   "title": "הכרטיס בצ'אט אחרי own_network_status: \"הרשת שלי: tail1234\" ו\"פתיחה\"",
+   "titleEn": "The chat card after own_network_status: \"My network: tail1234\" and Open",
+   "route": "#/c/c391",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/own-network",
+     "method": "GET",
+     "json": {
+      "tailnet": "tail1234"
+     }
+    },
+    {
+     "url": "**/api/conversations/c391",
+     "method": "GET",
+     "json": {
+      "id": "c391",
+      "projectId": null,
+      "title": "הרשת שלי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c391",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "איזו רשת Tailscale נחשבת שלי?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c391t",
+        "name": "own_network_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c391t",
+        "name": "own_network_status",
+        "ok": true,
+        "output": "Your network: tail1234.ts.net.",
+        "surface": {
+         "kind": "own-network",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c391/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c391/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card.status-done"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "OwnNetworkChatPanel",
+   "title": "הפאנל (בטלפון מסך מלא): ההסבר, מה שמור, והטופס עם \"שמור\" — אותו טופס כמו בהגדרות",
+   "titleEn": "The panel (full screen on the phone): the note, what is saved and the form with Save, the same form as Settings",
+   "route": "#/c/c391",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/own-network",
+     "method": "GET",
+     "json": {
+      "tailnet": "tail1234"
+     }
+    },
+    {
+     "url": "**/api/conversations/c391",
+     "method": "GET",
+     "json": {
+      "id": "c391",
+      "projectId": null,
+      "title": "הרשת שלי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c391",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "איזו רשת Tailscale נחשבת שלי?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c391t",
+        "name": "own_network_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c391t",
+        "name": "own_network_status",
+        "ok": true,
+        "output": "Your network: tail1234.ts.net.",
+        "surface": {
+         "kind": "own-network",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c391/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c391/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card .item-card-open"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".own-network-panel .own-network-form"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "OwnNetworkChatLoading",
+   "title": "הכרטיס בצ'אט בזמן טעינה: שורות טעינה בתוך הכרטיס",
+   "titleEn": "The chat card while it loads: loading rows inside the card",
+   "route": "#/c/c391",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/own-network",
+     "method": "GET",
+     "json": {
+      "tailnet": "tail1234"
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/conversations/c391",
+     "method": "GET",
+     "json": {
+      "id": "c391",
+      "projectId": null,
+      "title": "הרשת שלי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c391",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "איזו רשת Tailscale נחשבת שלי?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c391t",
+        "name": "own_network_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c391t",
+        "name": "own_network_status",
+        "ok": true,
+        "output": "Your network: tail1234.ts.net.",
+        "surface": {
+         "kind": "own-network",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c391/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c391/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card.status-loading"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "OwnNetworkChatError",
+   "title": "/api/own-network נכשל (500): \"לא נטען\" עם הסיבה ו\"נסו שוב\" בכרטיס",
+   "titleEn": "/api/own-network fails (500): \"Could not load\" with the reason and Try again in the card",
+   "route": "#/c/c391",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/own-network",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "internal"
+     }
+    },
+    {
+     "url": "**/api/conversations/c391",
+     "method": "GET",
+     "json": {
+      "id": "c391",
+      "projectId": null,
+      "title": "הרשת שלי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c391",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "איזו רשת Tailscale נחשבת שלי?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c391t",
+        "name": "own_network_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c391t",
+        "name": "own_network_status",
+        "ok": true,
+        "output": "Your network: tail1234.ts.net.",
+        "surface": {
+         "kind": "own-network",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c391/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c391/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card.status-error"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "OwnNetworkLongName",
+   "title": "שם רשת ארוך מאוד בשדה ובשורת \"הרשת שלי\": LTR, נשבר בתוך הפאנל ב-390 px ולא יוצא ממנו",
+   "titleEn": "A very long network name in the field and the My network line: LTR, wraps inside the panel at 390 px and never leaves it",
+   "route": "#/c/c391",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/own-network",
+     "method": "GET",
+     "json": {
+      "tailnet": "family-home-office-network-tail-0123456789abcdef"
+     }
+    },
+    {
+     "url": "**/api/conversations/c391",
+     "method": "GET",
+     "json": {
+      "id": "c391",
+      "projectId": null,
+      "title": "הרשת שלי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c391",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "איזו רשת Tailscale נחשבת שלי?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c391t",
+        "name": "own_network_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c391t",
+        "name": "own_network_status",
+        "ok": true,
+        "output": "Your network: tail1234.ts.net.",
+        "surface": {
+         "kind": "own-network",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c391/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c391/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card .item-card-open"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".own-network-panel .own-network-form"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "OwnNetworkEn",
+   "title": "My Tailscale network in English, in Settings › Privacy: the note, tail1234 saved and Save",
+   "titleEn": "My Tailscale network in English, in Settings › Privacy: the note, tail1234 saved and Save",
+   "route": "#/settings/privacy",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/own-network",
+     "method": "GET",
+     "json": {
+      "tailnet": "tail1234"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#own-network"
+    },
+    {
+     "top": "#own-network"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "OwnNetworkChatPanelEn",
+   "title": "The panel in English from the chat, with nothing saved: \"Not set: no ts.net address counts as yours.\"",
+   "titleEn": "The panel in English from the chat, with nothing saved: \"Not set: no ts.net address counts as yours.\"",
+   "route": "#/c/c392",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/own-network",
+     "method": "GET",
+     "json": {
+      "tailnet": ""
+     }
+    },
+    {
+     "url": "**/api/conversations/c392",
+     "method": "GET",
+     "json": {
+      "id": "c392",
+      "projectId": null,
+      "title": "My network",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c392",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "Which Tailscale network counts as mine?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c392t",
+        "name": "own_network_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c392t",
+        "name": "own_network_status",
+        "ok": true,
+        "output": "Your network: tail1234.ts.net.",
+        "surface": {
+         "kind": "own-network",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c392/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c392/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card .item-card-open"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".own-network-panel .own-network-form"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

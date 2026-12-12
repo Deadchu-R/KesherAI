@@ -1,0 +1,725 @@
+{
+ "group": "למפתחים · Developers",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "ApiKeysDefault",
+   "title": "הגדרות › למפתחים: API ומפתחות גישה — לשונית OpenAI עם הכתובת, שלושה מפתחות (kai-demo…) עם שימוש אחרון וביטול",
+   "titleEn": "Settings › For developers: API and access keys — the OpenAI tab with the address, three keys (kai-demo…) with last use and Revoke",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/api-keys",
+     "method": "GET",
+     "json": {
+      "keys": [
+       {
+        "id": "k1",
+        "name": "Cursor בלפטופ",
+        "prefix": "kai-demo1",
+        "createdAt": {
+         "$ago": "20d"
+        },
+        "lastUsedAt": {
+         "$ago": "12m"
+        },
+        "uses": 418
+       },
+       {
+        "id": "k2",
+        "name": "Claude Code",
+        "prefix": "kai-demo2",
+        "createdAt": {
+         "$ago": "6d"
+        },
+        "lastUsedAt": {
+         "$ago": "2h"
+        },
+        "uses": 37
+       },
+       {
+        "id": "k3",
+        "name": "Unity AI Gateway",
+        "prefix": "kai-demo3",
+        "createdAt": {
+         "$ago": "1d"
+        }
+       }
+      ],
+      "requireKeyLocally": false,
+      "base": "http://127.0.0.1:4317"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "top": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ApiKeysEmpty",
+   "title": "אין מפתחות עדיין: הדוגמה עם kai-… במקום מפתח, שדה שם האפליקציה ו\"צור מפתח\" כבוי עד שיש שם",
+   "titleEn": "No keys yet: the example with kai-… instead of a key, the app name field and Create key off until a name is typed",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/api-keys",
+     "method": "GET",
+     "json": {
+      "keys": [],
+      "requireKeyLocally": false,
+      "base": "http://127.0.0.1:4317"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "top": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ApiKeysFresh",
+   "title": "מפתח חדש נוצר: \"העתיקו אותו עכשיו, הוא לא יוצג שוב\" עם מפתח הדמו ו\"העתק\"; הדוגמה מציגה אותו",
+   "titleEn": "A new key was made: \"copy it now, it is not shown again\" with the demo key and Copy; the example shows it",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/api-keys",
+     "method": "POST",
+     "json": {
+      "key": "kai-…demo-placeholder-not-a-real-key",
+      "entry": {
+       "id": "k1",
+       "name": "Cursor בלפטופ",
+       "prefix": "kai-demo1",
+       "createdAt": {
+        "$ago": "20d"
+       },
+       "lastUsedAt": {
+        "$ago": "12m"
+       },
+       "uses": 418
+      }
+     }
+    },
+    {
+     "url": "**/api/api-keys",
+     "method": "GET",
+     "json": {
+      "keys": [
+       {
+        "id": "k1",
+        "name": "Cursor בלפטופ",
+        "prefix": "kai-demo1",
+        "createdAt": {
+         "$ago": "20d"
+        },
+        "lastUsedAt": {
+         "$ago": "12m"
+        },
+        "uses": 418
+       },
+       {
+        "id": "k2",
+        "name": "Claude Code",
+        "prefix": "kai-demo2",
+        "createdAt": {
+         "$ago": "6d"
+        },
+        "lastUsedAt": {
+         "$ago": "2h"
+        },
+        "uses": 37
+       },
+       {
+        "id": "k3",
+        "name": "Unity AI Gateway",
+        "prefix": "kai-demo3",
+        "createdAt": {
+         "$ago": "1d"
+        }
+       }
+      ],
+      "requireKeyLocally": false,
+      "base": "http://127.0.0.1:4317"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "top": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "fill": "section.card:has(input[placeholder*=Cursor]) form input",
+     "value": "Cursor בלפטופ"
+    },
+    {
+     "click": "section.card:has(input[placeholder*=Cursor]) form button[type=submit]"
+    },
+    {
+     "wait": ".key-fresh"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ApiKeysClaudeTab",
+   "title": "לשונית Claude Code: ANTHROPIC_BASE_URL ו-ANTHROPIC_AUTH_TOKEN בקופסת קוד LTR, וההערה על המודל הפעיל",
+   "titleEn": "The Claude Code tab: ANTHROPIC_BASE_URL and ANTHROPIC_AUTH_TOKEN in an LTR code box, and the note on the active model",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/api-keys",
+     "method": "GET",
+     "json": {
+      "keys": [
+       {
+        "id": "k1",
+        "name": "Cursor בלפטופ",
+        "prefix": "kai-demo1",
+        "createdAt": {
+         "$ago": "20d"
+        },
+        "lastUsedAt": {
+         "$ago": "12m"
+        },
+        "uses": 418
+       },
+       {
+        "id": "k2",
+        "name": "Claude Code",
+        "prefix": "kai-demo2",
+        "createdAt": {
+         "$ago": "6d"
+        },
+        "lastUsedAt": {
+         "$ago": "2h"
+        },
+        "uses": 37
+       },
+       {
+        "id": "k3",
+        "name": "Unity AI Gateway",
+        "prefix": "kai-demo3",
+        "createdAt": {
+         "$ago": "1d"
+        }
+       }
+      ],
+      "requireKeyLocally": false,
+      "base": "http://127.0.0.1:4317"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "top": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": "section.card:has(input[placeholder*=Cursor]) .seg [role=tab]:nth-child(3)"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ApiKeysLog",
+   "title": "\"בקשות אחרונות\" פתוח: שעה, מי, נתיב, מודל, סטטוס (401 באדום) וזמן; הטבלה לא יוצאת מהכרטיס ב-390 px",
+   "titleEn": "Recent requests open: time, caller, path, model, status (401 in red) and time taken; the table stays inside the card at 390 px",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1200,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/api-keys",
+     "method": "GET",
+     "json": {
+      "keys": [
+       {
+        "id": "k1",
+        "name": "Cursor בלפטופ",
+        "prefix": "kai-demo1",
+        "createdAt": {
+         "$ago": "20d"
+        },
+        "lastUsedAt": {
+         "$ago": "12m"
+        },
+        "uses": 418
+       },
+       {
+        "id": "k2",
+        "name": "Claude Code",
+        "prefix": "kai-demo2",
+        "createdAt": {
+         "$ago": "6d"
+        },
+        "lastUsedAt": {
+         "$ago": "2h"
+        },
+        "uses": 37
+       },
+       {
+        "id": "k3",
+        "name": "Unity AI Gateway",
+        "prefix": "kai-demo3",
+        "createdAt": {
+         "$ago": "1d"
+        }
+       }
+      ],
+      "requireKeyLocally": false,
+      "base": "http://127.0.0.1:4317"
+     }
+    },
+    {
+     "url": "**/api/api-keys/log",
+     "method": "GET",
+     "json": [
+      {
+       "at": {
+        "$ago": "2m"
+       },
+       "caller": "Cursor בלפטופ",
+       "method": "POST",
+       "path": "/v1/chat/completions",
+       "model": "llamacpp/qwen3-coder-30b",
+       "status": 200,
+       "ms": 2140
+      },
+      {
+       "at": {
+        "$ago": "9m"
+       },
+       "caller": "Claude Code",
+       "method": "POST",
+       "path": "/v1/messages",
+       "model": "google/gemini-flash-latest",
+       "status": 200,
+       "ms": 640
+      },
+      {
+       "at": {
+        "$ago": "15m"
+       },
+       "caller": "unknown",
+       "method": "GET",
+       "path": "/v1/models",
+       "status": 401,
+       "ms": 3
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "top": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": "section.card:has(input[placeholder*=Cursor]) details summary"
+    },
+    {
+     "wait": ".api-log"
+    },
+    {
+     "scroll": ".api-log"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ApiKeysLogEmpty",
+   "title": "\"בקשות אחרונות\" פתוח בלי בקשות: \"עוד אין.\"",
+   "titleEn": "Recent requests open with none: \"None yet.\"",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/api-keys",
+     "method": "GET",
+     "json": {
+      "keys": [
+       {
+        "id": "k1",
+        "name": "Cursor בלפטופ",
+        "prefix": "kai-demo1",
+        "createdAt": {
+         "$ago": "20d"
+        },
+        "lastUsedAt": {
+         "$ago": "12m"
+        },
+        "uses": 418
+       },
+       {
+        "id": "k2",
+        "name": "Claude Code",
+        "prefix": "kai-demo2",
+        "createdAt": {
+         "$ago": "6d"
+        },
+        "lastUsedAt": {
+         "$ago": "2h"
+        },
+        "uses": 37
+       },
+       {
+        "id": "k3",
+        "name": "Unity AI Gateway",
+        "prefix": "kai-demo3",
+        "createdAt": {
+         "$ago": "1d"
+        }
+       }
+      ],
+      "requireKeyLocally": false,
+      "base": "http://127.0.0.1:4317"
+     }
+    },
+    {
+     "url": "**/api/api-keys/log",
+     "method": "GET",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "top": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": "section.card:has(input[placeholder*=Cursor]) details summary"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "ApiKeysLoading",
+   "title": "בזמן ש-/api/api-keys עוד לא ענה: הכרטיס לא מוצג עד שהנתונים מגיעים; שאר כרטיסי המפתחים רגילים",
+   "titleEn": "While /api/api-keys has not answered: the card shows nothing until the data arrives; the other developer cards are normal",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/api-keys",
+     "method": "GET",
+     "json": {
+      "keys": [
+       {
+        "id": "k1",
+        "name": "Cursor בלפטופ",
+        "prefix": "kai-demo1",
+        "createdAt": {
+         "$ago": "20d"
+        },
+        "lastUsedAt": {
+         "$ago": "12m"
+        },
+        "uses": 418
+       },
+       {
+        "id": "k2",
+        "name": "Claude Code",
+        "prefix": "kai-demo2",
+        "createdAt": {
+         "$ago": "6d"
+        },
+        "lastUsedAt": {
+         "$ago": "2h"
+        },
+        "uses": 37
+       },
+       {
+        "id": "k3",
+        "name": "Unity AI Gateway",
+        "prefix": "kai-demo3",
+        "createdAt": {
+         "$ago": "1d"
+        }
+       }
+      ],
+      "requireKeyLocally": false,
+      "base": "http://127.0.0.1:4317"
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "ApiKeysError",
+   "title": "/api/api-keys נכשל (500): הכרטיס לא מוצג בכלל, בלי הודעה",
+   "titleEn": "/api/api-keys fails (500): the card is not shown at all, no message",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/api-keys",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "internal"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "ApiKeysLongHe",
+   "title": "שמות אפליקציות ארוכים בעברית ודרישת מפתח מקומית מסומנת: השורות נשברות ו\"ביטול\" נשאר בתוך הכרטיס ב-390 px",
+   "titleEn": "Long Hebrew app names and the local key check on: rows wrap and Revoke stays inside the card at 390 px",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/api-keys",
+     "method": "GET",
+     "json": {
+      "keys": [
+       {
+        "id": "k1",
+        "name": "העוזר לכתיבת קוד בלפטופ של המשרד בקומה השלישית",
+        "prefix": "kai-demo1",
+        "createdAt": {
+         "$ago": "20d"
+        },
+        "lastUsedAt": {
+         "$ago": "12m"
+        },
+        "uses": 418
+       },
+       {
+        "id": "k2",
+        "name": "סקריפט הגיבוי הלילי שמסכם את היומנים ושולח דוח בבוקר",
+        "prefix": "kai-demo2",
+        "createdAt": {
+         "$ago": "6d"
+        },
+        "lastUsedAt": {
+         "$ago": "2h"
+        },
+        "uses": 37
+       }
+      ],
+      "requireKeyLocally": true,
+      "base": "http://127.0.0.1:4317"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "top": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ApiKeysEn",
+   "title": "API and app access keys in English: the Unity AI tab with its Gateway steps, three demo keys and the local key check",
+   "titleEn": "API and app access keys in English: the Unity AI tab with its Gateway steps, three demo keys and the local key check",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/api-keys",
+     "method": "GET",
+     "json": {
+      "keys": [
+       {
+        "id": "k1",
+        "name": "Cursor בלפטופ",
+        "prefix": "kai-demo1",
+        "createdAt": {
+         "$ago": "20d"
+        },
+        "lastUsedAt": {
+         "$ago": "12m"
+        },
+        "uses": 418
+       },
+       {
+        "id": "k2",
+        "name": "Claude Code",
+        "prefix": "kai-demo2",
+        "createdAt": {
+         "$ago": "6d"
+        },
+        "lastUsedAt": {
+         "$ago": "2h"
+        },
+        "uses": 37
+       },
+       {
+        "id": "k3",
+        "name": "Unity AI Gateway",
+        "prefix": "kai-demo3",
+        "createdAt": {
+         "$ago": "1d"
+        }
+       }
+      ],
+      "requireKeyLocally": false,
+      "base": "http://127.0.0.1:4317"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "top": "section.card:has(input[placeholder*=Cursor])"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": "section.card:has(input[placeholder*=Cursor]) .seg [role=tab]:nth-child(4)"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}

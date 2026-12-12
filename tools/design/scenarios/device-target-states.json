@@ -1,0 +1,1195 @@
+{
+ "group": "המחשב · Computer",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "DeviceTargetCardLoading",
+   "title": "הכרטיס בצ'אט בזמן ש-/api/devices/target עוד לא ענה: שורות טעינה בתוך הכרטיס, הכותרת ו\"פתיחה\" כבר שם",
+   "titleEn": "The chat card while /api/devices/target has not answered: loading rows inside the card; the title and Open are already there",
+   "route": "#/c/c381",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices/target*",
+     "method": "GET",
+     "json": {
+      "target": "peer",
+      "reason": "battery",
+      "heavy": true,
+      "id": "pc1",
+      "name": "Desk-PC",
+      "here": {
+       "ramMb": 16384,
+       "vramMb": 4096,
+       "battery": true,
+       "power": "battery"
+      },
+      "me": "Laptop"
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": false,
+      "syncSettings": true,
+      "me": {
+       "id": "lap",
+       "name": "Laptop"
+      },
+      "lastRun": {
+       "$ago": "2m"
+      },
+      "error": null,
+      "devices": [
+       {
+        "id": "pc1",
+        "name": "Desk-PC",
+        "platform": "win32",
+        "gpu": "NVIDIA GeForce RTX 3090",
+        "me": false,
+        "online": true,
+        "models": 14,
+        "lastSeen": {
+         "$ago": "3m"
+        },
+        "profile": {
+         "ramMb": 65536,
+         "vramMb": 24576,
+         "power": "ac"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c381",
+     "method": "GET",
+     "json": {
+      "id": "c381",
+      "projectId": null,
+      "title": "איפה זה ירוץ?",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c381",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "אם אבקש תמונה עכשיו, איפה היא תרוץ?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c381t",
+        "name": "device_target_status",
+        "input": {
+         "kind": "image"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c381t",
+        "name": "device_target_status",
+        "ok": true,
+        "output": "A heavy image job goes to Desk-PC because this computer is on battery.",
+        "surface": {
+         "kind": "device-target",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          },
+          "job": "image"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c381/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c381/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card.status-loading"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DeviceTargetCardError",
+   "title": "/api/devices/target נכשל (500): \"לא נטען\" עם הסיבה ו\"נסו שוב\" בתוך הכרטיס",
+   "titleEn": "/api/devices/target fails (500): \"Could not load\" with the reason and Try again inside the card",
+   "route": "#/c/c381",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices/target*",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "devices: no answer from Desk-PC"
+     }
+    },
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": false,
+      "syncSettings": true,
+      "me": {
+       "id": "lap",
+       "name": "Laptop"
+      },
+      "lastRun": {
+       "$ago": "2m"
+      },
+      "error": null,
+      "devices": [
+       {
+        "id": "pc1",
+        "name": "Desk-PC",
+        "platform": "win32",
+        "gpu": "NVIDIA GeForce RTX 3090",
+        "me": false,
+        "online": true,
+        "models": 14,
+        "lastSeen": {
+         "$ago": "3m"
+        },
+        "profile": {
+         "ramMb": 65536,
+         "vramMb": 24576,
+         "power": "ac"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c381",
+     "method": "GET",
+     "json": {
+      "id": "c381",
+      "projectId": null,
+      "title": "איפה זה ירוץ?",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c381",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "אם אבקש תמונה עכשיו, איפה היא תרוץ?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c381t",
+        "name": "device_target_status",
+        "input": {
+         "kind": "image"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c381t",
+        "name": "device_target_status",
+        "ok": true,
+        "output": "A heavy image job goes to Desk-PC because this computer is on battery.",
+        "surface": {
+         "kind": "device-target",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          },
+          "job": "image"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c381/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c381/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card.status-error"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DeviceTargetPanelError",
+   "title": "הפאנל כשהבדיקה נכשלה: בחירת סוג העבודה והמחשב לצ'אט נשארות, ובמקום התשובה \"לא נטען\" ונסו שוב",
+   "titleEn": "The panel when the check failed: the job kind and this chat's computer pickers stay; Could not load and Try again replace the answer",
+   "route": "#/c/c381",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices/target*",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "devices: no answer from Desk-PC"
+     }
+    },
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": false,
+      "syncSettings": true,
+      "me": {
+       "id": "lap",
+       "name": "Laptop"
+      },
+      "lastRun": {
+       "$ago": "2m"
+      },
+      "error": null,
+      "devices": [
+       {
+        "id": "pc1",
+        "name": "Desk-PC",
+        "platform": "win32",
+        "gpu": "NVIDIA GeForce RTX 3090",
+        "me": false,
+        "online": true,
+        "models": 14,
+        "lastSeen": {
+         "$ago": "3m"
+        },
+        "profile": {
+         "ramMb": 65536,
+         "vramMb": 24576,
+         "power": "ac"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c381",
+     "method": "GET",
+     "json": {
+      "id": "c381",
+      "projectId": null,
+      "title": "איפה זה ירוץ?",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c381",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "אם אבקש תמונה עכשיו, איפה היא תרוץ?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c381t",
+        "name": "device_target_status",
+        "input": {
+         "kind": "image"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c381t",
+        "name": "device_target_status",
+        "ok": true,
+        "output": "A heavy image job goes to Desk-PC because this computer is on battery.",
+        "surface": {
+         "kind": "device-target",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          },
+          "job": "image"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c381/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c381/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card .item-card-open"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".device-target-panel .status-note"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DeviceTargetPanelSaveFailed",
+   "title": "בחירת \"המחשב הזה\" לצ'אט נכשלה (PATCH 500): \"לא הצלחתי לשמור את הבחירה. נסו שוב.\" מתחת לכפתורים",
+   "titleEn": "Picking \"This computer\" for the chat failed (PATCH 500): \"Could not save the choice. Try again.\" under the buttons",
+   "route": "#/c/c381",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c381",
+     "method": "PATCH",
+     "status": 500,
+     "json": {
+      "error": "internal"
+     }
+    },
+    {
+     "url": "**/api/devices/target*",
+     "method": "GET",
+     "json": {
+      "target": "peer",
+      "reason": "battery",
+      "heavy": true,
+      "id": "pc1",
+      "name": "Desk-PC",
+      "here": {
+       "ramMb": 16384,
+       "vramMb": 4096,
+       "battery": true,
+       "power": "battery"
+      },
+      "me": "Laptop"
+     }
+    },
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": false,
+      "syncSettings": true,
+      "me": {
+       "id": "lap",
+       "name": "Laptop"
+      },
+      "lastRun": {
+       "$ago": "2m"
+      },
+      "error": null,
+      "devices": [
+       {
+        "id": "pc1",
+        "name": "Desk-PC",
+        "platform": "win32",
+        "gpu": "NVIDIA GeForce RTX 3090",
+        "me": false,
+        "online": true,
+        "models": 14,
+        "lastSeen": {
+         "$ago": "3m"
+        },
+        "profile": {
+         "ramMb": 65536,
+         "vramMb": 24576,
+         "power": "ac"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c381",
+     "method": "GET",
+     "json": {
+      "id": "c381",
+      "projectId": null,
+      "title": "איפה זה ירוץ?",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c381",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "אם אבקש תמונה עכשיו, איפה היא תרוץ?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c381t",
+        "name": "device_target_status",
+        "input": {
+         "kind": "image"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c381t",
+        "name": "device_target_status",
+        "ok": true,
+        "output": "A heavy image job goes to Desk-PC because this computer is on battery.",
+        "surface": {
+         "kind": "device-target",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          },
+          "job": "image"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c381/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c381/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card .item-card-open"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".device-target-choice"
+    },
+    {
+     "click": ".device-target-choice [role=radio]:nth-child(2)"
+    },
+    {
+     "wait": ".device-target-choice [role=alert]"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DeviceTargetPanelLongHe",
+   "title": "פאנל עם הערה ארוכה בעברית ושם מחשב ארוך: ההערה בצבע אזהרה נשברת בתוך הפאנל ב-390 px",
+   "titleEn": "The panel with a long Hebrew note and a long computer name: the warning note wraps inside the panel at 390 px",
+   "route": "#/c/c381",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices/target*",
+     "method": "GET",
+     "json": {
+      "target": "peer",
+      "reason": "battery",
+      "heavy": true,
+      "id": "pc1",
+      "name": "המחשב החזק בחדר העבודה בקומה השנייה",
+      "here": {
+       "ramMb": 16384,
+       "vramMb": 4096,
+       "battery": true,
+       "power": "battery"
+      },
+      "me": "Laptop",
+      "note": "המחשב החזק משחק עכשיו במשחק במסך מלא, אז עבודה כבדה מחכה עד שהמשחק ייסגר, או עוברת למודל קטן יותר על המחשב הזה אם תבחרו בכך."
+     }
+    },
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": false,
+      "syncSettings": true,
+      "me": {
+       "id": "lap",
+       "name": "Laptop"
+      },
+      "lastRun": {
+       "$ago": "2m"
+      },
+      "error": null,
+      "devices": [
+       {
+        "id": "pc1",
+        "name": "המחשב החזק בחדר העבודה בקומה השנייה",
+        "platform": "win32",
+        "gpu": "NVIDIA GeForce RTX 3090",
+        "me": false,
+        "online": true,
+        "models": 14,
+        "lastSeen": {
+         "$ago": "3m"
+        },
+        "profile": {
+         "ramMb": 65536,
+         "vramMb": 24576,
+         "power": "ac",
+         "game": true
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c381",
+     "method": "GET",
+     "json": {
+      "id": "c381",
+      "projectId": null,
+      "title": "איפה זה ירוץ?",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c381",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "אם אבקש תמונה עכשיו, איפה היא תרוץ?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c381t",
+        "name": "device_target_status",
+        "input": {
+         "kind": "image"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c381t",
+        "name": "device_target_status",
+        "ok": true,
+        "output": "A heavy image job goes to Desk-PC because this computer is on battery.",
+        "surface": {
+         "kind": "device-target",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          },
+          "job": "image"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c381/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c381/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card .item-card-open"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".device-target-panel .device-target-list"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DeviceTargetCardErrorEn",
+   "title": "The card in English when the check fails: Could not load, the reason and Try again stay inside the card at 390 px",
+   "titleEn": "The card in English when the check fails: Could not load, the reason and Try again stay inside the card at 390 px",
+   "route": "#/c/c382",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices/target*",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "devices: no answer from Desk-PC"
+     }
+    },
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": false,
+      "syncSettings": true,
+      "me": {
+       "id": "lap",
+       "name": "Laptop"
+      },
+      "lastRun": {
+       "$ago": "2m"
+      },
+      "error": null,
+      "devices": [
+       {
+        "id": "pc1",
+        "name": "Desk-PC",
+        "platform": "win32",
+        "gpu": "NVIDIA GeForce RTX 3090",
+        "me": false,
+        "online": true,
+        "models": 14,
+        "lastSeen": {
+         "$ago": "3m"
+        },
+        "profile": {
+         "ramMb": 65536,
+         "vramMb": 24576,
+         "power": "ac"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c382",
+     "method": "GET",
+     "json": {
+      "id": "c382",
+      "projectId": null,
+      "title": "Where will it run?",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c382",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "If I ask for a picture now, where will it run?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c382t",
+        "name": "device_target_status",
+        "input": {
+         "kind": "image"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c382t",
+        "name": "device_target_status",
+        "ok": true,
+        "output": "A heavy image job goes to Desk-PC because this computer is on battery.",
+        "surface": {
+         "kind": "device-target",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          },
+          "job": "image"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c382/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c382/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card.status-error"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DeviceTargetCardLoadingEn",
+   "title": "The card in English while it loads: loading rows inside the card",
+   "titleEn": "The card in English while it loads: loading rows inside the card",
+   "route": "#/c/c382",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices/target*",
+     "method": "GET",
+     "json": {
+      "target": "peer",
+      "reason": "battery",
+      "heavy": true,
+      "id": "pc1",
+      "name": "Desk-PC",
+      "here": {
+       "ramMb": 16384,
+       "vramMb": 4096,
+       "battery": true,
+       "power": "battery"
+      },
+      "me": "Laptop"
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": false,
+      "syncSettings": true,
+      "me": {
+       "id": "lap",
+       "name": "Laptop"
+      },
+      "lastRun": {
+       "$ago": "2m"
+      },
+      "error": null,
+      "devices": [
+       {
+        "id": "pc1",
+        "name": "Desk-PC",
+        "platform": "win32",
+        "gpu": "NVIDIA GeForce RTX 3090",
+        "me": false,
+        "online": true,
+        "models": 14,
+        "lastSeen": {
+         "$ago": "3m"
+        },
+        "profile": {
+         "ramMb": 65536,
+         "vramMb": 24576,
+         "power": "ac"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c382",
+     "method": "GET",
+     "json": {
+      "id": "c382",
+      "projectId": null,
+      "title": "Where will it run?",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c382",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "If I ask for a picture now, where will it run?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c382t",
+        "name": "device_target_status",
+        "input": {
+         "kind": "image"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c382t",
+        "name": "device_target_status",
+        "ok": true,
+        "output": "A heavy image job goes to Desk-PC because this computer is on battery.",
+        "surface": {
+         "kind": "device-target",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          },
+          "job": "image"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c382/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c382/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card.status-loading"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
