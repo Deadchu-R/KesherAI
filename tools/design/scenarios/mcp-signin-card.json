@@ -1,0 +1,528 @@
+{
+  "group": "מחברים · Connectors",
+  "now": "2026-12-12T21:45:00Z",
+  "boards": [
+    {
+      "id": "McpSignInCardChatInitial",
+      "title": "צ'אט: כרטיס התחברות MCP — טקסט, הרשאות כ-chips, כפתור התחבר + צ'קבוקס דפדפן פנימי + העתק קישור; גם בטלפון",
+      "titleEn": "Chat: MCP sign-in card — text, scope chips, Sign in button + built-in browser checkbox + Copy link; phone too",
+      "route": "#/c/mcp1",
+      "height": {
+        "desktop": 900,
+        "phone": 1300
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/mcp1",
+          "json": {
+            "id": "mcp1",
+            "projectId": null,
+            "title": "משימות ב-Linear",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "8m"
+            },
+            "updatedAt": {
+              "$ago": "30s"
+            },
+            "messageCount": 2,
+            "session": {
+              "id": "mcp1",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "user",
+                "text": "תביא לי את המשימות הפתוחות שלי ב-Linear"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "כדי לקרוא מ-Linear צריך להתחבר אליו. לחץ \"התחבר\" בכרטיס למטה; אחרי ההתחברות אמשיך לבד."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/mcp1/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/mcp1/events*",
+          "json": null
+        },
+        {
+          "url": "**/api/mcp",
+          "json": {
+            "servers": [
+              {
+                "id": "linear",
+                "name": "Linear",
+                "preset": "linear",
+                "transport": "http",
+                "url": "https://mcp.linear.app/mcp",
+                "headers": {},
+                "enabled": true,
+                "signedIn": false,
+                "status": {
+                  "state": "needs-sign-in",
+                  "tools": []
+                }
+              }
+            ],
+            "presets": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".mcp-signin-card"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".mcp-signin-card"
+        }
+      ]
+    },
+    {
+      "id": "McpSignInCardChatWaiting",
+      "title": "צ'אט: כרטיס התחברות MCP במצב המתנה — \"מחכה שתסיימו…\", chips של ההרשאות שיתבקשו, כפתור \"פתח שוב\" + \"העתק את הקישור\"",
+      "titleEn": "Chat: MCP sign-in card waiting — \"waiting for you to finish…\", scope chips, \"Open again\" + \"Copy the link\"",
+      "route": "#/c/mcp2",
+      "height": {
+        "desktop": 900,
+        "phone": 1300
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/mcp2",
+          "json": {
+            "id": "mcp2",
+            "projectId": null,
+            "title": "משימות ב-Linear",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "10m"
+            },
+            "updatedAt": {
+              "$ago": "20s"
+            },
+            "messageCount": 2,
+            "session": {
+              "id": "mcp2",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "4m"
+                },
+                "type": "user",
+                "text": "תביא לי את המשימות הפתוחות שלי ב-Linear"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "כדי לקרוא מ-Linear צריך להתחבר אליו. לחץ \"התחבר\" בכרטיס למטה; אחרי ההתחברות אמשיך לבד."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/mcp2/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/mcp2/events*",
+          "json": null
+        },
+        {
+          "url": "**/api/mcp",
+          "json": {
+            "servers": [
+              {
+                "id": "linear",
+                "name": "Linear",
+                "preset": "linear",
+                "transport": "http",
+                "url": "https://mcp.linear.app/mcp",
+                "headers": {},
+                "enabled": true,
+                "signedIn": false,
+                "status": {
+                  "state": "signing-in",
+                  "tools": [],
+                  "signInUrl": "https://mcp.linear.app/oauth/authorize?client_id=kesher&scope=read+write&redirect_uri=http://localhost:9911/mcp/callback"
+                }
+              }
+            ],
+            "presets": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".mcp-signin-card"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".mcp-signin-card"
+        }
+      ]
+    },
+    {
+      "id": "McpSignInCardChatStepUp",
+      "title": "צ'אט: כרטיס התחברות MCP step-up — \"כלי ביקש יותר הרשאות\", chips רק של ה-scope החדש, כפתור \"התחבר שוב\"",
+      "titleEn": "Chat: MCP sign-in card step-up — \"a tool needs more access\", chips of only the new scope, \"Sign in again\"",
+      "route": "#/c/mcp3",
+      "height": {
+        "desktop": 900,
+        "phone": 1300
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/mcp3",
+          "json": {
+            "id": "mcp3",
+            "projectId": null,
+            "title": "יצירת משימה ב-Linear",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "12m"
+            },
+            "updatedAt": {
+              "$ago": "40s"
+            },
+            "messageCount": 2,
+            "session": {
+              "id": "mcp3",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "5m"
+                },
+                "type": "user",
+                "text": "תיצור משימה חדשה ב-Linear: לעדכן את הדף של ה-API"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "4m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "הכלי שמייצר משימות ביקש הרשאת כתיבה. לחץ \"התחבר שוב\" כדי לאשר רק אותה; הבקשה תמשיך לבד."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/mcp3/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/mcp3/events*",
+          "json": null
+        },
+        {
+          "url": "**/api/mcp",
+          "json": {
+            "servers": [
+              {
+                "id": "linear",
+                "name": "Linear",
+                "preset": "linear",
+                "transport": "http",
+                "url": "https://mcp.linear.app/mcp",
+                "headers": {},
+                "enabled": true,
+                "signedIn": true,
+                "signIn": {
+                  "issuer": "mcp.linear.app",
+                  "account": "Roee",
+                  "canRefresh": false,
+                  "expiresAt": 1765400000000
+                },
+                "status": {
+                  "state": "ready",
+                  "tools": [
+                    {
+                      "name": "list_issues"
+                    }
+                  ],
+                  "needsScope": "write"
+                }
+              }
+            ],
+            "presets": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".mcp-signin-card"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".mcp-signin-card"
+        }
+      ]
+    },
+    {
+      "id": "McpSignInCardChatDone",
+      "title": "צ'אט: כרטיס התחברות MCP אחרי סיום — \"מחובר. בקשה שחיכתה ממשיכה לבד.\" + כפתור \"סגור\"",
+      "titleEn": "Chat: MCP sign-in card after done — \"signed in. A waiting request goes on by itself.\" + \"Close\"",
+      "route": "#/c/mcp4",
+      "height": {
+        "desktop": 900,
+        "phone": 1300
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/mcp4",
+          "json": {
+            "id": "mcp4",
+            "projectId": null,
+            "title": "משימות ב-Linear",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "15m"
+            },
+            "updatedAt": {
+              "$ago": "10s"
+            },
+            "messageCount": 2,
+            "session": {
+              "id": "mcp4",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "6m"
+                },
+                "type": "user",
+                "text": "תביא לי את המשימות הפתוחות שלי ב-Linear"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "5m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "כדי לקרוא מ-Linear צריך להתחבר אליו. לחץ \"התחבר\" בכרטיס למטה; אחרי ההתחברות אמשיך לבד."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/mcp4/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/mcp4/events*",
+          "json": null
+        },
+        {
+          "url": "**/api/mcp",
+          "json": {
+            "servers": [
+              {
+                "id": "linear",
+                "name": "Linear",
+                "preset": "linear",
+                "transport": "http",
+                "url": "https://mcp.linear.app/mcp",
+                "headers": {},
+                "enabled": true,
+                "signedIn": true,
+                "signIn": {
+                  "issuer": "mcp.linear.app",
+                  "account": "Roee",
+                  "canRefresh": false,
+                  "expiresAt": 1765400000000
+                },
+                "status": {
+                  "state": "ready",
+                  "tools": [
+                    {
+                      "name": "list_issues"
+                    }
+                  ]
+                }
+              }
+            ],
+            "presets": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".mcp-signin-card.done"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".mcp-signin-card.done"
+        }
+      ]
+    },
+    {
+      "id": "McpSignInCardSettingsRow",
+      "title": "הגדרות › מחברים: שורת מחבר עם כרטיס התחברות mcp-signin-card בתוך השורה (inRow=true, בלי שם המחבר בטקסט)",
+      "titleEn": "Settings › Connectors: connector row with the mcp-signin-card inline (inRow=true, no connector name in the text)",
+      "route": "#/connections",
+      "height": {
+        "desktop": 1500,
+        "phone": 2600
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/mcp",
+          "json": {
+            "servers": [
+              {
+                "id": "kesherai-hub",
+                "name": "KesherAI hub",
+                "transport": "http",
+                "url": "https://hub.kesher.example/mcp",
+                "headers": {},
+                "enabled": true,
+                "signedIn": true,
+                "signIn": {
+                  "issuer": "hub.kesher.example",
+                  "account": "Roee",
+                  "canRefresh": true,
+                  "since": 1764400000000
+                },
+                "status": {
+                  "state": "ready",
+                  "tools": [
+                    {
+                      "name": "kesher_tasks"
+                    }
+                  ],
+                  "server": "KesherAI 0.6"
+                }
+              },
+              {
+                "id": "notion",
+                "name": "Notion",
+                "preset": "notion",
+                "transport": "http",
+                "url": "https://mcp.notion.com/mcp",
+                "headers": {},
+                "enabled": true,
+                "signedIn": false,
+                "status": {
+                  "state": "needs-sign-in",
+                  "tools": []
+                }
+              }
+            ],
+            "presets": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".mcp-signin-card"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".mcp-signin-card"
+        }
+      ]
+    }
+  ]
+}
