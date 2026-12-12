@@ -78,6 +78,7 @@ export const STEP_COPY: Record<WearStep, StepCopy> = {
     how: [
       ["בשעון: הגדרות > מערכת > אודות > גרסאות (בחלק מהשעונים: \"Software information\").", "On the watch: Settings > System > About > Versions (on some watches: \"Software information\")."],
       ["להקיש 7 פעמים על \"Build number\" עד שמופיע \"You are now a developer\".", "Tap \"Build number\" 7 times until \"You are now a developer\" appears."],
+      ["Galaxy Watch עם Wear OS 4 / 5 (One UI Watch): הגדרות > אודות השעון > מידע על התוכנה > \"Software version\", 7 הקשות.", "Galaxy Watch on Wear OS 4 / 5 (One UI Watch): Settings > About watch > Software information > \"Software version\", 7 taps."],
     ],
     warn: [
       ["זה לא משנה כלום בעצמו. בסוף נכבה את זה שוב.", "This changes nothing by itself. You will turn it off again at the end."],
@@ -99,6 +100,7 @@ export const STEP_COPY: Record<WearStep, StepCopy> = {
     how: [
       ["בשעון: הגדרות > אפשרויות מפתח > להפעיל \"ADB debugging\".", "On the watch: Settings > Developer options > turn on \"ADB debugging\"."],
       ["להפעיל גם \"Wireless debugging\" (בשעונים ישנים: \"Debug over Wi-Fi\") ולאשר \"Allow\" על הרשת הזאת.", "Turn on \"Wireless debugging\" too (older watches: \"Debug over Wi-Fi\") and tap \"Allow\" for this network."],
+      ["ב-Wear OS 4 / 5 \"Wireless debugging\" מופיע רק אחרי ש-\"ADB debugging\" דלוק, ומתחתיו \"Pair new device\".", "On Wear OS 4 / 5, \"Wireless debugging\" appears only after \"ADB debugging\" is on, with \"Pair new device\" under it."],
     ],
     warn: [
       ["כל עוד זה דלוק, מי שברשת ומקבל קוד צימוד מהשעון יכול לשלוט בו. נכבה את זה בסוף.", "While it is on, someone on this Wi-Fi who gets a pairing code from the watch could control it. You will turn it off at the end."],
@@ -209,6 +211,7 @@ export function versionLine(s: Pick<WearState, "bundled" | "watchVersion">, he: 
   const name = s.bundled.versionName || String(s.bundled.versionCode);
   if (!s.bundled.available) return pick(PROBLEM_COPY.NO_APK_IN_BUILD, he);
   if (s.watchVersion >= 0 && s.watchVersion === s.bundled.versionCode) return he ? `בשעון כבר יש את הגרסה הזאת (${name}).` : `The watch already has this version (${name}).`;
+  if (s.watchVersion > s.bundled.versionCode) return pick(PROBLEM_COPY.DOWNGRADE, he);
   if (s.watchVersion >= 0) return he ? `עדכון בשעון לגרסה ${name}.` : `Updates the watch to ${name}.`;
   return he ? `גרסת השעון שבטלפון: ${name}.` : `Watch app in this phone: ${name}.`;
 }
