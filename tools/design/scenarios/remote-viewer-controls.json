@@ -134,9 +134,58 @@
    ]
   },
   {
-   "id": "RemoteViewerFullScreen",
-   "title": "שליטה במחשב במסך מלא: התמונה על כל המסך, כפתור יציאה ופקדים צפים (☰)",
-   "titleEn": "PC control in full screen: the picture fills the screen, an exit button and floating controls (☰)",
+       "id": "RemoteViewerPullAndFollow",
+       "title": "שליטה במחשב: כפתור \"משוך חלון לכאן\" שמביא את החלון שבפוקוס למסך המוצג, וכפתור \"עקוב אחרי הסמן\" שעובר למסך שבו העכבר נמצא",
+       "titleEn": "PC control: \"Pull window here\" brings the focused window to the shown monitor, and \"Follow cursor\" switches to the monitor the mouse is on",
+       "route": "#/remote",
+       "viewports": [
+        "phone"
+       ],
+       "mocks": [
+        {
+         "url": "**/api/remote-desktop/session",
+         "method": "POST",
+         "json": {
+          "token": "dddddddddddddddddddddddddddddddddddddddddddddddd"
+         }
+        },
+        {
+         "url": "**/api/remote-desktop/displays?*",
+         "json": {
+          "key": "abc123def456",
+          "displays": [
+           {
+            "id": "2528732444",
+            "index": 1,
+            "label": "DELL U2415",
+            "x": -1920,
+            "y": 240,
+            "width": 1920,
+            "height": 1200,
+            "scaleFactor": 1,
+            "primary": false
+           },
+           {
+            "id": "2779098405",
+            "index": 2,
+            "label": "LG 27GL850",
+            "x": 0,
+            "y": 0,
+            "width": 1707,
+            "height": 960,
+            "scaleFactor": 1.5,
+            "primary": true
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/remote-desktop/thumbs?*",
+         "json": {
+          "thumbs": [
+           {
+            "id": "2528732444",
+            "src": "data:image/jpeg;base64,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
    "route": "#/remote",
    "viewports": [
     "phone"
