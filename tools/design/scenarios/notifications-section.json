@@ -104,16 +104,68 @@
    ],
    "locale": "he",
    "id": "NotifSectionDefault",
-   "title": "הגדרות › התראות: שני טלפונים (מחובר / לא מחובר), מה מגיע לטלפון, שעות שקט, תיבות הסימון, \"אחרי דקה\" ו\"שלח התראת בדיקה\"; ntfy כבוי",
-   "titleEn": "Settings › Notifications: two phones (connected / not), what reaches the phone, quiet hours, the checkboxes, \"after 1 min\" and \"Send a test\"; ntfy off",
+   "title": "הגדרות › התראות: קטגוריות עם מתג לכל סוג, שעות שקט בעורך השבועי, טלפונים, תיבות סימון ו-ntfy כבוי",
+   "titleEn": "Settings › Notifications: per-category switches, quiet hours in the weekly editor, phones, checkboxes and ntfy off",
    "route": "#/settings/notifications",
    "height": {
-    "desktop": 2000,
-    "phone": 3000
+    "desktop": 2400,
+    "phone": 3600
    },
    "steps": [
     {
-     "wait": ".notify-min"
+     "wait": ".phone-categories"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "NotifSectionCategoriesOnly",
+   "title": "קטגוריות התראות בלבד: 6 מגיעים לטלפון ו-3 שקטים, כל מתג עם שם, רמז ומצב נוכחי (📱 טלפון / 🖥 רק במחשב)",
+   "titleEn": "Notification categories only: 6 reach the phone and 3 are quiet, each switch with name, hint and current state (📱 Phone / 🖥 PC only)",
+   "route": "#/settings/notifications",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": ".phone-categories"
+    },
+    {
+     "scroll": ".phone-categories"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "NotifSectionQuietHours",
+   "title": "שעות שקט: עורך שבועי עם שורת הסבר, ימים ושעות (23:00–07:30), והמתג הראשי; אישורים תמיד מגיעים",
+   "titleEn": "Quiet hours: the weekly editor with a hint line, days and times (23:00–07:30), and the master switch; approvals always arrive",
+   "route": "#/settings/notifications",
+   "height": {
+    "desktop": 800,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".weekly-schedule"
+    },
+    {
+     "scroll": ".weekly-schedule"
     },
     {
      "waitMs": 500
@@ -127,12 +179,12 @@
    ],
    "locale": "he",
    "id": "NotifSectionEmpty",
-   "title": "התראות בלי טלפון מחובר: \"פתחו את אפליקציית KesherAI בטלפון\" (בלי ntfy ובלי הגדרות), כל ההתראות כבויות ו\"תמיד\"",
-   "titleEn": "Notifications with no phone yet: \"Open the KesherAI app on the phone\" (no ntfy, nothing to set up), every notification off and \"always\"",
+   "title": "התראות בלי טלפון מחובר: \"פתחו את אפליקציית KesherAI בטלפון\", הקטגוריות והשעות השקט עדיין מוצגים",
+   "titleEn": "Notifications with no phone yet: \"Open the KesherAI app on the phone\", categories and quiet hours still shown",
    "route": "#/settings/notifications",
    "height": {
-    "desktop": 1800,
-    "phone": 2800
+    "desktop": 2200,
+    "phone": 3400
    },
    "mocks": [
     {
@@ -178,7 +230,7 @@
    ],
    "steps": [
     {
-     "wait": ".notify-min"
+     "wait": ".phone-categories"
     },
     {
      "waitMs": 500
@@ -465,16 +517,16 @@
    ],
    "locale": "en",
    "id": "NotifSectionEn",
-   "title": "התראות באנגלית: Notifications to the phone app, What reaches the phone, Quiet hours, Send a test ו-Add-on: ntfy",
-   "titleEn": "Notifications in English: Notifications to the phone app, What reaches the phone, Quiet hours, Send a test and Add-on: ntfy",
+   "title": "התראות באנגלית: What reaches the phone עם מתגים, Quiet hours בעורך השבועי, Send a test ו-Add-on: ntfy",
+   "titleEn": "Notifications in English: What reaches the phone with switches, Quiet hours in the weekly editor, Send a test and Add-on: ntfy",
    "route": "#/settings/notifications",
    "height": {
-    "desktop": 2000,
-    "phone": 3000
+    "desktop": 2400,
+    "phone": 3600
    },
    "steps": [
     {
-     "wait": ".notify-min"
+     "wait": ".phone-categories"
     },
     {
      "waitMs": 500
