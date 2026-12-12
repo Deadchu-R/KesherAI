@@ -22,6 +22,7 @@
     "service_worker": "background.js",
     "scripts": [
       "page.js",
+      "image-fit.js",
       "background.js"
     ]
   },
