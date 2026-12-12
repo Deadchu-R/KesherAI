@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { freemem } from "node:os";
 import { Readable, Writable } from "node:stream";
 import type { AgentApp } from "@agentclientprotocol/sdk";
 import { lazyImport } from "./lazy-deps.js";
@@ -177,6 +178,35 @@ export function programName(command: string): string {
   return (command.split(/[\\/]/).pop() ?? command).replace(/\.(exe|cmd|bat)$/i, "").toLowerCase();
 }
 
+/**
+ * Guards an agent's process so it can never take KesherAI down with it, and leaves evidence in main.log
+ * (2026-12-12: KesherAI ended a minute after Antigravity tasks started, with no exit line). Every stdio pipe and the
+ * process itself get an `error` listener (a closed pipe's EPIPE, a failed kill), so no error event is ever left
+ * unhandled; the start and the end (exit code, signal, run time, the computer's free memory) are logged as `[acp]`.
+ *
+ * @param child - The agent's process, just spawned.
+ * @param command - The program it runs (only its name is logged).
+ * @param log - Writes one log line (default: console.info, which reaches main.log).
+ * @param freeMb - The computer's free memory in MB (tests pass their own).
+ */
+export function guardAgentProcess(child: ChildProcess, command: string, log: (line: string) => void = console.info, freeMb: () => number = () => Math.round(freemem() / 1024 ** 2)): void {
+  const name = programName(command);
+  const began = Date.now();
+  const say = (line: string) => {
+    try {
+      log(`[acp] ${name} pid=${child.pid ?? "?"} ${line}`);
+    } catch {
+      // logging must never throw here
+    }
+  };
+  say(`start (computer free ${freeMb()} MB)`);
+  for (const [label, s] of [["stdin", child.stdin], ["stdout", child.stdout], ["stderr", child.stderr]] as const) {
+    s?.on("error", (e: Error) => say(`${label} error: ${e.message}`.slice(0, 300)));
+  }
+  child.on("error", (e: Error) => say(`process error: ${e.message}`.slice(0, 300)));
+  child.once("exit", (code, signal) => say(`exit code=${code ?? "none"} signal=${signal ?? "none"} after ${Math.round((Date.now() - began) / 1000)} s (computer free ${freeMb()} MB)`));
+}
+
 /** A connection to one ACP agent, with one session at a time. */
 export class AcpAgent {
   private sessionId?: string;
@@ -247,6 +277,7 @@ export class AcpAgent {
     const child = spawn(command, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     running.set(child, command);
     child.once("exit", () => running.delete(child));
+    guardAgentProcess(child, command);
     child.stderr?.resume();
     await new Promise<void>((resolve, reject) => {
       child.once("spawn", () => resolve());
