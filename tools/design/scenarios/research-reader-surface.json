@@ -892,9 +892,9 @@
    ]
   },
   {
-   "id": "ChatResearchReaderPanel",
-   "title": "קורא מחקרי Gemini בצ'אט: הלוח בצד (מסך מלא בטלפון) — אותו כרטיס כמו בהגדרות, ומתחתיו מחקרים ומחקרים מעמיקים",
-   "titleEn": "Gemini research reader in a chat: the side panel (full screen on the phone) — the same card as in Settings, then Research and Deep Research",
+       "id": "ChatResearchReaderPanel",
+       "title": "קורא מחקרי Gemini בלוח: כרטיס סטטוס, ומתחתיו העתקה מרוכזת ל-Gemini, מחקרים רגילים עם אצוות, ומחקרים מעמיקים",
+       "titleEn": "Gemini research reader panel: status card, then Copy many for Gemini, regular research with batches, and Deep Research",
    "route": "#/c/c401",
    "viewports": [
     "desktop",
