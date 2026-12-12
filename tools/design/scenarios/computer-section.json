@@ -335,9 +335,133 @@
      "wait": ".computer .cc-log"
     },
     {
-     "waitMs": 400
-    }
-   ]
-  }
- ]
-}
+           "waitMs": 400
+          }
+         ]
+        },
+        {
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "id": "ComputerSectionInChat",
+         "title": "שליטה במחשב בתוך הצ'אט: הכרטיס מוצג בפני עצמו, המתג פועל, יומן פעולות וקורא הפקדים, רוחב עד 560px",
+         "titleEn": "Computer control in-chat: the card stands alone, switch on, action log and controls reader, max width 560px",
+         "route": "#/chat?surface=computer-section",
+         "height": {
+          "desktop": 700,
+          "phone": 900
+         },
+         "maxWidth": 560,
+         "mocks": [
+          {
+           "url": "**/api/computer/status",
+           "method": "GET",
+           "json": {
+            "enabled": true,
+            "active": false,
+            "app": "",
+            "log": [
+             {
+              "at": "2026-12-12T00:41:12Z",
+              "action": "screenshot",
+              "app": "Blender",
+              "ok": true
+             },
+             {
+              "at": "2026-12-12T00:41:15Z",
+              "action": "click (412, 230)",
+              "app": "Blender",
+              "ok": true
+             },
+             {
+              "at": "2026-12-12T00:41:19Z",
+              "action": "type \"cube\"",
+              "app": "Blender",
+              "ok": true
+             }
+            ],
+            "uia": "idle"
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": ".computer"
+          },
+          {
+           "click": ".computer details summary"
+          },
+          {
+           "wait": ".computer .cc-log"
+          },
+          {
+           "waitMs": 400
+          }
+         ]
+        },
+        {
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "en",
+         "id": "ComputerSectionInChatEn",
+         "title": "שליטה במחשב באנגלית בתוך הצ'אט: כרטיס עצמאי עם מתג, כללים, UI Automation ויומן, עד 560px",
+         "titleEn": "Computer control in-chat in English: standalone card with switch, rules, UI Automation and log, max 560px",
+         "route": "#/chat?surface=computer-section",
+         "height": {
+          "desktop": 700,
+          "phone": 900
+         },
+         "maxWidth": 560,
+         "mocks": [
+          {
+           "url": "**/api/computer/status",
+           "method": "GET",
+           "json": {
+            "enabled": true,
+            "active": false,
+            "app": "",
+            "log": [
+             {
+              "at": "2026-12-12T00:41:12Z",
+              "action": "screenshot",
+              "app": "Blender",
+              "ok": true
+             },
+             {
+              "at": "2026-12-12T00:41:15Z",
+              "action": "click (412, 230)",
+              "app": "Blender",
+              "ok": true
+             },
+             {
+              "at": "2026-12-12T00:41:19Z",
+              "action": "type \"cube\"",
+              "app": "Blender",
+              "ok": true
+             }
+            ],
+            "uia": "idle"
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": ".computer"
+          },
+          {
+           "click": ".computer details summary"
+          },
+          {
+           "wait": ".computer .cc-log"
+          },
+          {
+           "waitMs": 400
+          }
+         ]
+        }
+       ]
+      }
