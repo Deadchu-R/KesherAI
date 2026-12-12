@@ -99,10 +99,67 @@
     }
    ],
    "id": "SidebarEditDefault",
-   "title": "✏ עריכת התפריט: \"כלים בתפריט\" עם ידית ⠿, חצים ו-✕, \"קיצורי דרך\" עם ✏, \"הוספה לתפריט\" ו\"חזרה לברירת המחדל\"",
-   "titleEn": "✏ Edit the menu: \"Tools in the menu\" with the ⠿ handle, arrows and ✕, \"Shortcuts\" with ✏, \"Add to the menu\" and \"Back to the default\""
-  },
-  {
+        "title": "✏ עריכת התפריט: גרירה מהידית ⠿ עם סידור חי, חצים ו-✕, קיצורי דרך עם ✏, הוספה וחזרה לברירת המחדל",
+        "titleEn": "✏ Edit the menu: drag by the ⠿ handle with live reorder, arrows and ✕, shortcuts with ✏, add and back to default"
+            },
+            {
+             "viewports": [
+              "desktop",
+              "phone"
+             ],
+             "locale": "he",
+             "route": "#/settings",
+             "height": {
+              "desktop": 1000,
+              "phone": 1200
+             },
+             "steps": [
+              {
+               "wait": ".sidebar-foot button[aria-pressed]"
+              },
+              {
+               "click": ".sidebar-foot button[aria-pressed]"
+              },
+              {
+               "wait": ".side-edit"
+              },
+              {
+               "pointerDown": ".side-edit-list .side-edit-grip",
+               "index": 1
+              },
+              {
+               "waitMs": 150
+              }
+             ],
+             "phoneSteps": [
+              {
+               "wait": ".appbar [data-slide-menu]"
+              },
+              {
+               "click": ".appbar [data-slide-menu]"
+              },
+              {
+               "wait": ".sidebar.open"
+              },
+              {
+               "click": ".sidebar.open .sidebar-foot button[aria-pressed]"
+              },
+              {
+               "wait": ".side-edit"
+              },
+              {
+               "pointerDown": ".side-edit-list .side-edit-grip",
+               "index": 1
+              },
+              {
+               "waitMs": 200
+              }
+             ],
+             "id": "SidebarEditDragging",
+             "title": "גרירה בעריכת התפריט: השורה הנגררת מסומנת ב-dragging והסדר מתעדכן חי לפי reorderOver המשותף",
+             "titleEn": "Drag in edit mode: the dragged row is marked dragging and the order updates live via the shared reorderOver rule"
+            },
+            {
    "viewports": [
     "desktop",
     "phone"
