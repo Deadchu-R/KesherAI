@@ -213,6 +213,8 @@ import { VisionService, visionServiceOf } from "./vision-service.js";
 import { WebBuildServer } from "./web-build-server.js";
 import { buildNotifier, buildTelegram, buildTunnel, setupRemoteAccess, watchDisk } from "./server/build-remote.js";
 import { TailscaleWatch } from "./tailscale-watch.js";
+import { openHistoryStore, wireHistory, type HistoryWiring } from "./history-db.js";
+import { historyRoutes } from "./routes/history.js";
 
 export { amdCardOnLinux } from "./server/build-engines.js";
 
@@ -983,6 +985,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     resume: (item) => void services.resume?.push(item).catch(() => undefined),
     lang: () => notifier.lang(),
   });
+  // The PC's local history (history-db.ts): set up after the research library exists, below.
+  let historyWire: HistoryWiring | undefined;
   const taskInbox = buildTaskInbox({
     dispatchModel: { ask: (model, threads) => dispatchEngine.ask(model, threads), peakRssMb: () => dispatchEngine.peakRssMb() },
     config, root: paths.root, board: taskBoard, notifier, guard, registry, freeCloud, chats: () => services.conversations, watchdog,
@@ -991,7 +995,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     lowSpace: () => driveGuard.paused,
     selfWorkDown: () => services.selfWorkDown === true,
     // A finished research task's report also goes into the research library (the Research page).
-    saveReport: (name, text) => services.geminiReader?.saveInboxReport(name, text) ?? Promise.resolve(false),
+    saveReport: async (name, text) => {
+      const wrote = (await services.geminiReader?.saveInboxReport(name, text)) ?? false;
+      if (wrote) await historyWire?.research(name, text);
+      return wrote;
+    },
     // Repeated failures go to Claude through the lead channel (lead-alerts.ts).
     forClaude: (kind, text) => void services.leadInbox?.send(kind, text),
     // A task a Gemini chat agent may take changed (leased, taken in, refused): the outbox goes out again.
@@ -1712,6 +1720,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     onUsageTelemetry((e) => telemetry.log(e.surface, e.usage, e.tokens));
     app.addHook("onClose", async () => { onUsageTelemetry(undefined); telemetry.close(); });
   }
+  // The PC's local history (r-20261203-17): every chat, inbox task and research report is copied into history.db
+  // (node:sqlite) or, on the desktop app's Node 20, into the history/ folder; GET /api/history reads it back.
+  const history = await openHistoryStore(paths.root).catch(() => undefined);
+  if (history) {
+    historyWire = wireHistory(history, { library, inbox: taskInbox, researchDir: () => geminiReader.researchDir(), log: (l) => app.log.warn(l) });
+    const backfill = historyWire.backfill().catch((e) => app.log.warn(`history backfill: ${String(e)}`));
+    app.addHook("onClose", async () => { await backfill; await historyWire?.stop(); history.close(); });
+  }
+  await historyRoutes(app, history);
   // Background work started before the app existed: the reader's timer stops, and the gate's plan restore is awaited,
   // so nothing touches the data folder after close (tests remove it right after; Windows refused while it was open).
   app.addHook("onClose", async () => { services.geminiReader?.stop(); await gateRestore; });
