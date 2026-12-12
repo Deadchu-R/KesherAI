@@ -332,7 +332,139 @@
    ]
   },
   {
-   "id": "ClusterStatusCardEnglish",
+       "id": "ClusterStatusCardChoiceHereRefused",
+       "title": "\"המחשבים שלי\": הצ'אט בחר \"כאן\" אבל המחשב הזה על סוללה, ולכן הבחירה נדחתה עם הסבר",
+       "titleEn": "\"My computers\": the chat chose \"here\" but this computer is on battery, so the choice was refused with an explanation",
+       "route": "#/settings/computer",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "height": {
+        "desktop": 700,
+        "phone": 950
+       },
+       "locale": "he",
+       "mocks": [
+        {
+         "url": "**/api/cluster/status",
+         "json": {
+          "multi": true,
+          "choice": "here",
+          "refused": "light",
+          "placement": {
+           "kind": "single",
+           "node": "studio",
+           "why": "fits"
+          },
+          "rows": [
+           {
+            "id": "this",
+            "name": "הלפטופ הזה",
+            "state": "self",
+            "role": "idle",
+            "capacityGb": 8.2,
+            "light": true,
+            "busy": false
+           },
+           {
+            "id": "studio",
+            "name": "סטודיו",
+            "state": "wired",
+            "role": "runs",
+            "capacityGb": 22.4,
+            "light": false,
+            "busy": false,
+            "rttMs": 1
+           }
+          ]
+         }
+        }
+       ],
+       "steps": [
+        {
+         "local": {
+          "key": "kesher-token",
+          "value": "design"
+         }
+        },
+        {
+         "wait": ".cluster-status"
+        }
+       ]
+      },
+      {
+       "id": "ClusterStatusCardChoicePinnedOffline",
+       "title": "\"המחשבים שלי\": הצ'אט הצמיד מחשב ספציפי אבל הוא לא מחובר עכשיו, והמודל רץ מקומית בינתיים",
+       "titleEn": "\"My computers\": the chat pinned a specific computer but it is offline now, and the model runs locally meanwhile",
+       "route": "#/settings/computer",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "height": {
+        "desktop": 700,
+        "phone": 950
+       },
+       "locale": "he",
+       "mocks": [
+        {
+         "url": "**/api/cluster/status",
+         "json": {
+          "multi": true,
+          "choice": "den",
+          "refused": "offline",
+          "placement": {
+           "kind": "single",
+           "node": "this",
+           "why": "fits"
+          },
+          "rows": [
+           {
+            "id": "this",
+            "state": "self",
+            "role": "runs",
+            "capacityGb": 18.6,
+            "light": false,
+            "busy": false
+           },
+           {
+            "id": "den",
+            "name": "חדר עבודה",
+            "state": "offline",
+            "role": "idle",
+            "capacityGb": 0,
+            "light": false,
+            "busy": false
+           },
+           {
+            "id": "laptop",
+            "name": "לפטופ",
+            "state": "wifi",
+            "role": "idle",
+            "capacityGb": 7.4,
+            "light": true,
+            "busy": false,
+            "rttMs": 24
+           }
+          ]
+         }
+        }
+       ],
+       "steps": [
+        {
+         "local": {
+          "key": "kesher-token",
+          "value": "design"
+         }
+        },
+        {
+         "wait": ".cluster-status"
+        }
+       ]
+      },
+      {
+       "id": "ClusterStatusCardEnglish",
    "title": "\"המחשבים שלי\" באנגלית: \"My computers\", \"Cable\", \"Wi-Fi\", \"Light\" והשורה איפה המודל רץ",
    "titleEn": "\"My computers\" in English: \"My computers\", \"Cable\", \"Wi-Fi\", \"Light\" and the line on where the model runs",
    "route": "#/settings/computer",
