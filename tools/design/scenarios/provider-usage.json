@@ -738,8 +738,8 @@
  "boards": [
   {
    "id": "ProviderUsageFull",
-   "title": "ספקים: כל הספקים — יש מקום / כמעט נגמר / נגמר (עד האיפוס, העבודה עברה) / לא ידוע, עם כשלונות לפי צד",
-   "titleEn": "Providers: every provider: room left / low / out (until the reset, work moved) / unknown, with failures by side",
+       "title": "ספקים: מכסה, קצב שריפה (\"בקצב הזה יאזל\") וטוקנים היום לכל ספק, עם כשלונות לפי צד",
+       "titleEn": "Providers: quota, burn rate (\"At this pace it runs out\") and tokens today per provider, with failures by side",
    "route": "#/task-inbox?usage",
    "viewports": [
     "desktop",
@@ -1031,8 +1031,8 @@
   },
   {
    "id": "ProviderUsageEn",
-   "title": "ספקים באנגלית: כל הספקים, הפסים, \"בקצב הזה\" והכשלונות",
-   "titleEn": "Providers in English: every provider, the bars, \"at this pace\" and the failures",
+       "title": "ספקים באנגלית: מכסה, קצב שריפה (\"At this pace\") וטוקנים היום, עם כשלונות",
+       "titleEn": "Providers in English: quota, burn rate (\"At this pace\") and tokens today, with failures",
    "route": "#/task-inbox?usage",
    "viewports": [
     "desktop",
