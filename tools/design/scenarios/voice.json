@@ -183,42 +183,79 @@
   }
  ],
  "boards": [
-  {
-   "id": "VoiceHandoffApproval",
-   "title": "שיחה קולית: המודל הראשי מחכה לאישור — הקול אומר \"מחכה לאישור שלך על המסך\", והכרטיס מופיע כאן",
-   "titleEn": "Voice: the main model waits for an approval; the voice says so and the card shows here, never approved by voice",
-   "route": "#/c/c7",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "height": {
-    "desktop": 900,
-    "phone": 1100
-   },
-   "steps": [
-    {
-     "wait": ".voice-chip"
-    },
-    {
-     "click": ".voice-chip"
-    },
-    {
-     "wait": ".voice-mode"
-    },
-    {
-     "click": ".voice-modes button:nth-child(2)"
-    },
-    {
-     "waitMs": 4500
-    },
-    {
-     "wait": ".voice-approvals"
-    }
-   ]
-  },
-  {
-   "id": "VoiceFallbackPtt",
+     {
+      "id": "VoiceHandoffApproval",
+      "title": "שיחה קולית: אישור על המסך בזמן שהמודל הראשי מחכה, והקול אומר זאת",
+      "titleEn": "Voice: approval card on screen while the main model waits; voice announces it",
+      "route": "#/c/c7",
+      "viewports": [
+       "desktop",
+       "phone"
+      ],
+      "height": {
+       "desktop": 900,
+       "phone": 1100
+      },
+      "steps": [
+       {
+        "wait": ".voice-chip"
+       },
+       {
+        "click": ".voice-chip"
+       },
+       {
+        "wait": ".voice-mode"
+       },
+       {
+        "click": ".voice-modes button:nth-child(2)"
+       },
+       {
+        "waitMs": 4500
+       },
+       {
+        "wait": ".voice-approvals"
+       }
+      ]
+     },
+     {
+      "id": "VoiceBargeInKeepConversation",
+      "title": "שיחה קולית: קטיעת תשובה שומרת את השיחה — המודל הראשי ממשיך ברקע ואפשר להמשיך לדבר",
+      "titleEn": "Voice barge-in keeps the conversation: main model continues in background, user can keep talking",
+      "route": "#/c/c8",
+      "viewports": [
+       "desktop",
+       "phone"
+      ],
+      "height": {
+       "desktop": 820,
+       "phone": 880
+      },
+      "steps": [
+       {
+        "wait": ".voice-chip"
+       },
+       {
+        "click": ".voice-chip"
+       },
+       {
+        "wait": ".voice-mode"
+       },
+       {
+        "waitMs": 3500
+       },
+       {
+        "click": ".voice-orb"
+       },
+       {
+        "waitMs": 2000
+       },
+       {
+        "wait": ".voice-job"
+       }
+      ]
+     },
+     {
+      "id": "VoiceFallbackPtt",
    "title": "שיחה קולית בלחיצה ודיבור, בלי מודל קול קטן: המודל הראשי מתבקש לענות בקצרה, והתשובה מוקראת משפט אחר משפט בזמן שהיא נכתבת",
    "titleEn": "Voice, push to talk, no small voice model: the main model is asked to be brief, and its answer is said sentence by sentence as it is written",
    "route": "#/c/c8",
