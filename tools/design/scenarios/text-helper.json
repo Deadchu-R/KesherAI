@@ -1,0 +1,76 @@
+{
+ "group": "עוזר טקסט · Text Helper",
+ "mocks": [
+  {
+   "url": "**/api/text-helper/actions",
+   "method": "GET",
+   "json": {
+    "actions": [
+     { "label": "נסח מחדש רשמית", "prompt": "נסח את הטקסט הבא מחדש בשפה רשמית ומקצועית" },
+     { "label": "Extract action items", "prompt": "List every action item from the text below, one per line" }
+    ]
+   }
+  },
+  {
+   "url": "**/api/text-helper/*",
+   "method": "GET",
+   "json": {
+    "text": "היי רועי,\n\nרציתי לעדכן שהגרסה החדשה של המודל המקומי עובדת מצוין על הטקסטים בעברית. כדאי לבדוק את הביצועים גם על מסמכים ארוכים יותר לפני שנעלה לייצור.\n\nתודה,\nנועה",
+    "cut": false
+   }
+  },
+  {
+   "url": "**/api/conversations/*/messages",
+   "method": "POST",
+   "json": { "ok": true }
+  },
+  {
+   "url": "**/api/conversations/activity",
+   "method": "GET",
+   "json": {}
+  },
+  {
+   "url": "**/api/conversations/*",
+   "method": "GET",
+   "json": {
+    "events": [
+     { "type": "user", "turn": 1, "text": "סיכום" },
+     { "type": "assistant", "turn": 2, "text": "נועה מעדכנת שהגרסה החדשה של המודל המקומי עובדת היטב על טקסטים בעברית, וממליצה לבדוק ביצועים על מסמכים ארוכים לפני העלייה לייצור." }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "TextHelperPhone",
+   "title": "עוזר טקסט: פעולות מהירות, שאלה חופשית והעתקה בטלפון (390px)",
+   "route": "#/text/demo/sel1",
+   "fullPage": true,
+   "width": 390,
+   "height": {
+    "desktop": 780,
+    "phone": 780
+   },
+   "steps": [
+    { "wait": ".text-helper" },
+    { "wait": ".text-sel" }
+   ]
+  },
+  {
+   "id": "TextHelperChat",
+   "title": "עוזר טקסט: תצוגה בתוך הצ'אט עם כפתור פתיחה בצ'אט המלא",
+   "route": "#/text/demo/sel1",
+   "fullPage": false,
+   "height": {
+    "desktop": 700,
+    "phone": 700
+   },
+   "steps": [
+    { "wait": ".text-helper" },
+    { "wait": ".text-sel" },
+    { "click": ".text-actions button:first-child" },
+    { "wait": ".text-use" }
+   ]
+  }
+ ]
+}
