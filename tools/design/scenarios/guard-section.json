@@ -1,0 +1,542 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/guard",
+   "method": "GET",
+   "json": {
+    "config": {
+     "enabled": true,
+     "maxTemp": 83,
+     "resumeTemp": 75,
+     "unloadAfterMinutes": 10,
+     "idleEmbeddings": 5,
+     "idleComfy": 5,
+     "idleTranslator": 5,
+     "freeForPlay": true,
+     "gentle": false,
+     "maxRamPercent": 85,
+     "maxCpuPercent": 80,
+     "maxCpuTemp": 90
+    },
+    "cards": [
+     {
+      "index": 0,
+      "name": "NVIDIA GeForce RTX 3090",
+      "temp": 68,
+      "util": 87,
+      "memUsed": 20401094656,
+      "memTotal": 25769803776,
+      "power": 298,
+      "powerLimit": 350
+     },
+     {
+      "index": 1,
+      "name": "NVIDIA GeForce RTX 3060",
+      "temp": 79,
+      "util": 64,
+      "memUsed": 9663676416,
+      "memTotal": 12884901888,
+      "power": 151,
+      "powerLimit": 170
+     }
+    ],
+    "paused": false,
+    "cooling": false,
+    "system": {
+     "ramUsed": 61203283968,
+     "ramTotal": 103079215104,
+     "cpu": 41,
+     "cpuTemp": 72
+    },
+    "waiting": 0,
+    "running": 1,
+    "lastUnload": {
+     "what": "Qwen3.8-27B",
+     "at": {
+      "$ago": "14m"
+     }
+    }
+   }
+  },
+  {
+   "url": "**/api/schedules/unload",
+   "method": "GET",
+   "json": {
+    "use": "unload",
+    "value": {
+     "enabled": false,
+     "rows": []
+    },
+    "active": false
+   }
+  }
+ ],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GuardSectionDefault",
+   "title": "שמירה על כרטיס המסך: שני כרטיסים עם פס חום (ירוק / כתום), זיכרון ו-W, שורת המחשב, \"השהה\", \"פנה זיכרון\" (כבוי כשיש עבודה) והגבולות",
+   "titleEn": "Protect the graphics card: two cards with a heat bar (green / orange), memory and W, the computer row, Pause, Free memory (off while work runs) and the limits",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "steps": [
+    {
+     "wait": ".guard"
+    },
+    {
+     "top": ".guard"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GuardSectionEmpty",
+   "title": "בלי כרטיס NVIDIA ובלי מדידת מחשב: \"לא נמצא כרטיס NVIDIA לצפייה\", הצעה להגביל זיכרון 85% ומעבד 80% עם \"להפעיל את ההצעה\"",
+   "titleEn": "No NVIDIA card, no computer reading: \"No NVIDIA card found to watch\", the tip to cap memory at 85% and the processor at 80%, \"Use the suggestion\"",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/guard",
+     "method": "GET",
+     "json": {
+      "config": {
+       "enabled": true,
+       "maxTemp": 83,
+       "resumeTemp": 75,
+       "unloadAfterMinutes": 10,
+       "idleEmbeddings": 5,
+       "idleComfy": 5,
+       "idleTranslator": 5,
+       "freeForPlay": true,
+       "gentle": false,
+       "maxRamPercent": 0,
+       "maxCpuPercent": 0,
+       "maxCpuTemp": 0
+      },
+      "cards": [],
+      "paused": false,
+      "cooling": false,
+      "waiting": 0,
+      "running": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".guard"
+    },
+    {
+     "top": ".guard"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GuardSectionLoading",
+   "title": "שמירה על כרטיס המסך בזמן קריאה: הכרטיס עוד לא מוצג (אין שלד) ושאר הקטעים של \"המחשב וכרטיס המסך\" כבר שם",
+   "titleEn": "Protect the graphics card while it is read: the card is not shown yet (no skeleton) and the rest of \"Computer and graphics card\" is there",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/guard",
+     "method": "GET",
+     "json": {
+      "config": {
+       "enabled": true,
+       "maxTemp": 83,
+       "resumeTemp": 75,
+       "unloadAfterMinutes": 10,
+       "idleEmbeddings": 5,
+       "idleComfy": 5,
+       "idleTranslator": 5,
+       "freeForPlay": true,
+       "gentle": false,
+       "maxRamPercent": 85,
+       "maxCpuPercent": 80,
+       "maxCpuTemp": 90
+      },
+      "cards": [
+       {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 3090",
+        "temp": 68,
+        "util": 87,
+        "memUsed": 20401094656,
+        "memTotal": 25769803776,
+        "power": 298,
+        "powerLimit": 350
+       },
+       {
+        "index": 1,
+        "name": "NVIDIA GeForce RTX 3060",
+        "temp": 79,
+        "util": 64,
+        "memUsed": 9663676416,
+        "memTotal": 12884901888,
+        "power": 151,
+        "powerLimit": 170
+       }
+      ],
+      "paused": false,
+      "cooling": false,
+      "system": {
+       "ramUsed": 61203283968,
+       "ramTotal": 103079215104,
+       "cpu": 41,
+       "cpuTemp": 72
+      },
+      "waiting": 0,
+      "running": 1,
+      "lastUnload": {
+       "what": "Qwen3.8-27B",
+       "at": {
+        "$ago": "14m"
+       }
+      }
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GuardSectionError",
+   "title": "שינוי שנכשל: לחיצה על \"השהה\" והשרת עונה 500 — שגיאה אדומה בתחתית הכרטיס, המצב נשאר כמו שהיה",
+   "titleEn": "A change that failed: Pause is clicked and the server answers 500; a red error at the bottom of the card, the state stays as it was",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/guard/pause",
+     "method": "POST",
+     "status": 500,
+     "json": {
+      "error": "nvidia-smi לא ענה תוך 5 שניות; ההשהיה לא נשמרה"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".guard"
+    },
+    {
+     "click": ".guard > .row button"
+    },
+    {
+     "wait": ".guard p.error"
+    },
+    {
+     "scroll": ".guard p.error"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GuardSectionCooling",
+   "title": "כרטיס חם: 🌡 \"כרטיס המסך חם — עבודה חדשה ממתינה עד 75°C\", 3 ממתינים, פס חום אדום, והפס בראש האפליקציה",
+   "titleEn": "A hot card: 🌡 \"The graphics card is hot — new work waits until it cools to 75 °C\", 3 waiting, a red heat bar, and the bar at the top of the app",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/guard",
+     "method": "GET",
+     "json": {
+      "config": {
+       "enabled": true,
+       "maxTemp": 83,
+       "resumeTemp": 75,
+       "unloadAfterMinutes": 10,
+       "idleEmbeddings": 5,
+       "idleComfy": 5,
+       "idleTranslator": 5,
+       "freeForPlay": true,
+       "gentle": false,
+       "maxRamPercent": 85,
+       "maxCpuPercent": 80,
+       "maxCpuTemp": 90
+      },
+      "cards": [
+       {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 3090",
+        "temp": 85,
+        "util": 12,
+        "memUsed": 20401094656,
+        "memTotal": 25769803776,
+        "power": 298,
+        "powerLimit": 350
+       }
+      ],
+      "paused": false,
+      "cooling": true,
+      "system": {
+       "ramUsed": 61203283968,
+       "ramTotal": 103079215104,
+       "cpu": 41,
+       "cpuTemp": 72
+      },
+      "waiting": 3,
+      "running": 0,
+      "lastUnload": {
+       "what": "Qwen3.8-27B",
+       "at": {
+        "$ago": "14m"
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".guard-banner"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GuardSectionPaused",
+   "title": "מושהה: \"▶ המשך\" בכרטיס ובפס שבראש האפליקציה, \"עבודה חדשה על המודלים של המחשב הזה מושהית\" · 2 ממתינים",
+   "titleEn": "Paused: \"▶ Resume\" in the card and in the bar at the top of the app, \"New work on this computer's models is paused\" · 2 waiting",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/guard",
+     "method": "GET",
+     "json": {
+      "config": {
+       "enabled": true,
+       "maxTemp": 83,
+       "resumeTemp": 75,
+       "unloadAfterMinutes": 10,
+       "idleEmbeddings": 5,
+       "idleComfy": 5,
+       "idleTranslator": 5,
+       "freeForPlay": true,
+       "gentle": false,
+       "maxRamPercent": 85,
+       "maxCpuPercent": 80,
+       "maxCpuTemp": 90
+      },
+      "cards": [
+       {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 3090",
+        "temp": 68,
+        "util": 87,
+        "memUsed": 20401094656,
+        "memTotal": 25769803776,
+        "power": 298,
+        "powerLimit": 350
+       },
+       {
+        "index": 1,
+        "name": "NVIDIA GeForce RTX 3060",
+        "temp": 79,
+        "util": 64,
+        "memUsed": 9663676416,
+        "memTotal": 12884901888,
+        "power": 151,
+        "powerLimit": 170
+       }
+      ],
+      "paused": true,
+      "cooling": false,
+      "system": {
+       "ramUsed": 61203283968,
+       "ramTotal": 103079215104,
+       "cpu": 41,
+       "cpuTemp": 72
+      },
+      "waiting": 2,
+      "running": 0,
+      "lastUnload": {
+       "what": "Qwen3.8-27B",
+       "at": {
+        "$ago": "14m"
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".guard"
+    },
+    {
+     "top": ".guard"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GuardSectionLongHebrew",
+   "title": "טקסט עברי ארוך: שם כרטיס ארוך, \"עבודה חדשה ממתינה: …\" עם סיבה ארוכה, ו\"נפרק …\" עם שני מודלים — נשבר בתוך הכרטיס",
+   "titleEn": "Long Hebrew text: a long card name, \"New work waits: …\" with a long reason, and \"Unloaded …\" with two models; wraps inside the card",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 1500,
+    "phone": 2800
+   },
+   "mocks": [
+    {
+     "url": "**/api/guard",
+     "method": "GET",
+     "json": {
+      "config": {
+       "enabled": true,
+       "maxTemp": 83,
+       "resumeTemp": 75,
+       "unloadAfterMinutes": 10,
+       "idleEmbeddings": 5,
+       "idleComfy": 5,
+       "idleTranslator": 5,
+       "freeForPlay": true,
+       "gentle": false,
+       "maxRamPercent": 85,
+       "maxCpuPercent": 80,
+       "maxCpuTemp": 90
+      },
+      "cards": [
+       {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 4090 Laptop GPU with Max-Q Design (מחשב נייד)",
+        "temp": 86,
+        "util": 99,
+        "memUsed": 16642998272,
+        "memTotal": 17179869184,
+        "power": 150,
+        "powerLimit": 150
+       }
+      ],
+      "paused": false,
+      "cooling": false,
+      "system": {
+       "ramUsed": 61203283968,
+       "ramTotal": 103079215104,
+       "cpu": 41,
+       "cpuTemp": 72
+      },
+      "waiting": 4,
+      "running": 0,
+      "lastUnload": {
+       "what": "מודל הצ'אט Qwen3.8-27B-Instruct-Q4_K_M ומודל החיפוש לפי משמעות bge-m3",
+       "at": {
+        "$ago": "3m"
+       }
+      },
+      "systemHold": "הזיכרון במחשב מלא ב-92% (מעל הגבול של 85%) בגלל Unreal Editor ו-Chrome עם הרבה לשוניות פתוחות, ולכן עבודה מקומית חדשה ממתינה עד שיתפנה מקום"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".guard"
+    },
+    {
+     "top": ".guard"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "GuardSectionEn",
+   "title": "שמירה על כרטיס המסך באנגלית: Protect the graphics card, Pause new work, Free memory now, Load on demand והגבלות",
+   "titleEn": "Protect the graphics card in English: Pause new work, Free memory now, Load on demand and the limits",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "steps": [
+    {
+     "wait": ".guard"
+    },
+    {
+     "top": ".guard"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}
