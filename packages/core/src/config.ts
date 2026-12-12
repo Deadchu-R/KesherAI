@@ -498,7 +498,7 @@ export const KesherConfigSchema = z.object({
    * model (TranslateGemma), "off" turns it off. Unset: "main".
    */
   translator: z.string().max(300).optional(),
-  /** Tool search for local models (only everyday tools in full; the rest loaded on demand). On unless false. */
+  /** Tool search (only everyday tools in full; the rest loaded on demand): local models always, cloud models when their tools are big (cloud-tool-search.ts). On unless false. */
   toolSearch: z.boolean().optional(),
   /** With tool search: the most tools sent in full per turn (the rest are listed in more_tools). Unset: 24. */
   toolCap: z.number().int().min(8).max(80).optional(),
