@@ -1,0 +1,317 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-12T00:00:00Z",
+  "boards": [
+    {
+      "id": "ComputerHubOpen",
+      "title": "ComputerHub: חלונית המחשב עם עומס חי (מעבד, RAM, GPU), מודל טעון, מחשבים אחרים ורשימת מחשבים; ה-polling מושהה כשהחלון מוסתר",
+      "titleEn": "ComputerHub: computer popover with live load (CPU, RAM, GPU), loaded model, other computers and the computers list; polling pauses while the window is hidden",
+      "route": "#/",
+      "height": {
+        "desktop": 720,
+        "phone": 880
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/hardware",
+          "method": "GET",
+          "json": {
+            "platform": "win32",
+            "cpu": "AMD Ryzen 9 7950X",
+            "ramTotal": 68719476736,
+            "ramFree": 21474836480,
+            "unifiedMemory": false,
+            "gpus": [
+              {
+                "name": "NVIDIA GeForce RTX 4090",
+                "vramTotal": 25769803776,
+                "vramFree": 8589934592,
+                "computeCap": 8.9
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/pc-status",
+          "method": "GET",
+          "json": {
+            "system": {
+              "ramUsed": 47244640256,
+              "ramTotal": 68719476736,
+              "cpu": 38,
+              "cpuTemp": 62
+            },
+            "cards": [
+              {
+                "index": 0,
+                "name": "NVIDIA GeForce RTX 4090",
+                "temp": 58,
+                "util": 74,
+                "memUsed": 17179869184,
+                "memTotal": 25769803776,
+                "power": 285
+              }
+            ],
+            "cooling": false,
+            "running": 2,
+            "model": "Qwen3-Coder-30B-A3B-Q4_K_M.gguf",
+            "comfy": true,
+            "selfWork": "t26-computerhub"
+          }
+        },
+        {
+          "url": "**/api/remote/links",
+          "method": "GET",
+          "json": {
+            "name": "PC-Haifa",
+            "links": [
+              {
+                "url": "https://pc-haifa.tail1234.ts.net:5173"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/version",
+          "method": "GET",
+          "json": {
+            "version": "0.6.442",
+            "commit": "6f47f4e"
+          }
+        },
+        {
+          "url": "**/api/engines/llamacpp",
+          "method": "GET",
+          "json": {
+            "running": true,
+            "modelPath": "C:/KesherAI/models/Qwen3-Coder-30B-A3B-Q4_K_M.gguf",
+            "gpus": "GPU0 · CUDA 8.9",
+            "loadedFor": "chat"
+          }
+        },
+        {
+          "url": "**/api/settings",
+          "method": "GET",
+          "json": {
+            "activeModels": {
+              "chat": "qwen3-coder-30b-a3b-q4_k_m"
+            },
+            "remote": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "url": "**/api/devices",
+          "method": "GET",
+          "json": {
+            "connected": true,
+            "share": true,
+            "syncSettings": false,
+            "me": {
+              "id": "d-home",
+              "name": "PC-Haifa"
+            },
+            "running": false,
+            "step": null,
+            "checking": [],
+            "lastRun": null,
+            "error": null,
+            "devices": [
+              {
+                "id": "d-home",
+                "name": "PC-Haifa",
+                "platform": "win32",
+                "me": true,
+                "online": true,
+                "models": 4,
+                "lastSeen": {
+                  "$ago": "1m"
+                },
+                "version": "0.6.442"
+              },
+              {
+                "id": "d-lap",
+                "name": "Laptop-TLV",
+                "platform": "win32",
+                "me": false,
+                "online": true,
+                "models": 1,
+                "lastSeen": {
+                  "$ago": "12m"
+                },
+                "version": "0.6.442"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "click": ".bar-status"
+        },
+        {
+          "wait": ".hub-pop"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "id": "ComputerHubHiddenPause",
+      "title": "ComputerHub: כשהחלון מוסתר (טלפון בכיס) ה-polling של /api/pc-status ו-/api/hardware מושהה וחוסר בקשות רקע",
+      "titleEn": "ComputerHub: when the window is hidden (phone in pocket) the /api/pc-status and /api/hardware polls pause to avoid background requests",
+      "route": "#/",
+      "height": {
+        "desktop": 520,
+        "phone": 640
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/hardware",
+          "method": "GET",
+          "json": {
+            "platform": "win32",
+            "cpu": "AMD Ryzen 9 7950X",
+            "ramTotal": 68719476736,
+            "ramFree": 21474836480,
+            "unifiedMemory": false,
+            "gpus": [
+              {
+                "name": "NVIDIA GeForce RTX 4090",
+                "vramTotal": 25769803776,
+                "vramFree": 8589934592,
+                "computeCap": 8.9
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/pc-status",
+          "method": "GET",
+          "json": {
+            "system": {
+              "ramUsed": 47244640256,
+              "ramTotal": 68719476736,
+              "cpu": 12,
+              "cpuTemp": 48
+            },
+            "cards": [
+              {
+                "index": 0,
+                "name": "NVIDIA GeForce RTX 4090",
+                "temp": 42,
+                "util": 5,
+                "memUsed": 4294967296,
+                "memTotal": 25769803776,
+                "power": 35
+              }
+            ],
+            "cooling": false,
+            "running": 0,
+            "model": null,
+            "comfy": false,
+            "selfWork": null
+          }
+        },
+        {
+          "url": "**/api/remote/links",
+          "method": "GET",
+          "json": {
+            "name": "PC-Haifa",
+            "links": [
+              {
+                "url": "https://pc-haifa.tail1234.ts.net:5173"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/version",
+          "method": "GET",
+          "json": {
+            "version": "0.6.442",
+            "commit": "6f47f4e"
+          }
+        },
+        {
+          "url": "**/api/engines/llamacpp",
+          "method": "GET",
+          "json": {
+            "running": false,
+            "modelPath": "",
+            "gpus": null,
+            "loadedFor": null
+          }
+        },
+        {
+          "url": "**/api/settings",
+          "method": "GET",
+          "json": {
+            "activeModels": {
+              "chat": "qwen3-coder-30b-a3b-q4_k_m"
+            },
+            "remote": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "url": "**/api/devices",
+          "method": "GET",
+          "json": {
+            "connected": true,
+            "share": true,
+            "syncSettings": false,
+            "me": {
+              "id": "d-home",
+              "name": "PC-Haifa"
+            },
+            "running": false,
+            "step": null,
+            "checking": [],
+            "lastRun": null,
+            "error": null,
+            "devices": [
+              {
+                "id": "d-home",
+                "name": "PC-Haifa",
+                "platform": "win32",
+                "me": true,
+                "online": true,
+                "models": 4,
+                "lastSeen": {
+                  "$ago": "1m"
+                },
+                "version": "0.6.442"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "click": ".bar-status"
+        },
+        {
+          "wait": ".hub-pop"
+        },
+        {
+          "waitMs": 400
+        }
+      ],
+      "notes": "הלוגיקה ב-PcLoad וב-useEffect של ComputerHub משתמשת ב-document.hidden וב-startPolling עם whenHidden: 'pause'; כשהחלון מוסתר אין setInterval פעיל ל-/api/pc-status או ל-/api/hardware."
+    }
+  ]
+}
