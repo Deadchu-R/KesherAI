@@ -49,7 +49,8 @@ Cross-host protocol checks (once per host, log PASS/FAIL + screenshot of the mes
 |-------|---------------|----|----|----|
 | `ui/initialize` handshake | View receives hostInfo/hostCapabilities/hostContext; KesherAI then sends `ui/notifications/tool-input` + `tool-result` after `ui/notifications/initialized` | | | |
 | `tools/call` from the view | Read-only tool executes via `/api/mcp/servers/:id/app-call`; a non-read-only tool asks the person in the chat first (confirm dialog) | | | |
-| `ui/open-link` | Only `https://` links accepted; opens in the browser; http/other schemes rejected with an error | | | |
+| `ui/open-link` | Only `https://` links accepted (no user:password); asks the person first (once per connector and site per session); opens in the browser; http/other schemes rejected with an error |
+| `_meta.ui.csp` | `fetch()`/WebSocket only to `connectDomains`, loads only from `resourceDomains`, `<iframe>` only to `frameDomains` (none declared: `frame-src 'none'`); anything else fails with a CSP violation in the frame's console | | | |
 | `ui/message` | Text lands in the message box (person sends it), max 4000 chars | | | |
 | `ui/request-display-mode` | Answered per availableDisplayModes (today: `inline` only — known gap) | | | |
 | CSP enforcement | View's CSP meta limits connect/resource to the server's named domains; no outside requests in the network log | | | |

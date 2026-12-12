@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import type { McpAppRef } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
-import { appDocument } from "./mcp-app-doc";
+import { appDocument, openLinkTarget, type AppCsp } from "./mcp-app-doc";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/** Sites a person let a connector's view open in this session (`server` + " " + origin); asked once per pair. */
+const allowedLinks = new Set<string>();
 
 /** One JSON-RPC message from the view. */
 interface RpcMsg {
@@ -28,7 +31,7 @@ export function McpAppView({ app, onMessage }: { app: McpAppRef; onMessage?: (te
 
   useEffect(() => {
     let off = false;
-    void api<{ html: string; csp: { connect: string[]; resource: string[] }; prefersBorder: boolean }>(`/api/mcp/servers/${encodeURIComponent(app.server)}/ui?uri=${encodeURIComponent(app.uri)}`).then(
+    void api<{ html: string; csp: AppCsp; prefersBorder: boolean }>(`/api/mcp/servers/${encodeURIComponent(app.server)}/ui?uri=${encodeURIComponent(app.uri)}`).then(
       (r) => !off && setDoc({ html: appDocument(r.html, r.csp), border: r.prefersBorder }),
       (e: Error) => !off && setError(e.message),
     );
@@ -91,10 +94,16 @@ export function McpAppView({ app, onMessage }: { app: McpAppRef; onMessage?: (te
           return;
         }
         case "ui/open-link": {
-          const url = String(p.url ?? "");
-          if (!/^https:\/\//.test(url)) return fail(m.id, "Only https links.");
+          const target = openLinkTarget(String(p.url ?? ""));
+          if ("error" in target) return fail(m.id, target.error);
+          // Per connector: the person says yes to each new site this connector's view wants to open.
+          const key = `${app.server} ${target.origin}`;
+          if (!allowedLinks.has(key)) {
+            if (!confirm(L(`האפליקציה בצ'אט ("${app.server}") רוצה לפתוח קישור:\n${target.href}\nלפתוח?`, `The app in the chat ("${app.server}") wants to open a link:\n${target.href}\nOpen it?`))) return fail(m.id, "The user declined.");
+            allowedLinks.add(key);
+          }
           // In the desktop app this opens in the person's browser (the window's open handler).
-          window.open(url, "_blank", "noopener,noreferrer");
+          window.open(target.href, "_blank", "noopener,noreferrer");
           reply(m.id, {});
           return;
         }
