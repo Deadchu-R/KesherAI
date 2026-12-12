@@ -1,0 +1,169 @@
+{
+  "group": "תפריט בחירת מודל · Model menu",
+  "mocks": [
+    {
+      "url": "**/api/models",
+      "method": "GET",
+      "json": {
+        "models": [
+          {
+            "id": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "providerId": "llamacpp",
+            "providerModelId": "Qwen3.8-27B-Q4_K_M",
+            "name": "Qwen3.8-27B-Q4_K_M",
+            "category": "chat",
+            "location": "local"
+          },
+          {
+            "id": "llamacpp/Qwen3.8-MoE-A14B-Q4_K_M",
+            "providerId": "llamacpp",
+            "providerModelId": "Qwen3.8-MoE-A14B-Q4_K_M",
+            "name": "Qwen3.8-MoE-A14B-Q4_K_M",
+            "category": "chat",
+            "location": "local"
+          },
+          {
+            "id": "device-workstation/llamacpp/Qwen3.6-27B-Q4_K_M",
+            "providerId": "device-workstation",
+            "providerModelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+            "name": "Qwen3.6-27B-Q4_K_M",
+            "category": "chat",
+            "location": "server"
+          },
+          {
+            "id": "google/gemini-flash-latest",
+            "providerId": "google",
+            "providerModelId": "gemini-flash-latest",
+            "name": "Gemini Flash (latest)",
+            "category": "chat",
+            "location": "cloud"
+          },
+          {
+            "id": "anthropic/claude-sonnet-4-5",
+            "providerId": "anthropic",
+            "providerModelId": "claude-sonnet-4-5",
+            "name": "Claude Sonnet 4.5",
+            "category": "chat",
+            "location": "cloud"
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "url": "**/api/providers",
+      "method": "GET",
+      "json": [
+        { "id": "llamacpp", "name": "This computer" },
+        { "id": "device-workstation", "name": "Workstation (your computer)" },
+        { "id": "google", "name": "Google" },
+        { "id": "anthropic", "name": "Anthropic" }
+      ]
+    },
+    {
+      "url": "**/api/gate",
+      "method": "GET",
+      "json": {
+        "model": "Qwen3.5 2B",
+        "state": "ready",
+        "line": {
+          "he": "מוכן לענות על דברים פשוטים",
+          "en": "Ready to answer simple things"
+        }
+      }
+    },
+    {
+      "url": "**/api/conversations/m1",
+      "method": "GET",
+      "json": {
+        "id": "m1",
+        "projectId": null,
+        "title": "כתיבת קוד עם בדיקת צוות",
+        "kind": "chat",
+        "modelId": "llamacpp/Qwen3.8-MoE-A14B-Q4_K_M",
+        "auto": false,
+        "mode": "chat",
+        "createdAt": { "$ago": "12m" },
+        "updatedAt": { "$ago": "2m" },
+        "messageCount": 4,
+        "session": {
+          "id": "m1",
+          "status": "idle",
+          "modelId": "llamacpp/Qwen3.8-MoE-A14B-Q4_K_M",
+          "mode": "chat",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": { "$ago": "10m" },
+            "type": "user",
+            "text": "כתוב פונקציית debounce ב-TypeScript עם טיפוסים מלאים"
+          },
+          {
+            "seq": 2,
+            "at": { "$ago": "9m" },
+            "type": "assistant",
+            "turn": 1,
+            "text": "הנה הפונקציה:\n\n```ts\nexport function debounce<T extends (...args: any[]) => void>(\n  fn: T,\n  ms: number,\n): (...args: Parameters<T>) => void {\n  let t: ReturnType<typeof setTimeout> | null = null;\n  return (...args) => {\n    if (t) clearTimeout(t);\n    t = setTimeout(() => fn(...args), ms);\n  };\n}\n```\n\nבדיקת צוות: המבקר אישר שהטייפוסים נכונים והפונקציה בטוחה לשימוש עם React hooks."
+          },
+          {
+            "seq": 3,
+            "at": { "$ago": "5m" },
+            "type": "user",
+            "text": "תוסיף גם גרסה שמחזירה AbortController"
+          },
+          {
+            "seq": 4,
+            "at": { "$ago": "2m" },
+            "type": "assistant",
+            "turn": 2,
+            "text": "הרחבתי את הפונקציה כך שתחזיר `{ debounced, cancel }` עם AbortController פנימי. בדיקת צוות: עברה, אין דליפות זיכרון."
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "ModelMenuOpen",
+      "title": "תפריט מודל פתוח: חיפוש בראש, ⚡ מהיר על המעבד מומלץ ראשון, אחריו ✨ אוטומטי, קבוצות מקומיות ואז ספקים; שורת ייעוץ ממליצה על Dense ~27B במקום MoE",
+      "titleEn": "Open model menu: search first, ⚡ Fast (CPU) recommended on top, then ✨ Auto, local groups then providers; advice line suggests a dense ~27B over an MoE",
+      "route": "#/c/m1",
+      "height": { "desktop": 900, "phone": 1500 },
+      "openModelMenu": true,
+      "notes": [
+        {
+          "he": "סדר חדש (c4572ec): שדה החיפוש בראש התפריט, מתחתיו ⚡ מהיר על המעבד · מנתב עם תג \"מומלץ\" ושורת מצב, אחריו ✨ אוטומטי, ורק אז קבוצות המודלים של המחשב הזה ולבסוף ספקי ענן.",
+          "en": "New order (c4572ec): search field at the top of the menu, below it ⚡ Fast (CPU) · routes with a Recommended tag and a state line, then ✨ Auto, and only then this computer's model groups and finally cloud providers."
+        },
+        {
+          "he": "ייעוץ לצ'אט סוכן (5edb5d9): כשהמודל הנבחר הוא MoE, מופיעה שורת 💡 שממליצה על Dense ~27B שעבר יותר בדיקות צ'אט. השורה נעלמת כשבוחרים בדנס או מפעילים אוטומטי.",
+          "en": "Agent-chat advice (5edb5d9): when the chosen model is an MoE, a 💡 line suggests a dense ~27B that passed more chat checks. The line disappears when picking a dense model or turning Auto on."
+        }
+      ]
+    },
+    {
+      "id": "ModelMenuTeamCheckAndRunOn",
+      "title": "שורות הגדרות בצ'אט: בדיקת צוות (לפי הגדרות / פעיל / כבוי) ועבודה כבדה (אוטומטי / כאן / מחשב מרוחק) מתחת לחיפוש ולמודלים",
+      "titleEn": "Per-chat setting rows: Team check (Settings / On / Off) and Heavy work (Auto / Here / remote computer) below the search and models",
+      "route": "#/c/m1",
+      "height": { "desktop": 900, "phone": 1500 },
+      "openModelMenu": true,
+      "notes": [
+        {
+          "he": "בדיקת צוות לכל צ'אט (9e00237): שורת segmented עם שלוש אפשרויות — \"לפי הגדרות\", \"פעיל\", \"כבוי\". הבחירה נשמרת לצ'אט הזה בלבד; מתחת לתשובה שנבדקה מופיעה הערה קצרה.",
+          "en": "Team check per chat (9e00237): a segmented row with three options — Settings, On, Off. The choice is saved for this chat only; a checked answer shows a short note underneath."
+        },
+        {
+          "he": "עבודה כבדה לכל צ'אט (8514a8a): שורת segmented נוספת עם \"אוטומטי\" (ברירת מחדל, לא על נייד בסוללה ולא על מחשב עם משחק), \"כאן\", ומחשבים מרוחקים מהרשימה. הבחירה נשמרת בצ'אט ומופיעה גם בשבב למעלה.",
+          "en": "Heavy work per chat (8514a8a): another segmented row with Auto (default, skips laptops on battery and computers running a game), Here, and remote computers from the list. The choice is saved on the chat and also appears in the chip above."
+        }
+      ]
+    }
+  ]
+}
