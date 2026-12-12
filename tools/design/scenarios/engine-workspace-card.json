@@ -552,6 +552,226 @@
    ]
   },
   {
+   "id": "EngineWorkspaceCardMessageOld",
+   "title": "לפני: סביבת עבודה בצ'אט — כרטיס 🧰 ״סביבת עבודה · DungeonKeep״ (Unity, שבע הלשוניות) אחרי game_workspace",
+   "titleEn": "Before: workspace in a chat — the 🧰 card \"Workspace · DungeonKeep\" (Unity, seven tabs) after game_workspace",
+   "route": "#/c/ews61",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 760,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ews61",
+     "method": "GET",
+     "json": {
+      "id": "ews61",
+      "projectId": null,
+      "title": "סביבת העבודה של DungeonKeep",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "ews61",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "user",
+        "text": "תפתח לי את סביבת העבודה של DungeonKeep"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "w61",
+        "name": "game_workspace",
+        "input": {
+         "project": "DungeonKeep"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_result",
+        "callId": "w61",
+        "name": "game_workspace",
+        "ok": true,
+        "output": "The workspace of DungeonKeep (unity) is shown to the user as a card.",
+        "surface": {
+         "kind": "engine-workspace",
+         "data": {
+          "engine": "unity",
+          "name": "DungeonKeep",
+          "path": "D:/Games/DungeonKeep"
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה סביבת העבודה: שבע הלשוניות — סצנה, תצוגה, קונסולה, חומרים, אנימציה, גרפים וקוד. אפשר לדפדף בה בלי לכתוב לי."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ews61/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "EngineWorkspaceCardMessageOldEn",
+   "title": "Before: workspace in a chat in English — the 🧰 card \"Workspace · DungeonKeep\" (Unity, seven tabs) after game_workspace",
+   "titleEn": "Before: workspace in a chat in English — the 🧰 card \"Workspace · DungeonKeep\" (Unity, seven tabs) after game_workspace",
+   "route": "#/c/ews63",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 760,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ews63",
+     "method": "GET",
+     "json": {
+      "id": "ews63",
+      "projectId": null,
+      "title": "DungeonKeep workspace",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "ews63",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "user",
+        "text": "Open the DungeonKeep workspace"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "w63",
+        "name": "game_workspace",
+        "input": {
+         "project": "DungeonKeep"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_result",
+        "callId": "w63",
+        "name": "game_workspace",
+        "ok": true,
+        "output": "The workspace of DungeonKeep (unity) is shown to the user as a card.",
+        "surface": {
+         "kind": "engine-workspace",
+         "data": {
+          "engine": "unity",
+          "name": "DungeonKeep",
+          "path": "D:/Games/DungeonKeep"
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Here is the workspace: seven tabs — scene, view, console, materials, animation, graphs and code. You can browse it without writing to me."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ews63/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
    "id": "EngineWorkspaceCardPanel",
         "title": "סביבת עבודה בצ'אט: הלוח שנפתח — ״‹ חזרה לצ'אט״, מסך מלא, והסצנה של DungeonKeep (מלא בטלפון)",
         "titleEn": "Workspace in a chat: the open panel — Back to chat, full screen, and DungeonKeep's scene (full on phone)",
