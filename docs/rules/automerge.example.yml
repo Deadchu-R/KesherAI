@@ -1,0 +1,25 @@
+# Example of .kesher/automerge.yml: the repository's auto-merge policy (task r-20261205-66).
+# Code: packages/core/src/automerge-policy.ts (parseAutomergePolicy, evaluateAutomerge).
+#
+# - Read from the base branch (origin/main), never from the pull request's own branch.
+# - It can only make Settings > Code autonomy stricter: the smaller limits win.
+# - No file: these defaults still hold (5 files, 150 lines, the protected paths below, no deleted tests).
+# - A file that cannot be read stops auto-merge until it is fixed (the reason shows on Tasks > Code).
+# - A change to .kesher/ itself always waits for Roee.
+# - Only this subset of YAML is read: `key: value`, lists as `- item` lines or `[a, b]`, `#` comments.
+# - Self-work never merges by itself, whatever this file says.
+version: 1
+max_files: 5          # default 5
+max_lines: 150        # added + removed, default 150
+allowed_paths:        # gitignore-style; empty or missing: anywhere the task allows
+  - apps/web/src/
+  - packages/*/src/
+  - docs/
+forbidden_paths: [packages/core/src/routes/]
+# Added to the built-in protected paths, which always apply and cannot be removed:
+#   .github/  .kesher/  auth.ts  oauth.ts  permissions.ts  approval*.ts
+#   package.json  pnpm-lock.yaml  pnpm-workspace.yaml  package-lock.json  yarn.lock  .npmrc
+#   apps/android/**/AndroidManifest.xml  apps/desktop/**/electron-builder*
+protected_paths:
+  - packages/core/src/hub-*.ts
+forbid_test_deletion: true   # a change that deletes a test file never merges by itself
