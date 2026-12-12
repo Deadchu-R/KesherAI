@@ -1,0 +1,970 @@
+{
+ "group": "חיבורים · GitHub",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "GitHubCloneClosed",
+   "title": "GitHub › \"שכפל מאגר לפרויקטים\": הכפתור בתחתית הכרטיס, לפני שנפתחת הרשימה",
+   "titleEn": "GitHub › \"Clone a repository into Projects\": the button at the bottom of the card, before the list opens",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-kesher",
+      "scopes": "repo read:org workflow",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "json": {
+      "count": 30,
+      "more": true,
+      "names": [
+       "roee-kesher/KesherAI",
+       "roee-kesher/ForMigration",
+       "roee-kesher/dotfiles",
+       "kesher-labs/hub",
+       "kesher-labs/site"
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card .gh-repos"
+    },
+    {
+     "scroll": ".gh-card > .row.wrap:last-child"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCloneList",
+   "title": "שכפול מאגר: חיפוש, תיקייה לשכפול (במחשב), שש שורות האחרונות שנדחפו, \"פרטי\" ו\"שכפל\" בכל שורה",
+   "titleEn": "Clone a repository: search, folder to clone into (on the PC), six most recently pushed rows, Private and Clone on each",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-kesher",
+      "scopes": "repo read:org workflow",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "json": {
+      "count": 30,
+      "more": true,
+      "names": [
+       "roee-kesher/KesherAI",
+       "roee-kesher/ForMigration",
+       "roee-kesher/dotfiles",
+       "kesher-labs/hub",
+       "kesher-labs/site"
+      ]
+     }
+    },
+    {
+     "url": "**/api/github/repos/all",
+     "method": "GET",
+     "json": {
+      "repos": [
+       {
+        "name": "roee-kesher/KesherAI",
+        "private": true,
+        "pushedAt": "2026-12-12T00:40:00Z"
+       },
+       {
+        "name": "roee-kesher/ForMigration",
+        "private": true,
+        "pushedAt": "2026-12-11T18:00:00Z"
+       },
+       {
+        "name": "kesher-labs/hub",
+        "private": false,
+        "pushedAt": "2026-12-10T09:00:00Z"
+       },
+       {
+        "name": "kesher-labs/site",
+        "private": false,
+        "pushedAt": "2026-12-08T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/dotfiles",
+        "private": false,
+        "pushedAt": "2026-11-30T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/unity-phone-tests",
+        "private": true,
+        "pushedAt": "2026-11-21T09:00:00Z"
+       }
+      ],
+      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card .gh-repos"
+    },
+    {
+     "click": ".gh-card > .row.wrap:last-child button"
+    },
+    {
+     "wait": ".gh-card .gh-clone-list"
+    },
+    {
+     "scroll": ".gh-card input[dir=auto]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCloneSearch",
+   "title": "שכפול מאגר עם חיפוש \"kesher-labs\": נשארות שתי שורות",
+   "titleEn": "Clone a repository searching \"kesher-labs\": two rows stay",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-kesher",
+      "scopes": "repo read:org workflow",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "json": {
+      "count": 30,
+      "more": true,
+      "names": [
+       "roee-kesher/KesherAI",
+       "roee-kesher/ForMigration",
+       "roee-kesher/dotfiles",
+       "kesher-labs/hub",
+       "kesher-labs/site"
+      ]
+     }
+    },
+    {
+     "url": "**/api/github/repos/all",
+     "method": "GET",
+     "json": {
+      "repos": [
+       {
+        "name": "roee-kesher/KesherAI",
+        "private": true,
+        "pushedAt": "2026-12-12T00:40:00Z"
+       },
+       {
+        "name": "roee-kesher/ForMigration",
+        "private": true,
+        "pushedAt": "2026-12-11T18:00:00Z"
+       },
+       {
+        "name": "kesher-labs/hub",
+        "private": false,
+        "pushedAt": "2026-12-10T09:00:00Z"
+       },
+       {
+        "name": "kesher-labs/site",
+        "private": false,
+        "pushedAt": "2026-12-08T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/dotfiles",
+        "private": false,
+        "pushedAt": "2026-11-30T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/unity-phone-tests",
+        "private": true,
+        "pushedAt": "2026-11-21T09:00:00Z"
+       }
+      ],
+      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card .gh-repos"
+    },
+    {
+     "click": ".gh-card > .row.wrap:last-child button"
+    },
+    {
+     "wait": ".gh-card .gh-clone-list"
+    },
+    {
+     "fill": ".gh-card input[dir=auto]",
+     "value": "kesher-labs"
+    },
+    {
+     "scroll": ".gh-card input[dir=auto]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCloneNoMatch",
+   "title": "שכפול מאגר בלי התאמה: \"אין מאגר כזה.\" מתחת לחיפוש",
+   "titleEn": "Clone a repository with no match: \"No matching repository.\" under the search",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-kesher",
+      "scopes": "repo read:org workflow",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "json": {
+      "count": 30,
+      "more": true,
+      "names": [
+       "roee-kesher/KesherAI",
+       "roee-kesher/ForMigration",
+       "roee-kesher/dotfiles",
+       "kesher-labs/hub",
+       "kesher-labs/site"
+      ]
+     }
+    },
+    {
+     "url": "**/api/github/repos/all",
+     "method": "GET",
+     "json": {
+      "repos": [
+       {
+        "name": "roee-kesher/KesherAI",
+        "private": true,
+        "pushedAt": "2026-12-12T00:40:00Z"
+       },
+       {
+        "name": "roee-kesher/ForMigration",
+        "private": true,
+        "pushedAt": "2026-12-11T18:00:00Z"
+       },
+       {
+        "name": "kesher-labs/hub",
+        "private": false,
+        "pushedAt": "2026-12-10T09:00:00Z"
+       },
+       {
+        "name": "kesher-labs/site",
+        "private": false,
+        "pushedAt": "2026-12-08T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/dotfiles",
+        "private": false,
+        "pushedAt": "2026-11-30T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/unity-phone-tests",
+        "private": true,
+        "pushedAt": "2026-11-21T09:00:00Z"
+       }
+      ],
+      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card .gh-repos"
+    },
+    {
+     "click": ".gh-card > .row.wrap:last-child button"
+    },
+    {
+     "wait": ".gh-card .gh-clone-list"
+    },
+    {
+     "fill": ".gh-card input[dir=auto]",
+     "value": "zzz-nothing"
+    },
+    {
+     "scroll": ".gh-card input[dir=auto]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCloneEmpty",
+   "title": "שכפול מאגר לחשבון בלי מאגרים: \"אין מאגר כזה.\" ושדה התיקייה עם ברירת המחדל",
+   "titleEn": "Clone a repository for an account with no repositories: \"No matching repository.\" and the folder field's default",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-kesher",
+      "scopes": "repo read:org workflow",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "json": {
+      "count": 30,
+      "more": true,
+      "names": [
+       "roee-kesher/KesherAI",
+       "roee-kesher/ForMigration",
+       "roee-kesher/dotfiles",
+       "kesher-labs/hub",
+       "kesher-labs/site"
+      ]
+     }
+    },
+    {
+     "url": "**/api/github/repos/all",
+     "method": "GET",
+     "json": {
+      "repos": [],
+      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card .gh-repos"
+    },
+    {
+     "click": ".gh-card > .row.wrap:last-child button"
+    },
+    {
+     "wait": ".gh-card input[dir=auto]"
+    },
+    {
+     "waitMs": 600
+    },
+    {
+     "scroll": ".gh-card input[dir=auto]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCloneLoading",
+   "title": "שכפול מאגר בטעינה: \"טוען…\" מתחת לחיפוש עד שהרשימה מגיעה מ-GitHub",
+   "titleEn": "Clone a repository loading: \"Loading…\" under the search until the list arrives from GitHub",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-kesher",
+      "scopes": "repo read:org workflow",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "json": {
+      "count": 30,
+      "more": true,
+      "names": [
+       "roee-kesher/KesherAI",
+       "roee-kesher/ForMigration",
+       "roee-kesher/dotfiles",
+       "kesher-labs/hub",
+       "kesher-labs/site"
+      ]
+     }
+    },
+    {
+     "url": "**/api/github/repos/all",
+     "method": "GET",
+     "json": {
+      "repos": [
+       {
+        "name": "roee-kesher/KesherAI",
+        "private": true,
+        "pushedAt": "2026-12-12T00:40:00Z"
+       },
+       {
+        "name": "roee-kesher/ForMigration",
+        "private": true,
+        "pushedAt": "2026-12-11T18:00:00Z"
+       },
+       {
+        "name": "kesher-labs/hub",
+        "private": false,
+        "pushedAt": "2026-12-10T09:00:00Z"
+       },
+       {
+        "name": "kesher-labs/site",
+        "private": false,
+        "pushedAt": "2026-12-08T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/dotfiles",
+        "private": false,
+        "pushedAt": "2026-11-30T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/unity-phone-tests",
+        "private": true,
+        "pushedAt": "2026-11-21T09:00:00Z"
+       }
+      ],
+      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card .gh-repos"
+    },
+    {
+     "click": ".gh-card > .row.wrap:last-child button"
+    },
+    {
+     "waitMs": 800
+    },
+    {
+     "scroll": ".gh-card input[dir=auto]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCloneError",
+   "title": "שכפול מאגר כש-GitHub לא עונה (502): ההודעה באדום מתחת לחיפוש, בלי רשימה",
+   "titleEn": "Clone a repository when GitHub does not answer (502): the message in red under the search, no list",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-kesher",
+      "scopes": "repo read:org workflow",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "json": {
+      "count": 30,
+      "more": true,
+      "names": [
+       "roee-kesher/KesherAI",
+       "roee-kesher/ForMigration",
+       "roee-kesher/dotfiles",
+       "kesher-labs/hub",
+       "kesher-labs/site"
+      ]
+     }
+    },
+    {
+     "url": "**/api/github/repos/all",
+     "method": "GET",
+     "status": 502,
+     "json": {
+      "error": "GitHub לא ענה. בדקו את החיבור לאינטרנט ונסו שוב."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card .gh-repos"
+    },
+    {
+     "click": ".gh-card > .row.wrap:last-child button"
+    },
+    {
+     "wait": ".gh-card p.error"
+    },
+    {
+     "scroll": ".gh-card input[dir=auto]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCloneCloning",
+   "title": "שכפול מאגר בזמן שכפול: \"משכפל…\" בשורה שנבחרה, שאר כפתורי \"שכפל\" אפורים",
+   "titleEn": "Clone a repository while cloning: \"Cloning…\" on the chosen row, the other Clone buttons greyed out",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-kesher",
+      "scopes": "repo read:org workflow",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "json": {
+      "count": 30,
+      "more": true,
+      "names": [
+       "roee-kesher/KesherAI",
+       "roee-kesher/ForMigration",
+       "roee-kesher/dotfiles",
+       "kesher-labs/hub",
+       "kesher-labs/site"
+      ]
+     }
+    },
+    {
+     "url": "**/api/github/repos/all",
+     "method": "GET",
+     "json": {
+      "repos": [
+       {
+        "name": "roee-kesher/KesherAI",
+        "private": true,
+        "pushedAt": "2026-12-12T00:40:00Z"
+       },
+       {
+        "name": "roee-kesher/ForMigration",
+        "private": true,
+        "pushedAt": "2026-12-11T18:00:00Z"
+       },
+       {
+        "name": "kesher-labs/hub",
+        "private": false,
+        "pushedAt": "2026-12-10T09:00:00Z"
+       },
+       {
+        "name": "kesher-labs/site",
+        "private": false,
+        "pushedAt": "2026-12-08T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/dotfiles",
+        "private": false,
+        "pushedAt": "2026-11-30T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/unity-phone-tests",
+        "private": true,
+        "pushedAt": "2026-11-21T09:00:00Z"
+       }
+      ],
+      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+     }
+    },
+    {
+     "url": "**/api/github/clone",
+     "method": "POST",
+     "json": {
+      "name": "KesherAI"
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card .gh-repos"
+    },
+    {
+     "click": ".gh-card > .row.wrap:last-child button"
+    },
+    {
+     "wait": ".gh-card .gh-clone-list"
+    },
+    {
+     "click": ".gh-card .gh-clone-list li:first-child button"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "scroll": ".gh-card input[dir=auto]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCloneFailed",
+   "title": "שכפול שנכשל (409, התיקייה כבר קיימת): הסיבה הארוכה בעברית באדום, נשברת ולא יוצאת מהכרטיס",
+   "titleEn": "A failed clone (409, the folder exists): the long Hebrew reason in red wraps inside the card",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-kesher",
+      "scopes": "repo read:org workflow",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "json": {
+      "count": 30,
+      "more": true,
+      "names": [
+       "roee-kesher/KesherAI",
+       "roee-kesher/ForMigration",
+       "roee-kesher/dotfiles",
+       "kesher-labs/hub",
+       "kesher-labs/site"
+      ]
+     }
+    },
+    {
+     "url": "**/api/github/repos/all",
+     "method": "GET",
+     "json": {
+      "repos": [
+       {
+        "name": "roee-kesher/KesherAI",
+        "private": true,
+        "pushedAt": "2026-12-12T00:40:00Z"
+       },
+       {
+        "name": "roee-kesher/ForMigration",
+        "private": true,
+        "pushedAt": "2026-12-11T18:00:00Z"
+       },
+       {
+        "name": "kesher-labs/hub",
+        "private": false,
+        "pushedAt": "2026-12-10T09:00:00Z"
+       },
+       {
+        "name": "kesher-labs/site",
+        "private": false,
+        "pushedAt": "2026-12-08T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/dotfiles",
+        "private": false,
+        "pushedAt": "2026-11-30T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/unity-phone-tests",
+        "private": true,
+        "pushedAt": "2026-11-21T09:00:00Z"
+       }
+      ],
+      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+     }
+    },
+    {
+     "url": "**/api/github/clone",
+     "method": "POST",
+     "status": 409,
+     "json": {
+      "error": "התיקייה C:\\Users\\roeet\\source\\repos\\KesherAI כבר קיימת ואינה ריקה. בחרו תיקייה אחרת לשכפול או מחקו אותה קודם במחשב."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card .gh-repos"
+    },
+    {
+     "click": ".gh-card > .row.wrap:last-child button"
+    },
+    {
+     "wait": ".gh-card .gh-clone-list"
+    },
+    {
+     "click": ".gh-card .gh-clone-list li:first-child button"
+    },
+    {
+     "wait": ".gh-card p.error"
+    },
+    {
+     "scroll": ".gh-card input[dir=auto]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCloneEn",
+   "title": "שכפול מאגר באנגלית: Search repositories…, Private, Clone",
+   "titleEn": "Clone a repository in English: Search repositories…, Private, Clone",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-kesher",
+      "scopes": "repo read:org workflow",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "json": {
+      "count": 30,
+      "more": true,
+      "names": [
+       "roee-kesher/KesherAI",
+       "roee-kesher/ForMigration",
+       "roee-kesher/dotfiles",
+       "kesher-labs/hub",
+       "kesher-labs/site"
+      ]
+     }
+    },
+    {
+     "url": "**/api/github/repos/all",
+     "method": "GET",
+     "json": {
+      "repos": [
+       {
+        "name": "roee-kesher/KesherAI",
+        "private": true,
+        "pushedAt": "2026-12-12T00:40:00Z"
+       },
+       {
+        "name": "roee-kesher/ForMigration",
+        "private": true,
+        "pushedAt": "2026-12-11T18:00:00Z"
+       },
+       {
+        "name": "kesher-labs/hub",
+        "private": false,
+        "pushedAt": "2026-12-10T09:00:00Z"
+       },
+       {
+        "name": "kesher-labs/site",
+        "private": false,
+        "pushedAt": "2026-12-08T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/dotfiles",
+        "private": false,
+        "pushedAt": "2026-11-30T09:00:00Z"
+       },
+       {
+        "name": "roee-kesher/unity-phone-tests",
+        "private": true,
+        "pushedAt": "2026-11-21T09:00:00Z"
+       }
+      ],
+      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card .gh-repos"
+    },
+    {
+     "click": ".gh-card > .row.wrap:last-child button"
+    },
+    {
+     "wait": ".gh-card .gh-clone-list"
+    },
+    {
+     "scroll": ".gh-card input[dir=auto]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

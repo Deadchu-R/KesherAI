@@ -1,0 +1,253 @@
+{
+ "group": "מעטפת · Shell",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/claude-import",
+   "method": "GET",
+   "json": {
+    "items": [
+     {
+      "id": "connector:linear",
+      "kind": "connector",
+      "name": "linear",
+      "detail": "mcp.linear.app",
+      "have": true,
+      "expect": "works"
+     },
+     {
+      "id": "connector:notes",
+      "kind": "connector",
+      "name": "notes",
+      "detail": "node",
+      "have": false,
+      "expect": "partly",
+      "why": "Keys are not copied: add them in the connector's settings."
+     },
+     {
+      "id": "extension:ext1",
+      "kind": "extension",
+      "name": "Notes",
+      "detail": "0.3.0",
+      "have": false,
+      "expect": "partly",
+      "why": "Its secret settings are in the system keychain: enter them again."
+     },
+     {
+      "id": "extension:ext2",
+      "kind": "extension",
+      "name": "Filesystem",
+      "detail": "1.1.0",
+      "have": false,
+      "expect": "works"
+     },
+     {
+      "id": "marketplace:market",
+      "kind": "marketplace",
+      "name": "market",
+      "detail": "github.com/acme/market.git",
+      "have": false,
+      "expect": "works"
+     },
+     {
+      "id": "plugin:acme",
+      "kind": "plugin",
+      "name": "acme",
+      "detail": "1.0.0 · market",
+      "have": false,
+      "expect": "works"
+     },
+     {
+      "id": "plugin:review-tools",
+      "kind": "plugin",
+      "name": "review-tools",
+      "detail": "0.4.2 · market",
+      "have": false,
+      "expect": "works"
+     },
+     {
+      "id": "skill:pdf-fill",
+      "kind": "skill",
+      "name": "pdf-fill",
+      "have": true,
+      "expect": "works"
+     },
+     {
+      "id": "skill:broken",
+      "kind": "skill",
+      "name": "broken",
+      "have": false,
+      "expect": "works"
+     },
+     {
+      "id": "command:review",
+      "kind": "command",
+      "name": "/review",
+      "have": false,
+      "expect": "works"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "PageBoundaryStale",
+   "title": "דף שקובץ הקוד שלו לא נטען (אחרי עדכון): \"משהו השתבש בדף הזה\", \"KesherAI התעדכנה\", טען מחדש כפתור ראשי, העתק פרטים, לדף הבית",
+   "titleEn": "A page whose code file did not load (after an update): \"Something went wrong in this page\", \"KesherAI was updated\", Reload first, Copy details, Home",
+   "route": "#/claude-import",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/assets/ClaudeImport-*.js",
+     "abort": true
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".error-card"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "PageBoundaryDetails",
+   "title": "כרטיס השגיאה עם \"פרטים\" פתוח: הודעת השגיאה הגולמית LTR נשברת בתוך הקופסה ולא יוצאת ממנה",
+   "titleEn": "The error card with Details open: the raw error text, LTR, wraps inside the box and never leaves it",
+   "route": "#/claude-import",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/assets/ClaudeImport-*.js",
+     "abort": true
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".error-card"
+    },
+    {
+     "click": ".error-card-details summary"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "PageBoundarySlow",
+   "title": "דף שנטען לאט (יותר מ-15 שניות): \"הדף הזה נטען לאט\", ההסבר, וטען מחדש",
+   "titleEn": "A page slow to load (over 15 seconds): \"This page is slow to load\", the note, and Reload",
+   "route": "#/claude-import",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/assets/ClaudeImport-*.js",
+     "body": "export {};",
+     "contentType": "text/javascript",
+     "delayMs": 40000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 10000
+    },
+    {
+     "waitMs": 7000
+    },
+    {
+     "wait": ".error-card"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "PageBoundaryLoading",
+   "title": "דף בטעינת הקוד (לפני 15 שניות): רק פס הטעינה, בלי הודעה; הסרגל והתפריט עובדים",
+   "titleEn": "A page while its code loads (before 15 seconds): only the loading bar, no message; the bar and menu work",
+   "route": "#/claude-import",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/assets/ClaudeImport-*.js",
+     "body": "export {};",
+     "contentType": "text/javascript",
+     "delayMs": 40000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".page-loading"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "PageBoundaryStaleEn",
+   "title": "כרטיס השגיאה באנגלית: Something went wrong in this page, KesherAI was updated, Reload, Copy details, Home",
+   "titleEn": "The error card in English: Something went wrong in this page, KesherAI was updated, Reload, Copy details, Home",
+   "route": "#/claude-import",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/assets/ClaudeImport-*.js",
+     "abort": true
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".error-card"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  }
+ ]
+}
