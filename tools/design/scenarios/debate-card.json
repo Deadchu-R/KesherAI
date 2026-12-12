@@ -1,6 +1,6 @@
 {
  "group": "מודלים · Models",
- "now": "2026-12-10T10:00:00Z",
+ "now": "2026-12-12T10:00:00Z",
  "boards": [
   {
    "id": "DebateOff",
@@ -48,8 +48,8 @@
   },
   {
    "id": "DebateOnSame",
-   "title": "בדיקת צוות דלוקה: המבקר \"אותו מודל\", תקציב 1500 טוקנים לעוזרים בכל תשובה",
-   "titleEn": "Team check on: the critic is \"Same model\", a 1500-token helper budget per answer",
+   "title": "בדיקת צוות דלוקה: המבקר \"אותו מודל\" בבורר Segmented, תקציב 1500 טוקנים לעוזרים בכל תשובה",
+   "titleEn": "Team check on: the critic is \"Same model\" in a Segmented control, a 1500-token helper budget per answer",
    "route": "#/models",
    "viewports": [
     "desktop",
@@ -86,8 +86,8 @@
   },
   {
    "id": "DebateOnAuto",
-   "title": "בדיקת צוות דלוקה: \"משפחה אחרת אם טעון\" עם ההסבר, ותקציב 3000",
-   "titleEn": "Team check on: \"Another family if loaded\" with its note, and a 3000 budget",
+   "title": "בדיקת צוות דלוקה: \"משפחה אחרת אם טעון\" ב-Segmented עם ההסבר, ותקציב 3000",
+   "titleEn": "Team check on: \"Another family if loaded\" in Segmented with its note, and a 3000 budget",
    "route": "#/models",
    "viewports": [
     "desktop",
@@ -124,8 +124,8 @@
   },
   {
    "id": "DebateTurnOn",
-   "title": "בדיקת צוות: לחיצה על המתג מדליקה אותה, והבחירות של המבקר והתקציב נפתחות מתחתיו",
-   "titleEn": "Team check: ticking the switch turns it on and the critic and budget choices open under it",
+   "title": "בדיקת צוות: לחיצה על המתג מדליקה אותה, ובוררי ה-Segmented של המבקר והתקציב נפתחים מתחתיו",
+   "titleEn": "Team check: ticking the switch turns it on and the Segmented critic and budget choices open under it",
    "route": "#/models",
    "viewports": [
     "desktop",
@@ -169,7 +169,7 @@
      "click": "section[aria-label=\"בדיקת צוות\"] input[type=checkbox]"
     },
     {
-     "wait": "section[aria-label=\"בדיקת צוות\"] .stack"
+     "wait": "section[aria-label=\"בדיקת צוות\"] .seg-pills"
     },
     {
      "waitMs": 300
@@ -227,8 +227,8 @@
   },
   {
    "id": "DebateOnEn",
-   "title": "בדיקת צוות באנגלית: דלוקה, משפחה אחרת, תקציב 1500",
-   "titleEn": "Team check in English: on, another family, budget 1500",
+   "title": "בדיקת צוות באנגלית: דלוקה, Segmented על \"Another family\", תקציב 1500",
+   "titleEn": "Team check in English: on, Segmented set to \"Another family\", budget 1500",
    "route": "#/models",
    "viewports": [
     "desktop",
