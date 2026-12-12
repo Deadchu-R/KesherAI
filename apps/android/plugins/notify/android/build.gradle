@@ -25,8 +25,11 @@ dependencies {
     // UnifiedPush (Apache-2.0): ntfy or another distributor delivers while the computer cannot be reached directly.
     // Its encryption library (Tink) brings protobuf-javalite; the phone's model engines bring the full protobuf-java,
     // which holds the same classes. Keep only the full one (two copies fail the build as duplicate classes).
+    // It also brings the JVM build of Tink (com.google.crypto.tink:tink), which holds the same classes as tink-android
+    // below (two copies fail :app:checkDebugDuplicateClasses). Keep only tink-android, at the version the connector wants.
     implementation("org.unifiedpush.android:connector:3.0.9") {
         exclude group: "com.google.protobuf", module: "protobuf-javalite"
+        exclude group: "com.google.crypto.tink", module: "tink"
     }
     // getActivity() returns an AppCompatActivity (for the permission request and the open page).
     implementation "androidx.appcompat:appcompat:${project.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.7.0'}"
@@ -36,7 +39,7 @@ dependencies {
     implementation "com.google.android.gms:play-services-wearable:19.0.0"
     // The phone's own key (and the watch bridge's secrets) at rest: a Tink AEAD keyset sealed by the Android Keystore,
     // the ciphertext in DataStore (SecureStore). Same protobuf rule as UnifiedPush above: keep only the full one.
-    implementation("com.google.crypto.tink:tink-android:1.16.0") {
+    implementation("com.google.crypto.tink:tink-android:1.17.0") {
         exclude group: "com.google.protobuf", module: "protobuf-javalite"
     }
     implementation "androidx.datastore:datastore:1.1.1"
