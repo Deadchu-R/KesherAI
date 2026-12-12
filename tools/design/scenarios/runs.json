@@ -422,95 +422,110 @@
  ],
  "boards": [
   {
-   "id": "RunsPageDesktop",
-   "title": "ריצות: הסוכנים עובדים לבד, מחוץ לרשימת הצ'אטים — לפי מצב, ולחיצה פותחת את התמליל בצד עם \"המשך כצ'אט\"",
-   "titleEn": "Runs: agent runs out of the chat list, grouped by state; a click opens the read-only transcript beside it with \"Continue as a chat\"",
-   "route": "#/runs/c-r0524",
-   "viewports": [
-    "desktop"
-   ],
-   "locale": "he",
-   "steps": [
-    {
-     "wait": ".runs-line"
-    }
-   ],
-   "height": {
-    "desktop": 860
-   }
-  },
+       "id": "RunsPageDesktop",
+       "title": "ריצות מקובצות לפי משימה: ניסיונות קודמים מתקפלים, כפתור RTX 3090 לסינון מהיר, ותמליל בצד עם \"המשך כצ'אט\"",
+       "titleEn": "Runs grouped by task: earlier attempts collapse, an RTX 3090 preset button filters fast, and the transcript sits beside with Continue as a chat",
+       "route": "#/runs/c-r0524",
+       "viewports": [
+        "desktop"
+       ],
+       "locale": "he",
+       "steps": [
+        {
+         "wait": ".runs-group"
+        },
+        {
+         "wait": ".runs-attempts-toggle"
+        }
+       ],
+       "height": {
+        "desktop": 860
+       }
+      },
   {
-   "id": "RunsPageDesktopEn",
-   "title": "Runs (English): grouped by state, the transcript beside the list, Continue as a chat",
-   "titleEn": "Runs (English): grouped by state, the transcript beside the list, Continue as a chat",
-   "route": "#/runs/c-r0524",
-   "viewports": [
-    "desktop"
-   ],
-   "locale": "en",
-   "steps": [
-    {
-     "wait": ".runs-line"
-    }
-   ],
-   "height": {
-    "desktop": 860
-   }
-  },
+       "id": "RunsPageDesktopEn",
+       "title": "Runs (English): grouped by task with collapsible earlier attempts, an RTX 3090 preset button, and the transcript beside",
+       "titleEn": "Runs (English): grouped by task with collapsible earlier attempts, an RTX 3090 preset button, and the transcript beside",
+       "route": "#/runs/c-r0524",
+       "viewports": [
+        "desktop"
+       ],
+       "locale": "en",
+       "steps": [
+        {
+         "wait": ".runs-group"
+        },
+        {
+         "wait": ".runs-attempts-toggle"
+        }
+       ],
+       "height": {
+        "desktop": 860
+       }
+      },
   {
-   "id": "RunsPage",
-   "title": "ריצות בטלפון: רשימה במסך מלא לפי מצב; ריצה נפתחת כעמוד משלה",
-   "titleEn": "Runs on the phone: a full-screen list by state; a run opens as its own page",
-   "route": "#/runs",
-   "viewports": [
-    "phone"
-   ],
-   "locale": "he",
-   "steps": [
-    {
-     "wait": ".runs-row"
-    }
-   ],
-   "height": {
-    "phone": 1100
-   }
-  },
+       "id": "RunsPage",
+       "title": "ריצות בטלפון: מקובצות לפי משימה עם ניסיונות מתקפלים, כפתור RTX 3090 לסינון מהיר, ורשימה במסך מלא",
+       "titleEn": "Runs on the phone: grouped by task with collapsible attempts, an RTX 3090 preset button for fast filtering, full-screen list",
+       "route": "#/runs",
+       "viewports": [
+        "phone"
+       ],
+       "locale": "he",
+       "steps": [
+        {
+         "wait": ".runs-group"
+        },
+        {
+         "wait": ".runs-attempts-toggle"
+        }
+       ],
+       "height": {
+        "phone": 1100
+       }
+      },
   {
-   "id": "RunsPageRun",
-   "title": "ריצה בטלפון: התמליל לקריאה בלבד, \"המשך כצ'אט\" וחזרה לכל הריצות",
-   "titleEn": "A run on the phone: the read-only transcript, Continue as a chat, back to all runs",
-   "route": "#/runs/c-r0524",
-   "viewports": [
-    "phone"
-   ],
-   "locale": "he",
-   "steps": [
-    {
-     "wait": ".runs-line"
-    }
-   ],
-   "height": {
-    "phone": 1000
-   }
-  },
+       "id": "RunsPageRun",
+       "title": "ריצה בטלפון: תמליל מקובץ לפי משימה עם ניסיונות קודמים, \"המשך כצ'אט\" וחזרה לכל הריצות",
+       "titleEn": "A run on the phone: transcript grouped by task with earlier attempts, Continue as a chat, back to all runs",
+       "route": "#/runs/c-r0524",
+       "viewports": [
+        "phone"
+       ],
+       "locale": "he",
+       "steps": [
+        {
+         "wait": ".runs-group"
+        },
+        {
+         "wait": ".runs-attempts-toggle"
+        }
+       ],
+       "height": {
+        "phone": 1000
+       }
+      },
   {
-   "id": "RunsPageEn",
-   "title": "Runs on the phone (English): the full-screen list by state",
-   "titleEn": "Runs on the phone (English): the full-screen list by state",
-   "route": "#/runs",
-   "viewports": [
-    "phone"
-   ],
-   "locale": "en",
-   "steps": [
-    {
-     "wait": ".runs-row"
-    }
-   ],
-   "height": {
-    "phone": 1100
-   }
-  },
+       "id": "RunsPageEn",
+       "title": "Runs on the phone (English): grouped by task with collapsible attempts and an RTX 3090 preset button",
+       "titleEn": "Runs on the phone (English): grouped by task with collapsible attempts and an RTX 3090 preset button",
+       "route": "#/runs",
+       "viewports": [
+        "phone"
+       ],
+       "locale": "en",
+       "steps": [
+        {
+         "wait": ".runs-group"
+        },
+        {
+         "wait": ".runs-attempts-toggle"
+        }
+       ],
+       "height": {
+        "phone": 1100
+       }
+      },
   {
    "id": "TaskCardRunWidget",
    "title": "תיבת משימות: בכרטיס המשימה נקודת מצב ו\"פתח ריצה\" במקום קישור לצ'אט",

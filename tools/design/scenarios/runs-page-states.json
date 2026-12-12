@@ -36,14 +36,14 @@
  ],
  "boards": [
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "RunsPageLoading",
-   "title": "ריצות בזמן טעינה: הכותרת, ההסבר ו\"…\" עד שהרשימה מגיעה מהמחשב (בלי שלד)",
-   "titleEn": "Runs while loading: the heading, the note and \"…\" until the list comes from the PC (no skeleton)",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "RunsPageLoading",
+       "title": "ריצות בזמן טעינה: הכותרת, ההסבר ו\"…\" עד שהרשימה מגיעה מהמחשב (בלי שלד), עם עמידות לתשובות לא-רשימה",
+       "titleEn": "Runs while loading: the heading, the note and \"…\" until the list comes from the PC (no skeleton), resilient to non-list answers",
    "route": "#/runs",
    "height": {
     "desktop": 700,
@@ -224,14 +224,14 @@
    ]
   },
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "RunsPageLongHe",
-   "title": "ריצות עם כותרות ארוכות בעברית: נשברות לשתי שורות, נתיב הקובץ באנגלית נשאר LTR, ושבבי המצב לא נדחקים",
-   "titleEn": "Runs with long Hebrew titles: they wrap to two lines, the English file path stays LTR, and the state chips are not squeezed",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "RunsPageLongHe",
+       "title": "ריצות מקובצות לפי משימה עם כותרות ארוכות בעברית: נשברות לשתי שורות, נתיב הקובץ באנגלית נשאר LTR, ושבבי המצב לא נדחקים",
+       "titleEn": "Runs grouped by task with long Hebrew titles: they wrap to two lines, the English file path stays LTR, and the state chips are not squeezed",
    "route": "#/runs",
    "height": {
     "desktop": 900,
@@ -355,14 +355,14 @@
    ]
   },
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "RunsPageInChat",
-   "title": "ריצות בתוך צ'אט: open_in_chat פותח את #/runs ככרטיס, ולחיצה פותחת את הרשימה בפאנל הצד (בטלפון: גיליון)",
-   "titleEn": "Runs inside a chat: open_in_chat shows #/runs as a card, and a tap opens the list in the side panel (a sheet on the phone)",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "RunsPageInChat",
+       "title": "ריצות בתוך צ'אט: מקובצות לפי משימה עם ניסיונות מתקפלים וכפתור RTX 3090, open_in_chat פותח את #/runs ככרטיס בפאנל הצד",
+       "titleEn": "Runs inside a chat: grouped by task with collapsible attempts and an RTX 3090 button, open_in_chat shows #/runs as a card in the side panel",
    "route": "#/c/c41",
    "height": {
     "desktop": 900,
