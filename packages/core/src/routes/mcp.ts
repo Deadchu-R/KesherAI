@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest, pairedDeviceOf } from "../auth.js";
-import { MCP_PRESETS, type McpServerConfig } from "../mcp.js";
+import { forApp, MCP_PRESETS, type McpServerConfig } from "../mcp.js";
 import { findMcpServers, importMcpServer, type FoundMcpServer } from "../mcp-import.js";
 import { remoteBrowserOwner } from "./remote-browser.js";
 
@@ -94,7 +94,8 @@ export async function mcpRoutes(app: FastifyInstance, s: KesherServices): Promis
       const ui = (r.meta as { ui?: { csp?: Record<string, unknown>; prefersBorder?: boolean } } | undefined)?.ui;
       // `_meta.ui.csp`: only https origins (wss too for connecting); anything else is dropped, so it stays blocked.
       const list = (k: string, scheme = /^https:\/\//) => (Array.isArray(ui?.csp?.[k]) ? (ui!.csp![k] as unknown[]).filter((d): d is string => typeof d === "string" && scheme.test(d) && /^[a-z]+:\/\/(\*\.)?[\w-]+(\.[\w-]+)*(:\d{1,5})?$/.test(d)).slice(0, 20) : []);
-      return { html: r.text, csp: { connect: list("connectDomains", /^(https|wss):\/\//), resource: list("resourceDomains"), frame: list("frameDomains") }, prefersBorder: ui?.prefersBorder !== false };
+      // `tools`: what this server declared that its view may call; the page's bridge forwards tools/call only for these.
+      return { html: r.text, csp: { connect: list("connectDomains", /^(https|wss):\/\//), resource: list("resourceDomains"), frame: list("frameDomains") }, prefersBorder: ui?.prefersBorder !== false, tools: s.mcp.appToolNames(req.params.id) };
     } catch (e) {
       return reply.code(502).send({ error: (e as Error).message });
     }
@@ -105,6 +106,8 @@ export async function mcpRoutes(app: FastifyInstance, s: KesherServices): Promis
     const name = String(req.body?.name ?? "");
     const tool = s.mcp.toolOf(req.params.id, name);
     if (!tool) return reply.code(404).send({ error: "This app's server has no such tool." });
+    // A tool the server keeps for the model only (`_meta.ui.visibility` without "app") is not the view's to call.
+    if (!forApp(tool)) return reply.code(403).send({ error: "This tool is not offered to the app." });
     const readOnly = !!tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint;
     if (!readOnly && req.body?.confirmed !== true) return reply.code(409).send({ error: "needs-confirm", title: tool.annotations?.title ?? tool.name });
     try {
