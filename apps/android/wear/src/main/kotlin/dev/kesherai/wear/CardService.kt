@@ -13,7 +13,8 @@ import org.json.JSONObject
 
 /**
  * Receives the phone's messages: a card (`/kesher/approval`), its removal (`/kesher/approval/clear`), the result of
- * an answer (`/kesher/answered`, {id, status}) and the status line (`/kesher/status`). The watch sleeps in between; a card posts a heads-up notification that
+ * an answer (`/kesher/answered`, {id, status}), the status line (`/kesher/status`) and the computer's address for direct
+ * pairing (`/kesher/pc/address`). The watch sleeps in between; a card posts a heads-up notification that
  * opens the app on the card.
  */
 class CardService : WearableListenerService() {
@@ -24,6 +25,9 @@ class CardService : WearableListenerService() {
             // blocked used to say "shown" anyway, so the phone held its own copy back for 24 h and nothing arrived.
             PATH_CARD -> Card.parse(text)?.let { val shown = show(it); reportState(event.sourceNodeId, shown); if (shown) acknowledge(event.sourceNodeId, it.id) }
             PATH_STATUS -> Status.parse(text, System.currentTimeMillis())?.let { StatusStore.put(this, it) }
+            // The computer's home address for direct pairing (never a key); kept encrypted with the watch's key.
+            // The Data Layer calls this on a background thread, so waiting for the small write is fine.
+            WatchPairing.PC_ADDRESS -> WatchPairing.parseAddress(text)?.let { kotlinx.coroutines.runBlocking { WatchKey.saveBase(this@CardService, it) } }
             PATH_CLEAR -> JSONObject(text).optString("id").takeIf { it.isNotEmpty() }?.let { CardStore.remove(this, it); NotificationManagerCompat.from(this).cancel(it, 0) }
             PATH_ANSWERED -> {
                 val o = JSONObject(text)

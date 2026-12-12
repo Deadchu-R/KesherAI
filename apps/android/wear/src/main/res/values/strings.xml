@@ -31,4 +31,20 @@
     <string name="running_label">KesherAI tasks running</string>
     <string name="running_title">Tasks</string>
     <string name="running_desc">%1$s tasks running</string>
+    <string name="pair_entry">Pair with computer</string>
+    <string name="pair_title">Computer key</string>
+    <string name="pair_hint">On the computer: Settings → Phone → Watches shows an 8-digit code</string>
+    <string name="pair_button">Pair</string>
+    <string name="pair_done">Paired</string>
+    <string name="paired_with">Paired with %1$s</string>
+    <string name="pair_waiting">%1$d waiting on the computer</string>
+    <string name="pair_forget">Forget this computer</string>
+    <string name="pair_back">Back</string>
+    <string name="pair_no_computer">Open KesherAI on the phone first, so the watch knows the computer</string>
+    <string name="pair_again">The key was revoked or expired. Pair again.</string>
+    <string name="pair_wrong_code">Wrong or expired code</string>
+    <string name="pair_same_network">Pair on the same network as the computer</string>
+    <string name="pair_remote_off">Remote access is off on the computer</string>
+    <string name="pair_unreachable">Could not reach the computer</string>
+    <string name="pair_failed">Pairing failed</string>
 </resources>

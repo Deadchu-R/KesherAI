@@ -13,6 +13,8 @@ is polled. The same paths live in `WearPaths.kt`, `WearBridge.java` and `WATCH_P
 | `/kesher/answered` | phone -> watch | `{id, status}` | How it went: 2xx sent, 410 already answered (or not an open card), anything else failed. |
 | `/kesher/state` | watch -> phone | `{notif}` | Whether the watch app may show notifications now (permission and channel). While `notif` is false the phone does not hold its bridged note back, and the "Send test notification" check says so. |
 | `/kesher/status` | phone -> watch | a status (below) | The status line for the Tile: counts and the next schedule change, words already written. Silent. |
+| `/kesher/pc/ask` | watch -> phone | empty | "Which computer do I pair with?" (direct watch keys, below). |
+| `/kesher/pc/address` | phone -> watch | `{base}` | The computer's home address only (an http(s) origin, never a key, never the internet link). |
 
 The phone posts a watch's answer with `via=watch` added to the path (`?via=watch`, or `&via=watch` after `?d=`), so
 the computer's answers log (packages/core/src/ask-answers.ts) can say it came from the watch; the path the watch sends
@@ -48,7 +50,7 @@ card each must build, and cards the watch must refuse. `packages/core/src/watch-
 builds those cards; `src/test/kotlin/.../CardContractTest.kt` checks the watch reads them. Change the fixture and both
 sides together.
 
-## Direct watch keys (PC side built; phone/watch side TODO)
+## Direct watch keys (PC, watch and phone sides built)
 
 For a watch that talks to the computer itself (Wi-Fi/LTE, without the phone), the computer mints a key per watch
 (packages/core/src/watch-tokens.ts, routes in packages/core/src/routes/watch-pairing.ts, Settings → Phone → Watches).
@@ -63,7 +65,24 @@ For a watch that talks to the computer itself (Wi-Fi/LTE, without the phone), th
 - The PC keeps only the key's SHA-256, in a list sealed with the system's protection (DPAPI / Keychain / keyring via
   Electron safeStorage). "Revoke watch" (one or all) works at once; a key unused for 30 days stops working.
 
-TODO on the watch (not built: it needs new dependencies, to be asked first): keep the key in DataStore encrypted with
-Tink (AndroidKeystore-backed AEAD), never in plain SharedPreferences or logs; forget it on a 401. An iOS companion keeps
-it in the Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). The press-and-hold and unlocked-watch rules
-above apply to these answers too.
+On the devices (built; Tink and DataStore approved 12.12):
+- Watch (`WatchKey.kt`, logic in `WatchPairing.kt`, screen `PairScreen.kt`): "Pair with computer" under the cards asks the
+  phone for the address (`/kesher/pc/ask`), takes the 8-digit code, redeems it and keeps `{base, id, token, computer}`
+  in one DataStore file encrypted with a Tink AEAD (AES-256-GCM; keyset sealed by an Android Keystore key), never in
+  plain SharedPreferences or logs. The key goes only in `Authorization: Bearer` to that address. A 401 forgets it at
+  once and the screen says "pair again"; a new address from the phone drops the key (re-pair). The screen shows the
+  computer's name and how many approvals wait there; answering them from the watch (`WatchKey.answer`, never an
+  approve of a high-risk one) still needs its buttons, which must keep the press-and-hold and unlocked-watch rules.
+- Phone (`WearAnswerService` + `WearRelay` in `src/core`): acts only on the allowlisted watch -> phone paths, posts an
+  answer only for an open card's path, and answers `/kesher/pc/ask`. Its own `kd_` key moved from plain preferences to
+  `SecureStore` (Tink AEAD + DataStore, same scheme); a key written plain by pairing is moved in on the next read.
+- Not built: dismissal sync through BridgingManager (`androidx.wear:wear-phone-interactions`, a dependency not asked
+  for yet); today the 24 h "card shown" hold above keeps the bridged copy off the watch.
+- iOS: there is no iOS app in this repo yet. Its companion keeps the `kw_` key as a Keychain generic password
+  (`kSecClassGenericPassword`, service `dev.kesherai.watch`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, no
+  iCloud sync), sends it the same way and deletes it on a 401.
+
+Where this meets the DataClient / WatchConnectivity bridge (r-20261205-136, built separately): this side uses only
+`MessageClient` messages and the phone's `WearableListenerService`. A DataClient sync layer or an iOS
+WatchConnectivity session must not carry the `kw_`/`kd_` keys (each device keeps its own, encrypted), and should send
+the computer's address the same way as `/kesher/pc/address` (an origin only), so the watch's pairing works with either.
