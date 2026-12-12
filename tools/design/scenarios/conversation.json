@@ -580,12 +580,385 @@
    ]
   },
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "id": "ConversationEn",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ConversationRerouteOffer",
+       "title": "צ'אט עם הצעת ענן חינמי: המודל המקומי עסוק או כבוי, ושורת הצעה לענות דרך הענן מופיעה מעל שורת הכתיבה",
+       "titleEn": "A chat with a free-cloud reroute offer: the local model is busy or off, and a line offering to answer via cloud appears above the composer",
+       "route": "#/c/c7",
+       "height": {
+        "desktop": 900,
+        "phone": 1100
+       },
+       "mocks": [
+        {
+         "url": "**/api/conversations/c7",
+         "method": "GET",
+         "json": {
+          "id": "c7",
+          "projectId": null,
+          "title": "שאלה על Unity",
+          "kind": "chat",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "ask",
+          "createdAt": {
+           "$ago": "30m"
+          },
+          "updatedAt": {
+           "$ago": "2m"
+          },
+          "messageCount": 2,
+          "session": {
+           "id": "c7",
+           "status": "idle",
+           "modelId": "llamacpp/Qwen3.8-27B-Q4",
+           "mode": "ask",
+           "pendingApprovals": [],
+           "pendingQuestions": [],
+           "canUndo": false,
+           "grants": [],
+           "queued": [],
+           "contextTokens": 32768
+          },
+          "events": [
+           {
+            "seq": 1,
+            "at": {
+             "$ago": "6m"
+            },
+            "type": "user",
+            "text": "איך מוסיפים Rigidbody ב-Unity?"
+           },
+           {
+            "seq": 2,
+            "at": {
+             "$ago": "5m"
+            },
+            "type": "reroute_offer",
+            "reason": "busy"
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/conversations/c7/helpers",
+         "json": {
+          "runs": [],
+          "agents": []
+         }
+        },
+        {
+         "url": "**/api/conversations/c7/events*",
+         "body": ": hi\n\n",
+         "contentType": "text/event-stream"
+        },
+        {
+         "url": "**/api/comfy/live",
+         "json": {
+          "installed": false,
+          "up": false,
+          "managed": false,
+          "running": 0,
+          "pending": 0
+         }
+        },
+        {
+         "url": "**/api/models",
+         "json": {
+          "models": [
+           {
+            "id": "llamacpp/Qwen3.8-27B-Q4",
+            "name": "Qwen3.8 27B",
+            "providerId": "llamacpp",
+            "providerModelId": "Qwen3.8-27B-Q4",
+            "category": "chat",
+            "location": "local"
+           }
+          ],
+          "errors": []
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".reroute-line"
+        },
+        {
+         "waitMs": 600
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ConversationCacheChipSoon",
+       "title": "צ'אט עם צ'יפ זיכרון מטמון: נותרה פחות מדקה לזיכרון המטמון של הפרומפט, והצ'יפ סופר לאחור בשורת הכלים",
+       "titleEn": "A chat with a prompt-cache chip: less than a minute left on the prompt cache, and the chip counts down in the tools row",
+       "route": "#/c/c8",
+       "height": {
+        "desktop": 900,
+        "phone": 1100
+       },
+       "mocks": [
+        {
+         "url": "**/api/conversations/c8",
+         "method": "GET",
+         "json": {
+          "id": "c8",
+          "projectId": null,
+          "title": "שיחה עם Gemini",
+          "kind": "chat",
+          "modelId": "gemini/gemini-2.5-flash",
+          "mode": "ask",
+          "createdAt": {
+           "$ago": "30m"
+          },
+          "updatedAt": {
+           "$ago": "2m"
+          },
+          "messageCount": 2,
+          "session": {
+           "id": "c8",
+           "status": "idle",
+           "modelId": "gemini/gemini-2.5-flash",
+           "mode": "ask",
+           "pendingApprovals": [],
+           "pendingQuestions": [],
+           "canUndo": false,
+           "grants": [],
+           "queued": [],
+           "contextTokens": 32768
+          },
+          "events": [
+           {
+            "seq": 1,
+            "at": {
+             "$ago": "6m"
+            },
+            "type": "user",
+            "text": "מה ההבדל בין React ל-Vue?"
+           },
+           {
+            "seq": 2,
+            "at": {
+             "$ago": "5m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "React משתמש ב-JSX ובגישת unidirectional data flow, בעוד Vue מציע template syntax ו-two-way binding כברירת מחדל."
+           },
+           {
+            "seq": 3,
+            "at": {
+             "$ago": "30s"
+            },
+            "type": "usage",
+            "cacheTtl": 45,
+            "inputTokens": 1200,
+            "outputTokens": 80
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/conversations/c8/helpers",
+         "json": {
+          "runs": [],
+          "agents": []
+         }
+        },
+        {
+         "url": "**/api/conversations/c8/events*",
+         "body": ": hi\n\n",
+         "contentType": "text/event-stream"
+        },
+        {
+         "url": "**/api/comfy/live",
+         "json": {
+          "installed": false,
+          "up": false,
+          "managed": false,
+          "running": 0,
+          "pending": 0
+         }
+        },
+        {
+         "url": "**/api/models",
+         "json": {
+          "models": [
+           {
+            "id": "gemini/gemini-2.5-flash",
+            "name": "Gemini 2.5 Flash",
+            "providerId": "gemini",
+            "providerModelId": "gemini-2.5-flash",
+            "category": "chat",
+            "location": "cloud"
+           }
+          ],
+          "errors": []
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".cache-chip"
+        },
+        {
+         "waitMs": 600
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ConversationTeammateReview",
+       "title": "צ'אט עם בדיקת חבר צוות: תשובת המודל אושרה על ידי reviewer, וההערה מופיעה מתחת לתשובה",
+       "titleEn": "A chat with a teammate check: the model's answer was approved by a reviewer, and the note appears under the answer",
+       "route": "#/c/c9",
+       "height": {
+        "desktop": 900,
+        "phone": 1100
+       },
+       "mocks": [
+        {
+         "url": "**/api/conversations/c9",
+         "method": "GET",
+         "json": {
+          "id": "c9",
+          "projectId": null,
+          "title": "סקריפט תנועה",
+          "kind": "chat",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "ask",
+          "team": [
+           {
+            "role": "reviewer",
+            "modelId": "llamacpp/gemma-3-12b"
+           }
+          ],
+          "createdAt": {
+           "$ago": "30m"
+          },
+          "updatedAt": {
+           "$ago": "2m"
+          },
+          "messageCount": 3,
+          "session": {
+           "id": "c9",
+           "status": "idle",
+           "modelId": "llamacpp/Qwen3.8-27B-Q4",
+           "mode": "ask",
+           "pendingApprovals": [],
+           "pendingQuestions": [],
+           "canUndo": false,
+           "grants": [],
+           "queued": [],
+           "contextTokens": 32768
+          },
+          "events": [
+           {
+            "seq": 1,
+            "at": {
+             "$ago": "6m"
+            },
+            "type": "user",
+            "text": "כתוב סקריפט שמזיז שחקן ב-Unity"
+           },
+           {
+            "seq": 2,
+            "at": {
+             "$ago": "5m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "```csharp\nvoid Update() {\n  transform.Translate(Input.GetAxis(\"Horizontal\") * speed * Time.deltaTime, 0, 0);\n}\n```"
+           },
+           {
+            "seq": 3,
+            "at": {
+             "$ago": "4m"
+            },
+            "type": "teammate",
+            "role": "reviewer",
+            "modelId": "llamacpp/gemma-3-12b",
+            "approved": true,
+            "text": "APPROVED: הסקריפט תקין ומשתמש ב-Time.deltaTime כראוי."
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/conversations/c9/helpers",
+         "json": {
+          "runs": [],
+          "agents": []
+         }
+        },
+        {
+         "url": "**/api/conversations/c9/events*",
+         "body": ": hi\n\n",
+         "contentType": "text/event-stream"
+        },
+        {
+         "url": "**/api/comfy/live",
+         "json": {
+          "installed": false,
+          "up": false,
+          "managed": false,
+          "running": 0,
+          "pending": 0
+         }
+        },
+        {
+         "url": "**/api/models",
+         "json": {
+          "models": [
+           {
+            "id": "llamacpp/Qwen3.8-27B-Q4",
+            "name": "Qwen3.8 27B",
+            "providerId": "llamacpp",
+            "providerModelId": "Qwen3.8-27B-Q4",
+            "category": "chat",
+            "location": "local"
+           },
+           {
+            "id": "llamacpp/gemma-3-12b",
+            "name": "Gemma 3 12B",
+            "providerId": "llamacpp",
+            "providerModelId": "gemma-3-12b",
+            "category": "chat",
+            "location": "local"
+           }
+          ],
+          "errors": []
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".teammate.reviewer"
+        },
+        {
+         "waitMs": 600
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "en",
+       "id": "ConversationEn",
    "title": "A chat in English (LTR): the message, the answer with its code block, and the message box",
    "titleEn": "A chat in English (LTR): the message, the answer with its code block, and the message box",
    "route": "#/c/c6",
