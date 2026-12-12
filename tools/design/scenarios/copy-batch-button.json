@@ -298,38 +298,38 @@
  ],
  "boards": [
   {
-   "id": "CopyBatchCard",
-   "title": "מחקרים: \"📦 העתק כאצווה (3)\" בכל כרטיס ממתין — הבקשה עם הבאות אחריה; הריחוף מראה KesherAI#41 #40 #39",
-   "titleEn": "Research: \"📦 Copy as batch (3)\" on each waiting card: this prompt with the next ones; hover shows KesherAI#41 #40 #39",
-   "route": "#/task-inbox?research",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1400
-   },
-   "steps": [
-    {
-     "wait": ".research-card-batch"
-    },
-    {
-     "top": ".research-prompt"
-    },
-    {
-     "hover": ".research-card-batch"
-    },
-    {
-     "waitMs": 600
-    }
-   ]
-  },
+       "id": "CopyBatchCard",
+       "title": "מחקרים: כפתור \"📦 העתק כאצווה (3)\" בתוך כל כרטיס ממתין — הבקשה הזו עם הבאות; ריחוף מראה KesherAI#41 #40 #39",
+       "titleEn": "Research: \"📦 Copy as batch (3)\" button inside each waiting card — this prompt with the next ones; hover shows KesherAI#41 #40 #39",
+       "route": "#/task-inbox?research",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1000,
+        "phone": 1400
+       },
+       "steps": [
+        {
+         "wait": ".research-card-batch"
+        },
+        {
+         "top": ".research-prompt"
+        },
+        {
+         "hover": ".research-card-batch"
+        },
+        {
+         "waitMs": 600
+        }
+       ]
+      },
   {
-   "id": "CopyBatchAlone",
-   "title": "מחקרים: בקשה ממתינה אחת בלבד — \"העתק כאצווה (1)\" כבוי, \"אין עוד בקשות ממתינות לאצווה\"",
-   "titleEn": "Research: only one waiting prompt: \"Copy as batch (1)\" is off, \"No other waiting prompts for a batch\"",
+       "id": "CopyBatchAlone",
+       "title": "מחקרים: בקשה ממתינה אחת — כפתור \"העתק כאצווה (1)\" בתוך הכרטיס כבוי, טולטיפ \"אין עוד בקשות ממתינות לאצווה\"",
+       "titleEn": "Research: one waiting prompt — \"Copy as batch (1)\" button inside the card is off, tooltip \"No other waiting prompts for a batch\"",
    "route": "#/task-inbox?research",
    "viewports": [
     "desktop",
@@ -545,9 +545,9 @@
    ]
   },
   {
-   "id": "CopyBatchEn",
-   "title": "מחקרים באנגלית: \"Copy as batch (3)\" בכרטיס ופס \"2 picked for a batch\"",
-   "titleEn": "Research in English: \"Copy as batch (3)\" on the card and the \"2 picked for a batch\" bar",
+       "id": "CopyBatchEn",
+       "title": "מחקרים באנגלית: כפתור \"Copy as batch (3)\" בתוך הכרטיס ופס \"2 picked for a batch\"",
+       "titleEn": "Research in English: \"Copy as batch (3)\" button inside the card and the \"2 picked for a batch\" bar",
    "route": "#/task-inbox?research",
    "viewports": [
     "desktop",
@@ -580,43 +580,70 @@
    ]
   },
   {
-   "id": "CopyBatchErrorEn",
-   "title": "מחקרים באנגלית: האצווה נכשלה — הודעה קופצת עם הסיבה",
-   "titleEn": "Research in English: the batch failed: a toast with the reason",
-   "route": "#/task-inbox?research",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 1000,
-    "phone": 1400
-   },
-   "mocks": [
-    {
-     "url": "**/api/gemini-reader/batch",
-     "method": "POST",
-     "status": 400,
-     "json": {
-      "error": "Pick at least two waiting research prompts."
-     }
+       "id": "CopyBatchErrorEn",
+       "title": "מחקרים באנגלית: האצווה נכשלה — הודעה קופצת עם הסיבה",
+       "titleEn": "Research in English: the batch failed: a toast with the reason",
+       "route": "#/task-inbox?research",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "en",
+       "height": {
+        "desktop": 1000,
+        "phone": 1400
+       },
+       "mocks": [
+        {
+         "url": "**/api/gemini-reader/batch",
+         "method": "POST",
+         "status": 400,
+         "json": {
+          "error": "Pick at least two waiting research prompts."
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".research-card-batch"
+        },
+        {
+         "top": ".research-prompt"
+        },
+        {
+         "click": ".research-card-batch"
+        },
+        {
+         "wait": ".toast"
+        }
+       ]
+      },
+      {
+       "id": "CopyBatchInChat",
+       "title": "מחקרים בצ'אט: כפתור \"📦 העתק כאצווה (3)\" בתוך כרטיס המחקר בפאנל הצד",
+       "titleEn": "Research in chat: \"📦 Copy as batch (3)\" button inside the research card in the side panel",
+       "route": "#/task-inbox?research",
+       "viewports": [
+        "chat"
+       ],
+       "locale": "he",
+       "height": {
+        "chat": 900
+       },
+       "steps": [
+        {
+         "wait": ".research-card-batch"
+        },
+        {
+         "top": ".research-prompt"
+        },
+        {
+         "hover": ".research-card-batch"
+        },
+        {
+         "waitMs": 600
+        }
+       ]
+      }
+     ]
     }
-   ],
-   "steps": [
-    {
-     "wait": ".research-card-batch"
-    },
-    {
-     "top": ".research-prompt"
-    },
-    {
-     "click": ".research-card-batch"
-    },
-    {
-     "wait": ".toast"
-    }
-   ]
-  }
- ]
-}
