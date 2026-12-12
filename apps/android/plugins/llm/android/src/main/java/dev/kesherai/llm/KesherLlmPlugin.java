@@ -17,6 +17,12 @@ import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import android.os.PowerManager;
+import androidx.lifecycle.ProcessLifecycleOwner;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleEventObserver;
+import androidx.lifecycle.LifecycleOwner;
+
 /**
  * Runs language models on the phone with Google's on-device LLM runtime
  * (LiteRT / MediaPipe), which uses the graphics chip (Adreno on Snapdragon,
@@ -32,6 +38,16 @@ public class KesherLlmPlugin extends Plugin {
     /** The newer runtime, for .litertlm models (Gemma 4); null until one is loaded. */
     private LiteRtLm lm;
     private boolean lmLoaded = false;
+
+    // --- Thermal / battery-saver / background guards ---
+    /** Current thermal status (0=none … 6=shutdown). >=2 (MODERATE) caps tokens and disables reasoning. */
+    private volatile int thermalStatus = 0;
+    /** Whether battery saver is on; also caps tokens. */
+    private volatile boolean powerSaveOn = false;
+    /** False when the app is in the background; inference suspends to avoid lmkd kills. */
+    private volatile boolean inForeground = true;
+    private PowerManager.OnThermalStatusChangedListener thermalListener;
+    private LifecycleEventObserver lifecycleObserver;
 
     private File dir() {
         File d = new File(getContext().getFilesDir(), "kesher-models");
@@ -123,6 +139,7 @@ public class KesherLlmPlugin extends Plugin {
     }
 
     private void closeModel() {
+        unregisterGuards();
         if (lm != null) { try { lm.close(); } catch (Exception ignored) {} }
         lmLoaded = false;
         if (llm != null) {
@@ -142,6 +159,7 @@ public class KesherLlmPlugin extends Plugin {
             try {
                 if (name.equals(loaded) && (llm != null || lmLoaded)) { done(call, backend); return; }
                 closeModel();
+                registerGuards();
                 File f = new File(dir(), name);
                 if (!f.exists()) throw new Exception("The model is not downloaded.");
                 if (name.endsWith(".litertlm")) {
@@ -188,15 +206,80 @@ public class KesherLlmPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Registers thermal listener and ProcessLifecycleOwner observer so inference adapts to heat, battery saver and background. */
+    private void registerGuards() {
+        try {
+            PowerManager pm = (PowerManager) getContext().getSystemService(android.content.Context.POWER_SERVICE);
+            if (pm != null && android.os.Build.VERSION.SDK_INT >= 29) {
+                thermalStatus = pm.getCurrentThermalStatus();
+                powerSaveOn = pm.isPowerSaveMode();
+                if (thermalListener == null) {
+                    thermalListener = status -> thermalStatus = status;
+                    pm.addThermalStatusListener(thermalListener);
+                }
+            }
+        } catch (Exception ignored) {}
+        if (lifecycleObserver == null) {
+            lifecycleObserver = (owner, event) -> {
+                if (event == Lifecycle.Event.ON_STOP) {
+                    inForeground = false;
+                    // Suspend any running decode cleanly so lmkd does not kill us mid-NPU write.
+                    stopRequested = true;
+                    LlmInferenceSession s = session;
+                    if (s != null) try { s.getClass().getMethod("cancelGenerateResponseAsync").invoke(s); } catch (Exception ignored) {}
+                    if (lm != null && lmLoaded) {
+                        lm.stop();
+                        java.util.concurrent.CountDownLatch e = lmEnd;
+                        if (e != null) e.countDown();
+                    }
+                } else if (event == Lifecycle.Event.ON_START) {
+                    inForeground = true;
+                }
+            };
+            ProcessLifecycleOwner.get().getLifecycle().addObserver(lifecycleObserver);
+        }
+    }
+
+    /** Removes thermal listener and lifecycle observer when the model is unloaded. */
+    private void unregisterGuards() {
+        try {
+            if (thermalListener != null && android.os.Build.VERSION.SDK_INT >= 29) {
+                PowerManager pm = (PowerManager) getContext().getSystemService(android.content.Context.POWER_SERVICE);
+                if (pm != null) pm.removeThermalStatusListener(thermalListener);
+                thermalListener = null;
+            }
+        } catch (Exception ignored) {}
+        if (lifecycleObserver != null) {
+            try { ProcessLifecycleOwner.get().getLifecycle().removeObserver(lifecycleObserver); } catch (Exception ignored) {}
+            lifecycleObserver = null;
+        }
+    }
+
+    /** Caps max output tokens when thermal is MODERATE+ or battery saver is on; returns at least 64. */
+    private int effectiveMaxTokens(int requested) {
+        boolean throttled = thermalStatus >= 2 || powerSaveOn;
+        if (!throttled) return requested;
+        int capped = Math.min(requested, 512);
+        return Math.max(capped, 64);
+    }
+
+    /** Whether reasoning traces should be suppressed under thermal/battery pressure. */
+    private boolean shouldDisableReasoning() {
+        return thermalStatus >= 2 || powerSaveOn;
+    }
+
     /** Generates an answer for a prompt (already in the model's chat format), streaming "token" events. */
     @PluginMethod
     public void generate(PluginCall call) {
         String prompt = call.getString("prompt", "");
+        if (!inForeground) { call.reject("App is in the background; inference suspended."); return; }
         if (lmLoaded) { generateLm(call); return; }
         if (llm == null) { call.reject("No model is loaded."); return; }
         final int topK = call.getInt("topK", 40);
         final float topP = call.getFloat("topP", 0.9f);
         final float temperature = call.getFloat("temperature", 0.6f);
+        // Thermal/battery-saver: cap tokens; reasoning traces are suppressed by the caller when shouldDisableReasoning().
+        final int maxTokensCap = effectiveMaxTokens(call.getInt("maxTokens", 2048));
         stopRequested = false;
         final long started = System.currentTimeMillis();
         final StringBuilder all = new StringBuilder();
@@ -205,11 +288,12 @@ public class KesherLlmPlugin extends Plugin {
             LlmInferenceSession s = null;
             try {
                 // A fresh session per answer, with sampling that keeps small models from rambling.
-                s = LlmInferenceSession.createFromOptions(llm, LlmInferenceSession.LlmInferenceSessionOptions.builder()
-                    .setTopK(topK)
-                    .setTopP(topP)
-                    .setTemperature(temperature)
-                    .build());
+                                  s = LlmInferenceSession.createFromOptions(llm, LlmInferenceSession.LlmInferenceSessionOptions.builder()
+                                      .setTopK(topK)
+                                      .setTopP(topP)
+                                      .setTemperature(temperature)
+                                      .setMaxTokens(maxTokensCap)
+                                      .build());
                 session = s;
                 s.addQueryChunk(prompt);
                 s.generateResponseAsync((partial, isDone) -> {
@@ -238,6 +322,7 @@ public class KesherLlmPlugin extends Plugin {
 
     /** LiteRT-LM: plain messages (the runtime applies the model's own chat format). */
     private void generateLm(PluginCall call) {
+        if (!inForeground) { call.reject("App is in the background; inference suspended."); return; }
         final String system = call.getString("system", "");
         final String text = call.getString("text", "");
         final java.util.List<String> roles = new java.util.ArrayList<>();
@@ -267,12 +352,15 @@ public class KesherLlmPlugin extends Plugin {
         final long started = System.currentTimeMillis();
         final StringBuilder all = new StringBuilder();
         final int[] chunks = { 0 };
+        final int topK = call.getInt("topK", 40);
+        final double topP = call.getDouble("topP", 0.9);
+        final double temperature = call.getDouble("temperature", 0.6);
         work.execute(() -> {
             final java.util.concurrent.CountDownLatch end = new java.util.concurrent.CountDownLatch(1);
             lmEnd = end;
             final Throwable[] failed = { null };
             try {
-                lm.generate(system, roles, texts, text, images, call.getInt("topK", 40), call.getDouble("topP", 0.9), call.getDouble("temperature", 0.6), new LiteRtLm.Sink() {
+                lm.generate(system, roles, texts, text, images, topK, topP, temperature, new LiteRtLm.Sink() {
                     @Override public void token(String t) {
                         if (stopRequested || t == null || t.isEmpty()) return;
                         all.append(t);
@@ -298,13 +386,16 @@ public class KesherLlmPlugin extends Plugin {
     }
 
     private void finish(PluginCall call, StringBuilder all, int tokens, long started, boolean stopped) {
-        JSObject r = new JSObject();
-        r.put("text", all.toString());
-        r.put("tokens", tokens);
-        r.put("ms", System.currentTimeMillis() - started);
-        r.put("stopped", stopped);
-        call.resolve(r);
-    }
+     JSObject r = new JSObject();
+     r.put("text", all.toString());
+     r.put("tokens", tokens);
+     r.put("ms", System.currentTimeMillis() - started);
+     r.put("stopped", stopped);
+     r.put("reasoningDisabled", shouldDisableReasoning());
+     r.put("thermalStatus", thermalStatus);
+     r.put("powerSave", powerSaveOn);
+     call.resolve(r);
+     }
 
     /** Stops showing the answer (the runtime finishes the current one in the background). */
     /**
