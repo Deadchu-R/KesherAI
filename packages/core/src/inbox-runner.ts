@@ -1323,12 +1323,15 @@ export class TaskInbox {
    * its restrictions and Claude takes it, never another provider): Claude Code on the PC for code, Claude's own agent
    * for research. It is locked there (its executor is set), and the work kept so far stays on its -partial branch.
    *
-   * @param t - The task (its run just ended).
+   * Also the hand-off of a task too large for its executor, or held by Claude Code's quota guard ({@link claudeHandoffTarget}).
+   *
+   * @param t - The task (its run just ended, or it was not started).
    * @param why - Why it moves, for its note and log.
+   * @param o - `to`: the target (default: Claude Code for code, Claude's own agent for research); `tag`: the log's label.
    */
-  private async moveToClaude(t: InboxTaskView, why: string): Promise<void> {
+  private async moveToClaude(t: InboxTaskView, why: string, o: { to?: "claude" | "opus"; tag?: string } = {}): Promise<void> {
     const from = t.runBy;
-    const to = t.kind === "research" ? "opus" : "claude";
+    const to = o.to ?? (t.kind === "research" ? "opus" : "claude");
     this.lines.remove(t.id);
     delete t.boardState;
     t.runBy = to;
@@ -1339,8 +1342,9 @@ export class TaskInbox {
     if (!(t.headSha && t.branch.endsWith("-partial"))) t.branch = branchFor(t, to);
     t.movedFrom = { from, at: this.now() };
     t.resultWritten = false;
-    t.note = `Moved to ${EXECUTOR_NAMES[to]}: ${why}. ${to === "claude" ? this.claudeNote() : OPUS_WAIT_NOTE}`;
-    this.log(t, "handoff", "info", {}, `privacy: moved from ${from} to ${to}`);
+    t.note = `Moved to ${to === "opus" ? "Claude's own agent" : EXECUTOR_NAMES[to]}: ${why}. ${to === "claude" ? this.claudeNote() : OPUS_WAIT_NOTE}`;
+    t.watchLog = [...(t.watchLog ?? []), { at: this.now(), text: `Moved from ${EXECUTOR_NAMES[from]} to ${to === "opus" ? "Claude's own agent" : EXECUTOR_NAMES[to]}: ${why.slice(0, 200)}` }].slice(-30);
+    this.log(t, "handoff", "info", {}, `${o.tag ?? "privacy"}: moved from ${from} to ${to}`);
     await this.save();
     if (to === "claude" && this.cs.askRun) this.makeAsk(t);
     else if (to === "claude") void this.pumpClaude().catch(() => undefined);
@@ -2992,6 +2996,8 @@ export class TaskInbox {
       if (!t) return;
       tried.add(t.id);
       if (await this.drainNote(t)) return;
+      // Too large for Gemini code (an L code task): Claude takes it instead of waiting here (r-20261203-71).
+      if (t.kind !== "research" && taskSize(t) === "L" && (await this.tooLargeToClaude(t, "it takes S and M tasks only"))) continue;
       const no = this.geminiCodeBlocked() ?? (t.kind === "research" ? "Gemini code takes code tasks only." : taskSize(t) === "L" ? "Gemini code takes S and M tasks only." : undefined);
       if (no) {
         if (t.note !== no) {
@@ -3214,6 +3220,10 @@ export class TaskInbox {
       this.gcToday().used++;
     } else if (gem) {
       const gm = this.geminiCodeModel();
+      if (!trainOk && clean && this.gcode.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }, [...GEMINI_CODE_SIZES, "L"]).ok && (await this.tooLargeToClaude(t, safeTrain.why ?? "size L"))) {
+        // Only its size keeps it off Gemini code: Claude takes it instead of a failure (r-20261203-71).
+        return;
+      }
       if (!trainOk) {
         // Its prompt holds something private, the task is not safe for a service that may train, or the setting is off.
         t.note = !clean ? `Not sent to Gemini code: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, this.d.me)}.` : this.gcode.freeTrainingOk === false ? "Not sent to Gemini code: sending to a service that may train is off (Settings > Task inbox)." : `Not sent to Gemini code: ${safeTrain.why ?? "not safe for a service that may train"}.`;
@@ -3671,8 +3681,10 @@ export class TaskInbox {
    * Why a Claude Code task cannot start now, from the last check and reading (undefined: it can): off, not installed,
    * not signed in or signed in with an API key, a usage limit the CLI reported, the quota thresholds, or another Claude
    * Code task running. There is no daily cap (removed 11.12): the subscription guards hold it back.
+   *
+   * @param o - `ignoreRun`: another running Claude Code task is not counted (the hand-off asks whether Claude Code could take a task at all).
    */
-  private claudeBlocked(): { msg: string; code: number; until?: number } | undefined {
+  private claudeBlocked(o: { ignoreRun?: boolean } = {}): { msg: string; code: number; until?: number } | undefined {
     const cs = this.cs;
     if (!this.d.claude) return { msg: "Claude Code is not available in this KesherAI.", code: 409 };
     if (!this.s.enabled) return { msg: "The inbox is off (Settings > Task inbox).", code: 409 };
@@ -3686,7 +3698,7 @@ export class TaskInbox {
     if (day.until && day.until > this.now()) return { msg: `Claude's usage limit was reached; it can run again at ${new Date(day.until).toISOString()}.`, code: 429, until: day.until };
     const b = claudeQuotaBlock(this.claudeCache.quota, cs, this.now());
     if (b) return { msg: `Claude's ${b.window === "five_hour" ? "5-hour" : "weekly"} usage is at ${Math.round(b.used)}% (KesherAI stops at ${b.window === "five_hour" ? cs.fiveHourMax : cs.weekMax}%): no new task until ${new Date(b.until).toISOString()}.`, code: 429, until: b.until };
-    if (this.claudeRun) return { msg: "Claude Code is running another task; one at a time.", code: 409 };
+    if (this.claudeRun && !o.ignoreRun) return { msg: "Claude Code is running another task; one at a time.", code: 409 };
     return undefined;
   }
 
@@ -3752,6 +3764,8 @@ export class TaskInbox {
     await this.load();
     const s = this.s;
     if (!this.d.claude || !s.enabled || s.paused || !s.repo || this.claudeRun) return;
+    // The quota guard holds Claude Code: its unstarted tasks go to Claude's own agent instead of waiting (r-20261203-71).
+    if (await this.handHeldToClaude()) return;
     if (this.cs.askRun) {
       // Run tap per task: a pulled task waits for the Run like any other Claude task.
       const p = await this.pullForClaude();
@@ -3775,6 +3789,45 @@ export class TaskInbox {
       return;
     }
     await this.startClaude(t);
+  }
+
+  /**
+   * "Task too large" to Claude (r-20261203-71): while Claude Code's quota guard holds it (a usage limit the CLI reported,
+   * or the 5-hour / weekly threshold: code 429), every Claude Code task that waits or sits deferred and is not locked to
+   * "only this executor" moves to Claude's own agent ({@link claudeHandoffTarget}), with the reason as its note (the hub
+   * shows it waiting on executor `claude` with that text). The Claude channel still gets its one `task-too-big` item.
+   *
+   * @returns Whether a task moved.
+   */
+  private async handHeldToClaude(): Promise<boolean> {
+    const held = this.saved.tasks.filter((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota") && this.claudeStop?.id !== x.id && !this.pool.holds(x.id));
+    if (!held.length) return false;
+    await this.refreshClaude();
+    const no = this.claudeBlocked({ ignoreRun: true });
+    let moved = false;
+    for (const t of held) {
+      if (claudeHandoffTarget(t, no) !== "opus") continue;
+      if (leadAlertSettings(this.d.settings().leadAlerts).on) sendTooBigForClaude(t, no, this.d.forClaude, this.claudeAsked);
+      await this.moveToClaude(t, `Claude Code's quota guard holds it (${no!.msg})`, { to: "opus", tag: "quota-guard" });
+      moved = true;
+    }
+    return moved;
+  }
+
+  /**
+   * Too large for its executor (r-20261203-71): the task goes to Claude instead of failing ({@link claudeHandoffTarget}):
+   * Claude Code for code while nothing holds it, else Claude's own agent.
+   *
+   * @param t - The task (not started).
+   * @param why - Why its executor cannot take it, for its note and log.
+   * @returns Whether it moved (false: it is locked to "only this executor").
+   */
+  private async tooLargeToClaude(t: InboxTaskView, why: string): Promise<boolean> {
+    await this.refreshClaude();
+    const to = claudeHandoffTarget(t, this.claudeBlocked({ ignoreRun: true }));
+    if (!to) return false;
+    await this.moveToClaude(t, `too large for ${EXECUTOR_NAMES[t.runBy]} (${why})`, { to, tag: "too-large" });
+    return true;
   }
 
   /**
@@ -6827,6 +6880,24 @@ export function sendTooBigForClaude(t: Pick<InboxTaskView, "id" | "title" | "run
   const until = no.until ? ` It waits until ${new Date(no.until).toISOString().slice(0, 16).replace("T", " ")} UTC.` : "";
   send("task-too-big", `Task ${t.id} "${t.title.slice(0, 80)}"${t.size ? ` (${t.size})` : ""} is routed to Claude Code but the quota guard holds it: ${no.msg.slice(0, 160)}${until} Take it in a session, split it, or move it to another executor.`);
   return true;
+}
+
+/**
+ * Where a task goes when its executor cannot take it (r-20261203-71): a task too large for its executor, or a Claude
+ * Code task the quota guard holds (a usage limit, the 5-hour or weekly threshold: code 429), is handed to Claude instead
+ * of failing or sitting deferred. A code task goes to Claude Code while nothing holds Claude Code (another task running
+ * is not a hold); otherwise, and for research, it goes to Claude's own agent (`opus`, shown to the hub as executor
+ * `claude`), which has no quota here. A task locked to "only this executor" and one already on Claude's own agent stay;
+ * a Claude Code task stays for any block but the quota guard (off, not installed, not signed in: the user's to fix).
+ *
+ * @param t - The task (its kind, executor and lock).
+ * @param hold - Why Claude Code cannot start a task now, ignoring another running task (undefined: it can).
+ * @returns `claude` (Claude Code), `opus` (Claude's own agent), or undefined when the task stays.
+ */
+export function claudeHandoffTarget(t: Pick<InboxTaskView, "kind" | "runBy" | "onlyThis">, hold: { code: number } | undefined): "claude" | "opus" | undefined {
+  if (t.onlyThis || t.runBy === "opus") return undefined;
+  if (t.runBy === "claude") return hold?.code === 429 && (t.kind ?? "code") === "code" ? "opus" : undefined;
+  return t.kind === "research" || hold ? "opus" : "claude";
 }
 
 /**

@@ -52,11 +52,17 @@ dependencies {
     implementation "com.google.android.gms:play-services-wearable:19.0.0"
     // "Open on phone" (starts the phone app's kesherai://open link from the watch).
     implementation "androidx.wear:wear-remote-interactions:1.1.0"
+    // BridgingManager: the phone's note for an ask that came here as a card is left out of bridging (shown once).
+    implementation "androidx.wear:wear-phone-interactions:1.0.1"
     // The "Approvals waiting" Tile and the watch-face complication (pending count).
     implementation "androidx.wear.tiles:tiles:1.4.1"
     implementation "androidx.wear.protolayout:protolayout:1.2.1"
     implementation "androidx.concurrent:concurrent-futures:1.2.0"
     implementation "androidx.wear.watchface:watchface-complications-data-source:1.2.1"
+    // The watch's own computer key (`kw_`, direct pairing): a Tink AEAD keyset sealed by the Android Keystore, the
+    // ciphertext in DataStore (WatchKey.kt); never plain SharedPreferences.
+    implementation "com.google.crypto.tink:tink-android:1.16.0"
+    implementation "androidx.datastore:datastore:1.1.1"
     // Pure logic (cards, expiry, hold, pending count, the shared contract fixture) is covered by unit tests that run on the JVM.
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.json:json:20240303"
