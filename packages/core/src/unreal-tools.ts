@@ -9,7 +9,7 @@ import { knownIssues, preflight } from "./known-issues.js";
 import type { Phone } from "./phones.js";
 import { compileErrors, describePlugins, installBuiltPlugin, listPlugins, readPlugin } from "./unreal-plugins.js";
 import { lintUnrealSource, shortErrors } from "./unreal-lint.js";
-import { UBT_MSBUILD_FLAGS, formatUbtDiagnostics, parseUbtDiagnostics } from "./unreal-build-errors.js";
+import { UBT_MSBUILD_FLAGS, formatUbtDiagnostics, parseUbtDiagnostics, ubtDiagnosticObjects } from "./unreal-build-errors.js";
 import { projectPath } from "./unity-tools.js";
 import type { JobStore } from "./jobs.js";
 
@@ -423,13 +423,14 @@ export function unrealTools(state: { project?: string }, logsDir: string, jobs?:
         if (r.code === 0) return { output: `${r.note}Compiled with no errors.\n${cut(r.out.split("\n").filter((l) => /warning/i.test(l)).join("\n"))}` };
         // Each distinct error once, short paths: a broken header repeats the same error in every file including it.
         // MSBuild-style diagnostics (-FromMsBuild) as file(line,col) CODE: message, errors first; the plain filter is the fallback.
-        const diag = formatUbtDiagnostics(parseUbtDiagnostics(r.out).filter((d) => d.severity === "error"));
+        const parsed = parseUbtDiagnostics(r.out).filter((d) => d.severity === "error");
+        const diag = formatUbtDiagnostics(parsed);
         const short = diag.length ? { lines: diag, total: diag.length } : shortErrors(r.out);
         const errors = short.lines;
         const why = /SDK validation failed|Sdk: not found/i.test(r.out)
           ? "The Windows SDK is missing (not a problem in the code). STOP and ask the user to install it: Visual Studio Installer → Modify → 'Game development with C++' and a Windows 11 SDK. Do not install it yourself.\n"
           : /Live ?Coding/i.test(r.out) ? "The editor is open with Live Coding: close the editor (or compile there with Ctrl+Alt+F11), then compile again.\n" : !errors.some((l) => /\.(h|cpp)\(\d+/i.test(l)) && /(Visual Studio|MSVC|compiler|toolchain).{0,60}(not found|not installed|missing|could not be found)/i.test(r.out) ? "Visual Studio's C++ tools were not found. STOP and ask the user to install Visual Studio with 'Game development with C++'. Do not install it yourself.\n" : errors.length ? "These are errors in the code: fix the files.\n" : "";
-        return { output: `${r.note}Compile FAILED (exit ${r.code}). ${why}Errors${short.total > errors.length ? ` (the first ${errors.length} of ${short.total} different ones)` : ""} (fix them, write the files again, compile again; full log ${log}):\n${cut((errors.length ? errors : r.out.split("\n").slice(-40)).join("\n"))}` };
+        return { output: `${r.note}Compile FAILED (exit ${r.code}). ${why}Errors${short.total > errors.length ? ` (the first ${errors.length} of ${short.total} different ones)` : ""} (fix them, write the files again, compile again; full log ${log}):\n${cut((errors.length ? errors : r.out.split("\n").slice(-40)).join("\n"))}${parsed.length ? `\nDiagnostics (file, line, column, code, message): ${JSON.stringify(ubtDiagnosticObjects(parsed))}` : ""}` };
       },
     },
     {
