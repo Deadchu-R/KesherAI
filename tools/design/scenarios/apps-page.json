@@ -147,9 +147,9 @@
  ],
  "boards": [
   {
-   "id": "AppsPageDefault",
-   "title": "כל הכלים: הקטגוריות של התפקיד שלך, אריח לכל עמוד עם שורה אחת וכוכב, חלקים כבויים באפור עם ״הפעל״ ו-3 מחקרים שמחכים ל-Gemini",
-   "titleEn": "All tools: your role's categories, a tile per page with one line and a star, off parts greyed with Turn on, and 3 prompts waiting for Gemini",
+       "id": "AppsPageDefault",
+       "title": "כל הכלים: קטגוריות עם צבע (פס בכותרת, גוון באייקון), אריח לכל עמוד עם כוכב, חלקים כבויים באפור עם ״הפעל״, ו-3 מחקרים שמחכים ל-Gemini",
+       "titleEn": "All tools: colour-coded categories (stripe on heading, tint on icons), a tile per page with star, off parts greyed with Turn on, 3 prompts waiting for Gemini",
    "route": "#/apps",
    "viewports": [
     "desktop",
@@ -170,9 +170,9 @@
    ]
   },
   {
-   "id": "AppsPageShowAll",
-   "title": "כל הכלים אחרי ״הצג הכל״: כל הקטגוריות, ו״הצג רק את שלי״ בסוף",
-   "titleEn": "All tools after Show all: every category, and Show only mine at the end",
+       "id": "AppsPageShowAll",
+       "title": "כל הכלים אחרי ״הצג הכל״: כל הקטגוריות עם צבע (פס וגוון), ו״הצג רק את שלי״ בסוף",
+       "titleEn": "All tools after Show all: every category colour-coded (stripe and tint), and Show only mine at the end",
    "route": "#/apps",
    "viewports": [
     "desktop",
@@ -530,9 +530,9 @@
    ]
   },
   {
-   "id": "AppsPageEn",
-   "title": "כל הכלים באנגלית (LTR): All tools, האריחים, Turn on ו-In your chats",
-   "titleEn": "All tools in English (LTR): the tiles, Turn on and In your chats",
+       "id": "AppsPageEn",
+       "title": "כל הכלים באנגלית (LTR): קטגוריות עם צבע, האריחים, Turn on ו-In your chats",
+       "titleEn": "All tools in English (LTR): colour-coded categories, tiles, Turn on and In your chats",
    "route": "#/apps",
    "viewports": [
     "desktop",
@@ -551,6 +551,33 @@
      "waitMs": 500
     }
    ]
-  }
- ]
-}
+       },
+       {
+        "id": "AppsPageCompanion",
+        "title": "כל הכלים עם נקודות כניסה ל-Companion: אריח Companion בקטגוריית מערכת, קישור בריאות המחשב פעיל",
+        "titleEn": "All tools with Companion entry points: Companion tile in system category, PC Health link active",
+        "route": "#/apps",
+        "viewports": [
+         "desktop",
+         "phone"
+        ],
+        "locale": "he",
+        "height": {
+         "desktop": 1400,
+         "phone": 3000
+        },
+        "steps": [
+         {
+          "wait": ".apps-group"
+         },
+         {
+          "click": ".apps-show-all",
+          "optional": true
+         },
+         {
+          "waitMs": 500
+         }
+        ]
+       }
+      ]
+     }
