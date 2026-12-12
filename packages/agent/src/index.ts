@@ -8,7 +8,7 @@
  */
 export { AgentSession, lineDelta, type AgentSessionOptions, type SessionHooks, type RunFiles, type UndoStore, type ExternalAgent, type ExternalIO, type ContextView, type ModelTurn, type TeamMember, type GateTurn, gateView, GATE_MAX_STEPS } from "./session.js";
 export { CODE_TOOLS, ASK_USER_TOOL, askUserSpec, makeDiff, truncate, type AgentTool, type GateInfo, type GateResult, type ToolContext, type ToolOutput } from "./tools.js";
-export { DEDUPED_MARK, HAIKU_5_5_TOKENS, MASKED_MARK, OBSERVATION_MASK_M, compactProjection, dedupeToolCalls, isHaiku55, maskObservations, projectProviderHistory, projectionTokens, restoreCheckpoint, type Checkpoint, type Compaction, type DedupeResult, type MaskResult, type Projection, type ProjectionOptions } from "./projection.js";
+export { DEDUPED_MARK, HAIKU_5_5_TOKENS, MASKED_MARK, OBSERVATION_MASK_M, compactProjection, dedupeToolCalls, isHaiku55, maskLine, maskObservations, PRUNED_TASK_LINE, projectProviderHistory, projectionTokens, pruneTaskBoundary, restoreCheckpoint, type Checkpoint, type Compaction, type DedupeResult, type MaskResult, type Projection, type ProjectionOptions, type TaskPruneResult } from "./projection.js";
 export { EffortCalibrator, calibratedTurn, effortTurn, verifyTurn, type CalibratedOptions, type EffortTurnOptions, type TurnResult, type Verdict } from "./effort.js";
 export { decide, dangerReason, type PermissionVerdict } from "./permissions.js";
 export { modelReviewer, parseReview, reviewPrompt, REVIEW_SYSTEM, type Reviewer, type ReviewRequest, type ReviewVerdict } from "./reviewer.js";
