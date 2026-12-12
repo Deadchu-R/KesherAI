@@ -10,6 +10,58 @@ export const ModelLocationSchema = z.enum(["local", "server", "cloud"]);
 export type ModelLocation = z.infer<typeof ModelLocationSchema>;
 
 /**
+ * Privacy posture of a provider or model: whether prompts may be used to
+ * train future models, and what retention applies. Carried on every
+ * {@link ModelInfo} so dispatch can refuse routes that violate workspace
+ * confidentiality without re-fetching provider docs.
+ */
+export const ModelPrivacySchema = z.object({
+  /** True when the provider may use prompts/responses to train future models unless the user opts out. */
+  trainsOnData: z.boolean(),
+  /** ISO region tag or free-form region hint (e.g. "us", "eu", "cn-global"). Empty when unknown. */
+  region: z.string().optional(),
+  /** Maximum context length in tokens, when known. Lets dispatch skip models that cannot hold the task. */
+  contextTokens: z.number().int().positive().optional(),
+  /** Tool-calling support: "none" | "chat" | "tools". Defaults to "chat" when omitted. */
+  toolSupport: z.enum(["none", "chat", "tools"]).optional(),
+  /** Pricing/tier label ("free", "paid", "enterprise") for UI grouping and policy rules. */
+  tier: z.string().optional(),
+});
+
+/** See {@link ModelPrivacySchema}. */
+export type ModelPrivacy = z.infer<typeof ModelPrivacySchema>;
+
+/**
+ * Workspace confidentiality level. A workspace marked Private or Proprietary
+ * must never be routed to a provider whose {@link ModelPrivacy.trainsOnData}
+ * is true; see {@link modelAllowedForWorkspace}.
+ */
+export const WorkspaceConfidentialitySchema = z.enum(["Public", "Internal", "Private", "Proprietary"]);
+
+/** See {@link WorkspaceConfidentialitySchema}. */
+export type WorkspaceConfidentiality = z.infer<typeof WorkspaceConfidentialitySchema>;
+
+/**
+ * Whether a model may serve a workspace with the given confidentiality.
+ * Missing privacy metadata is treated as unknown and refused for Private /
+ * Proprietary workspaces so a catalog mistake cannot leak code.
+ *
+ * @param model - The candidate model (its optional {@link ModelInfo.privacy}).
+ * @param level - The workspace's confidentiality tag.
+ * @returns `ok: true` when allowed, or `why` (English) explaining the block.
+ */
+export function modelAllowedForWorkspace(
+  model: Pick<ModelInfo, "id" | "privacy">,
+  level: WorkspaceConfidentiality,
+): { ok: boolean; why?: string } {
+  if (level !== "Private" && level !== "Proprietary") return { ok: true };
+  const p = model.privacy;
+  if (!p) return { ok: false, why: `${model.id} has no privacy metadata; refusing for ${level} workspace` };
+  if (p.trainsOnData) return { ok: false, why: `${model.id} trains on data; blocked for ${level} workspace` };
+  return { ok: true };
+}
+
+/**
  * A model as the rest of the app sees it, regardless of which provider
  * serves it.
  */
@@ -27,6 +79,8 @@ export const ModelInfoSchema = z.object({
   location: ModelLocationSchema,
   /** Optional free-form details such as quantization or context length. */
   details: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  /** Privacy, region, context, tool support and tier metadata for policy checks. Optional for backwards compat. */
+  privacy: ModelPrivacySchema.optional(),
 });
 
 /** A model as the rest of the app sees it; see {@link ModelInfoSchema}. */
