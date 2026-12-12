@@ -228,28 +228,51 @@
    ]
   },
   {
-   "id": "UsagePageHelpers",
-   "title": "שימוש ומאמן: סוכני משנה לפי תפקיד ומודל, וקיצור פלט פקודות במודל המקומי (7% נפתחו שוב)",
-   "titleEn": "Usage and coach: sub-agents by role and model, and command output shortened by the local model (7% opened again)",
-   "route": "#/usage",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1300,
-    "phone": 2200
-   },
-   "steps": [
-    {
-     "wait": ".usage-helpers"
-    },
-    {
-     "top": ".usage-helpers"
-    }
-   ]
-  },
+       "id": "UsagePageHelpers",
+       "title": "שימוש ומאמן: סוכני משנה לפי תפקיד ומודל (לפני הוספת כרטיס קיצור הפלט)",
+       "titleEn": "Usage and coach: sub-agents by role and model (before the output-shortening card was added)",
+       "route": "#/usage",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1300,
+        "phone": 2200
+       },
+       "steps": [
+        {
+         "wait": ".usage-helpers"
+        },
+        {
+         "top": ".usage-helpers"
+        }
+       ]
+      },
+      {
+       "id": "UsagePageDistill",
+       "title": "שימוש ומאמן: קיצור פלט פקודות — טוקנים שנחסכו, פלטים שקוצרו ואחוז שנפתח שוב במלואו",
+       "titleEn": "Usage and coach: command output shortened — tokens saved, outputs shortened and share opened again in full",
+       "route": "#/usage",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1300,
+        "phone": 2200
+       },
+       "steps": [
+        {
+         "wait": ".usage-distill"
+        },
+        {
+         "top": ".usage-distill"
+        }
+       ]
+      },
   {
    "id": "UsagePageCoach",
    "title": "שימוש ומאמן: הבקשות היקרות, מה המאמן למד עליך (3 הערות, מחיקה) ומודל המאמן",
