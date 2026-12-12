@@ -177,6 +177,7 @@
     removeComputer: { he: "להסיר את המחשב הזה מהרשימה?", en: "Remove this computer from the list?" },
     tryingNext: { he: "מנסה כתובת אחרת…", en: "Trying another address…" },
     viaTailscale: { he: "ישיר דרך Tailscale…", en: "Direct through Tailscale…" },
+    viaRelay: { he: "לא נמצא ברשת הביתית, דרך Cloudflare…", en: "Not on the home network, through Cloudflare…" },
     findingNew: { he: "מחפש את הכתובת החדשה של המחשב…", en: "Looking for the computer's new address…" },
     installingScanner: { he: "מכין את הסורק (פעם ראשונה בלבד)…", en: "Preparing the scanner (first time only)…" },
     notKesher: { he: "זה לא קוד של KesherAI. סרוק את הקוד שבמחשב: הגדרות ← טלפון.", en: "That is not a KesherAI code. Scan the code on the computer: Settings → Phone." },
@@ -294,12 +295,21 @@
       const direct = c.links.filter(isTailscaleLink);
       c = { ...c, links: direct.length ? direct : globalThis.kesherPath?.directUrls(c.tailscale) ?? [] };
     }
+    // LAN first (lan-first.ts): the home-network address before Tailscale and the Cloudflare tunnel, even when the
+    // tunnel worked last; c.links[0] is the one that worked last, so it stays first inside its group.
+    const lp = globalThis.kesherPath;
+    if (lp?.orderLinks) c = { ...c, links: lp.orderLinks(c.links, c.links[0]) };
+    const hasLan = !!lp?.linkRoute && c.links.some((l) => lp.linkRoute(l) === "lan");
     for (let i = 0; i < c.links.length && !cancelled; i++) {
       $("status").className = "";
+      const route = lp?.linkRoute ? lp.linkRoute(c.links[i]) : (isTailscaleLink(c.links[i]) ? "tailscale" : "lan");
       // Which way it goes, so she knows the direct path is in use (the hub is not needed for it).
-      if (isTailscaleLink(c.links[i])) { $("status").textContent = tr.viaTailscale[lang]; sessionStorage.setItem("kesherai-path", "tailscale"); }
+      if (route === "tailscale") { $("status").textContent = tr.viaTailscale[lang]; sessionStorage.setItem("kesherai-path", "tailscale"); }
+      else if (route === "relay" && hasLan) $("status").textContent = tr.viaRelay[lang];
       else if (i > 0) $("status").textContent = tr.tryingNext[lang];
-      const ok = await fetch(`${c.links[i]}/api/health`, { headers: { authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(5000) }).then((r) => r.ok).catch(() => false);
+      // A home address answers at once or not at all (away from home): a short wait there, a longer one via the internet.
+      const wait = lp?.LINK_TIMEOUT_MS?.[route] ?? 5000;
+      const ok = await fetch(`${c.links[i]}/api/health`, { headers: { authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(wait) }).then((r) => r.ok).catch(() => false);
       if (ok) {
         // Found with the shared token (Google, QR): trade it for a key of this phone's own, once.
         if (!String(c.token).startsWith("kd_")) {
