@@ -1,0 +1,115 @@
+{
+  "group": "משימות · Tasks",
+  "now": "2026-12-12T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/gemini-batch/limits",
+      "method": "GET",
+      "json": {
+        "maxInFlight": 10,
+        "perCopy": 4,
+        "copyChars": 7000
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/limits",
+      "method": "PUT",
+      "json": {
+        "maxInFlight": 10,
+        "perCopy": 4,
+        "copyChars": 7000
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "GeminiBatchLimitDesktopHe",
+      "title": "מגבלות שליחה ל-Gemini: תיבות מספר למקסימום בו-זמנית, לכל העתקה ולתווים בהעתקה (7,000), בשולחן העבודה בעברית",
+      "titleEn": "Gemini send limits: number boxes for most at once, per copy and characters per copy (7,000), on desktop in Hebrew",
+      "route": "#/task-inbox?design",
+      "viewports": ["desktop"],
+      "locale": "he",
+      "height": {
+        "desktop": 400
+      },
+      "steps": [
+        { "wait": ".gbatch-tools" },
+        { "top": ".gbatch-tools" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "GeminiBatchLimitPhoneHe",
+      "title": "מגבלות שליחה ל-Gemini בטלפון: שלוש תיבות מספר (בו-זמנית / לכל העתקה / תווים) ב-390px בעברית",
+      "titleEn": "Gemini send limits on phone: three number boxes (at once / per copy / chars) at 390px in Hebrew",
+      "route": "#/task-inbox?design",
+      "viewports": ["phone"],
+      "locale": "he",
+      "height": {
+        "phone": 500
+      },
+      "steps": [
+        { "wait": ".gbatch-tools" },
+        { "top": ".gbatch-tools" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "GeminiBatchLimitDesktopEn",
+      "title": "Gemini send limits: number boxes for most at once, per copy and characters per copy (7,000), on desktop in English",
+      "route": "#/task-inbox?design",
+      "viewports": ["desktop"],
+      "locale": "en",
+      "height": {
+        "desktop": 400
+      },
+      "steps": [
+        { "wait": ".gbatch-tools" },
+        { "top": ".gbatch-tools" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "GeminiBatchLimitPhoneEn",
+      "title": "Gemini send limits on phone: three number boxes (at once / per copy / chars) at 390px in English",
+      "route": "#/task-inbox?design",
+      "viewports": ["phone"],
+      "locale": "en",
+      "height": {
+        "phone": 500
+      },
+      "steps": [
+        { "wait": ".gbatch-tools" },
+        { "top": ".gbatch-tools" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "GeminiBatchLimitNoChars",
+      "title": "מגבלות Gemini בלי תקציב תווים: רק שתי תיבות (בו-זמנית / לכל העתקה) כשהשרת לא מחזיר copyChars",
+      "titleEn": "Gemini limits without char budget: only two boxes (at once / per copy) when the server omits copyChars",
+      "route": "#/task-inbox?design",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": {
+        "desktop": 350,
+        "phone": 450
+      },
+      "mocks": [
+        {
+          "url": "**/api/gemini-batch/limits",
+          "method": "GET",
+          "json": {
+            "maxInFlight": 10,
+            "perCopy": 4
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".gbatch-tools" },
+        { "top": ".gbatch-tools" },
+        { "waitMs": 300 }
+      ]
+    }
+  ]
+}
