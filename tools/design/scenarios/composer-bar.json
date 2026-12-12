@@ -1,0 +1,479 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/models",
+   "json": {
+    "models": [
+     {
+      "id": "llamacpp/Qwen3.8-27B-Q4",
+      "name": "Qwen3.8 27B",
+      "providerId": "llamacpp",
+      "providerModelId": "Qwen3.8-27B-Q4",
+      "category": "chat",
+      "location": "local"
+     },
+     {
+      "id": "llamacpp/gemma-3-12b",
+      "name": "Gemma 3 12B",
+      "providerId": "llamacpp",
+      "providerModelId": "gemma-3-12b",
+      "category": "chat",
+      "location": "local"
+     }
+    ],
+    "errors": []
+   }
+  },
+  {
+   "url": "**/api/comfy/live",
+   "json": {
+    "installed": false,
+    "up": false,
+    "managed": false,
+    "running": 0,
+    "pending": 0
+   }
+  }
+ ],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComposerBarHome",
+   "title": "שורת הכתיבה במסך הפתיחה: + (קבצים וכלים), חיפוש ברשת, מיקרופון, פרסונה, 👻 בלי זיכרון, המודל ו-↑ כבוי עד שכותבים",
+   "titleEn": "The composer row on the start screen: + (files and tools), web search, microphone, persona, 👻 incognito, the model and ↑ off until typing",
+   "route": "#/",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComposerBarInChat",
+   "title": "שורת הכתיבה בצ'אט: אותה שורה מתחת לתיבה, מצב האישורים בתוך תפריט ה-+ (צ'אט רגיל), והמודל של הצ'אט",
+   "titleEn": "The composer row in a chat: the same row under the box, the approvals mode inside the + menu (a plain chat), and the chat's model",
+   "route": "#/c/c1",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "סקריפט תנועה לשחקן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה סקריפט קצר: הוא קורא את מקשי החיצים ומזיז את השחקן במהירות קבועה.\n\n```csharp\nvoid Update() {\n  var d = new Vector3(Input.GetAxis(\"Horizontal\"), 0, Input.GetAxis(\"Vertical\"));\n  transform.position += d * speed * Time.deltaTime;\n}\n```"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComposerBarCode",
+   "title": "שורת הכתיבה בצ'אט קוד: שבב מצב האישורים (תוכנית, לשאול, עריכה אוטומטית, אוטומטי) תמיד בעין ליד המודל",
+   "titleEn": "The composer row in a code chat: the approvals-mode chip (plan, ask, auto-edit, auto) always in sight beside the model",
+   "route": "#/c/c2",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c2",
+     "method": "GET",
+     "json": {
+      "id": "c2",
+      "projectId": null,
+      "title": "תיקון בדיקות",
+      "kind": "code",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c2",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה סקריפט קצר: הוא קורא את מקשי החיצים ומזיז את השחקן במהירות קבועה.\n\n```csharp\nvoid Update() {\n  var d = new Vector3(Input.GetAxis(\"Horizontal\"), 0, Input.GetAxis(\"Vertical\"));\n  transform.position += d * speed * Time.deltaTime;\n}\n```"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c2/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComposerBarBusy",
+   "title": "שורת הכתיבה בזמן שהוא עונה: כפתור ■ עצירה במקום ↑, ושאר השבבים נשארים במקומם",
+   "titleEn": "The composer row while it answers: the ■ stop button instead of ↑, and the other chips stay in place",
+   "route": "#/c/c3",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c3",
+     "method": "GET",
+     "json": {
+      "id": "c3",
+      "projectId": null,
+      "title": "סקריפט תנועה לשחקן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 1,
+      "session": {
+       "id": "c3",
+       "status": "running",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c3/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c3/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".send.stop"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComposerBarLongHe",
+   "title": "שורת הכתיבה עם הודעה ארוכה בעברית בתיבה: התיבה גדלה, השבבים לא נדחקים ו-↑ נדלק; ברוחב 390 השבבים נשברים לשורה שנייה",
+   "titleEn": "The composer row with a long Hebrew message in the box: the box grows, the chips are not squeezed and ↑ turns on; at 390 they wrap",
+   "route": "#/",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "fill": ".home-composer textarea",
+     "value": "אני רוצה לתכנן טיול משפחתי של שבועיים ביוון בקיץ הבא: שלושה ימים באתונה, אחר כך מעבורת לנקסוס ופארוס, ובסוף כמה ימים בכרתים. תבנה לי לוח זמנים יומי עם מחירים משוערים, מלונות ידידותיים לילדים ומסעדות טובות, ותסמן מה חייבים להזמין מראש."
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ComposerBarEn",
+   "title": "The composer row in English (LTR): + , web, mic, persona, incognito, model and ↑ on the right",
+   "titleEn": "The composer row in English (LTR): + , web, mic, persona, incognito, model and ↑ on the right",
+   "route": "#/",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComposerBarModelsLoading",
+   "title": "שורת הכתיבה בזמן שרשימת המודלים נטענת: שבב המודל ריק/ברירת מחדל עד שהרשימה מגיעה, השאר כבר פעילים",
+   "titleEn": "The composer row while the model list loads: the model chip is empty or the default until it comes, the rest already work",
+   "route": "#/",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/gemma-3-12b",
+        "name": "Gemma 3 12B",
+        "providerId": "llamacpp",
+        "providerModelId": "gemma-3-12b",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComposerBarModelsError",
+   "title": "שורת הכתיבה כשהמחשב לא עונה על רשימת המודלים: השורה נשארת שלמה, בלי שגיאה בתוכה (פס \"מתחבר מחדש\" למעלה)",
+   "titleEn": "The composer row when the PC does not answer the model list: the row stays whole, no error inside it (the reconnecting strip above)",
+   "route": "#/",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "abort": true
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}

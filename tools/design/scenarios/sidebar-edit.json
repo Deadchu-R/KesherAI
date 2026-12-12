@@ -1,0 +1,591 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/pins",
+   "method": "GET",
+   "json": {
+    "pins": [
+     "#/images",
+     "#/docs",
+     "#/knowledge",
+     "#/models",
+     "#/runs"
+    ]
+   }
+  },
+  {
+   "url": "**/api/shortcuts",
+   "method": "GET",
+   "json": {
+    "shortcuts": [
+     {
+      "id": "s1",
+      "label": "Gmail",
+      "icon": "✉",
+      "href": "https://mail.google.com"
+     },
+     {
+      "id": "s2",
+      "label": "פרויקט KesherAI",
+      "icon": "💻",
+      "href": "#/c/s2"
+     },
+     {
+      "id": "s3",
+      "label": "יומן",
+      "icon": "📅",
+      "href": "https://calendar.google.com"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/projects",
+   "method": "GET",
+   "json": []
+  },
+  {
+   "url": "**/api/conversations",
+   "method": "GET",
+   "json": []
+  }
+ ],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "route": "#/settings",
+   "height": {
+    "desktop": 1000,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "click": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "click": ".sidebar.open .sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "id": "SidebarEditDefault",
+   "title": "✏ עריכת התפריט: \"כלים בתפריט\" עם ידית ⠿, חצים ו-✕, \"קיצורי דרך\" עם ✏, \"הוספה לתפריט\" ו\"חזרה לברירת המחדל\"",
+   "titleEn": "✏ Edit the menu: \"Tools in the menu\" with the ⠿ handle, arrows and ✕, \"Shortcuts\" with ✏, \"Add to the menu\" and \"Back to the default\""
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "route": "#/settings",
+   "height": {
+    "desktop": 1300,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "click": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "click": ".sidebar.open .sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "id": "SidebarEditEmpty",
+   "title": "עריכת התפריט ריקה: \"אין כלים בתפריט. הוסיפו מהרשימה למטה.\", בלי קיצורי דרך, וכל הכלים ככפתורי \"+\" להוספה",
+   "titleEn": "Edit the menu, empty: \"No tools in the menu. Add some from the list below.\", no shortcuts, and every tool as a \"+\" button to add",
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": []
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": []
+     }
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "route": "#/settings",
+   "height": {
+    "desktop": 1000,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "click": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "click": ".sidebar.open .sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "id": "SidebarEditLoading",
+   "title": "עריכת התפריט בזמן טעינה: הכלים של ברירת המחדל (מהדפדפן) כבר שם, וקיצורי הדרך ריקים עד שהמחשב עונה",
+   "titleEn": "Edit the menu while loading: the default tools (from this browser) are there, and the shortcuts stay empty until the PC answers",
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/runs"
+      ]
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "פרויקט KesherAI",
+        "icon": "💻",
+        "href": "#/c/s2"
+       },
+       {
+        "id": "s3",
+        "label": "יומן",
+        "icon": "📅",
+        "href": "https://calendar.google.com"
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "route": "#/settings",
+   "height": {
+    "desktop": 1000,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "click": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "click": ".sidebar.open .sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "id": "SidebarEditError",
+   "title": "עריכת התפריט כשהמחשב לא עונה: הכלים של ברירת המחדל, בלי קיצורי דרך ובלי הודעת שגיאה; שינוי נשמר כשהחיבור חוזר",
+   "titleEn": "Edit the menu when the PC does not answer: the default tools, no shortcuts and no error line; a change is saved when it is back",
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "abort": true
+    },
+    {
+     "url": "**/api/shortcuts",
+     "abort": true
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "route": "#/settings",
+   "height": {
+    "desktop": 1000,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "click": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "click": ".sidebar.open .sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "id": "SidebarEditLongHe",
+   "title": "עריכת התפריט עם שמות ארוכים בעברית: השם נחתך בשורה אחת, והחצים, ✏ ו-✕ נשארים בשורה גם ברוחב 390",
+   "titleEn": "Edit the menu with long Hebrew names: the name is cut on one line, and the arrows, ✏ and ✕ stay on the row even at 390",
+   "mocks": [
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "l1",
+        "label": "התיקייה המשותפת של המשפחה עם כל המסמכים לטיול ביוון ובקפריסין",
+        "icon": "📁",
+        "href": "https://drive.google.com"
+       },
+       {
+        "id": "l2",
+        "label": "לוח המשימות של צוות הפיתוח — ספרינט דצמבר 2026",
+        "icon": "🗂",
+        "href": "https://example.com/board"
+       },
+       {
+        "id": "l3",
+        "label": "Unreal Engine documentation — Blueprints",
+        "icon": "🎮",
+        "href": "https://dev.epicgames.com"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "route": "#/settings",
+   "height": {
+    "desktop": 1000,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "click": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "click": ".sidebar.open .sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "id": "SidebarEditEn",
+   "title": "עריכת התפריט באנגלית (LTR): Edit the menu, Tools in the menu, Shortcuts, Add to the menu, Done",
+   "titleEn": "Edit the menu in English (LTR): Edit the menu, Tools in the menu, Shortcuts, Add to the menu, Done"
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "route": "#/c/s2",
+   "height": {
+    "desktop": 1000,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "click": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "click": ".sidebar.open .sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "id": "SidebarEditInChat",
+   "title": "עריכת התפריט ליד צ'אט פתוח: מצב העריכה מחליף את קיצורי הדרך בסרגל, והצ'אט נשאר במקומו",
+   "titleEn": "Edit the menu beside an open chat: edit mode takes the shortcuts' place in the sidebar, and the chat stays where it is",
+   "mocks": [
+    {
+     "url": "**/api/conversations/s2",
+     "method": "GET",
+     "json": {
+      "id": "s2",
+      "projectId": null,
+      "title": "סיכום הפגישה עם הצוות",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "s2",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "10m"
+        },
+        "type": "user",
+        "text": "תסכם לי את הפגישה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "9m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "סיכום קצר: שלוש החלטות ושתי משימות פתוחות."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/s2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/s2/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/gemma-3-12b",
+        "name": "Gemma 3 12B",
+        "providerId": "llamacpp",
+        "providerModelId": "gemma-3-12b",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    }
+   ]
+  }
+ ]
+}
