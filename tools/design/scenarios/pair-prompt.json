@@ -107,8 +107,8 @@
    ],
    "locale": "he",
    "id": "PairPromptEmpty",
-   "title": "אין בקשות חיבור: שום חלון לא קופץ, הדף נשאר כמו שהוא (והמחשב ממשיך לבדוק כל 3 שניות)",
-   "titleEn": "No connection requests: no dialog pops up, the page stays as it is (the PC keeps checking every 3 seconds)",
+   "title": "אין בקשות חיבור: שום חלון לא קופץ, הדף נשאר כמו שהוא (המחשב בודק מיד ואז כל 3 שניות; כשהטאב מוסתר — כל 15 שניות)",
+        "titleEn": "No connection requests: no dialog pops up, the page stays as it is (PC polls at once then every 3 s; while the tab is hidden — every 15 s)",
    "route": "#/settings",
    "height": {
     "desktop": 800,
