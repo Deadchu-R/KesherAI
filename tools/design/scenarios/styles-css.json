@@ -1,0 +1,184 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-12T04:19:00Z",
+  "boards": [
+    {
+      "id": "StylesCssDiskManager",
+      "title": "עיצוב: styles.css — מחלקות CSS של מנהל הדיסק: המלצות, סיכון, ניווט, כוננים, treemap, קבצים כפולים ו-hard links; 390px ו-in-chat",
+      "titleEn": "Design: styles.css — Disk manager CSS classes: recommendations, risk tags, breadcrumbs, drives, treemap, duplicates and hard links; 390 px and in-chat",
+      "route": "#/health",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 4200, "desktop": 3600 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health/disk/index",
+          "json": {
+            "scanning": false,
+            "index": {
+              "at": "2026-12-12T02:00:00Z",
+              "ms": 138000,
+              "root": "C:\\",
+              "engine": "walker",
+              "entries": 1520000,
+              "partial": false,
+              "bytes": 392000000000
+            }
+          }
+        },
+        {
+          "url": "**/api/pc-health/disk/recs",
+          "json": {
+            "recs": [
+              {
+                "id": "user-temp:C:\\Users\\me\\AppData\\Local\\Temp",
+                "ruleId": "user-temp",
+                "path": "C:\\Users\\me\\AppData\\Local\\Temp",
+                "bytes": 31000000000,
+                "risk": "safe",
+                "action": "clean",
+                "admin": false,
+                "he": "קבצים זמניים של התוכנות. נוצרים מחדש לפי הצורך",
+                "en": "Programs' temporary files. Created again when needed"
+              },
+              {
+                "id": "shader-cache:C:\\Users\\me\\AppData\\Local\\D3DSCache",
+                "ruleId": "shader-cache",
+                "path": "C:\\Users\\me\\AppData\\Local\\D3DSCache",
+                "bytes": 7200000000,
+                "risk": "safe",
+                "action": "clean",
+                "admin": false,
+                "he": "מטמון שיידרים של כרטיס המסך. נבנה מחדש במשחקים",
+                "en": "Graphics shader cache. Rebuilt by the games"
+              },
+              {
+                "id": "node-modules:D:\\proj\\node_modules",
+                "ruleId": "node-modules",
+                "path": "D:\\proj\\node_modules",
+                "bytes": 4800000000,
+                "risk": "check",
+                "action": "quarantine",
+                "admin": false,
+                "he": "תלויות של פרויקט (node_modules). חוזרות עם npm/pnpm install",
+                "en": "Project dependencies (node_modules). Restored with npm/pnpm install"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/pc-health/disk/dupes",
+          "json": {
+            "running": false,
+            "result": {
+              "at": "2026-12-12T03:00:00Z",
+              "folders": ["C:\\Users\\me\\Pictures"],
+              "files": 19500,
+              "groups": [
+                {
+                  "bytes": 4294967296,
+                  "hash": "a1b2c3d4",
+                  "hardLinked": true,
+                  "files": [
+                    {
+                      "path": "C:\\Users\\me\\Pictures\\Trip 2024\\video-001.mp4",
+                      "modified": 1720000000000,
+                      "inode": 12345678
+                    },
+                    {
+                      "path": "C:\\Users\\me\\Pictures\\Backup\\Trip 2024 copy\\video-001.mp4",
+                      "modified": 1730000000000,
+                      "inode": 12345678
+                    }
+                  ],
+                  "wasted": 0
+                },
+                {
+                  "bytes": 524288000,
+                  "hash": "e5f6g7h8",
+                  "hardLinked": false,
+                  "files": [
+                    {
+                      "path": "C:\\Users\\me\\Pictures\\raw\\IMG_2231.CR3",
+                      "modified": 1700000000000,
+                      "inode": 23456789
+                    },
+                    {
+                      "path": "C:\\Users\\me\\Pictures\\export\\IMG_2231.CR3",
+                      "modified": 1710000000000,
+                      "inode": 34567890
+                    },
+                    {
+                      "path": "C:\\Users\\me\\Pictures\\old\\IMG_2231.CR3",
+                      "modified": 1715000000000,
+                      "inode": 45678901
+                    }
+                  ],
+                  "wasted": 1048576000
+                }
+              ],
+              "wasted": 1048576000,
+              "savedByHardLinks": 4294967296,
+              "partial": false
+            }
+          }
+        },
+        {
+          "url": "**/api/pc-health/disk/media-review",
+          "json": {
+            "items": [
+              {
+                "path": "C:\\Users\\me\\Videos\\screen-recording-2026-12-01.mp4",
+                "bytes": 2147483648,
+                "type": "video",
+                "modified": 1733000000000
+              },
+              {
+                "path": "C:\\Users\\me\\Downloads\\ubuntu-24.04-desktop-amd64.iso",
+                "bytes": 5368709120,
+                "type": "installer",
+                "modified": 1730000000000
+              },
+              {
+                "path": "C:\\Users\\me\\Documents\\backup-2026.tar.gz",
+                "bytes": 1073741824,
+                "type": "archive",
+                "modified": 1732000000000
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/pc-health/disk/drives",
+          "json": {
+            "drives": [
+              { "letter": "C:", "label": "System", "bytesTotal": 500000000000, "bytesFree": 108000000000, "selected": true },
+              { "letter": "D:", "label": "Data", "bytesTotal": 1000000000000, "bytesFree": 420000000000, "selected": true },
+              { "letter": "E:", "label": "USB Drive", "bytesTotal": 64000000000, "bytesFree": 32000000000, "selected": false }
+            ]
+          }
+        },
+        {
+          "url": "**/api/pc-health/disk/auto",
+          "json": {
+            "on": false,
+            "minPct": 15,
+            "minGB": 30,
+            "last": null
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": { "key": "kesher-token", "value": "design" }
+        },
+        { "wait": ".disk-manager" },
+        { "note": "CSS classes documented below are from apps/web/src/styles.css lines 5778-6095" }
+      ],
+      "notes": {
+        "he": "## מחלקות CSS של מנהל הדיסק\n\n### רשימת המלצות (.disk-recs)\n- `.disk-recs` — grid עם gap של var(--sp-2), ללא רשימה\n- `.disk-rec-pick` — flex עם gap 10px, min-height 44px לנגישות\n- `.disk-rec-pick input` — checkbox בגודל 20×20px, flex: none\n- `.disk-path` — text-overflow: ellipsis, white-space: nowrap\n\n### תגיות סיכון (.disk-risk)\n- `.disk-risk` — pill עם border-radius 999px, font-size 0.78rem\n- `.disk-risk.safe` — צבע #3fa56b (ירוק)\n- `.disk-risk.check` — צבע #e0a43a (צהוב)\n- `.disk-risk.never` — צבע var(--danger, #e5534b) (אדום)\n\n### ניווט בתיקיות (.disk-crumbs)\n- `.disk-crumbs` — flex עם overflow-x: auto לגלילה אופקית בטלפון\n- `.disk-crumb` — min-height 36px, padding-inline 10px\n- `.disk-crumb[aria-current=\"page\"]` — font-weight 600\n- `.disk-crumb:not(:last-child)::after` — מפריד › עם opacity 0.6\n\n### רשומות קבצים (.disk-entry)\n- `.disk-entry` — grid עם gap var(--sp-1)\n- `.disk-entry.hot` — outline 2px solid currentColor, offset 2px, radius 8px\n- `.disk-open` — button בגובה 44px, ללא רקע או גבול\n- `.disk-remove` — justify-self: start, white-space: normal, overflow-wrap: anywhere\n\n### כוננים (.disk-drives)\n- `.disk-drives` — flex-wrap: wrap, gap 6px\n- `.disk-drive` — flex-direction column, min-height 44px, max-width 100%\n- `.disk-drive.on` — border-color var(--accent, #3a6df0)\n- `.disk-drive-name`, `.disk-drive-sub` — text-overflow: ellipsis\n\n### Treemap (.disk-treemap)\n- `.disk-treemap` — inline-size 100%, overflow hidden, grid\n- `.disk-treemap canvas` — max-inline-size 100%, border-radius 8px, touch-action: manipulation\n- `.disk-treemap-note` — overflow-wrap: anywhere\n\n### כרטיס שחרור (.disk-reclaim)\n- `.disk-reclaim` — padding var(--sp-3), border 1px solid #3fa56b, radius 12px\n- `.disk-reclaim-num` — font-size 1.25rem\n\n### כלים והוראות (.disk-wintools)\n- `.disk-wintools`, `.disk-steps` — min-inline-size 0\n- `.disk-step-list` — padding-inline-start 1.2em, grid, gap 6px\n- `.disk-cmd` — font-family ui-monospace, white-space: pre-wrap, overflow-x: auto\n\n### כותרת ראשית (.disk-head)\n- `.disk-head` — flex-wrap: wrap, gap var(--sp-2)\n- `.disk-head > .card-head` — flex: 1 1 12em\n- @media (max-width: 600px): `.disk-head > button` — flex: 1 0 100%, min-height 44px\n\n### קבצים כפולים ו-Hard Links (commit 258029d)\n- `.disk-dupes-group` — קבוצת קבצים זהים; hash משותף\n- `hardLinked: true` — הקבצים כבר מקושרים ב-hard link, wasted = 0\n- `inode` — מספר inode משותף מעיד על hard link\n- `savedByHardLinks` — כמה מקום נחסך בזכות hard links\n- `.disk-media-item` — פריט מדיה גדול (video, installer, archive)\n\n### עקרונות עיצוב ל-390px\n- min-height 44px לכל אלמנט אינטראקטיבי (כפתורים, checkboxes, crumbs)\n- overflow-wrap: anywhere לטקסט ארוך (נתיבים, שמות קבצים)\n- text-overflow: ellipsis לנתיבים בשורה אחת\n- flex-wrap: wrap ל-chips וכוננים\n- max-width: 100% ו-min-width: 0 למניעת גלישה\n- @media (max-width: 600px) לכפתורים בכותרת: full width, stack vertical",
+        "en": "## Disk Manager CSS Classes\n\n### Recommendations list (.disk-recs)\n- `.disk-recs` — grid with var(--sp-2) gap, no list style\n- `.disk-rec-pick` — flex with 10px gap, min-height 44px for accessibility\n- `.disk-rec-pick input` — 20×20px checkbox, flex: none\n- `.disk-path` — text-overflow: ellipsis, white-space: nowrap\n\n### Risk tags (.disk-risk)\n- `.disk-risk` — pill with border-radius 999px, font-size 0.78rem\n- `.disk-risk.safe` — color #3fa56b (green)\n- `.disk-risk.check` — color #e0a43a (yellow)\n- `.disk-risk.never` — color var(--danger, #e5534b) (red)\n\n### Folder breadcrumbs (.disk-crumbs)\n- `.disk-crumbs` — flex with overflow-x: auto for horizontal scroll on phone\n- `.disk-crumb` — min-height 36px, padding-inline 10px\n- `.disk-crumb[aria-current=\"page\"]` — font-weight 600\n- `.disk-crumb:not(:last-child)::after` — separator › with opacity 0.6\n\n### File entries (.disk-entry)\n- `.disk-entry` — grid with var(--sp-1) gap\n- `.disk-entry.hot` — outline 2px solid currentColor, offset 2px, radius 8px\n- `.disk-open` — 44px tall button, no background or border\n- `.disk-remove` — justify-self: start, white-space: normal, overflow-wrap: anywhere\n\n### Drives (.disk-drives)\n- `.disk-drives` — flex-wrap: wrap, gap 6px\n- `.disk-drive` — flex-direction column, min-height 44px, max-width 100%\n- `.disk-drive.on` — border-color var(--accent, #3a6df0)\n- `.disk-drive-name`, `.disk-drive-sub` — text-overflow: ellipsis\n\n### Treemap (.disk-treemap)\n- `.disk-treemap` — inline-size 100%, overflow hidden, grid\n- `.disk-treemap canvas` — max-inline-size 100%, border-radius 8px, touch-action: manipulation\n- `.disk-treemap-note` — overflow-wrap: anywhere\n\n### Reclaim card (.disk-reclaim)\n- `.disk-reclaim` — padding var(--sp-3), border 1px solid #3fa56b, radius 12px\n- `.disk-reclaim-num` — font-size 1.25rem\n\n### Tools and instructions (.disk-wintools)\n- `.disk-wintools`, `.disk-steps` — min-inline-size 0\n- `.disk-step-list` — padding-inline-start 1.2em, grid, gap 6px\n- `.disk-cmd` — font-family ui-monospace, white-space: pre-wrap, overflow-x: auto\n\n### Header (.disk-head)\n- `.disk-head` — flex-wrap: wrap, gap var(--sp-2)\n- `.disk-head > .card-head` — flex: 1 1 12em\n- @media (max-width: 600px): `.disk-head > button` — flex: 1 0 100%, min-height 44px\n\n### Duplicates and Hard Links (commit 258029d)\n- `.disk-dupes-group` — group of identical files; shared hash\n- `hardLinked: true` — files already hard-linked, wasted = 0\n- `inode` — shared inode number indicates hard link\n- `savedByHardLinks` — space saved by hard links\n- `.disk-media-item` — large media item (video, installer, archive)\n\n### 390px Design Principles\n- min-height 44px for every interactive element (buttons, checkboxes, crumbs)\n- overflow-wrap: anywhere for long text (paths, file names)\n- text-overflow: ellipsis for single-line paths\n- flex-wrap: wrap for chips and drives\n- max-width: 100% and min-width: 0 to prevent overflow\n- @media (max-width: 600px) for header buttons: full width, stack vertical"
+      }
+    }
+  ]
+}
