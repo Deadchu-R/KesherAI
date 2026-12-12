@@ -9,6 +9,8 @@
  *   `POST /api/answer` `{env}`: one sealed `approval_answer` from a phone's notification (its service worker).
  *   `POST /api/gemini-connector` `{action: create|revoke|status}`: a PC's Gemini connector (docs/GEMINI_MCP.md).
  *   `POST /api/companion/poll` `{ack?, out?}`: the Kesher Companion's sealed command poll (companion-remote.ts).
+ *   `POST /api/beacon` `{topic, sealed}`: a PC leaves its sealed address for one phone (the address finder).
+ * - Open, read-only (rate limited, CORS *): `GET /api/beacon/<topic>`, that phone's sealed address (24 h).
  *   Socket: `GET /ws/device?ticket=…`.
  * - Signed-in owner (session cookie + same Origin for changes): `GET /api/state`, `POST /api/signout`,
  *   `POST /api/pair/check`, `POST /api/pair/approve`, `POST /api/devices/:id/revoke`, `POST /api/kill`.
@@ -236,6 +238,14 @@ export class HubObject {
       const r = await this.hub.geminiConnector(bearer(req), await readJson(req));
       // The address is built here, on the hub's own origin; the secret is in it and is shown to the PC once.
       return answer(!isHubError(r) && r.secret ? { ...r, url: `${url.origin}${GEMINI_PATH}/${r.secret}` } : r);
+    }
+    if (req.method === "POST" && path === "/api/beacon") return answer(await this.hub.beaconPut(bearer(req), await readJson(req)));
+    if (req.method === "GET" && path.startsWith("/api/beacon/")) {
+      // Read by the phone app from its own origin, like ntfy.sh: anyone may read (the topic is unguessable, the blob sealed).
+      const r = answer(await this.hub.beaconGet(ip, path.slice("/api/beacon/".length)));
+      r.headers.set("access-control-allow-origin", "*");
+      r.headers.set("cache-control", "no-store");
+      return r;
     }
     if (req.method === "POST" && path === "/api/companion/poll") return answer(await this.hub.companionPoll(bearer(req), await readJson(req)));
     if (req.method === "POST" && path === "/api/push/unsubscribe") return answer(await this.hub.pushUnsubscribe(bearer(req)));

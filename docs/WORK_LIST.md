@@ -360,7 +360,7 @@ Finish one category, release it as a set, then the next. PC agents take the smal
         "Measure" (P3), the Voice tab digest (P6) and Translate (P8). Results go back here, faults become code tasks.
      2. Design (other models, not Claude): a board brief for the phone app redesign ("Backlog: Devices, hub and phone",
         the 🔨 row) in docs/design-prompts/, so the redesign can be built from it.
-     3. ⬜ [M] Address finder on the hub (Roee 12.12: "hub route"; buildable now). The address finder (`LinkBeaconPoster`,
+     3. 🟨 (night 12-13, branch night/12-13: hub `POST /api/beacon` (PC token, one blob per topic, 1 KB, 24 h, a fresh topic stays with its PC, 40 topics) and `GET /api/beacon/<topic>` (open, CORS *, rate limited per IP); PC `beaconPost`: hub first, ntfy when no hub or the hub refuses; phone `KesherBeacon.find(keys, hub)`: hub first (the saved `kesherai-hub`), then ntfy; tests in hub, core and shared. ⬜ The hub deploys itself from GitHub on merge; check on the phone after a real address change.) [M] Address finder on the hub (Roee 12.12: "hub route"). The address finder (`LinkBeaconPoster`,
         packages/shared/src/link-beacon.ts, apps/android/www/link-beacon.js, `remote.linkBeacon` on by default) leaves its
         sealed address in a public ntfy.sh topic. Build: a hub route (PC writes its sealed blob on its authenticated hub
         link; the phone reads by the 40-hex topic, one blob per topic, size-capped, 24 h TTL), the phone tries the hub

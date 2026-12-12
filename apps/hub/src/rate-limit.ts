@@ -37,6 +37,10 @@ export const LIMITS = {
   batchLink: { burst: 20, perMs: 60_000 },
   /** The Gemini connector's `kesher_next_research` (research agents, all together): 30 an hour. */
   researchPull: { burst: 30, perMs: 3_600_000 },
+  /** The address finder: a PC's posts (one per paired phone when its address changes, again every 6 hours). */
+  beacon: { burst: 40, perMs: 3_600_000 },
+  /** The address finder: a phone's reads per caller IP. */
+  beaconGet: { burst: 20, perMs: 60_000 },
 } as const satisfies Record<string, Limit>;
 
 /** Buckets by key ("signIn:<ip hash>", "task:<device id>"). */

@@ -331,7 +331,7 @@
     if (!cancelled && globalThis.KesherBeacon) {
       $("status").className = "";
       $("status").textContent = tr.findingNew[lang];
-      const found = await globalThis.KesherBeacon.find([c.token, c.shared]).catch(() => undefined);
+      const found = await globalThis.KesherBeacon.find([c.token, c.shared], (() => { try { return localStorage.getItem("kesherai-hub") || ""; } catch { return ""; } })()).catch(() => undefined);
       const ok = found && !c.links.includes(found.url) && !cancelled && await fetch(`${found.url}/api/health`, { headers: { authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(8000) }).then((r) => r.ok).catch(() => false);
       if (ok) {
         const list = loadComputers();

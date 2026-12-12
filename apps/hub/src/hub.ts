@@ -76,6 +76,14 @@ import { HubStorageError, storageCode } from "./storage-guard.js";
 import { MemoryStore, type AuditRow, type DeviceRow, type HubStore, type QueuedRow } from "./store.js";
 import { cleanPushSub, PUSH, sendNotice, sendPush, type StoredPushSub, type VapidKeys } from "./web-push.js";
 
+/** The setting that holds the address finder's sealed addresses (one per phone topic). */
+const BEACONS = "beacons";
+/** A phone's beacon topic: `kai` and 40 hex characters (link-beacon.ts beaconTopic). */
+const BEACON_TOPIC = /^kai[0-9a-f]{40}$/;
+/** A sealed address is kept a day (the PC sends it again every 6 hours while its address stays). */
+export const BEACON_TTL_MS = 24 * 3_600_000;
+/** At most this many topics (the newest kept): one per paired phone, across the owner's PCs. */
+const BEACON_MAX = 40;
 /** A device's name when pairing gave none. */
 const DEFAULT_NAME: Record<HubDeviceKind, string> = { pc: "PC", phone: "Phone", "claude-chat": "Claude chat", companion: "Kesher Companion" };
 
@@ -1763,6 +1771,63 @@ export class Hub {
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * The address finder on the hub (Roee 12.12 "hub route"; packages/shared/src/link-beacon.ts): a PC leaves its sealed
+   * address for one phone's topic. One blob per topic, kept {@link BEACON_TTL_MS}; a topic another PC holds is not
+   * taken over while its blob is fresh. The hub sees only the topic and an encrypted blob.
+   *
+   * @param bearer - The PC's device token.
+   * @param body - `{topic, sealed}`: the 40-hex topic (`kai…`) and the sealed address (base64url, at most 1024).
+   * @returns `{ok}` or an error (401 unknown device, 403 not a PC, 400 bad topic or blob, 409 another PC's topic, 429).
+   */
+  async beaconPut(bearer: string | undefined, body: unknown): Promise<{ ok: true } | HubError> {
+    const d = await this.deviceForToken(bearer);
+    if (!d) return fail(401, "Unknown device.");
+    if (d.kind !== "pc") return fail(403, "Only a PC leaves its address.");
+    const b = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+    const topic = typeof b.topic === "string" ? b.topic : "";
+    const sealed = typeof b.sealed === "string" ? b.sealed : "";
+    if (!BEACON_TOPIC.test(topic) || !/^[\w-]{16,1024}$/.test(sealed)) return fail(400, "Bad topic or address.");
+    if (!this.limits.take(`beacon:${d.id}`, LIMITS.beacon)) return fail(429, "rate-limited");
+    const t = this.now();
+    const all = this.beacons(t);
+    const held = all[topic];
+    if (held && held.by !== d.id) return fail(409, "This topic belongs to another PC.");
+    all[topic] = { s: sealed, at: t, by: d.id };
+    const kept = Object.entries(all).sort((x, y) => y[1].at - x[1].at).slice(0, BEACON_MAX);
+    this.store.setSetting(BEACONS, JSON.stringify(Object.fromEntries(kept)));
+    return { ok: true };
+  }
+
+  /**
+   * A phone reads its computer's sealed address by its topic (no key: the topic is unguessable and the blob sealed).
+   *
+   * @param ip - The caller's address (rate limited per address).
+   * @param topic - The 40-hex topic.
+   * @returns `{sealed, at}`, or 404 when there is none (or it is older than a day), 400 bad topic, 429.
+   */
+  async beaconGet(ip: string, topic: string): Promise<{ sealed: string; at: number } | HubError> {
+    if (!BEACON_TOPIC.test(topic)) return fail(400, "Bad topic.");
+    if (!this.limits.take(`beaconGet:${await this.ipHash(ip)}`, LIMITS.beaconGet)) return fail(429, "rate-limited");
+    const b = this.beacons(this.now())[topic];
+    return b ? { sealed: b.s, at: b.at } : fail(404, "No address.");
+  }
+
+  /** The kept beacons, without the ones older than {@link BEACON_TTL_MS}. */
+  private beacons(t: number): Record<string, { s: string; at: number; by: string }> {
+    const out: Record<string, { s: string; at: number; by: string }> = {};
+    try {
+      const raw = JSON.parse(this.store.getSetting(BEACONS) ?? "{}") as Record<string, unknown>;
+      for (const [k, v] of Object.entries(raw)) {
+        const r = v as { s?: unknown; at?: unknown; by?: unknown };
+        if (BEACON_TOPIC.test(k) && typeof r.s === "string" && typeof r.at === "number" && typeof r.by === "string" && t - r.at < BEACON_TTL_MS) out[k] = { s: r.s, at: r.at, by: r.by };
+      }
+    } catch {
+      // A damaged setting reads as none; the next post writes it fresh.
+    }
+    return out;
   }
 
   /**

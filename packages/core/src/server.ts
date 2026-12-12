@@ -16,7 +16,7 @@ import { claudeUsageRoutes } from "./routes/claude-usage.js";
 import { companionRoutes, readCompanionStatus, runCompanionCommand } from "./routes/companion.js";
 import { homedir, hostname, tmpdir } from "node:os";
 import { LinkWatch } from "./link-watch.js";
-import { LinkBeaconPoster } from "./link-beacon-post.js";
+import { beaconPost, LinkBeaconPoster } from "./link-beacon-post.js";
 import { LipSync } from "./lipsync.js";
 import { basename, join } from "node:path";
 import Fastify from "fastify";
@@ -1863,6 +1863,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
           () => (config.remote.anywhere && config.remote.linkBeacon ? services.tunnel.status().url : undefined),
           async () => [...config.remote.devices.filter((d) => !d.scope).map((d) => d.hash), ...(config.remote.token ? [await beaconSecret(config.remote.token)] : [])],
           () => hostname(),
+          // The paired hub first (Roee 12.12 "hub route"); ntfy.sh only without a hub, or when the hub refuses.
+          beaconPost(() => services.hub),
         );
         linkBeacon.start();
       }

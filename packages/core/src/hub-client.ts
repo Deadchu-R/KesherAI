@@ -979,6 +979,20 @@ export class HubClient {
     return this.key;
   }
 
+  /**
+   * Leaves this computer's sealed address on the hub for one phone's topic (the address finder, link-beacon.ts;
+   * Roee 12.12 "hub route"): the phone reads it there first, ntfy.sh only without a hub.
+   *
+   * @param topic - The phone's 40-hex topic (`kai…`, from beaconTopic).
+   * @param sealed - The sealed address (sealLink).
+   * @returns true when the hub kept it; false when there is no paired hub or it refused.
+   */
+  async postBeacon(topic: string, sealed: string): Promise<boolean> {
+    if (!this.s.token || !this.relayUrl) return false;
+    const r = await this.post("/api/beacon", { topic, sealed }, this.s.token).catch(() => undefined);
+    return r?.status === 200;
+  }
+
   private async post(path: string, body: unknown, token?: string): Promise<{ status: number; data: Record<string, unknown>; note?: string }> {
     const r = await this.fetch(`${this.relayUrl}${path}`, {
       method: "POST",
