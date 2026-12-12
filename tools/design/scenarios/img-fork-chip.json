@@ -1,0 +1,218 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-13T07:30:00Z",
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ImgForkHe",
+   "title": "צ'אט אחרי ניתוח תמונה: הצ'יפ \"להמשיך בלי התמונה\" מתחת לתשובה",
+   "titleEn": "Chat after an image analysis: the \"Continue without the picture\" chip under the answer",
+   "route": "#/c/imgforkhe",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/imgforkhe",
+     "json": {
+      "id": "imgforkhe",
+      "projectId": null,
+      "title": "ניתוח צילום מסך",
+      "kind": "chat",
+      "modelId": "openrouter/gemini-3-flash",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "imgforkhe",
+       "status": "idle",
+       "modelId": "openrouter/gemini-3-flash",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה לא בסדר בצילום המסך הזה?",
+        "images": 1
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "150s"
+        },
+        "type": "usage",
+        "role": "main",
+        "modelId": "openrouter/gemini-3-flash",
+        "inputTokens": 3400,
+        "outputTokens": 420,
+        "images": 1
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "150s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "בצילום המסך הכפתור \"שמירה\" חתוך בצד ימין ב-390 px, והכותרת יוצאת משתי שורות. כדאי לתת לשורה לגלוש ולהקטין את הריפוד."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/imgforkhe/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/imgforkhe/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "wait": ".img-fork"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ImgForkEn",
+   "title": "Chat after an image analysis (English)",
+   "titleEn": "Chat after an image analysis: the \"Continue without the picture\" chip under the answer",
+   "route": "#/c/imgforken",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/imgforken",
+     "json": {
+      "id": "imgforken",
+      "projectId": null,
+      "title": "Screenshot review",
+      "kind": "chat",
+      "modelId": "openrouter/gemini-3-flash",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "imgforken",
+       "status": "idle",
+       "modelId": "openrouter/gemini-3-flash",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "What is wrong in this screenshot?",
+        "images": 1
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "150s"
+        },
+        "type": "usage",
+        "role": "main",
+        "modelId": "openrouter/gemini-3-flash",
+        "inputTokens": 3400,
+        "outputTokens": 420,
+        "images": 1
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "150s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "The Save button is cut off on the right at 390 px and the title runs to two lines. Let the row wrap and trim the padding."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/imgforken/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/imgforken/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "wait": ".img-fork"
+    }
+   ]
+  }
+ ]
+}
