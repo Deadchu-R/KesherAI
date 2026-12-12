@@ -186,6 +186,7 @@ import { trainingRoutes } from "./routes/training.js";
 import { resetRoutes } from "./routes/reset.js";
 import { remoteDeviceRoutes } from "./routes/remote-devices.js";
 import { watchPairingRoutes } from "./routes/watch-pairing.js";
+import { watchChatRoutes } from "./routes/watch-chats.js";
 import { guestRoutes } from "./routes/guests.js";
 import { CanvasStore } from "./canvas.js";
 import { GitHubAuth } from "./github.js";
@@ -1758,6 +1759,23 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     approvals: () => services.conversations.pendingApprovals(),
     controlIds: () => new Set(services.conversations.pendingControl().map((c) => c.ev.requestId)),
     answer: async (conversationId, requestId, decision) => !!(await services.conversations.open(conversationId))?.session.approve(requestId, decision),
+  });
+  // The watch's chats, relayed by the phone with its own key (Roee 12.12; a watch's own key never opens them).
+  await watchChatRoutes(app, {
+    list: () => library.listConversations(),
+    summary: (id) => library.summary(id),
+    events: async (id) => services.conversations.liveEvents(id) ?? (await library.getConversation(id))?.events,
+    busy: (id) => services.conversations.isBusy(id),
+    send: async (id, text) => {
+      services.conversations.touch(id);
+      await services.conversations.send(id, text, { web: false });
+      services.notifier.messageFromPhone(id);
+    },
+    stop: async (id) => {
+      if (!(await services.conversations.open(id))) return false;
+      services.conversations.stop(id);
+      return true;
+    },
   });
   await guestRoutes(app, services);
 

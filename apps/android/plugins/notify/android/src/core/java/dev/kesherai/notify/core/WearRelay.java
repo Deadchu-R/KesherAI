@@ -41,6 +41,12 @@ public final class WearRelay {
 
     private static final String RPC_ID = "[A-Za-z0-9_-]{1,80}";
     private static final java.util.regex.Pattern RPC_ANSWER = java.util.regex.Pattern.compile("^api/watch/approvals/" + RPC_ID + "/" + RPC_ID + "/(approve|deny)$");
+    private static final java.util.regex.Pattern RPC_CHAT = java.util.regex.Pattern.compile("^api/watch/chats/" + RPC_ID + "$");
+    private static final java.util.regex.Pattern RPC_CHAT_POST = java.util.regex.Pattern.compile("^api/watch/chats/" + RPC_ID + "/(messages|stop)$");
+    private static final java.util.regex.Pattern RPC_CHAT_WRITE = java.util.regex.Pattern.compile("^api/watch/chats/" + RPC_ID + "/messages$");
+
+    /** The longest chat message relayed from a watch (the computer refuses more too: routes/watch-chats.ts). */
+    public static final int MAX_TEXT = 1000;
 
     /** Longest ask id taken from a watch (the computer's ids are far shorter). */
     static final int MAX_ID = 128;
@@ -136,19 +142,23 @@ public final class WearRelay {
         public final String method;
         /** The allowlisted path to send ("api/…", no leading "/"). */
         public final String path;
+        /** The chat message to write, only for {@code api/watch/chats/<id>/messages}; else null. */
+        public final String text;
 
-        Rpc(String id, String method, String path) {
+        Rpc(String id, String method, String path, String text) {
             this.id = id;
             this.method = method;
             this.path = path;
+            this.text = text;
         }
     }
 
     /**
      * Which calls the watch may have the phone relay. The phone sends them with its own key, which opens much more than
-     * a watch should, so only the watch scope passes: the calls a paired watch's own key opens
-     * (packages/core/src/watch-tokens.ts, {@code watchScopeAllows}) plus the Tile's status. The computer still refuses
-     * an Approve on a high-risk ask (routes/watch-pairing.ts), whoever sends it.
+     * a watch should, so only a fixed list passes: the calls a paired watch's own key opens
+     * (packages/core/src/watch-tokens.ts, {@code watchScopeAllows}), the Tile's status, and the watch's chats
+     * (Roee 12.12; routes/watch-chats.ts: list, one chat, write a message, stop), which only the phone's key opens.
+     * The computer still refuses an Approve on a high-risk ask (routes/watch-pairing.ts), whoever sends it.
      *
      * @param method - The HTTP method the watch asked for.
      * @param path - The path, without the computer's address (a leading "/" is allowed).
@@ -159,16 +169,19 @@ public final class WearRelay {
         String p = path.startsWith("/") ? path.substring(1) : path;
         // No query, fragment, dot segments or escapes: the allowed paths need none, and they could hide another path.
         if (p.isEmpty() || p.length() > 200 || p.matches(".*[?#%\\\\].*") || p.contains("..") || p.contains("//")) return null;
-        if ("GET".equals(method)) return "api/watch/approvals".equals(p) || "api/watch/status".equals(p) ? p : null;
-        if ("POST".equals(method)) return RPC_ANSWER.matcher(p).matches() ? p : null;
+        if ("GET".equals(method)) return "api/watch/approvals".equals(p) || "api/watch/status".equals(p) || "api/watch/chats".equals(p) || RPC_CHAT.matcher(p).matches() ? p : null;
+        if ("POST".equals(method)) return RPC_ANSWER.matcher(p).matches() || RPC_CHAT_POST.matcher(p).matches() ? p : null;
         return null;
     }
 
     /**
-     * Reads a relay request ({id, method, path}, UTF-8 JSON) and checks it against {@link #rpcPath}.
+     * Reads a relay request ({id, method, path, text?}, UTF-8 JSON) and checks it against {@link #rpcPath}. A chat
+     * message ({@code POST api/watch/chats/<id>/messages}) needs {@code text}: not empty after trimming and at most
+     * {@link #MAX_TEXT} characters; any other call ignores it.
      *
      * @param data - The message bytes.
-     * @return The call, or null when it is not JSON, the id is too long, or the call is not allowed.
+     * @return The call, or null when it is not JSON, the id is too long, the call is not allowed, or a chat message
+     *     has no usable text.
      */
     public static Rpc parseRpc(byte[] data) {
         JSONObject m = json(data);
@@ -177,7 +190,28 @@ public final class WearRelay {
         if (id.length() > MAX_ID) return null;
         String method = m.optString("method", "GET");
         String path = rpcPath(method, m.optString("path", ""));
-        return path == null ? null : new Rpc(id, method, path);
+        if (path == null) return null;
+        String text = null;
+        if (RPC_CHAT_WRITE.matcher(path).matches()) {
+            text = m.optString("text", "").trim();
+            if (text.isEmpty() || text.length() > MAX_TEXT) return null;
+        }
+        return new Rpc(id, method, path, text);
+    }
+
+    /**
+     * The JSON body the phone posts for a relayed call: {text} for a chat message, else an empty object.
+     *
+     * @param rpc - A call read by {@link #parseRpc}.
+     * @return The body to send.
+     */
+    public static String rpcBody(Rpc rpc) {
+        if (rpc == null || rpc.text == null) return "{}";
+        try {
+            return new JSONObject().put("text", rpc.text).toString();
+        } catch (Exception e) {
+            return "{}";
+        }
     }
 
     /**

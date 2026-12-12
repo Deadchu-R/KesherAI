@@ -67,7 +67,7 @@ public class WearAnswerService extends WearableListenerService {
     }
 
     /**
-     * A call the watch asks the phone to make for it ({id, method, path}). Only the watch scope passes
+     * A call the watch asks the phone to make for it ({id, method, path, text?}). Only the watch's fixed list passes
      * ({@link WearRelay#rpcPath}); anything else answers 403 without reaching the computer. The answer goes back on
      * {@code /kesher/rpc/result} as {id, status, body}; -1 means the computer could not be reached.
      */
@@ -80,7 +80,7 @@ public class WearAnswerService extends WearableListenerService {
         String[] body = { "" };
         boolean post = "POST".equals(rpc.method);
         // Same source mark as a card's answer, for the computer's answers log.
-        int status = Http.fetch(app, rpc.method, post ? WearRelay.withVia(rpc.path) : rpc.path, post ? "{}" : null, body, WearRelay.MAX_RPC_BODY);
+        int status = Http.fetch(app, rpc.method, post ? WearRelay.withVia(rpc.path) : rpc.path, post ? WearRelay.rpcBody(rpc) : null, body, WearRelay.MAX_RPC_BODY);
         reply(app, node, WearRelay.RPC_RESULT, WearRelay.rpcResult(rpc.id, status, body[0]));
     }
 

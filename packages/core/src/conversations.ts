@@ -2618,6 +2618,16 @@ export class ConversationManager {
   }
 
   /**
+   * Whether a chat is working on a turn right now (only an open chat can be).
+   *
+   * @param id - The chat.
+   * @returns true while its session is busy.
+   */
+  isBusy(id: string): boolean {
+    return this.sessions.get(id)?.busy === true;
+  }
+
+  /**
    * The tool a working chat is in right now (its last call without a result), for the "Continue what was running"
    * record: a picture or video job, a render, or plain chat work.
    *

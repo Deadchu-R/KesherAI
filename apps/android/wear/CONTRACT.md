@@ -15,7 +15,7 @@ is polled. The same paths live in `WearPaths.kt`, `WearBridge.java` and `WATCH_P
 | `/kesher/status` | phone -> watch | a status (below) | The status line for the Tile: counts and the next schedule change, words already written. Silent. |
 | `/kesher/pc/ask` | watch -> phone | empty | "Which computer do I pair with?" (direct watch keys, below). |
 | `/kesher/pc/address` | phone -> watch | `{base}` | The computer's home address only (an http(s) origin, never a key, never the internet link). |
-| `/kesher/rpc` | watch -> phone | `{id, method, path}` | A call the phone makes to the computer for the watch, with the phone's key. Only the watch scope passes (`WearRelay.rpcPath` in the notify plugin's core): `GET api/watch/approvals`, `GET api/watch/status`, `POST api/watch/approvals/<conv>/<request>/approve\|deny` (sent with `?via=watch`; the computer still refuses Approve on a high-risk ask). Anything else answers 403 on the phone and never reaches the computer. |
+| `/kesher/rpc` | watch -> phone | `{id, method, path}` | A call the phone makes to the computer for the watch, with the phone's key. Only the watch scope passes (`WearRelay.rpcPath` in the notify plugin's core): `GET api/watch/approvals`, `GET api/watch/status`, `POST api/watch/approvals/<conv>/<request>/approve\|deny` (sent with `?via=watch`; the computer still refuses Approve on a high-risk ask), and the watch's chats (Roee 12.12, phone's key only): `GET api/watch/chats`, `GET api/watch/chats/<id>`, `POST api/watch/chats/<id>/messages` (the request carries `text`, 1-1000 characters; the phone posts `{text}`), `POST api/watch/chats/<id>/stop`. Anything else answers 403 on the phone and never reaches the computer. |
 | `/kesher/rpc/result` | phone -> watch | `{id, status, body}` | Its answer: the computer's status (-1 unreachable, 403 refused on the phone) and body (at most 64 KB). |
 
 The phone acts on no other watch -> phone path (`WearRelay.allowed`); the manifest filter lists the same ones.
@@ -98,7 +98,16 @@ Where this meets the DataClient / WatchConnectivity bridge (r-20261205-136, buil
 WatchConnectivity session must not carry the `kw_`/`kd_` keys (each device keeps its own, encrypted), and should send
 the computer's address the same way as `/kesher/pc/address` (an origin only), so the watch's pairing works with either.
 
-Decided 12.12 (Roee), not built yet: the watch may also write to chats through the phone's key, not only approvals and
-status. `WearRelay.rpcPath` will grow a fixed list of chat calls (list chats, read the last messages, send a message,
-stop a turn), each with `?via=watch`; it stays an allowlist, never a free path, and a high-risk Approve stays on the phone.
-This is the scope r-20261205-135 and r-20261205-136 build on.
+Watch chats (Roee 12.12: the watch may write to chats through the phone's key). Built on the phone and the computer
+(night 12-13); the watch screens are not built yet. Computer: packages/core/src/routes/watch-chats.ts. A watch's own
+`kw_` key never opens these (watch-tokens.ts `watchScopeAllows`); only the phone's relay does.
+- `GET api/watch/chats` -> `{chats: [{id, title, at, busy}]}`: at most 15, pinned first then newest, no agent runs or
+  test chats, titles cut to 60.
+- `GET api/watch/chats/<id>` -> `{id, title, busy, messages: [{role: "user"|"assistant", text}]}`: the last 6 text
+  messages, each cut to 600 characters (ends with "…" when cut). 404 for an unknown chat.
+- `POST api/watch/chats/<id>/messages` with `{text}` (1-1000 characters) -> `{ok}`; 400 empty, 413 too long, 404
+  unknown, 409 when the chat refuses (busy with something it cannot queue). The phone counts it as written on the phone
+  (its answer notifies the phone).
+- `POST api/watch/chats/<id>/stop` -> `{ok}`; 404 unknown.
+The relay request is `{id, method, path, text?}`; `text` is read only for the messages call. This is the scope
+r-20261205-135 and r-20261205-136 build on.

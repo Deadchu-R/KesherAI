@@ -88,6 +88,41 @@ class WearRelayTest {
     }
 
     @Test
+    fun relaysTheWatchChatsOnly() {
+        assertEquals("api/watch/chats", WearRelay.rpcPath("GET", "api/watch/chats"))
+        assertEquals("api/watch/chats/c-1_x", WearRelay.rpcPath("GET", "/api/watch/chats/c-1_x"))
+        assertEquals("api/watch/chats/c1/messages", WearRelay.rpcPath("POST", "api/watch/chats/c1/messages"))
+        assertEquals("api/watch/chats/c1/stop", WearRelay.rpcPath("POST", "api/watch/chats/c1/stop"))
+        val refused = listOf(
+            "POST" to "api/watch/chats",
+            "POST" to "api/watch/chats/c1",
+            "GET" to "api/watch/chats/c1/messages",
+            "GET" to "api/watch/chats/c1/stop",
+            "POST" to "api/watch/chats/c1/delete",
+            "POST" to "api/watch/chats/c1/messages/x",
+            "POST" to "api/watch/chats/../settings/messages",
+            "POST" to "api/watch/chats/c1/messages?web=1",
+            "GET" to "api/conversations",
+            "POST" to "api/conversations/c1/messages",
+            "DELETE" to "api/watch/chats/c1",
+        )
+        for ((m, p) in refused) assertNull("$m $p", WearRelay.rpcPath(m, p))
+    }
+
+    @Test
+    fun aChatMessageNeedsShortText() {
+        val r = WearRelay.parseRpc(b("""{"id":"q1","method":"POST","path":"api/watch/chats/c1/messages","text":"  on my way "}"""))!!
+        assertEquals("on my way", r.text)
+        assertEquals("on my way", JSONObject(WearRelay.rpcBody(r)).getString("text"))
+        assertNull(WearRelay.parseRpc(b("""{"id":"q1","method":"POST","path":"api/watch/chats/c1/messages"}""")))
+        assertNull(WearRelay.parseRpc(b("""{"id":"q1","method":"POST","path":"api/watch/chats/c1/messages","text":"   "}""")))
+        assertNull(WearRelay.parseRpc(b("""{"id":"q1","method":"POST","path":"api/watch/chats/c1/messages","text":"${"x".repeat(WearRelay.MAX_TEXT + 1)}"}""")))
+        val stop = WearRelay.parseRpc(b("""{"id":"q2","method":"POST","path":"api/watch/chats/c1/stop","text":"ignored"}"""))!!
+        assertNull(stop.text)
+        assertEquals("{}", WearRelay.rpcBody(stop))
+    }
+
+    @Test
     fun readsARelayRequestAndBuildsItsResult() {
         val r = WearRelay.parseRpc(b("""{"id":"q1","method":"POST","path":"api/watch/approvals/c1/r1/deny"}"""))!!
         assertEquals("q1", r.id)
