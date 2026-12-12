@@ -309,34 +309,334 @@
    ]
   },
   {
-   "id": "RemoteSetupGoogleBanner",
-   "title": "שליטה במחשב (במחשב עצמו): באנר \"מומלץ לקשר חשבון Google\" וכפתור \"קשר את חשבון Google שלי\"; ואחרי הקישור: \"✓ חשבון Google מקושר\" עם ניתוק",
-   "titleEn": "Remote control (PC): banner recommending a linked Google account and a Link button; once linked, \"✓ A Google account is linked\" with Unlink",
-   "route": "#/remote",
-   "viewports": [
-    "desktop"
-   ],
-   "height": 700,
-   "mocks": [
-    {
-     "url": "**/api/remote-desktop",
-     "json": {
-      "enabled": true,
-      "hasPin": true,
-      "active": false,
-      "locked": false,
-      "google": false
-     }
+       "id": "RemoteSetupGoogleBanner",
+       "title": "שליטה במחשב (במחשב עצמו): באנר \"מומלץ לקשר חשבון Google\" וכפתור \"קשר את חשבון Google שלי\"; ואחרי הקישור: \"✓ חשבון Google מקושר\" עם ניתוק",
+       "titleEn": "Remote control (PC): banner recommending a linked Google account and a Link button; once linked, \"✓ A Google account is linked\" with Unlink",
+       "route": "#/remote",
+       "viewports": [
+        "desktop"
+       ],
+       "height": 700,
+       "mocks": [
+        {
+         "url": "**/api/remote-desktop",
+         "json": {
+          "enabled": true,
+          "hasPin": true,
+          "active": false,
+          "locked": false,
+          "google": false
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".warn-note"
+        },
+        {
+         "waitMs": 300
+        }
+       ]
+      },
+      {
+       "id": "RemoteViewerMonitorTools",
+       "title": "שליטה במחשב: כפתורי \"משוך חלון לכאן\" ו\"עקוב אחרי הסמן\" מתחת לבחירת המסכים, ותמונות ממוזערות של כל מסך",
+       "titleEn": "PC control: Pull window here and Follow cursor buttons below the monitor picker, with thumbnails of each monitor",
+       "route": "#/remote",
+       "viewports": [
+        "phone"
+       ],
+       "mocks": [
+        {
+         "url": "**/api/remote-desktop/session",
+         "method": "POST",
+         "json": {
+          "token": "dddddddddddddddddddddddddddddddddddddddddddddddd"
+         }
+        },
+        {
+         "url": "**/api/remote-desktop/displays?*",
+         "json": {
+          "key": "abc123def456",
+          "displays": [
+           {
+            "id": "2779098405",
+            "index": 1,
+            "label": "LG 27GL850",
+            "x": 0,
+            "y": 0,
+            "width": 1707,
+            "height": 960,
+            "scaleFactor": 1.5,
+            "primary": true
+           },
+           {
+            "id": "2528732444",
+            "index": 2,
+            "label": "DELL U2415",
+            "x": -1920,
+            "y": 240,
+            "width": 1920,
+            "height": 1200,
+            "scaleFactor": 1,
+            "primary": false
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/remote-desktop/thumbs?*",
+         "json": {
+          "thumbs": []
+         }
+        },
+        {
+         "url": "**/api/remote-desktop/cursor?*",
+         "json": {
+          "display": "2779098405"
+         }
+        },
+        {
+         "url": "**/api/remote-desktop/pull-window",
+         "method": "POST",
+         "json": {
+          "result": "moved"
+         }
+        },
+        {
+         "url": "**/api/remote-desktop/input",
+         "method": "POST",
+         "json": {
+          "ok": true
+         }
+        }
+       ],
+       "ws": [
+        {
+         "path": "/api/remote-desktop/live",
+         "messages": [
+          {
+           "json": {
+            "t": "frame",
+            "display": "2779098405",
+            "key": "abc123def456",
+            "width": 1707,
+            "height": 960
+           }
+          }
+         ]
+        }
+       ],
+       "steps": [
+        {
+         "wait": "input[type=password]"
+        },
+        {
+         "fill": "input[type=password]",
+         "value": "246810"
+        },
+        {
+         "click": "button[type=submit]"
+        },
+        {
+         "wait": ".remote-mons"
+        },
+        {
+         "wait": ".remote-mon-tools button:has-text(\"משוך חלון\")"
+        },
+        {
+         "wait": ".remote-mon-tools button:has-text(\"עקוב\")"
+        },
+        {
+         "click": ".remote-mons .ghost[aria-label='תמונות של המסכים']"
+        },
+        {
+         "wait": ".remote-mon-grid"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
+      {
+       "id": "RemoteViewerInChat",
+       "title": "שליטה במחשב בתוך צ'אט: המשטח מוטמע בהודעה, כפתורי מסכים ופקדים נגישים ישירות מהשיחה",
+       "titleEn": "PC control inside a chat: the viewer is embedded in the message, monitor picker and controls are reachable from the conversation",
+       "route": "#/c/r-view",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 900,
+        "phone": 1100
+       },
+       "mocks": [
+        {
+         "url": "**/api/conversations/r-view",
+         "method": "GET",
+         "json": {
+          "id": "r-view",
+          "projectId": null,
+          "title": "צפייה במחשב",
+          "kind": "chat",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "createdAt": { "$ago": "5m" },
+          "updatedAt": { "$ago": "30s" },
+          "messageCount": 2,
+          "session": {
+           "id": "r-view",
+           "status": "idle",
+           "modelId": "qwen3",
+           "mode": "ask",
+           "pendingApprovals": [],
+           "pendingQuestions": [],
+           "canUndo": false,
+           "grants": [],
+           "queued": []
+          },
+          "events": [
+           {
+            "seq": 1,
+            "at": { "$ago": "5m" },
+            "type": "user",
+            "text": "תפתח את הצפייה במחשב"
+           },
+           {
+            "seq": 2,
+            "at": { "$ago": "5m" },
+            "type": "assistant",
+            "text": "פתחתי את הצפייה. אפשר לגרור, להקליד ולנווט בין המסכים ישירות כאן.",
+            "surface": {
+             "kind": "remote-viewer",
+             "data": { "token": "dddddddddddddddddddddddddddddddddddddddddddddddd" }
+            }
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/remote-desktop/displays?*",
+         "json": {
+          "key": "abc123def456",
+          "displays": [
+           {
+            "id": "2779098405",
+            "index": 1,
+            "label": "LG 27GL850",
+            "x": 0,
+            "y": 0,
+            "width": 1707,
+            "height": 960,
+            "scaleFactor": 1.5,
+            "primary": true
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/remote-desktop/thumbs?*",
+         "json": { "thumbs": [] }
+        },
+        {
+         "url": "**/api/remote-desktop/input",
+         "method": "POST",
+         "json": { "ok": true }
+        }
+       ],
+       "ws": [
+        {
+         "path": "/api/remote-desktop/live",
+         "messages": [
+          {
+           "json": {
+            "t": "frame",
+            "display": "2779098405",
+            "key": "abc123def456",
+            "width": 1707,
+            "height": 960
+           }
+          }
+         ]
+        }
+       ],
+       "steps": [
+        { "wait": ".remote-screen canvas" },
+        { "wait": ".remote-mons" },
+        { "waitMs": 400 }
+       ]
+      },
+      {
+       "id": "RemoteViewerVisibilityPause",
+       "title": "שליטה במחשב: כשהכרטיס מוסתר או שהלשונית ברקע, הדגימות נעצרות וחוזרות כשחוזרים לצפייה",
+       "titleEn": "PC control: when the card is hidden or the tab is in the background, polls pause and resume when viewing again",
+       "route": "#/remote",
+       "viewports": [
+        "phone"
+       ],
+       "mocks": [
+        {
+         "url": "**/api/remote-desktop/session",
+         "method": "POST",
+         "json": {
+          "token": "dddddddddddddddddddddddddddddddddddddddddddddddd"
+         }
+        },
+        {
+         "url": "**/api/remote-desktop/displays?*",
+         "json": {
+          "key": "abc123def456",
+          "displays": [
+           {
+            "id": "2779098405",
+            "index": 1,
+            "label": "LG 27GL850",
+            "x": 0,
+            "y": 0,
+            "width": 1707,
+            "height": 960,
+            "scaleFactor": 1.5,
+            "primary": true
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/remote-desktop/thumbs?*",
+         "json": { "thumbs": [] }
+        },
+        {
+         "url": "**/api/remote-desktop/input",
+         "method": "POST",
+         "json": { "ok": true }
+        }
+       ],
+       "ws": [
+        {
+         "path": "/api/remote-desktop/live",
+         "messages": [
+          {
+           "json": {
+            "t": "frame",
+            "display": "2779098405",
+            "key": "abc123def456",
+            "width": 1707,
+            "height": 960
+           }
+          }
+         ]
+        }
+       ],
+       "steps": [
+        { "wait": "input[type=password]" },
+        { "fill": "input[type=password]", "value": "246810" },
+        { "click": "button[type=submit]" },
+        { "wait": ".remote-screen canvas" },
+        { "waitMs": 600 }
+       ],
+       "notes": "Commit 6f47f4e pauses the 8 page polls while the window is hidden; this board captures the viewer ready state so reviewers can verify the canvas renders before any backgrounding."
+      }
+     ]
     }
-   ],
-   "steps": [
-    {
-     "wait": ".warn-note"
-    },
-    {
-     "waitMs": 300
-    }
-   ]
-  }
- ]
-}
