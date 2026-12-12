@@ -1218,6 +1218,33 @@
      "waitMs": 400
     }
    ]
-  }
- ]
-}
+       },
+       {
+        "id": "PhoneTargetsNullAnswer",
+        "title": "טלפוני יעד כשהשרת מחזיר null או רשימות חסרות: הקטע לא מוצג ולא קורס (safe-answer)",
+        "titleEn": "Target phones when the server returns null or missing lists: the section hides and does not crash (safe-answer)",
+        "route": "#/settings/developers",
+        "viewports": [
+         "desktop",
+         "phone"
+        ],
+        "locale": "he",
+        "height": {
+         "desktop": 1400,
+         "phone": 2400
+        },
+        "mocks": [
+         {
+          "url": "**/api/phones",
+          "method": "GET",
+          "json": null
+         }
+        ],
+        "steps": [
+         {
+          "waitMs": 2500
+         }
+        ]
+       }
+      ]
+     }
