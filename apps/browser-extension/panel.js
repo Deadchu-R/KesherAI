@@ -1,4 +1,4 @@
-/* global kesherReadPage */
+/* global kesherReadPage, kesherShrinkImage */
 // The side panel: KesherAI's own page from this computer, and "Ask about this page", which hands the page's text to
 // it (only to the KesherAI page in this panel, by postMessage to its exact address).
 const frame = document.getElementById("app");
@@ -96,9 +96,8 @@ document.getElementById("lens").onclick = async () => {
   const bmp = await createImageBitmap(await (await fetch(shot)).blob());
   // The picture's pixels per page pixel (screen density and zoom).
   const k = bmp.width / (r.vw || bmp.width);
-  const c = new OffscreenCanvas(Math.max(1, Math.round(r.w * k)), Math.max(1, Math.round(r.h * k)));
-  c.getContext("2d").drawImage(bmp, r.x * k, r.y * k, c.width, c.height, 0, 0, c.width, c.height);
-  const blob = await c.convertToBlob({ type: "image/png" });
+  // The marked part, shrunk so its long side is at most 1568 px (image-fit.js); still PNG, as the lens expects.
+  const blob = await kesherShrinkImage(bmp, { x: r.x * k, y: r.y * k, w: Math.max(1, Math.round(r.w * k)), h: Math.max(1, Math.round(r.h * k)) });
   const b64 = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
   frame.contentWindow.postMessage({ type: "kesher-lens", image: b64 }, origin);
 };

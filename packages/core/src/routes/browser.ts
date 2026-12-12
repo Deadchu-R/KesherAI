@@ -39,7 +39,7 @@ export async function packExtension(folder: string, target: "chrome" | "firefox"
   }
   if (target === "firefox") {
     const manifest = JSON.parse(Buffer.from(files["manifest.json"]!).toString("utf8")) as Record<string, unknown>;
-    manifest.background = { scripts: ["page.js", "background.js"] };
+    manifest.background = { scripts: ["page.js", "image-fit.js", "background.js"] };
     // Firefox has no chrome.debugger (it keeps the page reader); tab groups are Chrome's.
     const drop = (list: unknown) => (Array.isArray(list) ? list.filter((p) => p !== "debugger" && p !== "tabGroups") : list);
     manifest.permissions = drop(manifest.permissions);
