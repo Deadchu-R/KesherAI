@@ -1,0 +1,98 @@
+{
+  "group": "אוטונומיה · Autonomy",
+  "target": "app",
+  "boards": [
+    {
+      "id": "AutonomyCardWithPolicy",
+      "title": "אוטונומיה של קוד: כרטיס עם ספירות, כלל מיזוג אוטומטי ושורת מדיניות automerge.yml מהריפו",
+      "titleEn": "Code autonomy: card with counts, auto-merge rule and the repo's automerge.yml policy line",
+      "route": "#/chat?surface=autonomy",
+      "height": {
+        "desktop": 420,
+        "phone": 360
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "json": {
+            "prs": [
+              { "number": 1842, "title": "t26: fix chat scroll", "stage": "ci-running", "head": "gcli/r-20261211-1842" },
+              { "number": 1841, "title": "t25: updates copy", "stage": "merged", "head": "gcli/r-20261211-1841" },
+              { "number": 1840, "title": "t24: phone tabs", "stage": "open", "head": "gcli/r-20261211-1840" }
+            ],
+            "settings": { "autoMerge": true, "release": "dry-run" },
+            "mergedSinceRelease": 3,
+            "policy": {
+              "maxFiles": 5,
+              "maxLines": 150,
+              "allowedPaths": ["apps/web/src/", "docs/"],
+              "blockedGlobs": ["*.lock"]
+            }
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".status-counts" }
+      ]
+    },
+    {
+      "id": "AutonomyPanelNeedsRoee",
+      "title": "אוטונומיה של קוד: פאנל עם בקשות שמחכות לך, מתג מיזוג לבד ובחירת מצב גרסה אוטומטית",
+      "titleEn": "Code autonomy: panel with PRs that need Roee, the auto-merge switch and self-release mode",
+      "route": "#/chat?surface=autonomy&full=1",
+      "height": {
+        "desktop": 880,
+        "phone": 960
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "json": {
+            "prs": [
+              { "number": 1839, "title": "t23: autonomy surface", "stage": "needs-roee", "head": "gcli/r-20261211-1839", "staleHours": 27 },
+              { "number": 1838, "title": "t22: design boards", "stage": "needs-roee", "head": "gcli/r-20261211-1838", "staleHours": 4 },
+              { "number": 1837, "title": "t21: status shell", "stage": "merged", "head": "gcli/r-20261211-1837" },
+              { "number": 1836, "title": "t20: i18n keys", "stage": "ci-running", "head": "gcli/r-20261211-1836" }
+            ],
+            "settings": { "autoMerge": true, "release": "dry-run" },
+            "mergedSinceRelease": 5,
+            "policy": {
+              "maxFiles": 5,
+              "maxLines": 150,
+              "allowedPaths": ["apps/web/src/", "docs/"],
+              "blockedGlobs": ["*.lock"]
+            },
+            "plan": { "result": "dry-run", "version": "0.6.445", "message": "Would release 0.6.445 (5 merged, no risky files)." }
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".autonomy-panel" }
+      ]
+    },
+    {
+      "id": "AutonomyPolicyError",
+      "title": "אוטונומיה של קוד: שגיאה בקריאת automerge.yml מוצגת בשורה אדומה והמיזוג האוטומטי נעצר",
+      "titleEn": "Code autonomy: an automerge.yml read error appears in a red line and stops auto-merge",
+      "route": "#/chat?surface=autonomy",
+      "height": {
+        "desktop": 420,
+        "phone": 360
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "json": {
+            "prs": [],
+            "settings": { "autoMerge": true, "release": "off" },
+            "mergedSinceRelease": 0,
+            "policy": { "error": "could not be read: unknown key \"x\"; auto-merge stopped until it is fixed" }
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".error" }
+      ]
+    }
+  ]
+}
