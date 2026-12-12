@@ -10,7 +10,9 @@ export { AgentSession, lineDelta, type AgentSessionOptions, type SessionHooks, t
 export { CODE_TOOLS, ASK_USER_TOOL, askUserSpec, makeDiff, truncate, type AgentTool, type GateInfo, type GateResult, type ToolContext, type ToolOutput } from "./tools.js";
 export { DEDUPED_MARK, HAIKU_5_5_TOKENS, MASKED_MARK, OBSERVATION_MASK_M, compactProjection, dedupeToolCalls, isHaiku55, maskObservations, projectProviderHistory, projectionTokens, restoreCheckpoint, type Checkpoint, type Compaction, type DedupeResult, type MaskResult, type Projection, type ProjectionOptions } from "./projection.js";
 export { EffortCalibrator, calibratedTurn, effortTurn, verifyTurn, type CalibratedOptions, type EffortTurnOptions, type TurnResult, type Verdict } from "./effort.js";
-export { decide, dangerReason, type PermissionVerdict } from "./permissions.js";
+export { decide, dangerReason, policyFileAsk, POLICY_REASON, type PermissionVerdict } from "./permissions.js";
+export { splitCompound, commandWords, isPolicyPath, policyWriteTarget } from "./command-parse.js";
+export { ApprovalNonces, APPROVAL_TTL_MS, SUMMARY_MAX, approvalSummary, classifyCommand, classifyField, classifyFileChange, sensitiveField, type FormField, type NonceResult, type RiskLevel, type RiskVerdict } from "./desktop-risk.js";
 export { modelReviewer, parseReview, reviewPrompt, REVIEW_SYSTEM, type Reviewer, type ReviewRequest, type ReviewVerdict } from "./reviewer.js";
 export { resolveInWorkspace, displayPath, globToRegExp, IGNORED_DIRS } from "./workspace.js";
 export { buildSystemPrompt, readProjectGuide, splitPrompt, CHAT_CONTEXT_MARK, type PromptOptions } from "./prompt.js";
