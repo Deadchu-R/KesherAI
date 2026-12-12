@@ -32,6 +32,9 @@ test("the refusal: short, names the game, says cloud goes on, in Hebrew too; tol
 
 test("library folders: Rockstar, Steam, Epic, GOG and the rest count; their launchers and helpers do not", () => {
   assert.equal(libraryGame("D:\\Games\\Rockstar Games\\Grand Theft Auto V\\GTA5.exe"), "GTA5");
+  assert.equal(libraryGame("C:\\Program Files\\Rockstar Games\\Grand Theft Auto VI\\GTA6.exe"), "GTA6");
+  assert.equal(libraryGame("E:\\Games\\GTA6\\GTA6.exe"), "GTA6", "any folder named Games");
+  assert.equal(libraryGame("C:\\Program Files\\Rockstar Games\\Launcher\\Launcher.exe"), undefined);
   assert.equal(libraryGame("C:\\Program Files\\Epic Games\\Fortnite\\FortniteClient-Win64-Shipping.exe"), "FortniteClient-Win64-Shipping");
   assert.equal(libraryGame("/home/u/.steam/steam/steamapps/common/Hades/Hades"), "Hades");
   assert.equal(libraryGame("C:\\Program Files\\Rockstar Games\\Launcher\\Launcher.exe"), undefined);
