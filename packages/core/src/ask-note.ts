@@ -109,6 +109,8 @@ export interface AskMeta {
   title?: string;
   /** "high": a high-risk ask (its yes stays on the phone). */
   risk?: "high";
+  /** The approval broker's signed challenge (approval-broker.ts): the answer counts only when it verifies. */
+  challenge?: string;
 }
 
 /** One live or used code. */

@@ -3,6 +3,7 @@
  * "Access from anywhere" link (Tailscale or a Cloudflare tunnel) and the full-drive warning. Auth, device keys and
  * the notifier still start in server.ts (they need the chats, made later).
  */
+import { ApprovalBroker } from "../approval-broker.js";
 import { AskAnswers } from "../ask-answers.js";
 import { mkdir, writeFile as writeFileFs } from "node:fs/promises";
 import { join } from "node:path";
@@ -120,6 +121,8 @@ export function buildNotifier(p: { config: KesherConfig; phonePush: PhonePush; w
     ...(worker ? {} : { history: join(paths.root, "notifications.json") }),
     // Asks answered from the watch, the phone or ntfy (ask-answers.ts; Settings › Watch shows them).
     ...(worker ? {} : { answers: new AskAnswers(join(paths.root, "ask-answers.json")) }),
+    // Signed single-use 120 s challenges for remote approvals (approval-broker.ts); its key and spent nonces in one file.
+    ...(worker ? {} : { broker: new ApprovalBroker(join(paths.root, "approval-broker.json")) }),
   });
 }
 

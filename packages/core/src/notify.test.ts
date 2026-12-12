@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentEvent } from "@kesher/shared";
 import { Notifier, askRisk, downloadNote } from "./notify.js";
+import { ApprovalBroker } from "./approval-broker.js";
 import type { PhoneMessage } from "./phone-push.js";
 import { waitFor } from "./test-util.js";
 
@@ -155,6 +156,43 @@ test("watch approvals: a high-risk Approve stays on the phone, the watch gets th
   await waitFor(async () => posts.length > 0);
   assert.deepEqual((JSON.parse(posts.at(-1)!) as { actions: Array<{ label: string }> }).actions.map((a) => a.label), ["דחה"]);
   viaNtfy.close();
+});
+
+test("approval broker: signed 120 s challenges, the summary line, Deny only for HIGH, single use", async () => {
+  const got: PhoneMessage[] = [];
+  const decided: string[] = [];
+  let now = 5_000_000;
+  const broker = new ApprovalBroker(undefined, undefined, () => now);
+  const n = new Notifier(() => ({ ...settings, waitingSeconds: 0, desktop: false, ntfy: { ...settings.ntfy, enabled: false } }), {
+    publicUrl: () => "https://abc.trycloudflare.com",
+    decide: async (c, r, d) => (decided.push(`${c}/${r}/${d}`), true),
+    app: { deliver: async (m) => (got.push(m), true), hasReceivers: () => true },
+    broker,
+  });
+  // Only strings: these commands are classified, never run.
+  n.onConversationEvent("c1", () => "Build", ev({ type: "approval_request", requestId: "r1", callId: "x", name: "run_command", input: { command: "npm install left-pad" }, preview: "npm install left-pad", reason: "Runs a command.", purpose: "x".repeat(200) }), () => undefined);
+  n.onConversationEvent("c2", () => "Clean", ev({ type: "approval_request", requestId: "r2", callId: "y", name: "run_command", input: { command: "ls && rm -rf ~" }, preview: "", reason: "Runs a command." }), () => undefined);
+  await waitFor(async () => got.length >= 2);
+  const medium = got.find((m) => m.id === "c1")!;
+  assert.equal(medium.ttl, 120_000, "the buttons work as long as the challenge");
+  assert.match(medium.q!, /^MEDIUM: run_command: x+…$/);
+  assert.equal([...medium.q!].length, 80);
+  assert.equal([...medium.wear!.q!].length, 80, "the watch card shows the 80-character summary");
+  const high = got.find((m) => m.id === "c2")!;
+  assert.equal(high.risk, "high");
+  assert.deepEqual(high.actions!.map((a) => a.label), ["דחה"], "a HIGH step: Deny only, Approve at the desktop");
+  const code = (m: PhoneMessage, d: string) => new RegExp(`quick-approve/([\\w-]{32})\\?d=${d}`).exec(m.actions!.find((a) => a.path.endsWith(d))!.path)![1]!;
+  assert.equal(await n.quickAsk("quick-approve", code(high, "deny"), "deny"), "ok");
+  assert.equal(await n.quickAsk("quick-approve", code(medium, "allow"), "allow"), "ok");
+  assert.equal(await n.quickAsk("quick-approve", code(medium, "allow"), "allow"), "answered", "used once");
+  assert.deepEqual(decided, ["c2/r2/deny", "c1/r1/allow"]);
+  // Past 120 s the challenge has expired (only the broker's clock moved here): refused, the desktop card decides.
+  n.onConversationEvent("c3", () => "Late", ev({ type: "approval_request", requestId: "r3", callId: "z", name: "run_command", input: { command: "npm test -- --watch" }, preview: "", reason: "Runs a command." }), () => undefined);
+  await waitFor(async () => got.some((m) => m.id === "c3"));
+  now += 120_001;
+  assert.equal(await n.quickAsk("quick-approve", code(got.find((m) => m.id === "c3")!, "allow"), "allow"), "desktop");
+  assert.equal(decided.length, 2);
+  n.close();
 });
 
 test("askRisk: dangerous commands, sensitive steps and screen control are high; ordinary steps and questions are not", () => {
