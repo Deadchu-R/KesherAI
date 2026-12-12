@@ -161,14 +161,27 @@
          ]
         },
         "runHash": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
-        "approved": true
-       }
-      ]
-     },
-     "delayMs": 30000
-    },
-    {
-     "url": "**/api/claude-plugins",
+                  "approved": true,
+                  "sandbox": {
+                   "state": "on",
+                   "tool": "bwrap",
+                   "network": false
+                  },
+                  "signature": {
+                   "status": "signed",
+                   "publisher": "Acme",
+                   "issuer": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+                   "validFrom": "2026-01-10T00:00:00Z",
+                   "validTo": "2027-01-10T00:00:00Z",
+                   "fingerprint": "a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1"
+                  }
+                 }
+                ]
+               },
+               "delayMs": 30000
+              },
+              {
+               "url": "**/api/claude-plugins",
      "method": "GET",
      "json": {
       "plugins": [
