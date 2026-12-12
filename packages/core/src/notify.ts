@@ -13,6 +13,8 @@ import type { AskAnswerRecord } from "@kesher/shared";
 import { answerRecordOf, type AnswerSource, type AskAnswers } from "./ask-answers.js";
 import { ASK_CODE_MS, AskCodes, MAX_ASK_BUTTONS, askButtonPath, askLabel, askLine, askQuestionLine } from "./ask-note.js";
 import { userOnlyApproval } from "./hub-approvals.js";
+import { approvalSummary, type RiskVerdict } from "@kesher/agent";
+import { classifyApproval, remoteMayApprove, type ApprovalBroker } from "./approval-broker.js";
 
 /**
  * Notifications: on the phone (ntfy) and on this computer, when a long chat
@@ -106,10 +108,18 @@ export interface AskSpec {
   risk?: "high";
   /** The watch test (watch-notify-test.ts): always sent, and the phone app reports under this id what it did with it. */
   probe?: string;
+  /**
+   * A chat's approval and its risk verdict (approval-broker.ts): with a broker, its buttons carry a signed 120 s
+   * challenge, a HIGH or blocked step gets Deny only, and the question line is the verdict's 80-character summary.
+   */
+  approval?: { taskId: string; step: string; verdict: RiskVerdict };
 }
 
-/** What a button's code did: answered now, already answered (or answered elsewhere), or unknown / too old. */
-export type QuickResult = "ok" | "answered" | "gone";
+/**
+ * What a button's code did: answered now, already answered (or answered elsewhere), unknown / too old, or refused by
+ * the approval broker ("desktop": a HIGH step's Approve, or a challenge that did not check out; the desktop card decides).
+ */
+export type QuickResult = "ok" | "answered" | "gone" | "desktop";
 
 /** Downloads smaller than this (200 MB) end quietly: a notification is only worth it for a long wait. */
 export const BIG_DOWNLOAD_BYTES = 200 * 1024 ** 2;
@@ -245,6 +255,8 @@ export class Notifier {
       watching?: (convId: string) => boolean;
       /** The answers log (ask-answers.ts): every press of an ask's button is kept there; absent: not kept. */
       answers?: AskAnswers;
+      /** The approval broker (approval-broker.ts): signed single-use 120 s challenges for remote approvals; absent: none. */
+      broker?: ApprovalBroker;
     } = {},
   ) {
     if (opts.history) void this.loadHistory(opts.history);
@@ -474,6 +486,8 @@ export class Notifier {
         this.waiting.delete(convId);
         if (control && this.opts.watching?.(convId)) return;
         const approval = e.type === "approval_request";
+        // The desktop's risk verdict (approval-broker.ts): only classifies the step's strings, never runs anything.
+        const verdict = e.type === "approval_request" ? classifyApproval(e, !!askRisk(e)) : undefined;
         const what = approval ? (s.includeText && e.preview ? `${e.name}: ${e.preview.replace(/\s+/g, " ").slice(0, 160)}` : e.name) : "";
         // The site or app and the target, only when notes may carry text (otherwise just "the browser" / "the computer").
         const where = control ? (s.includeText ? [control.verb, control.target, control.site ?? control.app].filter(Boolean).join(" · ").slice(0, 160) : control.kind === "browser" ? "the browser" : "the computer") : "";
@@ -493,7 +507,8 @@ export class Notifier {
           path: `#/c/${convId}`,
           ref: convId,
           buttons: chatAskButtons(convId, e, this.lang()),
-          ...(askRisk(e) ? { risk: "high" as const } : {}),
+          ...(approval && verdict ? { approval: { taskId: convId, step: e.requestId, verdict } } : {}),
+          ...(askRisk(e) || verdict?.level === "HIGH" ? { risk: "high" as const } : {}),
         }).catch(() => undefined);
       }, (control ? controlNoteDelay(s.waitingSeconds) : s.waitingSeconds) * 1000);
       t.unref?.();
@@ -654,14 +669,21 @@ export class Notifier {
     // The phone app sends its buttons to this computer itself, so it needs no internet link.
     const reach = !!this.opts.publicUrl?.() || !!this.opts.app?.hasReceivers();
     const allowed = reach && (a.kind !== "approve" || s.approveButtons) && a.buttons.length <= MAX_ASK_BUTTONS && a.buttons.every((b) => this.canAnswer(b.action));
+    // The approval broker: a HIGH or blocked step may only be denied from another device (Approve is at the desktop),
+    // and the buttons work as long as the signed challenge does (120 s), then the desktop card decides.
+    const brokered = this.opts.broker && a.approval ? { broker: this.opts.broker, ...a.approval } : undefined;
+    const buttons = brokered && !remoteMayApprove(brokered.verdict) ? a.buttons.filter((b) => !watchHidden(b.action)) : a.buttons;
+    const ms = brokered ? Math.min(a.ms ?? brokered.broker.ttlMs, brokered.broker.ttlMs) : a.ms;
     let actions: Note["actions"];
-    if (allowed && a.buttons.length) {
-      const codes = this.codes.issue(group, a.buttons.map((b) => b.action), a.ms, { title: askQuestionLine(a.question) || askQuestionLine(a.title), ...(a.risk ? { risk: a.risk } : {}) });
+    if (allowed && buttons.length) {
+      const challenge = brokered ? (await brokered.broker.issue(brokered.taskId, brokered.step, brokered.verdict)).token : undefined;
+      const codes = this.codes.issue(group, buttons.map((b) => b.action), ms, { title: askQuestionLine(a.question) || askQuestionLine(a.title), ...(a.risk ? { risk: a.risk } : {}), ...(challenge ? { challenge } : {}) });
       // A high-risk Approve is never one tap on a wrist (a sleeve, a bump): the watch gets Deny and "Open on phone".
-      actions = a.buttons.map((b, i) => ({ label: b.label, path: askButtonPath(b.action, codes[i]!), ...(a.risk === "high" && watchHidden(b.action) ? { watch: false as const } : {}) }));
+      actions = buttons.map((b, i) => ({ label: b.label, path: askButtonPath(b.action, codes[i]!), ...(a.risk === "high" && watchHidden(b.action) ? { watch: false as const } : {}) }));
     } else this.codes.close(group);
     if (group !== a.ref) this.askRefs.set(group, a.ref);
-    const question = askQuestionLine(a.question);
+    // A brokered approval's line is the verdict's summary (at most 80 characters, what a watch shows).
+    const question = brokered ? approvalSummary(brokered.verdict, askQuestionLine(a.question)) : askQuestionLine(a.question);
     return this.send({
       phone: true,
       // A "Run this task?" ask is a task to run; every other ask waits for an approval or an answer.
@@ -673,7 +695,7 @@ export class Notifier {
       tags: ["raised_hand"],
       priority: 4,
       ...(question ? { question } : {}),
-      ...(actions ? { actions, ntfyButtons: s.approveButtons, ttl: Math.max(0, Math.min(a.ms ?? ASK_CODE_MS, ASK_CODE_MS)) } : {}),
+      ...(actions ? { actions, ntfyButtons: s.approveButtons, ttl: Math.max(0, Math.min(ms ?? ASK_CODE_MS, ASK_CODE_MS)) } : {}),
       ...(a.risk ? { risk: a.risk } : {}),
       ...(a.probe ? { test: true, probe: a.probe } : {}),
     }, !!a.probe);
@@ -725,6 +747,16 @@ export class Notifier {
     if (a.route === "quick-cancel" && a.requestId.startsWith(WATCH_TEST_PREFIX)) {
       this.askAnswered(a.requestId);
       return "ok";
+    }
+    // A brokered approval counts only when its signed challenge checks out (approval-broker.ts): signature, this chat
+    // and step, not expired, nonce unused (spent now), and never a remote Approve of a HIGH step.
+    const challenge = t.meta?.challenge;
+    if (a.route === "quick-approve" && challenge !== undefined) {
+      const v = this.opts.broker ? await this.opts.broker.verify(challenge, a.decision, "remote", { taskId: a.convId, step: a.requestId }) : "store-error";
+      if (v !== "ok") {
+        void this.opts.answers?.record(answerRecordOf(a, t.meta, from, false)).catch(() => undefined);
+        return "desktop";
+      }
     }
     const r = await this.carryOut(a);
     // The answers log: what was answered, from where, how risky (never the step's text).

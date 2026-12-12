@@ -74,6 +74,8 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
         const r = await s.notifier.quickAsk(route, req.params.code, d, from);
         if (r === "answered") return reply.code(410).send({ error: ALREADY_ANSWERED, answered: true });
         if (r === "gone") return reply.code(410).send({ error: "This button no longer works: the request was answered or is too old." });
+        // The approval broker refused it (a HIGH step's Approve, or a challenge past its 120 s): the desktop card decides.
+        if (r === "desktop") return reply.code(409).send({ error: "אפשר לענות על זה רק במחשב / Answer this at the computer", desktop: true });
         return { ok: true };
       });
     }

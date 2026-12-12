@@ -15,6 +15,7 @@
  * (read by this file's test and the watch app's): apps/android/wear/src/test/resources/watch-contract.json.
  */
 import type { PhoneMessage } from "./phone-push.js";
+import { SUMMARY_MAX } from "@kesher/agent";
 
 /** The Wearable Data Layer message paths (apps/android/wear/CONTRACT.md). The phone and watch apps use the same. */
 export const WATCH_PATHS = {
@@ -56,7 +57,7 @@ export interface WatchCard {
   /** The ask (the chat or task it belongs to); the watch keeps one card per id. */
   id: string;
   title: string;
-  /** The question line, when there is one. */
+  /** The question line, when there is one (at most 80 characters). */
   q?: string;
   /** `high`: a destructive or sensitive step (red; its Approve stays on the phone). */
   risk: "high" | "normal";
@@ -118,7 +119,9 @@ export function watchCardOf(m: PhoneMessage, now = Date.now()): WatchCard | unde
   const buttons = high ? all.filter((b) => b.kind === "deny") : all;
   const phoneOnly = m.actions.slice(0, 3).some((a) => a.watch === false) || buttons.length < all.length;
   if (!buttons.length) return undefined;
-  const q = (m.q ?? "").slice(0, 120);
+  // At most 80 characters (desktop-risk.ts SUMMARY_MAX, the line an approval's summary fits), cut by code points.
+  const qc = [...(m.q ?? "")];
+  const q = qc.length > SUMMARY_MAX ? `${qc.slice(0, SUMMARY_MAX - 1).join("")}…` : qc.join("");
   const open = m.path && /^#\/[\w\-./?=&%:]{0,200}$/.test(m.path) ? m.path : undefined;
   return {
     v: 1,
