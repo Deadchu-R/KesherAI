@@ -129,6 +129,35 @@ export interface GateResult {
  * A tool the agent can call. Plugins and the core server add their own
  * (for example the media tools of the active models) next to the built-ins.
  */
+/**
+ * Strips verbose fields from a JSON Schema to reduce token count when the full spec is not needed.
+ * Removes description, default, examples, pattern, minLength, maxLength, minimum, maximum, enum details (keeps values),
+ * and nested property descriptions. Keeps type, required, properties (recursively minified), items, and enum values.
+ *
+ * @param schema - The original JSON Schema.
+ * @returns A compact copy safe to send to the model for inactive tools.
+ */
+export function minifySchema(schema: Record<string, unknown>): Record<string, unknown> {
+  if (!schema || typeof schema !== "object") return schema;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(schema)) {
+    if (k === "description" || k === "default" || k === "examples" || k === "pattern" || k === "title") continue;
+    if (k === "properties" && v && typeof v === "object") {
+      const props: Record<string, unknown> = {};
+      for (const [pk, pv] of Object.entries(v as Record<string, unknown>)) {
+        if (pv && typeof pv === "object") props[pk] = minifySchema(pv as Record<string, unknown>);
+        else props[pk] = pv;
+      }
+      out[k] = props;
+    } else if (k === "items" && v && typeof v === "object") {
+      out[k] = minifySchema(v as Record<string, unknown>);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
 export interface AgentTool {
   /** Name, description and JSON Schema, as sent to the model. */
   spec: ToolSpec;

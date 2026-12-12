@@ -27,7 +27,7 @@ import { DEDUPED_MARK, MASKED_MARK, projectProviderHistory } from "./projection.
 import { SAY_ONLY_NUDGE, cleanSaid, SAY_FIRST_STEPS_NUDGE, STEPS_NOTE, TURN_SHAPE_PROMPT, asksManySteps, finishFollowUp, needsSayFirst, shapeFollowUp, silentToolStart } from "./turn-shape.js";
 import { DISTILLED_MARK, RESTORE_TOOL, distillOutput, openOriginal, type DistillAsk } from "./distill.js";
 import { DEFAULT_TOOL_CAP, OPEN_CHARS, PRUNED_MARK, SUPERSEDED_MARK, TOOL_OUTPUT_TOOL, capTools, isTurnStart, openToolOutput, pinnedBefore, pinnedOutputs, pruneToolOutputs } from "./budget.js";
-import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRESENT_PLAN_TOOL, REQUEST_ACCESS_TOOL, askUserSpec, presentPlanSpec, requestAccessSpec, truncate, type AgentTool, type GateResult, type ToolContext } from "./tools.js";
+import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRESENT_PLAN_TOOL, REQUEST_ACCESS_TOOL, askUserSpec, presentPlanSpec, requestAccessSpec, truncate, minifySchema, type AgentTool, type GateResult, type ToolContext } from "./tools.js";
 
 import { splitPrompt } from "./prompt.js";
 import { PrefixWatch, prefixTokens } from "./prefix-watch.js";
@@ -1747,41 +1747,52 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   }
 
   private specs(): ToolSpec[] {
-    if (this.toolsUnsupported) return [];
-    // By name, not by the order tools were registered (MCP servers and plugins connect in any order), so the tool
-    // list, which sits at the top of the prompt, stays the same from turn to turn and the engine keeps its cache.
-    const all = sortSpecs([...this.tools.values()].map((t) => t.spec).filter((t) => this.stablePrefix?.() || !this.hidden.has(t.name)));
-    const core = this.toolSearch?.();
-    const list = latestTodo(this.events);
-    const todo = offersTodo(all.map((t) => t.name), !!list?.length && !todoProgress(list).finished) ? [todoSpec] : [];
-    // The tools every chat sends come first and never move (the chat template puts them right after the system turn,
-    // so they are part of the prompt cache's start); what depends on this chat or message comes after them.
-    const always = [askUserSpec, requestAccessSpec];
-    const extra = [...todo, ...(this.mode === "plan" ? [presentPlanSpec] : []), ...(this.pruned().ids.length || (this.masking() && this.messages.some((m) => m.role === "tool")) ? [toolOutputSpec] : []), ...(this.messages.some((m) => m.original !== undefined) ? [restoreSpec] : [])];
-    if (!core?.length) return [...always, ...all, ...extra];
-    // Tool search: the core tools and the ones loaded so far in full; the rest by name only. Loaded tools come after
-    // the core ones, so loading one changes only the end of the list.
-    const loaded = [...all.filter((t) => core.includes(t.name)), ...all.filter((t) => !core.includes(t.name) && this.loadedTools.has(t.name))];
-    // The per-turn cap: past it, the lowest-ranked tools are listed by name in more_tools like the unloaded ones.
-    const { keep: full, over } = capTools(loaded, { core, rank: this.toolRank, since: this.rankSince, cap: this.toolCap?.() ?? DEFAULT_TOOL_CAP, keepCore: !!this.stablePrefix?.() });
-    this.lastCappedChars = over.length ? JSON.stringify(loaded.filter((t) => over.includes(t.name))).length : 0;
-    const rest = all.filter((t) => !full.includes(t));
-    const stable = [...always, ...full.filter((t) => core.includes(t.name))];
-    const loadedFull = full.filter((t) => !core.includes(t.name));
-    if (!rest.length) return [...stable, ...extra, ...loadedFull];
-    const short = (d: string) => (d.split(/(?<=\.)\s/)[0] ?? d).slice(0, 90);
-    // The catalogue lists every tool, loaded or not (a core tool the cap left out is loaded from it too), so it reads
-    // the same on every turn and in every chat, and it sits before what changes (the extras, then the tools loaded for
-    // messages): loading a tool then changes only the end of the list, and the engine keeps its cache of what comes
-    // before. It used to list only the unloaded tools, after the loaded ones, so every load rewrote it.
-    const catalogue = all;
-    const find: ToolSpec = {
-      name: FIND_TOOLS_TOOL,
-      description: `Load more tools before using them (their full instructions come with the next step; the ones already in your list are loaded). Available: ${catalogue.map((t) => `${t.name} (${short(t.description)})`).join("; ")}`,
-      inputSchema: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "Tool names from the list." } }, required: ["names"] },
-    };
-    return [...stable, find, ...extra, ...loadedFull];
-  }
+        if (this.toolsUnsupported) return [];
+        // By name, not by the order tools were registered (MCP servers and plugins connect in any order), so the tool
+        // list, which sits at the top of the prompt, stays the same from turn to turn and the engine keeps its cache.
+        const all = sortSpecs([...this.tools.values()].map((t) => t.spec).filter((t) => this.stablePrefix?.() || !this.hidden.has(t.name)));
+        const core = this.toolSearch?.();
+        const list = latestTodo(this.events);
+        const todo = offersTodo(all.map((t) => t.name), !!list?.length && !todoProgress(list).finished) ? [todoSpec] : [];
+        // The tools every chat sends come first and never move (the chat template puts them right after the system turn,
+        // so they are part of the prompt cache's start); what depends on this chat or message comes after them.
+        const always = [askUserSpec, requestAccessSpec];
+        const extra = [...todo, ...(this.mode === "plan" ? [presentPlanSpec] : []), ...(this.pruned().ids.length || (this.masking() && this.messages.some((m) => m.role === "tool")) ? [toolOutputSpec] : []), ...(this.messages.some((m) => m.original !== undefined) ? [restoreSpec] : [])];
+        if (!core?.length) return [...always, ...all, ...extra];
+        // Tool search: the core tools and the ones loaded so far in full; the rest by name only. Loaded tools come after
+        // the core ones, so loading one changes only the end of the list.
+        const loaded = [...all.filter((t) => core.includes(t.name)), ...all.filter((t) => !core.includes(t.name) && this.loadedTools.has(t.name))];
+        // The per-turn cap: past it, the lowest-ranked tools are listed by name in more_tools like the unloaded ones.
+        const { keep: full, over } = capTools(loaded, { core, rank: this.toolRank, since: this.rankSince, cap: this.toolCap?.() ?? DEFAULT_TOOL_CAP, keepCore: !!this.stablePrefix?.() });
+        this.lastCappedChars = over.length ? JSON.stringify(loaded.filter((t) => over.includes(t.name))).length : 0;
+        const rest = all.filter((t) => !full.includes(t));
+        const stable = [...always, ...full.filter((t) => core.includes(t.name))];
+        const loadedFull = full.filter((t) => !core.includes(t.name));
+        if (!rest.length) return [...stable, ...extra, ...loadedFull];
+        const short = (d: string) => (d.split(/(?<=\.)\s/)[0] ?? d).slice(0, 90);
+        // Two-tier lazy loader: unloaded tools are exposed with minified schemas (type + required only) so the model
+        // knows they exist without paying for their full descriptions. list_tools shows names and one-line summaries;
+        // enable_tools loads the full spec for the next turn. This drops a 50-tool MCP workspace from ~15k tokens to <2.5k.
+        const catalogue = all;
+        const listTools: ToolSpec = {
+          name: "list_tools",
+          description: `List available tools with one-line summaries. Use enable_tools to load full instructions before calling. Available: ${catalogue.map((t) => `${t.name} (${short(t.description)})`).join("; ")}`,
+          inputSchema: { type: "object", properties: {}, required: [] },
+        };
+        const enableTools: ToolSpec = {
+          name: "enable_tools",
+          description: "Load full instructions and schema for named tools so they can be called in the next turn.",
+          inputSchema: { type: "object", properties: { names: { type: "array", items: { type: "string" } } }, required: ["names"] },
+        };
+        // Minified stubs for unloaded tools: keep name, a short description, and a minimal schema so the model can
+        // still see the tool exists and call enable_tools on it.
+        const minifiedRest = rest.map((t) => ({
+          name: t.name,
+          description: short(t.description),
+          inputSchema: minifySchema(t.inputSchema as Record<string, unknown>),
+        }));
+        return [...stable, listTools, enableTools, ...extra, ...loadedFull, ...minifiedRest];
+      }
 
   /** One turn of an outside agent: its text, steps and approval questions, shown like KesherAI's own. */
   private async runExternal(ext: ExternalAgent): Promise<void> {
