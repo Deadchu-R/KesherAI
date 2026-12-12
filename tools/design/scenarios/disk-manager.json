@@ -662,8 +662,54 @@
    ]
   },
   {
-   "id": "DiskManagerMap",
-   "title": "מנהל הדיסק מהתראת \"הכונן כמעט מלא\" (#/health/disk): הדף גולל לבד אל מפת הכונן — פירורי לחם, מפת ריבועים ורשימת התיקיות",
+       "id": "DiskManagerGrowth",
+       "title": "מנהל הדיסק: תמונות מצב (SQLite) ו\"מה גדל הכי מהר\" — השוואה בין סריקות עם גרף צמיחה ותיקיות חדשות",
+       "titleEn": "Disk manager: scan snapshots (SQLite) and \"fastest growth\" — compare scans with a growth chart and new folders",
+       "route": "#/health",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1400,
+        "phone": 2000
+       },
+       "steps": [
+        {
+         "wait": ".disk-growth"
+        },
+        {
+         "top": ".disk-growth"
+        }
+       ]
+      },
+      {
+       "id": "DiskManagerWinTools",
+       "title": "מנהל הדיסק: כלי Windows ו-vhdx — כיווץ והעברת דיסק WSL/Docker, ניקוי מטמון מערכת ופינוי מקום בטוח",
+       "titleEn": "Disk manager: Windows & vhdx tools — compact and move WSL/Docker disks, system cache cleanup and safe reclaim",
+       "route": "#/health",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1400,
+        "phone": 2100
+       },
+       "steps": [
+        {
+         "wait": ".disk-win-tools"
+        },
+        {
+         "top": ".disk-win-tools"
+        }
+       ]
+      },
+      {
+       "id": "DiskManagerMap",
+       "title": "מנהל הדיסק מהתראת \"הכונן כמעט מלא\" (#/health/disk): הדף גולל לבד אל מפת הכונן — פירורי לחם, מפת ריבועים ורשימת התיקיות",
    "titleEn": "Disk manager from the \"drive almost full\" alert (#/health/disk): the page scrolls to the drive map: crumbs, treemap and folder list",
    "route": "#/health/disk",
    "viewports": [
