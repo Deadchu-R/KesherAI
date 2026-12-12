@@ -1,0 +1,499 @@
+{
+ "group": "מנועים · Engines",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "StandInScenesDefault",
+   "title": "Godot › \"סצנה בלי Godot\": שני פרויקטים שנמצאו במחשב, נבחר Platformer ושלוש סצנות עם הגודל שלהן",
+   "titleEn": "Godot › \"A scene without Godot\": two projects found on the computer, Platformer chosen and three scenes with their sizes",
+   "route": "#/godot",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/godot",
+     "json": {
+      "connected": false,
+      "editors": []
+     }
+    },
+    {
+     "url": "**/api/game-projects",
+     "json": {
+      "projects": [
+       {
+        "kind": "godot",
+        "name": "Platformer",
+        "path": "C:\\Games\\Platformer",
+        "engine": "4.5"
+       },
+       {
+        "kind": "godot",
+        "name": "משחק הזיכרון",
+        "path": "C:\\Games\\Memory",
+        "engine": "4.4"
+       },
+       {
+        "kind": "unity",
+        "name": "Racer",
+        "path": "C:\\Games\\Racer"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/godot/scenes?*",
+     "json": {
+      "scenes": [
+       "res://levels/level1.tscn",
+       "res://levels/level2.tscn",
+       "res://ui/main_menu.tscn"
+      ],
+      "sizes": {
+       "res://levels/level1.tscn": 184320,
+       "res://levels/level2.tscn": 2202009,
+       "res://ui/main_menu.tscn": 40960
+      }
+     }
+    },
+    {
+     "url": "**/api/projects",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".standin-projects button"
+    },
+    {
+     "click": ".standin-projects button >> nth=0"
+    },
+    {
+     "wait": ".standin-scenes"
+    }
+   ]
+  },
+  {
+   "id": "StandInScenesNoProjects",
+   "title": "סצנה בלי Godot, ריק: \"לא מצאתי פרויקטים של Godot במחשב. אפשר לכתוב תיקייה:\" ושדה תיקייה",
+   "titleEn": "A scene without Godot, empty: \"No Godot projects found on the computer. Type a folder:\" and a folder field",
+   "route": "#/godot",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 800,
+    "phone": 1100
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/godot",
+     "json": {
+      "connected": false,
+      "editors": []
+     }
+    },
+    {
+     "url": "**/api/game-projects",
+     "json": {
+      "projects": []
+     }
+    },
+    {
+     "url": "**/api/projects",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".godot-page input[dir=ltr]"
+    }
+   ]
+  },
+  {
+   "id": "StandInScenesNoScenes",
+   "title": "סצנה בלי Godot: פרויקט בלי סצנות, \"אין סצנות בפרויקט.\" מתחת לכרטיסי הפרויקטים",
+   "titleEn": "A scene without Godot: a project with no scenes, \"No scenes in this project.\" under the project cards",
+   "route": "#/godot",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 800,
+    "phone": 1100
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/godot",
+     "json": {
+      "connected": false,
+      "editors": []
+     }
+    },
+    {
+     "url": "**/api/game-projects",
+     "json": {
+      "projects": [
+       {
+        "kind": "godot",
+        "name": "Platformer",
+        "path": "C:\\Games\\Platformer",
+        "engine": "4.5"
+       },
+       {
+        "kind": "godot",
+        "name": "משחק הזיכרון",
+        "path": "C:\\Games\\Memory",
+        "engine": "4.4"
+       },
+       {
+        "kind": "unity",
+        "name": "Racer",
+        "path": "C:\\Games\\Racer"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/godot/scenes?*",
+     "json": {
+      "scenes": []
+     }
+    },
+    {
+     "url": "**/api/projects",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".standin-projects button"
+    },
+    {
+     "click": ".standin-projects button >> nth=0"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "StandInScenesLoading",
+   "title": "סצנה בלי Godot, טוען: עד שרשימת הפרויקטים מגיעה מוצג רק שדה התיקייה ו\"הצג סצנות\"",
+   "titleEn": "A scene without Godot, loading: until the project list arrives only the folder field and \"Show scenes\" show",
+   "route": "#/godot",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 800,
+    "phone": 1100
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/godot",
+     "json": {
+      "connected": false,
+      "editors": []
+     }
+    },
+    {
+     "url": "**/api/game-projects",
+     "json": {
+      "projects": [
+       {
+        "kind": "godot",
+        "name": "Platformer",
+        "path": "C:\\Games\\Platformer",
+        "engine": "4.5"
+       },
+       {
+        "kind": "godot",
+        "name": "משחק הזיכרון",
+        "path": "C:\\Games\\Memory",
+        "engine": "4.4"
+       },
+       {
+        "kind": "unity",
+        "name": "Racer",
+        "path": "C:\\Games\\Racer"
+       }
+      ]
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/projects",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".godot-page input[dir=ltr]"
+    }
+   ]
+  },
+  {
+   "id": "StandInScenesError",
+   "title": "סצנה בלי Godot, שגיאה: קריאת הסצנות נכשלה, הודעה קופצת והרשימה לא מוצגת",
+   "titleEn": "A scene without Godot, error: reading the scenes failed, a toast and no list",
+   "route": "#/godot",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 800,
+    "phone": 1100
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/godot",
+     "json": {
+      "connected": false,
+      "editors": []
+     }
+    },
+    {
+     "url": "**/api/game-projects",
+     "json": {
+      "projects": [
+       {
+        "kind": "godot",
+        "name": "Platformer",
+        "path": "C:\\Games\\Platformer",
+        "engine": "4.5"
+       },
+       {
+        "kind": "godot",
+        "name": "משחק הזיכרון",
+        "path": "C:\\Games\\Memory",
+        "engine": "4.4"
+       },
+       {
+        "kind": "unity",
+        "name": "Racer",
+        "path": "C:\\Games\\Racer"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/godot/scenes?*",
+     "status": 500,
+     "json": {
+      "error": "לא הצלחתי לקרוא את התיקייה: אין הרשאה."
+     }
+    },
+    {
+     "url": "**/api/projects",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".standin-projects button"
+    },
+    {
+     "click": ".standin-projects button >> nth=0"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "StandInScenesLongHebrew",
+   "title": "סצנה בלי Godot בטלפון: שם פרויקט ארוך בעברית ונתיבי סצנה ארוכים, הכול נשבר לשורות בתוך הכרטיס",
+   "titleEn": "A scene without Godot on the phone: a long Hebrew project name and long scene paths, all wrapping inside the card",
+   "route": "#/godot",
+   "viewports": [
+    "phone"
+   ],
+   "height": {
+    "phone": 1400
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/godot",
+     "json": {
+      "connected": false,
+      "editors": []
+     }
+    },
+    {
+     "url": "**/api/game-projects",
+     "json": {
+      "projects": [
+       {
+        "kind": "godot",
+        "name": "הרפתקה גדולה במדבר יהודה עם חידות, דמויות מדברות ושלבים רבים",
+        "path": "C:\\Games\\Desert",
+        "engine": "4.5"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/godot/scenes?*",
+     "json": {
+      "scenes": [
+       "res://levels/chapter_one/the_long_road_through_the_desert_final.tscn",
+       "res://levels/chapter_two/oasis_market_with_many_characters_v3.tscn"
+      ]
+     }
+    },
+    {
+     "url": "**/api/projects",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".standin-projects button"
+    },
+    {
+     "click": ".standin-projects button >> nth=0"
+    },
+    {
+     "wait": ".standin-scenes"
+    }
+   ]
+  },
+  {
+   "id": "StandInScenesEnglish",
+   "title": "סצנה בלי Godot באנגלית: \"A scene without Godot\", הפרויקטים, \"Another folder…\" והסצנות",
+   "titleEn": "A scene without Godot in English: \"A scene without Godot\", the projects, \"Another folder…\" and the scenes",
+   "route": "#/godot",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/godot",
+     "json": {
+      "connected": false,
+      "editors": []
+     }
+    },
+    {
+     "url": "**/api/game-projects",
+     "json": {
+      "projects": [
+       {
+        "kind": "godot",
+        "name": "Platformer",
+        "path": "C:\\Games\\Platformer",
+        "engine": "4.5"
+       },
+       {
+        "kind": "godot",
+        "name": "משחק הזיכרון",
+        "path": "C:\\Games\\Memory",
+        "engine": "4.4"
+       },
+       {
+        "kind": "unity",
+        "name": "Racer",
+        "path": "C:\\Games\\Racer"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/godot/scenes?*",
+     "json": {
+      "scenes": [
+       "res://levels/level1.tscn",
+       "res://levels/level2.tscn",
+       "res://ui/main_menu.tscn"
+      ],
+      "sizes": {
+       "res://levels/level1.tscn": 184320,
+       "res://levels/level2.tscn": 2202009,
+       "res://ui/main_menu.tscn": 40960
+      }
+     }
+    },
+    {
+     "url": "**/api/projects",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".standin-projects button"
+    },
+    {
+     "click": ".standin-projects button >> nth=0"
+    },
+    {
+     "wait": ".standin-scenes"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1057 @@
+{
+ "group": "צ'אט · Install offer",
+ "now": "2026-12-10T10:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DepCardChatDefault",
+   "title": "צ'אט: הכרטיס 📦 \"ייצוא Word צריך הורדה קטנה אחת\" מתחת לתשובה, מה זה, \"גודל ההורדה: 2.1 MB · יורד פעם אחת ונשאר\" וכפתור התקנה",
+   "titleEn": "Chat: the 📦 card \"Word export needs one small download\" under the answer, what it is, \"Download size: 2.1 MB · downloads once and stays\" and Install",
+   "route": "#/c/dc1",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/dc1",
+     "json": {
+      "id": "dc1",
+      "projectId": null,
+      "title": "תקציב לוורד",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "dc1",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תשמור לי את הטבלה של התקציב כקובץ Word"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_call",
+        "callId": "w1",
+        "name": "docx_save",
+        "input": {
+         "path": "C:/Users/me/Documents/budget.docx"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_result",
+        "callId": "w1",
+        "name": "docx_save",
+        "ok": false,
+        "output": "Word export is not installed. [offer_install:dep-docx]"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "כדי לשמור כ-Word צריך חלק קטן אחד. אפשר להתקין אותו בלחיצה למטה, והצ'אט ימשיך לבד."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/dc1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/dc1/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/dep-docx",
+     "method": "GET",
+     "json": {
+      "id": "dep-docx",
+      "he": "ייצוא Word",
+      "en": "Word export",
+      "aboutHe": "שומר מסמכים וטבלאות כקובץ Word.",
+      "aboutEn": "Saves documents and tables as a Word file.",
+      "sizeMb": 2.1,
+      "where": "C:/Users/me/AppData/Local/KesherAI/deps",
+      "changeHref": "#/parts",
+      "ready": false,
+      "busy": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".dep-card.idle"
+    },
+    {
+     "top": ".dep-card"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DepCardChatLoading",
+   "title": "צ'אט לפני שפרטי החלק הגיעו מ-/api/installables/dep-docx: כרטיס ריק עם \"…\" בלבד, בלי שם ובלי כפתור",
+   "titleEn": "Chat before the part's facts arrive from /api/installables/dep-docx: an empty card with only \"…\", no name and no button",
+   "route": "#/c/dc2",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/dc2",
+     "json": {
+      "id": "dc2",
+      "projectId": null,
+      "title": "תקציב לוורד",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "dc2",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תשמור לי את הטבלה של התקציב כקובץ Word"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_call",
+        "callId": "w1",
+        "name": "docx_save",
+        "input": {
+         "path": "C:/Users/me/Documents/budget.docx"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_result",
+        "callId": "w1",
+        "name": "docx_save",
+        "ok": false,
+        "output": "Word export is not installed. [offer_install:dep-docx]"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "כדי לשמור כ-Word צריך חלק קטן אחד. אפשר להתקין אותו בלחיצה למטה, והצ'אט ימשיך לבד."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/dc2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/dc2/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/dep-docx",
+     "method": "GET",
+     "json": {
+      "id": "dep-docx",
+      "he": "ייצוא Word",
+      "en": "Word export",
+      "aboutHe": "שומר מסמכים וטבלאות כקובץ Word.",
+      "aboutEn": "Saves documents and tables as a Word file.",
+      "sizeMb": 2.1,
+      "where": "C:/Users/me/AppData/Local/KesherAI/deps",
+      "changeHref": "#/parts",
+      "ready": false,
+      "busy": false
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".dep-card"
+    },
+    {
+     "top": ".dep-card"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DepCardChatInstalling",
+   "title": "מתקין: \"מתקין את ייצוא Word…\" עם פס התקדמות 42% · 2.1 MB, בלי כפתור; נבדק שוב כל 1.5 שניות",
+   "titleEn": "Installing: \"Installing Word export…\" with a 42% · 2.1 MB progress bar and no button; checked again every 1.5 s",
+   "route": "#/c/dc3",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/dc3",
+     "json": {
+      "id": "dc3",
+      "projectId": null,
+      "title": "תקציב לוורד",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "dc3",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תשמור לי את הטבלה של התקציב כקובץ Word"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_call",
+        "callId": "w1",
+        "name": "docx_save",
+        "input": {
+         "path": "C:/Users/me/Documents/budget.docx"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_result",
+        "callId": "w1",
+        "name": "docx_save",
+        "ok": false,
+        "output": "Word export is not installed. [offer_install:dep-docx]"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "כדי לשמור כ-Word צריך חלק קטן אחד. אפשר להתקין אותו בלחיצה למטה, והצ'אט ימשיך לבד."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/dc3/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/dc3/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/dep-docx",
+     "method": "GET",
+     "json": {
+      "id": "dep-docx",
+      "he": "ייצוא Word",
+      "en": "Word export",
+      "aboutHe": "שומר מסמכים וטבלאות כקובץ Word.",
+      "aboutEn": "Saves documents and tables as a Word file.",
+      "sizeMb": 2.1,
+      "where": "C:/Users/me/AppData/Local/KesherAI/deps",
+      "changeHref": "#/parts",
+      "ready": false,
+      "busy": true,
+      "progress": 0.42
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".dep-card.installing"
+    },
+    {
+     "top": ".dep-card"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DepCardChatReady",
+   "title": "אחרי ההתקנה: \"ייצוא Word מותקן\" ו\"הצ'אט ממשיך לבד.\" בירוק, בלי כפתורים",
+   "titleEn": "After installing: \"Word export is installed\" and \"The chat goes on by itself.\", no buttons",
+   "route": "#/c/dc4",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/dc4",
+     "json": {
+      "id": "dc4",
+      "projectId": null,
+      "title": "תקציב לוורד",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "dc4",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תשמור לי את הטבלה של התקציב כקובץ Word"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_call",
+        "callId": "w1",
+        "name": "docx_save",
+        "input": {
+         "path": "C:/Users/me/Documents/budget.docx"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_result",
+        "callId": "w1",
+        "name": "docx_save",
+        "ok": false,
+        "output": "Word export is not installed. [offer_install:dep-docx]"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "כדי לשמור כ-Word צריך חלק קטן אחד. אפשר להתקין אותו בלחיצה למטה, והצ'אט ימשיך לבד."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/dc4/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/dc4/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/dep-docx",
+     "method": "GET",
+     "json": {
+      "id": "dep-docx",
+      "he": "ייצוא Word",
+      "en": "Word export",
+      "aboutHe": "שומר מסמכים וטבלאות כקובץ Word.",
+      "aboutEn": "Saves documents and tables as a Word file.",
+      "sizeMb": 2.1,
+      "where": "C:/Users/me/AppData/Local/KesherAI/deps",
+      "changeHref": "#/parts",
+      "ready": true,
+      "busy": false,
+      "progress": 1
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".dep-card.ready"
+    },
+    {
+     "top": ".dep-card"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DepCardChatFailed",
+   "title": "ההתקנה נכשלה: \"ההתקנה לא הצליחה, ושום דבר לא שונה.\" עם סיבת השרת (אין חיבור לאינטרנט), הגודל שוב, וכפתור \"לנסות שוב\"",
+   "titleEn": "The install failed: \"The install did not work, and nothing was changed.\" with the server's reason (no internet), the size again and Try again",
+   "route": "#/c/dc5",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/dc5",
+     "json": {
+      "id": "dc5",
+      "projectId": null,
+      "title": "תקציב לוורד",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "dc5",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תשמור לי את הטבלה של התקציב כקובץ Word"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_call",
+        "callId": "w1",
+        "name": "docx_save",
+        "input": {
+         "path": "C:/Users/me/Documents/budget.docx"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_result",
+        "callId": "w1",
+        "name": "docx_save",
+        "ok": false,
+        "output": "Word export is not installed. [offer_install:dep-docx]"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "כדי לשמור כ-Word צריך חלק קטן אחד. אפשר להתקין אותו בלחיצה למטה, והצ'אט ימשיך לבד."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/dc5/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/dc5/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/dep-docx",
+     "method": "GET",
+     "json": {
+      "id": "dep-docx",
+      "he": "ייצוא Word",
+      "en": "Word export",
+      "aboutHe": "שומר מסמכים וטבלאות כקובץ Word.",
+      "aboutEn": "Saves documents and tables as a Word file.",
+      "sizeMb": 2.1,
+      "where": "C:/Users/me/AppData/Local/KesherAI/deps",
+      "changeHref": "#/parts",
+      "ready": false,
+      "busy": false,
+      "error": "npm: אין חיבור לאינטרנט (ENOTFOUND registry.npmjs.org)"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".dep-card.failed"
+    },
+    {
+     "top": ".dep-card"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DepCardChatInstallError",
+   "title": "לחיצה על התקנה והשרת עונה 500: הכרטיס חוזר ל\"לנסות שוב\" עם \"ההתקנה לא הצליחה\" והודעת השרת",
+   "titleEn": "Install pressed and the server answers 500: the card goes back to Try again with \"The install did not work\" and the server's message",
+   "route": "#/c/dc6",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/dc6",
+     "json": {
+      "id": "dc6",
+      "projectId": null,
+      "title": "תקציב לוורד",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "dc6",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תשמור לי את הטבלה של התקציב כקובץ Word"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_call",
+        "callId": "w1",
+        "name": "docx_save",
+        "input": {
+         "path": "C:/Users/me/Documents/budget.docx"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_result",
+        "callId": "w1",
+        "name": "docx_save",
+        "ok": false,
+        "output": "Word export is not installed. [offer_install:dep-docx]"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "כדי לשמור כ-Word צריך חלק קטן אחד. אפשר להתקין אותו בלחיצה למטה, והצ'אט ימשיך לבד."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/dc6/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/dc6/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/dep-docx",
+     "method": "GET",
+     "json": {
+      "id": "dep-docx",
+      "he": "ייצוא Word",
+      "en": "Word export",
+      "aboutHe": "שומר מסמכים וטבלאות כקובץ Word.",
+      "aboutEn": "Saves documents and tables as a Word file.",
+      "sizeMb": 2.1,
+      "where": "C:/Users/me/AppData/Local/KesherAI/deps",
+      "changeHref": "#/parts",
+      "ready": false,
+      "busy": false
+     }
+    },
+    {
+     "url": "**/api/installables/dep-docx/install",
+     "method": "POST",
+     "status": 500,
+     "json": {
+      "error": "Disk D is full"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".dep-card.idle"
+    },
+    {
+     "top": ".dep-card"
+    },
+    {
+     "click": ".dep-card button.primary"
+    },
+    {
+     "wait": ".dep-card .dep-fail"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DepCardChatLongHebrew",
+   "title": "בקשה ארוכה בעברית וחלק עם שם ארוך (\"קריאת טקסט מתמונות (OCR)\"): הכותרת נשברת לשורות, 31.5 MB והכפתור נשארים בתוך הכרטיס",
+   "titleEn": "A long Hebrew request and a part with a long name (\"Reading text from pictures (OCR)\"): the title wraps; 31.5 MB and the button stay in the card",
+   "route": "#/c/dc7",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/dc7",
+     "json": {
+      "id": "dc7",
+      "projectId": null,
+      "title": "תקציב לוורד",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "dc7",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תשמור לי את הטבלה של התקציב החודשי של המשפחה, כולל ההוצאות על הגן, החוגים, הרכב והמשכנתא, כקובץ Word מסודר עם כותרות בעברית"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_call",
+        "callId": "w1",
+        "name": "docx_save",
+        "input": {
+         "path": "C:/Users/me/Documents/budget.docx"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_result",
+        "callId": "w1",
+        "name": "docx_save",
+        "ok": false,
+        "output": "Reading text from the picture needs OCR. [offer_install:dep-ocr]"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "כדי לשמור כ-Word צריך חלק קטן אחד. אפשר להתקין אותו בלחיצה למטה, והצ'אט ימשיך לבד."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/dc7/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/dc7/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/dep-ocr",
+     "method": "GET",
+     "json": {
+      "id": "dep-ocr",
+      "he": "קריאת טקסט מתמונות (OCR)",
+      "en": "Reading text from pictures (OCR)",
+      "aboutHe": "מוציא טקסט מתמונות וסריקות.",
+      "aboutEn": "Reads text from pictures and scans.",
+      "sizeMb": 31.5,
+      "where": "C:/Users/me/AppData/Local/KesherAI/deps",
+      "changeHref": "#/parts",
+      "ready": false,
+      "busy": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".dep-card.idle"
+    },
+    {
+     "top": ".dep-card"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "DepCardChatEnglish",
+   "title": "הכרטיס באנגלית: \"Word export needs one small download\", Download size: 2.1 MB ו-Install",
+   "titleEn": "The card in English: \"Word export needs one small download\", Download size: 2.1 MB and Install",
+   "route": "#/c/dc8",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/dc8",
+     "json": {
+      "id": "dc8",
+      "projectId": null,
+      "title": "Budget to Word",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "dc8",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "Save the budget table as a Word file"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_call",
+        "callId": "w1",
+        "name": "docx_save",
+        "input": {
+         "path": "C:/Users/me/Documents/budget.docx"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_result",
+        "callId": "w1",
+        "name": "docx_save",
+        "ok": false,
+        "output": "Word export is not installed. [offer_install:dep-docx]"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Saving as Word needs one small part. Install it below and the chat goes on by itself."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/dc8/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/dc8/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/dep-docx",
+     "method": "GET",
+     "json": {
+      "id": "dep-docx",
+      "he": "ייצוא Word",
+      "en": "Word export",
+      "aboutHe": "שומר מסמכים וטבלאות כקובץ Word.",
+      "aboutEn": "Saves documents and tables as a Word file.",
+      "sizeMb": 2.1,
+      "where": "C:/Users/me/AppData/Local/KesherAI/deps",
+      "changeHref": "#/parts",
+      "ready": false,
+      "busy": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".dep-card.idle"
+    },
+    {
+     "top": ".dep-card"
+    }
+   ]
+  }
+ ]
+}

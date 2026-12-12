@@ -1,0 +1,632 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-11-29T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/runs/c-r0524/transcript",
+   "json": {
+    "lines": [
+     {
+      "role": "user",
+      "text": "משימה r-0524: מפת קוד מתומצתת לסוכנים, עד 1,024 טוקנים. מותר לשנות רק packages/agent/src/."
+     },
+     {
+      "role": "tool",
+      "text": "code_map packages/agent/src"
+     },
+     {
+      "role": "tool",
+      "text": "read_file packages/agent/src/code-map.ts"
+     },
+     {
+      "role": "assistant",
+      "text": "אני מקצר את המפה: שמות פונקציות וחתימות בלבד, בלי גופים, ומגביל ל-1,024 טוקנים."
+     },
+     {
+      "role": "tool",
+      "text": "edit_file packages/agent/src/code-map.ts"
+     },
+     {
+      "role": "tool",
+      "text": "run_command pnpm -s typecheck"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RunsPageLoading",
+   "title": "ריצות בזמן טעינה: הכותרת, ההסבר ו\"…\" עד שהרשימה מגיעה מהמחשב (בלי שלד)",
+   "titleEn": "Runs while loading: the heading, the note and \"…\" until the list comes from the PC (no skeleton)",
+   "route": "#/runs",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/runs?limit=200",
+     "json": [
+      {
+       "id": "c-r0524",
+       "conversationId": "c-r0524",
+       "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+       "executor": "opencode",
+       "model": "opencode-go/mimo-v2.6-pro",
+       "taskId": "r-0524",
+       "branch": "ocgo/r-0524",
+       "state": "working",
+       "startedAt": {
+        "$agoMs": "12m"
+       },
+       "lastStep": {
+        "tool": "edit_file",
+        "target": "packages/agent/src/code-map.ts",
+        "at": {
+         "$agoMs": "20s"
+        }
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       }
+      },
+      {
+       "id": "c-r0560",
+       "conversationId": "c-r0560",
+       "title": "בדיקות לנתב המודלים",
+       "executor": "ghostcli",
+       "model": "ghostcli/gpt-5-codex",
+       "taskId": "r-0560",
+       "branch": "gcli/r-0560",
+       "state": "approval",
+       "startedAt": {
+        "$agoMs": "25m"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "pnpm -s test",
+        "at": {
+         "$agoMs": "3m"
+        }
+       },
+       "updatedAt": {
+        "$ago": "3m"
+       }
+      },
+      {
+       "id": "c-r0553",
+       "conversationId": "c-r0553",
+       "title": "ייבוא דוח מחקר ופירוק למשימות",
+       "executor": "opencode",
+       "model": "opencode-go/mimo-v2.6-flash",
+       "taskId": "r-0553",
+       "branch": "ocgo/r-0553",
+       "state": "done",
+       "startedAt": {
+        "$agoMs": "2h"
+       },
+       "endedAt": {
+        "$agoMs": "95m"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "git commit",
+        "at": {
+         "$agoMs": "95m"
+        }
+       },
+       "updatedAt": {
+        "$ago": "95m"
+       }
+      },
+      {
+       "id": "c-r0549",
+       "conversationId": "c-r0549",
+       "title": "כפתור העתקה בכרטיס הקוד",
+       "executor": "opencode",
+       "model": "zai/glm-4.6",
+       "taskId": "r-0549",
+       "branch": "ocgo/r-0549-r2",
+       "state": "failed",
+       "startedAt": {
+        "$agoMs": "5h"
+       },
+       "endedAt": {
+        "$agoMs": "290m"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "pnpm -s typecheck",
+        "at": {
+         "$agoMs": "290m"
+        },
+        "error": true
+       },
+       "updatedAt": {
+        "$ago": "290m"
+       }
+      }
+     ],
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".runs-intro"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RunsPageError",
+   "title": "ריצות כשהמחשב לא עונה: \"אין חיבור למחשב. מנסה שוב…\" בצהוב, בלי רשימה ובלי קריסה",
+   "titleEn": "Runs when the PC does not answer: \"Cannot reach the PC. Trying again…\" in amber, no list and no crash",
+   "route": "#/runs",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/runs?limit=200",
+     "abort": true
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".runs [role=alert]"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RunsPageEmpty",
+   "title": "ריצות ריקות: \"עוד אין ריצות. משימה מתיבת המשימות שסוכן מריץ תופיע כאן.\" וקישור לתיבת המשימות",
+   "titleEn": "No runs yet: \"No runs yet. A task-inbox task an agent runs shows up here.\" and the task inbox link",
+   "route": "#/runs",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/runs?limit=200",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".runs-empty"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RunsPageLongHe",
+   "title": "ריצות עם כותרות ארוכות בעברית: נשברות לשתי שורות, נתיב הקובץ באנגלית נשאר LTR, ושבבי המצב לא נדחקים",
+   "titleEn": "Runs with long Hebrew titles: they wrap to two lines, the English file path stays LTR, and the state chips are not squeezed",
+   "route": "#/runs",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/runs?limit=200",
+     "json": [
+      {
+       "id": "c-r0601",
+       "conversationId": "c-r0601",
+       "title": "תיקון הגלילה ברשימת ההורדות בטלפון כשיש יותר ממאה קבצים והשורה העליונה נעלמת מתחת לפס הכותרת",
+       "executor": "antigravity",
+       "model": "antigravity/gemini-3-pro",
+       "taskId": "r-0601",
+       "branch": "ag/r-0601",
+       "state": "working",
+       "startedAt": {
+        "$agoMs": "9m"
+       },
+       "lastStep": {
+        "tool": "edit_file",
+        "target": "apps/web/src/pages/DownloadsPage.tsx",
+        "at": {
+         "$agoMs": "15s"
+        }
+       },
+       "updatedAt": {
+        "$ago": "15s"
+       }
+      },
+      {
+       "id": "c-r0602",
+       "conversationId": "c-r0602",
+       "title": "בדיקות לכל מצבי תיבת המשימות: ריקה, טוענת, שגיאה, טקסט ארוך בעברית ומסך טלפון ברוחב 390 פיקסלים",
+       "executor": "local",
+       "model": "llamacpp/Qwen3.8-27B-Q4",
+       "taskId": "r-0602",
+       "branch": "local/r-0602",
+       "state": "approval",
+       "startedAt": {
+        "$agoMs": "31m"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "pnpm -s test",
+        "at": {
+         "$agoMs": "4m"
+        }
+       },
+       "updatedAt": {
+        "$ago": "4m"
+       }
+      },
+      {
+       "id": "c-r0598",
+       "conversationId": "c-r0598",
+       "title": "סיכום מחקר על מודלים מקומיים לתרגום עברית–אנגלית, עם טבלת השוואה ומקורות",
+       "executor": "opencode",
+       "model": "opencode-go/mimo-v2.6-pro",
+       "taskId": "r-0598",
+       "branch": "ocgo/r-0598",
+       "state": "done",
+       "startedAt": {
+        "$agoMs": "3h"
+       },
+       "endedAt": {
+        "$agoMs": "150m"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "git commit",
+        "at": {
+         "$agoMs": "150m"
+        }
+       },
+       "updatedAt": {
+        "$ago": "150m"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".runs-row"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "RunsPageEmptyEn",
+   "title": "Runs, empty, in English (LTR): \"No runs yet\" and the Task inbox link",
+   "titleEn": "Runs, empty, in English (LTR): \"No runs yet\" and the Task inbox link",
+   "route": "#/runs",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/runs?limit=200",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".runs-empty"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RunsPageInChat",
+   "title": "ריצות בתוך צ'אט: open_in_chat פותח את #/runs ככרטיס, ולחיצה פותחת את הרשימה בפאנל הצד (בטלפון: גיליון)",
+   "titleEn": "Runs inside a chat: open_in_chat shows #/runs as a card, and a tap opens the list in the side panel (a sheet on the phone)",
+   "route": "#/c/c41",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c41",
+     "method": "GET",
+     "json": {
+      "id": "c41",
+      "projectId": null,
+      "title": "הריצות של הסוכנים",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c41",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תראה לי מה הסוכנים מריצים עכשיו"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "c41k0",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/runs"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_result",
+        "callId": "c41k0",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/runs\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "פתחתי בצד."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c41/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c41/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/gemma-3-12b",
+        "name": "Gemma 3 12B",
+        "providerId": "llamacpp",
+        "providerModelId": "gemma-3-12b",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/runs?limit=200",
+     "json": [
+      {
+       "id": "c-r0524",
+       "conversationId": "c-r0524",
+       "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+       "executor": "opencode",
+       "model": "opencode-go/mimo-v2.6-pro",
+       "taskId": "r-0524",
+       "branch": "ocgo/r-0524",
+       "state": "working",
+       "startedAt": {
+        "$agoMs": "12m"
+       },
+       "lastStep": {
+        "tool": "edit_file",
+        "target": "packages/agent/src/code-map.ts",
+        "at": {
+         "$agoMs": "20s"
+        }
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       }
+      },
+      {
+       "id": "c-r0560",
+       "conversationId": "c-r0560",
+       "title": "בדיקות לנתב המודלים",
+       "executor": "ghostcli",
+       "model": "ghostcli/gpt-5-codex",
+       "taskId": "r-0560",
+       "branch": "gcli/r-0560",
+       "state": "approval",
+       "startedAt": {
+        "$agoMs": "25m"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "pnpm -s test",
+        "at": {
+         "$agoMs": "3m"
+        }
+       },
+       "updatedAt": {
+        "$ago": "3m"
+       }
+      },
+      {
+       "id": "c-r0553",
+       "conversationId": "c-r0553",
+       "title": "ייבוא דוח מחקר ופירוק למשימות",
+       "executor": "opencode",
+       "model": "opencode-go/mimo-v2.6-flash",
+       "taskId": "r-0553",
+       "branch": "ocgo/r-0553",
+       "state": "done",
+       "startedAt": {
+        "$agoMs": "2h"
+       },
+       "endedAt": {
+        "$agoMs": "95m"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "git commit",
+        "at": {
+         "$agoMs": "95m"
+        }
+       },
+       "updatedAt": {
+        "$ago": "95m"
+       }
+      },
+      {
+       "id": "c-r0549",
+       "conversationId": "c-r0549",
+       "title": "כפתור העתקה בכרטיס הקוד",
+       "executor": "opencode",
+       "model": "zai/glm-4.6",
+       "taskId": "r-0549",
+       "branch": "ocgo/r-0549-r2",
+       "state": "failed",
+       "startedAt": {
+        "$agoMs": "5h"
+       },
+       "endedAt": {
+        "$agoMs": "290m"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "pnpm -s typecheck",
+        "at": {
+         "$agoMs": "290m"
+        },
+        "error": true
+       },
+       "updatedAt": {
+        "$ago": "290m"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body"
+    },
+    {
+     "wait": ".page-panel-body .runs-row"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}

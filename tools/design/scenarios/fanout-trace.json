@@ -1,0 +1,1051 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "FanoutTraceCard",
+   "title": "תשובת צוות בצ'אט: \"3 מתוך 3 עובדים דיווחו\", 26 שניות, השאלה, כל עובד עם ✓ והשאלה הקטנה שלו, ו\"פרטים ›\"",
+   "titleEn": "A team answer in a chat: \"3 of 3 workers reported\", 26 s, the question, each worker with ✓ and its small question, and Details ›",
+   "route": "#/c/c911",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c911",
+     "method": "GET",
+     "json": {
+      "id": "c911",
+      "projectId": null,
+      "title": "מנועי הקראה בעברית",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "3m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c911",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "user",
+        "text": "תבדוק עם צוות אילו מנועי הקראה בעברית רצים אצלי"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_call",
+        "callId": "c911t",
+        "name": "fanout_synthesize",
+        "input": {
+         "question": "אילו מנועי הקראה בעברית רצים מקומית על כרטיס 12 GB, ומה האיכות של כל אחד?"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c911t",
+        "name": "fanout_synthesize",
+        "ok": true,
+        "output": "Team answer ready.",
+        "surface": {
+         "kind": "fanout-trace",
+         "data": {
+          "question": "אילו מנועי הקראה בעברית רצים מקומית על כרטיס 12 GB, ומה האיכות של כל אחד?",
+          "at": {
+           "$agoMs": "3m"
+          },
+          "ms": 26400,
+          "hops": [
+           {
+            "role": "planner",
+            "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "ms": 2100,
+            "text": "חילקתי לשלוש שאלות קטנות."
+           },
+           {
+            "role": "worker",
+            "index": 0,
+            "subtask": "מנועי TTS בעברית שרצים בלי ענן",
+            "model": "google/gemini-flash-latest",
+            "ms": 14200,
+            "findings": [
+             "Piper עם קול עברי פתוח",
+             "Coqui XTTS v2 תומך עברית חלקית"
+            ],
+            "confidence": 0.82
+           },
+           {
+            "role": "worker",
+            "index": 1,
+            "subtask": "כמה זיכרון כרטיס כל מנוע צריך",
+            "model": "llamacpp/qwen3-14b-q4",
+            "ms": 9800,
+            "findings": [
+             "Piper פחות מ-1 GB",
+             "XTTS בערך 4 GB"
+            ],
+            "confidence": 0.74
+           },
+           {
+            "role": "worker",
+            "index": 2,
+            "subtask": "השוואת איכות לפי מבחני שמיעה",
+            "model": "openrouter/deepseek-v3.2",
+            "ms": 21500,
+            "findings": [
+             "XTTS טבעי יותר",
+             "Piper מהיר פי 6"
+            ],
+            "confidence": 0.66,
+            "openQuestions": [
+             "האם יש קול נשי עברי לפייפר?"
+            ]
+           },
+           {
+            "role": "synthesizer",
+            "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "ms": 26400,
+            "text": "Piper מתאים לקריאה מהירה, XTTS לקול טבעי יותר; שניהם נכנסים בכרטיס 12 GB."
+           }
+          ]
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שלושה עובדים בדקו: Piper מהיר וקטן, XTTS נשמע טבעי יותר. הפרטים בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c911/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".ft-card"
+    },
+    {
+     "top": ".ft-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "FanoutTracePanel",
+   "title": "\"פרטים\" פותח את הפאנל: מתכנן, שלושה עובדים וכותב התשובה — מודל, זמן, ממצאים, \"ביטחון 82%\" ושאלות פתוחות",
+   "titleEn": "Details opens the panel: planner, three workers and the synthesizer — model, time, findings, \"Confidence 82%\" and open questions",
+   "route": "#/c/c911",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c911",
+     "method": "GET",
+     "json": {
+      "id": "c911",
+      "projectId": null,
+      "title": "מנועי הקראה בעברית",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "3m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c911",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "user",
+        "text": "תבדוק עם צוות אילו מנועי הקראה בעברית רצים אצלי"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_call",
+        "callId": "c911t",
+        "name": "fanout_synthesize",
+        "input": {
+         "question": "אילו מנועי הקראה בעברית רצים מקומית על כרטיס 12 GB, ומה האיכות של כל אחד?"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c911t",
+        "name": "fanout_synthesize",
+        "ok": true,
+        "output": "Team answer ready.",
+        "surface": {
+         "kind": "fanout-trace",
+         "data": {
+          "question": "אילו מנועי הקראה בעברית רצים מקומית על כרטיס 12 GB, ומה האיכות של כל אחד?",
+          "at": {
+           "$agoMs": "3m"
+          },
+          "ms": 26400,
+          "hops": [
+           {
+            "role": "planner",
+            "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "ms": 2100,
+            "text": "חילקתי לשלוש שאלות קטנות."
+           },
+           {
+            "role": "worker",
+            "index": 0,
+            "subtask": "מנועי TTS בעברית שרצים בלי ענן",
+            "model": "google/gemini-flash-latest",
+            "ms": 14200,
+            "findings": [
+             "Piper עם קול עברי פתוח",
+             "Coqui XTTS v2 תומך עברית חלקית"
+            ],
+            "confidence": 0.82
+           },
+           {
+            "role": "worker",
+            "index": 1,
+            "subtask": "כמה זיכרון כרטיס כל מנוע צריך",
+            "model": "llamacpp/qwen3-14b-q4",
+            "ms": 9800,
+            "findings": [
+             "Piper פחות מ-1 GB",
+             "XTTS בערך 4 GB"
+            ],
+            "confidence": 0.74
+           },
+           {
+            "role": "worker",
+            "index": 2,
+            "subtask": "השוואת איכות לפי מבחני שמיעה",
+            "model": "openrouter/deepseek-v3.2",
+            "ms": 21500,
+            "findings": [
+             "XTTS טבעי יותר",
+             "Piper מהיר פי 6"
+            ],
+            "confidence": 0.66,
+            "openQuestions": [
+             "האם יש קול נשי עברי לפייפר?"
+            ]
+           },
+           {
+            "role": "synthesizer",
+            "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "ms": 26400,
+            "text": "Piper מתאים לקריאה מהירה, XTTS לקול טבעי יותר; שניהם נכנסים בכרטיס 12 GB."
+           }
+          ]
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שלושה עובדים בדקו: Piper מהיר וקטן, XTTS נשמע טבעי יותר. הפרטים בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c911/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".ft-card"
+    },
+    {
+     "click": ".ft-card .ft-foot button"
+    },
+    {
+     "wait": ".ft-sf .ft-hops"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "FanoutTraceWorkerFailed",
+   "title": "עובד אחד נכשל: \"2 מתוך 3 עובדים דיווחו\" באדום, ✗ ליד השאלה שלו, ובפאנל \"נכשל\" ו\"לא ענה תוך 30 שניות\"",
+   "titleEn": "One worker failed: \"2 of 3 workers reported\" in red, ✗ by its question; the panel shows Failed and \"Timed out after 30 s\"",
+   "route": "#/c/c912",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c912",
+     "method": "GET",
+     "json": {
+      "id": "c912",
+      "projectId": null,
+      "title": "מנועי הקראה — עובד נכשל",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "3m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c912",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "user",
+        "text": "תבדוק עם צוות אילו מנועי הקראה בעברית רצים אצלי"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_call",
+        "callId": "c912t",
+        "name": "fanout_synthesize",
+        "input": {
+         "question": "אילו מנועי הקראה בעברית רצים מקומית על כרטיס 12 GB, ומה האיכות של כל אחד?"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c912t",
+        "name": "fanout_synthesize",
+        "ok": true,
+        "output": "Team answer ready.",
+        "surface": {
+         "kind": "fanout-trace",
+         "data": {
+          "question": "אילו מנועי הקראה בעברית רצים מקומית על כרטיס 12 GB, ומה האיכות של כל אחד?",
+          "at": {
+           "$agoMs": "3m"
+          },
+          "ms": 26400,
+          "hops": [
+           {
+            "role": "planner",
+            "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "ms": 2100,
+            "text": "חילקתי לשלוש שאלות קטנות."
+           },
+           {
+            "role": "worker",
+            "index": 0,
+            "subtask": "מנועי TTS בעברית שרצים בלי ענן",
+            "model": "google/gemini-flash-latest",
+            "ms": 14200,
+            "findings": [
+             "Piper עם קול עברי פתוח",
+             "Coqui XTTS v2 תומך עברית חלקית"
+            ],
+            "confidence": 0.82
+           },
+           {
+            "role": "worker",
+            "index": 1,
+            "subtask": "כמה זיכרון כרטיס כל מנוע צריך",
+            "model": "llamacpp/qwen3-14b-q4",
+            "ms": 30000,
+            "failed": true,
+            "text": "לא ענה תוך 30 שניות."
+           },
+           {
+            "role": "worker",
+            "index": 2,
+            "subtask": "השוואת איכות לפי מבחני שמיעה",
+            "model": "openrouter/deepseek-v3.2",
+            "ms": 21500,
+            "findings": [
+             "XTTS טבעי יותר",
+             "Piper מהיר פי 6"
+            ],
+            "confidence": 0.66,
+            "openQuestions": [
+             "האם יש קול נשי עברי לפייפר?"
+            ]
+           },
+           {
+            "role": "synthesizer",
+            "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "ms": 26400,
+            "text": "Piper מתאים לקריאה מהירה, XTTS לקול טבעי יותר; שניהם נכנסים בכרטיס 12 GB."
+           }
+          ]
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שניים מתוך שלושה עובדים דיווחו; עובד הזיכרון לא ענה בזמן, אז נתוני הזיכרון חלקיים."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c912/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".ft-card"
+    },
+    {
+     "click": ".ft-card .ft-foot button"
+    },
+    {
+     "wait": ".ft-sf .ft-hops"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "FanoutTraceLongHebrew",
+   "title": "שאלה ארוכה ושאלות-משנה ארוכות בעברית: הטקסט נשבר לשורות בכרטיס, בלי גלילה הצידה ב-390 פיקסלים",
+   "titleEn": "A long question and long Hebrew subtasks: the text wraps in the card, no sideways scroll at 390 px",
+   "route": "#/c/c913",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c913",
+     "method": "GET",
+     "json": {
+      "id": "c913",
+      "projectId": null,
+      "title": "השוואת מנועי הקראה בעברית — כל הפרטים",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "3m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c913",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "user",
+        "text": "תשווה בין כל מנועי ההקראה בעברית"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_call",
+        "callId": "c913t",
+        "name": "fanout_synthesize",
+        "input": {
+         "question": "תשווה בבקשה בין כל מנועי ההקראה בעברית שאפשר להריץ מקומית על המחשב בבית, כולל איכות הקול, מהירות, צריכת זיכרון, רישיון שימוש מסחרי, תמיכה בניקוד ובשמות לועזיים, והאם אפשר לאמן קול משלי על הקלטות של עשר דקות בלבד"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c913t",
+        "name": "fanout_synthesize",
+        "ok": true,
+        "output": "Team answer ready.",
+        "surface": {
+         "kind": "fanout-trace",
+         "data": {
+          "question": "תשווה בבקשה בין כל מנועי ההקראה בעברית שאפשר להריץ מקומית על המחשב בבית, כולל איכות הקול, מהירות, צריכת זיכרון, רישיון שימוש מסחרי, תמיכה בניקוד ובשמות לועזיים, והאם אפשר לאמן קול משלי על הקלטות של עשר דקות בלבד",
+          "at": {
+           "$agoMs": "3m"
+          },
+          "ms": 26400,
+          "hops": [
+           {
+            "role": "planner",
+            "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "ms": 2100,
+            "text": "חילקתי לשלוש שאלות קטנות."
+           },
+           {
+            "role": "worker",
+            "index": 0,
+            "subtask": "מנועי הקראה בעברית שרצים לגמרי בלי ענן ובלי חשבון, כולל גרסאות ניסיוניות מהשנה האחרונה ומודלים שאומנו על הקלטות של רדיו",
+            "model": "google/gemini-flash-latest",
+            "ms": 14200,
+            "findings": [
+             "Piper עם קול עברי פתוח",
+             "Coqui XTTS v2 תומך עברית חלקית"
+            ],
+            "confidence": 0.82
+           },
+           {
+            "role": "worker",
+            "index": 1,
+            "subtask": "כמה זיכרון כרטיס כל מנוע צריך ובכמה זיכרון רגיל כשאין כרטיס מסך בכלל",
+            "model": "llamacpp/qwen3-14b-q4",
+            "ms": 9800,
+            "findings": [
+             "Piper פחות מ-1 GB",
+             "XTTS בערך 4 GB"
+            ],
+            "confidence": 0.74
+           },
+           {
+            "role": "worker",
+            "index": 2,
+            "subtask": "רישיון שימוש מסחרי ואימון קול אישי על עשר דקות של הקלטה",
+            "model": "openrouter/deepseek-v3.2",
+            "ms": 21500,
+            "findings": [
+             "XTTS טבעי יותר",
+             "Piper מהיר פי 6"
+            ],
+            "confidence": 0.66,
+            "openQuestions": [
+             "האם יש קול נשי עברי לפייפר?"
+            ]
+           },
+           {
+            "role": "synthesizer",
+            "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "ms": 26400,
+            "text": "Piper מתאים לקריאה מהירה, XTTS לקול טבעי יותר; שניהם נכנסים בכרטיס 12 GB."
+           }
+          ]
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה ההשוואה המלאה. רוב המנועים נכנסים בכרטיס 12 GB; אימון קול אישי אפשרי רק ב-XTTS."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c913/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".ft-card"
+    },
+    {
+     "top": ".ft-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "FanoutTraceEnglish",
+   "title": "תשובת צוות באנגלית: \"Team answer\", \"3 of 3 workers reported\", Details ובפאנל Planner / Worker / Synthesizer",
+   "titleEn": "A team answer in English: \"Team answer\", \"3 of 3 workers reported\", Details, and Planner / Worker / Synthesizer in the panel",
+   "route": "#/c/c914",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c914",
+     "method": "GET",
+     "json": {
+      "id": "c914",
+      "projectId": null,
+      "title": "Hebrew TTS engines",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "3m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c914",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "user",
+        "text": "Ask a team which Hebrew TTS engines run here"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_call",
+        "callId": "c914t",
+        "name": "fanout_synthesize",
+        "input": {
+         "question": "Which Hebrew text-to-speech engines run locally on a 12 GB card, and how good is each?"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c914t",
+        "name": "fanout_synthesize",
+        "ok": true,
+        "output": "Team answer ready.",
+        "surface": {
+         "kind": "fanout-trace",
+         "data": {
+          "question": "Which Hebrew text-to-speech engines run locally on a 12 GB card, and how good is each?",
+          "at": {
+           "$agoMs": "3m"
+          },
+          "ms": 26400,
+          "hops": [
+           {
+            "role": "planner",
+            "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "ms": 2100,
+            "text": "Split into 3 questions."
+           },
+           {
+            "role": "worker",
+            "index": 0,
+            "subtask": "Hebrew TTS engines that run without the cloud",
+            "model": "google/gemini-flash-latest",
+            "ms": 14200,
+            "findings": [
+             "Piper with an open Hebrew voice",
+             "Coqui XTTS v2 has partial Hebrew"
+            ],
+            "confidence": 0.82
+           },
+           {
+            "role": "worker",
+            "index": 1,
+            "subtask": "How much video memory each engine needs",
+            "model": "llamacpp/qwen3-14b-q4",
+            "ms": 9800,
+            "findings": [
+             "Piper under 1 GB",
+             "XTTS about 4 GB"
+            ],
+            "confidence": 0.74
+           },
+           {
+            "role": "worker",
+            "index": 2,
+            "subtask": "Quality from listening tests",
+            "model": "openrouter/deepseek-v3.2",
+            "ms": 21500,
+            "findings": [
+             "XTTS sounds more natural",
+             "Piper is 6x faster"
+            ],
+            "confidence": 0.66,
+            "openQuestions": [
+             "Is there a female Hebrew voice for Piper?"
+            ]
+           },
+           {
+            "role": "synthesizer",
+            "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "ms": 26400,
+            "text": "Piper suits fast reading, XTTS a more natural voice; both fit in a 12 GB card."
+           }
+          ]
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Three workers checked: Piper is fast and small, XTTS sounds more natural. Details in the card."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c914/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".ft-card"
+    },
+    {
+     "click": ".ft-card .ft-foot button"
+    },
+    {
+     "wait": ".ft-sf .ft-hops"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "FanoutTraceLoading",
+   "title": "הצ'אט עוד נטען: כרטיס תשובת הצוות לא מוצג עד שהצ'אט מגיע (הנתונים שמורים עם הצ'אט, הכרטיס לא פונה למחשב בעצמו)",
+   "titleEn": "The chat is still loading: the team-answer card shows nothing until the chat arrives (its data is stored with the chat; the card asks the PC nothing)",
+   "route": "#/c/c915",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c915",
+     "method": "GET",
+     "json": {
+      "id": "c915",
+      "projectId": null,
+      "title": "מנועי הקראה בעברית",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "3m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c915",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "user",
+        "text": "תבדוק עם צוות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_call",
+        "callId": "c915t",
+        "name": "fanout_synthesize",
+        "input": {
+         "question": "אילו מנועי הקראה בעברית רצים מקומית על כרטיס 12 GB, ומה האיכות של כל אחד?"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c915t",
+        "name": "fanout_synthesize",
+        "ok": true,
+        "output": "Team answer ready.",
+        "surface": {
+         "kind": "fanout-trace",
+         "data": {
+          "question": "אילו מנועי הקראה בעברית רצים מקומית על כרטיס 12 GB, ומה האיכות של כל אחד?",
+          "at": {
+           "$agoMs": "3m"
+          },
+          "ms": 26400,
+          "hops": [
+           {
+            "role": "planner",
+            "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "ms": 2100,
+            "text": "חילקתי לשלוש שאלות קטנות."
+           },
+           {
+            "role": "worker",
+            "index": 0,
+            "subtask": "מנועי TTS בעברית שרצים בלי ענן",
+            "model": "google/gemini-flash-latest",
+            "ms": 14200,
+            "findings": [
+             "Piper עם קול עברי פתוח",
+             "Coqui XTTS v2 תומך עברית חלקית"
+            ],
+            "confidence": 0.82
+           },
+           {
+            "role": "worker",
+            "index": 1,
+            "subtask": "כמה זיכרון כרטיס כל מנוע צריך",
+            "model": "llamacpp/qwen3-14b-q4",
+            "ms": 9800,
+            "findings": [
+             "Piper פחות מ-1 GB",
+             "XTTS בערך 4 GB"
+            ],
+            "confidence": 0.74
+           },
+           {
+            "role": "worker",
+            "index": 2,
+            "subtask": "השוואת איכות לפי מבחני שמיעה",
+            "model": "openrouter/deepseek-v3.2",
+            "ms": 21500,
+            "findings": [
+             "XTTS טבעי יותר",
+             "Piper מהיר פי 6"
+            ],
+            "confidence": 0.66,
+            "openQuestions": [
+             "האם יש קול נשי עברי לפייפר?"
+            ]
+           },
+           {
+            "role": "synthesizer",
+            "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+            "ms": 26400,
+            "text": "Piper מתאים לקריאה מהירה, XTTS לקול טבעי יותר; שניהם נכנסים בכרטיס 12 GB."
+           }
+          ]
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": ""
+       }
+      ]
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/conversations/c915/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "FanoutTraceError",
+   "title": "הצ'אט לא נטען (404): אין כרטיס תשובת צוות — רק הודעת הצ'אט על השגיאה",
+   "titleEn": "The chat does not load (404): no team-answer card — only the chat's own error message",
+   "route": "#/c/c916",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c916",
+     "method": "GET",
+     "status": 404,
+     "json": {
+      "error": "conversation not found"
+     }
+    },
+    {
+     "url": "**/api/conversations/c916/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  }
+ ]
+}

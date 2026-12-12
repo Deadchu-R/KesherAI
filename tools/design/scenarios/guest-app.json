@@ -1,0 +1,652 @@
+{
+ "group": "שיתוף · Sharing",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "GuestAppDefault",
+   "title": "אורח בפרויקט משותף: שלושה צ'אטים (אחד שלו), \"צ'אט חדש בפרויקט\" ו\"נשארו 17 מתוך 20 תשובות\"",
+   "titleEn": "A guest in a shared project: three chats (one theirs), \"New chat in the project\" and \"17 of 20 answers left today\"",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "דנה",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [],
+      "editor": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "wait": ".guest-chat"
+    }
+   ]
+  },
+  {
+   "id": "GuestAppEmpty",
+   "title": "אורח בצפייה בלבד בפרויקט בלי צ'אטים: \"אין עדיין צ'אטים בפרויקט\", בלי כפתור צ'אט חדש",
+   "titleEn": "A read-only guest in a project with no chats: \"No chats in this project yet\", no new-chat button",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 520,
+    "phone": 700
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "יואב",
+      "project": "Platformer",
+      "role": "read",
+      "left": 20,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": []
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [],
+      "editor": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "wait": ".guest-list .muted"
+    }
+   ]
+  },
+  {
+   "id": "GuestAppLoading",
+   "title": "אורח, טוען: הדף לא מציג כלום עד שהפרטים מגיעים, רק הפס עם \"KesherAI\" ו\"יציאה\"",
+   "titleEn": "Guest, loading: the page shows nothing until the details arrive, only the bar with \"KesherAI\" and \"Leave\"",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 400,
+    "phone": 600
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "דנה",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [],
+      "editor": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "wait": ".guest-bar"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "GuestAppError",
+   "title": "אורח, שגיאה: ההזמנה בוטלה, ההודעה האדומה מתחת לפס ושום רשימה (לא מוצג כלום עד שיש נתונים)",
+   "titleEn": "Guest, error: the invite was revoked, the red message under the bar and no list (nothing shows until data arrives)",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 420,
+    "phone": 600
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "status": 403,
+     "json": {
+      "error": "הבעלים ביטל את ההזמנה לפרויקט הזה."
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [],
+      "editor": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "wait": ".guest-page .error"
+    }
+   ]
+  },
+  {
+   "id": "GuestAppLongHebrew",
+   "title": "אורח בטלפון: כותרות צ'אט ארוכות מאוד בעברית נשברות לשורות בתוך הכרטיס, בלי לברוח מהמסך",
+   "titleEn": "Guest on the phone: very long Hebrew chat titles wrap inside the card without leaving the screen",
+   "route": "#/",
+   "viewports": [
+    "phone"
+   ],
+   "height": {
+    "phone": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "דנה",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "שאלה ארוכה מאוד על איך לחבר את מערכת הדיאלוגים של הדמויות למערכת השמירה כך שכל בחירה של השחקן תישמר גם אחרי סגירת המשחק",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "רשימת באגים מהבדיקה של יום חמישי: הדמות נתקעת בקיר, המוזיקה נקטעת, והתפריט לא נסגר במקלדת",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [],
+      "editor": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "wait": ".guest-chat"
+    }
+   ]
+  },
+  {
+   "id": "GuestAppEnglish",
+   "title": "אורח באנגלית: אותה רשימת צ'אטים, \"Guest · write\" ו-\"New chat in the project\"",
+   "titleEn": "Guest in English: the same chat list, \"Guest · write\" and \"New chat in the project\"",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "Dana",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [],
+      "editor": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "wait": ".guest-chat"
+    }
+   ]
+  },
+  {
+   "id": "GuestAppInChat",
+   "title": "אורח בתוך צ'אט שלו: שאלה, תשובה עם קוד, שאלה נוספת ו\"עונה…\" בזמן שהמודל כותב",
+   "titleEn": "A guest inside their own chat: a question, an answer with code, a follow-up and \"Answering…\" while the model writes",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "דנה",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [],
+      "editor": null
+     }
+    },
+    {
+     "url": "**/api/guest/chats/c1",
+     "json": {
+      "id": "c1",
+      "title": "איך מוסיפים קפיצה כפולה לשחקן",
+      "mine": true,
+      "busy": true,
+      "messages": [
+       {
+        "seq": 1,
+        "role": "user",
+        "text": "איך מוסיפים קפיצה כפולה לשחקן ב-Godot? כרגע יש רק קפיצה אחת."
+       },
+       {
+        "seq": 2,
+        "role": "assistant",
+        "text": "סופרים קפיצות: מאפסים את המונה כשהשחקן על הקרקע, ומאפשרים קפיצה נוספת כל עוד המונה קטן מ-2.\n\n```gdscript\nif Input.is_action_just_pressed(\"jump\") and jumps < 2:\n    velocity.y = JUMP_VELOCITY\n    jumps += 1\n```"
+       },
+       {
+        "seq": 3,
+        "role": "user",
+        "text": "ואיך עושים שהקפיצה השנייה תהיה קצת יותר נמוכה?"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "click": ".guest-chat >> nth=0"
+    },
+    {
+     "wait": ".guest-chat-view"
+    }
+   ]
+  },
+  {
+   "id": "GuestAppJoin",
+   "title": "הצטרפות מקישור הזמנה: \"הוזמנת לפרויקט Platformer (צפייה וכתיבה)\", שם ו\"הצטרף\"",
+   "titleEn": "Joining from an invite link: \"You are invited to the project Platformer (read and write)\", a name and \"Join\"",
+   "route": "#/join/dsgnGuestToken0123456789abcdefghijklmnopqrs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 560,
+    "phone": 700
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/join/dsgnGuestToken0123456789abcdefghijklmnopqrs",
+     "method": "GET",
+     "json": {
+      "project": "Platformer",
+      "role": "edit"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".guest-join input"
+    },
+    {
+     "fill": ".guest-join input",
+     "value": "דנה"
+    }
+   ]
+  },
+  {
+   "id": "GuestAppJoinGoogle",
+   "title": "הצטרפות בהזמנה לחשבון Google: הקוד להקלדה בדף של Google ו\"מחכה לאישור של Google…\"",
+   "titleEn": "Joining with a Google-account invite: the code to type on Google's page and \"Waiting for Google…\"",
+   "route": "#/join/dsgnGuestToken0123456789abcdefghijklmnopqrs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 640,
+    "phone": 800
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/join/dsgnGuestToken0123456789abcdefghijklmnopqrs",
+     "method": "GET",
+     "json": {
+      "project": "Platformer",
+      "role": "read",
+      "google": true,
+      "emailHint": "d***@gmail.com"
+     }
+    },
+    {
+     "url": "**/api/join/dsgnGuestToken0123456789abcdefghijklmnopqrs/google",
+     "method": "POST",
+     "json": {
+      "userCode": "WXYZ-ABCD",
+      "url": "https://www.google.com/device",
+      "waiting": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".guest-join button.primary"
+    },
+    {
+     "click": ".guest-join button.primary"
+    },
+    {
+     "wait": ".trakt-user-code"
+    }
+   ]
+  },
+  {
+   "id": "GuestAppJoinError",
+   "title": "הצטרפות מקישור שכבר נוצל: רק ההודעה האדומה בכרטיס (לא מוצג טופס עד שיש פרטים)",
+   "titleEn": "Joining from a link already used: only the red message in the card (no form shows until the details arrive)",
+   "route": "#/join/dsgnGuestToken0123456789abcdefghijklmnopqrs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 420,
+    "phone": 600
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/join/dsgnGuestToken0123456789abcdefghijklmnopqrs",
+     "method": "GET",
+     "status": 410,
+     "json": {
+      "error": "הקישור כבר שימש להצטרפות. בקש מהבעלים הזמנה חדשה."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".guest-join .error"
+    }
+   ]
+  }
+ ]
+}

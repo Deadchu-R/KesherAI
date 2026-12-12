@@ -1,0 +1,353 @@
+{
+ "group": "מודלים · Models",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/models/local",
+   "json": [
+    {
+     "path": "D:/Models/chat/Qwen3.8-27B-Q4_K_M.gguf",
+     "name": "Qwen3.8-27B-Q4_K_M.gguf",
+     "size": 22548578304,
+     "source": "KesherAI",
+     "gguf": true
+    }
+   ]
+  },
+  {
+   "url": "**/api/models/spec-support?path=*",
+   "json": {
+    "specType": true,
+    "mtp": false,
+    "mtpHead": false,
+    "known": true
+   }
+  },
+  {
+   "url": "**/api/models/moe-tune",
+   "json": {
+    "saved": {},
+    "build": "b9999",
+    "run": null
+   }
+  },
+  {
+   "url": "**/api/hardware",
+   "json": {
+    "platform": "win32",
+    "ramTotal": 103079215104,
+    "gpus": [
+     {
+      "name": "RTX 3090",
+      "vramTotal": 25769803776
+     }
+    ],
+    "unifiedMemory": false
+   }
+  },
+  {
+   "url": "**/api/downloads",
+   "json": []
+  }
+ ],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ModelLoadSettingsDefault",
+   "title": "מודלים › ⚙ הגדרות טעינה: הקשר 32K, זיכרון הקשר 8 ביט, Flash attention פועל, דגימה מומלצת Qwen3 (סוכן | שיחה) והכפתורים בתחתית",
+   "titleEn": "Models › ⚙ load settings: 32K context, 8-bit context memory, flash attention on, the recommended Qwen3 sampling (agent | chat) and the buttons below",
+   "route": "#/models",
+   "height": {
+    "desktop": 900,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/load-settings?path=*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "ctx": 32768,
+       "kv": "q8_0",
+       "flash": "on"
+      },
+      "sampling": {
+       "state": "preset",
+       "label": "Qwen3",
+       "agent": {
+        "temperature": 0.6,
+        "topP": 0.95,
+        "topK": 20,
+        "minP": 0
+       },
+       "chat": {
+        "temperature": 0.7,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "button[aria-label=\"הגדרות טעינה למודל הזה\"]"
+    },
+    {
+     "click": "button[aria-label=\"הגדרות טעינה למודל הזה\"]"
+    },
+    {
+     "wait": ".load-settings [data-testid=sampling-line]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ModelLoadSettingsEmpty",
+   "title": "הגדרות טעינה ריקות (קובץ שלא נגעו בו): כל השדות \"אוטומטי\", ודגימה: ברירות המחדל של llama.cpp (אין ערך רשמי למשפחה)",
+   "titleEn": "Empty load settings (an untouched file): every field \"Auto\", and sampling: llama.cpp defaults (no official value for the family)",
+   "route": "#/models",
+   "height": {
+    "desktop": 900,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/load-settings?path=*",
+     "method": "GET",
+     "json": {
+      "settings": {},
+      "sampling": {
+       "state": "none"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "button[aria-label=\"הגדרות טעינה למודל הזה\"]"
+    },
+    {
+     "click": "button[aria-label=\"הגדרות טעינה למודל הזה\"]"
+    },
+    {
+     "wait": ".load-settings [data-testid=sampling-line]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ModelLoadSettingsLoading",
+   "title": "הגדרות טעינה בזמן קריאה מהמחשב: הכותרת וההסבר כבר שם, ו\"טוען…\" במקום השדות (בלי שלד)",
+   "titleEn": "Load settings while they are read from the PC: the title and the note are there, and \"Loading…\" instead of the fields (no skeleton)",
+   "route": "#/models",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/load-settings?path=*",
+     "method": "GET",
+     "json": {
+      "settings": {}
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": "button[aria-label=\"הגדרות טעינה למודל הזה\"]"
+    },
+    {
+     "click": "button[aria-label=\"הגדרות טעינה למודל הזה\"]"
+    },
+    {
+     "wait": ".load-settings"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ModelLoadSettingsError",
+   "title": "הגדרות טעינה כשהשרת מחזיר שגיאה: החלון נסגר מיד והשגיאה מופיעה כהודעה קצרה (toast) בתחתית עמוד המודלים",
+   "titleEn": "Load settings when the server answers an error: the dialog closes at once and the error shows as a short toast at the bottom of Models",
+   "route": "#/models",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/load-settings?path=*",
+     "method": "GET",
+     "json": {
+      "error": "קובץ המודל לא נמצא בתיקייה. אולי הוא הועבר או נמחק."
+     },
+     "status": 404
+    }
+   ],
+   "steps": [
+    {
+     "wait": "button[aria-label=\"הגדרות טעינה למודל הזה\"]"
+    },
+    {
+     "click": "button[aria-label=\"הגדרות טעינה למודל הזה\"]"
+    },
+    {
+     "wait": ".toast"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ModelLoadSettingsLongHe",
+   "title": "הגדרות טעינה עם שם קובץ ארוך וארגומנט אסור (--port): השם נשבר בשורות, והשגיאה בעברית מתחת לשדה נשארת בתוך החלון ב-390",
+   "titleEn": "Load settings with a long file name and a refused argument (--port): the name wraps, and the Hebrew error under the field stays inside the dialog at 390",
+   "route": "#/models",
+   "height": {
+    "desktop": 950,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/local",
+     "json": [
+      {
+       "path": "D:/Models/chat/Qwen3.8-Coder-Instruct-27B-A3B-UD-Q4_K_XL-imatrix-longcontext-1M.gguf",
+       "name": "Qwen3.8-Coder-Instruct-27B-A3B-UD-Q4_K_XL-imatrix-longcontext-1M.gguf",
+       "size": 22548578304,
+       "source": "KesherAI",
+       "gguf": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/models/load-settings?path=*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "ctx": 131072,
+       "kv": "q4_0",
+       "cpuMoe": 12,
+       "extra": [
+        "--port",
+        "8080",
+        "--temp",
+        "0.6"
+       ]
+      },
+      "sampling": {
+       "state": "custom"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "button[aria-label=\"הגדרות טעינה למודל הזה\"]"
+    },
+    {
+     "click": "button[aria-label=\"הגדרות טעינה למודל הזה\"]"
+    },
+    {
+     "wait": ".load-settings [aria-invalid=true]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ModelLoadSettingsEn",
+   "title": "הגדרות טעינה באנגלית (LTR): Context window, Context memory, Flash attention, Sampling: Qwen3 recommended",
+   "titleEn": "Load settings in English (LTR): Context window, Context memory, Flash attention, Sampling: Qwen3 recommended (agent)",
+   "route": "#/models",
+   "height": {
+    "desktop": 900,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/load-settings?path=*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "ctx": 32768,
+       "kv": "q8_0",
+       "flash": "on"
+      },
+      "sampling": {
+       "state": "preset",
+       "label": "Qwen3",
+       "agent": {
+        "temperature": 0.6,
+        "topP": 0.95,
+        "topK": 20,
+        "minP": 0
+       },
+       "chat": {
+        "temperature": 0.7,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "button[aria-label=\"Load settings for this model\"]"
+    },
+    {
+     "click": "button[aria-label=\"Load settings for this model\"]"
+    },
+    {
+     "wait": ".load-settings [data-testid=sampling-line]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

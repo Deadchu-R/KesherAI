@@ -1,0 +1,749 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/projects",
+   "method": "GET",
+   "json": [
+    {
+     "id": "p1",
+     "name": "KesherAI",
+     "workspace": "D:\\Projects\\KesherAI",
+     "createdAt": {
+      "$ago": "30d"
+     },
+     "updatedAt": {
+      "$ago": "1h"
+     }
+    },
+    {
+     "id": "p2",
+     "name": "טיול ליוון",
+     "createdAt": {
+      "$ago": "9d"
+     },
+     "updatedAt": {
+      "$ago": "2d"
+     }
+    }
+   ]
+  },
+  {
+   "url": "**/api/conversations",
+   "method": "GET",
+   "json": [
+    {
+     "id": "s1",
+     "projectId": null,
+     "title": "תוכנית לטיול ביוון",
+     "kind": "chat",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "createdAt": {
+      "$ago": "5m"
+     },
+     "updatedAt": {
+      "$ago": "5m"
+     }
+    },
+    {
+     "id": "s2",
+     "projectId": null,
+     "title": "סיכום הפגישה עם הצוות",
+     "kind": "chat",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "createdAt": {
+      "$ago": "2h"
+     },
+     "updatedAt": {
+      "$ago": "2h"
+     }
+    },
+    {
+     "id": "s3",
+     "projectId": null,
+     "title": "רעיונות לשלב הבא במשחק",
+     "kind": "chat",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "createdAt": {
+      "$ago": "1d"
+     },
+     "updatedAt": {
+      "$ago": "1d"
+     }
+    },
+    {
+     "id": "s4",
+     "projectId": "p1",
+     "title": "Fix the disk treemap labels",
+     "kind": "code",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "createdAt": {
+      "$ago": "1d"
+     },
+     "updatedAt": {
+      "$ago": "1d"
+     }
+    },
+    {
+     "id": "s5",
+     "projectId": "p2",
+     "title": "מלונות באתונה",
+     "kind": "chat",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "createdAt": {
+      "$ago": "2d"
+     },
+     "updatedAt": {
+      "$ago": "2d"
+     }
+    },
+    {
+     "id": "s6",
+     "projectId": null,
+     "title": "סיכום בוקר: מה קרה בלילה",
+     "kind": "chat",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "createdAt": {
+      "$ago": "8h"
+     },
+     "updatedAt": {
+      "$ago": "8h"
+     },
+     "source": "routine"
+    },
+    {
+     "id": "s7",
+     "projectId": null,
+     "title": "סיכום בוקר: אתמול",
+     "kind": "chat",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "createdAt": {
+      "$ago": "1d"
+     },
+     "updatedAt": {
+      "$ago": "1d"
+     },
+     "source": "routine"
+    },
+    {
+     "id": "s8",
+     "projectId": null,
+     "title": "שאלה ישנה על Docker",
+     "kind": "chat",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "createdAt": {
+      "$ago": "20d"
+     },
+     "updatedAt": {
+      "$ago": "20d"
+     },
+     "archived": true
+    }
+   ]
+  },
+  {
+   "url": "**/api/pins",
+   "method": "GET",
+   "json": {
+    "pins": [
+     "#/health",
+     "#/task-inbox?research"
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "SidebarDefault",
+   "title": "התפריט הצדדי: צ'אט חדש, כלים מוצמדים, פרויקטים (KesherAI, טיול ליוון), אחרונים, ״משגרות (2)״, צ'אטים בארכיון והשורה התחתונה",
+   "titleEn": "Sidebar: New chat, pinned tools, projects (KesherAI, Greece trip), recents, \"From routines (2)\", archived chats and the footer row",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".sidebar .section-head"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "SidebarProjectOpen",
+   "title": "התפריט הצדדי עם פרויקט פתוח: ״+ קוד חדש״ וצ'אט הקוד שבתוכו, מוזחים מתחת לשם הפרויקט",
+   "titleEn": "Sidebar with a project open: \"+ New code\" and its code chat, indented under the project's name",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".sidebar .section-head"
+    },
+    {
+     "click": ".sidebar .project-btn"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "click": ".sidebar .project-btn"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "SidebarEmpty",
+   "title": "התפריט הצדדי ריק (התקנה חדשה): בלי פרויקטים ו״אין עדיין שיחות.״ תחת אחרונים",
+   "titleEn": "Sidebar empty (a new install): no projects and \"No conversations yet.\" under recents",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".sidebar .section-head"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": []
+    }
+   ]
+  },
+  {
+   "id": "SidebarLoading",
+   "title": "התפריט הצדדי בזמן טעינת הספרייה: הפעולות והכלים כבר שם, הרשימות ריקות עד שהתשובה מגיעה (אין שלד)",
+   "titleEn": "Sidebar while the library loads: the actions and tools are there, the lists stay empty until the answer comes (no skeleton)",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".sidebar .section-head"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "KesherAI",
+       "workspace": "D:\\Projects\\KesherAI",
+       "createdAt": {
+        "$ago": "30d"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "p2",
+       "name": "טיול ליוון",
+       "createdAt": {
+        "$ago": "9d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      }
+     ],
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "s1",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5m"
+       },
+       "updatedAt": {
+        "$ago": "5m"
+       }
+      },
+      {
+       "id": "s2",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "s3",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "s4",
+       "projectId": "p1",
+       "title": "Fix the disk treemap labels",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "s5",
+       "projectId": "p2",
+       "title": "מלונות באתונה",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      },
+      {
+       "id": "s6",
+       "projectId": null,
+       "title": "סיכום בוקר: מה קרה בלילה",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "8h"
+       },
+       "updatedAt": {
+        "$ago": "8h"
+       },
+       "source": "routine"
+      },
+      {
+       "id": "s7",
+       "projectId": null,
+       "title": "סיכום בוקר: אתמול",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       },
+       "source": "routine"
+      },
+      {
+       "id": "s8",
+       "projectId": null,
+       "title": "שאלה ישנה על Docker",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "20d"
+       },
+       "updatedAt": {
+        "$ago": "20d"
+       },
+       "archived": true
+      }
+     ],
+     "delayMs": 30000
+    }
+   ]
+  },
+  {
+   "id": "SidebarError",
+   "title": "התפריט הצדדי כשהשרת לא עונה: רשימות ריקות ו״אין עדיין שיחות.״, בלי הודעת שגיאה",
+   "titleEn": "Sidebar when the server does not answer: empty lists and \"No conversations yet.\", with no error line",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".sidebar .section-head"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "abort": true
+    },
+    {
+     "url": "**/api/conversations",
+     "abort": true
+    }
+   ]
+  },
+  {
+   "id": "SidebarLongHe",
+   "title": "התפריט הצדדי עם כותרות צ'אט ארוכות בעברית: נחתכות בשורה אחת עם …, וכותרת באנגלית באמצע נשארת LTR",
+   "titleEn": "Sidebar with long Hebrew chat titles: cut to one line with …, and an English title among them stays LTR",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".sidebar .section-head"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "l1",
+       "projectId": null,
+       "title": "תוכנית מפורטת לטיול משפחתי של שבועיים ביוון כולל מעבורות בין האיים, מלונות ותקציב לכל יום",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5m"
+       },
+       "updatedAt": {
+        "$ago": "5m"
+       }
+      },
+      {
+       "id": "l2",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות על סדר העדיפויות של הרבעון הבא ומה נדחה לאחר כך",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "l3",
+       "projectId": null,
+       "title": "Translate the release notes for 0.6.580 into Hebrew and English",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "l4",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SidebarEn",
+   "title": "התפריט הצדדי באנגלית (LTR): Projects, Recents, From routines ו-Archived chats",
+   "titleEn": "Sidebar in English (LTR): Projects, Recents, From routines and Archived chats",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".sidebar .section-head"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "SidebarInChat",
+   "title": "התפריט הצדדי בתוך צ'אט: הצ'אט הפתוח מסומן ברשימת האחרונים",
+   "titleEn": "Sidebar inside a chat: the open chat is marked in the recents list",
+   "route": "#/c/s2",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".sidebar [aria-current=page]"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations/s2",
+     "method": "GET",
+     "json": {
+      "id": "s2",
+      "projectId": null,
+      "title": "סיכום הפגישה עם הצוות",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "2h"
+      },
+      "updatedAt": {
+       "$ago": "2h"
+      },
+      "messageCount": 0,
+      "session": {
+       "id": "s2",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": []
+     }
+    },
+    {
+     "url": "**/api/conversations/s2/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ]
+  }
+ ]
+}

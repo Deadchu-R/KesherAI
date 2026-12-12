@@ -1,0 +1,564 @@
+{
+ "group": "יומנים · Logs",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/logs/sources",
+   "method": "GET",
+   "json": {
+    "sources": [
+     {
+      "id": "kesher-main",
+      "name": "KesherAI log",
+      "nameHe": "היומן של KesherAI",
+      "group": "kesher",
+      "size": 812000,
+      "modified": {
+       "$agoMs": "2m"
+      }
+     },
+     {
+      "id": "kesher-faults",
+      "name": "KesherAI faults",
+      "nameHe": "התקלות של KesherAI",
+      "group": "kesher",
+      "size": 41000,
+      "modified": {
+       "$agoMs": "25m"
+      }
+     },
+     {
+      "id": "usage",
+      "name": "Usage log",
+      "nameHe": "יומן השימוש",
+      "group": "kesher",
+      "size": 220000,
+      "modified": {
+       "$agoMs": "1m"
+      }
+     },
+     {
+      "id": "inbox-runs",
+      "name": "Task inbox runs",
+      "nameHe": "הרצות תיבת המשימות",
+      "group": "agents",
+      "size": 96000,
+      "modified": {
+       "$agoMs": "12m"
+      }
+     },
+     {
+      "id": "self-work",
+      "name": "Self-work",
+      "nameHe": "עבודה עצמית",
+      "group": "agents",
+      "size": 5000,
+      "modified": {
+       "$agoMs": "3h"
+      }
+     },
+     {
+      "id": "engine-llama",
+      "name": "Chat engine (llama.cpp)",
+      "nameHe": "מנוע הצ'אט (llama.cpp)",
+      "group": "engines"
+     },
+     {
+      "id": "engine-comfy",
+      "name": "ComfyUI",
+      "nameHe": "ComfyUI",
+      "group": "engines"
+     },
+     {
+      "id": "unreal-3f9a1c2b7d",
+      "name": "Unreal · ForMigration",
+      "nameHe": "Unreal · ForMigration",
+      "group": "unreal",
+      "size": 14200000,
+      "modified": {
+       "$agoMs": "6m"
+      }
+     },
+     {
+      "id": "unity-editor",
+      "name": "Unity Editor",
+      "nameHe": "עורך Unity",
+      "group": "unity",
+      "size": 3100000,
+      "modified": {
+       "$agoMs": "1d"
+      }
+     },
+     {
+      "id": "file-8c21d0e4aa",
+      "name": "server.log",
+      "nameHe": "server.log",
+      "group": "added",
+      "size": 64000,
+      "modified": {
+       "$agoMs": "40m"
+      },
+      "removable": true
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/logs/patterns?*",
+   "method": "GET",
+   "json": {
+    "total": 18342,
+    "readTruncated": false,
+    "patterns": [
+     {
+      "id": "p1",
+      "template": "Hub answered <num> for <path> (<num> ms)",
+      "level": "error",
+      "count": 214,
+      "first": {
+       "$agoMs": "23h"
+      },
+      "last": {
+       "$agoMs": "2m"
+      },
+      "trend": [
+       2,
+       3,
+       4,
+       3,
+       5,
+       6,
+       9,
+       14,
+       22,
+       38,
+       51,
+       57
+      ],
+      "rising": true,
+      "sample": "Hub answered 502 for /api/board (30012 ms)",
+      "sampleLine": 18210,
+      "isNew": false
+     },
+     {
+      "id": "p2",
+      "template": "memory-watchdog: heap <num> free <num> of <num>",
+      "level": "info",
+      "count": 2870,
+      "first": {
+       "$agoMs": "1d"
+      },
+      "last": {
+       "$agoMs": "1m"
+      },
+      "trend": [
+       240,
+       238,
+       241,
+       239,
+       240,
+       242,
+       238,
+       240,
+       239,
+       241,
+       236,
+       236
+      ],
+      "rising": false,
+      "sample": "memory-watchdog: heap 612MB free 61.2GB of 95.8GB",
+      "sampleLine": 18341,
+      "label": "known"
+     },
+     {
+      "id": "p3",
+      "template": "llama-server exited with code <num> while loading <str>",
+      "level": "error",
+      "count": 3,
+      "first": {
+       "$agoMs": "40m"
+      },
+      "last": {
+       "$agoMs": "9m"
+      },
+      "trend": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       1,
+       1
+      ],
+      "rising": true,
+      "sample": "llama-server exited with code 3221226505 while loading \"Qwen3.6-27B-Q4_K_M\"",
+      "sampleLine": 18290,
+      "isNew": true
+     },
+     {
+      "id": "p4",
+      "template": "update check: <*> is the newest (<num>)",
+      "level": "info",
+      "count": 96,
+      "first": {
+       "$agoMs": "1d"
+      },
+      "last": {
+       "$agoMs": "30m"
+      },
+      "trend": [
+       8,
+       8,
+       8,
+       8,
+       8,
+       8,
+       8,
+       8,
+       8,
+       8,
+       8,
+       8
+      ],
+      "rising": false,
+      "sample": "update check: 0.6.471 is the newest (0.6.471)",
+      "sampleLine": 18100
+     },
+     {
+      "id": "p5",
+      "template": "tunnel: reconnecting in <num> s",
+      "level": "warning",
+      "count": 41,
+      "first": {
+       "$agoMs": "20h"
+      },
+      "last": {
+       "$agoMs": "3h"
+      },
+      "trend": [
+       5,
+       9,
+       7,
+       6,
+       4,
+       3,
+       3,
+       2,
+       1,
+       1,
+       0,
+       0
+      ],
+      "rising": false,
+      "sample": "tunnel: reconnecting in 30 s",
+      "sampleLine": 17020,
+      "label": "bug"
+     },
+     {
+      "id": "p6",
+      "template": "inbox: <id> needs approval: <str>",
+      "level": "warning",
+      "count": 7,
+      "first": {
+       "$agoMs": "5h"
+      },
+      "last": {
+       "$agoMs": "12m"
+      },
+      "trend": [
+       0,
+       0,
+       0,
+       0,
+       1,
+       1,
+       0,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "rising": false,
+      "sample": "inbox: r-20261124-03 needs approval: \"git push origin kesher/r-03\"",
+      "sampleLine": 18280,
+      "isNew": true
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "LogAlertOff",
+   "title": "יומנים › \"הודע לטלפון על שגיאה חדשה ביומן של KesherAI\": כבוי (ברירת המחדל), עם ההסבר: כל 10 דקות, פעם אחת לכל שגיאה",
+   "titleEn": "Logs › \"Tell my phone about a new error in KesherAI's log\": off (the default), with the note: every 10 minutes, once per error",
+   "route": "#/logs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/logs/alert",
+     "method": "GET",
+     "json": {
+      "on": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".logs-alert"
+    },
+    {
+     "scroll": ".logs-alert"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "LogAlertOn",
+   "title": "יומנים › התראה לטלפון פעילה: התיבה מסומנת",
+   "titleEn": "Logs › phone alert on: the box is ticked",
+   "route": "#/logs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/logs/alert",
+     "method": "GET",
+     "json": {
+      "on": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".logs-alert"
+    },
+    {
+     "scroll": ".logs-alert"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "LogAlertSaving",
+   "title": "התראה לטלפון בזמן שמירה: התיבה אפורה עד שהמחשב עונה",
+   "titleEn": "Phone alert while saving: the box is greyed out until the PC answers",
+   "route": "#/logs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/logs/alert",
+     "method": "GET",
+     "json": {
+      "on": false
+     }
+    },
+    {
+     "url": "**/api/logs/alert",
+     "method": "PUT",
+     "json": {
+      "on": true
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".logs-alert"
+    },
+    {
+     "scroll": ".logs-alert"
+    },
+    {
+     "click": ".logs-alert input"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "LogAlertSaveError",
+   "title": "התראה לטלפון שלא נשמרה (409, אין טלפון מצומד): התיבה חוזרת לכבוי וההודעה בתחתית (toast)",
+   "titleEn": "Phone alert not saved (409, no paired phone): the box goes back to off and the message at the bottom (toast)",
+   "route": "#/logs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/logs/alert",
+     "method": "GET",
+     "json": {
+      "on": false
+     }
+    },
+    {
+     "url": "**/api/logs/alert",
+     "method": "PUT",
+     "status": 409,
+     "json": {
+      "error": "אין טלפון מצומד שאפשר לשלוח אליו. צמדו טלפון בהגדרות › טלפון ונסו שוב."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".logs-alert"
+    },
+    {
+     "scroll": ".logs-alert"
+    },
+    {
+     "click": ".logs-alert input"
+    },
+    {
+     "wait": ".toast"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "LogAlertLoading",
+   "title": "התראה לטלפון בטעינה: השורה לא מוצגת עד שהמצב מגיע (אין סימן טעינה); שאר היומנים במקום",
+   "titleEn": "Phone alert loading: the row shows nothing until its state arrives (no loading sign); the rest of Logs stays",
+   "route": "#/logs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/logs/alert",
+     "method": "GET",
+     "json": {
+      "on": false
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".logs-source"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "id": "LogAlertError",
+   "title": "התראה לטלפון כשהמחשב לא עונה (500): השורה לא מוצגת בכלל, בלי הודעת שגיאה",
+   "titleEn": "Phone alert when the PC does not answer (500): the row is not shown at all, no error message",
+   "route": "#/logs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/logs/alert",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "internal"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".logs-source"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "id": "LogAlertEn",
+   "title": "התראה לטלפון באנגלית: Tell my phone about a new error in KesherAI's log, פעילה",
+   "titleEn": "Phone alert in English: Tell my phone about a new error in KesherAI's log, on",
+   "route": "#/logs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/logs/alert",
+     "method": "GET",
+     "json": {
+      "on": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".logs-alert"
+    },
+    {
+     "scroll": ".logs-alert"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

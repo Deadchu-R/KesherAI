@@ -1,0 +1,546 @@
+{
+ "group": "תפריט · Menu",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppMenuDefault",
+   "title": "תפריט ☰: שלושה חלקים כמו בתפריט הצדדי — פעולות ראשיות, חמישה כלים מוצמדים בצבעי הקבוצה, וקיצורי דרך (Gmail ↗, יומן ↗); אחריהם עריכה, הגדרות ומחשבים",
+   "titleEn": "☰ menu: as in the sidebar — main actions, five pinned tools in group colours, shortcuts (Gmail ↗, Calendar ↗); then Edit, Settings, Computers",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models",
+       "#/runs"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "פרויקט KesherAI",
+        "icon": "💻",
+        "href": "#/c/s2"
+       },
+       {
+        "id": "s3",
+        "label": "יומן",
+        "icon": "📅",
+        "href": "https://calendar.google.com"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .kmenu-part"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppMenuEmpty",
+   "title": "תפריט ☰ בלי כלים מוצמדים ובלי קיצורי דרך: רק הפעולות הראשיות ואחריהן עריכת התפריט, הגדרות, שפה ועדכונים — בלי מפרידים ריקים",
+   "titleEn": "☰ menu with no pinned tools and no shortcuts: only the main actions, then Edit the menu, Settings, Language and Updates — no empty separators",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": []
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .kmenu-part"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppMenuLoading",
+   "title": "תפריט ☰ לפני שהמחשב ענה (/api/pins ו-/api/shortcuts מחכים): הכלים של ברירת המחדל מהדפדפן כבר שם, קיצורי הדרך חסרים עד שהנתונים מגיעים",
+   "titleEn": "☰ menu before the PC answers (/api/pins and /api/shortcuts held): the default tools from this browser already show; shortcuts are missing until the data arrives",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models",
+       "#/runs"
+      ]
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "פרויקט KesherAI",
+        "icon": "💻",
+        "href": "#/c/s2"
+       },
+       {
+        "id": "s3",
+        "label": "יומן",
+        "icon": "📅",
+        "href": "https://calendar.google.com"
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .kmenu-part"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppMenuError",
+   "title": "המחשב לא עונה (500 מ-/api/pins ומ-/api/shortcuts): הכלים של ברירת המחדל, בלי קיצורי דרך ובלי הודעת שגיאה בתפריט",
+   "titleEn": "The PC fails (500 from /api/pins and /api/shortcuts): the default tools, no shortcuts and no error message in the menu",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "error": "not available"
+     },
+     "status": 500
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "error": "not available"
+     },
+     "status": 500
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .kmenu-part"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppMenuLongHebrew",
+   "title": "קיצורי דרך עם שמות ארוכים בעברית ואחד באנגלית: השמות נשברים בתוך התפריט, ↗ נשאר צמוד, והתפריט נגלל בתוכו ב-390 פיקסלים",
+   "titleEn": "Shortcuts with long Hebrew names and one in English: the names wrap inside the menu, ↗ stays attached, and the menu scrolls inside itself at 390 px",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models",
+       "#/runs"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "l1",
+        "label": "התיקייה המשותפת של המשפחה עם כל המסמכים לטיול ביוון ובקפריסין",
+        "icon": "📁",
+        "href": "https://drive.google.com"
+       },
+       {
+        "id": "l2",
+        "label": "לוח המשימות של צוות הפיתוח — ספרינט דצמבר 2026",
+        "icon": "🗂",
+        "href": "https://example.com/board"
+       },
+       {
+        "id": "l3",
+        "label": "Unreal Engine documentation — Blueprints",
+        "icon": "🎮",
+        "href": "https://dev.epicgames.com"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .kmenu-part"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppMenuInChat",
+   "title": "תפריט ☰ מתוך צ'אט פתוח: אותם חלקים ואותו סדר כמו בבית ובתפריט הצדדי, מעל הצ'אט",
+   "titleEn": "The ☰ menu opened from a chat: the same parts in the same order as on Home and in the sidebar, over the chat",
+   "route": "#/c/am1",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models",
+       "#/runs"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "פרויקט KesherAI",
+        "icon": "💻",
+        "href": "#/c/s2"
+       },
+       {
+        "id": "s3",
+        "label": "יומן",
+        "icon": "📅",
+        "href": "https://calendar.google.com"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/am1",
+     "json": {
+      "id": "am1",
+      "projectId": null,
+      "title": "תכנון הטיול ליוון",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "1h"
+      },
+      "updatedAt": {
+       "$ago": "5m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "am1",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "1h"
+        },
+        "type": "user",
+        "text": "תציע מסלול של שבוע בכרתים"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "59m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "יום 1–2: חאניה והעיר העתיקה. יום 3: בלוס. יום 4–5: רתימנו וכפרי ההרים. יום 6–7: הרקליון וקנוסוס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/am1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/am1/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .kmenu-part"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "AppMenuEnglish",
+   "title": "התפריט באנגלית (LTR): New chat, All tools, הכלים המוצמדים, Gmail ↗, Edit the menu, Settings, Language ו-Computers",
+   "titleEn": "The menu in English (LTR): New chat, All tools, the pinned tools, Gmail ↗, Edit the menu, Settings, Language and Computers",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models",
+       "#/runs"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "KesherAI project",
+        "icon": "💻",
+        "href": "#/c/s2"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .kmenu-part"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

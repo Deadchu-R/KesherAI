@@ -1,0 +1,704 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConversationDefault",
+   "title": "צ'אט: הודעת משתמש, תשובה עם בלוק קוד (LTR בתוך עברית), שורת הכתיבה ושורת הכלים מתחתיה",
+   "titleEn": "A chat: the user's message, an answer with a code block (LTR inside Hebrew), the message box and its row of tools",
+   "route": "#/c/c1",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "סקריפט תנועה לשחקן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה סקריפט קצר: הוא קורא את מקשי החיצים ומזיז את השחקן במהירות קבועה.\n\n```csharp\nvoid Update() {\n  var d = new Vector3(Input.GetAxis(\"Horizontal\"), 0, Input.GetAxis(\"Vertical\"));\n  transform.position += d * speed * Time.deltaTime;\n}\n```"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/gemma-3-12b",
+        "name": "Gemma 3 12B",
+        "providerId": "llamacpp",
+        "providerModelId": "gemma-3-12b",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConversationEmpty",
+   "title": "צ'אט חדש וריק: אין הודעות, רק שורת הכתיבה למטה עם \"שלחו הודעה\" והכלים",
+   "titleEn": "A new, empty chat: no messages, only the message box at the bottom with its placeholder and tools",
+   "route": "#/c/c4",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c4",
+     "method": "GET",
+     "json": {
+      "id": "c4",
+      "projectId": null,
+      "title": "צ'אט חדש",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 0,
+      "session": {
+       "id": "c4",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c4/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c4/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/gemma-3-12b",
+        "name": "Gemma 3 12B",
+        "providerId": "llamacpp",
+        "providerModelId": "gemma-3-12b",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConversationLoading",
+   "title": "צ'אט בזמן טעינה: \"…\" באפור במקום ההודעות, עד שהשיחה מגיעה מהמחשב (בלי שלד)",
+   "titleEn": "A chat while loading: a grey \"…\" in place of the messages until the conversation comes from the PC (no skeleton)",
+   "route": "#/c/c1",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "שיחה",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה סקריפט קצר: הוא קורא את מקשי החיצים ומזיז את השחקן במהירות קבועה.\n\n```csharp\nvoid Update() {\n  var d = new Vector3(Input.GetAxis(\"Horizontal\"), 0, Input.GetAxis(\"Vertical\"));\n  transform.position += d * speed * Time.deltaTime;\n}\n```"
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 1200
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConversationError",
+   "title": "צ'אט שלא נמצא (נמחק או קישור ישן): הודעת השגיאה של השרת באדום, בלי שורת כתיבה",
+   "titleEn": "A chat that is not found (deleted or an old link): the server's error in red, with no message box",
+   "route": "#/c/gone1",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/gone1",
+     "method": "GET",
+     "status": 404,
+     "json": {
+      "error": "השיחה לא נמצאה. אולי היא נמחקה."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".page > .error"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConversationRunning",
+   "title": "צ'אט בזמן שהוא עונה: הכלי שרץ עכשיו מתחת להודעה, ו-■ עצירה במקום ↑",
+   "titleEn": "A chat while it answers: the tool running now under the message, and ■ Stop instead of ↑",
+   "route": "#/c/c3",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c3",
+     "method": "GET",
+     "json": {
+      "id": "c3",
+      "projectId": null,
+      "title": "סקריפט תנועה לשחקן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c3",
+       "status": "running",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "tool_call",
+        "turn": 1,
+        "callId": "t1",
+        "name": "read_file",
+        "input": {
+         "path": "Assets/Scripts/Player.cs"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c3/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c3/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/gemma-3-12b",
+        "name": "Gemma 3 12B",
+        "providerId": "llamacpp",
+        "providerModelId": "gemma-3-12b",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".send.stop"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConversationLongHe",
+   "title": "צ'אט עם תשובה ארוכה בעברית: כותרות, הדגשות וטבלה מימין לשמאל, שמות באנגלית נשארים LTR, וגלילה עד הסוף",
+   "titleEn": "A chat with a long Hebrew answer: headings, bold and a table right-to-left, English names stay LTR, scrolled to the end",
+   "route": "#/c/c5",
+   "height": {
+    "desktop": 1300,
+    "phone": 2200
+   },
+   "fullPage": true,
+   "mocks": [
+    {
+     "url": "**/api/conversations/c5",
+     "method": "GET",
+     "json": {
+      "id": "c5",
+      "projectId": null,
+      "title": "תכנון טיול משפחתי ביוון",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c5",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "12m"
+        },
+        "type": "user",
+        "text": "תבנה לי תוכנית לטיול משפחתי של שבועיים ביוון בקיץ, עם ילדים בני 6 ו-9. חשוב לי שלא יהיו יותר משלוש שעות נסיעה ביום, ושיהיה חוף קרוב לכל מלון."
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "11m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "## שבוע ראשון: אתונה והאיים הקיקלדיים\n\n**ימים 1–3, אתונה.** האקרופוליס מוקדם בבוקר (לפני 9:00, לפני החום), מוזיאון האקרופוליס בצהריים, ובערב שכונת פלאקה. מלון מומלץ: בשכונת Koukaki, הליכה קצרה מהאקרופוליס.\n\n**ימים 4–7, נקסוס.** מעבורת מהירה מפיראוס (כ-3.5 שעות, להזמין מראש ב-Ferryhopper). חוף Agios Prokopios רדוד ומתאים לילדים.\n\n## שבוע שני: כרתים\n\n**ימים 8–14, חאניה.** טיסה קצרה דרך אתונה או מעבורת לילה. חוף Falassarna, העיר העתיקה, ויום אחד בבלוס.\n\n| יום | מקום | נסיעה |\n|---|---|---|\n| 1–3 | אתונה | — |\n| 4–7 | נקסוס | 3.5 ש׳ |\n| 8–14 | חאניה | 1 ש׳ טיסה |\n\nלהזמין מראש: המעבורות, המלון בנקסוס (מתמלא ביולי), וכרטיסים לאקרופוליס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c5/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c5/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/gemma-3-12b",
+        "name": "Gemma 3 12B",
+        "providerId": "llamacpp",
+        "providerModelId": "gemma-3-12b",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ConversationEn",
+   "title": "A chat in English (LTR): the message, the answer with its code block, and the message box",
+   "titleEn": "A chat in English (LTR): the message, the answer with its code block, and the message box",
+   "route": "#/c/c6",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c6",
+     "method": "GET",
+     "json": {
+      "id": "c6",
+      "projectId": null,
+      "title": "Player movement script",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c6",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "Write me a script that moves the player in Unity"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Here is a short script: it reads the arrow keys and moves the player at a fixed speed.\n\n```csharp\nvoid Update() {\n  var d = new Vector3(Input.GetAxis(\"Horizontal\"), 0, Input.GetAxis(\"Vertical\"));\n  transform.position += d * speed * Time.deltaTime;\n}\n```"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c6/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c6/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/gemma-3-12b",
+        "name": "Gemma 3 12B",
+        "providerId": "llamacpp",
+        "providerModelId": "gemma-3-12b",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  }
+ ]
+}

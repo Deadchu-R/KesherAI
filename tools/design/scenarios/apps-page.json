@@ -1,0 +1,556 @@
+{
+ "group": "כל הכלים · All tools",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/parts",
+   "method": "GET",
+   "json": {
+    "parts": [
+     {
+      "id": "images",
+      "pages": [
+       "#/images",
+       "#/batch"
+      ],
+      "icon": "🖼",
+      "downloadGb": 0,
+      "title": {
+       "he": "תמונות",
+       "en": "Pictures"
+      },
+      "description": {
+       "he": "יצירה ועריכה של תמונות בצ'אטים ובעמוד התמונות, עם מודל תמונות מקומי.",
+       "en": "Make and edit pictures in chats and on the Pictures page, with a local picture model."
+      },
+      "on": true
+     },
+     {
+      "id": "video",
+      "pages": [],
+      "icon": "🎬",
+      "downloadGb": 0,
+      "title": {
+       "he": "וידאו",
+       "en": "Video"
+      },
+      "description": {
+       "he": "סרטונים קצרים ממילים בצ'אטים (Wan 2.1).",
+       "en": "Short clips from words in chats (Wan 2.1)."
+      },
+      "on": false
+     },
+     {
+      "id": "nodes",
+      "pages": [
+       "#/nodes",
+       "#/training"
+      ],
+      "icon": "🧩",
+      "downloadGb": 0,
+      "title": {
+       "he": "נודים (ComfyUI)",
+       "en": "Nodes (ComfyUI)"
+      },
+      "description": {
+       "he": "עורך הנודים של ComfyUI בתוך KesherAI, עם עריכה במילים, ואימון LoRA משלך לתמונות.",
+       "en": "ComfyUI's node editor inside KesherAI, editable in words, and training your own picture LoRAs."
+      },
+      "on": false
+     },
+     {
+      "id": "voice",
+      "pages": [],
+      "icon": "🎙",
+      "downloadGb": 0,
+      "title": {
+       "he": "קול",
+       "en": "Voice"
+      },
+      "description": {
+       "he": "דיבור במקום הקלדה, שיחה קולית, והקראת תשובות (whisper.cpp, Kokoro).",
+       "en": "Speak instead of typing, voice conversations, and answers read aloud (whisper.cpp, Kokoro)."
+      },
+      "on": true
+     },
+     {
+      "id": "day",
+      "pages": [
+       "#/day"
+      ],
+      "icon": "📅",
+      "downloadGb": 0,
+      "title": {
+       "he": "היום שלי ופגישות",
+       "en": "My day and meetings"
+      },
+      "description": {
+       "he": "יומן של היום ורישום פגישות, רק במחשב הזה.",
+       "en": "A diary of your day and meeting notes, on this computer only."
+      },
+      "on": false
+     },
+     {
+      "id": "browser",
+      "pages": [],
+      "icon": "🌐",
+      "downloadGb": 0,
+      "title": {
+       "he": "הדפדפן שלך",
+       "en": "Your browser"
+      },
+      "description": {
+       "he": "הסוכן עובד בדפדפן שלך דרך התוסף.",
+       "en": "The agent works in your own browser through the extension."
+      },
+      "on": false
+     },
+     {
+      "id": "knowledge",
+      "pages": [
+       "#/knowledge"
+      ],
+      "icon": "📚",
+      "downloadGb": 0,
+      "title": {
+       "he": "ידע",
+       "en": "Knowledge"
+      },
+      "description": {
+       "he": "תיקיות ודפים שלך שהמודלים מחפשים בהם, עם מקורות.",
+       "en": "Your folders and pages, searchable by the models, with sources."
+      },
+      "on": true
+     }
+    ],
+    "simple": false
+   }
+  },
+  {
+   "url": "**/api/plugins/ui",
+   "method": "GET",
+   "json": {
+    "pages": [],
+    "panels": [],
+    "surfaces": [],
+    "styles": [],
+    "composerActions": []
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/waiting",
+   "method": "GET",
+   "json": {
+    "waiting": 3
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "AppsPageDefault",
+   "title": "כל הכלים: הקטגוריות של התפקיד שלך, אריח לכל עמוד עם שורה אחת וכוכב, חלקים כבויים באפור עם ״הפעל״ ו-3 מחקרים שמחכים ל-Gemini",
+   "titleEn": "All tools: your role's categories, a tile per page with one line and a star, off parts greyed with Turn on, and 3 prompts waiting for Gemini",
+   "route": "#/apps",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 3000
+   },
+   "steps": [
+    {
+     "wait": ".apps-group"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "AppsPageShowAll",
+   "title": "כל הכלים אחרי ״הצג הכל״: כל הקטגוריות, ו״הצג רק את שלי״ בסוף",
+   "titleEn": "All tools after Show all: every category, and Show only mine at the end",
+   "route": "#/apps",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 2600,
+    "phone": 6000
+   },
+   "steps": [
+    {
+     "wait": ".apps-group"
+    },
+    {
+     "click": ".apps-show-all",
+     "optional": true
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "AppsPageSearch",
+   "title": "כל הכלים בחיפוש ״מחקר״: רק האריחים שמתאימים, מכל הקטגוריות, בלי ״יכולות בצ'אט״",
+   "titleEn": "All tools searching \"מחקר\" (research): only the matching tiles, from every category, without In your chats",
+   "route": "#/apps",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": ".apps-search"
+    },
+    {
+     "fill": ".apps-search",
+     "value": "מחקר"
+    },
+    {
+     "wait": ".apps-group"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "AppsPageSearchEmpty",
+   "title": "כל הכלים בחיפוש בלי תוצאות: רק הכותרת ותיבת החיפוש (אין שורת ״לא נמצא״)",
+   "titleEn": "All tools with a search that finds nothing: only the heading and the search box (no \"nothing found\" line)",
+   "route": "#/apps",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".apps-search"
+    },
+    {
+     "fill": ".apps-search",
+     "value": "קקקזזז"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "AppsPagePinned",
+   "title": "כל הכלים עם עמודים מוצמדים לתפריט: כוכב מלא ★ על בריאות המחשב ועל מחקרים",
+   "titleEn": "All tools with pages pinned to the menu: a full ★ on PC health and on Research",
+   "route": "#/apps",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 3000
+   },
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.pins",
+      "value": "[\"#/health\",\"#/task-inbox?research\"]"
+     }
+    },
+    {
+     "wait": ".apps-group"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "AppsPageLoading",
+   "title": "כל הכלים לפני שהחלקים נטענו: האריחים מהתפריט מוצגים מיד, אף אחד לא באפור ואין ״יכולות בצ'אט״ עד שהתשובה מגיעה",
+   "titleEn": "All tools before the parts load: the menu's tiles show at once, none greyed and no In your chats until the answer comes",
+   "route": "#/apps",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 3000
+   },
+   "mocks": [
+    {
+     "url": "**/api/parts",
+     "method": "GET",
+     "json": {
+      "parts": [
+       {
+        "id": "images",
+        "pages": [
+         "#/images",
+         "#/batch"
+        ],
+        "icon": "🖼",
+        "downloadGb": 0,
+        "title": {
+         "he": "תמונות",
+         "en": "Pictures"
+        },
+        "description": {
+         "he": "יצירה ועריכה של תמונות בצ'אטים ובעמוד התמונות, עם מודל תמונות מקומי.",
+         "en": "Make and edit pictures in chats and on the Pictures page, with a local picture model."
+        },
+        "on": true
+       },
+       {
+        "id": "video",
+        "pages": [],
+        "icon": "🎬",
+        "downloadGb": 0,
+        "title": {
+         "he": "וידאו",
+         "en": "Video"
+        },
+        "description": {
+         "he": "סרטונים קצרים ממילים בצ'אטים (Wan 2.1).",
+         "en": "Short clips from words in chats (Wan 2.1)."
+        },
+        "on": false
+       },
+       {
+        "id": "nodes",
+        "pages": [
+         "#/nodes",
+         "#/training"
+        ],
+        "icon": "🧩",
+        "downloadGb": 0,
+        "title": {
+         "he": "נודים (ComfyUI)",
+         "en": "Nodes (ComfyUI)"
+        },
+        "description": {
+         "he": "עורך הנודים של ComfyUI בתוך KesherAI, עם עריכה במילים, ואימון LoRA משלך לתמונות.",
+         "en": "ComfyUI's node editor inside KesherAI, editable in words, and training your own picture LoRAs."
+        },
+        "on": false
+       },
+       {
+        "id": "voice",
+        "pages": [],
+        "icon": "🎙",
+        "downloadGb": 0,
+        "title": {
+         "he": "קול",
+         "en": "Voice"
+        },
+        "description": {
+         "he": "דיבור במקום הקלדה, שיחה קולית, והקראת תשובות (whisper.cpp, Kokoro).",
+         "en": "Speak instead of typing, voice conversations, and answers read aloud (whisper.cpp, Kokoro)."
+        },
+        "on": true
+       },
+       {
+        "id": "day",
+        "pages": [
+         "#/day"
+        ],
+        "icon": "📅",
+        "downloadGb": 0,
+        "title": {
+         "he": "היום שלי ופגישות",
+         "en": "My day and meetings"
+        },
+        "description": {
+         "he": "יומן של היום ורישום פגישות, רק במחשב הזה.",
+         "en": "A diary of your day and meeting notes, on this computer only."
+        },
+        "on": false
+       },
+       {
+        "id": "browser",
+        "pages": [],
+        "icon": "🌐",
+        "downloadGb": 0,
+        "title": {
+         "he": "הדפדפן שלך",
+         "en": "Your browser"
+        },
+        "description": {
+         "he": "הסוכן עובד בדפדפן שלך דרך התוסף.",
+         "en": "The agent works in your own browser through the extension."
+        },
+        "on": false
+       },
+       {
+        "id": "knowledge",
+        "pages": [
+         "#/knowledge"
+        ],
+        "icon": "📚",
+        "downloadGb": 0,
+        "title": {
+         "he": "ידע",
+         "en": "Knowledge"
+        },
+        "description": {
+         "he": "תיקיות ודפים שלך שהמודלים מחפשים בהם, עם מקורות.",
+         "en": "Your folders and pages, searchable by the models, with sources."
+        },
+        "on": true
+       }
+      ],
+      "simple": false
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "method": "GET",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".apps-group"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "AppsPageError",
+   "title": "כל הכלים כשהשרת לא עונה: האריחים מהתפריט נשארים, בלי חלקים כבויים ובלי ״יכולות בצ'אט״, בלי הודעת שגיאה",
+   "titleEn": "All tools when the server does not answer: the menu's tiles stay, with no off parts and no In your chats, and no error line",
+   "route": "#/apps",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 3000
+   },
+   "mocks": [
+    {
+     "url": "**/api/parts",
+     "abort": true
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "abort": true
+    },
+    {
+     "url": "**/api/gemini-reader/waiting",
+     "abort": true
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".apps-group"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "AppsPageLongHe",
+   "title": "כל הכלים עם עמוד פלאגין ששמו ארוך בעברית: השם והשורה נשברים בתוך האריח והכוכב נשאר במקומו",
+   "titleEn": "All tools with a plugin page with a long Hebrew name: the name and line wrap inside the tile and the star stays put",
+   "route": "#/apps",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 2600,
+    "phone": 6000
+   },
+   "mocks": [
+    {
+     "url": "**/api/plugins/ui",
+     "method": "GET",
+     "json": {
+      "pages": [
+       {
+        "pluginId": "team-notes",
+        "id": "main",
+        "title": "מחברת הערות משותפת לכל הפרויקטים של הצוות, עם תיוג, חיפוש מלא והיסטוריית שינויים",
+        "icon": "🗒",
+        "file": "ui/index.html"
+       }
+      ],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".apps-group"
+    },
+    {
+     "click": ".apps-show-all",
+     "optional": true
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "AppsPageEn",
+   "title": "כל הכלים באנגלית (LTR): All tools, האריחים, Turn on ו-In your chats",
+   "titleEn": "All tools in English (LTR): the tiles, Turn on and In your chats",
+   "route": "#/apps",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1400,
+    "phone": 3000
+   },
+   "steps": [
+    {
+     "wait": ".apps-group"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,2114 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-04T18:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/task-inbox",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 5,
+     "dailyCap": 10,
+     "maxMinutes": 120,
+     "model": "",
+     "allowedPaths": [
+      "apps/**",
+      "packages/**"
+     ],
+     "forbiddenPaths": [],
+     "commands": [
+      "pnpm -s typecheck",
+      "pnpm -s lint"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0,
+     "askBeforeNext": {
+      "antigravity": true,
+      "local": false
+     },
+     "opencode": {
+      "enabled": true,
+      "small": "opencode-go/mimo-v2.6-flash",
+      "strong": "opencode-go/mimo-v2.6-pro",
+      "dailyCap": 15
+     },
+     "claude": {
+      "enabled": true,
+      "askRun": true,
+      "dailyCap": 5,
+      "fiveHourMax": 80,
+      "weekMax": 85,
+      "model": ""
+     },
+     "loop": true
+    },
+    "today": {
+     "date": "2026-11-24",
+     "used": 1
+    },
+    "busy": {
+     "free": true,
+     "reasons": []
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "models": [],
+    "opencode": {
+     "ready": true,
+     "used": 3,
+     "models": [
+      "opencode-go/mimo-v2.6-flash",
+      "opencode-go/mimo-v2.6-pro"
+     ]
+    },
+    "claude": {
+     "installed": true,
+     "loggedIn": true,
+     "account": "subscription",
+     "used": 1,
+     "quota": {
+      "at": {
+       "$agoMs": "5m"
+      },
+      "fiveHour": {
+       "usedPercentage": 12,
+       "resetsAt": {
+        "$inMs": "3h"
+       }
+      },
+      "sevenDay": {
+       "usedPercentage": 38,
+       "resetsAt": {
+        "$inMs": "7h"
+       }
+      }
+     }
+    },
+    "loop": {
+     "state": "running"
+    },
+    "tasks": [
+     {
+      "id": "r-20261204-02",
+      "title": "טלמטריה ב-Electron על Node 20",
+      "executor": "opencode",
+      "runBy": "opencode",
+      "status": "done",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "endedAt": {
+       "$agoMs": "40m"
+      }
+     },
+     {
+      "id": "r-20261204-14",
+      "title": "מחקר 14: סיכום מתחרים למנהל משימות",
+      "executor": "gemini",
+      "runBy": "gemini",
+      "status": "done",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "endedAt": {
+       "$agoMs": "3h"
+      }
+     },
+     {
+      "id": "r-20261204-09",
+      "title": "כפתור 'נקה הכל' ברשימת ההורדות",
+      "executor": "local",
+      "runBy": "local",
+      "status": "done",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "endedAt": {
+       "$agoMs": "6h"
+      }
+     },
+     {
+      "id": "r-20261204-11",
+      "title": "תרגום מסך הבריאות לאנגלית",
+      "executor": "ghostcli",
+      "runBy": "ghostcli",
+      "status": "partial",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "endedAt": {
+       "$agoMs": "5h"
+      }
+     },
+     {
+      "id": "r-20261203-72",
+      "title": "פיצול בדיקות inbox-runner לקבצים קטנים",
+      "executor": "opencode",
+      "runBy": "opencode",
+      "status": "failed",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "endedAt": {
+       "$agoMs": "2h"
+      },
+      "note": "No output"
+     },
+     {
+      "id": "r-20261204-05",
+      "title": "מנהל דיסק: סורק MFT ב-Rust",
+      "executor": "claude",
+      "runBy": "claude",
+      "status": "waiting",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "size": "L",
+      "runAsk": {
+       "requestId": "a1",
+       "at": {
+        "$agoMs": "10m"
+       },
+       "until": {
+        "$inMs": "20m"
+       },
+       "left": 3
+      }
+     },
+     {
+      "id": "r-20261204-06",
+      "title": "בדיקת פרטיות לקבצי המחקר",
+      "executor": "local",
+      "runBy": "local",
+      "status": "needs-approval",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude"
+     },
+     {
+      "id": "r-20261204-07",
+      "title": "כרטיס ספקים בצ'אט",
+      "executor": "opencode",
+      "runBy": "opencode",
+      "status": "running",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "plan": [
+       {
+        "content": "a",
+        "status": "completed"
+       },
+       {
+        "content": "b",
+        "status": "in_progress"
+       },
+       {
+        "content": "c",
+        "status": "pending"
+       }
+      ],
+      "startedAt": {
+       "$agoMs": "2h"
+      }
+     },
+     {
+      "id": "r-20261204-08",
+      "title": "שורת 'לא הותקן' בדף העדכונים",
+      "executor": "gemini-code",
+      "runBy": "gemini-code",
+      "status": "waiting",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "queued": 1
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox?*",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 5,
+     "dailyCap": 10,
+     "maxMinutes": 120,
+     "model": "",
+     "allowedPaths": [
+      "apps/**",
+      "packages/**"
+     ],
+     "forbiddenPaths": [],
+     "commands": [
+      "pnpm -s typecheck",
+      "pnpm -s lint"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0,
+     "askBeforeNext": {
+      "antigravity": true,
+      "local": false
+     },
+     "opencode": {
+      "enabled": true,
+      "small": "opencode-go/mimo-v2.6-flash",
+      "strong": "opencode-go/mimo-v2.6-pro",
+      "dailyCap": 15
+     },
+     "claude": {
+      "enabled": true,
+      "askRun": true,
+      "dailyCap": 5,
+      "fiveHourMax": 80,
+      "weekMax": 85,
+      "model": ""
+     },
+     "loop": true
+    },
+    "today": {
+     "date": "2026-11-24",
+     "used": 1
+    },
+    "busy": {
+     "free": true,
+     "reasons": []
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "models": [],
+    "opencode": {
+     "ready": true,
+     "used": 3,
+     "models": [
+      "opencode-go/mimo-v2.6-flash",
+      "opencode-go/mimo-v2.6-pro"
+     ]
+    },
+    "claude": {
+     "installed": true,
+     "loggedIn": true,
+     "account": "subscription",
+     "used": 1,
+     "quota": {
+      "at": {
+       "$agoMs": "5m"
+      },
+      "fiveHour": {
+       "usedPercentage": 12,
+       "resetsAt": {
+        "$inMs": "3h"
+       }
+      },
+      "sevenDay": {
+       "usedPercentage": 38,
+       "resetsAt": {
+        "$inMs": "7h"
+       }
+      }
+     }
+    },
+    "loop": {
+     "state": "running"
+    },
+    "tasks": [
+     {
+      "id": "r-20261204-02",
+      "title": "טלמטריה ב-Electron על Node 20",
+      "executor": "opencode",
+      "runBy": "opencode",
+      "status": "done",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "endedAt": {
+       "$agoMs": "40m"
+      }
+     },
+     {
+      "id": "r-20261204-14",
+      "title": "מחקר 14: סיכום מתחרים למנהל משימות",
+      "executor": "gemini",
+      "runBy": "gemini",
+      "status": "done",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "endedAt": {
+       "$agoMs": "3h"
+      }
+     },
+     {
+      "id": "r-20261204-09",
+      "title": "כפתור 'נקה הכל' ברשימת ההורדות",
+      "executor": "local",
+      "runBy": "local",
+      "status": "done",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "endedAt": {
+       "$agoMs": "6h"
+      }
+     },
+     {
+      "id": "r-20261204-11",
+      "title": "תרגום מסך הבריאות לאנגלית",
+      "executor": "ghostcli",
+      "runBy": "ghostcli",
+      "status": "partial",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "endedAt": {
+       "$agoMs": "5h"
+      }
+     },
+     {
+      "id": "r-20261203-72",
+      "title": "פיצול בדיקות inbox-runner לקבצים קטנים",
+      "executor": "opencode",
+      "runBy": "opencode",
+      "status": "failed",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "endedAt": {
+       "$agoMs": "2h"
+      },
+      "note": "No output"
+     },
+     {
+      "id": "r-20261204-05",
+      "title": "מנהל דיסק: סורק MFT ב-Rust",
+      "executor": "claude",
+      "runBy": "claude",
+      "status": "waiting",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "size": "L",
+      "runAsk": {
+       "requestId": "a1",
+       "at": {
+        "$agoMs": "10m"
+       },
+       "until": {
+        "$inMs": "20m"
+       },
+       "left": 3
+      }
+     },
+     {
+      "id": "r-20261204-06",
+      "title": "בדיקת פרטיות לקבצי המחקר",
+      "executor": "local",
+      "runBy": "local",
+      "status": "needs-approval",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude"
+     },
+     {
+      "id": "r-20261204-07",
+      "title": "כרטיס ספקים בצ'אט",
+      "executor": "opencode",
+      "runBy": "opencode",
+      "status": "running",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "plan": [
+       {
+        "content": "a",
+        "status": "completed"
+       },
+       {
+        "content": "b",
+        "status": "in_progress"
+       },
+       {
+        "content": "c",
+        "status": "pending"
+       }
+      ],
+      "startedAt": {
+       "$agoMs": "2h"
+      }
+     },
+     {
+      "id": "r-20261204-08",
+      "title": "שורת 'לא הותקן' בדף העדכונים",
+      "executor": "gemini-code",
+      "runBy": "gemini-code",
+      "status": "waiting",
+      "base": "origin/main",
+      "risk": "low",
+      "from": "claude",
+      "queued": 1
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox/work-list",
+   "json": {
+    "items": []
+   }
+  },
+  {
+   "url": "**/api/approvals",
+   "json": [
+    {
+     "conversationId": "c1",
+     "requestId": "q1",
+     "kind": "chat",
+     "title": "בדיקה: פרויקט Unity",
+     "tool": "run_command",
+     "preview": "pnpm -s typecheck",
+     "at": {
+      "$ago": "5m"
+     }
+    },
+    {
+     "conversationId": "c2",
+     "requestId": "q2",
+     "kind": "chat",
+     "title": "תיקון בדף ההורדות",
+     "tool": "write_file",
+     "preview": "apps/web/src/pages/DownloadsPage.tsx (+12 −3)",
+     "at": {
+      "$ago": "2m"
+     }
+    }
+   ]
+  },
+  {
+   "url": "**/api/lead-chat/channel",
+   "json": [
+    {
+     "id": "ab12cd34",
+     "at": {
+      "$agoMs": "12m"
+     },
+     "from": "lead",
+     "kind": "task-too-big",
+     "read": false,
+     "text": "Task r-20261204-05 \"מנהל דיסק: סורק MFT ב-Rust\" (L) is routed to Claude Code but the quota guard holds it: Claude's weekly usage is at 96% (KesherAI stops at 95%). Take it in a session, split it, or move it to another executor."
+    },
+    {
+     "id": "ef56ab78",
+     "at": {
+      "$agoMs": "5m"
+     },
+     "from": "claude",
+     "kind": "reply",
+     "read": true,
+     "text": "קיבלתי. אפצל את סורק ה-MFT לשלוש משימות S ואעביר אותן ל-OpenCode."
+    }
+   ]
+  },
+  {
+   "url": "**/api/lead-chat/morning",
+   "method": "GET",
+   "json": {
+    "proposals": [
+     {
+      "id": "split:r-20261204-05",
+      "kind": "split",
+      "action": {
+       "type": "split",
+       "id": "r-20261204-05"
+      },
+      "task": {
+       "id": "r-20261204-05",
+       "title": "מנהל דיסק: סורק MFT ב-Rust"
+      },
+      "reason": {
+       "he": "משימה בגודל L שמחכה יותר מיומיים: עדיף לפצל לחלקים קטנים",
+       "en": "An L task waiting over two days: better split into small parts"
+      },
+      "at": {
+       "$agoMs": "1h"
+      }
+     },
+     {
+      "id": "close:r-20261204-08:dup:r-20261204-09",
+      "kind": "close",
+      "action": {
+       "type": "close",
+       "id": "r-20261204-08",
+       "duplicateOf": "r-20261204-09"
+      },
+      "task": {
+       "id": "r-20261204-08",
+       "title": "שורת 'לא הותקן' בדף העדכונים"
+      },
+      "reason": {
+       "he": "כפילות של משימה קיימת: \"כפתור 'נקה הכל' ברשימת ההורדות\"",
+       "en": "Duplicate of an existing task: \"'Clear all' button in the downloads list\""
+      },
+      "at": {
+       "$agoMs": "1h"
+      }
+     }
+    ],
+    "remembered": 3
+   }
+  },
+  {
+   "url": "**/api/lead-chat/live*",
+   "body": "data: {\"card\":{\"id\":\"c1\",\"at\":1796404200000,\"kind\":\"started\",\"title\":\"כרטיס ספקים בצ'אט\",\"detail\":\"OpenCode\",\"path\":\"#/task-inbox?task=r-20261204-07\"}}\n\ndata: {\"card\":{\"id\":\"c2\",\"at\":1796404800000,\"kind\":\"done\",\"title\":\"טלמטריה ב-Electron על Node 20\",\"detail\":\"3 קבצים, הבדיקות עברו\",\"path\":\"#/task-inbox?task=r-20261204-02\"}}\n\ndata: {\"card\":{\"id\":\"c3\",\"at\":1796405400000,\"kind\":\"step\",\"title\":\"כרטיס ספקים בצ'אט\",\"step\":{\"n\":2,\"m\":3},\"path\":\"#/task-inbox?task=r-20261204-07\"}}\n\ndata: {\"card\":{\"id\":\"c4\",\"at\":1796406000000,\"kind\":\"failed\",\"title\":\"פיצול בדיקות inbox-runner לקבצים קטנים\",\"detail\":\"No output\",\"path\":\"#/task-inbox?task=r-20261203-72\"}}\n\ndata: {\"card\":{\"id\":\"c5\",\"at\":1796406480000,\"kind\":\"quota\",\"title\":\"מנהל דיסק: סורק MFT ב-Rust\",\"detail\":\"המכסה השבועית של קלוד ב-96%\"}}\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/updates/ready",
+   "json": {
+    "chats": 0,
+    "selfWork": false,
+    "downloads": 0,
+    "updating": false,
+    "agentTask": "כרטיס ספקים בצ'אט",
+    "whenFree": true,
+    "wait": {
+     "waitingSince": {
+      "$agoMs": "50m"
+     },
+     "blockedBy": [
+      "משימת סוכן רצה"
+     ]
+    },
+    "guard": null
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "LeadSurfaceCard",
+   "title": "שיחת ניהול בצ'אט: הכרטיס אחרי lead_status — \"2 מחכות · רצות · צריכות אותך\" ושני אישורים עם אשר / דחה",
+   "titleEn": "Lead chat in a chat: the card after lead_status: the waiting/running/need-you counts and two approvals with Approve / Deny",
+   "route": "#/c/lsb1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/lsb1",
+     "method": "GET",
+     "json": {
+      "id": "lsb1",
+      "projectId": null,
+      "title": "מה מחכה בפרויקט",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "lsb1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה מחכה לי בפרויקט?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "lsb",
+        "name": "lead_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "lsb",
+        "name": "lead_status",
+        "ok": true,
+        "output": "Waiting: 2 ... Need the owner: 4 (2 approvals in chats).",
+        "surface": {
+         "kind": "lead-status",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "ארבעה דברים מחכים לך: שני אישורים בצ'אטים, משימה שמחכה לאישור ומשימה שנכשלה. אפשר לאשר כאן בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".lead-surface-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "LeadSurfaceCardMany",
+   "title": "שיחת ניהול בצ'אט: חמישה אישורים — שלושה בכרטיס ו\"ועוד 2 בפאנל\"",
+   "titleEn": "Lead chat in a chat: five approvals: three on the card and \"and 2 more in the panel\"",
+   "route": "#/c/lsb1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/approvals",
+     "json": [
+      {
+       "conversationId": "c1",
+       "requestId": "q1",
+       "kind": "chat",
+       "title": "בדיקה: פרויקט Unity",
+       "tool": "run_command",
+       "preview": "pnpm -s typecheck",
+       "at": {
+        "$ago": "5m"
+       }
+      },
+      {
+       "conversationId": "c2",
+       "requestId": "q2",
+       "kind": "chat",
+       "title": "תיקון בדף ההורדות",
+       "tool": "write_file",
+       "preview": "apps/web/src/pages/DownloadsPage.tsx (+12 −3)",
+       "at": {
+        "$ago": "4m"
+       }
+      },
+      {
+       "conversationId": "c3",
+       "requestId": "q3",
+       "kind": "chat",
+       "title": "ניקוי תיקיית temp",
+       "tool": "delete_file",
+       "preview": "D:/KesherAI/temp/old-renders (412 MB)",
+       "at": {
+        "$ago": "3m"
+       }
+      },
+      {
+       "conversationId": "c4",
+       "requestId": "q4",
+       "kind": "control",
+       "title": "שליטה במחשב: פתיחת Steam",
+       "tool": "open_app",
+       "preview": "Steam",
+       "at": {
+        "$ago": "2m"
+       }
+      },
+      {
+       "conversationId": "c5",
+       "requestId": "q5",
+       "kind": "chat",
+       "title": "התקנת חבילה",
+       "tool": "run_command",
+       "preview": "pnpm add -D @types/node",
+       "at": {
+        "$ago": "1m"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations/lsb1",
+     "method": "GET",
+     "json": {
+      "id": "lsb1",
+      "projectId": null,
+      "title": "מה מחכה בפרויקט",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "lsb1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה מחכה לי בפרויקט?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "lsb",
+        "name": "lead_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "lsb",
+        "name": "lead_status",
+        "ok": true,
+        "output": "Waiting: 2 ... Need the owner: 4 (2 approvals in chats).",
+        "surface": {
+         "kind": "lead-status",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "ארבעה דברים מחכים לך: שני אישורים בצ'אטים, משימה שמחכה לאישור ומשימה שנכשלה. אפשר לאשר כאן בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".lead-surface-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "LeadSurfaceCardQuiet",
+   "title": "שיחת ניהול בצ'אט: אין כלום — \"0 מחכות · 0 רצות · 0 צריכות אותך\" ובלי רשימת אישורים",
+   "titleEn": "Lead chat in a chat: nothing waits: \"0 waiting · 0 running · 0 need you\" and no approvals list",
+   "route": "#/c/lsb1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 760,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 5,
+       "dailyCap": 10,
+       "maxMinutes": 120,
+       "model": "",
+       "allowedPaths": [
+        "apps/**",
+        "packages/**"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s lint"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "askBeforeNext": {
+        "antigravity": true,
+        "local": false
+       },
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 15
+       },
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "dailyCap": 5,
+        "fiveHourMax": 80,
+        "weekMax": 85,
+        "model": ""
+       },
+       "loop": true
+      },
+      "today": {
+       "date": "2026-11-24",
+       "used": 1
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "models": [],
+      "opencode": {
+       "ready": true,
+       "used": 3,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro"
+       ]
+      },
+      "claude": {
+       "installed": true,
+       "loggedIn": true,
+       "account": "subscription",
+       "used": 1
+      },
+      "loop": {
+       "state": "idle"
+      },
+      "tasks": []
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 5,
+       "dailyCap": 10,
+       "maxMinutes": 120,
+       "model": "",
+       "allowedPaths": [
+        "apps/**",
+        "packages/**"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s lint"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "askBeforeNext": {
+        "antigravity": true,
+        "local": false
+       },
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 15
+       },
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "dailyCap": 5,
+        "fiveHourMax": 80,
+        "weekMax": 85,
+        "model": ""
+       },
+       "loop": true
+      },
+      "today": {
+       "date": "2026-11-24",
+       "used": 1
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "models": [],
+      "opencode": {
+       "ready": true,
+       "used": 3,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro"
+       ]
+      },
+      "claude": {
+       "installed": true,
+       "loggedIn": true,
+       "account": "subscription",
+       "used": 1
+      },
+      "loop": {
+       "state": "idle"
+      },
+      "tasks": []
+     }
+    },
+    {
+     "url": "**/api/task-inbox/work-list",
+     "json": {
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/approvals",
+     "json": []
+    },
+    {
+     "url": "**/api/lead-chat/channel",
+     "json": []
+    },
+    {
+     "url": "**/api/lead-chat/morning",
+     "method": "GET",
+     "json": {
+      "proposals": [],
+      "remembered": 0
+     }
+    },
+    {
+     "url": "**/api/lead-chat/live*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/updates/ready",
+     "json": {
+      "chats": 0,
+      "selfWork": false,
+      "downloads": 0,
+      "updating": false,
+      "whenFree": false,
+      "guard": null
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb1",
+     "method": "GET",
+     "json": {
+      "id": "lsb1",
+      "projectId": null,
+      "title": "מה מחכה בפרויקט",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "lsb1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה מחכה לי בפרויקט?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "lsb",
+        "name": "lead_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "lsb",
+        "name": "lead_status",
+        "ok": true,
+        "output": "Waiting: 2 ... Need the owner: 4 (2 approvals in chats).",
+        "surface": {
+         "kind": "lead-status",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "ארבעה דברים מחכים לך: שני אישורים בצ'אטים, משימה שמחכה לאישור ומשימה שנכשלה. אפשר לאשר כאן בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".lead-surface-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "LeadSurfaceCardLoading",
+   "title": "שיחת ניהול בצ'אט, טוען: הכרטיס מופיע מיד עם אפסים עד שהמחשב עונה",
+   "titleEn": "Lead chat in a chat, loading: the card shows at once with zeros until the PC answers",
+   "route": "#/c/lsb1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 760,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 5,
+       "dailyCap": 10,
+       "maxMinutes": 120,
+       "model": "",
+       "allowedPaths": [
+        "apps/**",
+        "packages/**"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s lint"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "askBeforeNext": {
+        "antigravity": true,
+        "local": false
+       },
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 15
+       },
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "dailyCap": 5,
+        "fiveHourMax": 80,
+        "weekMax": 85,
+        "model": ""
+       },
+       "loop": true
+      },
+      "today": {
+       "date": "2026-11-24",
+       "used": 1
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "models": [],
+      "opencode": {
+       "ready": true,
+       "used": 3,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro"
+       ]
+      },
+      "claude": {
+       "installed": true,
+       "loggedIn": true,
+       "account": "subscription",
+       "used": 1
+      },
+      "loop": {
+       "state": "idle"
+      },
+      "tasks": []
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 5,
+       "dailyCap": 10,
+       "maxMinutes": 120,
+       "model": "",
+       "allowedPaths": [
+        "apps/**",
+        "packages/**"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s lint"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "askBeforeNext": {
+        "antigravity": true,
+        "local": false
+       },
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 15
+       },
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "dailyCap": 5,
+        "fiveHourMax": 80,
+        "weekMax": 85,
+        "model": ""
+       },
+       "loop": true
+      },
+      "today": {
+       "date": "2026-11-24",
+       "used": 1
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "models": [],
+      "opencode": {
+       "ready": true,
+       "used": 3,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro"
+       ]
+      },
+      "claude": {
+       "installed": true,
+       "loggedIn": true,
+       "account": "subscription",
+       "used": 1
+      },
+      "loop": {
+       "state": "idle"
+      },
+      "tasks": []
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/task-inbox/work-list",
+     "json": {
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/approvals",
+     "json": [],
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/lead-chat/channel",
+     "json": []
+    },
+    {
+     "url": "**/api/lead-chat/morning",
+     "method": "GET",
+     "json": {
+      "proposals": [],
+      "remembered": 0
+     }
+    },
+    {
+     "url": "**/api/lead-chat/live*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/updates/ready",
+     "json": {
+      "chats": 0,
+      "selfWork": false,
+      "downloads": 0,
+      "updating": false,
+      "whenFree": false,
+      "guard": null
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb1",
+     "method": "GET",
+     "json": {
+      "id": "lsb1",
+      "projectId": null,
+      "title": "מה מחכה בפרויקט",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "lsb1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה מחכה לי בפרויקט?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "lsb",
+        "name": "lead_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "lsb",
+        "name": "lead_status",
+        "ok": true,
+        "output": "Waiting: 2 ... Need the owner: 4 (2 approvals in chats).",
+        "surface": {
+         "kind": "lead-status",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "ארבעה דברים מחכים לך: שני אישורים בצ'אטים, משימה שמחכה לאישור ומשימה שנכשלה. אפשר לאשר כאן בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".lead-surface-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "LeadSurfacePanel",
+   "title": "שיחת ניהול בצ'אט: \"פתיחה\" פותחת את החלק החי בפאנל (מסך מלא בטלפון) עם \"לשיחת הניהול\"",
+   "titleEn": "Lead chat in a chat: Open shows the live part in the panel (full screen on the phone) with \"Open the lead chat\"",
+   "route": "#/c/lsb1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/lsb1",
+     "method": "GET",
+     "json": {
+      "id": "lsb1",
+      "projectId": null,
+      "title": "מה מחכה בפרויקט",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "lsb1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה מחכה לי בפרויקט?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "lsb",
+        "name": "lead_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "lsb",
+        "name": "lead_status",
+        "ok": true,
+        "output": "Waiting: 2 ... Need the owner: 4 (2 approvals in chats).",
+        "surface": {
+         "kind": "lead-status",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "ארבעה דברים מחכים לך: שני אישורים בצ'אטים, משימה שמחכה לאישור ומשימה שנכשלה. אפשר לאשר כאן בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".lead-surface-card"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": ".lead-surface-card .row button"
+    },
+    {
+     "wait": ".fl-sf .lead-live"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "LeadSurfaceApproveError",
+   "title": "שיחת ניהול בצ'אט: \"אשר\" נכשל — הודעה קופצת עם הסיבה, והאישור נשאר בכרטיס",
+   "titleEn": "Lead chat in a chat: Approve failed: a toast with the reason, and the approval stays on the card",
+   "route": "#/c/lsb1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/inbox/answer",
+     "method": "POST",
+     "status": 409,
+     "json": {
+      "error": "הבקשה כבר נענתה בצ'אט עצמו"
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb1",
+     "method": "GET",
+     "json": {
+      "id": "lsb1",
+      "projectId": null,
+      "title": "מה מחכה בפרויקט",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "lsb1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה מחכה לי בפרויקט?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "lsb",
+        "name": "lead_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "lsb",
+        "name": "lead_status",
+        "ok": true,
+        "output": "Waiting: 2 ... Need the owner: 4 (2 approvals in chats).",
+        "surface": {
+         "kind": "lead-status",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "ארבעה דברים מחכים לך: שני אישורים בצ'אטים, משימה שמחכה לאישור ומשימה שנכשלה. אפשר לאשר כאן בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".lead-surface-card .lead-approval"
+    },
+    {
+     "click": ".lead-surface-card .lead-approval button.primary"
+    },
+    {
+     "wait": ".toast"
+    }
+   ]
+  },
+  {
+   "id": "LeadSurfaceApproved",
+   "title": "שיחת ניהול בצ'אט: אחרי \"אשר\" — האישור נשלח בלי הודעה בצ'אט ובלי תור למודל, נשאר אישור אחד",
+   "titleEn": "Lead chat in a chat: after Approve: sent with no chat message and no model turn, one approval left",
+   "route": "#/c/lsb1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/inbox/answer",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb1",
+     "method": "GET",
+     "json": {
+      "id": "lsb1",
+      "projectId": null,
+      "title": "מה מחכה בפרויקט",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "lsb1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה מחכה לי בפרויקט?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "lsb",
+        "name": "lead_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "lsb",
+        "name": "lead_status",
+        "ok": true,
+        "output": "Waiting: 2 ... Need the owner: 4 (2 approvals in chats).",
+        "surface": {
+         "kind": "lead-status",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "ארבעה דברים מחכים לך: שני אישורים בצ'אטים, משימה שמחכה לאישור ומשימה שנכשלה. אפשר לאשר כאן בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".lead-surface-card .lead-approval"
+    },
+    {
+     "click": ".lead-surface-card .lead-approval button.primary"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "LeadSurfaceCardEn",
+   "title": "שיחת ניהול בצ'אט באנגלית: הכרטיס עם המונים ושני אישורים",
+   "titleEn": "Lead chat in a chat in English: the card with the counts and two approvals",
+   "route": "#/c/lsb2",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/lsb2",
+     "method": "GET",
+     "json": {
+      "id": "lsb2",
+      "projectId": null,
+      "title": "Project status",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "lsb2",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "What is waiting for me in the project?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "lsb",
+        "name": "lead_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "lsb",
+        "name": "lead_status",
+        "ok": true,
+        "output": "Waiting: 2 ... Need the owner: 4 (2 approvals in chats).",
+        "surface": {
+         "kind": "lead-status",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Four things wait for you: two approvals in chats, a task waiting for approval and a failed task. You can approve here on the card."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb2/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".lead-surface-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "LeadSurfaceCardManyEn",
+   "title": "שיחת ניהול בצ'אט באנגלית: חמישה אישורים, \"and 2 more in the panel\"",
+   "titleEn": "Lead chat in a chat in English: five approvals, \"and 2 more in the panel\"",
+   "route": "#/c/lsb2",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/approvals",
+     "json": [
+      {
+       "conversationId": "c1",
+       "requestId": "q1",
+       "kind": "chat",
+       "title": "Check: Unity project",
+       "tool": "run_command",
+       "preview": "pnpm -s typecheck",
+       "at": {
+        "$ago": "5m"
+       }
+      },
+      {
+       "conversationId": "c2",
+       "requestId": "q2",
+       "kind": "chat",
+       "title": "Fix on the downloads page",
+       "tool": "write_file",
+       "preview": "apps/web/src/pages/DownloadsPage.tsx (+12 −3)",
+       "at": {
+        "$ago": "4m"
+       }
+      },
+      {
+       "conversationId": "c3",
+       "requestId": "q3",
+       "kind": "chat",
+       "title": "Clean the temp folder",
+       "tool": "delete_file",
+       "preview": "D:/KesherAI/temp/old-renders (412 MB)",
+       "at": {
+        "$ago": "3m"
+       }
+      },
+      {
+       "conversationId": "c4",
+       "requestId": "q4",
+       "kind": "control",
+       "title": "PC control: open Steam",
+       "tool": "open_app",
+       "preview": "Steam",
+       "at": {
+        "$ago": "2m"
+       }
+      },
+      {
+       "conversationId": "c5",
+       "requestId": "q5",
+       "kind": "chat",
+       "title": "Install a package",
+       "tool": "run_command",
+       "preview": "pnpm add -D @types/node",
+       "at": {
+        "$ago": "1m"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations/lsb2",
+     "method": "GET",
+     "json": {
+      "id": "lsb2",
+      "projectId": null,
+      "title": "Project status",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "lsb2",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "What is waiting for me in the project?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "lsb",
+        "name": "lead_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "lsb",
+        "name": "lead_status",
+        "ok": true,
+        "output": "Waiting: 2 ... Need the owner: 4 (2 approvals in chats).",
+        "surface": {
+         "kind": "lead-status",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Four things wait for you: two approvals in chats, a task waiting for approval and a failed task. You can approve here on the card."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/lsb2/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".lead-surface-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

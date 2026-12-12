@@ -1,0 +1,851 @@
+{
+ "group": "Kesher Companion · Connection",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CompanionConnectionDefault",
+   "title": "חיבור מקומי: \"מחובר ועונה\", הכתובת 127.0.0.1:47231 עם העתק, המפתח מוסתר בנקודות עם הצג והעתק",
+   "titleEn": "Local connection: \"Connected, answering\", the address 127.0.0.1:47231 with Copy, the key masked with Show and Copy",
+   "route": "#/companion",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/companion/status",
+     "json": {
+      "at": 1765360800000,
+      "companion": {
+       "version": "0.6.560",
+       "pid": 4120,
+       "startedAt": 1765353600000
+      },
+      "app": {
+       "running": true,
+       "apiAnswering": true,
+       "version": "0.6.560"
+      },
+      "disk": {
+       "drive": "C:",
+       "freeBytes": 229780750336,
+       "lowForUpdate": false
+      },
+      "watchdog": {
+       "used": 0,
+       "max": 3,
+       "stoppedByUser": false
+      },
+      "update": {
+       "phase": "idle",
+       "latest": "0.6.560",
+       "available": false
+      },
+      "autostart": true,
+      "system": "win32"
+     }
+    },
+    {
+     "url": "**/api/companion/command",
+     "method": "POST",
+     "json": {
+      "ok": true,
+      "say": {
+       "en": "OK",
+       "he": "בוצע"
+      },
+      "chat": {
+       "busy": false,
+       "folders": [
+        "D:\\Projects\\fox-platformer",
+        "D:\\Games\\DungeonKeep"
+       ],
+       "folder": "D:\\Projects\\fox-platformer",
+       "progress": []
+      }
+     }
+    },
+    {
+     "url": "**/api/companion/remote",
+     "json": {
+      "linked": true,
+      "url": "https://hub.kesher.ai",
+      "lastPollAt": 1765360740000
+     }
+    },
+    {
+     "url": "**/api/companion/connection",
+     "json": {
+      "available": true,
+      "canReveal": true,
+      "address": "http://127.0.0.1:47231"
+     }
+    },
+    {
+     "url": "**/api/companion/connection/key",
+     "method": "POST",
+     "json": {
+      "key": "EXAMPLE-KEY-not-a-real-secret"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section[aria-label] code"
+    },
+    {
+     "top": "section[aria-label] code"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CompanionConnectionShown",
+   "title": "חיבור מקומי אחרי \"הצג\": מפתח לדוגמה גלוי (לא אמיתי) והכפתור \"הסתר\"",
+   "titleEn": "Local connection after Show: an example key in view (not real) and the Hide button",
+   "route": "#/companion",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/companion/status",
+     "json": {
+      "at": 1765360800000,
+      "companion": {
+       "version": "0.6.560",
+       "pid": 4120,
+       "startedAt": 1765353600000
+      },
+      "app": {
+       "running": true,
+       "apiAnswering": true,
+       "version": "0.6.560"
+      },
+      "disk": {
+       "drive": "C:",
+       "freeBytes": 229780750336,
+       "lowForUpdate": false
+      },
+      "watchdog": {
+       "used": 0,
+       "max": 3,
+       "stoppedByUser": false
+      },
+      "update": {
+       "phase": "idle",
+       "latest": "0.6.560",
+       "available": false
+      },
+      "autostart": true,
+      "system": "win32"
+     }
+    },
+    {
+     "url": "**/api/companion/command",
+     "method": "POST",
+     "json": {
+      "ok": true,
+      "say": {
+       "en": "OK",
+       "he": "בוצע"
+      },
+      "chat": {
+       "busy": false,
+       "folders": [
+        "D:\\Projects\\fox-platformer",
+        "D:\\Games\\DungeonKeep"
+       ],
+       "folder": "D:\\Projects\\fox-platformer",
+       "progress": []
+      }
+     }
+    },
+    {
+     "url": "**/api/companion/remote",
+     "json": {
+      "linked": true,
+      "url": "https://hub.kesher.ai",
+      "lastPollAt": 1765360740000
+     }
+    },
+    {
+     "url": "**/api/companion/connection",
+     "json": {
+      "available": true,
+      "canReveal": true,
+      "address": "http://127.0.0.1:47231"
+     }
+    },
+    {
+     "url": "**/api/companion/connection/key",
+     "method": "POST",
+     "json": {
+      "key": "EXAMPLE-KEY-not-a-real-secret"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section[aria-label] code"
+    },
+    {
+     "top": "section[aria-label] code"
+    },
+    {
+     "click": "section[aria-label] button[aria-pressed]"
+    },
+    {
+     "wait": "section[aria-label] button[aria-pressed=true]"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CompanionConnectionRemote",
+   "title": "חיבור מקומי מרחוק: בלי שורת המפתח, \"המפתח מוצג ומועתק רק במחשב עצמו, לא מרחוק.\"",
+   "titleEn": "Local connection over remote: no key row, \"The key is shown and copied only on the computer itself, not over remote.\"",
+   "route": "#/companion",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/companion/status",
+     "json": {
+      "at": 1765360800000,
+      "companion": {
+       "version": "0.6.560",
+       "pid": 4120,
+       "startedAt": 1765353600000
+      },
+      "app": {
+       "running": true,
+       "apiAnswering": true,
+       "version": "0.6.560"
+      },
+      "disk": {
+       "drive": "C:",
+       "freeBytes": 229780750336,
+       "lowForUpdate": false
+      },
+      "watchdog": {
+       "used": 0,
+       "max": 3,
+       "stoppedByUser": false
+      },
+      "update": {
+       "phase": "idle",
+       "latest": "0.6.560",
+       "available": false
+      },
+      "autostart": true,
+      "system": "win32"
+     }
+    },
+    {
+     "url": "**/api/companion/command",
+     "method": "POST",
+     "json": {
+      "ok": true,
+      "say": {
+       "en": "OK",
+       "he": "בוצע"
+      },
+      "chat": {
+       "busy": false,
+       "folders": [
+        "D:\\Projects\\fox-platformer",
+        "D:\\Games\\DungeonKeep"
+       ],
+       "folder": "D:\\Projects\\fox-platformer",
+       "progress": []
+      }
+     }
+    },
+    {
+     "url": "**/api/companion/remote",
+     "json": {
+      "linked": true,
+      "url": "https://hub.kesher.ai",
+      "lastPollAt": 1765360740000
+     }
+    },
+    {
+     "url": "**/api/companion/connection",
+     "json": {
+      "available": true,
+      "canReveal": false,
+      "address": "http://127.0.0.1:47231"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section[aria-label] code"
+    },
+    {
+     "top": "section[aria-label] code"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CompanionConnectionNotAnswering",
+   "title": "חיבור מקומי כש-KesherAI לא עונה: המצב \"לא עונה\", הכתובת והמפתח נשארים",
+   "titleEn": "Local connection while KesherAI does not answer: status \"Not answering\", the address and key stay",
+   "route": "#/companion",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/companion/status",
+     "json": {
+      "at": 1765360800000,
+      "companion": {
+       "version": "0.6.560",
+       "pid": 4120,
+       "startedAt": 1765353600000
+      },
+      "app": {
+       "running": true,
+       "apiAnswering": false,
+       "version": "0.6.560"
+      },
+      "disk": {
+       "drive": "C:",
+       "freeBytes": 229780750336,
+       "lowForUpdate": false
+      },
+      "watchdog": {
+       "used": 0,
+       "max": 3,
+       "stoppedByUser": false
+      },
+      "update": {
+       "phase": "idle",
+       "latest": "0.6.560",
+       "available": false
+      },
+      "autostart": true,
+      "system": "win32"
+     }
+    },
+    {
+     "url": "**/api/companion/command",
+     "method": "POST",
+     "json": {
+      "ok": true,
+      "say": {
+       "en": "OK",
+       "he": "בוצע"
+      },
+      "chat": {
+       "busy": false,
+       "folders": [
+        "D:\\Projects\\fox-platformer",
+        "D:\\Games\\DungeonKeep"
+       ],
+       "folder": "D:\\Projects\\fox-platformer",
+       "progress": []
+      }
+     }
+    },
+    {
+     "url": "**/api/companion/remote",
+     "json": {
+      "linked": true,
+      "url": "https://hub.kesher.ai",
+      "lastPollAt": 1765360740000
+     }
+    },
+    {
+     "url": "**/api/companion/connection",
+     "json": {
+      "available": true,
+      "canReveal": true,
+      "address": "http://127.0.0.1:47231"
+     }
+    },
+    {
+     "url": "**/api/companion/connection/key",
+     "method": "POST",
+     "json": {
+      "key": "EXAMPLE-KEY-not-a-real-secret"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section[aria-label] code"
+    },
+    {
+     "top": "section[aria-label] code"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CompanionConnectionChecking",
+   "title": "חיבור מקומי בזמן שהסטטוס נטען: המצב \"בודק…\" עד שה-Companion עונה",
+   "titleEn": "Local connection while the status loads: status \"Checking…\" until the Companion answers",
+   "route": "#/companion",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/companion/status",
+     "json": {
+      "at": 1765360800000,
+      "companion": {
+       "version": "0.6.560",
+       "pid": 4120,
+       "startedAt": 1765353600000
+      },
+      "app": {
+       "running": true,
+       "apiAnswering": true,
+       "version": "0.6.560"
+      },
+      "disk": {
+       "drive": "C:",
+       "freeBytes": 229780750336,
+       "lowForUpdate": false
+      },
+      "watchdog": {
+       "used": 0,
+       "max": 3,
+       "stoppedByUser": false
+      },
+      "update": {
+       "phase": "idle",
+       "latest": "0.6.560",
+       "available": false
+      },
+      "autostart": true,
+      "system": "win32"
+     },
+     "delayMs": 20000
+    },
+    {
+     "url": "**/api/companion/command",
+     "method": "POST",
+     "json": {
+      "ok": true,
+      "say": {
+       "en": "OK",
+       "he": "בוצע"
+      },
+      "chat": {
+       "busy": false,
+       "folders": [
+        "D:\\Projects\\fox-platformer",
+        "D:\\Games\\DungeonKeep"
+       ],
+       "folder": "D:\\Projects\\fox-platformer",
+       "progress": []
+      }
+     }
+    },
+    {
+     "url": "**/api/companion/remote",
+     "json": {
+      "linked": true,
+      "url": "https://hub.kesher.ai",
+      "lastPollAt": 1765360740000
+     }
+    },
+    {
+     "url": "**/api/companion/connection",
+     "json": {
+      "available": true,
+      "canReveal": true,
+      "address": "http://127.0.0.1:47231"
+     }
+    },
+    {
+     "url": "**/api/companion/connection/key",
+     "method": "POST",
+     "json": {
+      "key": "EXAMPLE-KEY-not-a-real-secret"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section[aria-label] code"
+    },
+    {
+     "top": "section[aria-label] code"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CompanionConnectionLoading",
+   "title": "חיבור מקומי בטעינה: הכרטיס לא מוצג עד ש-/api/companion/connection עונה",
+   "titleEn": "Local connection loading: the card shows nothing until /api/companion/connection answers",
+   "route": "#/companion",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/companion/status",
+     "json": {
+      "at": 1765360800000,
+      "companion": {
+       "version": "0.6.560",
+       "pid": 4120,
+       "startedAt": 1765353600000
+      },
+      "app": {
+       "running": true,
+       "apiAnswering": true,
+       "version": "0.6.560"
+      },
+      "disk": {
+       "drive": "C:",
+       "freeBytes": 229780750336,
+       "lowForUpdate": false
+      },
+      "watchdog": {
+       "used": 0,
+       "max": 3,
+       "stoppedByUser": false
+      },
+      "update": {
+       "phase": "idle",
+       "latest": "0.6.560",
+       "available": false
+      },
+      "autostart": true,
+      "system": "win32"
+     }
+    },
+    {
+     "url": "**/api/companion/command",
+     "method": "POST",
+     "json": {
+      "ok": true,
+      "say": {
+       "en": "OK",
+       "he": "בוצע"
+      },
+      "chat": {
+       "busy": false,
+       "folders": [
+        "D:\\Projects\\fox-platformer",
+        "D:\\Games\\DungeonKeep"
+       ],
+       "folder": "D:\\Projects\\fox-platformer",
+       "progress": []
+      }
+     }
+    },
+    {
+     "url": "**/api/companion/remote",
+     "json": {
+      "linked": true,
+      "url": "https://hub.kesher.ai",
+      "lastPollAt": 1765360740000
+     }
+    },
+    {
+     "url": "**/api/companion/connection",
+     "json": {
+      "available": true,
+      "canReveal": true,
+      "address": "http://127.0.0.1:47231"
+     },
+     "delayMs": 20000
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".companion-page"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CompanionConnectionError",
+   "title": "חיבור מקומי כשהבקשה נכשלה (500) או שאין כתובת: הכרטיס לא מוצג בכלל",
+   "titleEn": "Local connection when the request fails (500) or there is no address: the card is not shown at all",
+   "route": "#/companion",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/companion/status",
+     "json": {
+      "at": 1765360800000,
+      "companion": {
+       "version": "0.6.560",
+       "pid": 4120,
+       "startedAt": 1765353600000
+      },
+      "app": {
+       "running": true,
+       "apiAnswering": true,
+       "version": "0.6.560"
+      },
+      "disk": {
+       "drive": "C:",
+       "freeBytes": 229780750336,
+       "lowForUpdate": false
+      },
+      "watchdog": {
+       "used": 0,
+       "max": 3,
+       "stoppedByUser": false
+      },
+      "update": {
+       "phase": "idle",
+       "latest": "0.6.560",
+       "available": false
+      },
+      "autostart": true,
+      "system": "win32"
+     }
+    },
+    {
+     "url": "**/api/companion/command",
+     "method": "POST",
+     "json": {
+      "ok": true,
+      "say": {
+       "en": "OK",
+       "he": "בוצע"
+      },
+      "chat": {
+       "busy": false,
+       "folders": [
+        "D:\\Projects\\fox-platformer",
+        "D:\\Games\\DungeonKeep"
+       ],
+       "folder": "D:\\Projects\\fox-platformer",
+       "progress": []
+      }
+     }
+    },
+    {
+     "url": "**/api/companion/remote",
+     "json": {
+      "linked": true,
+      "url": "https://hub.kesher.ai",
+      "lastPollAt": 1765360740000
+     }
+    },
+    {
+     "url": "**/api/companion/connection",
+     "json": {
+      "available": true,
+      "canReveal": true,
+      "address": "http://127.0.0.1:47231"
+     },
+     "status": 500
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".companion-page"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "CompanionConnectionEn",
+   "title": "חיבור מקומי באנגלית: \"Local connection\", \"Connected, answering\", הכתובת והמפתח המוסתר",
+   "titleEn": "Local connection in English: \"Connected, answering\", the address and the masked key",
+   "route": "#/companion",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/companion/status",
+     "json": {
+      "at": 1765360800000,
+      "companion": {
+       "version": "0.6.560",
+       "pid": 4120,
+       "startedAt": 1765353600000
+      },
+      "app": {
+       "running": true,
+       "apiAnswering": true,
+       "version": "0.6.560"
+      },
+      "disk": {
+       "drive": "C:",
+       "freeBytes": 229780750336,
+       "lowForUpdate": false
+      },
+      "watchdog": {
+       "used": 0,
+       "max": 3,
+       "stoppedByUser": false
+      },
+      "update": {
+       "phase": "idle",
+       "latest": "0.6.560",
+       "available": false
+      },
+      "autostart": true,
+      "system": "win32"
+     }
+    },
+    {
+     "url": "**/api/companion/command",
+     "method": "POST",
+     "json": {
+      "ok": true,
+      "say": {
+       "en": "OK",
+       "he": "בוצע"
+      },
+      "chat": {
+       "busy": false,
+       "folders": [
+        "D:\\Projects\\fox-platformer",
+        "D:\\Games\\DungeonKeep"
+       ],
+       "folder": "D:\\Projects\\fox-platformer",
+       "progress": []
+      }
+     }
+    },
+    {
+     "url": "**/api/companion/remote",
+     "json": {
+      "linked": true,
+      "url": "https://hub.kesher.ai",
+      "lastPollAt": 1765360740000
+     }
+    },
+    {
+     "url": "**/api/companion/connection",
+     "json": {
+      "available": true,
+      "canReveal": true,
+      "address": "http://127.0.0.1:47231"
+     }
+    },
+    {
+     "url": "**/api/companion/connection/key",
+     "method": "POST",
+     "json": {
+      "key": "EXAMPLE-KEY-not-a-real-secret"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section[aria-label] code"
+    },
+    {
+     "top": "section[aria-label] code"
+    }
+   ]
+  }
+ ]
+}

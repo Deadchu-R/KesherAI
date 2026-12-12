@@ -1,0 +1,1169 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/gemini-reader",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "on": true,
+     "intervalHours": 3,
+     "prefix": "KesherAI research:",
+     "planOn": true,
+     "planPrefix": "KesherAI plan:",
+     "targetDir": ""
+    },
+    "status": "signed-in",
+    "lastRunAt": {
+     "$agoMs": "40m"
+    },
+    "results": [
+     {
+      "reqId": 37,
+      "title": "KesherAI#37 Whisper turbo על המעבד",
+      "at": {
+       "$agoMs": "2d"
+      },
+      "file": "docs/research/gemini-2026-12-10-whisper-turbo.md",
+      "tasks": 3
+     },
+     {
+      "reqId": 38,
+      "title": "KesherAI#38 Image cost per provider",
+      "at": {
+       "$agoMs": "1d"
+      },
+      "file": "docs/research/gemini-2026-12-11-image-cost.md",
+      "tasks": 4
+     },
+     {
+      "reqId": 39,
+      "title": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים",
+      "at": {
+       "$agoMs": "3h"
+      },
+      "file": "docs/research/gemini-2026-12-12-disk-managers.md",
+      "tasks": 6
+     }
+    ],
+    "plan": {
+     "title": "סדר משימות לשבוע הבא",
+     "at": {
+      "$agoMs": "5h"
+     },
+     "file": "docs/research/plan-2026-12-12.md",
+     "model": "gpu",
+     "items": 12
+    },
+    "running": false,
+    "pane": true,
+    "targetName": "תיקיית הנתונים של KesherAI"
+   }
+  },
+  {
+   "url": "**/api/gemini-connector",
+   "method": "GET",
+   "json": {
+    "hub": {
+     "on": true,
+     "mine": true,
+     "createdAt": {
+      "$agoMs": "6d"
+     },
+     "lastAt": {
+      "$agoMs": "3h"
+     },
+     "submissions": 9
+    },
+    "saved": {
+     "lastAt": {
+      "$agoMs": "3h"
+     },
+     "count": 9,
+     "lastTitle": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים"
+    }
+   }
+  },
+  {
+   "url": "**/api/gemini-batch/limits",
+   "method": "GET",
+   "json": {
+    "maxInFlight": 10,
+    "perCopy": 4
+   }
+  },
+  {
+   "url": "**/api/design-proposals?*",
+   "method": "GET",
+   "json": {
+    "items": []
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/prompts",
+   "method": "GET",
+   "json": {
+    "prompts": [
+     {
+      "id": 41,
+      "kind": "research",
+      "title": "KesherAI#41 Voice cloning for local TTS",
+      "topic": "Voice cloning for local TTS",
+      "ref": "t-voice",
+      "at": 1764475200000,
+      "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+      "status": "not-sent"
+     },
+     {
+      "id": 40,
+      "kind": "research",
+      "title": "KesherAI#40 GitHub OAuth device flow",
+      "topic": "GitHub OAuth device flow",
+      "at": 1764471600000,
+      "prompt": "KesherAI#40 GitHub OAuth device flow\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+      "status": "scheduled"
+     },
+     {
+      "id": 39,
+      "kind": "research",
+      "title": "KesherAI#39 Shared travel key",
+      "topic": "Shared travel key",
+      "at": 1764468000000,
+      "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+      "status": "sent"
+     },
+     {
+      "id": 38,
+      "kind": "research",
+      "title": "KesherAI#38 Image cost per provider",
+      "topic": "Image cost per provider",
+      "at": 1764464400000,
+      "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+      "status": "done",
+      "file": "gemini-2026-11-29-image-cost.md"
+     }
+    ],
+    "next": 41
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/chats",
+   "method": "GET",
+   "json": {
+    "chats": [
+     {
+      "id": "a1b2c3d4e5",
+      "title": "KesherAI#40 GitHub OAuth device flow",
+      "reqId": 40,
+      "at": 1764471600000,
+      "scheduled": true,
+      "status": "scheduled"
+     },
+     {
+      "id": "f6g7h8i9j0",
+      "title": "KesherAI#38 Image cost per provider",
+      "reqId": 38,
+      "at": 1763600000000,
+      "file": "gemini-2026-11-29-image-cost.md",
+      "status": "done",
+      "hint": "saved-old"
+     },
+     {
+      "id": "k1l2m3n4o5",
+      "title": "KesherAI#38 Image cost per provider",
+      "reqId": 38,
+      "at": 1763500000000,
+      "status": "done",
+      "hint": "duplicate"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/research",
+   "method": "GET",
+   "json": {
+    "items": [
+     {
+      "id": "gemini-2026-11-29-image-cost",
+      "title": "Image cost per provider",
+      "date": "2026-11-29",
+      "source": "reader",
+      "tasks": 4,
+      "summary": "OpenAI bills 32 px patches, Gemini a flat token count per image; a cost table per provider and what KesherAI should show before sending."
+     },
+     {
+      "id": "gemini-2026-11-28-mcp-oauth",
+      "title": "Remote MCP with OAuth",
+      "date": "2026-11-28",
+      "source": "connector",
+      "tasks": 6,
+      "summary": "OAuth 2.1 with PKCE and dynamic client registration is what remote MCP servers expect; steps for KesherAI's connector."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/research/gemini-2026-11-29-image-cost",
+   "method": "GET",
+   "json": {
+    "id": "gemini-2026-11-29-image-cost",
+    "title": "Image cost per provider",
+    "date": "2026-11-29",
+    "source": "reader",
+    "tasks": 4,
+    "summary": "OpenAI bills 32 px patches, Gemini a flat token count per image; a cost table per provider and what KesherAI should show before sending.",
+    "text": "# Image cost per provider\n\nSource: Gemini scheduled action, read by KesherAI on 2026-11-29.\n\nOpenAI bills 32 px patches ([docs](https://platform.openai.com/docs)).\n\nTasks:\n- S: show the cost before sending\n- M: per-provider table",
+    "prompts": [
+     38
+    ]
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/waiting",
+   "method": "GET",
+   "json": {
+    "waiting": 3
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/agents",
+   "method": "GET",
+   "json": {
+    "on": true,
+    "agents": 4,
+    "leaseHours": 3,
+    "everyHours": 2,
+    "slots": [
+     {
+      "agent": "A",
+      "state": "working",
+      "id": 41,
+      "title": "KesherAI#41 Voice cloning for local TTS",
+      "since": {
+       "$agoMs": "40m"
+      },
+      "until": {
+       "$inMs": "140m"
+      },
+      "lastPullAt": {
+       "$agoMs": "40m"
+      },
+      "lastSubmitAt": {
+       "$agoMs": "3h"
+      },
+      "lastTitle": "KesherAI#37 Whisper turbo on CPU"
+     },
+     {
+      "agent": "B",
+      "state": "working",
+      "id": 43,
+      "title": "KesherAI#43 Offline maps for travel",
+      "since": {
+       "$agoMs": "15m"
+      },
+      "until": {
+       "$inMs": "165m"
+      },
+      "lastPullAt": {
+       "$agoMs": "15m"
+      }
+     },
+     {
+      "agent": "C",
+      "state": "idle",
+      "lastPullAt": {
+       "$agoMs": "1h"
+      },
+      "lastSubmitAt": {
+       "$agoMs": "1h"
+      },
+      "lastTitle": "KesherAI#38 Image cost per provider"
+     },
+     {
+      "agent": "D",
+      "state": "idle"
+     }
+    ],
+    "queue": [
+     {
+      "id": 41,
+      "title": "KesherAI#41 Voice cloning for local TTS",
+      "topic": "Voice cloning for local TTS",
+      "state": "working",
+      "agent": "A",
+      "since": {
+       "$agoMs": "40m"
+      },
+      "until": {
+       "$inMs": "140m"
+      }
+     },
+     {
+      "id": 43,
+      "title": "KesherAI#43 Offline maps for travel",
+      "topic": "Offline maps for travel",
+      "state": "working",
+      "agent": "B",
+      "since": {
+       "$agoMs": "15m"
+      },
+      "until": {
+       "$inMs": "165m"
+      }
+     },
+     {
+      "id": 44,
+      "title": "KesherAI#44 Godot export presets",
+      "topic": "Godot export presets",
+      "state": "waiting"
+     },
+     {
+      "id": 45,
+      "title": "KesherAI#45 Plugin store reviews",
+      "topic": "Plugin store reviews",
+      "state": "paused"
+     },
+     {
+      "id": 46,
+      "title": "KesherAI#46 Sync with a shared mailbox",
+      "topic": "Sync with a shared mailbox",
+      "state": "held"
+     },
+     {
+      "id": 47,
+      "title": "KesherAI#47 ComfyUI node packs",
+      "topic": "ComfyUI node packs",
+      "state": "waiting"
+     }
+    ],
+    "removed": [
+     {
+      "id": 42,
+      "title": "KesherAI#42 Old idea"
+     }
+    ],
+    "prompts": [
+     {
+      "agent": "A",
+      "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent A. Then: call the KesherAI connector tool kesher_next_research with agent \"A\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"A\"). If it returns idle, reply only \"idle\"."
+     },
+     {
+      "agent": "B",
+      "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent B. Then: call the KesherAI connector tool kesher_next_research with agent \"B\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"B\"). If it returns idle, reply only \"idle\"."
+     },
+     {
+      "agent": "C",
+      "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent C. Then: call the KesherAI connector tool kesher_next_research with agent \"C\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"C\"). If it returns idle, reply only \"idle\"."
+     },
+     {
+      "agent": "D",
+      "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent D. Then: call the KesherAI connector tool kesher_next_research with agent \"D\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"D\"). If it returns idle, reply only \"idle\"."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c401",
+   "method": "GET",
+   "json": {
+    "id": "c401",
+    "projectId": null,
+    "title": "מה קורא המחקרים מצא",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c401",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "user",
+      "text": "מה קורא המחקרים של Gemini מצא היום?"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_call",
+      "callId": "c401t",
+      "name": "research_reader_status",
+      "input": {}
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_result",
+      "callId": "c401t",
+      "name": "research_reader_status",
+      "ok": true,
+      "output": "Signed in, reading every 3 h. Last read 40 min ago: 3 results (6 tasks from KesherAI#39).",
+      "surface": {
+       "kind": "research-reader",
+       "data": {
+        "settings": {
+         "on": true,
+         "intervalHours": 3,
+         "prefix": "KesherAI research:",
+         "planOn": true,
+         "planPrefix": "KesherAI plan:",
+         "targetDir": ""
+        },
+        "status": "signed-in",
+        "lastRunAt": {
+         "$agoMs": "40m"
+        },
+        "results": [
+         {
+          "reqId": 37,
+          "title": "KesherAI#37 Whisper turbo על המעבד",
+          "at": {
+           "$agoMs": "2d"
+          },
+          "file": "docs/research/gemini-2026-12-10-whisper-turbo.md",
+          "tasks": 3
+         },
+         {
+          "reqId": 38,
+          "title": "KesherAI#38 Image cost per provider",
+          "at": {
+           "$agoMs": "1d"
+          },
+          "file": "docs/research/gemini-2026-12-11-image-cost.md",
+          "tasks": 4
+         },
+         {
+          "reqId": 39,
+          "title": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים",
+          "at": {
+           "$agoMs": "3h"
+          },
+          "file": "docs/research/gemini-2026-12-12-disk-managers.md",
+          "tasks": 6
+         }
+        ],
+        "plan": {
+         "title": "סדר משימות לשבוע הבא",
+         "at": {
+          "$agoMs": "5h"
+         },
+         "file": "docs/research/plan-2026-12-12.md",
+         "model": "gpu",
+         "items": 12
+        },
+        "running": false,
+        "pane": true,
+        "targetName": "תיקיית הנתונים של KesherAI"
+       }
+      }
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "הקורא מחובר וקורא כל 3 שעות. בקריאה האחרונה, לפני 40 דקות, נשמר המחקר KesherAI#39 על מנהלי דיסק עם 6 משימות. אפשר לפתוח את הכרטיס כדי לראות את כל התוצאות."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c401/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/c402",
+   "method": "GET",
+   "json": {
+    "id": "c402",
+    "projectId": null,
+    "title": "What did the reader find",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c402",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "user",
+      "text": "What did the Gemini research reader find today?"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_call",
+      "callId": "c402t",
+      "name": "research_reader_status",
+      "input": {}
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_result",
+      "callId": "c402t",
+      "name": "research_reader_status",
+      "ok": true,
+      "output": "Signed in, reading every 3 h. Last read 40 min ago: 3 results.",
+      "surface": {
+       "kind": "research-reader",
+       "data": {
+        "settings": {
+         "on": true,
+         "intervalHours": 3,
+         "prefix": "KesherAI research:",
+         "planOn": true,
+         "planPrefix": "KesherAI plan:",
+         "targetDir": ""
+        },
+        "status": "signed-in",
+        "lastRunAt": {
+         "$agoMs": "40m"
+        },
+        "results": [
+         {
+          "reqId": 37,
+          "title": "KesherAI#37 Whisper turbo על המעבד",
+          "at": {
+           "$agoMs": "2d"
+          },
+          "file": "docs/research/gemini-2026-12-10-whisper-turbo.md",
+          "tasks": 3
+         },
+         {
+          "reqId": 38,
+          "title": "KesherAI#38 Image cost per provider",
+          "at": {
+           "$agoMs": "1d"
+          },
+          "file": "docs/research/gemini-2026-12-11-image-cost.md",
+          "tasks": 4
+         },
+         {
+          "reqId": 39,
+          "title": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים",
+          "at": {
+           "$agoMs": "3h"
+          },
+          "file": "docs/research/gemini-2026-12-12-disk-managers.md",
+          "tasks": 6
+         }
+        ],
+        "plan": {
+         "title": "סדר משימות לשבוע הבא",
+         "at": {
+          "$agoMs": "5h"
+         },
+         "file": "docs/research/plan-2026-12-12.md",
+         "model": "gpu",
+         "items": 12
+        },
+        "running": false,
+        "pane": true,
+        "targetName": "תיקיית הנתונים של KesherAI"
+       }
+      }
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "The reader is signed in and reads every 3 hours. The last read, 40 minutes ago, saved KesherAI#39 on disk managers with 6 tasks. Open the card for all the results."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c402/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/c403",
+   "method": "GET",
+   "json": {
+    "id": "c403",
+    "projectId": null,
+    "title": "קורא המחקרים צריך התחברות",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c403",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "user",
+      "text": "למה לא הגיעו מחקרים חדשים מ-Gemini כבר יומיים?"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_call",
+      "callId": "c403t",
+      "name": "research_reader_status",
+      "input": {}
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_result",
+      "callId": "c403t",
+      "name": "research_reader_status",
+      "ok": true,
+      "output": "Sign-in needed. Last result: KesherAI#41.",
+      "surface": {
+       "kind": "research-reader",
+       "data": {
+        "settings": {
+         "on": true,
+         "intervalHours": 3,
+         "prefix": "KesherAI research:",
+         "planOn": true,
+         "planPrefix": "KesherAI plan:",
+         "targetDir": ""
+        },
+        "status": "sign-in-needed",
+        "lastRunAt": {
+         "$agoMs": "40m"
+        },
+        "results": [
+         {
+          "reqId": 37,
+          "title": "KesherAI#37 Whisper turbo על המעבד",
+          "at": {
+           "$agoMs": "2d"
+          },
+          "file": "docs/research/gemini-2026-12-10-whisper-turbo.md",
+          "tasks": 3
+         },
+         {
+          "reqId": 38,
+          "title": "KesherAI#38 Image cost per provider",
+          "at": {
+           "$agoMs": "1d"
+          },
+          "file": "docs/research/gemini-2026-12-11-image-cost.md",
+          "tasks": 4
+         },
+         {
+          "reqId": 39,
+          "title": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים",
+          "at": {
+           "$agoMs": "3h"
+          },
+          "file": "docs/research/gemini-2026-12-12-disk-managers.md",
+          "tasks": 6
+         },
+         {
+          "reqId": 41,
+          "title": "KesherAI#41 מחקר מקיף על סנכרון מוצפן בין המחשב לטלפון כשהחיבור נופל באמצע העבודה ואיך מחזירים את המצב בלי לאבד אישורים",
+          "at": {
+           "$agoMs": "2d"
+          },
+          "file": "docs/research/gemini-2026-12-10-encrypted-sync.md",
+          "tasks": 11
+         }
+        ],
+        "plan": {
+         "title": "סדר משימות לשבוע הבא",
+         "at": {
+          "$agoMs": "5h"
+         },
+         "file": "docs/research/plan-2026-12-12.md",
+         "model": "gpu",
+         "items": 12
+        },
+        "running": false,
+        "pane": true,
+        "targetName": "תיקיית הנתונים של KesherAI",
+        "lastNote": "Gemini ביקש התחברות מחדש: העוגייה פגה."
+       }
+      }
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "Gemini ביקש להתחבר מחדש, ולכן הקורא לא קרא צ'אטים חדשים מאז הקריאה האחרונה לפני יומיים. התחבר ל-Gemini בדפדפן של קשר (מהטלפון: הדפדפן המרוחק), ואז לחץ ״קרא עכשיו״ בכרטיס."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c403/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/c404",
+   "method": "GET",
+   "json": {
+    "id": "c404",
+    "projectId": null,
+    "title": "קורא מחקרים חדש",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c404",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "user",
+      "text": "תפעיל לי את קורא המחקרים של Gemini"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_call",
+      "callId": "c404t",
+      "name": "research_reader_status",
+      "input": {}
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_result",
+      "callId": "c404t",
+      "name": "research_reader_status",
+      "ok": true,
+      "output": "Not read yet. No results.",
+      "surface": {
+       "kind": "research-reader",
+       "data": {
+        "settings": {
+         "on": false,
+         "intervalHours": 3,
+         "prefix": "KesherAI research:",
+         "planOn": true,
+         "planPrefix": "KesherAI plan:",
+         "targetDir": ""
+        },
+        "status": "unknown",
+        "results": [],
+        "running": false,
+        "pane": true,
+        "targetName": "תיקיית הנתונים של KesherAI"
+       }
+      }
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "הקורא עוד לא קרא כלום והוא כבוי. פתח את הכרטיס, סמן ״פעיל״ ולחץ ״קרא עכשיו״ אחרי שתתחבר ל-Gemini בדפדפן של קשר."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c404/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "ChatResearchReaderCard",
+   "title": "קורא מחקרי Gemini בצ'אט: הכרטיס בהודעה אחרי research_reader_status — ״מחובר, קורא לפי הלו״ז״ · התוצאה האחרונה, ופתיחה ›",
+   "titleEn": "Gemini research reader in a chat: the card after research_reader_status — \"Signed in, reading on schedule\" · the last result, and Open ›",
+   "route": "#/c/c401",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".item-card:has-text(\"Gemini\")"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ChatResearchReaderPanel",
+   "title": "קורא מחקרי Gemini בצ'אט: הלוח בצד (מסך מלא בטלפון) — אותו כרטיס כמו בהגדרות, ומתחתיו מחקרים ומחקרים מעמיקים",
+   "titleEn": "Gemini research reader in a chat: the side panel (full screen on the phone) — the same card as in Settings, then Research and Deep Research",
+   "route": "#/c/c401",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "steps": [
+    {
+     "wait": ".item-card:has-text(\"Gemini\")"
+    },
+    {
+     "click": ".item-card:has-text(\"Gemini\")"
+    },
+    {
+     "wait": ".fl-sf .gread"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "ChatResearchReaderPanelLoading",
+   "title": "קורא מחקרי Gemini בלוח בזמן טעינה: המצב השמור מההודעה מוצג עד שהמחשב עונה, ורשימות המחקרים עם שלד ״טוען…״",
+   "titleEn": "Gemini research reader panel while loading: the message's saved state shows until the PC answers, and the research lists show a Loading skeleton",
+   "route": "#/c/c401",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "on": true,
+       "intervalHours": 3,
+       "prefix": "KesherAI research:",
+       "planOn": true,
+       "planPrefix": "KesherAI plan:",
+       "targetDir": ""
+      },
+      "status": "signed-in",
+      "lastRunAt": {
+       "$agoMs": "40m"
+      },
+      "results": [
+       {
+        "reqId": 37,
+        "title": "KesherAI#37 Whisper turbo על המעבד",
+        "at": {
+         "$agoMs": "2d"
+        },
+        "file": "docs/research/gemini-2026-12-10-whisper-turbo.md",
+        "tasks": 3
+       },
+       {
+        "reqId": 38,
+        "title": "KesherAI#38 Image cost per provider",
+        "at": {
+         "$agoMs": "1d"
+        },
+        "file": "docs/research/gemini-2026-12-11-image-cost.md",
+        "tasks": 4
+       },
+       {
+        "reqId": 39,
+        "title": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים",
+        "at": {
+         "$agoMs": "3h"
+        },
+        "file": "docs/research/gemini-2026-12-12-disk-managers.md",
+        "tasks": 6
+       }
+      ],
+      "plan": {
+       "title": "סדר משימות לשבוע הבא",
+       "at": {
+        "$agoMs": "5h"
+       },
+       "file": "docs/research/plan-2026-12-12.md",
+       "model": "gpu",
+       "items": 12
+      },
+      "running": false,
+      "pane": true,
+      "targetName": "תיקיית הנתונים של KesherAI"
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": []
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card:has-text(\"Gemini\")"
+    },
+    {
+     "click": ".item-card:has-text(\"Gemini\")"
+    },
+    {
+     "wait": ".fl-sf .gread"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "ChatResearchReaderPanelError",
+   "title": "קורא מחקרי Gemini בלוח כשהשרת נכשל: המצב השמור נשאר, השגיאה באדום בסוף הכרטיס, ורשימת המחקרים ״לא הצלחתי לטעון״ עם נסה שוב",
+   "titleEn": "Gemini research reader panel when the server fails: the saved state stays, the error in red at the card's end, and the research list's Could not load with Retry",
+   "route": "#/c/c401",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "השרת לא ענה: נסו שוב בעוד רגע"
+     }
+    },
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "GET",
+     "abort": true
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card:has-text(\"Gemini\")"
+    },
+    {
+     "click": ".item-card:has-text(\"Gemini\")"
+    },
+    {
+     "wait": ".fl-sf .gread"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "ChatResearchReaderSignIn",
+   "title": "קורא מחקרי Gemini בצ'אט: ״צריך להתחבר ל-Gemini״ בכרטיס, עם כותרת מחקר אחרון ארוכה בעברית שנחתכת בשורה",
+   "titleEn": "Gemini research reader in a chat: \"Sign-in needed\" on the card, with a long Hebrew last-research title cut to its line",
+   "route": "#/c/c403",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "steps": [
+    {
+     "wait": ".item-card:has-text(\"Gemini\")"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ChatResearchReaderEmpty",
+   "title": "קורא מחקרי Gemini בצ'אט, ריק: ״עוד לא נקרא״ בכרטיס, ובלוח כבוי עם ״עוד אין תוצאות.״",
+   "titleEn": "Gemini research reader in a chat, empty: \"Not read yet\" on the card, and in the panel off with \"No results yet.\"",
+   "route": "#/c/c404",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "on": false,
+       "intervalHours": 3,
+       "prefix": "KesherAI research:",
+       "planOn": true,
+       "planPrefix": "KesherAI plan:",
+       "targetDir": ""
+      },
+      "status": "unknown",
+      "results": [],
+      "running": false,
+      "pane": true,
+      "targetName": "תיקיית הנתונים של KesherAI"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card:has-text(\"Gemini\")"
+    },
+    {
+     "click": ".item-card:has-text(\"Gemini\")"
+    },
+    {
+     "wait": ".fl-sf .gread"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "ChatResearchReaderEn",
+   "title": "קורא מחקרי Gemini בצ'אט באנגלית (LTR): הכרטיס בהודעה והלוח בצד",
+   "titleEn": "Gemini research reader in a chat, in English (LTR): the card in the message and the side panel",
+   "route": "#/c/c402",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "steps": [
+    {
+     "wait": ".item-card:has-text(\"Gemini\")"
+    },
+    {
+     "click": ".item-card:has-text(\"Gemini\")"
+    },
+    {
+     "wait": ".fl-sf .gread"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  }
+ ]
+}

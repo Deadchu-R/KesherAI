@@ -1,0 +1,599 @@
+{
+ "group": "המחשב · Computer",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "DataDrivePending",
+   "title": "נבחר כונן אחר (D:): \"בשימוש כעת E:\" ו\"ייכנס לתוקף בהפעלה הבאה (D:)\"; כפתור העברת הנתונים עדיין שם",
+   "titleEn": "Another drive picked (D:): \"In use now E:\" and \"applies at the next start (D:)\"; the move button is still there",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/storage/data-drive",
+     "method": "GET",
+     "json": {
+      "setting": "D:",
+      "next": "D:",
+      "active": "E:",
+      "onSystemDrive": false,
+      "folder": "E:\\KesherAI-data",
+      "drives": [
+       {
+        "id": "C:",
+        "freeBytes": 40802189312,
+        "totalBytes": 1073741824000,
+        "system": true,
+        "autoEligible": false
+       },
+       {
+        "id": "D:",
+        "label": "Games",
+        "freeBytes": 345744867328,
+        "totalBytes": 2147483648000,
+        "autoEligible": true
+       },
+       {
+        "id": "E:",
+        "label": "Work",
+        "freeBytes": 687194767360,
+        "totalBytes": 1073741824000,
+        "autoEligible": true
+       }
+      ],
+      "sizes": {
+       "tmp": 429496729,
+       "checkpoints": 2469606195,
+       "downloads": 5476083302,
+       "logs": 125829120
+      },
+      "movable": {
+       "folders": [
+        "checkpoints",
+        "cache"
+       ],
+       "bytes": 12455405158
+      },
+      "move": {
+       "state": "idle",
+       "doneBytes": 0,
+       "totalBytes": 0
+      },
+      "freed": {
+       "freed": {
+        "temp": 3435973836,
+        "logs": 52428800
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".data-drive-card"
+    },
+    {
+     "top": ".data-drive-card"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DataDriveMoveDone",
+   "title": "ההעברה הסתיימה: \"הועתק. העותק הישן יימחק בהפעלה הבאה. פרויקטים ומודלים לא זזים.\"",
+   "titleEn": "The move finished: \"Copied. The old copy is removed at the next start. Projects and models are not moved.\"",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/storage/data-drive",
+     "method": "GET",
+     "json": {
+      "setting": "auto",
+      "next": "E:",
+      "active": "E:",
+      "onSystemDrive": false,
+      "folder": "E:\\KesherAI-data",
+      "drives": [
+       {
+        "id": "C:",
+        "freeBytes": 40802189312,
+        "totalBytes": 1073741824000,
+        "system": true,
+        "autoEligible": false
+       },
+       {
+        "id": "D:",
+        "label": "Games",
+        "freeBytes": 345744867328,
+        "totalBytes": 2147483648000,
+        "autoEligible": true
+       },
+       {
+        "id": "E:",
+        "label": "Work",
+        "freeBytes": 687194767360,
+        "totalBytes": 1073741824000,
+        "autoEligible": true
+       }
+      ],
+      "sizes": {
+       "tmp": 429496729,
+       "checkpoints": 2469606195,
+       "downloads": 5476083302,
+       "logs": 125829120
+      },
+      "movable": {
+       "folders": [],
+       "bytes": 0
+      },
+      "move": {
+       "state": "done",
+       "doneBytes": 12455405158,
+       "totalBytes": 12455405158
+      },
+      "freed": {
+       "freed": {
+        "temp": 3435973836,
+        "logs": 52428800
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".data-drive-card"
+    },
+    {
+     "top": ".data-drive-card"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DataDriveMoveError",
+   "title": "ההעברה נכשלה: הודעת השגיאה מהמחשב בתחתית הכרטיס, וכפתור ההעברה חוזר לניסיון נוסף",
+   "titleEn": "The move failed: the PC's error at the bottom of the card, and the move button is back for another try",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/storage/data-drive",
+     "method": "GET",
+     "json": {
+      "setting": "auto",
+      "next": "E:",
+      "active": "E:",
+      "onSystemDrive": false,
+      "folder": "E:\\KesherAI-data",
+      "drives": [
+       {
+        "id": "C:",
+        "freeBytes": 40802189312,
+        "totalBytes": 1073741824000,
+        "system": true,
+        "autoEligible": false
+       },
+       {
+        "id": "D:",
+        "label": "Games",
+        "freeBytes": 345744867328,
+        "totalBytes": 2147483648000,
+        "autoEligible": true
+       },
+       {
+        "id": "E:",
+        "label": "Work",
+        "freeBytes": 687194767360,
+        "totalBytes": 1073741824000,
+        "autoEligible": true
+       }
+      ],
+      "sizes": {
+       "tmp": 429496729,
+       "checkpoints": 2469606195,
+       "downloads": 5476083302,
+       "logs": 125829120
+      },
+      "movable": {
+       "folders": [
+        "checkpoints",
+        "cache"
+       ],
+       "bytes": 12455405158
+      },
+      "move": {
+       "state": "error",
+       "doneBytes": 3221225472,
+       "totalBytes": 12455405158,
+       "error": "אין מספיק מקום פנוי ב-E: (נשארו 2.1 GB). פנו מקום ונסו שוב."
+      },
+      "freed": {
+       "freed": {
+        "temp": 3435973836,
+        "logs": 52428800
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".data-drive-card"
+    },
+    {
+     "top": ".data-drive-card"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DataDriveSystemOnly",
+   "title": "רק כונן המערכת: הנתונים על C:, בלי גודל תיקיות ובלי כפתור העברה (אין מה להעביר) — המצב הריק",
+   "titleEn": "Only the system drive: data on C:, no folder sizes and no move button (nothing to move), the empty state",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/storage/data-drive",
+     "method": "GET",
+     "json": {
+      "setting": "system",
+      "next": "C:",
+      "active": "C:",
+      "onSystemDrive": true,
+      "folder": "C:\\Users\\me\\AppData\\Local\\KesherAI",
+      "drives": [
+       {
+        "id": "C:",
+        "freeBytes": 40802189312,
+        "totalBytes": 1073741824000,
+        "system": true,
+        "autoEligible": false
+       }
+      ],
+      "sizes": null,
+      "movable": {
+       "folders": [],
+       "bytes": 0
+      },
+      "move": {
+       "state": "idle",
+       "doneBytes": 0,
+       "totalBytes": 0
+      },
+      "freed": {
+       "freed": {}
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".data-drive-card"
+    },
+    {
+     "top": ".data-drive-card"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DataDriveLoading",
+   "title": "בזמן ש-/api/storage/data-drive עוד לא ענה: הכרטיס לא מוצג עד שהנתונים מגיעים; שאר הגדרות המחשב רגילות",
+   "titleEn": "While /api/storage/data-drive has not answered: the card shows nothing until the data arrives; the rest of Settings › Computer is normal",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/storage/data-drive",
+     "method": "GET",
+     "json": {
+      "setting": "auto",
+      "next": "E:",
+      "active": "E:",
+      "onSystemDrive": false,
+      "folder": "E:\\KesherAI-data",
+      "drives": [
+       {
+        "id": "C:",
+        "freeBytes": 40802189312,
+        "totalBytes": 1073741824000,
+        "system": true,
+        "autoEligible": false
+       },
+       {
+        "id": "D:",
+        "label": "Games",
+        "freeBytes": 345744867328,
+        "totalBytes": 2147483648000,
+        "autoEligible": true
+       },
+       {
+        "id": "E:",
+        "label": "Work",
+        "freeBytes": 687194767360,
+        "totalBytes": 1073741824000,
+        "autoEligible": true
+       }
+      ],
+      "sizes": {
+       "tmp": 429496729,
+       "checkpoints": 2469606195,
+       "downloads": 5476083302,
+       "logs": 125829120
+      },
+      "movable": {
+       "folders": [
+        "checkpoints",
+        "cache"
+       ],
+       "bytes": 12455405158
+      },
+      "move": {
+       "state": "idle",
+       "doneBytes": 0,
+       "totalBytes": 0
+      },
+      "freed": {
+       "freed": {
+        "temp": 3435973836,
+        "logs": 52428800
+       }
+      }
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "DataDriveError",
+   "title": "/api/storage/data-drive נכשל (500): הכרטיס לא מוצג בכלל, בלי הודעה",
+   "titleEn": "/api/storage/data-drive fails (500): the card is not shown at all, no message",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/storage/data-drive",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "internal"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "DataDriveLongHe",
+   "title": "תוויות כוננים ארוכות בעברית ונתיב ארוך: הבחירה והנתיב נשברים בתוך הכרטיס ב-390 px",
+   "titleEn": "Long Hebrew drive labels and a long path: the picker and the path wrap inside the card at 390 px",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/storage/data-drive",
+     "method": "GET",
+     "json": {
+      "setting": "F:",
+      "next": "F:",
+      "active": "F:",
+      "onSystemDrive": false,
+      "folder": "F:\\גיבויים ועבודה\\תיקיית הנתונים הכבדים של KesherAI",
+      "drives": [
+       {
+        "id": "C:",
+        "freeBytes": 40802189312,
+        "totalBytes": 1073741824000,
+        "system": true,
+        "autoEligible": false
+       },
+       {
+        "id": "F:",
+        "label": "כונן חיצוני גדול לגיבויים ולפרויקטים של וידאו",
+        "freeBytes": 1879048192000,
+        "totalBytes": 4000000000000,
+        "autoEligible": true
+       }
+      ],
+      "sizes": {
+       "tmp": 429496729,
+       "checkpoints": 2469606195,
+       "downloads": 5476083302,
+       "logs": 125829120
+      },
+      "movable": {
+       "folders": [
+        "checkpoints",
+        "cache"
+       ],
+       "bytes": 12455405158
+      },
+      "move": {
+       "state": "idle",
+       "doneBytes": 0,
+       "totalBytes": 0
+      },
+      "freed": {
+       "freed": {
+        "temp": 3435973836,
+        "logs": 52428800
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".data-drive-card"
+    },
+    {
+     "top": ".data-drive-card"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DataDriveEn",
+   "title": "Bulky data drive in English, mid-move: \"Moving… 4.4 GB of 11.6 GB\", the sizes and the auto-clean line",
+   "titleEn": "Bulky data drive in English, mid-move: \"Moving… 4.4 GB of 11.6 GB\", the sizes and the auto-clean line",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 700,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/storage/data-drive",
+     "method": "GET",
+     "json": {
+      "setting": "auto",
+      "next": "E:",
+      "active": "E:",
+      "onSystemDrive": false,
+      "folder": "E:\\KesherAI-data",
+      "drives": [
+       {
+        "id": "C:",
+        "freeBytes": 40802189312,
+        "totalBytes": 1073741824000,
+        "system": true,
+        "autoEligible": false
+       },
+       {
+        "id": "D:",
+        "label": "Games",
+        "freeBytes": 345744867328,
+        "totalBytes": 2147483648000,
+        "autoEligible": true
+       },
+       {
+        "id": "E:",
+        "label": "Work",
+        "freeBytes": 687194767360,
+        "totalBytes": 1073741824000,
+        "autoEligible": true
+       }
+      ],
+      "sizes": {
+       "tmp": 429496729,
+       "checkpoints": 2469606195,
+       "downloads": 5476083302,
+       "logs": 125829120
+      },
+      "movable": {
+       "folders": [
+        "checkpoints",
+        "cache"
+       ],
+       "bytes": 12455405158
+      },
+      "move": {
+       "state": "running",
+       "doneBytes": 4724464025,
+       "totalBytes": 12455405158
+      },
+      "freed": {
+       "freed": {
+        "temp": 3435973836,
+        "logs": 52428800
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".data-drive-card"
+    },
+    {
+     "top": ".data-drive-card"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}

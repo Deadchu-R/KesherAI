@@ -1,0 +1,2781 @@
+{
+ "group": "ייבוא מ-Claude והרחבות · Import from Claude and extensions",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "PluginSandboxCard",
+   "title": "ארגז חול לתוספים בצ'אט: הכרטיס \"3 מתוך 8 לא בארגז חול\" (תוספים והרחבות עם תוכנות) ו\"פתיחה\"",
+   "titleEn": "Plugin sandbox in a chat: the card \"3 of 8 not sandboxed\" (plugins and extensions with programs) and Open",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "ארגז חול לתוספים",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "התוספים שלי רצים בארגז חול?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "ok": true,
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "surface": {
+         "kind": "plugin-sandbox",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/claude-plugins/sandbox",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "status": {
+       "active": true,
+       "tool": "bwrap"
+      }
+     }
+    },
+    {
+     "url": "**/api/claude-plugins",
+     "method": "GET",
+     "json": {
+      "plugins": [
+       {
+        "name": "acme",
+        "enabled": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        }
+       },
+       {
+        "name": "review-tools",
+        "enabled": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": true
+        }
+       },
+       {
+        "name": "notes-sync",
+        "enabled": false,
+        "sandbox": {
+         "state": "off",
+         "network": false
+        }
+       },
+       {
+        "name": "pdf-skills",
+        "enabled": true,
+        "sandbox": {
+         "state": "none",
+         "network": false
+        }
+       }
+      ],
+      "marketplaces": []
+     }
+    },
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": [
+       {
+        "id": "ext-files",
+        "name": "files",
+        "displayName": "Files",
+        "version": "1.2.0",
+        "description": "Read and search files in folders you pick.",
+        "author": "Anthropic",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "files_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": true,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        },
+        "signature": {
+         "status": "signed",
+         "publisher": "Anthropic, PBC",
+         "issuer": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+         "validFrom": "2026-01-10T00:00:00Z",
+         "validTo": "2027-01-10T00:00:00Z",
+         "fingerprint": "a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1"
+        }
+       },
+       {
+        "id": "ext-notes",
+        "name": "notes",
+        "displayName": "Notes",
+        "version": "1.2.0",
+        "description": "Search and edit your notes from the chat.",
+        "author": "Acme",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "notes_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": true,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": true
+        },
+        "signature": {
+         "status": "self-signed",
+         "publisher": "Acme Notes Developer",
+         "issuer": "Acme Notes Developer",
+         "fingerprint": "b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2"
+        }
+       },
+       {
+        "id": "ext-warehouse",
+        "name": "warehouse",
+        "displayName": "Northwind Warehouse Inventory Connector",
+        "version": "1.2.0",
+        "description": "Look up stock levels, purchase orders and shipments in the Northwind warehouse system from any chat.",
+        "author": "Northwind Traders International Logistics Ltd.",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "warehouse_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": true,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        },
+        "signature": {
+         "status": "untrusted",
+         "publisher": "Northwind Traders International Logistics Ltd.",
+         "issuer": "Northwind Internal Root CA 2025",
+         "fingerprint": "c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3",
+         "reason": "unable to get local issuer certificate"
+        }
+       },
+       {
+        "id": "ext-weather",
+        "name": "weather",
+        "displayName": "Weather",
+        "version": "1.2.0",
+        "description": "Forecasts for any city.",
+        "author": "Unknown",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "weather_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": false,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": false,
+        "sandbox": {
+         "state": "off",
+         "network": false
+        },
+        "signature": {
+         "status": "invalid",
+         "reason": "message digest does not match the file"
+        }
+       },
+       {
+        "id": "ext-todo",
+        "name": "todo",
+        "displayName": "Todo",
+        "version": "1.2.0",
+        "description": "A simple to-do list.",
+        "author": "Someone",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "todo_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": false,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": false,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        },
+        "signature": {
+         "status": "unsigned"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sandbox-card"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "PluginSandboxPanel",
+   "title": "ארגז חול בלוח הצד: ההגדרה \"פעיל (bwrap)\", כל תוסף עם \"בארגז חול\" / \"לא בארגז חול\" והסיבה, ומתג האינטרנט",
+   "titleEn": "Plugin sandbox side panel: the setting \"Active (bwrap)\", each plugin Sandboxed / Not sandboxed with why, and the network switch",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "ארגז חול לתוספים",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "התוספים שלי רצים בארגז חול?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "ok": true,
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "surface": {
+         "kind": "plugin-sandbox",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/claude-plugins/sandbox",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "status": {
+       "active": true,
+       "tool": "bwrap"
+      }
+     }
+    },
+    {
+     "url": "**/api/claude-plugins",
+     "method": "GET",
+     "json": {
+      "plugins": [
+       {
+        "name": "acme",
+        "enabled": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        }
+       },
+       {
+        "name": "review-tools",
+        "enabled": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": true
+        }
+       },
+       {
+        "name": "notes-sync",
+        "enabled": false,
+        "sandbox": {
+         "state": "off",
+         "network": false
+        }
+       },
+       {
+        "name": "pdf-skills",
+        "enabled": true,
+        "sandbox": {
+         "state": "none",
+         "network": false
+        }
+       }
+      ],
+      "marketplaces": []
+     }
+    },
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": [
+       {
+        "id": "ext-files",
+        "name": "files",
+        "displayName": "Files",
+        "version": "1.2.0",
+        "description": "Read and search files in folders you pick.",
+        "author": "Anthropic",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "files_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": true,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        },
+        "signature": {
+         "status": "signed",
+         "publisher": "Anthropic, PBC",
+         "issuer": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+         "validFrom": "2026-01-10T00:00:00Z",
+         "validTo": "2027-01-10T00:00:00Z",
+         "fingerprint": "a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1"
+        }
+       },
+       {
+        "id": "ext-notes",
+        "name": "notes",
+        "displayName": "Notes",
+        "version": "1.2.0",
+        "description": "Search and edit your notes from the chat.",
+        "author": "Acme",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "notes_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": true,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": true
+        },
+        "signature": {
+         "status": "self-signed",
+         "publisher": "Acme Notes Developer",
+         "issuer": "Acme Notes Developer",
+         "fingerprint": "b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2"
+        }
+       },
+       {
+        "id": "ext-warehouse",
+        "name": "warehouse",
+        "displayName": "Northwind Warehouse Inventory Connector",
+        "version": "1.2.0",
+        "description": "Look up stock levels, purchase orders and shipments in the Northwind warehouse system from any chat.",
+        "author": "Northwind Traders International Logistics Ltd.",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "warehouse_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": true,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        },
+        "signature": {
+         "status": "untrusted",
+         "publisher": "Northwind Traders International Logistics Ltd.",
+         "issuer": "Northwind Internal Root CA 2025",
+         "fingerprint": "c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3",
+         "reason": "unable to get local issuer certificate"
+        }
+       },
+       {
+        "id": "ext-weather",
+        "name": "weather",
+        "displayName": "Weather",
+        "version": "1.2.0",
+        "description": "Forecasts for any city.",
+        "author": "Unknown",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "weather_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": false,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": false,
+        "sandbox": {
+         "state": "off",
+         "network": false
+        },
+        "signature": {
+         "status": "invalid",
+         "reason": "message digest does not match the file"
+        }
+       },
+       {
+        "id": "ext-todo",
+        "name": "todo",
+        "displayName": "Todo",
+        "version": "1.2.0",
+        "description": "A simple to-do list.",
+        "author": "Someone",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "todo_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": false,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": false,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        },
+        "signature": {
+         "status": "unsigned"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sandbox-card"
+    },
+    {
+     "click": ".sandbox-card"
+    },
+    {
+     "wait": ".sandbox-panel .sandbox-setting"
+    },
+    {
+     "wait": ".sandbox-panel .mcp-row"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PluginSandboxWindows",
+   "title": "ארגז חול ב-Windows: \"אין בידוד כזה ב-Windows עדיין\", כל התוכנות \"לא בארגז חול\" עם הסיבה, בלי להסתיר",
+   "titleEn": "Plugin sandbox on Windows: \"There is no such isolation on Windows yet\", every program Not sandboxed with why, never hidden",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "ארגז חול לתוספים",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "התוספים שלי רצים בארגז חול?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "ok": true,
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "surface": {
+         "kind": "plugin-sandbox",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/claude-plugins/sandbox",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "status": {
+       "active": false,
+       "reason": "unsupported-os"
+      }
+     }
+    },
+    {
+     "url": "**/api/claude-plugins",
+     "method": "GET",
+     "json": {
+      "plugins": [
+       {
+        "name": "acme",
+        "enabled": true,
+        "sandbox": {
+         "state": "unsupported-os",
+         "network": false
+        }
+       },
+       {
+        "name": "review-tools",
+        "enabled": true,
+        "sandbox": {
+         "state": "unsupported-os",
+         "network": true
+        }
+       },
+       {
+        "name": "notes-sync",
+        "enabled": false,
+        "sandbox": {
+         "state": "unsupported-os",
+         "network": false
+        }
+       },
+       {
+        "name": "pdf-skills",
+        "enabled": true,
+        "sandbox": {
+         "state": "none",
+         "network": false
+        }
+       }
+      ],
+      "marketplaces": []
+     }
+    },
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sandbox-card"
+    },
+    {
+     "click": ".sandbox-card"
+    },
+    {
+     "wait": ".sandbox-panel .sandbox-setting"
+    },
+    {
+     "wait": ".sandbox-panel .mcp-row"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PluginSandboxEmpty",
+   "title": "ארגז חול בלי תוספים עם תוכנות: הכרטיס \"אין תוספים עם תוכנות\", בלוח \"אין תוספים או הרחבות שמביאים תוכנות.\"",
+   "titleEn": "Plugin sandbox with no plugin that has programs: the card \"No plugin with programs\", the panel \"No plugin or extension brings a program.\"",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "ארגז חול לתוספים",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "התוספים שלי רצים בארגז חול?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "ok": true,
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "surface": {
+         "kind": "plugin-sandbox",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/claude-plugins/sandbox",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "status": {
+       "active": false
+      }
+     }
+    },
+    {
+     "url": "**/api/claude-plugins",
+     "method": "GET",
+     "json": {
+      "plugins": [
+       {
+        "name": "pdf-skills",
+        "enabled": true,
+        "sandbox": {
+         "state": "none",
+         "network": false
+        }
+       }
+      ],
+      "marketplaces": []
+     }
+    },
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sandbox-card"
+    },
+    {
+     "click": ".sandbox-card"
+    },
+    {
+     "wait": ".sandbox-panel .sandbox-setting"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "PluginSandboxLoading",
+   "title": "ארגז חול בטעינה: הכרטיס אומר \"אין תוספים עם תוכנות\" והלוח מראה רק את ההסבר עד שהנתונים מגיעים (אין סימן טעינה)",
+   "titleEn": "Plugin sandbox loading: the card says \"No plugin with programs\" and the panel shows only the note until the data arrives (no loading sign)",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "ארגז חול לתוספים",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "התוספים שלי רצים בארגז חול?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "ok": true,
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "surface": {
+         "kind": "plugin-sandbox",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/claude-plugins/sandbox",
+     "method": "GET",
+     "json": {
+      "on": true
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/claude-plugins",
+     "method": "GET",
+     "json": {
+      "plugins": [
+       {
+        "name": "acme",
+        "enabled": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        }
+       },
+       {
+        "name": "review-tools",
+        "enabled": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": true
+        }
+       },
+       {
+        "name": "notes-sync",
+        "enabled": false,
+        "sandbox": {
+         "state": "off",
+         "network": false
+        }
+       },
+       {
+        "name": "pdf-skills",
+        "enabled": true,
+        "sandbox": {
+         "state": "none",
+         "network": false
+        }
+       }
+      ],
+      "marketplaces": []
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": [
+       {
+        "id": "ext-files",
+        "name": "files",
+        "displayName": "Files",
+        "version": "1.2.0",
+        "description": "Read and search files in folders you pick.",
+        "author": "Anthropic",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "files_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": true,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        },
+        "signature": {
+         "status": "signed",
+         "publisher": "Anthropic, PBC",
+         "issuer": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+         "validFrom": "2026-01-10T00:00:00Z",
+         "validTo": "2027-01-10T00:00:00Z",
+         "fingerprint": "a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1"
+        }
+       },
+       {
+        "id": "ext-notes",
+        "name": "notes",
+        "displayName": "Notes",
+        "version": "1.2.0",
+        "description": "Search and edit your notes from the chat.",
+        "author": "Acme",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "notes_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": true,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": true
+        },
+        "signature": {
+         "status": "self-signed",
+         "publisher": "Acme Notes Developer",
+         "issuer": "Acme Notes Developer",
+         "fingerprint": "b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2"
+        }
+       },
+       {
+        "id": "ext-warehouse",
+        "name": "warehouse",
+        "displayName": "Northwind Warehouse Inventory Connector",
+        "version": "1.2.0",
+        "description": "Look up stock levels, purchase orders and shipments in the Northwind warehouse system from any chat.",
+        "author": "Northwind Traders International Logistics Ltd.",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "warehouse_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": true,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        },
+        "signature": {
+         "status": "untrusted",
+         "publisher": "Northwind Traders International Logistics Ltd.",
+         "issuer": "Northwind Internal Root CA 2025",
+         "fingerprint": "c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3",
+         "reason": "unable to get local issuer certificate"
+        }
+       },
+       {
+        "id": "ext-weather",
+        "name": "weather",
+        "displayName": "Weather",
+        "version": "1.2.0",
+        "description": "Forecasts for any city.",
+        "author": "Unknown",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "weather_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": false,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": false,
+        "sandbox": {
+         "state": "off",
+         "network": false
+        },
+        "signature": {
+         "status": "invalid",
+         "reason": "message digest does not match the file"
+        }
+       },
+       {
+        "id": "ext-todo",
+        "name": "todo",
+        "displayName": "Todo",
+        "version": "1.2.0",
+        "description": "A simple to-do list.",
+        "author": "Someone",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "todo_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": false,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": false,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        },
+        "signature": {
+         "status": "unsigned"
+        }
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sandbox-card"
+    },
+    {
+     "click": ".sandbox-card"
+    },
+    {
+     "wait": ".sandbox-panel"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "PluginSandboxError",
+   "title": "ארגז חול כשהמחשב לא עונה (500): אין הודעת שגיאה; הכרטיס \"אין תוספים עם תוכנות\" והלוח בלי ההגדרה",
+   "titleEn": "Plugin sandbox when the PC does not answer (500): no error message; the card \"No plugin with programs\" and the panel without the setting",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "ארגז חול לתוספים",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "התוספים שלי רצים בארגז חול?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "ok": true,
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "surface": {
+         "kind": "plugin-sandbox",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/claude-plugins/sandbox",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "internal"
+     }
+    },
+    {
+     "url": "**/api/claude-plugins",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "internal"
+     }
+    },
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "internal"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sandbox-card"
+    },
+    {
+     "click": ".sandbox-card"
+    },
+    {
+     "wait": ".sandbox-panel"
+    },
+    {
+     "waitMs": 1200
+    }
+   ]
+  },
+  {
+   "id": "PluginSandboxNetworkError",
+   "title": "מתג האינטרנט שלא נשמר (403): ההודעה בתחתית (toast), המתג נשאר חסום",
+   "titleEn": "The network switch not saved (403): the message at the bottom (toast), the switch stays blocked",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "ארגז חול לתוספים",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "התוספים שלי רצים בארגז חול?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "ok": true,
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "surface": {
+         "kind": "plugin-sandbox",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/claude-plugins/sandbox",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "status": {
+       "active": true,
+       "tool": "bwrap"
+      }
+     }
+    },
+    {
+     "url": "**/api/claude-plugins",
+     "method": "GET",
+     "json": {
+      "plugins": [
+       {
+        "name": "acme",
+        "enabled": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        }
+       },
+       {
+        "name": "review-tools",
+        "enabled": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": true
+        }
+       },
+       {
+        "name": "notes-sync",
+        "enabled": false,
+        "sandbox": {
+         "state": "off",
+         "network": false
+        }
+       },
+       {
+        "name": "pdf-skills",
+        "enabled": true,
+        "sandbox": {
+         "state": "none",
+         "network": false
+        }
+       }
+      ],
+      "marketplaces": []
+     }
+    },
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": []
+     }
+    },
+    {
+     "url": "**/api/claude-plugins/acme/network",
+     "method": "POST",
+     "status": 403,
+     "json": {
+      "error": "רק במחשב עצמו אפשר לפתוח אינטרנט לתוסף."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sandbox-card"
+    },
+    {
+     "click": ".sandbox-card"
+    },
+    {
+     "wait": ".sandbox-panel .sandbox-setting"
+    },
+    {
+     "wait": ".sandbox-panel .sandbox-network"
+    },
+    {
+     "click": ".sandbox-panel .mcp-row:first-of-type .sandbox-network input"
+    },
+    {
+     "wait": ".toast"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PluginSandboxLongHe",
+   "title": "ארגז חול עם שם תוסף ארוך בעברית ו\"אין כלי בידוד שעובד\": השם נשבר, הסיבה מתחת, התג לא נדחס",
+   "titleEn": "Plugin sandbox with a long Hebrew plugin name and \"no working isolation tool\": the name wraps, why below, the pill not squeezed",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "ארגז חול לתוספים",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "התוספים שלי רצים בארגז חול?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "ok": true,
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "surface": {
+         "kind": "plugin-sandbox",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/claude-plugins/sandbox",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "status": {
+       "active": false,
+       "reason": "no-tool"
+      }
+     }
+    },
+    {
+     "url": "**/api/claude-plugins",
+     "method": "GET",
+     "json": {
+      "plugins": [
+       {
+        "name": "כלי-סקירת-קוד-של-הצוות-עם-בדיקות-אבטחה-ותיקון-אוטומטי",
+        "enabled": true,
+        "sandbox": {
+         "state": "no-tool",
+         "network": false
+        }
+       },
+       {
+        "name": "acme",
+        "enabled": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        }
+       },
+       {
+        "name": "review-tools",
+        "enabled": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": true
+        }
+       }
+      ],
+      "marketplaces": []
+     }
+    },
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sandbox-card"
+    },
+    {
+     "click": ".sandbox-card"
+    },
+    {
+     "wait": ".sandbox-panel .sandbox-setting"
+    },
+    {
+     "wait": ".sandbox-panel .mcp-row"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PluginSandboxEn",
+   "title": "ארגז חול באנגלית: Plugin sandbox, Run plugin programs in an OS sandbox, Sandboxed / Not sandboxed, Network blocked",
+   "titleEn": "Plugin sandbox in English: Plugin sandbox, Run plugin programs in an OS sandbox, Sandboxed / Not sandboxed, Network blocked",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1400,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "ארגז חול לתוספים",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "התוספים שלי רצים בארגז חול?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c71k0",
+        "name": "plugin_sandbox_status",
+        "ok": true,
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "surface": {
+         "kind": "plugin-sandbox",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/claude-plugins/sandbox",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "status": {
+       "active": true,
+       "tool": "bwrap"
+      }
+     }
+    },
+    {
+     "url": "**/api/claude-plugins",
+     "method": "GET",
+     "json": {
+      "plugins": [
+       {
+        "name": "acme",
+        "enabled": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        }
+       },
+       {
+        "name": "review-tools",
+        "enabled": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": true
+        }
+       },
+       {
+        "name": "notes-sync",
+        "enabled": false,
+        "sandbox": {
+         "state": "off",
+         "network": false
+        }
+       },
+       {
+        "name": "pdf-skills",
+        "enabled": true,
+        "sandbox": {
+         "state": "none",
+         "network": false
+        }
+       }
+      ],
+      "marketplaces": []
+     }
+    },
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": [
+       {
+        "id": "ext-files",
+        "name": "files",
+        "displayName": "Files",
+        "version": "1.2.0",
+        "description": "Read and search files in folders you pick.",
+        "author": "Anthropic",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "files_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": true,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        },
+        "signature": {
+         "status": "signed",
+         "publisher": "Anthropic, PBC",
+         "issuer": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+         "validFrom": "2026-01-10T00:00:00Z",
+         "validTo": "2027-01-10T00:00:00Z",
+         "fingerprint": "a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1"
+        }
+       },
+       {
+        "id": "ext-notes",
+        "name": "notes",
+        "displayName": "Notes",
+        "version": "1.2.0",
+        "description": "Search and edit your notes from the chat.",
+        "author": "Acme",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "notes_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": true,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": true
+        },
+        "signature": {
+         "status": "self-signed",
+         "publisher": "Acme Notes Developer",
+         "issuer": "Acme Notes Developer",
+         "fingerprint": "b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2"
+        }
+       },
+       {
+        "id": "ext-warehouse",
+        "name": "warehouse",
+        "displayName": "Northwind Warehouse Inventory Connector",
+        "version": "1.2.0",
+        "description": "Look up stock levels, purchase orders and shipments in the Northwind warehouse system from any chat.",
+        "author": "Northwind Traders International Logistics Ltd.",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "warehouse_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": true,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": true,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        },
+        "signature": {
+         "status": "untrusted",
+         "publisher": "Northwind Traders International Logistics Ltd.",
+         "issuer": "Northwind Internal Root CA 2025",
+         "fingerprint": "c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3",
+         "reason": "unable to get local issuer certificate"
+        }
+       },
+       {
+        "id": "ext-weather",
+        "name": "weather",
+        "displayName": "Weather",
+        "version": "1.2.0",
+        "description": "Forecasts for any city.",
+        "author": "Unknown",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "weather_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": false,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": false,
+        "sandbox": {
+         "state": "off",
+         "network": false
+        },
+        "signature": {
+         "status": "invalid",
+         "reason": "message digest does not match the file"
+        }
+       },
+       {
+        "id": "ext-todo",
+        "name": "todo",
+        "displayName": "Todo",
+        "version": "1.2.0",
+        "description": "A simple to-do list.",
+        "author": "Someone",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "todo_search",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "ready": false,
+        "installedAt": "2026-12-05T09:00:00Z",
+        "runs": {
+         "command": "node",
+         "args": [
+          "${__dirname}/server/index.js"
+         ]
+        },
+        "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "approved": false,
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": false
+        },
+        "signature": {
+         "status": "unsigned"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sandbox-card"
+    },
+    {
+     "click": ".sandbox-card"
+    },
+    {
+     "wait": ".sandbox-panel .sandbox-setting"
+    },
+    {
+     "wait": ".sandbox-panel .mcp-row"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
