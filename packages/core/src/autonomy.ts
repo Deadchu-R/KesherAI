@@ -26,7 +26,7 @@ import { autonomySettingsOf, failedRunAlerts, isSecurityFile, isStalePr, prAgeDa
 import { parseReview, reviewPrompt, type ReviewVerdict } from "./agent-watch.js";
 import type { Checks, PrInfo } from "./github-pr.js";
 import { checkPaths } from "./inbox-policy.js";
-import { AUTOMERGE_POLICY_FILE, policyWhy, readPolicyView, tightenSettings } from "./automerge-policy.js";
+import { AUTOMERGE_POLICY_FILE, deletedFromDiff, policyWhy, readPolicyView, tightenSettings } from "./automerge-policy.js";
 import { pushAllowed, taskSize, validBranchName } from "./task-inbox.js";
 import type { SelfWorkState } from "./self-work.js";
 
@@ -640,7 +640,9 @@ export class AutonomyLoop {
         continue;
       }
       const paths = this.d.paths();
-      const policy = policyWhy(c.files.map((f) => f.path), this.policy);
+      // The repository's policy (or its defaults without a file): protected paths, allowed paths, no deleted tests.
+      const gone = new Set(deletedFromDiff(c.diff));
+      const policy = policyWhy(c.files.map((f) => ({ ...f, deleted: gone.has(f.path) })), this.policy);
       let why = [...autoMergeWhy({ ...c, ...paths, checksOk: c.checks.every((k) => k.ok), review: "ok" }, s), ...policy];
       // The second review pass runs only when everything else allows an automatic merge (it costs a model turn).
       let verdict: ReviewVerdict | undefined;
