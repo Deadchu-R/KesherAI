@@ -1,0 +1,152 @@
+{
+  "group": "לימודים · Study",
+  "now": "2026-12-12T20:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/study/courses/c1",
+      "method": "GET",
+      "json": {
+        "course": {
+          "id": "c1",
+          "name": "אנטומיה",
+          "createdAt": 1,
+          "field": "medicine",
+          "fieldChosen": true
+        },
+        "lectures": [
+          { "id": "l1", "title": "מערכת השלד", "terms": [{ "term": "ירך", "en": "Femur" }] },
+          { "id": "l2", "title": "מערכת השרירים" },
+          { "id": "l3", "title": "מערכת העצבים" }
+        ],
+        "cards": 24,
+        "due": 6,
+        "drugs": [],
+        "quizzes": [],
+        "plan": null,
+        "pastExams": 2,
+        "clinical": true,
+        "history": [
+          { "t": 1700000000, "grade": 78 },
+          { "t": 1701000000, "grade": 85 }
+        ]
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/progress",
+      "method": "GET",
+      "json": {
+        "formats": [
+          { "format": "cards", "recall": 0.82, "n": 12, "enough": true },
+          { "format": "quiz", "recall": 0.75, "n": 8, "enough": true },
+          { "format": "summary", "recall": 0.6, "n": 3, "enough": false }
+        ],
+        "retention": {
+          "current": 0.85,
+          "observed": 0.78,
+          "n": 18,
+          "suggested": 0.8,
+          "change": "raise"
+        },
+        "mastery": [],
+        "weak": []
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/quiz",
+      "method": "POST",
+      "json": {
+        "id": "q-mock-open",
+        "questions": [
+          { "q": "תאר את מבנה המפרק הכדורי ותנועתו.", "explain": "מפרק כדורי מאפשר תנועה בכל המישורים." }
+        ],
+        "texts": [],
+        "grades": [
+          {
+            "score": 80,
+            "source": "rules",
+            "covered": ["מאפשר תנועה רב-כיוונית", "כולל סיבוב"],
+            "missing": ["לא צוינו דוגמאות אנטומיות"],
+            "feedback": "תיאור טוב של התנועה, חסרה דוגמה קונקרטית."
+          }
+        ],
+        "marks": [1],
+        "kind": "open"
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/quiz/q-mock-open/open-answers",
+      "method": "POST",
+      "json": {
+        "id": "q-mock-open",
+        "questions": [
+          { "q": "תאר את מבנה המפרק הכדורי ותנועתו.", "explain": "מפרק כדורי מאפשר תנועה בכל המישורים." }
+        ],
+        "texts": ["מפרק כדורי מאפשר תנועה סיבובית ורב-כיוונית."],
+        "grades": [
+          {
+            "score": 80,
+            "source": "rules",
+            "covered": ["מאפשר תנועה רב-כיוונית", "כולל סיבוב"],
+            "missing": ["לא צוינו דוגמאות אנטומיות"],
+            "feedback": "תיאור טוב של התנועה, חסרה דוגמה קונקרטית."
+          }
+        ],
+        "marks": [1],
+        "kind": "open"
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "StudyPageSegmented",
+      "title": "עמוד לימוד: בורר Segmented משותף לכל חלקי הקורס (הרצאות, חזרה, בוחן, התקדמות ועוד), במקום seg-pills נפרדים",
+      "titleEn": "Study page: shared Segmented control for all course sections (lectures, review, quiz, progress…), replacing separate seg-pills",
+      "route": "#/study/c1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "locale": "he",
+      "steps": [{ "wait": ".seg-pills" }]
+    },
+    {
+      "id": "StudyPageDeckJson",
+      "title": "ייצוא/ייבוא חפיסה: קובץ JSON עם התקדמות ותמונות מונחים (לגיבוי או העברה לטלפון), כפתור ייצוא ותיבת ייבוא בראש העמוד",
+      "titleEn": "Deck export/import: JSON file with progress and term pictures (backup or phone transfer), export button and import box at the top",
+      "route": "#/study/c1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "locale": "he"
+    },
+    {
+      "id": "StudyPageRetention",
+      "title": "התקדמות: הצעת יעד זכירה מהיסטוריית חזרות (להעלות/להוריד), עם הסבר וכפתור החלה; רק הצעה, לא משתנה לבד",
+      "titleEn": "Progress: retention target suggestion from review history (raise/lower), with explanation and Apply button; suggestion only, never auto-changed",
+      "route": "#/study/c1/progress",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "locale": "he",
+      "steps": [
+        { "wait": ".seg-pills" },
+        { "click": ".seg-pills button:has-text(\"התקדמות\")" },
+        { "wait": ".study-retention" }
+      ]
+    },
+    {
+      "id": "StudyPageRubric",
+      "title": "בוחן פתוח: ציון מרובריקה (נקודות שכוסו/חסרות, משוב מילולי), בדיקת מילות מפתח גם בלי מודל; תוצאה אחרי הגשה",
+      "titleEn": "Open quiz: rubric grade (covered/missing points, text feedback), key-term check even without a model; result after submit",
+      "route": "#/study/c1/quiz",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "locale": "he",
+      "steps": [
+        { "wait": ".seg-pills" },
+        { "click": ".seg-pills button:has-text(\"בוחן\")" },
+        { "wait": ".study-actions .primary" },
+        { "click": ".study-actions .primary" },
+        { "wait": ".study-mock-map" },
+        { "click": ".study-actions .primary:last-child" },
+        { "wait": ".study-grade" }
+      ]
+    }
+  ]
+}
