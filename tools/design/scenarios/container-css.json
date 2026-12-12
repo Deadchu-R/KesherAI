@@ -1,0 +1,125 @@
+{
+  "group": "עיצוב · Design",
+  "now": "2026-12-12T23:35:00Z",
+  "boards": [
+    {
+      "id": "ContainerCssChatResponsive",
+      "title": "container.css: כללי @container לכרטיסי צ׳אט משובצים – אין גלישה ב-pane צר או בטלפון (f734424)",
+      "titleEn": "container.css: @container rules for embedded chat cards – no overflow in narrow pane or phone (f734424)",
+      "route": "#/chat/c701",
+      "height": {
+        "desktop": 780,
+        "phone": 920
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/conversations/c701",
+          "method": "GET",
+          "json": {
+            "id": "c701",
+            "projectId": null,
+            "title": "בדיקת רספונסיביות כרטיסים",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "10m" },
+            "updatedAt": { "$ago": "2m" },
+            "messageCount": 6,
+            "session": {
+              "id": "c701",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "10m" },
+                "type": "user",
+                "text": "הראה לי כרטיס אישור עם כפתורים ארוכים"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "9m" },
+                "type": "assistant",
+                "text": "הנה כרטיס אישור לדוגמה:"
+              },
+              {
+                "seq": 3,
+                "at": { "$ago": "9m" },
+                "type": "tool_result",
+                "callId": "t1",
+                "name": "run_command",
+                "ok": true,
+                "output": "Command needs approval",
+                "surface": {
+                  "kind": "approval",
+                  "data": {
+                    "id": "a1",
+                    "command": "pnpm install some-very-long-package-name-here",
+                    "purpose": "התקנת חבילה לבדיקת רספונסיביות הכרטיס ב-pane צר"
+                  }
+                }
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "8m" },
+                "type": "user",
+                "text": "ועכשיו כרטיס שאלה"
+              },
+              {
+                "seq": 5,
+                "at": { "$ago": "7m" },
+                "type": "assistant",
+                "text": "כרטיס שאלה עם אפשרויות:"
+              },
+              {
+                "seq": 6,
+                "at": { "$ago": "7m" },
+                "type": "tool_result",
+                "callId": "t2",
+                "name": "ask_user",
+                "ok": true,
+                "output": "User answered",
+                "surface": {
+                  "kind": "question",
+                  "data": {
+                    "id": "q1",
+                    "question": "איזה סגנון עיצוב להחיל על הפרויקט?",
+                    "options": [
+                      "מודרני ונקי",
+                      "קלאסי עם serif",
+                      "מינימליסטי כהה"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".chat"
+        },
+        {
+          "waitMs": 400
+        }
+      ],
+      "notes": {
+        "he": "apps/web/src/container.css מגדיר את .chat כ-query container כך שכרטיסים משובצים (אישור, שאלה, tool, item-card) מסתגלים לרוחב ה-pane האמיתי ולא ל-viewport. ב-760px ומטה השורות מתקפלות והכפתורים שומרים על גובה נגיעה של 44px; ב-430px ומטה אין גלישה אופקית כלל. יש גם fallback ל-@media (max-width: 390px) לדפדפנים ללא תמיכה ב-container queries.",
+        "en": "apps/web/src/container.css sets .chat as a query container so embedded cards (approval, question, tool, item-card) adapt to the real pane width, not the viewport. At 760px and below rows wrap and buttons keep 44px tap height; at 430px and below there is zero horizontal overflow. A @media (max-width: 390px) fallback covers browsers without container query support."
+      }
+    }
+  ]
+}
