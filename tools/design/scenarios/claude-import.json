@@ -1585,9 +1585,203 @@
      "click": ".claude-ext details summary"
     },
     {
-     "top": ".claude-ext"
-    }
-   ]
-  }
- ]
-}
+           "top": ".claude-ext"
+          }
+         ]
+        },
+        {
+         "id": "ClaudeImportHooks",
+         "title": "ייבוא מ-Claude › Hooks: רשימת hooks שנמצאו בהגדרות Claude, טוגל ייבוא לכל אחד, אזהרה ל-command hooks, ישן-מול-חדש",
+         "route": "#/claude-import",
+         "height": {
+          "desktop": 900,
+          "phone": 1700
+         },
+         "mocks": [
+          {
+           "url": "**/api/claude-import/hooks",
+           "method": "GET",
+           "json": {
+            "state": "done",
+            "hooks": [
+             {
+              "id": "hook:pre-commit",
+              "event": "PreToolUse",
+              "matcher": "write_file",
+              "command": "node scripts/lint-staged.js",
+              "source": "~/.claude/settings.json",
+              "have": false,
+              "imported": true,
+              "safe": true
+             },
+             {
+              "id": "hook:post-edit",
+              "event": "PostToolUse",
+              "matcher": "edit_file",
+              "command": "bash -c 'pnpm typecheck'",
+              "source": "~/.claude/settings.json",
+              "have": false,
+              "imported": false,
+              "safe": false,
+              "risk": "Runs a shell command on every edit."
+             },
+             {
+              "id": "hook:on-stop",
+              "event": "Stop",
+              "matcher": "",
+              "command": "notify-send 'Agent stopped'",
+              "source": ".claude/settings.local.json",
+              "have": true,
+              "imported": false,
+              "safe": false,
+              "risk": "External notification command.",
+              "existing": "notify-send 'KesherAI done'"
+             },
+             {
+              "id": "hook:session-start",
+              "event": "SessionStart",
+              "matcher": "",
+              "command": "echo ready",
+              "source": "~/.claude/settings.json",
+              "have": false,
+              "imported": true,
+              "safe": true
+             }
+            ]
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": ".claude-hooks-row"
+          },
+          {
+           "click": ".claude-hooks-row[data-id='hook:post-edit'] .hook-toggle"
+          },
+          {
+           "top": ".claude-hooks-safety-note"
+          }
+         ]
+        },
+        {
+         "id": "ClaudeImportHooksEmpty",
+         "title": "ייבוא מ-Claude › Hooks: מצב ריק (לא נמצאו hooks)",
+         "route": "#/claude-import",
+         "height": {
+          "desktop": 400,
+          "phone": 500
+         },
+         "mocks": [
+          {
+           "url": "**/api/claude-import/hooks",
+           "method": "GET",
+           "json": {
+            "state": "done",
+            "hooks": []
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": ".claude-hooks-empty"
+          }
+         ]
+        },
+        {
+         "id": "ClaudeImportHooksError",
+         "title": "ייבוא מ-Claude › Hooks: מצב שגיאה (לא ניתן לקרוא הגדרות)",
+         "route": "#/claude-import",
+         "height": {
+          "desktop": 400,
+          "phone": 500
+         },
+         "mocks": [
+          {
+           "url": "**/api/claude-import/hooks",
+           "method": "GET",
+           "status": 500,
+           "json": {
+            "state": "error",
+            "error": "Could not read ~/.claude/settings.json: permission denied."
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": ".claude-hooks-error"
+          }
+         ]
+        },
+        {
+         "id": "ClaudeImportHooksLoading",
+         "title": "ייבוא מ-Claude › Hooks: מצב טעינה",
+         "route": "#/claude-import",
+         "height": {
+          "desktop": 400,
+          "phone": 500
+         },
+         "mocks": [
+          {
+           "url": "**/api/claude-import/hooks",
+           "method": "GET",
+           "delayMs": 60000,
+           "json": {
+            "state": "loading"
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": ".claude-hooks-loading"
+          }
+         ]
+        },
+        {
+         "id": "ClaudeImportHooksInChat",
+         "title": "ייבוא מ-Claude › Hooks: כרטיס בתוך הצ'אט (max 560px)",
+         "route": "#/in-chat",
+         "width": 560,
+         "height": {
+          "desktop": 700,
+          "phone": 900
+         },
+         "mocks": [
+          {
+           "url": "**/api/claude-import/hooks",
+           "method": "GET",
+           "json": {
+            "state": "done",
+            "hooks": [
+             {
+              "id": "hook:pre-commit",
+              "event": "PreToolUse",
+              "matcher": "write_file",
+              "command": "node scripts/lint-staged.js",
+              "source": "~/.claude/settings.json",
+              "have": false,
+              "imported": true,
+              "safe": true
+             },
+             {
+              "id": "hook:post-edit",
+              "event": "PostToolUse",
+              "matcher": "edit_file",
+              "command": "bash -c 'pnpm typecheck'",
+              "source": "~/.claude/settings.json",
+              "have": false,
+              "imported": false,
+              "safe": false,
+              "risk": "Runs a shell command on every edit."
+             }
+            ]
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": ".claude-hooks-card"
+          }
+         ]
+        }
+       ]
+      }
