@@ -86,8 +86,9 @@ On the devices (built; Tink and DataStore approved 12.12):
 - Phone (`WearAnswerService` + `WearRelay` in `src/core`): acts only on the allowlisted watch -> phone paths, posts an
   answer only for an open card's path, and answers `/kesher/pc/ask`. Its own `kd_` key moved from plain preferences to
   `SecureStore` (Tink AEAD + DataStore, same scheme); a key written plain by pairing is moved in on the next read.
-- Not built: dismissal sync through BridgingManager (`androidx.wear:wear-phone-interactions`, a dependency not asked
-  for yet); today the 24 h "card shown" hold above keeps the bridged copy off the watch.
+- Dismissal sync through BridgingManager (`androidx.wear:wear-phone-interactions`, approved 12.12): a note whose ask
+  also went to the watch as a card carries the bridge tag `kesher:card`, and the watch app (`Notices.bridging`) leaves
+  that tag out of bridging, so the ask shows once; the 24 h "card shown" hold above stays as the fallback.
 - iOS: there is no iOS app in this repo yet. Its companion keeps the `kw_` key as a Keychain generic password
   (`kSecClassGenericPassword`, service `dev.kesherai.watch`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, no
   iCloud sync), sends it the same way and deletes it on a 401.

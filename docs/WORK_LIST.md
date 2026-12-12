@@ -359,11 +359,11 @@ Finish one category, release it as a set, then the next. PC agents take the smal
         "Measure" (P3), the Voice tab digest (P6) and Translate (P8). Results go back here, faults become code tasks.
      2. Design (other models, not Claude): a board brief for the phone app redesign ("Backlog: Devices, hub and phone",
         the 🔨 row) in docs/design-prompts/, so the redesign can be built from it.
-     3. 👤 Choice for Roee (docs/NEEDS_ROEE.md): the address finder (`LinkBeaconPoster`, packages/shared/src/link-beacon.ts,
-        apps/android/www/link-beacon.js, `remote.linkBeacon` on by default) still leaves its sealed address in a public
-        ntfy.sh topic. If he wants it off ntfy: a hub route (PC writes its sealed blob on its authenticated hub link; the
-        phone reads by the 40-hex topic, one blob per topic, size-capped, 24 h TTL), ntfy kept as fallback for users with
-        no hub, link-beacon.test.ts extended to the hub path. Not built until he chooses (the hub is his own deployment).
+     3. ⬜ [M] Address finder on the hub (Roee 12.12: "hub route"; buildable now). The address finder (`LinkBeaconPoster`,
+        packages/shared/src/link-beacon.ts, apps/android/www/link-beacon.js, `remote.linkBeacon` on by default) leaves its
+        sealed address in a public ntfy.sh topic. Build: a hub route (PC writes its sealed blob on its authenticated hub
+        link; the phone reads by the 40-hex topic, one blob per topic, size-capped, 24 h TTL), the phone tries the hub
+        first, ntfy kept only as the fallback for users with no hub, link-beacon.test.ts extended to the hub path.
 
 ## The phone's own on-device model (Roee 28.11 10:56)
 OnePlus 13 (and many recent Android phones) ship Gemini Nano through Android AICore; third-party apps reach it with
