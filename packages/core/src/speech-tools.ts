@@ -7,6 +7,7 @@ import { resolveForTool, type AgentTool } from "@kesher/agent";
 import type { ProviderConfig } from "@kesher/providers";
 import { detectWav, myLanguages, summarizeParts, transcribeInParts, type DetectEngine } from "./lang-detect.js";
 import { cloudTranscribe, type WhisperEngine } from "./whisper.js";
+import { findScenes } from "./video-cut.js";
 
 /**
  * Speech as tools for chats and agents:
@@ -124,8 +125,8 @@ export async function pickLanguage(d: SpeechDeps, wav: Buffer, language: string,
 }
 
 /**
- * An attached recording or video, read for the model: its transcript, and for a video up to four frames spread over
- * it (pictures the model can look at). Used when a chat message has such a file attached ("+" → Files).
+ * An attached recording or video, read for the model: its transcript, and for a video up to four frames, taken at its
+ * shot changes or spread over it (pictures the model can look at). Used when a chat message has such a file attached ("+" → Files).
  *
  * @param d - Engines and settings.
  * @param path - The file (already checked to be inside the chat's folders).
@@ -154,8 +155,10 @@ export async function readMedia(d: SpeechDeps, path: string, frames = 4): Promis
     const probe = await new Promise<string>((ok) => execFile(ff, ["-hide_banner", "-i", path], { timeout: 60_000, windowsHide: true }, (_e, _o, err) => ok(String(err ?? ""))));
     const m = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(String(probe));
     const seconds = m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
-    for (let i = 0; i < frames && seconds > 0; i++) {
-      const at = (seconds * (i + 0.5)) / frames;
+    // At the shot changes when there are some (r-20261203-38: scene score 0.30), else spread evenly. Only for a video
+    // up to 30 minutes, and at most a minute of looking, so an attachment never waits long for it.
+    const scenes = seconds > 0 && seconds <= 30 * 60 ? await Promise.race([findScenes(ff, path, 0.3).catch(() => []), new Promise<number[]>((ok) => setTimeout(() => ok([]), 60_000).unref())]) : [];
+    for (const at of frameTimes(seconds, scenes, frames)) {
       const file = join(tmpdir(), `kesher-frame-${randomUUID()}.jpg`);
       try {
         await run(ff, ["-hide_banner", "-loglevel", "error", "-y", "-ss", at.toFixed(2), "-i", path, "-frames:v", "1", "-vf", "scale='min(768,iw)':-2", "-q:v", "4", file], 120_000);
@@ -168,6 +171,34 @@ export async function readMedia(d: SpeechDeps, path: string, frames = 4): Promis
     }
   }
   return out;
+}
+
+/**
+ * When to take a video's frames for the model: one at the start and one just after each shot change, dropping any
+ * closer than 8 % of the video to the one before (near the same picture), spread over the list when there are more
+ * than `count`, and filled with evenly spread times when there are fewer.
+ *
+ * @param seconds - The video's length.
+ * @param scenes - The shot changes (seconds, in order; video-cut.ts `findScenes`).
+ * @param count - How many frames at most.
+ * @returns The times, in order.
+ */
+export function frameTimes(seconds: number, scenes: readonly number[], count: number): number[] {
+  if (!(seconds > 0) || count <= 0) return [];
+  const gap = seconds * 0.08;
+  const even = Array.from({ length: count }, (_, i) => (seconds * (i + 0.5)) / count);
+  const kept: number[] = [];
+  for (const t of [Math.min(0.5, seconds / 2), ...scenes.map((c) => c + 0.3)]) {
+    if (t >= seconds) continue;
+    if (!kept.length || t - kept.at(-1)! >= gap) kept.push(t);
+  }
+  if (kept.length <= 1) return even;
+  let picked = kept.length > count ? Array.from({ length: count }, (_, i) => kept[Math.floor((i * kept.length) / count)]!) : kept;
+  for (const t of even) {
+    if (picked.length >= count) break;
+    if (picked.every((p) => Math.abs(p - t) >= gap)) picked = [...picked, t];
+  }
+  return picked.sort((a, b) => a - b).map((t) => Math.round(t * 100) / 100);
 }
 
 /** Converts any audio or video to 16 kHz mono WAV with ffmpeg, when it is installed. */
