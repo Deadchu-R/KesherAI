@@ -395,51 +395,206 @@
      }
     },
     {
-     "url": "**/api/routines",
-     "method": "POST",
-     "json": {
-      "ok": true
-     }
-    },
-    {
-     "url": "**/api/models",
-     "method": "GET",
-     "json": {
-      "models": [
-       {
-        "id": "llamacpp/qwen3-14b-q4",
-        "name": "qwen3-14b-q4",
-        "category": "chat"
-       }
-      ],
-      "errors": []
-     }
-    }
-   ],
-   "steps": [
-    {
-     "wait": "h2:has-text('שגרות')"
-    },
-    {
-     "top": "h2:has-text('שגרות')"
-    },
-    {
-     "waitMs": 500
-    },
-    {
-     "click": "button:has-text('+ שגרה')"
-    },
-    {
-     "wait": "form.pl-inputs"
-    },
-    {
-     "top": "form.pl-inputs"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  },
+           "url": "**/api/routines",
+           "method": "POST",
+           "json": {
+            "ok": true
+           }
+          },
+          {
+           "url": "**/api/models",
+           "method": "GET",
+           "json": {
+            "models": [
+             {
+              "id": "llamacpp/qwen3-14b-q4",
+              "name": "qwen3-14b-q4",
+              "category": "chat"
+             }
+            ],
+            "errors": []
+           }
+          },
+          {
+           "url": "**/api/task-inbox?fields=summary*",
+           "method": "GET",
+           "json": {
+            "tasks": [
+             {
+              "id": "c-20261210-07",
+              "title": "Fix login redirect on phone",
+              "status": "waiting"
+             },
+             {
+              "id": "c-20261211-02",
+              "title": "Update Athens flight prices research",
+              "status": "failed"
+             },
+             {
+              "id": "c-20261209-15",
+              "title": "Review Claude's self-work PR",
+              "status": "partial"
+             }
+            ]
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": "h2:has-text('שגרות')"
+          },
+          {
+           "top": "h2:has-text('שגרות')"
+          },
+          {
+           "waitMs": 500
+          },
+          {
+           "click": "button:has-text('+ שגרה')"
+          },
+          {
+           "wait": "form.pl-inputs"
+          },
+          {
+           "top": "form.pl-inputs"
+          },
+          {
+           "waitMs": 400
+          }
+         ]
+        },
+        {
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "id": "RoutinesInboxRun",
+         "title": "שגרה מסוג \"הרצת משימה מתיבת המשימות\": הטופס פתוח, נבחרה משימה מהרשימה (?fields=summary), והערה על אישור Run",
+         "titleEn": "\"Run an inbox task\" routine: form open, a task picked from the summary list (?fields=summary), and the Run approval note",
+         "route": "#/pipelines",
+         "height": {
+          "desktop": 1100,
+          "phone": 1800
+         },
+         "mocks": [
+          {
+           "url": "**/api/pipelines",
+           "method": "GET",
+           "json": {
+            "pipelines": [],
+            "templates": []
+           }
+          },
+          {
+           "url": "**/api/pipelines/runs",
+           "method": "GET",
+           "json": []
+          },
+          {
+           "url": "**/api/routines",
+           "method": "GET",
+           "json": [
+            {
+             "id": "r1",
+             "name": "סיכום בוקר",
+             "enabled": true,
+             "schedule": {
+              "kind": "daily",
+              "time": "08:00",
+              "days": [0, 1, 2, 3, 4]
+             },
+             "action": {
+              "type": "prompt",
+              "prompt": "סכם את המיילים שלא נקראו"
+             },
+             "notify": true,
+             "nextRun": { "$in": "20h" },
+             "lastRun": { "$ago": "4h" },
+             "lastStatus": "done",
+             "lastLink": "#/c/c31"
+            }
+           ]
+          },
+          {
+           "url": "**/api/timers",
+           "method": "GET",
+           "json": { "timers": [] }
+          },
+          {
+           "url": "**/api/routines",
+           "method": "POST",
+           "json": { "ok": true }
+          },
+          {
+           "url": "**/api/models",
+           "method": "GET",
+           "json": {
+            "models": [
+             {
+              "id": "llamacpp/qwen3-14b-q4",
+              "name": "qwen3-14b-q4",
+              "category": "chat"
+             }
+            ],
+            "errors": []
+           }
+          },
+          {
+           "url": "**/api/task-inbox?fields=summary*",
+           "method": "GET",
+           "json": {
+            "tasks": [
+             {
+              "id": "c-20261210-07",
+              "title": "Fix login redirect on phone",
+              "status": "waiting"
+             },
+             {
+              "id": "c-20261211-02",
+              "title": "Update Athens flight prices research",
+              "status": "failed"
+             },
+             {
+              "id": "c-20261209-15",
+              "title": "Review Claude's self-work PR",
+              "status": "partial"
+             }
+            ]
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": "h2:has-text('שגרות')"
+          },
+          {
+           "top": "h2:has-text('שגרות')"
+          },
+          {
+           "waitMs": 500
+          },
+          {
+           "click": "button:has-text('+ שגרה')"
+          },
+          {
+           "wait": "form.pl-inputs"
+          },
+          {
+           "select": "select >> nth=1",
+           "value": "inbox-run"
+          },
+          {
+           "waitMs": 600
+          },
+          {
+           "top": "form.pl-inputs"
+          },
+          {
+           "waitMs": 400
+          }
+         ]
+        },
   {
    "viewports": [
     "desktop",
