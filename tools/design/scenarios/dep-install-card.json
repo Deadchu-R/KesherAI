@@ -1046,12 +1046,128 @@
      }
     },
     {
-     "wait": ".dep-card.idle"
-    },
-    {
-     "top": ".dep-card"
-    }
-   ]
-  }
- ]
-}
+           "wait": ".dep-card.idle"
+          },
+          {
+           "top": ".dep-card"
+          }
+         ]
+        },
+        {
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "id": "DepHostFloat",
+         "title": "dep-host: הכרטיס צף בתחתית המסך מעל התפריט, רוחב מלא עם צל, בלי לגלוש החוצה ב-390px",
+         "titleEn": "dep-host: the card floats at the bottom above the menu, full width with shadow, no overflow at 390px",
+         "route": "#/study",
+         "height": {
+          "desktop": 800,
+          "phone": 844
+         },
+         "mocks": [
+          {
+           "url": "**/api/study/progress",
+           "method": "GET",
+           "status": 424,
+           "json": {
+            "error": "Spaced repetition is not installed",
+            "code": "KESHER_DEP_MISSING",
+            "installId": "dep-fsrs"
+           }
+          },
+          {
+           "url": "**/api/installables/dep-fsrs",
+           "method": "GET",
+           "json": {
+            "id": "dep-fsrs",
+            "he": "חזרות מרווחות",
+            "en": "Spaced repetition",
+            "aboutHe": "מתזמן כרטיסי לימוד.",
+            "aboutEn": "Schedules study cards.",
+            "sizeMb": 0.4,
+            "ready": false,
+            "busy": false
+           }
+          }
+         ],
+         "steps": [
+          {
+           "local": {
+            "key": "kesher-token",
+            "value": "design"
+           }
+          },
+          {
+           "wait": ".dep-host .dep-card.idle"
+          }
+         ]
+        },
+        {
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "id": "DepListGrid",
+         "title": "dep-list: רשת של שלושה כרטיסי התקנה (Word, OCR, FSRS) בעמוד חלקים, כל אחד עם שם וגודל",
+         "titleEn": "dep-list: a grid of three install cards (Word, OCR, FSRS) on the parts page, each with name and size",
+         "route": "#/parts",
+         "height": {
+          "desktop": 900,
+          "phone": 1000
+         },
+         "mocks": [
+          {
+           "url": "**/api/installables",
+           "method": "GET",
+           "json": [
+            {
+             "id": "dep-docx",
+             "he": "ייצוא Word",
+             "en": "Word export",
+             "aboutHe": "שומר כ-Word.",
+             "aboutEn": "Saves as Word.",
+             "sizeMb": 2.1,
+             "ready": false,
+             "busy": false
+            },
+            {
+             "id": "dep-ocr",
+             "he": "קריאת טקסט מתמונות",
+             "en": "OCR",
+             "aboutHe": "מוציא טקסט.",
+             "aboutEn": "Reads text.",
+             "sizeMb": 31.5,
+             "ready": false,
+             "busy": false
+            },
+            {
+             "id": "dep-fsrs",
+             "he": "חזרות מרווחות",
+             "en": "Spaced repetition",
+             "aboutHe": "מתזמן כרטיסים.",
+             "aboutEn": "Schedules cards.",
+             "sizeMb": 0.4,
+             "ready": false,
+             "busy": false
+            }
+           ]
+          }
+         ],
+         "steps": [
+          {
+           "local": {
+            "key": "kesher-token",
+            "value": "design"
+           }
+          },
+          {
+           "wait": ".dep-list .dep-card"
+          }
+         ]
+        }
+       ]
+      }
