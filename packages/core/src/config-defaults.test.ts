@@ -28,3 +28,17 @@ test("blockHighRiskPhone: off by default, only true or false", () => {
   assert.equal(KesherConfigSchema.parse({ blockHighRiskPhone: true }).blockHighRiskPhone, true);
   assert.throws(() => KesherConfigSchema.parse({ blockHighRiskPhone: "yes" }));
 });
+
+test("autonomy buckets: acting (clicks, typing, forms) asks by default, and an old single Skip switch never turns it on", () => {
+  const d = KesherConfigSchema.parse({});
+  assert.equal(d.controlSkipAllowed, false);
+  assert.equal(d.controlSkipActs, false, "the write/act bucket defaults to asking");
+  assert.equal(d.controlStepBudget, 40);
+  // A config from before the split had only the one switch: reading stays on, acting stays asked.
+  const old = KesherConfigSchema.parse({ controlMode: "skip", controlSkipAllowed: true });
+  assert.equal(old.controlSkipAllowed, true);
+  assert.equal(old.controlSkipActs, false);
+  const off = KesherConfigSchema.parse({ controlMode: "manual", controlSkipAllowed: false });
+  assert.equal(off.controlSkipAllowed, false);
+  assert.equal(off.controlSkipActs, false);
+});
