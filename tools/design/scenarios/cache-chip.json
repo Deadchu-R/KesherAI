@@ -1,6 +1,7 @@
 {
  "group": "צ'אט · Prompt cache chip",
- "now": "2026-12-12T01:00:00Z",
+ "now": "2026-12-12T15:00:00+02:00",
+ "note": "Updated 2026-12-12 after revert 87cb5c8 restored the original CacheChip logic; boards unchanged because the component returned to this exact behaviour.",
  "mocks": [],
  "boards": [
   {
