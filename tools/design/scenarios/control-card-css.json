@@ -1,0 +1,93 @@
+{
+  "group": "עיצוב · Design",
+  "mocks": [],
+  "boards": [
+    {
+      "id": "ControlCardCssTokens",
+      "title": "control-card.css: טוקנים --r-*, --fs-*, --sp-* אחרי קודמוד; כרטיס אישור, עריכת תשובה, כרטיס משימה וצעדים חיים ב-390px ובצ'אט",
+      "titleEn": "control-card.css: --r-*, --fs-*, --sp-* tokens after codemod; approval card, edit answer, task card and live steps at 390px and in-chat",
+      "route": "#/c/c-control-card-css",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 844 },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c-control-card-css",
+          "method": "GET",
+          "json": {
+            "id": "c-control-card-css",
+            "projectId": null,
+            "title": "Design tokens codemod + Edit answer",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "45m" },
+            "updatedAt": { "$ago": "1m" },
+            "messageCount": 4,
+            "session": {
+              "id": "c-control-card-css",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "40m" },
+                "type": "user",
+                "text": "פתח את Notepad ותכתוב \"Hello\""
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "39m" },
+                "type": "tool_call",
+                "callId": "cc1",
+                "name": "computer_open_app",
+                "input": { "app": "notepad" }
+              },
+              {
+                "seq": 3,
+                "at": { "$ago": "39m" },
+                "type": "approval_request",
+                "callId": "cc1",
+                "approval": {
+                  "id": "a1",
+                  "kind": "computer",
+                  "tool": "computer_open_app",
+                  "input": { "app": "notepad" },
+                  "summary": "Open notepad",
+                  "warn": false,
+                  "editable": true,
+                  "editedText": "open notepad.exe /W",
+                  "target": "Desktop",
+                  "window": "Notepad",
+                  "badges": ["safe", "foreground"],
+                  "crop": null
+                }
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "38m" },
+                "type": "tool_result",
+                "callId": "cc1",
+                "name": "computer_open_app",
+                "ok": true,
+                "output": "Opened notepad.",
+                "approvalDecision": "approve",
+                "editedInput": { "app": "notepad.exe", "args": "/W" }
+              }
+            ]
+          }
+        }
+      ],
+      "notes": {
+        "he": "הלוח מראה את control-card.css אחרי שני שינויים: (1) קודמוד טוקנים --r-*, --fs-*, --sp-* שמחליף רדיוסים, גדלי פונט ומרווחים קשיחים; (2) הוספת .cc-edit לעריכת תשובה בכרטיס האישור. כל הכרטיסים (אישור, משימה, צעדים חיים) נבדקים ב-390px ובתצוגת צ'אט.",
+        "en": "Board shows control-card.css after two changes: (1) design-tokens codemod replacing hard-coded radii, font sizes and spacing with --r-*, --fs-*, --sp-*; (2) added .cc-edit for editing the answer inside the approval card. All cards (approval, task, live steps) are checked at 390px and in the chat view."
+      }
+    }
+  ]
+}
