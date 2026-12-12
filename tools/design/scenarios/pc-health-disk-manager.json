@@ -4,8 +4,8 @@
   "boards": [
     {
       "id": "PcHealthDiskManager",
-      "title": "המחשב: מנהל הדיסק — כל הכונן במקום אחד: מה בטוח לנקות, מה גדל הכי מהר, קבצים כפולים, ניקוי אוטומטי (כבוי כברירת מחדל) ו\"מה זה?\"",
-      "titleEn": "PC: the disk manager — the whole drive in one place: what is safe to clean, what grew fastest, duplicates, auto-clean (off by default) and \"What is this?\"",
+      "title": "מנהל הדיסק: מפת כונן, מה גדל הכי מהר, ניקוי בטוח, כלי Windows ו-vhdx, והתראת \"כמעט מלא\" פותחת את המפה",
+              "titleEn": "Disk manager: drive map, fastest growth, safe cleanup, Windows & vhdx tools, and the drive-full alert opens the map",
       "route": "#/health",
       "viewports": [
         "phone",
