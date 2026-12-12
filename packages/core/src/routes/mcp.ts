@@ -113,6 +113,16 @@ export async function mcpRoutes(app: FastifyInstance, s: KesherServices): Promis
       return reply.code(502).send({ error: (e as Error).message });
     }
   });
+  // MCP 2026-07-28: resumes a paused call with its signed token (mcp-2026.ts); this computer or a paired phone.
+  app.post<{ Body: { token?: string; input?: Record<string, unknown> } }>("/api/mcp/resume", async (req, reply) => {
+    if (!isLocalRequest(req) && !pairedDeviceOf(req)) return reply.code(403).send({ error: localOnly });
+    const input = req.body?.input && typeof req.body.input === "object" ? req.body.input : undefined;
+    try {
+      return await s.mcp.resume(String(req.body?.token ?? ""), input);
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
 
   /**
    * Starts a connector's sign-in. The browser's answer comes to a one-shot listener on this computer (mcp-oauth.ts),

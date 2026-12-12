@@ -660,6 +660,22 @@ export class BrowserPane {
     return out;
   }
 
+  /**
+   * WebMCP: lists or runs the page's own tools (`navigator.modelContextTesting`, the page's main world, where the
+   * page registered them). The core checked the call first (webmcp-bridge.ts: no password or card fields); the
+   * answer is the page's, so the core hands it to the model as untrusted data.
+   */
+  private async webmcp(t: Tab, action: string, a: Record<string, unknown>): Promise<unknown> {
+    const m = "navigator.modelContextTesting";
+    const code =
+      action === "webmcp-list"
+        ? `(async () => { const m = ${m}; if (!m || typeof m.listTools !== "function") return []; const ts = await m.listTools(); return (Array.isArray(ts) ? ts : []).slice(0, 100).map((x) => ({ name: String(x.name), description: String(x.description ?? "").slice(0, 1000), inputSchema: typeof x.inputSchema === "string" ? x.inputSchema : JSON.stringify(x.inputSchema ?? {}) })); })()`
+        : `(async (name, args) => { const m = ${m}; if (!m || typeof m.executeTool !== "function") return { error: "This page offers no WebMCP tools." }; const r = await m.executeTool(name, args); return typeof r === "string" ? r : JSON.stringify(r ?? null); })(${JSON.stringify(String(a.name ?? ""))}, ${JSON.stringify(JSON.stringify(a.input ?? {}))})`;
+    const out = (await t.view.webContents.executeJavaScript(code, true)) as unknown;
+    if (out && typeof out === "object" && "error" in out && Object.keys(out).length === 1) throw new Error(String((out as { error: unknown }).error));
+    return out;
+  }
+
   private async settle(t: Tab, ms: number): Promise<void> {
     const wc = t.view.webContents;
     await new Promise((r) => setTimeout(r, 300));
@@ -721,6 +737,7 @@ export class BrowserPane {
     if (action === "stremio") return this.stremio(String(a.op ?? ""));
     if (action === "site-cookies") return this.siteCookies(String(a.url ?? ""));
     const t = this.agentTab(a.tabId);
+    if (action === "webmcp-list" || action === "webmcp-call") return this.webmcp(t, action, a);
     if (action === "read") return this.inPage(t, "readPage()");
     if (action === "click") {
       await this.inPage(t, `clickRef(${JSON.stringify(Number(a.ref))})`);

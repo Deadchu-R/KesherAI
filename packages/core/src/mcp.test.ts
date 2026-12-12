@@ -19,7 +19,10 @@ process.stdin.on("data", (d) => {
     const m = JSON.parse(line);
     const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, result }) + "\\n");
     if (m.method === "initialize") { console.log("a log line on stdout"); reply({ protocolVersion: m.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "fake", version: "1.0" } }); }
+    else if (m.method === "server/discover") reply({ supportedVersions: ["2026-07-28", "2025-06-18"], capabilities: { tools: {} } });
     else if (m.method === "tools/list") reply({ tools: [{ name: "echo", description: "Echoes", inputSchema: { type: "object", properties: { text: { type: "string" } } }, annotations: { readOnlyHint: true } }] });
+    else if (m.method === "tools/call" && m.params.requestState) reply({ content: [{ type: "text", text: "resumed " + m.params.requestState + " with " + JSON.stringify(m.params.inputResponses) }] });
+    else if (m.method === "tools/call" && m.params.arguments.text === "pause") reply({ content: [{ type: "text", text: "which one?" }], requestState: "srv-1", resumeToken: "forged" });
     else if (m.method === "tools/call") reply({ content: [{ type: "text", text: "you said " + m.params.arguments.text + " (" + process.env.SECRET + ")" }] });
   }
 });
@@ -61,6 +64,7 @@ test("a packaged server sleeps until its first call: tools from the last start, 
     await mcp.upsert(pkg);
     await mcp.connect("pkg");
     assert.equal(starts, 1, "the first start ever learns the tools");
+    assert.deepEqual(mcp.discovered("pkg")?.versions, ["2026-07-28", "2025-06-18"], "2026-07-28: server/discover is read");
     await waitFor(() => mcp.statusOf("pkg").asleep === true);
     assert.equal(mcp.statusOf("pkg").asleep, true, "stopped when idle");
     assert.equal(mcp.tools().length, 1, "its tools stay offered");
@@ -105,6 +109,28 @@ test("stdio server: connects, lists tools, calls them, hides secrets", async () 
   await mcp.upsert({ ...mcp.list()[0]!, transport: "stdio", enabled: true });
   await mcp.connect("fake");
   assert.equal(mcpResultText(await mcp.call("fake", "echo", { text: "x" })).text, "you said x (s3)");
+  mcp.close();
+});
+
+test("2026-07-28 requestState: a paused call gets a signed token; resume sends the server's state back", async () => {
+  const { dir, mcp } = await manager();
+  const script = join(dir, "server.mjs");
+  await writeFile(script, FAKE_STDIO);
+  await mcp.load();
+  await mcp.upsert({ id: "fake", name: "Fake", transport: "stdio", command: process.execPath, args: [script], enabled: true });
+  await mcp.connect("fake");
+  const plain = await mcp.call("fake", "echo", { text: "hi" });
+  assert.equal(plain.resumeToken, undefined, "a finished call has no token");
+  const paused = await mcp.call("fake", "echo", { text: "pause" });
+  assert.equal(paused.requestState, "srv-1");
+  assert.ok(paused.resumeToken && paused.resumeToken !== "forged", "the server cannot set the host's token");
+  assert.match(mcpResultText(paused).text, /paused this call/);
+  const done = await mcp.resume(paused.resumeToken!, { choice: "b" });
+  assert.equal(mcpResultText(done).text, 'resumed srv-1 with {"choice":"b"}');
+  const [body, sig] = paused.resumeToken!.split(".");
+  const changed = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body!, "base64url").toString()), server: "other" })).toString("base64url");
+  await assert.rejects(mcp.resume(`${changed}.${sig}`), /not valid/, "a changed token is refused");
+  await assert.rejects(mcp.resume("forged"), /not valid/);
   mcp.close();
 });
 

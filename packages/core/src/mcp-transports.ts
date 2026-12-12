@@ -203,6 +203,8 @@ export function rpcFromSse(text: string, id: number): RpcReply | undefined {
 export class HttpTransport implements Transport {
   private next = 1;
   private session?: string;
+  /** The version the server answered in `initialize` (sent in the version header after it). */
+  version?: string;
 
   /** An online server; `token` gives the saved sign-in, `refresh` renews it once. */
   constructor(
@@ -218,7 +220,7 @@ export class HttpTransport implements Transport {
       headers: {
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
-        "mcp-protocol-version": PROTOCOL,
+        "mcp-protocol-version": this.version ?? PROTOCOL,
         ...(this.session ? { "mcp-session-id": this.session } : {}),
         ...(tok ? { authorization: `Bearer ${tok}` } : {}),
         ...this.cfg.headers,
