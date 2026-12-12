@@ -73,18 +73,6 @@ export function relativeToProject(file: string): string {
 }
 
 /**
- * The same diagnostics as plain objects with exactly the keys the coding
- * agent needs: `{file, line, column, code, message}`. Missing or empty
- * values are `null` (a linker error has no line), so the shape is always
- * the same.
- *
- * @param list - From {@link parseUbtDiagnostics}.
- */
-export function ubtDiagnosticObjects(list: UbtDiagnostic[]): Array<{ file: string | null; line: number | null; column: number | null; code: string | null; message: string }> {
-  return list.map((d) => ({ file: d.file || null, line: d.line || null, column: d.column || null, code: d.code || null, message: d.message }));
-}
-
-/**
  * One line per diagnostic for the agent: `Source/A.cpp(12,5) C2065: message`.
  *
  * @param list - From {@link parseUbtDiagnostics}.
