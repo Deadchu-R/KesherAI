@@ -252,11 +252,15 @@ export class SqlStore implements HubStore {
     return this.all("queued", "SELECT * FROM queue WHERE recipient = ? ORDER BY created_at", to).map(toQueued);
   }
   /** @inheritdoc */
-  dequeue(to: string, id: string): boolean {
-    return this.exec("dequeue", "DELETE FROM queue WHERE recipient = ? AND id = ?", to, id).rowsWritten > 0;
-  }
-  /** @inheritdoc */
-  dropQueueFor(to: string): void {
+      dequeue(to: string, id: string): boolean {
+        return this.exec("dequeue", "DELETE FROM queue WHERE recipient = ? AND id = ?", to, id).rowsWritten > 0;
+      }
+      /** @inheritdoc */
+      dequeueReplacing(to: string, from: string, kind: SealedKind): number {
+        return this.exec("dequeueReplacing", "DELETE FROM queue WHERE recipient = ? AND sender = ? AND kind = ?", to, from, kind).rowsWritten;
+      }
+      /** @inheritdoc */
+      dropQueueFor(to: string): void {
     this.exec("dropQueueFor", "DELETE FROM queue WHERE recipient = ? OR sender = ?", to, to);
   }
   /** @inheritdoc */
@@ -268,11 +272,16 @@ export class SqlStore implements HubStore {
     return this.exec("pruneQueue", "DELETE FROM queue WHERE expires_at <= ?", now).rowsWritten;
   }
   /** @inheritdoc */
-  queueCount(): number {
-    return num(this.first("queueCount", "SELECT COUNT(*) AS n FROM queue")?.n);
-  }
-  /** @inheritdoc */
-  audit(a: AuditRow): void {
+   queueCount(): number {
+   return num(this.first("queueCount", "SELECT COUNT(*) AS n FROM queue")?.n);
+   }
+   /** The earliest expires_at in the queue, or undefined when empty. */
+   earliestQueueExpiry(): number | undefined {
+   const v = this.first("earliestQueueExpiry", "SELECT MIN(expires_at) AS m FROM queue")?.m;
+   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+   }
+   /** @inheritdoc */
+   audit(a: AuditRow): void {
     this.exec("audit", "INSERT INTO audit (ts, action, device_id, ip_hash) VALUES (?, ?, ?, ?)", a.ts, a.action, a.deviceId ?? null, a.ipHash ?? null);
   }
   /** @inheritdoc */
