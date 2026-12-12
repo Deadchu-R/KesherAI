@@ -271,3 +271,13 @@ test("a stuck action is cut and listed as failed; the task goes on", async () =>
   const act = v.steps.find((x) => x.action.includes("Library"));
   assert.ok(act && !act.ok && /did not answer/.test(act.note));
 });
+
+test("the step budget stops a task that keeps going after its last step and says it did not finish", async () => {
+  const s = script(['{"do":"invoke","ref":"u1"}', '{"do":"invoke","ref":"u2"}', '{"do":"invoke","ref":"u6"}', '{"do":"invoke","ref":"u1"}', '{"do":"invoke","ref":"u2"}']);
+  const f = fake({ gemini: s.p });
+  const tasks = new ControlTasks(f.host, Date.now, instant);
+  const { id } = tasks.start(req({ maxSteps: 3 }), "pc");
+  const v = await until(tasks, id, "failed");
+  assert.match(v.summary, /all 3 steps/);
+  assert.equal(f.calls.filter((c) => c.name === "computer_invoke").length, 3, "no action after the budget");
+});

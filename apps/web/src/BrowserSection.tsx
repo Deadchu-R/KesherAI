@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, withToken } from "./api";
 import { desktop } from "./library";
 import { getLocale, he$ } from "./i18n";
-import { clipboardWrite } from "./clipboard";
+import { SecretField } from "./ui/SecretField";
 import { startPolling } from "./poll";
 import { AllowedSitesRows } from "./settings/SitesRows";
 import { SITES_PATH, type SitesInfo } from "./settings/sites-view";
@@ -12,10 +12,12 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 interface Info { connected: boolean; extension?: boolean; extensionCdp?: boolean; browser?: string; version?: string; key: string; folder: string | null }
 
-/** Settings → Browser: the extension that lets the agent work in the user's own browser. */
+/**
+ * Settings → Browser: the extension that lets the agent work in the user's own browser. The connection line is live
+ * (polled every 4 s, said politely to a screen reader); the connection key is masked, left to right, with Show and Copy.
+ */
 export function BrowserSection() {
   const [info, setInfo] = useState<Info | null>(null);
-  const [copied, setCopied] = useState(false);
   useEffect(() => {
     const load = () => void api<Info>("/api/browser").then(setInfo, () => undefined);
     load();
@@ -29,7 +31,7 @@ export function BrowserSection() {
     <section className="card stack">
       <h2>{L("הדפדפן שלך", "Your browser")}</h2>
       <p className="muted">{L("עם התוסף של KesherAI הסוכן יכול לעבוד בדפדפן שלך, איפה שאתה כבר מחובר: לפתוח דפים, לקרוא, ללחוץ ולמלא. הוא שואל לפני כל פעולה (אלא אם בחרת מצב אוטומטי), ולעולם לא מקליד סיסמאות.", "With the KesherAI extension the agent can work in your own browser, where you are already signed in: open pages, read, click and fill in. It asks before each action (unless you chose the automatic mode) and never types passwords.")}</p>
-      <p>
+      <p role="status" aria-live="polite">
         {ext ? (
           <span className="pill good">{L(`מחובר${info.browser ? ` · ${info.browser}` : ""}`, `Connected${info.browser ? ` · ${info.browser}` : ""}`)}</span>
         ) : (
@@ -58,10 +60,8 @@ export function BrowserSection() {
         <p className="muted small">{L("ב-Firefox: הורד את הגרסה ל-Firefox, פתח ", "In Firefox: download the Firefox version, open ")}<Code>about:debugging#/runtime/this-firefox</Code>{L(", לחץ Load Temporary Add-on ובחר את קובץ ה-zip (עד שהתוסף יהיה בחנות של Firefox).", ", click Load Temporary Add-on and choose the zip (until the extension is in Firefox's store).")}</p>
         </>
       )}
+      <SecretField label={L("מפתח חיבור", "Connection key")} value={info.key} secret />
       <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
-        <span className="muted small">{L("מפתח חיבור:", "Connection key:")}</span>
-        <Code>{info.key}</Code>
-        <button type="button" onClick={() => void clipboardWrite(info.key).then(() => setCopied(true), () => undefined)}>{copied ? L("הועתק", "Copied") : L("העתק", "Copy")}</button>
         {info.folder && desktop()?.openPath && <button type="button" onClick={() => void desktop()!.openPath!(info.folder!)}>{L("פתח את תיקיית התוסף", "Open the extension folder")}</button>}
         {info.folder && <a className="button" href={withToken("/api/browser/package?for=chrome")} download>{L("הורד zip ל-Chrome / Edge / Brave", "Download zip for Chrome / Edge / Brave")}</a>}
         {info.folder && <a className="button" href={withToken("/api/browser/package?for=firefox")} download>{L("הורד zip ל-Firefox", "Download zip for Firefox")}</a>}
