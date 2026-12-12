@@ -1,0 +1,399 @@
+{
+  "group": "מערכת · System",
+  "now": "2026-12-12T23:40:00Z",
+  "mocks": [
+    {
+      "url": "**/api/appearance",
+      "method": "GET",
+      "json": {
+        "appearance": {
+          "agentBar": true
+        },
+        "canUndo": false
+      }
+    },
+    {
+      "url": "**/api/agent-overlay",
+      "method": "GET",
+      "json": {
+        "enabled": true,
+        "paused": false,
+        "autoMinSec": 0,
+        "pcMin": false,
+        "runs": [
+          {
+            "kind": "task",
+            "id": "r-20261212-01",
+            "title": "עדכון לוח העיצוב של תיבת המשימות",
+            "executor": "Antigravity",
+            "startedAt": {
+              "$agoMs": "4m"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/inbox",
+      "method": "GET",
+      "json": {
+        "approvals": [],
+        "notes": []
+      }
+    },
+    {
+      "url": "**/api/knowledge",
+      "method": "GET",
+      "json": {
+        "bases": [
+          {
+            "id": "kb-1",
+            "name": "תיעוד KesherAI",
+            "kind": "folders",
+            "files": 42,
+            "passages": 1830,
+            "embedded": 1830,
+            "size": 18432000,
+            "indexing": false,
+            "indexedAt": {
+              "$agoMs": "12m"
+            }
+          }
+        ],
+        "semantic": {
+          "usable": true,
+          "active": "llamacpp/bge-m3-Q4",
+          "found": null,
+          "model": {
+            "name": "bge-m3-Q4",
+            "sizeGb": 0.6
+          },
+          "phase": null,
+          "message": ""
+        }
+      }
+    },
+    {
+      "url": "**/api/libraries",
+      "method": "GET",
+      "json": {
+        "catalog": [
+          {
+            "id": "lib-ts",
+            "name": "TypeScript handbook",
+            "version": "v2",
+            "description": "The TypeScript handbook and reference.",
+            "installed": {
+              "files": 12,
+              "bytes": 4505600
+            },
+            "installing": false,
+            "local": false,
+            "sizeMb": 4.3,
+            "error": null
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/design",
+      "method": "GET",
+      "json": {
+        "available": true,
+        "boards": [],
+        "baseVersion": "0.6.42",
+        "running": null,
+        "error": "",
+        "last": null
+      }
+    },
+    {
+      "url": "**/api/chat-reports/*",
+      "method": "GET",
+      "json": {
+        "id": "cr-1",
+        "status": "done",
+        "me": "רועי",
+        "numbers": {
+          "people": [],
+          "messages": 0,
+          "hours": [],
+          "from": "2026-11-01",
+          "to": "2026-11-30"
+        },
+        "report": null,
+        "imported": null,
+        "followUps": [],
+        "progress": null,
+        "error": null,
+        "redoError": null,
+        "deeperError": null,
+        "hasChat": true,
+        "origin": "kesher"
+      }
+    },
+    {
+      "url": "**/api/ideas/*",
+      "method": "GET",
+      "json": {
+        "id": "idea-1",
+        "t": {
+          "$agoMs": "2h"
+        },
+        "status": "done",
+        "transcript": "",
+        "summary": "",
+        "depth": 1,
+        "researchAll": false,
+        "ideas": [],
+        "recording": null,
+        "redoError": null,
+        "deeperError": null,
+        "error": null,
+        "seconds": 300
+      }
+    },
+    {
+      "url": "**/api/projects",
+      "method": "GET",
+      "json": []
+    },
+    {
+      "url": "**/api/conversations",
+      "method": "GET",
+      "json": []
+    }
+  ],
+  "boards": [
+    {
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "id": "PollersPauseInbox",
+      "title": "תיבת המשימות: הפולר מושהה כשהטאב מוסתר וחוזר מיד כשחוזרים אליו; אין בקשות ברקע מהטלפון בכיס",
+      "titleEn": "Task inbox: the poller pauses while the tab is hidden and resumes at once when it shows; no background requests from the phone in the pocket",
+      "route": "#/task-inbox",
+      "height": {
+        "desktop": 700,
+        "phone": 844
+      },
+      "steps": [
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "id": "PollersPauseKnowledge",
+      "title": "מסך הידע: רענון כל 4 שניות כשהטאב גלוי, הפסקה מוחלטת כשהוא מוסתר, וחזרה מיידית כשחוזרים",
+      "titleEn": "Knowledge page: refreshes every 4 s while the tab is visible, stops completely while hidden, and resumes at once when it shows",
+      "route": "#/knowledge",
+      "height": {
+        "desktop": 700,
+        "phone": 844
+      },
+      "steps": [
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "id": "PollersPauseLibraries",
+      "title": "חנות הספריות: פולר מהיר (2 שניות) רק בזמן התקנה, ומושהה לגמרי כשהטאב מוסתר",
+      "titleEn": "Library store: fast poller (2 s) only while an install runs, and fully paused while the tab is hidden",
+      "route": "#/libraries",
+      "height": {
+        "desktop": 700,
+        "phone": 844
+      },
+      "mocks": [
+        {
+          "url": "**/api/libraries",
+          "method": "GET",
+          "json": {
+            "catalog": [
+              {
+                "id": "lib-react",
+                "name": "React documentation",
+                "version": "main",
+                "description": "react.dev: learn and API reference.",
+                "installed": null,
+                "installing": true,
+                "local": false,
+                "sizeMb": 12,
+                "error": null
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "id": "PollersPauseDesign",
+      "title": "מסך העיצוב: פולר מהיר (2 שניות) רק בזמן צילום לוחות, ומושהה כשהטאב מוסתר",
+      "titleEn": "Design page: fast poller (2 s) only while boards render, and paused while the tab is hidden",
+      "route": "#/design",
+      "height": {
+        "desktop": 700,
+        "phone": 844
+      },
+      "mocks": [
+        {
+          "url": "**/api/design",
+          "method": "GET",
+          "json": {
+            "available": true,
+            "boards": [],
+            "baseVersion": "0.6.42",
+            "running": {
+              "step": "מצלם לוח agent-overlay-bar"
+            },
+            "error": "",
+            "last": null
+          }
+        }
+      ],
+      "steps": [
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "id": "PollersPauseIdeas",
+      "title": "מסך הרעיונות: פולר כל 4 שניות בזמן מיון או מחקר, ומושהה כשהטאב מוסתר",
+      "titleEn": "Ideas page: polls every 4 s while sorting or researching, and pauses while the tab is hidden",
+      "route": "#/ideas/idea-1",
+      "height": {
+        "desktop": 700,
+        "phone": 844
+      },
+      "mocks": [
+        {
+          "url": "**/api/ideas/*",
+          "method": "GET",
+          "json": {
+            "id": "idea-1",
+            "t": {
+              "$agoMs": "2h"
+            },
+            "status": "sorting",
+            "transcript": "",
+            "summary": "",
+            "depth": 1,
+            "researchAll": false,
+            "ideas": [],
+            "recording": null,
+            "redoError": null,
+            "deeperError": null,
+            "error": null,
+            "seconds": 300
+          }
+        }
+      ],
+      "steps": [
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "id": "PollersPauseChatReports",
+      "title": "דוח צ'אט: פולר כל 3 שניות בזמן כתיבה, ומושהה כשהטאב מוסתר כדי לא להעמיס על המודל",
+      "titleEn": "Chat report: polls every 3 s while writing, and pauses while the tab is hidden so the model is not overloaded",
+      "route": "#/chat-reports/cr-1",
+      "height": {
+        "desktop": 700,
+        "phone": 844
+      },
+      "mocks": [
+        {
+          "url": "**/api/chat-reports/*",
+          "method": "GET",
+          "json": {
+            "id": "cr-1",
+            "status": "writing",
+            "me": "רועי",
+            "numbers": {
+              "people": [],
+              "messages": 0,
+              "hours": [],
+              "from": "2026-11-01",
+              "to": "2026-11-30"
+            },
+            "report": null,
+            "imported": null,
+            "followUps": [],
+            "progress": {
+              "part": 2,
+              "parts": 5
+            },
+            "error": null,
+            "redoError": null,
+            "deeperError": null,
+            "hasChat": true,
+            "origin": "kesher"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "id": "PollersPauseEn",
+      "title": "Pollers pause while hidden (English): the Knowledge page stops polling when the tab is hidden and resumes at once when it shows",
+      "titleEn": "Pollers pause while hidden (English): the Knowledge page stops polling when the tab is hidden and resumes at once when it shows",
+      "route": "#/knowledge",
+      "height": {
+        "desktop": 700,
+        "phone": 844
+      },
+      "steps": [
+        {
+          "waitMs": 600
+        }
+      ]
+    }
+  ]
+}

@@ -61,8 +61,8 @@
    ],
    "locale": "he",
    "id": "AgentOverlayBarRow",
-   "title": "הפס הירוק כשורה דקה (ברירת המחדל): נקודה ירוקה, \"2 סוכנים פועלים על המחשב\", ▴ ו-\"–\" להקטנה לנקודה",
-   "titleEn": "The green bar as a thin row (the default): green dot, \"2 agents are working on this PC\", ▴ and \"–\" to shrink to a dot",
+        "title": "הפס הירוק כשורה דקה: נקודה ירוקה, \"2 סוכנים פועלים על המחשב\", ▴ ו-\"–\" להקטנה לנקודה; הפולר מושהה כשהטאב מוסתר וחוזר מיד כשחוזרים אליו",
+        "titleEn": "The green bar as a thin row: green dot, \"2 agents are working on this PC\", ▴ and \"–\" to shrink to a dot; the poller pauses while the tab is hidden and resumes at once when it shows",
    "route": "#/settings",
    "height": {
     "desktop": 700,
