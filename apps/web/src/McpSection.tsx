@@ -3,6 +3,7 @@ import { api, isRemote } from "./api";
 import { getLocale, t, he$ } from "./i18n";
 import { toast } from "./library";
 import { signInConnector } from "./chat/ConnectorSignInCard";
+import { McpSignInCard } from "./chat/McpSignInCard";
 import { asleepBadge, checkConnectorUrl, connectorId, signInLine, type SignInInfo } from "./chat/connector-sign-in";
 import { clipboardWrite } from "./clipboard";
 import { startPolling } from "./poll";
@@ -81,12 +82,10 @@ export function McpSection() {
               </div>
               <span className="mono muted small" dir="ltr">{s.transport === "http" ? s.url : [s.command, ...(s.args ?? [])].join(" ")}</span>
               {s.signIn && <span className="muted small mcp-signin-line" dir="auto">{signInLine(s.signIn, getLocale() === "he")}</span>}
-              {s.status.state === "needs-sign-in" && remote && <span className="muted small" dir="auto">{L("ההתחברות נעשית במחשב: התחבר שם, או פתח מכאן את הדפדפן של המחשב.", "Signing in happens on the PC: sign in there, or open the PC's browser from here.")}</span>}
-              {s.status.needsScope !== undefined && <span className="small" dir="auto">{L(`כלי ביקש יותר הרשאות: ${s.status.needsScope}. התחברו שוב כדי לאשר.`, `A tool needs more access: ${s.status.needsScope}. Sign in again to allow it.`)}</span>}
+              {s.transport === "http" && (s.status.state === "needs-sign-in" || s.status.needsScope !== undefined) && <McpSignInCard server={s} remote={remote} inRow onDone={() => void load()} />}
               {s.status.error && <p className="error small">{s.status.error}</p>}
               {s.status.error && /needs (Node\.js|uv)/.test(s.status.error) && <InstallRuntime tool={/needs uv/.test(s.status.error) ? "uv" : "node"} onDone={load} />}
               <div className="row wrap">
-                {(s.status.state === "needs-sign-in" || s.status.needsScope !== undefined) && <button type="button" className="primary" onClick={() => void signIn(s.id)}>{remote ? L("פתח את הדפדפן של המחשב", "Open the PC's browser") : t("mcpSignIn")}</button>}
                 <label className="row small"><input type="checkbox" checked={s.enabled} onChange={(e) => void save({ ...s, enabled: e.target.checked })} />{t("mcpOn")}</label>
                 {s.status.tools.length > 0 && <button type="button" className="link-btn" onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? t("mcpHideTools") : t("mcpShowTools")}</button>}
                 <span className="grow" />
