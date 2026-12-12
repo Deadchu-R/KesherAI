@@ -29,8 +29,19 @@ final class Prefs {
         return l;
     }
 
+    /** This phone's key, from the encrypted store (SecureStore); a key left in plain preferences moves there once. */
     static String key(Context c) {
-        return of(c).getString("key", "");
+        String k = SecureStore.get(c, "key");
+        if (k != null) return k;
+        String plain = of(c).getString("key", "");
+        if (!plain.isEmpty() && SecureStore.put(c, "key", plain)) of(c).edit().remove("key").apply();
+        return plain;
+    }
+
+    /** Keeps this phone's key encrypted; only a phone whose Keystore does not work keeps it in plain preferences. */
+    static void setKey(Context c, String key) {
+        if (SecureStore.put(c, "key", key)) of(c).edit().remove("key").apply();
+        else of(c).edit().putString("key", key).apply();
     }
 
     static boolean live(Context c) {

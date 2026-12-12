@@ -19,4 +19,10 @@ object WearPaths {
     const val ANSWERED = "/kesher/answered"
     /** Watch -> phone: whether this app may show notifications ({notif}). */
     const val STATE = "/kesher/state"
+    /** Watch -> phone: a call the phone makes for the watch ({id, method, path}); only the watch scope passes. */
+    const val RPC = "/kesher/rpc"
+    /** Phone -> watch: its answer ({id, status, body}). */
+    const val RPC_RESULT = "/kesher/rpc/result"
+    /** Not a path: the bridge tag of the phone's note for an ask that also came here as a card (BridgingManager). */
+    const val CARD_BRIDGE_TAG = "kesher:card"
 }

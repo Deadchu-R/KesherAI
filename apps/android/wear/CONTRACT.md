@@ -13,6 +13,16 @@ is polled. The same paths live in `WearPaths.kt`, `WearBridge.java` and `WATCH_P
 | `/kesher/answered` | phone -> watch | `{id, status}` | How it went: 2xx sent, 410 already answered (or not an open card), anything else failed. |
 | `/kesher/state` | watch -> phone | `{notif}` | Whether the watch app may show notifications now (permission and channel). While `notif` is false the phone does not hold its bridged note back, and the "Send test notification" check says so. |
 | `/kesher/status` | phone -> watch | a status (below) | The status line for the Tile: counts and the next schedule change, words already written. Silent. |
+| `/kesher/rpc` | watch -> phone | `{id, method, path}` | A call the phone makes to the computer for the watch, with the phone's key. Only the watch scope passes (`WearRpcRules` in the notify plugin's core): `GET api/watch/approvals`, `GET api/watch/status`, `POST api/watch/approvals/<conv>/<request>/approve\|deny` (sent with `?via=watch`). Anything else answers 403 on the phone. |
+| `/kesher/rpc/result` | phone -> watch | `{id, status, body}` | Its answer: the computer's status (-1 unreachable, 400 a bad message) and body (at most 64 KB). |
+
+Showing an ask once: a phone note whose ask also went to the watch app as a card carries the bridge tag `kesher:card`
+(other notes keep `kesher:<channel>`), and every bridged note has the dismissal id `kesher:<id>`, so a swipe on one
+side takes the other's copy away. The watch app sets `BridgingManager` to leave `kesher:card` out of bridging while its
+notifications are on (`Notices.bridging`), and lets it bridge again when they are off.
+
+The phone keeps its own key for the computer in `SecureStore` (DataStore, each value sealed with Tink AES-256-GCM,
+keyset wrapped by the Android Keystore); a key left in plain preferences by an older version moves there once.
 
 The phone posts a watch's answer with `via=watch` added to the path (`?via=watch`, or `&via=watch` after `?d=`), so
 the computer's answers log (packages/core/src/ask-answers.ts) can say it came from the watch; the path the watch sends

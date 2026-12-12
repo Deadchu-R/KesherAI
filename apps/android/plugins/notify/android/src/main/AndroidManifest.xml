@@ -25,6 +25,9 @@
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/kesher/answer" />
+                <!-- The watch app's notification state, and the calls it has the phone relay (WearRpcRules). -->
+                <data android:scheme="wear" android:host="*" android:path="/kesher/state" />
+                <data android:scheme="wear" android:host="*" android:path="/kesher/rpc" />
             </intent-filter>
         </service>
         <!-- Other apps' notifications for the Translate block: works only after the owner allows it in Android's

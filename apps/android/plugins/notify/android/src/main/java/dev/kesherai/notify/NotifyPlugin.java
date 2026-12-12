@@ -276,11 +276,11 @@ public class NotifyPlugin extends Plugin {
         }
         Prefs.of(getContext()).edit()
             .putString("base", base)
-            .putString("key", key)
             .putString("alt", altOf(call.getString("alt", "")))
             .putBoolean("live", Boolean.TRUE.equals(call.getBoolean("live", false)))
             .putBoolean("push", Boolean.TRUE.equals(call.getBoolean("push", false)))
             .apply();
+        Prefs.setKey(getContext(), key);
         if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
             getActivity().runOnUiThread(() -> requestPermissionForAlias("notifications", call, "afterPermission"));
             return;

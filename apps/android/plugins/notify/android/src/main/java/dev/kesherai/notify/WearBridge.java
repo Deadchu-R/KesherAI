@@ -31,6 +31,15 @@ final class WearBridge {
     static final String STATUS = "/kesher/status";
     /** The watch app's notification state ({notif}); watch -> phone. */
     static final String STATE = "/kesher/state";
+    /** A call the watch asks the phone to make for it ({id, method, path, body?}); watch -> phone (WearRpcRules). */
+    static final String RPC = "/kesher/rpc";
+    /** Its answer ({id, status, body}); phone -> watch. */
+    static final String RPC_RESULT = "/kesher/rpc/result";
+    /**
+     * The bridge tag of a note whose ask also went to the watch app as a card. The watch app leaves notes with this
+     * tag out of bridging (BridgingManager) while it can show its own cards, so the ask shows there once.
+     */
+    static final String CARD_BRIDGE_TAG = "kesher:card";
 
     /** The answer paths each open card (by ask id) allows. */
     private static final Map<String, Set<String>> open = new ConcurrentHashMap<>();

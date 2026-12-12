@@ -34,5 +34,11 @@ dependencies {
     implementation "androidx.webkit:webkit:${project.hasProperty('androidxWebkitVersion') ? rootProject.ext.androidxWebkitVersion : '1.14.0'}"
     // The Data Layer to the KesherAI Wear OS app (apps/android/wear): cards out, answers in.
     implementation "com.google.android.gms:play-services-wearable:19.0.0"
+    // This phone's key for the computer (SecureStore): Tink AEAD, keyset wrapped by the Android Keystore, kept in
+    // DataStore. Tink is already in the app through UnifiedPush; the same protobuf exclusion applies.
+    implementation("com.google.crypto.tink:tink-android:1.15.0") {
+        exclude group: "com.google.protobuf", module: "protobuf-javalite"
+    }
+    implementation "androidx.datastore:datastore-preferences-rxjava3:1.1.1"
     implementation "androidx.core:core:${project.hasProperty('androidxCoreVersion') ? rootProject.ext.androidxCoreVersion : '1.15.0'}"
 }
