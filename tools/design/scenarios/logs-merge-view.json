@@ -1,0 +1,255 @@
+{
+  "group": "יומנים · Logs",
+  "now": "2026-12-11T19:25:00+02:00",
+  "mocks": [
+    {
+      "url": "**/api/logs/sources",
+      "method": "GET",
+      "json": {
+        "sources": [
+          {
+            "id": "kesher-main",
+            "name": "KesherAI log",
+            "nameHe": "היומן של KesherAI",
+            "group": "kesher",
+            "size": 812000,
+            "modified": { "$agoMs": "30s" }
+          },
+          {
+            "id": "kesher-faults",
+            "name": "KesherAI faults",
+            "nameHe": "התקלות של KesherAI",
+            "group": "kesher",
+            "size": 41000,
+            "modified": { "$agoMs": "25m" }
+          },
+          {
+            "id": "inbox-runs",
+            "name": "Task inbox runs",
+            "nameHe": "הרצות תיבת המשימות",
+            "group": "agents",
+            "size": 96000,
+            "modified": { "$agoMs": "12m" }
+          },
+          {
+            "id": "engine-llama",
+            "name": "Chat engine (llama.cpp)",
+            "nameHe": "מנוע הצ'אט (llama.cpp)",
+            "group": "engines",
+            "size": 520000,
+            "modified": { "$agoMs": "3m" }
+          },
+          {
+            "id": "unreal-3f9a1c2b7d",
+            "name": "Unreal · ForMigration",
+            "nameHe": "Unreal · ForMigration",
+            "group": "unreal",
+            "size": 14200000,
+            "modified": { "$agoMs": "6m" }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/logs/merge?*",
+      "method": "GET",
+      "json": {
+        "state": "done",
+        "cursor": "cur-9",
+        "liveTail": true,
+        "events": [
+          {
+            "id": "e1",
+            "at": { "$agoMs": "12s" },
+            "level": "info",
+            "sourceId": "kesher-main",
+            "sourceNameHe": "היומן של KesherAI",
+            "message": "session gcli/r-20261206-143-logsmergeview started"
+          },
+          {
+            "id": "e2",
+            "at": { "$agoMs": "48s" },
+            "level": "warning",
+            "sourceId": "engine-llama",
+            "sourceNameHe": "מנוע הצ'אט (llama.cpp)",
+            "message": "llama-server slow prompt 2380 ms"
+          },
+          {
+            "id": "e3",
+            "at": { "$agoMs": "1m" },
+            "level": "error",
+            "sourceId": "kesher-faults",
+            "sourceNameHe": "התקלות של KesherAI",
+            "message": "provider anthropic answered HTTP 429, retry in 14 s"
+          },
+          {
+            "id": "e4",
+            "at": { "$agoMs": "3m" },
+            "level": "info",
+            "sourceId": "inbox-runs",
+            "sourceNameHe": "הרצות תיבת המשימות",
+            "message": "task c-20261211-07 moved to running"
+          },
+          {
+            "id": "e5",
+            "at": { "$agoMs": "6m" },
+            "level": "warning",
+            "sourceId": "unreal-3f9a1c2b7d",
+            "sourceNameHe": "Unreal · ForMigration",
+            "message": "shader compile took 4820 ms (high)"
+          },
+          {
+            "id": "e6",
+            "at": { "$agoMs": "8m" },
+            "level": "info",
+            "sourceId": "kesher-main",
+            "sourceNameHe": "היומן של KesherAI",
+            "message": "design scenario logs-merge-view saved"
+          },
+          {
+            "id": "e7",
+            "at": { "$agoMs": "12m" },
+            "level": "error",
+            "sourceId": "engine-llama",
+            "sourceNameHe": "מנוע הצ'אט (llama.cpp)",
+            "message": "llama-server exited with code 3221225477"
+          },
+          {
+            "id": "e8",
+            "at": { "$agoMs": "18m" },
+            "level": "info",
+            "sourceId": "inbox-runs",
+            "sourceNameHe": "הרצות תיבת המשימות",
+            "message": "task c-20261211-05 done"
+          },
+          {
+            "id": "e9",
+            "at": { "$agoMs": "25m" },
+            "level": "warning",
+            "sourceId": "kesher-faults",
+            "sourceNameHe": "התקלות של KesherAI",
+            "message": "hub answered GET /api/tasks after 2380 ms (slow)"
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/logs/merge?state=loading*",
+      "method": "GET",
+      "json": {
+        "state": "loading",
+        "cursor": null,
+        "liveTail": false,
+        "events": []
+      }
+    },
+    {
+      "url": "**/api/logs/merge?state=empty*",
+      "method": "GET",
+      "json": {
+        "state": "done",
+        "cursor": null,
+        "liveTail": false,
+        "events": []
+      }
+    },
+    {
+      "url": "**/api/logs/merge?state=error*",
+      "method": "GET",
+      "json": {
+        "state": "error",
+        "cursor": null,
+        "liveTail": false,
+        "error": {
+          "code": "LOGS_MERGE_READ_FAILED",
+          "messageHe": "לא ניתן לקרוא את אחד מקובצי היומן; נסה שוב או הסר את המקור מהרשימה.",
+          "messageEn": "Could not read one of the log files; try again or remove the source from the list."
+        },
+        "events": []
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "LogsMergeDoneDesktop",
+      "title": "יומנים: ציר זמן מאוחד עם שבבי מקור, חיפוש וסינון (1280px, סרגל צד 264px)",
+      "titleEn": "Logs: merged timeline with source chips, search and filters (1280px, 264px sidebar)",
+      "route": "#/logs?view=merge",
+      "viewports": ["desktop"],
+      "height": { "desktop": 900 },
+      "steps": [
+        { "wait": ".logs-merge-row" },
+        { "waitMs": 200 }
+      ]
+    },
+    {
+      "id": "LogsMergeDonePhone",
+      "title": "יומנים: ציר זמן מאוחד בטלפון (390px, RTL, יעדי מגע 44px)",
+      "titleEn": "Logs: merged timeline on phone (390px, RTL, 44px touch targets)",
+      "route": "#/logs?view=merge",
+      "viewports": ["phone"],
+      "height": { "phone": 844 },
+      "steps": [
+        { "wait": ".logs-merge-row" },
+        { "waitMs": 200 }
+      ]
+    },
+    {
+      "id": "LogsMergeLoading",
+      "title": "יומנים: מצב טעינה בציר הזמן המאוחד",
+      "titleEn": "Logs: merge view loading state",
+      "route": "#/logs?view=merge&state=loading",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 844 },
+      "steps": [
+        { "wait": ".logs-merge-loading" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "LogsMergeEmpty",
+      "title": "יומנים: מצב ריק בציר הזמן המאוחד",
+      "titleEn": "Logs: merge view empty state",
+      "route": "#/logs?view=merge&state=empty",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 844 },
+      "steps": [
+        { "wait": ".logs-merge-empty" },
+        { "waitMs": 200 }
+      ]
+    },
+    {
+      "id": "LogsMergeError",
+      "title": "יומנים: מצב שגיאה בציר הזמן המאוחד",
+      "titleEn": "Logs: merge view error state",
+      "route": "#/logs?view=merge&state=error",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 844 },
+      "steps": [
+        { "wait": ".logs-merge-error" },
+        { "waitMs": 200 }
+      ]
+    },
+    {
+      "id": "LogsMergeInChat",
+      "title": "יומנים: כרטיס ציר זמן מאוחד בתוך הצ׳אט (עד 560px)",
+      "titleEn": "Logs: merged timeline card inside chat (max 560px)",
+      "route": "#/chat/c1",
+      "viewports": ["desktop", "phone"],
+      "inChat": {
+        "kind": "surface",
+        "surface": "logs-merge",
+        "maxWidth": 560,
+        "props": {
+          "compact": true,
+          "maxEvents": 5,
+          "showFilters": false
+        }
+      },
+      "steps": [
+        { "wait": ".logs-merge-card" },
+        { "waitMs": 200 }
+      ]
+    }
+  ]
+}
