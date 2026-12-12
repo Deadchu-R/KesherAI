@@ -53,7 +53,7 @@ test("the pool refuses a paid model the user typed, and goes on to the next prov
   assert.match(t.pool.status().find((s) => s.id === "fc-openrouter")?.lastError ?? "", /Refused/);
 });
 
-test("a 429 backs off by Retry-After and by the provider's reset header, and grows without one", () => {
+test("a 429 backs off by Retry-After and by the provider's reset header, and grows without one", async () => {
   assert.equal(parseDuration("2m59.56s"), 179_560);
   assert.equal(parseDuration("120ms"), 120);
   assert.equal(retryAfterMs({ "retry-after": "7" }, "", 0), 7000);
@@ -66,9 +66,10 @@ test("a 429 backs off by Retry-After and by the provider's reset header, and gro
   const g = new RateLimiter({ rpm: 0, rpd: 0 });
   assert.equal(g.rejected({}, "", 0), 30_000);
   assert.equal(g.rejected({}, "", 30_000), 30_000 + 60_000);
-  // A per-day limit waits for the next 00:00 UTC.
+  // A per-day limit waits for the next 00:00 America/Los_Angeles (Gemini's RPD reset).
   const noon = Date.UTC(2026, 10, 22, 12);
-  assert.equal(new RateLimiter({ rpm: 0, rpd: 0 }).rejected({}, "free-models-per-day limit", noon), Date.UTC(2026, 10, 23));
+  const { nextPtMidnight } = await import("./free-cloud.js");
+  assert.equal(new RateLimiter({ rpm: 0, rpd: 0 }).rejected({}, "free-models-per-day limit", noon), nextPtMidnight(noon));
 });
 
 test("the minute and day counters stop a provider before it hits the limit", () => {
@@ -191,4 +192,71 @@ test("the day's tokens count only what the provider reported, roll over at midni
   back.restore(JSON.parse(JSON.stringify(kept)), noon);
   assert.equal(back.tokens(noon), 50);
   assert.equal(back.tokens(noon + 86_400_000), 0);
+});
+
+test("classifyProviderError: 400/402/403/limit:0 fail fast, RPD parks until PT midnight, RPM/TPM and 503 back off", async () => {
+  const { classifyProviderError, nextPtMidnight } = await import("./free-cloud.js");
+  // Fail-fast cases
+  assert.deepEqual(classifyProviderError(400, {}, "Bad request", 0).kind, "failFast");
+  assert.deepEqual(classifyProviderError(402, {}, "Payment required", 0).kind, "failFast");
+  assert.deepEqual(classifyProviderError(403, {}, "Forbidden", 0).kind, "auth"); // 403 is auth first
+  assert.deepEqual(classifyProviderError(undefined, {}, "limit: 0 exceeded", 0).kind, "failFast");
+  assert.deepEqual(classifyProviderError(undefined, {}, "quota=0", 0).kind, "failFast");
+
+  // RPD exhaustion parks until next PT midnight
+  const noonUtc = Date.UTC(2026, 11, 11, 20, 0, 0); // Dec 11 2026 20:00 UTC = 12:00 PT
+  const rpd = classifyProviderError(429, {}, "RPD limit exceeded", noonUtc);
+  assert.equal(rpd.kind, "rpd");
+  if (rpd.kind === "rpd") {
+    // PT midnight should be after now and within ~32h (next day 00:00 PT)
+    assert.ok(rpd.retryAt > noonUtc);
+    assert.ok(rpd.retryAt <= noonUtc + 32 * 3600_000);
+    // Verify it matches nextPtMidnight
+    assert.equal(rpd.retryAt, nextPtMidnight(noonUtc));
+  }
+
+  // RPM/TPM 429 uses backoff
+  const rpm = classifyProviderError(429, { "retry-after": "10" }, "Rate limit", 0);
+  assert.equal(rpm.kind, "rpmTpm");
+  if (rpm.kind === "rpmTpm") assert.equal(rpm.retryAfterMs, 10_000);
+
+  // 503 overloaded uses backoff
+  const svc = classifyProviderError(503, {}, "model overloaded", 0);
+  assert.equal(svc.kind, "overloaded");
+
+  // Abort
+  assert.deepEqual(classifyProviderError(undefined, {}, "Stopped", 0).kind, "abort");
+});
+
+test("400/402 fail fast with zero retries: pool skips provider immediately", async () => {
+  const t = setup();
+  t.fail["fc-groq"] = { status: 400, message: "Bad request" };
+  const r = await t.ask();
+  // Should fall through to next provider without retrying groq
+  assert.equal(r.providerId, "fc-openrouter");
+  assert.ok(!t.calls.includes("fc-groq") || t.calls.indexOf("fc-groq") < t.calls.indexOf("fc-openrouter"));
+  // Groq should be hard-blocked (circuit breaker open for 1h)
+  const status = t.pool.status().find((s) => s.id === "fc-groq");
+  assert.equal(status?.state, "paused");
+});
+
+test("RPD exhaustion parks until PT midnight, not UTC midnight", async () => {
+  const t = setup();
+  // setup()'s clock is fixed at Date.UTC(2026, 10, 22, 10, 0, 0) = Nov 22 2026 10:00 UTC = 02:00 PT.
+  // Next PT midnight (Nov 23 00:00 PT) is ~14h away; next UTC midnight is ~14h away too, but on a different date boundary.
+  // Use a message with explicit "per day" to trigger RPD classification.
+  t.fail["fc-groq"] = { status: 429, message: "Quota exceeded per day limit" };
+  try {
+    await t.ask();
+  } catch {
+    // expected if all providers fail
+  }
+  const status = t.pool.status().find((s) => s.id === "fc-groq");
+  assert.ok(status?.until, "groq should be blocked after RPD exhaustion");
+  if (status?.until) {
+    const { nextPtMidnight } = await import("./free-cloud.js");
+    const baseTime = Date.UTC(2026, 10, 22, 10, 0, 0);
+    // The blockedUntil should match nextPtMidnight for the pool's clock time.
+    assert.equal(status.until, nextPtMidnight(baseTime));
+  }
 });

@@ -92,6 +92,37 @@ function nextUtcMidnight(now: number): number {
 }
 
 /**
+ * The next 00:00 America/Los_Angeles after `now`. Gemini's free-tier RPD resets at PT midnight, not UTC.
+ * Uses the system's IANA zone support (Node 18+); falls back to UTC when unavailable.
+ */
+export function nextPtMidnight(now: number): number {
+  try {
+    const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" });
+    const parts = fmt.formatToParts(new Date(now));
+    const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+    // Build a date string in LA, then find the next midnight by incrementing one day and converting back via TZ math.
+    const y = get("year");
+    const m = get("month");
+    const d = get("day");
+    // Next day's midnight in LA: construct as local-time-ish and adjust. We binary-search the epoch whose LA wall is 00:00 of next day.
+    const guess = Date.UTC(y, m - 1, d + 1); // approximate UTC of next-day noon-ish
+    // Walk backwards to the moment LA flips to that day at 00:00. Simpler: format candidate midnights until match.
+    for (let off = 0; off < 48; off++) {
+      const cand = guess + off * HOUR;
+      const cParts = fmt.formatToParts(new Date(cand));
+      const cy = Number(cParts.find((p) => p.type === "year")?.value ?? 0);
+      const cm = Number(cParts.find((p) => p.type === "month")?.value ?? 0);
+      const cd = Number(cParts.find((p) => p.type === "day")?.value ?? 0);
+      const ch = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "2-digit", hour12: false }).formatToParts(new Date(cand)).find((p) => p.type === "hour")?.value ?? 0);
+      if (cy === y && cm === m && cd === d + 1 && ch === 0) return cand;
+    }
+  } catch {
+    // ignore
+  }
+  return nextUtcMidnight(now);
+}
+
+/**
  * How long a 429 says to wait: `Retry-After` (seconds or a date), then the provider's reset headers
  * (`x-ratelimit-reset-requests`, `x-ratelimit-reset-tokens`, `x-ratelimit-reset` as an epoch in ms or seconds,
  * `ratelimit-reset`), then "try again in 7.66s" in the message. A per-day limit waits for the next 00:00 UTC.
@@ -121,12 +152,55 @@ export function retryAfterMs(headers: Record<string, string>, message: string, n
     const m = /try again in\s+([0-9hms.]+)/i.exec(message)?.[1];
     if (m) wait = parseDuration(m);
   }
-  if (/per day|daily|\bRPD\b|free-models-per-day|requests per day/i.test(message)) wait = Math.max(wait ?? 0, nextUtcMidnight(now) - now);
+  if (/per day|daily|\bRPD\b|free-models-per-day|requests per day/i.test(message)) wait = Math.max(wait ?? 0, nextPtMidnight(now) - now);
   return wait;
 }
 
 /** Why a provider cannot take a request now. */
 export type Blocked = { ok: true } | { ok: false; until: number; why: "minute" | "day" | "backoff" };
+
+/** Classification of a provider error for retry decisions. */
+export type ErrorClass =
+  | { kind: "failFast"; status?: number }
+  | { kind: "rpd"; retryAt: number }
+  | { kind: "rpmTpm"; retryAfterMs: number }
+  | { kind: "overloaded"; retryAfterMs: number }
+  | { kind: "auth"; status: number }
+  | { kind: "abort" }
+  | { kind: "other" };
+
+/**
+ * Classifies a provider error into a retry action based on HTTP status, headers and JSON/text payload.
+ * - 400, 402, 403, or limit:0 → fail fast (no retries).
+ * - 429 with RPD/daily signal → park until next America/Los_Angeles midnight.
+ * - 429 RPM/TPM or 503 → jittered backoff (caller caps retries at 3-4).
+ * - 401/403 auth → auth failure (circuit breaker handles parking).
+ */
+export function classifyProviderError(
+  status: number | undefined,
+  headers: Record<string, string>,
+  message: string,
+  now: number,
+): ErrorClass {
+  if (/Stopped|aborted/i.test(message) && !status) return { kind: "abort" };
+  if (status === 401 || status === 403) return { kind: "auth", status };
+  // Fail-fast statuses: bad request, payment required, forbidden (non-auth 403 already caught above but keep here for safety), explicit limit zero.
+  if (status === 400 || status === 402 || status === 403) return { kind: "failFast", status };
+  if (/\blimit[:\s]*0\b/i.test(message) || /quota\s*[:=]\s*0/i.test(message)) return { kind: "failFast", status };
+
+  const isRpd = /per day|daily|\bRPD\b|free-models-per-day|requests per day/i.test(message);
+  if (status === 429) {
+    if (isRpd) return { kind: "rpd", retryAt: nextPtMidnight(now) };
+    const wait = retryAfterMs(headers, message, now) ?? Math.min(90_000, 30_000 + Math.round(Math.random() * 5_000));
+    return { kind: "rpmTpm", retryAfterMs: Math.max(1000, wait) };
+  }
+  // 503 with an explicit overload signal uses backoff; plain 503 goes through the circuit breaker.
+  if (status === 503 && /model overloaded|RESOURCE_EXHAUSTED/i.test(message)) {
+    const wait = retryAfterMs(headers, message, now) ?? Math.min(90_000, 30_000 + Math.round(Math.random() * 5_000));
+    return { kind: "overloaded", retryAfterMs: Math.max(1000, wait) };
+  }
+  return { kind: "other" };
+}
 
 /**
  * Counts a provider's requests against its free limits and remembers when a 429 said to wait.
@@ -464,24 +538,42 @@ export class FreeCloudPool {
   }
 
   /** Records a failed call on a member; returns what it meant. */
-  private fail(m: Member, err: unknown, key: string | undefined): FailureKind {
-    const now = this.now();
-    const message = redact((err as Error)?.message ?? String(err), key);
-    const { status, headers } = httpInfo(err);
-    m.lastError = message.slice(0, 240);
-    if (status === 429) {
-      m.limiter.rejected(headers, message, now);
-      return "limit";
-    }
-    if (status === 401 || status === 403) {
-      m.breaker.failure(now, true);
-      m.lastError = `The key was rejected (${status}). Check it in Settings.`;
-      return "auth";
-    }
-    if (/Stopped|aborted/i.test(message) && !status) return "abort";
-    m.breaker.failure(now);
-    return "error";
-  }
+      private fail(m: Member, err: unknown, key: string | undefined): FailureKind {
+        const now = this.now();
+        const message = redact((err as Error)?.message ?? String(err), key);
+        const { status, headers } = httpInfo(err);
+        m.lastError = message.slice(0, 240);
+        const cls = classifyProviderError(status, headers, message, now);
+        if (cls.kind === "abort") return "abort";
+        if (cls.kind === "auth") {
+          m.breaker.failure(now, true);
+          m.lastError = `The key was rejected (${cls.status}). Check it in Settings.`;
+          return "auth";
+        }
+        if (cls.kind === "failFast") {
+          // No retries, no backoff: mark as auth-like hard failure so the pool skips this provider immediately.
+          m.breaker.failure(now, true);
+          m.lastError = `Request refused (${cls.status ?? "limit:0"}). Not retried.`;
+          return "error";
+        }
+        if (cls.kind === "rpd") {
+          // Park until PT midnight; treat as a day-limit block.
+          m.limiter.rejected(headers, "RPD exhausted", now);
+          // Override blockedUntil to PT midnight directly (rejected() uses UTC midnight via retryAfterMs which now uses PT).
+          (m.limiter as unknown as { blockedUntil: number }).blockedUntil = Math.max(
+            (m.limiter as unknown as { blockedUntil: number }).blockedUntil,
+            cls.retryAt,
+          );
+          return "limit";
+        }
+        if (cls.kind === "rpmTpm" || cls.kind === "overloaded") {
+          m.limiter.rejected(headers, message, now);
+          return "limit";
+        }
+        // Other errors go through the circuit breaker.
+        m.breaker.failure(now);
+        return "error";
+      }
 
   /**
    * One tiny request to a provider (the card's Test button): counted like any other, so a limit or a wrong key shows
