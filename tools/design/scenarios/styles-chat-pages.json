@@ -12,19 +12,136 @@
         "kind": "chat",
         "modelId": "qwen3",
         "mode": "ask",
-        "createdAt": { "$ago": "5m" },
-        "updatedAt": { "$ago": "1m" },
+        "createdAt": {
+          "$ago": "5m"
+        },
+        "updatedAt": {
+          "$ago": "1m"
+        },
         "messageCount": 8,
-        "session": { "id": "c601", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+        "session": {
+          "id": "c601",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
         "events": [
-          { "seq": 1, "at": { "$ago": "5m" }, "type": "user", "text": "מה המצב של העדכונים והמשימות?" },
-          { "seq": 2, "at": { "$ago": "5m" }, "type": "tool_call", "callId": "t1", "name": "app_update_status", "input": {} },
-          { "seq": 3, "at": { "$ago": "4m" }, "type": "tool_result", "callId": "t1", "name": "app_update_status", "ok": true, "output": "Update 0.6.450 is ready to install.", "surface": { "kind": "app-update", "data": { "version": "0.6.449", "available": "0.6.450", "state": "ready", "install": "packaged" } } },
-          { "seq": 4, "at": { "$ago": "4m" }, "type": "tool_call", "callId": "t2", "name": "autonomy_status", "input": {} },
-          { "seq": 5, "at": { "$ago": "3m" }, "type": "tool_result", "callId": "t2", "name": "autonomy_status", "ok": true, "output": "Auto-merge on. 2 open PRs, 0 stale.", "surface": { "kind": "code-autonomy", "data": { "autoMerge": true, "openPrs": 2, "stale": 0, "selfRelease": false } } },
-          { "seq": 6, "at": { "$ago": "3m" }, "type": "tool_call", "callId": "t3", "name": "stale_move_status", "input": {} },
-          { "seq": 7, "at": { "$ago": "2m" }, "type": "tool_result", "callId": "t3", "name": "stale_move_status", "ok": true, "output": "Tasks waiting over 12 hours move to the next agent.", "surface": { "kind": "stale-tasks", "data": { "hours": 12, "chain": ["opencode", "ghostcli", "auto", "claude"], "count": 3 } } },
-          { "seq": 8, "at": { "$ago": "1m" }, "type": "assistant", "turn": 1, "text": "יש עדכון מוכן, שני PR-ים פתוחים באוטונומיה, ושלוש משימות שמחכות מעל 12 שעות." }
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "5m"
+            },
+            "type": "user",
+            "text": "מה המצב של העדכונים והמשימות?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "5m"
+            },
+            "type": "tool_call",
+            "callId": "t1",
+            "name": "app_update_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "4m"
+            },
+            "type": "tool_result",
+            "callId": "t1",
+            "name": "app_update_status",
+            "ok": true,
+            "output": "Update 0.6.450 is ready to install.",
+            "surface": {
+              "kind": "app-update",
+              "data": {
+                "version": "0.6.449",
+                "available": "0.6.450",
+                "state": "ready",
+                "install": "packaged"
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "4m"
+            },
+            "type": "tool_call",
+            "callId": "t2",
+            "name": "autonomy_status",
+            "input": {}
+          },
+          {
+            "seq": 5,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "t2",
+            "name": "autonomy_status",
+            "ok": true,
+            "output": "Auto-merge on. 2 open PRs, 0 stale.",
+            "surface": {
+              "kind": "code-autonomy",
+              "data": {
+                "autoMerge": true,
+                "openPrs": 2,
+                "stale": 0,
+                "selfRelease": false
+              }
+            }
+          },
+          {
+            "seq": 6,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "t3",
+            "name": "stale_move_status",
+            "input": {}
+          },
+          {
+            "seq": 7,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "tool_result",
+            "callId": "t3",
+            "name": "stale_move_status",
+            "ok": true,
+            "output": "Tasks waiting over 12 hours move to the next agent.",
+            "surface": {
+              "kind": "stale-tasks",
+              "data": {
+                "hours": 12,
+                "chain": [
+                  "opencode",
+                  "ghostcli",
+                  "auto",
+                  "claude"
+                ],
+                "count": 3
+              }
+            }
+          },
+          {
+            "seq": 8,
+            "at": {
+              "$ago": "1m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "יש עדכון מוכן, שני PR-ים פתוחים באוטונומיה, ושלוש משימות שמחכות מעל 12 שעות."
+          }
         ]
       }
     },
@@ -43,19 +160,136 @@
         "kind": "chat",
         "modelId": "qwen3",
         "mode": "ask",
-        "createdAt": { "$ago": "5m" },
-        "updatedAt": { "$ago": "1m" },
+        "createdAt": {
+          "$ago": "5m"
+        },
+        "updatedAt": {
+          "$ago": "1m"
+        },
         "messageCount": 8,
-        "session": { "id": "c602", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+        "session": {
+          "id": "c602",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
         "events": [
-          { "seq": 1, "at": { "$ago": "5m" }, "type": "user", "text": "What's the status of updates and tasks?" },
-          { "seq": 2, "at": { "$ago": "5m" }, "type": "tool_call", "callId": "t1", "name": "app_update_status", "input": {} },
-          { "seq": 3, "at": { "$ago": "4m" }, "type": "tool_result", "callId": "t1", "name": "app_update_status", "ok": true, "output": "Update 0.6.450 is ready to install.", "surface": { "kind": "app-update", "data": { "version": "0.6.449", "available": "0.6.450", "state": "ready", "install": "packaged" } } },
-          { "seq": 4, "at": { "$ago": "4m" }, "type": "tool_call", "callId": "t2", "name": "autonomy_status", "input": {} },
-          { "seq": 5, "at": { "$ago": "3m" }, "type": "tool_result", "callId": "t2", "name": "autonomy_status", "ok": true, "output": "Auto-merge on. 2 open PRs, 0 stale.", "surface": { "kind": "code-autonomy", "data": { "autoMerge": true, "openPrs": 2, "stale": 0, "selfRelease": false } } },
-          { "seq": 6, "at": { "$ago": "3m" }, "type": "tool_call", "callId": "t3", "name": "stale_move_status", "input": {} },
-          { "seq": 7, "at": { "$ago": "2m" }, "type": "tool_result", "callId": "t3", "name": "stale_move_status", "ok": true, "output": "Tasks waiting over 12 hours move to the next agent.", "surface": { "kind": "stale-tasks", "data": { "hours": 12, "chain": ["opencode", "ghostcli", "auto", "claude"], "count": 3 } } },
-          { "seq": 8, "at": { "$ago": "1m" }, "type": "assistant", "turn": 1, "text": "An update is ready, two PRs are open in autonomy, and three tasks have been waiting over 12 hours." }
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "5m"
+            },
+            "type": "user",
+            "text": "What's the status of updates and tasks?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "5m"
+            },
+            "type": "tool_call",
+            "callId": "t1",
+            "name": "app_update_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "4m"
+            },
+            "type": "tool_result",
+            "callId": "t1",
+            "name": "app_update_status",
+            "ok": true,
+            "output": "Update 0.6.450 is ready to install.",
+            "surface": {
+              "kind": "app-update",
+              "data": {
+                "version": "0.6.449",
+                "available": "0.6.450",
+                "state": "ready",
+                "install": "packaged"
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "4m"
+            },
+            "type": "tool_call",
+            "callId": "t2",
+            "name": "autonomy_status",
+            "input": {}
+          },
+          {
+            "seq": 5,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "t2",
+            "name": "autonomy_status",
+            "ok": true,
+            "output": "Auto-merge on. 2 open PRs, 0 stale.",
+            "surface": {
+              "kind": "code-autonomy",
+              "data": {
+                "autoMerge": true,
+                "openPrs": 2,
+                "stale": 0,
+                "selfRelease": false
+              }
+            }
+          },
+          {
+            "seq": 6,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "t3",
+            "name": "stale_move_status",
+            "input": {}
+          },
+          {
+            "seq": 7,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "tool_result",
+            "callId": "t3",
+            "name": "stale_move_status",
+            "ok": true,
+            "output": "Tasks waiting over 12 hours move to the next agent.",
+            "surface": {
+              "kind": "stale-tasks",
+              "data": {
+                "hours": 12,
+                "chain": [
+                  "opencode",
+                  "ghostcli",
+                  "auto",
+                  "claude"
+                ],
+                "count": 3
+              }
+            }
+          },
+          {
+            "seq": 8,
+            "at": {
+              "$ago": "1m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "An update is ready, two PRs are open in autonomy, and three tasks have been waiting over 12 hours."
+          }
         ]
       }
     },
@@ -67,24 +301,56 @@
   ],
   "boards": [
     {
-      "id": "ChatStatusSurfacesHe",
+      "id": "ChatStatusSurfacesHeStyles",
       "title": "צ׳אט › משטחי סטטוס: שלושה כרטיסים (עדכונים, אוטונומיית קוד, משימות ישנות) זה תחת זה, רוחב עד 560px, טקסט נגלש בטלפון",
       "titleEn": "Chat › Status surfaces: three cards (updates, code autonomy, stale tasks) stacked, max 560px wide, text wraps on phone",
       "route": "#/c/c601",
-      "viewports": ["desktop", "phone"],
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
       "locale": "he",
-      "height": { "desktop": 800, "phone": 1100 },
-      "steps": [{ "wait": ".status-card" }, { "top": ".status-card" }, { "waitMs": 400 }]
+      "height": {
+        "desktop": 800,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".status-card"
+        },
+        {
+          "top": ".status-card"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
     },
     {
-      "id": "ChatStatusSurfacesEn",
+      "id": "ChatStatusSurfacesEnStyles",
       "title": "צ׳אט באנגלית › Status surfaces: שלושה כרטיסים באנגלית (Updates, Code autonomy, Stale tasks) עם גלישת טקסט ב-390px",
       "titleEn": "Chat in English › Status surfaces: three cards in English with text wrapping at 390 px",
       "route": "#/c/c602",
-      "viewports": ["desktop", "phone"],
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
       "locale": "en",
-      "height": { "desktop": 800, "phone": 1100 },
-      "steps": [{ "wait": ".status-card" }, { "top": ".status-card" }, { "waitMs": 400 }]
+      "height": {
+        "desktop": 800,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".status-card"
+        },
+        {
+          "top": ".status-card"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
     }
   ]
 }

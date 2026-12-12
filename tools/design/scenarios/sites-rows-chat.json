@@ -10,8 +10,7 @@
       "route": "#/settings/sites",
       "viewports": [
         "desktop",
-        "phone",
-        "chat"
+        "phone"
       ],
       "height": {
         "desktop": 1200,
