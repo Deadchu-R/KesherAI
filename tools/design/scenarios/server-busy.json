@@ -1,84 +1,105 @@
 {
   "group": "המחשב · Computer",
-  "now": "2026-12-07T10:00:00Z",
+  "now": "2026-12-12T13:37:00Z",
   "boards": [
     {
       "id": "ServerBusyOffline",
-      "title": "פס \"אין חיבור ל-KesherAI במחשב. מתחבר מחדש לבד…\" למעלה, עם סמן המתנה; בודק כל 3 שניות ונעלם כשהמחשב עונה",
-      "titleEn": "Strip \"No connection to KesherAI on the computer. Reconnecting by itself…\" on top with a spinner; checks every 3 s, gone once it answers",
+      "title": "פס \"אין חיבור ל-KesherAI במחשב. מתחבר מחדש לבד…\" למעלה עם סמן המתנה וכפתור \"נסה עכשיו\"; בודק כל 3 שניות ונעלם כשהמחשב עונה",
+      "titleEn": "Strip \"No connection to KesherAI on the computer. Reconnecting by itself…\" on top with a spinner and Try now; checks every 3 s, gone once it answers",
       "route": "#/health",
-      "viewports": [
-        "desktop",
-        "phone"
-      ],
-      "height": {
-        "desktop": 720,
-        "phone": 844
-      },
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
       "locale": "he",
-      "mocks": [
-        {
-          "url": "**/api/**",
-          "abort": true
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".server-busy"
-        }
-      ]
+      "mocks": [{ "url": "**/api/**", "abort": true }],
+      "steps": [{ "wait": ".server-busy[data-reach=offline]" }]
     },
     {
       "id": "ServerBusyOfflineEn",
-      "title": "הפס \"אין חיבור\" באנגלית (גם בטלפון, 390 פיקסלים, הטקסט נשבר בתוך הפס)",
-      "titleEn": "The \"no connection\" strip in English (also on a 390 px phone, the text wraps inside the strip)",
+      "title": "הפס \"אין חיבור\" באנגלית עם הכפתור Try now (גם בטלפון 390 פיקסלים, הטקסט נשבר בתוך הפס)",
+      "titleEn": "The \"no connection\" strip in English with the Try now button (also on a 390 px phone, text wraps inside the strip)",
       "route": "#/health",
-      "viewports": [
-        "desktop",
-        "phone"
-      ],
-      "height": {
-        "desktop": 720,
-        "phone": 844
-      },
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
       "locale": "en",
-      "mocks": [
-        {
-          "url": "**/api/**",
-          "abort": true
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".server-busy"
-        }
-      ]
+      "mocks": [{ "url": "**/api/**", "abort": true }],
+      "steps": [{ "wait": ".server-busy[data-reach=offline]" }]
     },
     {
-      "id": "ServerBusyInChat",
-      "title": "הפס \"אין חיבור\" מעל הצ'אט: אותו פס בכל עמוד, גם בטלפון המחובר מרחוק",
-      "titleEn": "The \"no connection\" strip over the chat: the same strip on every page, also on the phone in remote",
+      "id": "ServerBusyOfflineInChat",
+      "title": "הפס \"אין חיבור\" מעל הצ'אט: אותו פס בכל עמוד, גם בטלפון המחובר מרחוק, עם כפתור \"נסה עכשיו\"",
+      "titleEn": "The \"no connection\" strip over the chat: the same strip on every page, also on the phone in remote, with Try now",
       "route": "#/c/c41",
-      "viewports": [
-        "desktop",
-        "phone"
-      ],
-      "height": {
-        "desktop": 720,
-        "phone": 844
-      },
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
       "locale": "he",
-      "mocks": [
-        {
-          "url": "**/api/**",
-          "abort": true
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".server-busy"
-        }
-      ]
+      "mocks": [{ "url": "**/api/**", "abort": true }],
+      "steps": [{ "wait": ".server-busy[data-reach=offline]" }]
+    },
+    {
+      "id": "ServerBusyTimeout",
+      "title": "פס \"המחשב עסוק ולא עונה כרגע. מנסה שוב לבד…\" כשהשרת לא עונה בזמן (timeout); בודק כל 3 שניות",
+      "titleEn": "Strip \"The computer is busy and not answering right now. Retrying by itself…\" when the server times out; checks every 3 s",
+      "route": "#/settings",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "locale": "he",
+      "mocks": [{ "url": "**/api/**", "abort": true }],
+      "steps": [{ "wait": ".server-busy[data-reach=timeout]" }]
+    },
+    {
+      "id": "ServerBusyTimeoutEn",
+      "title": "הפס \"המחשב עסוק ולא עונה\" באנגלית (Retrying by itself…), גם בטלפון 390 פיקסלים",
+      "titleEn": "The \"busy and not answering\" strip in English (Retrying by itself…), also on a 390 px phone",
+      "route": "#/settings",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "locale": "en",
+      "mocks": [{ "url": "**/api/**", "abort": true }],
+      "steps": [{ "wait": ".server-busy[data-reach=timeout]" }]
+    },
+    {
+      "id": "ServerBusySlow",
+      "title": "המחשב עונה לאט: \"המחשב עסוק (למשל מסיים עדכון). הנתונים נטענים לאט, אין צורך לעשות כלום.\" וכפתור \"נסה עכשיו\"",
+      "titleEn": "PC answers slowly: \"The computer is busy (for example finishing an update). Data is loading slowly; nothing is lost.\" with Try now",
+      "route": "#/health",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "locale": "he",
+      "mocks": [{ "url": "**/api/**", "method": "GET", "json": {}, "delayMs": 30000 }],
+      "steps": [{ "wait": ".server-busy[data-reach=slow]" }, { "waitMs": 400 }]
+    },
+    {
+      "id": "ServerBusySlowEn",
+      "title": "הפס \"המחשב עסוק\" באנגלית: \"The computer is busy… nothing is lost\", ובטלפון 390 פיקסלים הטקסט נשבר בתוך הפס",
+      "titleEn": "The \"busy\" strip in English: \"The computer is busy… nothing is lost\"; on a 390 px phone the text wraps inside the strip",
+      "route": "#/health",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "locale": "en",
+      "mocks": [{ "url": "**/api/**", "method": "GET", "json": {}, "delayMs": 30000 }],
+      "steps": [{ "wait": ".server-busy[data-reach=slow]" }, { "waitMs": 400 }]
+    },
+    {
+      "id": "ServerBusySlowRetry",
+      "title": "לחיצה על \"נסה עכשיו\" כשהמחשב עסוק: הכפתור אפור בזמן הבדיקה האחת, והפס נשאר עד שמגיעה תשובה",
+      "titleEn": "Tapping Try now while the PC is busy: the button is greyed out during its one check; the strip stays until an answer comes",
+      "route": "#/settings",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "locale": "he",
+      "mocks": [{ "url": "**/api/**", "method": "GET", "json": {}, "delayMs": 30000 }],
+      "steps": [{ "wait": ".server-busy[data-reach=slow]" }, { "click": ".server-busy button" }, { "waitMs": 500 }]
+    },
+    {
+      "id": "ServerBusySlowInChat",
+      "title": "הפס \"המחשב עסוק\" מעל צ'אט שנטען לאט: אותו פס בראש העמוד, גם בטלפון המחובר מרחוק",
+      "titleEn": "The \"busy\" strip over a chat that loads slowly: the same strip on top of the page, also on the phone in remote",
+      "route": "#/c/c921",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "locale": "he",
+      "mocks": [{ "url": "**/api/**", "method": "GET", "json": {}, "delayMs": 30000 }],
+      "steps": [{ "wait": ".server-busy[data-reach=slow]" }, { "waitMs": 400 }]
     }
   ]
 }
