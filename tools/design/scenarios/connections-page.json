@@ -958,6 +958,179 @@
      "wait": ".conn-row"
     }
    ]
-  }
- ]
-}
+       },
+       {
+        "viewports": [
+         "desktop",
+         "phone"
+        ],
+        "locale": "he",
+        "id": "ConnectionsLocalEngine",
+        "title": "מנוע מקומי חיצוני: כרטיס עם כתובת, שם ומפתח; בדיקה מוצלחת מציגה \"מחובר (42 ms). מודלים: qwen2.5, llama3\" ושגיאה מציגה את הסיבה",
+        "titleEn": "External local engine: card with address, name and key; successful test shows \"Connected (42 ms). Models: qwen2.5, llama3\" and an error shows the reason",
+        "route": "#/connections",
+        "height": {
+         "desktop": 1000,
+         "phone": 1700
+        },
+        "mocks": [
+         {
+          "url": "**/api/providers",
+          "method": "GET",
+          "json": [
+           {
+            "id": "llamacpp",
+            "type": "openai-compatible",
+            "name": "llama.cpp (managed)",
+            "baseUrl": "http://127.0.0.1:8081/v1",
+            "location": "local",
+            "hasApiKey": false,
+            "healthy": true,
+            "autodetected": false
+           }
+          ]
+         },
+         {
+          "url": "**/api/providers/presets",
+          "method": "GET",
+          "json": []
+         },
+         {
+          "url": "**/api/providers/types",
+          "method": "GET",
+          "json": [
+           {
+            "type": "openai-compatible",
+            "displayName": "OpenAI-compatible"
+           }
+          ]
+         },
+         {
+          "url": "**/api/plugins",
+          "method": "GET",
+          "json": []
+         },
+         {
+          "url": "**/api/providers/local-engine/test",
+          "method": "POST",
+          "json": {
+           "ok": true,
+           "models": ["qwen2.5-7b-instruct", "llama3-8b"],
+           "ms": 42
+          }
+         }
+        ],
+        "steps": [
+         {
+          "local": {
+           "key": "kesher-token",
+           "value": "design"
+          }
+         },
+         {
+          "wait": ".page h1"
+          },
+         {
+          "scroll": "h2:text('מנוע מקומי חיצוני')"
+         },
+         {
+          "fill": "input[placeholder='127.0.0.1:8080']",
+          "value": "127.0.0.1:8080"
+         },
+         {
+          "click": "button:text('בדוק חיבור')"
+         },
+         {
+          "waitMs": 400
+         }
+        ]
+       },
+       {
+        "viewports": [
+         "desktop",
+         "phone"
+        ],
+        "locale": "he",
+        "id": "ConnectionsLocalEngineError",
+        "title": "מנוע מקומי חיצוני — שגיאה: בדיקה נכשלת עם \"אין תשובה. הפעל את המנוע ובדוק את הפורט\" כאשר הכתובת לא מגיבה",
+        "titleEn": "External local engine — error: test fails with \"No answer. Start the engine and check the port\" when the address does not respond",
+        "route": "#/connections",
+        "height": {
+         "desktop": 1000,
+         "phone": 1700
+        },
+        "mocks": [
+         {
+          "url": "**/api/providers",
+          "method": "GET",
+          "json": [
+           {
+            "id": "llamacpp",
+            "type": "openai-compatible",
+            "name": "llama.cpp (managed)",
+            "baseUrl": "http://127.0.0.1:8081/v1",
+            "location": "local",
+            "hasApiKey": false,
+            "healthy": true,
+            "autodetected": false
+           }
+          ]
+         },
+         {
+          "url": "**/api/providers/presets",
+          "method": "GET",
+          "json": []
+         },
+         {
+          "url": "**/api/providers/types",
+          "method": "GET",
+          "json": [
+           {
+            "type": "openai-compatible",
+            "displayName": "OpenAI-compatible"
+           }
+          ]
+         },
+         {
+          "url": "**/api/plugins",
+          "method": "GET",
+          "json": []
+         },
+         {
+          "url": "**/api/providers/local-engine/test",
+          "method": "POST",
+          "json": {
+           "ok": false,
+           "why": "unreachable",
+           "models": [],
+           "ms": 0
+          }
+         }
+        ],
+        "steps": [
+         {
+          "local": {
+           "key": "kesher-token",
+           "value": "design"
+          }
+         },
+         {
+          "wait": ".page h1"
+         },
+         {
+          "scroll": "h2:text('מנוע מקומי חיצוני')"
+         },
+         {
+          "fill": "input[placeholder='127.0.0.1:8080']",
+          "value": "192.168.1.99:9999"
+         },
+         {
+          "click": "button:text('בדוק חיבור')"
+         },
+         {
+          "waitMs": 400
+         }
+        ]
+       }
+      ]
+     }
