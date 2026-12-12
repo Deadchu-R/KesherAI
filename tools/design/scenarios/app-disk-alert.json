@@ -1,0 +1,131 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-12T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/conversations",
+      "method": "GET",
+      "json": []
+    },
+    {
+      "url": "**/api/health",
+      "json": {
+        "ok": true,
+        "disk": {
+          "freeGB": 1.2,
+          "totalGB": 500,
+          "alert": "drive-full"
+        }
+      }
+    },
+    {
+      "url": "**/api/disk/map",
+      "json": {
+        "root": "C:\\",
+        "freeGB": 1.2,
+        "totalGB": 500,
+        "folders": [
+          { "path": "Users", "sizeGB": 280 },
+          { "path": "Program Files", "sizeGB": 120 },
+          { "path": "Windows", "sizeGB": 60 }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "AppDiskAlertPhoneHe",
+      "title": "התראת דיסק מלא בטלפון: לחיצה על ההתראה פותחת את מפת הדיסק (#/health/disk) עם סימון התיקייה הגדולה",
+      "titleEn": "Drive-full alert on the phone: tapping the alert opens the disk map (#/health/disk) with the largest folder highlighted",
+      "route": "#/health/disk",
+      "viewports": ["phone"],
+      "locale": "he",
+      "steps": [
+        {
+          "wait": ".disk-map"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "id": "AppDiskAlertPhoneEn",
+      "title": "התראת דיסק מלא בטלפון באנגלית: Drive full, tap to open disk map",
+      "titleEn": "Drive-full alert on the phone in English: Drive full, tap to open disk map",
+      "route": "#/health/disk",
+      "viewports": ["phone"],
+      "locale": "en",
+      "steps": [
+        {
+          "wait": ".disk-map"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "id": "AppDiskAlertInChatHe",
+      "title": "התראת דיסק מלא בתוך הצ'אט: כרטיס ההתראה מופיע בהודעה ולחיצה עליו פותחת את מפת הדיסק בחלונית הצד",
+      "titleEn": "Drive-full alert inside the chat: the alert card appears in a message and tapping it opens the disk map in the side panel",
+      "route": "#/c/c1",
+      "viewports": ["desktop"],
+      "locale": "he",
+      "surface": {
+        "kind": "card",
+        "component": "DiskFullAlert",
+        "props": {
+          "freeGB": 1.2,
+          "totalGB": 500,
+          "targetRoute": "#/health/disk"
+        }
+      },
+      "steps": [
+        {
+          "wait": ".disk-alert-card"
+        },
+        {
+          "click": ".disk-alert-card"
+        },
+        {
+          "wait": ".side-panel .disk-map"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "id": "AppDiskAlertInChatEn",
+      "title": "התראת דיסק מלא בתוך הצ'אט באנגלית: Drive full — tap to view disk map",
+      "titleEn": "Drive-full alert inside the chat in English: Drive full — tap to view disk map",
+      "route": "#/c/c1",
+      "viewports": ["desktop"],
+      "locale": "en",
+      "surface": {
+        "kind": "card",
+        "component": "DiskFullAlert",
+        "props": {
+          "freeGB": 1.2,
+          "totalGB": 500,
+          "targetRoute": "#/health/disk"
+        }
+      },
+      "steps": [
+        {
+          "wait": ".disk-alert-card"
+        },
+        {
+          "click": ".disk-alert-card"
+        },
+        {
+          "wait": ".side-panel .disk-map"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    }
+  ]
+}
