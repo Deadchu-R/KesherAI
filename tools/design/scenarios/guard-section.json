@@ -81,8 +81,8 @@
    ],
    "locale": "he",
    "id": "GuardSectionDefault",
-   "title": "שמירה על כרטיס המסך: שני כרטיסים עם פס חום (ירוק / כתום), זיכרון ו-W, שורת המחשב, \"השהה\", \"פנה זיכרון\" (כבוי כשיש עבודה) והגבולות",
-   "titleEn": "Protect the graphics card: two cards with a heat bar (green / orange), memory and W, the computer row, Pause, Free memory (off while work runs) and the limits",
+       "title": "שמירה על כרטיס המסך: שני כרטיסים עם פס חום, זיכרון ו-W, שורת המחשב, \"השהה\", \"פנה זיכרון\" והגבולות; הקריאה נעצרת כשהלשונית מוסתרת וחוזרת מהר כשחוזרים",
+       "titleEn": "Guard: two cards with heat bar, memory, W, computer row, Pause, Free memory, limits; polling pauses when tab is hidden, resumes fast on return",
    "route": "#/settings/computer",
    "height": {
     "desktop": 1300,
