@@ -22,3 +22,17 @@ test("taskInbox.autonomousHours reads the old one-window shape and the weekly sh
   assert.throws(() => KesherConfigSchema.parse({ taskInbox: { autonomousHours: { enabled: true, rows: [{ id: "a", days: [9], from: "01:00", to: "02:00" }] } } }));
   assert.equal(KesherConfigSchema.parse({}).taskInbox.autonomousHours, undefined);
 });
+
+test("autonomy buckets: acting (clicks, typing, forms) asks by default, and an old single Skip switch never turns it on", () => {
+  const d = KesherConfigSchema.parse({});
+  assert.equal(d.controlSkipAllowed, false);
+  assert.equal(d.controlSkipActs, false, "the write/act bucket defaults to asking");
+  assert.equal(d.controlStepBudget, 40);
+  // A config from before the split had only the one switch: reading stays on, acting stays asked.
+  const old = KesherConfigSchema.parse({ controlMode: "skip", controlSkipAllowed: true });
+  assert.equal(old.controlSkipAllowed, true);
+  assert.equal(old.controlSkipActs, false);
+  const off = KesherConfigSchema.parse({ controlMode: "manual", controlSkipAllowed: false });
+  assert.equal(off.controlSkipAllowed, false);
+  assert.equal(off.controlSkipActs, false);
+});
