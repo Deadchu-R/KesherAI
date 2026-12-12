@@ -6924,25 +6924,91 @@
     }
    ],
    "phoneSteps": [
-    {
-     "wait": ".appbar [data-slide-menu]"
-    },
-    {
-     "click": ".appbar [data-slide-menu]"
-    },
-    {
-     "wait": ".sidebar.open"
-    },
-    {
-     "wait": ".sidebar .show-more-rows"
-    },
-    {
-     "scroll": ".sidebar .show-more-rows"
-    },
-    {
-     "waitMs": 600
-    }
-   ]
-  }
- ]
-}
+         {
+          "wait": ".appbar [data-slide-menu]"
+         },
+         {
+          "click": ".appbar [data-slide-menu]"
+         },
+         {
+          "wait": ".sidebar.open"
+         },
+         {
+          "wait": ".sidebar .show-more-rows"
+         },
+         {
+          "scroll": ".sidebar .show-more-rows"
+         },
+         {
+          "waitMs": 600
+         }
+        ]
+       },
+       {
+        "viewports": [
+         "desktop",
+         "phone"
+        ],
+        "locale": "he",
+        "id": "ShowMoreRowsInChat",
+        "title": "רשימת צ'אטים ארוכה בתוך הצ'אט: מוצגת בחלקים עם כפתור \"הצג עוד\" (WindowedRows)",
+        "titleEn": "Long chat list inside chat: drawn in parts with a \"Show more\" button (WindowedRows)",
+        "route": "#/chat/c1",
+        "height": {
+         "desktop": 800,
+         "phone": 700
+        },
+        "inChat": {
+         "kind": "surface",
+         "surface": "show-more-rows-demo",
+         "maxWidth": 560,
+         "props": {
+          "itemCount": 75,
+          "step": 20,
+          "locale": "he"
+         }
+        },
+        "steps": [
+         {
+          "wait": ".show-more-rows"
+         },
+         {
+          "waitMs": 300
+         }
+        ]
+       },
+       {
+        "viewports": [
+         "desktop",
+         "phone"
+        ],
+        "locale": "en",
+        "id": "ShowMoreRowsInChatEnglish",
+        "title": "רשימה ארוכה בצ'אט באנגלית: \"Show more (55 more)\" אחרי 20 השורות הראשונות",
+        "titleEn": "Long list in chat in English: \"Show more (55 more)\" after the first 20 rows",
+        "route": "#/chat/c1",
+        "height": {
+         "desktop": 800,
+         "phone": 700
+        },
+        "inChat": {
+         "kind": "surface",
+         "surface": "show-more-rows-demo",
+         "maxWidth": 560,
+         "props": {
+          "itemCount": 75,
+          "step": 20,
+          "locale": "en"
+         }
+        },
+        "steps": [
+         {
+          "wait": ".show-more-rows"
+         },
+         {
+          "waitMs": 300
+         }
+        ]
+       }
+      ]
+     }
