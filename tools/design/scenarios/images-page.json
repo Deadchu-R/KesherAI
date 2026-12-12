@@ -1,0 +1,73 @@
+{
+  "group": "יצירה · Create",
+  "now": "2026-12-12T14:08:00Z",
+  "mocks": [
+    {
+      "url": "**/api/models?kind=image",
+      "json": [
+        { "id": "qwen-image-2512-Q4_K_M.gguf", "name": "Qwen Image 2512 Q4", "providerId": "local" },
+        { "id": "flux-dev-fp8", "name": "FLUX Dev FP8", "providerId": "comfyui" }
+      ]
+    },
+    {
+      "url": "**/api/loras",
+      "json": {
+        "loras": [
+          { "name": "Detail_Slider_v4.safetensors", "size": 153600000 },
+          { "name": "Film_Grain_v1.safetensors", "size": 118400000 }
+        ]
+      }
+    },
+    {
+      "url": "**/api/civitai/triggers",
+      "json": {
+        "Detail_Slider_v4.safetensors": { "triggers": ["detailed skin", "sharp focus"] },
+        "Film_Grain_v1.safetensors": { "triggers": ["film grain", "analog photo"] }
+      }
+    },
+    {
+      "url": "**/api/images/progress/*",
+      "json": {
+        "phase": "running",
+        "step": 14,
+        "steps": 20,
+        "device": "RTX 4070 Laptop",
+        "preview": "/api/assets/preview-temp.jpg"
+      }
+    },
+    {
+      "url": "**/api/assets/*",
+      "json": {
+        "id": "a1b2c3d4",
+        "meta": { "prompt": "mountains at sunset, flat poster style", "seed": 882194 },
+        "createdAt": { "$ago": "2m" }
+      }
+    }
+  ],
+  "boards": [
+    {
+      "title": "Images page · phone 390px",
+      "width": 390,
+      "height": 844,
+      "route": "#/images",
+      "notes": [
+        "Step progress bar with device name and preview thumbnail (CH-15)",
+        "Polling pauses when the window is hidden to save battery (6f47f4e)",
+        "LoRA chips show trigger words on hover; weight input appears only when checked",
+        "Batch actions (remove bg, upscale, animate) sit under each result as chips"
+      ]
+    },
+    {
+      "title": "Images page · in-chat surface",
+      "width": 480,
+      "height": 720,
+      "route": "#/images",
+      "surface": true,
+      "notes": [
+        "Same form and progress strip as the full page, rendered inside the chat side panel",
+        "Results grid uses a single column at this width; batch chips wrap below the caption",
+        "Mask editor opens inline; start image and strength slider stay visible while busy"
+      ]
+    }
+  ]
+}
