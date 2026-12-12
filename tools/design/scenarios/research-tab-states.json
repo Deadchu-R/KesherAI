@@ -1,0 +1,640 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-11-30T05:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/gemini-reader/prompts",
+   "method": "GET",
+   "json": {
+    "prompts": [
+     {
+      "id": 41,
+      "kind": "research",
+      "title": "KesherAI#41 Voice cloning for local TTS",
+      "topic": "Voice cloning for local TTS",
+      "ref": "t-voice",
+      "at": 1764475200000,
+      "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+      "status": "not-sent"
+     },
+     {
+      "id": 40,
+      "kind": "research",
+      "title": "KesherAI#40 GitHub OAuth device flow",
+      "topic": "GitHub OAuth device flow",
+      "at": 1764471600000,
+      "prompt": "KesherAI#40 GitHub OAuth device flow\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+      "status": "scheduled"
+     },
+     {
+      "id": 39,
+      "kind": "research",
+      "title": "KesherAI#39 Shared travel key",
+      "topic": "Shared travel key",
+      "at": 1764468000000,
+      "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+      "status": "sent"
+     },
+     {
+      "id": 38,
+      "kind": "research",
+      "title": "KesherAI#38 Image cost per provider",
+      "topic": "Image cost per provider",
+      "at": 1764464400000,
+      "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+      "status": "done",
+      "file": "gemini-2026-11-29-image-cost.md"
+     }
+    ],
+    "next": 41
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/chats",
+   "method": "GET",
+   "json": {
+    "chats": [
+     {
+      "id": "a1b2c3d4e5",
+      "title": "KesherAI#40 GitHub OAuth device flow",
+      "reqId": 40,
+      "at": 1764471600000,
+      "scheduled": true,
+      "status": "scheduled"
+     },
+     {
+      "id": "f6g7h8i9j0",
+      "title": "KesherAI#38 Image cost per provider",
+      "reqId": 38,
+      "at": 1763600000000,
+      "file": "gemini-2026-11-29-image-cost.md",
+      "status": "done",
+      "hint": "saved-old"
+     },
+     {
+      "id": "k1l2m3n4o5",
+      "title": "KesherAI#38 Image cost per provider",
+      "reqId": 38,
+      "at": 1763500000000,
+      "status": "done",
+      "hint": "duplicate"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/research",
+   "method": "GET",
+   "json": {
+    "items": [
+     {
+      "id": "gemini-2026-11-29-image-cost",
+      "title": "Image cost per provider",
+      "date": "2026-11-29",
+      "source": "reader",
+      "tasks": 4,
+      "summary": "OpenAI bills 32 px patches, Gemini a flat token count per image; a cost table per provider and what KesherAI should show before sending."
+     },
+     {
+      "id": "gemini-2026-11-28-mcp-oauth",
+      "title": "Remote MCP with OAuth",
+      "date": "2026-11-28",
+      "source": "connector",
+      "tasks": 6,
+      "summary": "OAuth 2.1 with PKCE and dynamic client registration is what remote MCP servers expect; steps for KesherAI's connector."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/research/gemini-2026-11-29-image-cost",
+   "method": "GET",
+   "json": {
+    "id": "gemini-2026-11-29-image-cost",
+    "title": "Image cost per provider",
+    "date": "2026-11-29",
+    "source": "reader",
+    "tasks": 4,
+    "summary": "OpenAI bills 32 px patches, Gemini a flat token count per image; a cost table per provider and what KesherAI should show before sending.",
+    "text": "# Image cost per provider\n\nSource: Gemini scheduled action, read by KesherAI on 2026-11-29.\n\nOpenAI bills 32 px patches ([docs](https://platform.openai.com/docs)).\n\nTasks:\n- S: show the cost before sending\n- M: per-provider table",
+    "prompts": [
+     38
+    ]
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/waiting",
+   "method": "GET",
+   "json": {
+    "waiting": 3
+   }
+  },
+  {
+   "url": "**/api/gemini-reader",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "on": true,
+     "intervalHours": 3,
+     "prefix": "KesherAI research:",
+     "planOn": true,
+     "planPrefix": "KesherAI plan:",
+     "targetDir": "",
+     "notifyOn": true,
+     "megaChatIds": [
+      "a1b2c3d4e5"
+     ],
+     "megaTail": 10
+    },
+    "status": "signed-in",
+    "counter": 41,
+    "requests": {},
+    "chats": {},
+    "probed": {},
+    "results": [],
+    "seen": [],
+    "running": false,
+    "pane": true,
+    "targetName": "gemini-research"
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/agents",
+   "method": "GET",
+   "json": {
+    "on": true,
+    "agents": 4,
+    "leaseHours": 3,
+    "everyHours": 2,
+    "slots": [
+     {
+      "agent": "A",
+      "state": "working",
+      "id": 41,
+      "title": "KesherAI#41 Voice cloning for local TTS",
+      "since": {
+       "$agoMs": "40m"
+      },
+      "until": {
+       "$inMs": "140m"
+      },
+      "lastPullAt": {
+       "$agoMs": "40m"
+      },
+      "lastSubmitAt": {
+       "$agoMs": "3h"
+      },
+      "lastTitle": "KesherAI#37 Whisper turbo on CPU"
+     },
+     {
+      "agent": "B",
+      "state": "working",
+      "id": 43,
+      "title": "KesherAI#43 Offline maps for travel",
+      "since": {
+       "$agoMs": "15m"
+      },
+      "until": {
+       "$inMs": "165m"
+      },
+      "lastPullAt": {
+       "$agoMs": "15m"
+      }
+     },
+     {
+      "agent": "C",
+      "state": "idle",
+      "lastPullAt": {
+       "$agoMs": "1h"
+      },
+      "lastSubmitAt": {
+       "$agoMs": "1h"
+      },
+      "lastTitle": "KesherAI#38 Image cost per provider"
+     },
+     {
+      "agent": "D",
+      "state": "idle"
+     }
+    ],
+    "queue": [
+     {
+      "id": 41,
+      "title": "KesherAI#41 Voice cloning for local TTS",
+      "topic": "Voice cloning for local TTS",
+      "state": "working",
+      "agent": "A",
+      "since": {
+       "$agoMs": "40m"
+      },
+      "until": {
+       "$inMs": "140m"
+      }
+     },
+     {
+      "id": 43,
+      "title": "KesherAI#43 Offline maps for travel",
+      "topic": "Offline maps for travel",
+      "state": "working",
+      "agent": "B",
+      "since": {
+       "$agoMs": "15m"
+      },
+      "until": {
+       "$inMs": "165m"
+      }
+     },
+     {
+      "id": 44,
+      "title": "KesherAI#44 Godot export presets",
+      "topic": "Godot export presets",
+      "state": "waiting"
+     },
+     {
+      "id": 45,
+      "title": "KesherAI#45 Plugin store reviews",
+      "topic": "Plugin store reviews",
+      "state": "paused"
+     },
+     {
+      "id": 46,
+      "title": "KesherAI#46 Sync with a shared mailbox",
+      "topic": "Sync with a shared mailbox",
+      "state": "held"
+     },
+     {
+      "id": 47,
+      "title": "KesherAI#47 ComfyUI node packs",
+      "topic": "ComfyUI node packs",
+      "state": "waiting"
+     }
+    ],
+    "removed": [
+     {
+      "id": 42,
+      "title": "KesherAI#42 Old idea"
+     }
+    ],
+    "prompts": [
+     {
+      "agent": "A",
+      "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent A. Then: call the KesherAI connector tool kesher_next_research with agent \"A\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"A\"). If it returns idle, reply only \"idle\"."
+     },
+     {
+      "agent": "B",
+      "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent B. Then: call the KesherAI connector tool kesher_next_research with agent \"B\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"B\"). If it returns idle, reply only \"idle\"."
+     },
+     {
+      "agent": "C",
+      "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent C. Then: call the KesherAI connector tool kesher_next_research with agent \"C\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"C\"). If it returns idle, reply only \"idle\"."
+     },
+     {
+      "agent": "D",
+      "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent D. Then: call the KesherAI connector tool kesher_next_research with agent \"D\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"D\"). If it returns idle, reply only \"idle\"."
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ResearchTabStateLoading",
+   "title": "משימות › מחקרים, טוען: שורות דילוג ו\"טוען את המחקרים…\" מתחת ל\"ממתינים למחקר\"",
+   "titleEn": "Tasks › Research, loading: skeleton rows and \"Loading the research list…\" under \"Waiting for research\"",
+   "route": "#/task-inbox?research",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": 41,
+        "kind": "research",
+        "title": "KesherAI#41 Voice cloning for local TTS",
+        "topic": "Voice cloning for local TTS",
+        "ref": "t-voice",
+        "at": 1764475200000,
+        "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+        "status": "not-sent"
+       },
+       {
+        "id": 40,
+        "kind": "research",
+        "title": "KesherAI#40 GitHub OAuth device flow",
+        "topic": "GitHub OAuth device flow",
+        "at": 1764471600000,
+        "prompt": "KesherAI#40 GitHub OAuth device flow\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+        "status": "scheduled"
+       },
+       {
+        "id": 39,
+        "kind": "research",
+        "title": "KesherAI#39 Shared travel key",
+        "topic": "Shared travel key",
+        "at": 1764468000000,
+        "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+        "status": "sent"
+       },
+       {
+        "id": 38,
+        "kind": "research",
+        "title": "KesherAI#38 Image cost per provider",
+        "topic": "Image cost per provider",
+        "at": 1764464400000,
+        "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+        "status": "done",
+        "file": "gemini-2026-11-29-image-cost.md"
+       }
+      ],
+      "next": 41
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".research-tab .state-loading"
+    },
+    {
+     "top": ".research-tab .state-loading"
+    }
+   ]
+  },
+  {
+   "id": "ResearchTabStateError",
+   "title": "משימות › מחקרים, שגיאה: \"לא הצלחתי לטעון: המחקרים.\" עם \"המחשב אולי עמוס\" ו\"נסה שוב\"",
+   "titleEn": "Tasks › Research, error: \"Could not load the research list.\" with \"The computer may be busy\" and Retry",
+   "route": "#/task-inbox?research",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "GET",
+     "json": {
+      "error": "gemini-reader: state file is locked"
+     },
+     "status": 500
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".research-tab .state-error"
+    },
+    {
+     "top": ".research-tab .state-error"
+    }
+   ]
+  },
+  {
+   "id": "ResearchTabStateErrorEn",
+   "title": "משימות › מחקרים באנגלית, שגיאה: \"Could not load the research list.\" ו-Retry",
+   "titleEn": "Tasks › Research in English, error: \"Could not load the research list.\" and Retry",
+   "route": "#/task-inbox?research",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "GET",
+     "json": {
+      "error": "gemini-reader: state file is locked"
+     },
+     "status": 500
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".research-tab .state-error"
+    },
+    {
+     "top": ".research-tab .state-error"
+    }
+   ]
+  },
+  {
+   "id": "ResearchTabStateEmpty",
+   "title": "משימות › מחקרים, ריק: \"אין בקשות שממתינות. כתבו נושא למעלה.\", בלי צ'אטים מזוהים וסוכנים כבויים",
+   "titleEn": "Tasks › Research, empty: \"Nothing waiting. Write a topic above.\", no recognised chats and agents off",
+   "route": "#/task-inbox?research",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": []
+     }
+    },
+    {
+     "url": "**/api/gemini-reader/chats",
+     "method": "GET",
+     "json": {
+      "chats": []
+     }
+    },
+    {
+     "url": "**/api/gemini-reader/agents",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "agents": 4,
+      "leaseHours": 3,
+      "everyHours": 2,
+      "slots": [],
+      "queue": [],
+      "removed": [],
+      "prompts": []
+     }
+    },
+    {
+     "url": "**/api/gemini-reader/waiting",
+     "method": "GET",
+     "json": {
+      "waiting": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".research-tab .state-empty"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "ResearchTabStateDone",
+   "title": "משימות › מחקרים: \"הושלמו\" פתוח — מחקר #38 עם \"לדוח\" והמשימות שנוצרו ממנו",
+   "titleEn": "Tasks › Research: \"Done\" open: research #38 with Report and the tasks made from it",
+   "route": "#/task-inbox?research",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": ".research-tab > details > summary"
+    },
+    {
+     "click": ".research-tab > details > summary"
+    },
+    {
+     "top": ".research-tab > details"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ResearchTabStateNew",
+   "title": "משימות › מחקרים: נושא חדש → \"מחקר חדש\" — הבקשה נוצרת ומועתקת (הודעה קופצת)",
+   "titleEn": "Tasks › Research: a new topic → New research: the prompt is made and copied (a toast)",
+   "route": "#/task-inbox?research",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "POST",
+     "json": {
+      "prompt": "KesherAI#48 Hebrew OCR engines\n\nResearch topic: Hebrew OCR engines\n\nContext: KesherAI is an open-source, local-first AI app."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".research-tab > .row > input.grow"
+    },
+    {
+     "fill": ".research-tab > .row > input.grow",
+     "value": "השוואת מנועי OCR לעברית"
+    },
+    {
+     "click": ".research-tab > .row > button.primary"
+    },
+    {
+     "wait": ".toast"
+    }
+   ]
+  },
+  {
+   "id": "ResearchTabStateEn",
+   "title": "משימות › מחקרים באנגלית: בקשות להדבקה, סטטוס, סוכני מחקר וצ'אטים של Gemini",
+   "titleEn": "Tasks › Research in English: prompts to paste, status, research agents and Gemini chats",
+   "route": "#/task-inbox?research",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": 41,
+        "kind": "research",
+        "title": "KesherAI#41 Voice cloning for local TTS",
+        "topic": "Voice cloning for local TTS",
+        "ref": "t-voice",
+        "at": 1764475200000,
+        "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+        "status": "not-sent"
+       },
+       {
+        "id": 40,
+        "kind": "research",
+        "title": "KesherAI#40 GitHub OAuth device flow",
+        "topic": "GitHub OAuth device flow",
+        "at": 1764471600000,
+        "prompt": "KesherAI#40 GitHub OAuth device flow\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+        "status": "scheduled"
+       },
+       {
+        "id": 39,
+        "kind": "research",
+        "title": "KesherAI#39 Shared travel key",
+        "topic": "Shared travel key",
+        "at": 1764468000000,
+        "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+        "status": "sent"
+       },
+       {
+        "id": 38,
+        "kind": "research",
+        "title": "KesherAI#38 Image cost per provider",
+        "topic": "Image cost per provider",
+        "at": 1764464400000,
+        "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+        "status": "done",
+        "file": "gemini-2026-11-29-image-cost.md"
+       }
+      ],
+      "next": 41
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".research-prompt"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  }
+ ]
+}

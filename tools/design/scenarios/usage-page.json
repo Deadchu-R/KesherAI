@@ -1,0 +1,972 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-10T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/models",
+   "method": "GET",
+   "json": {
+    "models": [
+     {
+      "id": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "providerId": "llamacpp",
+      "providerModelId": "Qwen3.6-27B-Q4_K_M",
+      "name": "Qwen3.6-27B-Q4_K_M",
+      "category": "chat",
+      "location": "local"
+     },
+     {
+      "id": "llamacpp/qwen3-14b-q4",
+      "providerId": "llamacpp",
+      "providerModelId": "qwen3-14b-q4",
+      "name": "qwen3-14b-q4",
+      "category": "chat",
+      "location": "local"
+     },
+     {
+      "id": "google/gemini-flash-latest",
+      "providerId": "google",
+      "providerModelId": "gemini-flash-latest",
+      "name": "Gemini Flash (latest)",
+      "category": "chat",
+      "location": "cloud"
+     }
+    ],
+    "errors": []
+   }
+  },
+  {
+   "url": "**/api/usage",
+   "method": "GET",
+   "json": {
+    "totals": {
+     "requests": 412,
+     "calls": 1873,
+     "inputTokens": 9420000,
+     "outputTokens": 1180000,
+     "wastedTokens": 1310000,
+     "failedSteps": 37,
+     "estimated": false
+    },
+    "byModel": {
+     "llamacpp/Qwen3.6-27B-Q4_K_M": 6100000,
+     "google/gemini-flash-latest": 3200000,
+     "llamacpp/qwen3-14b-q4": 900000,
+     "openrouter/deepseek-v3.2": 400000
+    },
+    "byDay": {
+     "2026-12-10": 40000,
+     "2026-12-09": 52670,
+     "2026-12-08": 65341,
+     "2026-12-06": 90682,
+     "2026-12-04": 116022,
+     "2026-12-03": 128693,
+     "2026-12-02": 141363,
+     "2026-12-01": 154034,
+     "2026-11-30": 166704,
+     "2026-11-29": 179374,
+     "2026-11-27": 204715,
+     "2026-11-25": 158785,
+     "2026-11-24": 166704,
+     "2026-11-23": 174623,
+     "2026-11-22": 182542,
+     "2026-11-20": 198380,
+     "2026-11-19": 206299,
+     "2026-11-18": 214218,
+     "2026-11-17": 222137,
+     "2026-11-16": 230056,
+     "2026-11-13": 253813,
+     "2026-11-12": 261732,
+     "2026-11-11": 269651,
+     "2026-11-10": 277570,
+     "2026-11-09": 285489,
+     "2026-11-08": 293408,
+     "2026-11-06": 49246,
+     "2026-11-05": 57165,
+     "2026-11-03": 73003,
+     "2026-11-02": 80922,
+     "2026-11-01": 88841,
+     "2026-10-30": 104679,
+     "2026-10-29": 112598,
+     "2026-10-28": 120517,
+     "2026-10-27": 128436,
+     "2026-10-26": 136355,
+     "2026-10-25": 144274,
+     "2026-10-23": 160112,
+     "2026-10-22": 168031,
+     "2026-10-21": 175950,
+     "2026-10-20": 183869,
+     "2026-10-19": 191788,
+     "2026-10-18": 199707,
+     "2026-10-16": 215545,
+     "2026-10-15": 223464,
+     "2026-10-14": 231383,
+     "2026-10-12": 247221,
+     "2026-10-11": 255140,
+     "2026-10-09": 270978,
+     "2026-10-08": 278897,
+     "2026-10-07": 286816,
+     "2026-10-06": 294735,
+     "2026-10-05": 42654,
+     "2026-10-04": 50573
+    },
+    "costly": [
+     {
+      "conversationId": "u71a",
+      "title": "ריפקטור של שרת ההאב",
+      "prompt": "תעביר את כל הניתובים של ההאב לקובץ אחד ותוסיף בדיקות",
+      "tokens": 612000,
+      "wasted": 188000
+     },
+     {
+      "conversationId": "u71b",
+      "title": "מחקר מנועי TTS",
+      "prompt": "השווה בין חמשת מנועי ההקראה בעברית שרצים מקומית",
+      "tokens": 344000,
+      "wasted": 0
+     },
+     {
+      "conversationId": "u71c",
+      "title": "באג בהורדות",
+      "prompt": "למה ההורדה נעצרת ב-99%?",
+      "tokens": 201000,
+      "wasted": 96000
+     }
+    ],
+    "helpers": {
+     "runs": 58,
+     "calls": 640,
+     "inputTokens": 2300000,
+     "outputTokens": 210000,
+     "cachedTokens": 1100000,
+     "estimated": false,
+     "byRole": {
+      "lookup": {
+       "runs": 31,
+       "tokens": 820000
+      },
+      "research": {
+       "runs": 12,
+       "tokens": 1100000
+      },
+      "build": {
+       "runs": 9,
+       "tokens": 470000
+      },
+      "external": {
+       "runs": 6,
+       "tokens": 120000
+      }
+     },
+     "byModel": {
+      "llamacpp/qwen3-14b-q4": 1400000,
+      "google/gemini-flash-latest": 1110000
+     }
+    },
+    "cacheByModel": {
+     "llamacpp/Qwen3.6-27B-Q4_K_M": {
+      "input": 1900000,
+      "cached": 1520000
+     },
+     "google/gemini-flash-latest": {
+      "input": 800000,
+      "cached": 240000
+     },
+     "llamacpp/qwen3-14b-q4": {
+      "input": 300000,
+      "cached": 42000
+     }
+    },
+    "distill": {
+     "distilled": 146,
+     "passed": 22,
+     "restored": 11,
+     "savedChars": 3600000
+    }
+   }
+  },
+  {
+   "url": "**/api/coach/profile",
+   "method": "GET",
+   "json": {
+    "notes": [
+     "מעדיף תשובות קצרות עם קוד מלא, בלי הסברים ארוכים",
+     "עובד ב-TypeScript ובודק עם node:test",
+     "מבקש תמיד גרסה לטלפון (390 פיקסלים)"
+    ],
+    "analysed": 86,
+    "learn": true,
+    "modelId": "llamacpp/qwen3-14b-q4"
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "UsagePageFull",
+   "title": "שימוש ומאמן: 10.6M טוקנים, 1.3M מבוזבזים באדום, לפי מודל, מטמון הפרומפט ו-12 השבועות האחרונים",
+   "titleEn": "Usage and coach: 10.6M tokens, 1.3M wasted in red, by model, prompt cache and the last 12 weeks",
+   "route": "#/usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 2200
+   },
+   "steps": [
+    {
+     "wait": ".usage-stats"
+    },
+    {
+     "wait": ".heatmap"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "UsagePageHelpers",
+   "title": "שימוש ומאמן: סוכני משנה לפי תפקיד ומודל, וקיצור פלט פקודות במודל המקומי (7% נפתחו שוב)",
+   "titleEn": "Usage and coach: sub-agents by role and model, and command output shortened by the local model (7% opened again)",
+   "route": "#/usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 2200
+   },
+   "steps": [
+    {
+     "wait": ".usage-helpers"
+    },
+    {
+     "top": ".usage-helpers"
+    }
+   ]
+  },
+  {
+   "id": "UsagePageCoach",
+   "title": "שימוש ומאמן: הבקשות היקרות, מה המאמן למד עליך (3 הערות, מחיקה) ומודל המאמן",
+   "titleEn": "Usage and coach: the costliest requests, what the coach learned about you (3 notes, remove) and the coach's model",
+   "route": "#/usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 2200
+   },
+   "steps": [
+    {
+     "wait": ".costly"
+    },
+    {
+     "top": ".costly"
+    }
+   ]
+  },
+  {
+   "id": "UsagePageEmpty",
+   "title": "שימוש ומאמן, ריק: אפס טוקנים, בלי גרפים, \"המאמן עוד לא למד כלום\" ו\"אותו מודל ▾\"",
+   "titleEn": "Usage and coach, empty: zero tokens, no charts, no coach notes yet and \"Same model ▾\"",
+   "route": "#/usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/usage",
+     "method": "GET",
+     "json": {
+      "totals": {
+       "requests": 0,
+       "calls": 0,
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "wastedTokens": 0,
+       "failedSteps": 0,
+       "estimated": false
+      },
+      "byModel": {},
+      "byDay": {},
+      "costly": []
+     }
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [],
+      "analysed": 0,
+      "learn": true,
+      "modelId": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".usage-stats"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "UsagePageEstimated",
+   "title": "שימוש ומאמן, מנוע בלי ספירה: \"מוערך\" מתחת למספרים ולמידה כבויה",
+   "titleEn": "Usage and coach, an engine that does not count: \"estimated\" under the numbers and learning off",
+   "route": "#/usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/usage",
+     "method": "GET",
+     "json": {
+      "totals": {
+       "requests": 24,
+       "calls": 61,
+       "inputTokens": 380000,
+       "outputTokens": 52000,
+       "wastedTokens": 18000,
+       "failedSteps": 2,
+       "estimated": true
+      },
+      "byModel": {
+       "ollama/llama3.2": 432000
+      },
+      "byDay": {
+       "2026-12-10": 120000,
+       "2026-12-09": 212000,
+       "2026-12-07": 100000
+      },
+      "costly": []
+     }
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [],
+      "analysed": 3,
+      "learn": false,
+      "modelId": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".usage-stats"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "UsagePageLoading",
+   "title": "שימוש ומאמן, טוען: הכותרת וההסבר עד שהמחשב עונה",
+   "titleEn": "Usage and coach, loading: the title and intro until the PC answers",
+   "route": "#/usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/usage",
+     "method": "GET",
+     "json": {
+      "totals": {
+       "requests": 412,
+       "calls": 1873,
+       "inputTokens": 9420000,
+       "outputTokens": 1180000,
+       "wastedTokens": 1310000,
+       "failedSteps": 37,
+       "estimated": false
+      },
+      "byModel": {
+       "llamacpp/Qwen3.6-27B-Q4_K_M": 6100000,
+       "google/gemini-flash-latest": 3200000,
+       "llamacpp/qwen3-14b-q4": 900000,
+       "openrouter/deepseek-v3.2": 400000
+      },
+      "byDay": {
+       "2026-12-10": 40000,
+       "2026-12-09": 52670,
+       "2026-12-08": 65341,
+       "2026-12-06": 90682,
+       "2026-12-04": 116022,
+       "2026-12-03": 128693,
+       "2026-12-02": 141363,
+       "2026-12-01": 154034,
+       "2026-11-30": 166704,
+       "2026-11-29": 179374,
+       "2026-11-27": 204715,
+       "2026-11-25": 158785,
+       "2026-11-24": 166704,
+       "2026-11-23": 174623,
+       "2026-11-22": 182542,
+       "2026-11-20": 198380,
+       "2026-11-19": 206299,
+       "2026-11-18": 214218,
+       "2026-11-17": 222137,
+       "2026-11-16": 230056,
+       "2026-11-13": 253813,
+       "2026-11-12": 261732,
+       "2026-11-11": 269651,
+       "2026-11-10": 277570,
+       "2026-11-09": 285489,
+       "2026-11-08": 293408,
+       "2026-11-06": 49246,
+       "2026-11-05": 57165,
+       "2026-11-03": 73003,
+       "2026-11-02": 80922,
+       "2026-11-01": 88841,
+       "2026-10-30": 104679,
+       "2026-10-29": 112598,
+       "2026-10-28": 120517,
+       "2026-10-27": 128436,
+       "2026-10-26": 136355,
+       "2026-10-25": 144274,
+       "2026-10-23": 160112,
+       "2026-10-22": 168031,
+       "2026-10-21": 175950,
+       "2026-10-20": 183869,
+       "2026-10-19": 191788,
+       "2026-10-18": 199707,
+       "2026-10-16": 215545,
+       "2026-10-15": 223464,
+       "2026-10-14": 231383,
+       "2026-10-12": 247221,
+       "2026-10-11": 255140,
+       "2026-10-09": 270978,
+       "2026-10-08": 278897,
+       "2026-10-07": 286816,
+       "2026-10-06": 294735,
+       "2026-10-05": 42654,
+       "2026-10-04": 50573
+      },
+      "costly": [
+       {
+        "conversationId": "u71a",
+        "title": "ריפקטור של שרת ההאב",
+        "prompt": "תעביר את כל הניתובים של ההאב לקובץ אחד ותוסיף בדיקות",
+        "tokens": 612000,
+        "wasted": 188000
+       },
+       {
+        "conversationId": "u71b",
+        "title": "מחקר מנועי TTS",
+        "prompt": "השווה בין חמשת מנועי ההקראה בעברית שרצים מקומית",
+        "tokens": 344000,
+        "wasted": 0
+       },
+       {
+        "conversationId": "u71c",
+        "title": "באג בהורדות",
+        "prompt": "למה ההורדה נעצרת ב-99%?",
+        "tokens": 201000,
+        "wasted": 96000
+       }
+      ],
+      "helpers": {
+       "runs": 58,
+       "calls": 640,
+       "inputTokens": 2300000,
+       "outputTokens": 210000,
+       "cachedTokens": 1100000,
+       "estimated": false,
+       "byRole": {
+        "lookup": {
+         "runs": 31,
+         "tokens": 820000
+        },
+        "research": {
+         "runs": 12,
+         "tokens": 1100000
+        },
+        "build": {
+         "runs": 9,
+         "tokens": 470000
+        },
+        "external": {
+         "runs": 6,
+         "tokens": 120000
+        }
+       },
+       "byModel": {
+        "llamacpp/qwen3-14b-q4": 1400000,
+        "google/gemini-flash-latest": 1110000
+       }
+      },
+      "cacheByModel": {
+       "llamacpp/Qwen3.6-27B-Q4_K_M": {
+        "input": 1900000,
+        "cached": 1520000
+       },
+       "google/gemini-flash-latest": {
+        "input": 800000,
+        "cached": 240000
+       },
+       "llamacpp/qwen3-14b-q4": {
+        "input": 300000,
+        "cached": 42000
+       }
+      },
+      "distill": {
+       "distilled": 146,
+       "passed": 22,
+       "restored": 11,
+       "savedChars": 3600000
+      }
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [
+       "מעדיף תשובות קצרות עם קוד מלא, בלי הסברים ארוכים",
+       "עובד ב-TypeScript ובודק עם node:test",
+       "מבקש תמיד גרסה לטלפון (390 פיקסלים)"
+      ],
+      "analysed": 86,
+      "learn": true,
+      "modelId": "llamacpp/qwen3-14b-q4"
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".page.usage h1"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "UsagePageError",
+   "title": "שימוש ומאמן, שגיאה: השרת נכשל — הדף נשאר עם הכותרת בלי מספרים שגויים",
+   "titleEn": "Usage and coach, error: the server failed: the page keeps its title with no wrong numbers",
+   "route": "#/usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/usage",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "usage log unreadable"
+     }
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "coach profile unreadable"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".page.usage h1"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "UsagePageEn",
+   "title": "שימוש ומאמן באנגלית: המספרים, לפי מודל, מטמון ו-12 השבועות",
+   "titleEn": "Usage and coach in English: the numbers, by model, cache and the last 12 weeks",
+   "route": "#/usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/usage",
+     "method": "GET",
+     "json": {
+      "totals": {
+       "requests": 412,
+       "calls": 1873,
+       "inputTokens": 9420000,
+       "outputTokens": 1180000,
+       "wastedTokens": 1310000,
+       "failedSteps": 37,
+       "estimated": false
+      },
+      "byModel": {
+       "llamacpp/Qwen3.6-27B-Q4_K_M": 6100000,
+       "google/gemini-flash-latest": 3200000,
+       "llamacpp/qwen3-14b-q4": 900000,
+       "openrouter/deepseek-v3.2": 400000
+      },
+      "byDay": {
+       "2026-12-10": 40000,
+       "2026-12-09": 52670,
+       "2026-12-08": 65341,
+       "2026-12-06": 90682,
+       "2026-12-04": 116022,
+       "2026-12-03": 128693,
+       "2026-12-02": 141363,
+       "2026-12-01": 154034,
+       "2026-11-30": 166704,
+       "2026-11-29": 179374,
+       "2026-11-27": 204715,
+       "2026-11-25": 158785,
+       "2026-11-24": 166704,
+       "2026-11-23": 174623,
+       "2026-11-22": 182542,
+       "2026-11-20": 198380,
+       "2026-11-19": 206299,
+       "2026-11-18": 214218,
+       "2026-11-17": 222137,
+       "2026-11-16": 230056,
+       "2026-11-13": 253813,
+       "2026-11-12": 261732,
+       "2026-11-11": 269651,
+       "2026-11-10": 277570,
+       "2026-11-09": 285489,
+       "2026-11-08": 293408,
+       "2026-11-06": 49246,
+       "2026-11-05": 57165,
+       "2026-11-03": 73003,
+       "2026-11-02": 80922,
+       "2026-11-01": 88841,
+       "2026-10-30": 104679,
+       "2026-10-29": 112598,
+       "2026-10-28": 120517,
+       "2026-10-27": 128436,
+       "2026-10-26": 136355,
+       "2026-10-25": 144274,
+       "2026-10-23": 160112,
+       "2026-10-22": 168031,
+       "2026-10-21": 175950,
+       "2026-10-20": 183869,
+       "2026-10-19": 191788,
+       "2026-10-18": 199707,
+       "2026-10-16": 215545,
+       "2026-10-15": 223464,
+       "2026-10-14": 231383,
+       "2026-10-12": 247221,
+       "2026-10-11": 255140,
+       "2026-10-09": 270978,
+       "2026-10-08": 278897,
+       "2026-10-07": 286816,
+       "2026-10-06": 294735,
+       "2026-10-05": 42654,
+       "2026-10-04": 50573
+      },
+      "costly": [
+       {
+        "conversationId": "u71a",
+        "title": "Hub server refactor",
+        "prompt": "Move every hub route into one file and add tests",
+        "tokens": 612000,
+        "wasted": 188000
+       },
+       {
+        "conversationId": "u71b",
+        "title": "TTS engines research",
+        "prompt": "Compare the five Hebrew TTS engines that run locally",
+        "tokens": 344000,
+        "wasted": 0
+       }
+      ],
+      "helpers": {
+       "runs": 58,
+       "calls": 640,
+       "inputTokens": 2300000,
+       "outputTokens": 210000,
+       "cachedTokens": 1100000,
+       "estimated": false,
+       "byRole": {
+        "lookup": {
+         "runs": 31,
+         "tokens": 820000
+        },
+        "research": {
+         "runs": 12,
+         "tokens": 1100000
+        },
+        "build": {
+         "runs": 9,
+         "tokens": 470000
+        },
+        "external": {
+         "runs": 6,
+         "tokens": 120000
+        }
+       },
+       "byModel": {
+        "llamacpp/qwen3-14b-q4": 1400000,
+        "google/gemini-flash-latest": 1110000
+       }
+      },
+      "cacheByModel": {
+       "llamacpp/Qwen3.6-27B-Q4_K_M": {
+        "input": 1900000,
+        "cached": 1520000
+       },
+       "google/gemini-flash-latest": {
+        "input": 800000,
+        "cached": 240000
+       },
+       "llamacpp/qwen3-14b-q4": {
+        "input": 300000,
+        "cached": 42000
+       }
+      },
+      "distill": {
+       "distilled": 146,
+       "passed": 22,
+       "restored": 11,
+       "savedChars": 3600000
+      }
+     }
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [
+       "Prefers short answers with full code, no long explanations",
+       "Works in TypeScript and tests with node:test",
+       "Always asks for the phone layout (390 px)"
+      ],
+      "analysed": 86,
+      "learn": true,
+      "modelId": "llamacpp/qwen3-14b-q4"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".usage-stats"
+    },
+    {
+     "wait": ".heatmap"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "UsagePageEnCoach",
+   "title": "שימוש ומאמן באנגלית: הבקשות היקרות ומה המאמן למד",
+   "titleEn": "Usage and coach in English: the costliest requests and what the coach learned",
+   "route": "#/usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/usage",
+     "method": "GET",
+     "json": {
+      "totals": {
+       "requests": 412,
+       "calls": 1873,
+       "inputTokens": 9420000,
+       "outputTokens": 1180000,
+       "wastedTokens": 1310000,
+       "failedSteps": 37,
+       "estimated": false
+      },
+      "byModel": {
+       "llamacpp/Qwen3.6-27B-Q4_K_M": 6100000,
+       "google/gemini-flash-latest": 3200000,
+       "llamacpp/qwen3-14b-q4": 900000,
+       "openrouter/deepseek-v3.2": 400000
+      },
+      "byDay": {
+       "2026-12-10": 40000,
+       "2026-12-09": 52670,
+       "2026-12-08": 65341,
+       "2026-12-06": 90682,
+       "2026-12-04": 116022,
+       "2026-12-03": 128693,
+       "2026-12-02": 141363,
+       "2026-12-01": 154034,
+       "2026-11-30": 166704,
+       "2026-11-29": 179374,
+       "2026-11-27": 204715,
+       "2026-11-25": 158785,
+       "2026-11-24": 166704,
+       "2026-11-23": 174623,
+       "2026-11-22": 182542,
+       "2026-11-20": 198380,
+       "2026-11-19": 206299,
+       "2026-11-18": 214218,
+       "2026-11-17": 222137,
+       "2026-11-16": 230056,
+       "2026-11-13": 253813,
+       "2026-11-12": 261732,
+       "2026-11-11": 269651,
+       "2026-11-10": 277570,
+       "2026-11-09": 285489,
+       "2026-11-08": 293408,
+       "2026-11-06": 49246,
+       "2026-11-05": 57165,
+       "2026-11-03": 73003,
+       "2026-11-02": 80922,
+       "2026-11-01": 88841,
+       "2026-10-30": 104679,
+       "2026-10-29": 112598,
+       "2026-10-28": 120517,
+       "2026-10-27": 128436,
+       "2026-10-26": 136355,
+       "2026-10-25": 144274,
+       "2026-10-23": 160112,
+       "2026-10-22": 168031,
+       "2026-10-21": 175950,
+       "2026-10-20": 183869,
+       "2026-10-19": 191788,
+       "2026-10-18": 199707,
+       "2026-10-16": 215545,
+       "2026-10-15": 223464,
+       "2026-10-14": 231383,
+       "2026-10-12": 247221,
+       "2026-10-11": 255140,
+       "2026-10-09": 270978,
+       "2026-10-08": 278897,
+       "2026-10-07": 286816,
+       "2026-10-06": 294735,
+       "2026-10-05": 42654,
+       "2026-10-04": 50573
+      },
+      "costly": [
+       {
+        "conversationId": "u71a",
+        "title": "Hub server refactor",
+        "prompt": "Move every hub route into one file and add tests",
+        "tokens": 612000,
+        "wasted": 188000
+       },
+       {
+        "conversationId": "u71b",
+        "title": "TTS engines research",
+        "prompt": "Compare the five Hebrew TTS engines that run locally",
+        "tokens": 344000,
+        "wasted": 0
+       }
+      ],
+      "helpers": {
+       "runs": 58,
+       "calls": 640,
+       "inputTokens": 2300000,
+       "outputTokens": 210000,
+       "cachedTokens": 1100000,
+       "estimated": false,
+       "byRole": {
+        "lookup": {
+         "runs": 31,
+         "tokens": 820000
+        },
+        "research": {
+         "runs": 12,
+         "tokens": 1100000
+        },
+        "build": {
+         "runs": 9,
+         "tokens": 470000
+        },
+        "external": {
+         "runs": 6,
+         "tokens": 120000
+        }
+       },
+       "byModel": {
+        "llamacpp/qwen3-14b-q4": 1400000,
+        "google/gemini-flash-latest": 1110000
+       }
+      },
+      "cacheByModel": {
+       "llamacpp/Qwen3.6-27B-Q4_K_M": {
+        "input": 1900000,
+        "cached": 1520000
+       },
+       "google/gemini-flash-latest": {
+        "input": 800000,
+        "cached": 240000
+       },
+       "llamacpp/qwen3-14b-q4": {
+        "input": 300000,
+        "cached": 42000
+       }
+      },
+      "distill": {
+       "distilled": 146,
+       "passed": 22,
+       "restored": 11,
+       "savedChars": 3600000
+      }
+     }
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [
+       "Prefers short answers with full code, no long explanations",
+       "Works in TypeScript and tests with node:test",
+       "Always asks for the phone layout (390 px)"
+      ],
+      "analysed": 86,
+      "learn": true,
+      "modelId": "llamacpp/qwen3-14b-q4"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".costly"
+    },
+    {
+     "top": ".costly"
+    }
+   ]
+  }
+ ]
+}

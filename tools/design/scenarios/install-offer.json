@@ -1,0 +1,1095 @@
+{
+ "group": "צ'אט · Install offer",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "InstallOfferChip",
+   "title": "הצעת התקנה בצ'אט: 📦 \"צריך להתקין: מודל תמונות · כדי ליצור את התמונה\" עם הכפתור \"להתקנה\"",
+   "titleEn": "Install offer in chat: 📦 \"Needs installing: Image model · To make the picture\" with the Install button",
+   "route": "#/c/io1",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/io1",
+     "json": {
+      "id": "io1",
+      "projectId": null,
+      "title": "תמונת טירה",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "io1",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תיצור לי תמונה של טירה בשקיעה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אין עדיין מודל תמונות במחשב. אפשר להתקין אותו בלחיצה."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "tool_call",
+        "callId": "k1",
+        "name": "offer_install",
+        "input": {
+         "id": "image-model",
+         "why": "כדי ליצור את התמונה"
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "17m"
+        },
+        "type": "tool_result",
+        "callId": "k1",
+        "name": "offer_install",
+        "ok": true,
+        "output": "Install button shown for image-model."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/io1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/io1/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/image-model",
+     "method": "GET",
+     "json": {
+      "id": "image-model",
+      "he": "מודל תמונות",
+      "en": "Image model",
+      "aboutHe": "יוצר תמונות במחשב שלך (Qwen-Image או FLUX, לפי כרטיס המסך).",
+      "aboutEn": "Makes pictures on your computer (Qwen-Image or FLUX, by your graphics card).",
+      "sizeGb": 12.4,
+      "approx": true,
+      "where": "D:/KesherAI/models",
+      "changeHref": "#/settings/storage",
+      "ready": false,
+      "busy": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".install-offer"
+    },
+    {
+     "top": ".install-offer"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "InstallOfferDialog",
+   "title": "חלון ההתקנה: \"להתקין את מודל תמונות?\", מה זה, גודל ~12.4 GB, נשמר ב-D:/KesherAI/models עם \"שינוי\", התקנה וביטול",
+   "titleEn": "The Install window: \"Install Image model?\", what it is, size ~12.4 GB, saved in D:/KesherAI/models with Change, Install and Cancel",
+   "route": "#/c/io2",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/io2",
+     "json": {
+      "id": "io2",
+      "projectId": null,
+      "title": "תמונת טירה",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "io2",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תיצור לי תמונה של טירה בשקיעה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אין עדיין מודל תמונות במחשב. אפשר להתקין אותו בלחיצה."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "tool_call",
+        "callId": "k1",
+        "name": "offer_install",
+        "input": {
+         "id": "image-model",
+         "why": "כדי ליצור את התמונה"
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "17m"
+        },
+        "type": "tool_result",
+        "callId": "k1",
+        "name": "offer_install",
+        "ok": true,
+        "output": "Install button shown for image-model."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/io2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/io2/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/image-model",
+     "method": "GET",
+     "json": {
+      "id": "image-model",
+      "he": "מודל תמונות",
+      "en": "Image model",
+      "aboutHe": "יוצר תמונות במחשב שלך (Qwen-Image או FLUX, לפי כרטיס המסך).",
+      "aboutEn": "Makes pictures on your computer (Qwen-Image or FLUX, by your graphics card).",
+      "sizeGb": 12.4,
+      "approx": true,
+      "where": "D:/KesherAI/models",
+      "changeHref": "#/settings/storage",
+      "ready": false,
+      "busy": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".install-offer"
+    },
+    {
+     "top": ".install-offer"
+    },
+    {
+     "click": ".install-offer button.primary"
+    },
+    {
+     "wait": ".install-dialog"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "InstallOfferDialogLoading",
+   "title": "חלון ההתקנה לפני שהפרטים הגיעו: \"…\" במקום העובדות והכפתור \"התקנה\" כבוי; השבב מראה את המזהה",
+   "titleEn": "The Install window before the facts arrive: \"…\" instead of the facts and Install disabled; the chip shows the id",
+   "route": "#/c/io3",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/io3",
+     "json": {
+      "id": "io3",
+      "projectId": null,
+      "title": "תמונת טירה",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "io3",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תיצור לי תמונה של טירה בשקיעה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אין עדיין מודל תמונות במחשב. אפשר להתקין אותו בלחיצה."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "tool_call",
+        "callId": "k1",
+        "name": "offer_install",
+        "input": {
+         "id": "image-model",
+         "why": "כדי ליצור את התמונה"
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "17m"
+        },
+        "type": "tool_result",
+        "callId": "k1",
+        "name": "offer_install",
+        "ok": true,
+        "output": "Install button shown for image-model."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/io3/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/io3/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/image-model",
+     "method": "GET",
+     "json": {
+      "id": "image-model",
+      "he": "מודל תמונות",
+      "en": "Image model",
+      "aboutHe": "יוצר תמונות במחשב שלך (Qwen-Image או FLUX, לפי כרטיס המסך).",
+      "aboutEn": "Makes pictures on your computer (Qwen-Image or FLUX, by your graphics card).",
+      "sizeGb": 12.4,
+      "approx": true,
+      "where": "D:/KesherAI/models",
+      "changeHref": "#/settings/storage",
+      "ready": false,
+      "busy": false
+     },
+     "delayMs": 20000
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".install-offer"
+    },
+    {
+     "top": ".install-offer"
+    },
+    {
+     "click": ".install-offer button.primary"
+    },
+    {
+     "wait": ".install-dialog"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "InstallOfferError",
+   "title": "ההתקנה לא התחילה (500): השגיאה באדום בתוך החלון, והחלון נשאר פתוח לנסות שוב",
+   "titleEn": "The install did not start (500): the error in red inside the window, which stays open to try again",
+   "route": "#/c/io4",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/io4",
+     "json": {
+      "id": "io4",
+      "projectId": null,
+      "title": "תמונת טירה",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "io4",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תיצור לי תמונה של טירה בשקיעה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אין עדיין מודל תמונות במחשב. אפשר להתקין אותו בלחיצה."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "tool_call",
+        "callId": "k1",
+        "name": "offer_install",
+        "input": {
+         "id": "image-model",
+         "why": "כדי ליצור את התמונה"
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "17m"
+        },
+        "type": "tool_result",
+        "callId": "k1",
+        "name": "offer_install",
+        "ok": true,
+        "output": "Install button shown for image-model."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/io4/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/io4/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/image-model",
+     "method": "GET",
+     "json": {
+      "id": "image-model",
+      "he": "מודל תמונות",
+      "en": "Image model",
+      "aboutHe": "יוצר תמונות במחשב שלך (Qwen-Image או FLUX, לפי כרטיס המסך).",
+      "aboutEn": "Makes pictures on your computer (Qwen-Image or FLUX, by your graphics card).",
+      "sizeGb": 12.4,
+      "approx": true,
+      "where": "D:/KesherAI/models",
+      "changeHref": "#/settings/storage",
+      "ready": false,
+      "busy": false
+     }
+    },
+    {
+     "url": "**/api/installables/image-model/install",
+     "method": "POST",
+     "status": 500,
+     "json": {
+      "error": "אין מספיק מקום בכונן D: (צריך 13 GB)"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".install-offer"
+    },
+    {
+     "top": ".install-offer"
+    },
+    {
+     "click": ".install-offer button.primary"
+    },
+    {
+     "wait": ".install-dialog"
+    },
+    {
+     "click": ".install-dialog button.primary"
+    },
+    {
+     "wait": ".install-dialog .danger"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "InstallOfferInstalling",
+   "title": "מתקין: השבב אומר \"מתקין את מודל תמונות…\" בלי כפתור, ונבדק שוב כל 4 שניות",
+   "titleEn": "Installing: the chip says \"Installing Image model…\" with no button, checked again every 4 s",
+   "route": "#/c/io5",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/io5",
+     "json": {
+      "id": "io5",
+      "projectId": null,
+      "title": "תמונת טירה",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "io5",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תיצור לי תמונה של טירה בשקיעה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אין עדיין מודל תמונות במחשב. אפשר להתקין אותו בלחיצה."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "tool_call",
+        "callId": "k1",
+        "name": "offer_install",
+        "input": {
+         "id": "image-model",
+         "why": "כדי ליצור את התמונה"
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "17m"
+        },
+        "type": "tool_result",
+        "callId": "k1",
+        "name": "offer_install",
+        "ok": true,
+        "output": "Install button shown for image-model."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/io5/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/io5/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/image-model",
+     "method": "GET",
+     "json": {
+      "id": "image-model",
+      "he": "מודל תמונות",
+      "en": "Image model",
+      "aboutHe": "יוצר תמונות במחשב שלך (Qwen-Image או FLUX, לפי כרטיס המסך).",
+      "aboutEn": "Makes pictures on your computer (Qwen-Image or FLUX, by your graphics card).",
+      "sizeGb": 12.4,
+      "approx": true,
+      "where": "D:/KesherAI/models",
+      "changeHref": "#/settings/storage",
+      "ready": false,
+      "busy": true,
+      "progress": 0.4
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".install-offer"
+    },
+    {
+     "top": ".install-offer"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "InstallOfferReady",
+   "title": "אחרי ההתקנה: \"מודל תמונות מותקן\", בלי הסיבה ובלי כפתור",
+   "titleEn": "After installing: \"Image model is installed\", no reason and no button",
+   "route": "#/c/io6",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/io6",
+     "json": {
+      "id": "io6",
+      "projectId": null,
+      "title": "תמונת טירה",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "io6",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תיצור לי תמונה של טירה בשקיעה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אין עדיין מודל תמונות במחשב. אפשר להתקין אותו בלחיצה."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "tool_call",
+        "callId": "k1",
+        "name": "offer_install",
+        "input": {
+         "id": "image-model",
+         "why": "כדי ליצור את התמונה"
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "17m"
+        },
+        "type": "tool_result",
+        "callId": "k1",
+        "name": "offer_install",
+        "ok": true,
+        "output": "Install button shown for image-model."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/io6/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/io6/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/image-model",
+     "method": "GET",
+     "json": {
+      "id": "image-model",
+      "he": "מודל תמונות",
+      "en": "Image model",
+      "aboutHe": "יוצר תמונות במחשב שלך (Qwen-Image או FLUX, לפי כרטיס המסך).",
+      "aboutEn": "Makes pictures on your computer (Qwen-Image or FLUX, by your graphics card).",
+      "sizeGb": 12.4,
+      "approx": true,
+      "where": "D:/KesherAI/models",
+      "changeHref": "#/settings/storage",
+      "ready": true,
+      "busy": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".install-offer"
+    },
+    {
+     "top": ".install-offer"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "InstallOfferLongHebrew",
+   "title": "הצעת התקנה עם סיבה ארוכה בעברית: השבב נשבר לכמה שורות והכפתור נשאר בצד",
+   "titleEn": "Install offer with a long Hebrew reason: the chip wraps over lines and the button stays at the side",
+   "route": "#/c/io7",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/io7",
+     "json": {
+      "id": "io7",
+      "projectId": null,
+      "title": "תמונת טירה",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "io7",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תיצור לי תמונה של טירה בשקיעה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אין עדיין מודל תמונות במחשב. אפשר להתקין אותו בלחיצה."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "tool_call",
+        "callId": "k1",
+        "name": "offer_install",
+        "input": {
+         "id": "image-model",
+         "why": "כדי ליצור את התמונה של הטירה בשקיעה בסגנון ציור שמן, ואחר כך גם את שלוש הווריאציות שביקשת לכריכה של הספר"
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "17m"
+        },
+        "type": "tool_result",
+        "callId": "k1",
+        "name": "offer_install",
+        "ok": true,
+        "output": "Install button shown for image-model."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/io7/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/io7/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/image-model",
+     "method": "GET",
+     "json": {
+      "id": "image-model",
+      "he": "מודל תמונות",
+      "en": "Image model",
+      "aboutHe": "יוצר תמונות במחשב שלך (Qwen-Image או FLUX, לפי כרטיס המסך).",
+      "aboutEn": "Makes pictures on your computer (Qwen-Image or FLUX, by your graphics card).",
+      "sizeGb": 12.4,
+      "approx": true,
+      "where": "D:/KesherAI/models",
+      "changeHref": "#/settings/storage",
+      "ready": false,
+      "busy": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".install-offer"
+    },
+    {
+     "top": ".install-offer"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "InstallOfferEn",
+   "title": "הצעת התקנה באנגלית: \"Needs installing: Image model\" וחלון \"Install Image model?\"",
+   "titleEn": "Install offer in English: \"Needs installing: Image model\" and the \"Install Image model?\" window",
+   "route": "#/c/io8",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/io8",
+     "json": {
+      "id": "io8",
+      "projectId": null,
+      "title": "Castle picture",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "io8",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "Make me a picture of a castle at sunset"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "There is no picture model on the computer yet. It installs in one tap."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "tool_call",
+        "callId": "k1",
+        "name": "offer_install",
+        "input": {
+         "id": "image-model",
+         "why": "To make the picture"
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "17m"
+        },
+        "type": "tool_result",
+        "callId": "k1",
+        "name": "offer_install",
+        "ok": true,
+        "output": "Install button shown for image-model."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/io8/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/io8/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/installables/image-model",
+     "method": "GET",
+     "json": {
+      "id": "image-model",
+      "he": "מודל תמונות",
+      "en": "Image model",
+      "aboutHe": "יוצר תמונות במחשב שלך (Qwen-Image או FLUX, לפי כרטיס המסך).",
+      "aboutEn": "Makes pictures on your computer (Qwen-Image or FLUX, by your graphics card).",
+      "sizeGb": 12.4,
+      "approx": true,
+      "where": "D:/KesherAI/models",
+      "changeHref": "#/settings/storage",
+      "ready": false,
+      "busy": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".install-offer"
+    },
+    {
+     "top": ".install-offer"
+    },
+    {
+     "click": ".install-offer button.primary"
+    },
+    {
+     "wait": ".install-dialog"
+    }
+   ]
+  }
+ ]
+}

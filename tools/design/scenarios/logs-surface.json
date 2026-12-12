@@ -1,0 +1,3094 @@
+{
+ "group": "יומנים · Logs",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/logs/sources",
+   "method": "GET",
+   "json": {
+    "sources": [
+     {
+      "id": "kesher-main",
+      "name": "KesherAI log",
+      "nameHe": "היומן של KesherAI",
+      "group": "kesher",
+      "size": 812000,
+      "modified": {
+       "$agoMs": "2m"
+      }
+     },
+     {
+      "id": "kesher-faults",
+      "name": "KesherAI faults",
+      "nameHe": "התקלות של KesherAI",
+      "group": "kesher",
+      "size": 41000,
+      "modified": {
+       "$agoMs": "25m"
+      }
+     },
+     {
+      "id": "usage",
+      "name": "Usage log",
+      "nameHe": "יומן השימוש",
+      "group": "kesher",
+      "size": 220000,
+      "modified": {
+       "$agoMs": "1m"
+      }
+     },
+     {
+      "id": "inbox-runs",
+      "name": "Task inbox runs",
+      "nameHe": "הרצות תיבת המשימות",
+      "group": "agents",
+      "size": 96000,
+      "modified": {
+       "$agoMs": "12m"
+      }
+     },
+     {
+      "id": "self-work",
+      "name": "Self-work",
+      "nameHe": "עבודה עצמית",
+      "group": "agents",
+      "size": 5000,
+      "modified": {
+       "$agoMs": "3h"
+      }
+     },
+     {
+      "id": "engine-llama",
+      "name": "Chat engine (llama.cpp)",
+      "nameHe": "מנוע הצ'אט (llama.cpp)",
+      "group": "engines"
+     },
+     {
+      "id": "engine-comfy",
+      "name": "ComfyUI",
+      "nameHe": "ComfyUI",
+      "group": "engines"
+     },
+     {
+      "id": "unreal-3f9a1c2b7d",
+      "name": "Unreal · ForMigration",
+      "nameHe": "Unreal · ForMigration",
+      "group": "unreal",
+      "size": 14200000,
+      "modified": {
+       "$agoMs": "6m"
+      }
+     },
+     {
+      "id": "unity-editor",
+      "name": "Unity Editor",
+      "nameHe": "עורך Unity",
+      "group": "unity",
+      "size": 3100000,
+      "modified": {
+       "$agoMs": "1d"
+      }
+     },
+     {
+      "id": "file-8c21d0e4aa",
+      "name": "server.log",
+      "nameHe": "server.log",
+      "group": "added",
+      "size": 64000,
+      "modified": {
+       "$agoMs": "40m"
+      },
+      "removable": true
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "LogsSurfaceCard",
+   "title": "יומנים בצ'אט: הכרטיס \"⚠ 1 מהדפוסים שהתעלמת מהם מזנקים שוב\" עם ×3.4, ושלושת הדפוסים הנפוצים עם הגרף הקטן",
+   "titleEn": "Logs in a chat: the card \"⚠ 1 ignored pattern(s) surging again\" with x3.4, and the three top patterns with their small chart",
+   "route": "#/c/c72",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c72",
+     "method": "GET",
+     "json": {
+      "id": "c72",
+      "projectId": null,
+      "title": "מה קורה ביומן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c72",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "יש משהו חדש ביומן של KesherAI?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "ok": true,
+        "output": "1 ignored pattern surging again (hub answered … slow, x3.4). Top: hub answered … (412), tray icon refresh skipped (88), provider … 429 (37).",
+        "surface": {
+         "kind": "logs",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "דפוס אחד שהתעלמת ממנו חזר לזנק: תשובות איטיות מהרכז. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/logs/patterns?*",
+     "method": "GET",
+     "json": {
+      "total": 1840,
+      "readTruncated": false,
+      "patterns": [
+       {
+        "id": "p-hubslow",
+        "template": "hub answered <*> after <*> ms (slow)",
+        "level": "warning",
+        "count": 412,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         3,
+         2,
+         4,
+         3,
+         2,
+         3,
+         3,
+         2,
+         4,
+         11,
+         14,
+         17
+        ],
+        "rising": true,
+        "sample": "hub answered GET /api/tasks after 2380 ms (slow)",
+        "cat": "hub",
+        "label": "ignore",
+        "surging": true,
+        "surgeRatio": 3.4
+       },
+       {
+        "id": "p-llama",
+        "template": "llama-server exited with code <*>",
+        "level": "error",
+        "count": 2,
+        "first": {
+         "$agoMs": "40m"
+        },
+        "last": {
+         "$agoMs": "6m"
+        },
+        "trend": [
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "llama-server exited with code 3221225477",
+        "cat": "engine",
+        "isNew": true
+       },
+       {
+        "id": "p-429",
+        "template": "provider <*> answered HTTP 429, retry in <*> s",
+        "level": "error",
+        "count": 37,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         2,
+         4,
+         3,
+         3,
+         5,
+         2,
+         3,
+         4,
+         3,
+         3,
+         2,
+         3
+        ],
+        "rising": false,
+        "sample": "provider opencode-go answered HTTP 429, retry in 30 s",
+        "cat": "providers",
+        "label": "known"
+       },
+       {
+        "id": "p-tray",
+        "template": "tray icon refresh skipped (<*>)",
+        "level": "warning",
+        "count": 88,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         7,
+         8,
+         6,
+         7,
+         8,
+         7,
+         7,
+         6,
+         8,
+         7,
+         7,
+         8
+        ],
+        "rising": false,
+        "sample": "tray icon refresh skipped (screen locked)",
+        "cat": "companion",
+        "label": "ignore"
+       },
+       {
+        "id": "p-thumb",
+        "template": "thumbnail cache miss for <*>",
+        "level": "warning",
+        "count": 140,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         12,
+         11,
+         13,
+         12,
+         10,
+         12,
+         11,
+         12,
+         13,
+         11,
+         12,
+         12
+        ],
+        "rising": false,
+        "sample": "thumbnail cache miss for out/cover.png",
+        "cat": "files",
+        "label": "ignore"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card[data-surface=logs].status-done"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "LogsSurfacePanel",
+   "title": "יומנים בלוח הצד: בורר המקור, \"הוזנחו, אבל מזנקים\" עם המשך להתעלם / הפסק להתעלם / הצג שורות, והדפוסים הנפוצים",
+   "titleEn": "Logs side panel: the source picker, \"Ignored, but surging\" with Keep ignoring / Stop ignoring / Show lines, and the top patterns",
+   "route": "#/c/c72",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c72",
+     "method": "GET",
+     "json": {
+      "id": "c72",
+      "projectId": null,
+      "title": "מה קורה ביומן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c72",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "יש משהו חדש ביומן של KesherAI?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "ok": true,
+        "output": "1 ignored pattern surging again (hub answered … slow, x3.4). Top: hub answered … (412), tray icon refresh skipped (88), provider … 429 (37).",
+        "surface": {
+         "kind": "logs",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "דפוס אחד שהתעלמת ממנו חזר לזנק: תשובות איטיות מהרכז. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/logs/patterns?*",
+     "method": "GET",
+     "json": {
+      "total": 1840,
+      "readTruncated": false,
+      "patterns": [
+       {
+        "id": "p-hubslow",
+        "template": "hub answered <*> after <*> ms (slow)",
+        "level": "warning",
+        "count": 412,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         3,
+         2,
+         4,
+         3,
+         2,
+         3,
+         3,
+         2,
+         4,
+         11,
+         14,
+         17
+        ],
+        "rising": true,
+        "sample": "hub answered GET /api/tasks after 2380 ms (slow)",
+        "cat": "hub",
+        "label": "ignore",
+        "surging": true,
+        "surgeRatio": 3.4
+       },
+       {
+        "id": "p-llama",
+        "template": "llama-server exited with code <*>",
+        "level": "error",
+        "count": 2,
+        "first": {
+         "$agoMs": "40m"
+        },
+        "last": {
+         "$agoMs": "6m"
+        },
+        "trend": [
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "llama-server exited with code 3221225477",
+        "cat": "engine",
+        "isNew": true
+       },
+       {
+        "id": "p-429",
+        "template": "provider <*> answered HTTP 429, retry in <*> s",
+        "level": "error",
+        "count": 37,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         2,
+         4,
+         3,
+         3,
+         5,
+         2,
+         3,
+         4,
+         3,
+         3,
+         2,
+         3
+        ],
+        "rising": false,
+        "sample": "provider opencode-go answered HTTP 429, retry in 30 s",
+        "cat": "providers",
+        "label": "known"
+       },
+       {
+        "id": "p-tray",
+        "template": "tray icon refresh skipped (<*>)",
+        "level": "warning",
+        "count": 88,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         7,
+         8,
+         6,
+         7,
+         8,
+         7,
+         7,
+         6,
+         8,
+         7,
+         7,
+         8
+        ],
+        "rising": false,
+        "sample": "tray icon refresh skipped (screen locked)",
+        "cat": "companion",
+        "label": "ignore"
+       },
+       {
+        "id": "p-thumb",
+        "template": "thumbnail cache miss for <*>",
+        "level": "warning",
+        "count": 140,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         12,
+         11,
+         13,
+         12,
+         10,
+         12,
+         11,
+         12,
+         13,
+         11,
+         12,
+         12
+        ],
+        "rising": false,
+        "sample": "thumbnail cache miss for out/cover.png",
+        "cat": "files",
+        "label": "ignore"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card[data-surface=logs].status-done"
+    },
+    {
+     "click": ".status-card[data-surface=logs] .item-card-open"
+    },
+    {
+     "wait": ".logs-surface-panel select"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "LogsSurfaceLines",
+   "title": "יומנים בלוח הצד › \"הצג שורות\": חמש השורות האחרונות של הדפוס, LTR, ו\"הסתר שורות\"",
+   "titleEn": "Logs side panel › Show lines: the pattern's last five lines, LTR, and Hide lines",
+   "route": "#/c/c72",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c72",
+     "method": "GET",
+     "json": {
+      "id": "c72",
+      "projectId": null,
+      "title": "מה קורה ביומן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c72",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "יש משהו חדש ביומן של KesherAI?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "ok": true,
+        "output": "1 ignored pattern surging again (hub answered … slow, x3.4). Top: hub answered … (412), tray icon refresh skipped (88), provider … 429 (37).",
+        "surface": {
+         "kind": "logs",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "דפוס אחד שהתעלמת ממנו חזר לזנק: תשובות איטיות מהרכז. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/logs/patterns?*",
+     "method": "GET",
+     "json": {
+      "total": 1840,
+      "readTruncated": false,
+      "patterns": [
+       {
+        "id": "p-hubslow",
+        "template": "hub answered <*> after <*> ms (slow)",
+        "level": "warning",
+        "count": 412,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         3,
+         2,
+         4,
+         3,
+         2,
+         3,
+         3,
+         2,
+         4,
+         11,
+         14,
+         17
+        ],
+        "rising": true,
+        "sample": "hub answered GET /api/tasks after 2380 ms (slow)",
+        "cat": "hub",
+        "label": "ignore",
+        "surging": true,
+        "surgeRatio": 3.4
+       },
+       {
+        "id": "p-llama",
+        "template": "llama-server exited with code <*>",
+        "level": "error",
+        "count": 2,
+        "first": {
+         "$agoMs": "40m"
+        },
+        "last": {
+         "$agoMs": "6m"
+        },
+        "trend": [
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "llama-server exited with code 3221225477",
+        "cat": "engine",
+        "isNew": true
+       },
+       {
+        "id": "p-429",
+        "template": "provider <*> answered HTTP 429, retry in <*> s",
+        "level": "error",
+        "count": 37,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         2,
+         4,
+         3,
+         3,
+         5,
+         2,
+         3,
+         4,
+         3,
+         3,
+         2,
+         3
+        ],
+        "rising": false,
+        "sample": "provider opencode-go answered HTTP 429, retry in 30 s",
+        "cat": "providers",
+        "label": "known"
+       },
+       {
+        "id": "p-tray",
+        "template": "tray icon refresh skipped (<*>)",
+        "level": "warning",
+        "count": 88,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         7,
+         8,
+         6,
+         7,
+         8,
+         7,
+         7,
+         6,
+         8,
+         7,
+         7,
+         8
+        ],
+        "rising": false,
+        "sample": "tray icon refresh skipped (screen locked)",
+        "cat": "companion",
+        "label": "ignore"
+       },
+       {
+        "id": "p-thumb",
+        "template": "thumbnail cache miss for <*>",
+        "level": "warning",
+        "count": 140,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         12,
+         11,
+         13,
+         12,
+         10,
+         12,
+         11,
+         12,
+         13,
+         11,
+         12,
+         12
+        ],
+        "rising": false,
+        "sample": "thumbnail cache miss for out/cover.png",
+        "cat": "files",
+        "label": "ignore"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/logs/patterns/p-hubslow/lines?*",
+     "method": "GET",
+     "json": {
+      "entries": [
+       {
+        "msg": "hub answered GET /api/tasks after 2197 ms (slow)",
+        "level": "warning",
+        "line": 18201
+       },
+       {
+        "msg": "hub answered GET /api/tasks after 2294 ms (slow)",
+        "level": "warning",
+        "line": 18202
+       },
+       {
+        "msg": "hub answered GET /api/tasks after 2391 ms (slow)",
+        "level": "warning",
+        "line": 18203
+       },
+       {
+        "msg": "hub answered GET /api/tasks after 2488 ms (slow)",
+        "level": "warning",
+        "line": 18204
+       },
+       {
+        "msg": "hub answered GET /api/tasks after 2585 ms (slow)",
+        "level": "warning",
+        "line": 18205
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card[data-surface=logs].status-done"
+    },
+    {
+     "click": ".status-card[data-surface=logs] .item-card-open"
+    },
+    {
+     "wait": ".logs-surface-panel select"
+    },
+    {
+     "click": ".logs-surface-panel .logs-surface-item:first-child button.ghost"
+    },
+    {
+     "wait": ".logs-surface-panel .logs-surface-lines"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "LogsSurfaceCalm",
+   "title": "יומנים בצ'אט כששום דבר לא מזנק: \"✓ אף דפוס שהתעלמת ממנו לא מזנק\" ושלושת הנפוצים",
+   "titleEn": "Logs in a chat with nothing surging: \"✓ No ignored pattern is surging\" and the three top ones",
+   "route": "#/c/c72",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c72",
+     "method": "GET",
+     "json": {
+      "id": "c72",
+      "projectId": null,
+      "title": "מה קורה ביומן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c72",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "יש משהו חדש ביומן של KesherAI?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "ok": true,
+        "output": "1 ignored pattern surging again (hub answered … slow, x3.4). Top: hub answered … (412), tray icon refresh skipped (88), provider … 429 (37).",
+        "surface": {
+         "kind": "logs",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "דפוס אחד שהתעלמת ממנו חזר לזנק: תשובות איטיות מהרכז. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/logs/patterns?*",
+     "method": "GET",
+     "json": {
+      "total": 1840,
+      "readTruncated": false,
+      "patterns": [
+       {
+        "id": "p-hubslow",
+        "template": "hub answered <*> after <*> ms (slow)",
+        "level": "warning",
+        "count": 412,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         3,
+         2,
+         4,
+         3,
+         2,
+         3,
+         3,
+         2,
+         4,
+         11,
+         14,
+         17
+        ],
+        "rising": true,
+        "sample": "hub answered GET /api/tasks after 2380 ms (slow)",
+        "cat": "hub",
+        "label": "ignore",
+        "surging": false,
+        "surgeRatio": 3.4
+       },
+       {
+        "id": "p-llama",
+        "template": "llama-server exited with code <*>",
+        "level": "error",
+        "count": 2,
+        "first": {
+         "$agoMs": "40m"
+        },
+        "last": {
+         "$agoMs": "6m"
+        },
+        "trend": [
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "llama-server exited with code 3221225477",
+        "cat": "engine",
+        "isNew": true,
+        "surging": false
+       },
+       {
+        "id": "p-429",
+        "template": "provider <*> answered HTTP 429, retry in <*> s",
+        "level": "error",
+        "count": 37,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         2,
+         4,
+         3,
+         3,
+         5,
+         2,
+         3,
+         4,
+         3,
+         3,
+         2,
+         3
+        ],
+        "rising": false,
+        "sample": "provider opencode-go answered HTTP 429, retry in 30 s",
+        "cat": "providers",
+        "label": "known",
+        "surging": false
+       },
+       {
+        "id": "p-tray",
+        "template": "tray icon refresh skipped (<*>)",
+        "level": "warning",
+        "count": 88,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         7,
+         8,
+         6,
+         7,
+         8,
+         7,
+         7,
+         6,
+         8,
+         7,
+         7,
+         8
+        ],
+        "rising": false,
+        "sample": "tray icon refresh skipped (screen locked)",
+        "cat": "companion",
+        "label": "ignore",
+        "surging": false
+       },
+       {
+        "id": "p-thumb",
+        "template": "thumbnail cache miss for <*>",
+        "level": "warning",
+        "count": 140,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         12,
+         11,
+         13,
+         12,
+         10,
+         12,
+         11,
+         12,
+         13,
+         11,
+         12,
+         12
+        ],
+        "rising": false,
+        "sample": "thumbnail cache miss for out/cover.png",
+        "cat": "files",
+        "label": "ignore",
+        "surging": false
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card[data-surface=logs].status-done"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "LogsSurfaceEmpty",
+   "title": "יומנים בצ'אט בלי דפוסים ב-24 שעות: הכרטיס \"אין דפוסים ביומן ב-24 השעות האחרונות.\"",
+   "titleEn": "Logs in a chat with no patterns in 24 hours: the card \"No patterns in the log in the last 24 hours.\"",
+   "route": "#/c/c72",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c72",
+     "method": "GET",
+     "json": {
+      "id": "c72",
+      "projectId": null,
+      "title": "מה קורה ביומן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c72",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "יש משהו חדש ביומן של KesherAI?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "ok": true,
+        "output": "1 ignored pattern surging again (hub answered … slow, x3.4). Top: hub answered … (412), tray icon refresh skipped (88), provider … 429 (37).",
+        "surface": {
+         "kind": "logs",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "דפוס אחד שהתעלמת ממנו חזר לזנק: תשובות איטיות מהרכז. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/logs/patterns?*",
+     "method": "GET",
+     "json": {
+      "total": 0,
+      "readTruncated": false,
+      "patterns": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card[data-surface=logs].status-empty"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "LogsSurfaceLoading",
+   "title": "יומנים בצ'אט בטעינה: הכרטיס עם שתי שורות טעינה עד שהדפוסים מגיעים",
+   "titleEn": "Logs in a chat loading: the card with two loading rows until the patterns arrive",
+   "route": "#/c/c72",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c72",
+     "method": "GET",
+     "json": {
+      "id": "c72",
+      "projectId": null,
+      "title": "מה קורה ביומן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c72",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "יש משהו חדש ביומן של KesherAI?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "ok": true,
+        "output": "1 ignored pattern surging again (hub answered … slow, x3.4). Top: hub answered … (412), tray icon refresh skipped (88), provider … 429 (37).",
+        "surface": {
+         "kind": "logs",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "דפוס אחד שהתעלמת ממנו חזר לזנק: תשובות איטיות מהרכז. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/logs/patterns?*",
+     "method": "GET",
+     "json": {
+      "total": 1840,
+      "readTruncated": false,
+      "patterns": [
+       {
+        "id": "p-hubslow",
+        "template": "hub answered <*> after <*> ms (slow)",
+        "level": "warning",
+        "count": 412,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         3,
+         2,
+         4,
+         3,
+         2,
+         3,
+         3,
+         2,
+         4,
+         11,
+         14,
+         17
+        ],
+        "rising": true,
+        "sample": "hub answered GET /api/tasks after 2380 ms (slow)",
+        "cat": "hub",
+        "label": "ignore",
+        "surging": true,
+        "surgeRatio": 3.4
+       },
+       {
+        "id": "p-llama",
+        "template": "llama-server exited with code <*>",
+        "level": "error",
+        "count": 2,
+        "first": {
+         "$agoMs": "40m"
+        },
+        "last": {
+         "$agoMs": "6m"
+        },
+        "trend": [
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "llama-server exited with code 3221225477",
+        "cat": "engine",
+        "isNew": true
+       },
+       {
+        "id": "p-429",
+        "template": "provider <*> answered HTTP 429, retry in <*> s",
+        "level": "error",
+        "count": 37,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         2,
+         4,
+         3,
+         3,
+         5,
+         2,
+         3,
+         4,
+         3,
+         3,
+         2,
+         3
+        ],
+        "rising": false,
+        "sample": "provider opencode-go answered HTTP 429, retry in 30 s",
+        "cat": "providers",
+        "label": "known"
+       },
+       {
+        "id": "p-tray",
+        "template": "tray icon refresh skipped (<*>)",
+        "level": "warning",
+        "count": 88,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         7,
+         8,
+         6,
+         7,
+         8,
+         7,
+         7,
+         6,
+         8,
+         7,
+         7,
+         8
+        ],
+        "rising": false,
+        "sample": "tray icon refresh skipped (screen locked)",
+        "cat": "companion",
+        "label": "ignore"
+       },
+       {
+        "id": "p-thumb",
+        "template": "thumbnail cache miss for <*>",
+        "level": "warning",
+        "count": 140,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         12,
+         11,
+         13,
+         12,
+         10,
+         12,
+         11,
+         12,
+         13,
+         11,
+         12,
+         12
+        ],
+        "rising": false,
+        "sample": "thumbnail cache miss for out/cover.png",
+        "cat": "files",
+        "label": "ignore"
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card[data-surface=logs].status-loading"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "LogsSurfaceError",
+   "title": "יומנים בצ'אט כשהמחשב לא עונה (500): \"לא נטען\" עם הסיבה ו\"נסה שוב\" בתוך הכרטיס",
+   "titleEn": "Logs in a chat when the PC does not answer (500): \"Could not load\" with the reason and Try again inside the card",
+   "route": "#/c/c72",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c72",
+     "method": "GET",
+     "json": {
+      "id": "c72",
+      "projectId": null,
+      "title": "מה קורה ביומן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c72",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "יש משהו חדש ביומן של KesherAI?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "ok": true,
+        "output": "1 ignored pattern surging again (hub answered … slow, x3.4). Top: hub answered … (412), tray icon refresh skipped (88), provider … 429 (37).",
+        "surface": {
+         "kind": "logs",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "דפוס אחד שהתעלמת ממנו חזר לזנק: תשובות איטיות מהרכז. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/logs/patterns?*",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "קריאת היומן נכשלה: הקובץ נעול."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card[data-surface=logs].status-error"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "LogsSurfaceActionError",
+   "title": "\"המשך להתעלם\" שנכשל (409): ההודעה בתחתית (toast), השורה נשארת במזנקים",
+   "titleEn": "Keep ignoring that fails (409): the message at the bottom (toast), the row stays among the surging",
+   "route": "#/c/c72",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c72",
+     "method": "GET",
+     "json": {
+      "id": "c72",
+      "projectId": null,
+      "title": "מה קורה ביומן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c72",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "יש משהו חדש ביומן של KesherAI?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "ok": true,
+        "output": "1 ignored pattern surging again (hub answered … slow, x3.4). Top: hub answered … (412), tray icon refresh skipped (88), provider … 429 (37).",
+        "surface": {
+         "kind": "logs",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "דפוס אחד שהתעלמת ממנו חזר לזנק: תשובות איטיות מהרכז. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/logs/patterns?*",
+     "method": "GET",
+     "json": {
+      "total": 1840,
+      "readTruncated": false,
+      "patterns": [
+       {
+        "id": "p-hubslow",
+        "template": "hub answered <*> after <*> ms (slow)",
+        "level": "warning",
+        "count": 412,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         3,
+         2,
+         4,
+         3,
+         2,
+         3,
+         3,
+         2,
+         4,
+         11,
+         14,
+         17
+        ],
+        "rising": true,
+        "sample": "hub answered GET /api/tasks after 2380 ms (slow)",
+        "cat": "hub",
+        "label": "ignore",
+        "surging": true,
+        "surgeRatio": 3.4
+       },
+       {
+        "id": "p-llama",
+        "template": "llama-server exited with code <*>",
+        "level": "error",
+        "count": 2,
+        "first": {
+         "$agoMs": "40m"
+        },
+        "last": {
+         "$agoMs": "6m"
+        },
+        "trend": [
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "llama-server exited with code 3221225477",
+        "cat": "engine",
+        "isNew": true
+       },
+       {
+        "id": "p-429",
+        "template": "provider <*> answered HTTP 429, retry in <*> s",
+        "level": "error",
+        "count": 37,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         2,
+         4,
+         3,
+         3,
+         5,
+         2,
+         3,
+         4,
+         3,
+         3,
+         2,
+         3
+        ],
+        "rising": false,
+        "sample": "provider opencode-go answered HTTP 429, retry in 30 s",
+        "cat": "providers",
+        "label": "known"
+       },
+       {
+        "id": "p-tray",
+        "template": "tray icon refresh skipped (<*>)",
+        "level": "warning",
+        "count": 88,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         7,
+         8,
+         6,
+         7,
+         8,
+         7,
+         7,
+         6,
+         8,
+         7,
+         7,
+         8
+        ],
+        "rising": false,
+        "sample": "tray icon refresh skipped (screen locked)",
+        "cat": "companion",
+        "label": "ignore"
+       },
+       {
+        "id": "p-thumb",
+        "template": "thumbnail cache miss for <*>",
+        "level": "warning",
+        "count": 140,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         12,
+         11,
+         13,
+         12,
+         10,
+         12,
+         11,
+         12,
+         13,
+         11,
+         12,
+         12
+        ],
+        "rising": false,
+        "sample": "thumbnail cache miss for out/cover.png",
+        "cat": "files",
+        "label": "ignore"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/logs/patterns/p-hubslow/label",
+     "method": "PUT",
+     "status": 409,
+     "json": {
+      "error": "הדפוס השתנה מאז שנקרא. רעננו ונסו שוב."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card[data-surface=logs].status-done"
+    },
+    {
+     "click": ".status-card[data-surface=logs] .item-card-open"
+    },
+    {
+     "wait": ".logs-surface-panel select"
+    },
+    {
+     "click": ".logs-surface-panel .logs-surface-item:first-child .logs-surface-actions button:first-child"
+    },
+    {
+     "wait": ".toast"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "LogsSurfaceLongHe",
+   "title": "יומנים בצ'אט עם דפוסים ארוכים בעברית: הטקסט נשבר, ×3.4 והגרף נשארים בשורה",
+   "titleEn": "Logs in a chat with long Hebrew patterns: the text wraps, x3.4 and the chart stay on the row",
+   "route": "#/c/c72",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c72",
+     "method": "GET",
+     "json": {
+      "id": "c72",
+      "projectId": null,
+      "title": "מה קורה ביומן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c72",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "יש משהו חדש ביומן של KesherAI?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "ok": true,
+        "output": "1 ignored pattern surging again (hub answered … slow, x3.4). Top: hub answered … (412), tray icon refresh skipped (88), provider … 429 (37).",
+        "surface": {
+         "kind": "logs",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "דפוס אחד שהתעלמת ממנו חזר לזנק: תשובות איטיות מהרכז. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/logs/patterns?*",
+     "method": "GET",
+     "json": {
+      "total": 1840,
+      "readTruncated": false,
+      "patterns": [
+       {
+        "id": "p-hubslow",
+        "template": "הרכז ענה אחרי <*> מילישניות לבקשה <*> מהטלפון המצומד, והבקשה נשלחה שוב דרך הממסר כי החיבור הישיר נפל",
+        "level": "warning",
+        "count": 412,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         3,
+         2,
+         4,
+         3,
+         2,
+         3,
+         3,
+         2,
+         4,
+         11,
+         14,
+         17
+        ],
+        "rising": true,
+        "sample": "hub answered GET /api/tasks after 2380 ms (slow)",
+        "cat": "hub",
+        "label": "ignore",
+        "surging": true,
+        "surgeRatio": 3.4
+       },
+       {
+        "id": "p-llama",
+        "template": "שרת הצ'אט המקומי נסגר עם קוד <*> בזמן טעינת המודל <*> ולכן הצ'אט עבר למודל בענן",
+        "level": "error",
+        "count": 2,
+        "first": {
+         "$agoMs": "40m"
+        },
+        "last": {
+         "$agoMs": "6m"
+        },
+        "trend": [
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "llama-server exited with code 3221225477",
+        "cat": "engine",
+        "isNew": true
+       },
+       {
+        "id": "p-429",
+        "template": "provider <*> answered HTTP 429, retry in <*> s",
+        "level": "error",
+        "count": 37,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         2,
+         4,
+         3,
+         3,
+         5,
+         2,
+         3,
+         4,
+         3,
+         3,
+         2,
+         3
+        ],
+        "rising": false,
+        "sample": "provider opencode-go answered HTTP 429, retry in 30 s",
+        "cat": "providers",
+        "label": "known"
+       },
+       {
+        "id": "p-tray",
+        "template": "tray icon refresh skipped (<*>)",
+        "level": "warning",
+        "count": 88,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         7,
+         8,
+         6,
+         7,
+         8,
+         7,
+         7,
+         6,
+         8,
+         7,
+         7,
+         8
+        ],
+        "rising": false,
+        "sample": "tray icon refresh skipped (screen locked)",
+        "cat": "companion",
+        "label": "ignore"
+       },
+       {
+        "id": "p-thumb",
+        "template": "thumbnail cache miss for <*>",
+        "level": "warning",
+        "count": 140,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         12,
+         11,
+         13,
+         12,
+         10,
+         12,
+         11,
+         12,
+         13,
+         11,
+         12,
+         12
+        ],
+        "rising": false,
+        "sample": "thumbnail cache miss for out/cover.png",
+        "cat": "files",
+        "label": "ignore"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card[data-surface=logs].status-done"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "LogsSurfaceEn",
+   "title": "יומנים בצ'אט באנגלית: Logs, \"1 ignored pattern(s) surging again\", x3.4 vs before, Ignored, but surging",
+   "titleEn": "Logs in a chat in English: Logs, \"1 ignored pattern(s) surging again\", x3.4 vs before, Ignored, but surging",
+   "route": "#/c/c72",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c72",
+     "method": "GET",
+     "json": {
+      "id": "c72",
+      "projectId": null,
+      "title": "מה קורה ביומן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c72",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "יש משהו חדש ביומן של KesherAI?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "c72k0",
+        "name": "logs_status",
+        "ok": true,
+        "output": "1 ignored pattern surging again (hub answered … slow, x3.4). Top: hub answered … (412), tray icon refresh skipped (88), provider … 429 (37).",
+        "surface": {
+         "kind": "logs",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "דפוס אחד שהתעלמת ממנו חזר לזנק: תשובות איטיות מהרכז. הכול בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/logs/patterns?*",
+     "method": "GET",
+     "json": {
+      "total": 1840,
+      "readTruncated": false,
+      "patterns": [
+       {
+        "id": "p-hubslow",
+        "template": "hub answered <*> after <*> ms (slow)",
+        "level": "warning",
+        "count": 412,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         3,
+         2,
+         4,
+         3,
+         2,
+         3,
+         3,
+         2,
+         4,
+         11,
+         14,
+         17
+        ],
+        "rising": true,
+        "sample": "hub answered GET /api/tasks after 2380 ms (slow)",
+        "cat": "hub",
+        "label": "ignore",
+        "surging": true,
+        "surgeRatio": 3.4
+       },
+       {
+        "id": "p-llama",
+        "template": "llama-server exited with code <*>",
+        "level": "error",
+        "count": 2,
+        "first": {
+         "$agoMs": "40m"
+        },
+        "last": {
+         "$agoMs": "6m"
+        },
+        "trend": [
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         0,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "llama-server exited with code 3221225477",
+        "cat": "engine",
+        "isNew": true
+       },
+       {
+        "id": "p-429",
+        "template": "provider <*> answered HTTP 429, retry in <*> s",
+        "level": "error",
+        "count": 37,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         2,
+         4,
+         3,
+         3,
+         5,
+         2,
+         3,
+         4,
+         3,
+         3,
+         2,
+         3
+        ],
+        "rising": false,
+        "sample": "provider opencode-go answered HTTP 429, retry in 30 s",
+        "cat": "providers",
+        "label": "known"
+       },
+       {
+        "id": "p-tray",
+        "template": "tray icon refresh skipped (<*>)",
+        "level": "warning",
+        "count": 88,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         7,
+         8,
+         6,
+         7,
+         8,
+         7,
+         7,
+         6,
+         8,
+         7,
+         7,
+         8
+        ],
+        "rising": false,
+        "sample": "tray icon refresh skipped (screen locked)",
+        "cat": "companion",
+        "label": "ignore"
+       },
+       {
+        "id": "p-thumb",
+        "template": "thumbnail cache miss for <*>",
+        "level": "warning",
+        "count": 140,
+        "first": {
+         "$agoMs": "2d"
+        },
+        "last": {
+         "$agoMs": "1m"
+        },
+        "trend": [
+         12,
+         11,
+         13,
+         12,
+         10,
+         12,
+         11,
+         12,
+         13,
+         11,
+         12,
+         12
+        ],
+        "rising": false,
+        "sample": "thumbnail cache miss for out/cover.png",
+        "cat": "files",
+        "label": "ignore"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card[data-surface=logs].status-done"
+    },
+    {
+     "click": ".status-card[data-surface=logs] .item-card-open"
+    },
+    {
+     "wait": ".logs-surface-panel select"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

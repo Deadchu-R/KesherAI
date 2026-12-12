@@ -1,0 +1,699 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-10T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/ip1",
+   "method": "GET",
+   "json": {
+    "id": "ip1",
+    "projectId": null,
+    "title": "פוסטר הרים בשקיעה",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "1m"
+    },
+    "messageCount": 7,
+    "session": {
+     "id": "ip1",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "7m"
+      },
+      "type": "user",
+      "text": "תצייר הרים בשקיעה בסגנון פוסטר שטוח"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "6m"
+      },
+      "type": "tool_call",
+      "callId": "g1",
+      "name": "generate_image",
+      "input": {
+       "prompt": "mountains at sunset, flat poster style, warm sky",
+       "width": 1024,
+       "height": 1024
+      }
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "5m"
+      },
+      "type": "tool_result",
+      "callId": "g1",
+      "name": "generate_image",
+      "ok": true,
+      "output": "Generated 1 image(s).",
+      "assetIds": [
+       "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a51"
+      ]
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "4m"
+      },
+      "type": "user",
+      "text": "תעשה את השמיים יותר כתומים"
+     },
+     {
+      "seq": 5,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_call",
+      "callId": "e1",
+      "name": "edit_image",
+      "input": {
+       "asset": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a51",
+       "prompt": "warmer orange sky"
+      }
+     },
+     {
+      "seq": 6,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "tool_result",
+      "callId": "e1",
+      "name": "edit_image",
+      "ok": true,
+      "output": "Edited the picture.",
+      "assetIds": [
+       "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a52"
+      ]
+     },
+     {
+      "seq": 7,
+      "at": {
+       "$ago": "1m"
+      },
+      "type": "assistant",
+      "turn": 2,
+      "text": "הנה, השמיים כתומים יותר. אפשר לחתוך, לשנות גודל, לצייר מחדש אזור או לשאול על חלק מהתמונה בפאנל."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/ip1/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/ip1/helpers",
+   "json": {
+    "runs": [],
+    "plans": []
+   }
+  },
+  {
+   "url": "**/api/conversations/ip1/quick-actions",
+   "json": {
+    "names": []
+   }
+  },
+  {
+   "url": "**/api/conversations/ip2",
+   "method": "GET",
+   "json": {
+    "id": "ip2",
+    "projectId": null,
+    "title": "Mountain sunset poster",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "1m"
+    },
+    "messageCount": 7,
+    "session": {
+     "id": "ip2",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "7m"
+      },
+      "type": "user",
+      "text": "Draw mountains at sunset in a flat poster style"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "6m"
+      },
+      "type": "tool_call",
+      "callId": "g1",
+      "name": "generate_image",
+      "input": {
+       "prompt": "mountains at sunset, flat poster style, warm sky",
+       "width": 1024,
+       "height": 1024
+      }
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "5m"
+      },
+      "type": "tool_result",
+      "callId": "g1",
+      "name": "generate_image",
+      "ok": true,
+      "output": "Generated 1 image(s).",
+      "assetIds": [
+       "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a51"
+      ]
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "4m"
+      },
+      "type": "user",
+      "text": "Make the sky more orange"
+     },
+     {
+      "seq": 5,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_call",
+      "callId": "e1",
+      "name": "edit_image",
+      "input": {
+       "asset": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a51",
+       "prompt": "warmer orange sky"
+      }
+     },
+     {
+      "seq": 6,
+      "at": {
+       "$ago": "2m"
+      },
+      "type": "tool_result",
+      "callId": "e1",
+      "name": "edit_image",
+      "ok": true,
+      "output": "Edited the picture.",
+      "assetIds": [
+       "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a52"
+      ]
+     },
+     {
+      "seq": 7,
+      "at": {
+       "$ago": "1m"
+      },
+      "type": "assistant",
+      "turn": 2,
+      "text": "Here it is, with a more orange sky. In the panel you can crop, resize, repaint an area or ask about part of the picture."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/ip2/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/ip2/helpers",
+   "json": {
+    "runs": [],
+    "plans": []
+   }
+  },
+  {
+   "url": "**/api/conversations/ip2/quick-actions",
+   "json": {
+    "names": []
+   }
+  },
+  {
+   "url": "**/api/assets/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a51*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"512\" height=\"512\" viewBox=\"0 0 512 512\"><defs><linearGradient id=\"s\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ff9a6b\"/><stop offset=\"1\" stop-color=\"#8b3fd9\"/></linearGradient></defs><rect width=\"512\" height=\"512\" fill=\"url(#s)\"/><circle cx=\"380\" cy=\"130\" r=\"56\" fill=\"#ffe7a3\"/><path d=\"M0 400 L140 250 L250 360 L360 220 L512 380 L512 512 L0 512 Z\" fill=\"#1d2440\"/><path d=\"M0 450 L180 330 L330 450 L512 360 L512 512 L0 512 Z\" fill=\"#0f1426\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/assets/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a52*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"512\" height=\"512\" viewBox=\"0 0 512 512\"><defs><linearGradient id=\"s\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffb36b\"/><stop offset=\"1\" stop-color=\"#5a3fd9\"/></linearGradient></defs><rect width=\"512\" height=\"512\" fill=\"url(#s)\"/><circle cx=\"380\" cy=\"130\" r=\"56\" fill=\"#ffe7a3\"/><path d=\"M0 400 L140 250 L250 360 L360 220 L512 380 L512 512 L0 512 Z\" fill=\"#1d2440\"/><path d=\"M0 450 L180 330 L330 450 L512 360 L512 512 L0 512 Z\" fill=\"#0f1426\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/assets/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a53*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"512\" height=\"512\" viewBox=\"0 0 512 512\"><defs><linearGradient id=\"s\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffb36b\"/><stop offset=\"1\" stop-color=\"#5a3fd9\"/></linearGradient></defs><rect width=\"512\" height=\"512\" fill=\"url(#s)\"/><circle cx=\"380\" cy=\"130\" r=\"56\" fill=\"#ffe7a3\"/><path d=\"M0 400 L140 250 L250 360 L360 220 L512 380 L512 512 L0 512 Z\" fill=\"#1d2440\"/><path d=\"M0 450 L180 330 L330 450 L512 360 L512 512 L0 512 Z\" fill=\"#0f1426\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/images/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a51/info",
+   "json": {
+    "id": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a51",
+    "mimeType": "image/png",
+    "width": 1024,
+    "height": 1024,
+    "model": "flux-schnell",
+    "prompt": "mountains at sunset, flat poster style, warm sky",
+    "bytes": 351232,
+    "version": 1
+   }
+  },
+  {
+   "url": "**/api/images/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a52/info",
+   "json": {
+    "id": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a52",
+    "mimeType": "image/png",
+    "width": 1024,
+    "height": 1024,
+    "model": "flux-schnell",
+    "prompt": "mountains at sunset, flat poster style, warm sky",
+    "bytes": 402432,
+    "version": 2,
+    "parent": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a51"
+   }
+  },
+  {
+   "url": "**/api/images/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a53/info",
+   "json": {
+    "id": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a53",
+    "mimeType": "image/png",
+    "width": 512,
+    "height": 512,
+    "model": "flux-schnell",
+    "prompt": "mountains at sunset, flat poster style, warm sky",
+    "bytes": 118784,
+    "version": 3,
+    "parent": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a52"
+   }
+  },
+  {
+   "url": "**/api/engines/image/progress",
+   "body": ""
+  }
+ ],
+ "boards": [
+  {
+   "id": "ImagePanelCards",
+   "title": "תמונה בצ'אט: שני כרטיסים (v1 ו-v2) — תמונה ממוזערת, 1024×1024 · גודל · flux-schnell, הפרומפט ו\"עריכה ›\"",
+   "titleEn": "A picture in a chat: two cards (v1 and v2): thumbnail, 1024×1024 · size · flux-schnell, the prompt and \"Edit ›\"",
+   "route": "#/c/ip1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 760,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".image-card .item-card-text small"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ImagePanelView",
+   "title": "פאנל התמונה: \"חזרה לצ'אט\", הכותרת עם v2, סרגל הכלים (חיתוך, סיבוב, גודל, שינוי אזור, שאלה על אזור, וריאציות) והתצוגה",
+   "titleEn": "Picture panel: Back to chat, the title with v2, the toolbar (crop, rotate, resize, change area, ask about an area, variations) and the view",
+   "route": "#/c/ip1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 860,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".image-card"
+    },
+    {
+     "click": ".image-card >> nth=1"
+    },
+    {
+     "wait": ".img-sf .img-sf-tools"
+    },
+    {
+     "wait": ".canvas-stage"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ImagePanelCrop",
+   "title": "פאנל התמונה › חיתוך: \"גררו על התמונה לסימון החיתוך\" ו\"חיתוך ושמירה כגרסה\" כבוי עד שמסמנים",
+   "titleEn": "Picture panel › Crop: \"Drag on the picture to mark the crop\" and \"Crop and save as a version\" off until an area is marked",
+   "route": "#/c/ip1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 860,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".image-card"
+    },
+    {
+     "click": ".image-card >> nth=1"
+    },
+    {
+     "wait": ".img-sf .img-sf-tools"
+    },
+    {
+     "click": ".img-sf-tools .chip-text >> nth=0"
+    },
+    {
+     "wait": ".img-sf .img-region"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ImagePanelResize",
+   "title": "פאנל התמונה › גודל: רוחב וגובה, \"שמירת יחס\", 1024×1024 → 1024×1024 והכפתור כבוי עד שמשנים",
+   "titleEn": "Picture panel › Resize: width and height, Keep ratio, 1024×1024 → 1024×1024 and the button off until a change",
+   "route": "#/c/ip1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 860,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".image-card"
+    },
+    {
+     "click": ".image-card >> nth=1"
+    },
+    {
+     "wait": ".img-sf .img-sf-tools"
+    },
+    {
+     "click": ".img-sf-tools .chip-text >> nth=2"
+    },
+    {
+     "wait": ".img-sf-edit input[type=number]"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ImagePanelResized",
+   "title": "פאנל התמונה אחרי שינוי גודל ל-512: \"הגודל שונה\", הכותרת v3, והגרסה החדשה נשמרה ליד הקודמות",
+   "titleEn": "Picture panel after resizing to 512: \"Resized\", the title shows v3, and the new version is saved beside the older ones",
+   "route": "#/c/ip1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 860,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/images/resize",
+     "method": "POST",
+     "json": {
+      "via": "sharp",
+      "asset": {
+       "id": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a53"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".image-card"
+    },
+    {
+     "click": ".image-card >> nth=1"
+    },
+    {
+     "wait": ".img-sf .img-sf-tools"
+    },
+    {
+     "click": ".img-sf-tools .chip-text >> nth=2"
+    },
+    {
+     "wait": ".img-sf-edit input[type=number]"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "fill": ".img-sf-edit input[type=number] >> nth=0",
+     "value": "512"
+    },
+    {
+     "click": ".img-sf-edit button.primary"
+    },
+    {
+     "wait": ".img-sf-main p[role=status]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ImagePanelAsk",
+   "title": "פאנל התמונה › שאלה על אזור: \"גררו לסימון האזור\", תיבת הבקשה ו\"לשאול על זה\" / \"לשנות רק את זה\"",
+   "titleEn": "Picture panel › Ask about an area: \"Drag to mark the area\", the request box and \"Ask about this\" / \"Change only this\"",
+   "route": "#/c/ip1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 860,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".image-card"
+    },
+    {
+     "click": ".image-card >> nth=1"
+    },
+    {
+     "wait": ".img-sf .img-sf-tools"
+    },
+    {
+     "click": ".img-sf-tools .chip-text >> nth=4"
+    },
+    {
+     "wait": ".img-sf .img-region"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ImagePanelLoading",
+   "title": "תמונה בצ'אט בטעינה: הכרטיסים מראים תמונה וכותרת בלבד עד שפרטי התמונה מגיעים מהמחשב",
+   "titleEn": "A picture in a chat while loading: the cards show the picture and title only until its details arrive from the PC",
+   "route": "#/c/ip1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 760,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/images/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a51/info",
+     "json": {
+      "id": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a51",
+      "mimeType": "image/png",
+      "width": 1024,
+      "height": 1024,
+      "model": "flux-schnell",
+      "prompt": "mountains at sunset, flat poster style, warm sky",
+      "bytes": 351232,
+      "version": 1
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/images/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a52/info",
+     "json": {
+      "id": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a52",
+      "mimeType": "image/png",
+      "width": 1024,
+      "height": 1024,
+      "model": "flux-schnell",
+      "prompt": "mountains at sunset, flat poster style, warm sky",
+      "bytes": 402432,
+      "version": 2,
+      "parent": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a51"
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".image-card"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "ImagePanelInfoError",
+   "title": "תמונה בצ'אט כשפרטי התמונה לא נקראו (שגיאה 404): הכרטיס בלי שורת הגודל, ועדיין נפתח לעריכה",
+   "titleEn": "A picture in a chat when its details could not be read (404): the card has no size line, and still opens to edit",
+   "route": "#/c/ip1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 760,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/images/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a51/info",
+     "status": 404,
+     "json": {
+      "error": "Picture not found."
+     }
+    },
+    {
+     "url": "**/api/images/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a52/info",
+     "status": 404,
+     "json": {
+      "error": "Picture not found."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".image-card"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "ImagePanelCardsEn",
+   "title": "תמונה בצ'אט באנגלית: הכרטיסים עם הגודל, המודל והפרומפט",
+   "titleEn": "A picture in a chat in English: the cards with size, model and prompt",
+   "route": "#/c/ip2",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 760,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".image-card .item-card-text small"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ImagePanelResizeEn",
+   "title": "פאנל התמונה באנגלית › Resize",
+   "titleEn": "Picture panel in English › Resize",
+   "route": "#/c/ip2",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 860,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".image-card"
+    },
+    {
+     "click": ".image-card >> nth=1"
+    },
+    {
+     "wait": ".img-sf .img-sf-tools"
+    },
+    {
+     "click": ".img-sf-tools .chip-text >> nth=2"
+    },
+    {
+     "wait": ".img-sf-edit input[type=number]"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}

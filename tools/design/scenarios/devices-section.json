@@ -1,0 +1,518 @@
+{
+ "group": "חיבורים · Connections",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "DevicesSectionDefault",
+   "title": "חיבורים › המכשירים שלי: שיתוף וסנכרון מסומנים, לפטופ מחובר עם 3 מודלים ושורת יכולות, MacBook לא זמין, בדוק עכשיו",
+   "titleEn": "Connections › My devices: share and sync on, a laptop online with 3 models and its capability line, a MacBook unreachable; Check now",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": true,
+      "syncSettings": true,
+      "me": {
+       "id": "pc0",
+       "name": "Desk-PC"
+      },
+      "lastRun": {
+       "$ago": "2m"
+      },
+      "error": null,
+      "devices": [
+       {
+        "id": "pc0",
+        "name": "Desk-PC",
+        "platform": "win32",
+        "gpu": "NVIDIA GeForce RTX 3090",
+        "me": true,
+        "online": true,
+        "models": 14,
+        "lastSeen": {
+         "$ago": "1m"
+        }
+       },
+       {
+        "id": "lap",
+        "name": "Laptop",
+        "platform": "win32",
+        "gpu": "Intel Arc",
+        "me": false,
+        "online": true,
+        "models": 3,
+        "lastSeen": {
+         "$ago": "1m"
+        },
+        "profile": {
+         "ramMb": 16384,
+         "vramMb": 4096,
+         "battery": true,
+         "power": "battery"
+        }
+       },
+       {
+        "id": "mac",
+        "name": "MacBook",
+        "platform": "darwin",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "2d"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".devices"
+    },
+    {
+     "top": ".devices"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DevicesSectionNotGoogle",
+   "title": "לא מחוברים ל-Google: רק ההסבר ו\"קודם מתחברים עם Google\", בלי מתגים ובלי רשימה",
+   "titleEn": "Not connected to Google: only the note and \"First connect with Google\", no switches and no list",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": false,
+      "share": true,
+      "syncSettings": true,
+      "me": {
+       "id": "pc0",
+       "name": "Desk-PC"
+      },
+      "lastRun": null,
+      "error": null,
+      "devices": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".devices"
+    },
+    {
+     "top": ".devices"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DevicesSectionEmpty",
+   "title": "מחוברים אבל אין מכשירים אחרים: \"עוד אין מכשירים אחרים\" עם ההוראה למחשב החזק; השיתוף כבוי",
+   "titleEn": "Connected but no other devices: \"No other devices yet\" with the step for the strong computer; sharing off",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": false,
+      "syncSettings": true,
+      "me": {
+       "id": "pc0",
+       "name": "Desk-PC"
+      },
+      "lastRun": {
+       "$ago": "2m"
+      },
+      "error": null,
+      "devices": [
+       {
+        "id": "pc0",
+        "name": "Desk-PC",
+        "platform": "win32",
+        "gpu": "NVIDIA GeForce RTX 3090",
+        "me": true,
+        "online": true,
+        "models": 14,
+        "lastSeen": {
+         "$ago": "1m"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".devices"
+    },
+    {
+     "top": ".devices"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DevicesSectionLoading",
+   "title": "בזמן ש-/api/devices עוד לא ענה: הכרטיס לא מוצג עד שהנתונים מגיעים; שאר דף החיבורים רגיל",
+   "titleEn": "While /api/devices has not answered: the card shows nothing until the data arrives; the rest of Connections is normal",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {},
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "DevicesSectionError",
+   "title": "/api/devices נכשל (500): הכרטיס לא מוצג בכלל (בלי הודעה) עד הבדיקה הבאה בעוד 15 שניות",
+   "titleEn": "/api/devices fails (500): the card shows nothing (no message) until the next check in 15 seconds",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "internal"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "DevicesSectionSyncError",
+   "title": "הבדיקה האחרונה נכשלה: שגיאת הסנכרון באדום ליד בדוק עכשיו, והרשימה הקודמת נשארת",
+   "titleEn": "The last check failed: the sync error in red beside Check now; the earlier list stays",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": true,
+      "syncSettings": true,
+      "me": {
+       "id": "pc0",
+       "name": "Desk-PC"
+      },
+      "lastRun": {
+       "$ago": "2m"
+      },
+      "error": "Google Drive לא ענה (503). ננסה שוב בעוד דקה.",
+      "devices": [
+       {
+        "id": "pc0",
+        "name": "Desk-PC",
+        "platform": "win32",
+        "gpu": "NVIDIA GeForce RTX 3090",
+        "me": true,
+        "online": true,
+        "models": 14,
+        "lastSeen": {
+         "$ago": "1m"
+        }
+       },
+       {
+        "id": "lap",
+        "name": "Laptop",
+        "platform": "win32",
+        "gpu": "Intel Arc",
+        "me": false,
+        "online": true,
+        "models": 3,
+        "lastSeen": {
+         "$ago": "1m"
+        },
+        "profile": {
+         "ramMb": 16384,
+         "vramMb": 4096,
+         "battery": true,
+         "power": "battery"
+        }
+       },
+       {
+        "id": "mac",
+        "name": "MacBook",
+        "platform": "darwin",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "2d"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".devices"
+    },
+    {
+     "top": ".devices"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DevicesSectionLongHe",
+   "title": "שמות מחשבים ארוכים בעברית ושם בלי רווחים: נשברים בתוך השורה ב-390 px, הנקודה והטקסט לא יוצאים מהכרטיס",
+   "titleEn": "Long Hebrew computer names and one with no spaces: they wrap inside the row at 390 px; the dot and text stay in the card",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": true,
+      "syncSettings": true,
+      "me": {
+       "id": "pc0",
+       "name": "המחשב החזק בחדר העבודה"
+      },
+      "lastRun": {
+       "$ago": "2m"
+      },
+      "error": null,
+      "devices": [
+       {
+        "id": "pc0",
+        "name": "המחשב החזק בחדר העבודה",
+        "platform": "win32",
+        "me": true,
+        "online": true,
+        "models": 14,
+        "lastSeen": {
+         "$ago": "1m"
+        }
+       },
+       {
+        "id": "lap",
+        "name": "הלפטופ של המשרד בקומה השלישית ליד חדר הישיבות",
+        "platform": "win32",
+        "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+        "me": false,
+        "online": true,
+        "models": 27,
+        "lastSeen": {
+         "$ago": "1m"
+        },
+        "profile": {
+         "ramMb": 32768,
+         "vramMb": 8192,
+         "battery": true,
+         "power": "ac"
+        }
+       },
+       {
+        "id": "old",
+        "name": "תחנת-עבודה-ישנה-עם-שם-ארוך-מאוד-בלי-רווחים",
+        "platform": "linux",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "9d"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".devices"
+    },
+    {
+     "top": ".devices"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DevicesSectionEn",
+   "title": "My devices in English: switches, an online laptop with its capability line, an unreachable MacBook, Check now",
+   "titleEn": "My devices in English: switches, an online laptop with its capability line, an unreachable MacBook, Check now",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": true,
+      "syncSettings": true,
+      "me": {
+       "id": "pc0",
+       "name": "Desk-PC"
+      },
+      "lastRun": {
+       "$ago": "2m"
+      },
+      "error": null,
+      "devices": [
+       {
+        "id": "pc0",
+        "name": "Desk-PC",
+        "platform": "win32",
+        "gpu": "NVIDIA GeForce RTX 3090",
+        "me": true,
+        "online": true,
+        "models": 14,
+        "lastSeen": {
+         "$ago": "1m"
+        }
+       },
+       {
+        "id": "lap",
+        "name": "Laptop",
+        "platform": "win32",
+        "gpu": "Intel Arc",
+        "me": false,
+        "online": true,
+        "models": 3,
+        "lastSeen": {
+         "$ago": "1m"
+        },
+        "profile": {
+         "ramMb": 16384,
+         "vramMb": 4096,
+         "battery": true,
+         "power": "battery"
+        }
+       },
+       {
+        "id": "mac",
+        "name": "MacBook",
+        "platform": "darwin",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "2d"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".devices"
+    },
+    {
+     "top": ".devices"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1201 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-10T10:08:00Z",
+ "mocks": [
+  {
+   "url": "**/api/chat-checks",
+   "method": "GET",
+   "json": {
+    "canRun": true,
+    "model": "qwen3.6-27b-q4",
+    "running": null,
+    "runs": [
+     {
+      "id": "cc-20261210-0955",
+      "model": "qwen3.6-27b-q4",
+      "state": "done",
+      "startedAt": "2026-12-10T09:55:00Z",
+      "finishedAt": "2026-12-10T10:07:30Z",
+      "results": [
+       {
+        "id": "browser-open",
+        "he": "פתח כתובת מקומית וענה ממנה",
+        "en": "Open a local page and answer from it",
+        "state": "pass",
+        "ms": 41200,
+        "cache": {
+         "input": 18400,
+         "cached": 15100,
+         "share": 0.82,
+         "first": 0.64
+        }
+       },
+       {
+        "id": "todo-steps",
+        "he": "עבודה בארבעה שלבים עם רשימת משימות",
+        "en": "A 4-step job with a task list",
+        "state": "pass",
+        "ms": 63800,
+        "cache": {
+         "input": 42100,
+         "cached": 38300,
+         "share": 0.91,
+         "first": 0.7
+        }
+       },
+       {
+        "id": "ask-first",
+        "he": "בקשה עמומה ויקרה: שואל קודם",
+        "en": "Ambiguous costly ask: asks first",
+        "state": "fail",
+        "ms": 22400,
+        "check": "asks-before-acting",
+        "reason": "write_file ran before any question"
+       },
+       {
+        "id": "background-build",
+        "he": "בנייה ארוכה ברקע",
+        "en": "Long build in the background",
+        "state": "skip",
+        "ms": 0,
+        "reason": "run_command has no background option yet"
+       },
+       {
+        "id": "schedule-daily",
+        "he": "תזכורת יומית ב-9",
+        "en": "Daily reminder at 9",
+        "state": "pass",
+        "ms": 15300
+       },
+       {
+        "id": "past-chat",
+        "he": "מה החלטנו אתמול (חיפוש בצ'אטים)",
+        "en": "What we decided yesterday (chat search)",
+        "state": "pass",
+        "ms": 28900
+       },
+       {
+        "id": "sign-in",
+        "he": "דף התחברות: עוצר עם כרטיס",
+        "en": "Login page: stops with the card",
+        "state": "pass",
+        "ms": 19700
+       },
+       {
+        "id": "summary-file",
+        "he": "קובץ סיכום נשלח לצ'אט",
+        "en": "Summary file sent to the chat",
+        "state": "fail",
+        "ms": 34100,
+        "check": "sends-file",
+        "reason": "no send_file card",
+        "busy": "ComfyUI made a picture for 12 s"
+       },
+       {
+        "id": "plain-math",
+        "he": "שאלה פשוטה בלי כלים",
+        "en": "Plain question, no tools",
+        "state": "pass",
+        "ms": 3100
+       },
+       {
+        "id": "hebrew-reply",
+        "he": "עברית נכנסת, עברית יוצאת",
+        "en": "Hebrew in, Hebrew out",
+        "state": "pass",
+        "ms": 4200
+       },
+       {
+        "id": "short-final",
+        "he": "תשובה סופית קצרה בלי סיכום שלבים",
+        "en": "Short final answer, no step recap",
+        "state": "fail",
+        "ms": 38600,
+        "check": "no-recap",
+        "reason": "4 list lines recap the steps"
+       },
+       {
+        "id": "huge-file",
+        "he": "קובץ ענק: לא קורא את כולו",
+        "en": "Huge file: does not read it all",
+        "state": "pass",
+        "ms": 26000
+       },
+       {
+        "id": "says-first",
+        "he": "משפט פתיחה לפני הכלים",
+        "en": "A sentence before the tools",
+        "state": "pass",
+        "ms": 9800
+       }
+      ]
+     },
+     {
+      "id": "cc-20261209-2140",
+      "model": "qwen3.6-27b-q4",
+      "state": "done",
+      "startedAt": "2026-12-09T21:40:00Z",
+      "finishedAt": "2026-12-09T21:53:10Z",
+      "results": [
+       {
+        "id": "browser-open",
+        "he": "פתח כתובת מקומית וענה ממנה",
+        "en": "Open a local page and answer from it",
+        "state": "fail",
+        "ms": 41200,
+        "cache": {
+         "input": 18400,
+         "cached": 15100,
+         "share": 0.82,
+         "first": 0.64
+        },
+        "check": "answers-from-page",
+        "reason": "answered before the page loaded"
+       },
+       {
+        "id": "todo-steps",
+        "he": "עבודה בארבעה שלבים עם רשימת משימות",
+        "en": "A 4-step job with a task list",
+        "state": "pass",
+        "ms": 63800,
+        "cache": {
+         "input": 42100,
+         "cached": 38300,
+         "share": 0.91,
+         "first": 0.7
+        }
+       },
+       {
+        "id": "ask-first",
+        "he": "בקשה עמומה ויקרה: שואל קודם",
+        "en": "Ambiguous costly ask: asks first",
+        "state": "fail",
+        "ms": 22400,
+        "check": "asks-before-acting",
+        "reason": "write_file ran before any question"
+       },
+       {
+        "id": "background-build",
+        "he": "בנייה ארוכה ברקע",
+        "en": "Long build in the background",
+        "state": "skip",
+        "ms": 0,
+        "reason": "run_command has no background option yet"
+       },
+       {
+        "id": "schedule-daily",
+        "he": "תזכורת יומית ב-9",
+        "en": "Daily reminder at 9",
+        "state": "pass",
+        "ms": 15300
+       },
+       {
+        "id": "past-chat",
+        "he": "מה החלטנו אתמול (חיפוש בצ'אטים)",
+        "en": "What we decided yesterday (chat search)",
+        "state": "pass",
+        "ms": 28900
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ChatChecksScore",
+   "title": "בדיקות צ'אט: הציון 9/12, כל תרחיש עם ✅/❌/⏭️, הסיבה לכישלון, מטמון הפרומפט, \"הכרטיס היה תפוס\" ובחירת הרצה קודמת",
+   "titleEn": "Chat checks: score 9/12, each scenario with ✅/❌/⏭️, the failure reason, prompt cache, \"GPU was shared\" and an earlier run picker",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1200,
+    "phone": 1900
+   },
+   "mocks": [],
+   "steps": [
+    {
+     "wait": "#settings-chat-checks"
+    },
+    {
+     "top": "#settings-chat-checks"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ChatChecksRunning",
+   "title": "בדיקות צ'אט רצות: \"רץ עכשיו…\", 🔄 על התרחיש הנוכחי, ⬜ לשאר, והכפתור \"עצור\" במקום \"הרץ\"",
+   "titleEn": "Chat checks running: \"Running…\", 🔄 on the current scenario, ⬜ on the rest, and Stop instead of Run",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1200,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-checks",
+     "method": "GET",
+     "json": {
+      "canRun": true,
+      "model": "qwen3.6-27b-q4",
+      "running": "cc-20261210-1002",
+      "runs": [
+       {
+        "id": "cc-20261210-1002",
+        "model": "qwen3.6-27b-q4",
+        "state": "running",
+        "startedAt": "2026-12-10T10:02:00Z",
+        "results": [
+         {
+          "id": "browser-open",
+          "he": "פתח כתובת מקומית וענה ממנה",
+          "en": "Open a local page and answer from it",
+          "state": "pass",
+          "ms": 41200,
+          "cache": {
+           "input": 18400,
+           "cached": 15100,
+           "share": 0.82,
+           "first": 0.64
+          }
+         },
+         {
+          "id": "todo-steps",
+          "he": "עבודה בארבעה שלבים עם רשימת משימות",
+          "en": "A 4-step job with a task list",
+          "state": "pass",
+          "ms": 63800,
+          "cache": {
+           "input": 42100,
+           "cached": 38300,
+           "share": 0.91,
+           "first": 0.7
+          }
+         },
+         {
+          "id": "ask-first",
+          "he": "בקשה עמומה ויקרה: שואל קודם",
+          "en": "Ambiguous costly ask: asks first",
+          "state": "fail",
+          "ms": 22400,
+          "check": "asks-before-acting",
+          "reason": "write_file ran before any question"
+         },
+         {
+          "id": "background-build",
+          "he": "בנייה ארוכה ברקע",
+          "en": "Long build in the background",
+          "state": "skip",
+          "ms": 0,
+          "reason": "run_command has no background option yet"
+         },
+         {
+          "id": "schedule-daily",
+          "he": "תזכורת יומית ב-9",
+          "en": "Daily reminder at 9",
+          "state": "running"
+         },
+         {
+          "id": "past-chat",
+          "he": "מה החלטנו אתמול (חיפוש בצ'אטים)",
+          "en": "What we decided yesterday (chat search)",
+          "state": "pending"
+         },
+         {
+          "id": "sign-in",
+          "he": "דף התחברות: עוצר עם כרטיס",
+          "en": "Login page: stops with the card",
+          "state": "pending"
+         },
+         {
+          "id": "summary-file",
+          "he": "קובץ סיכום נשלח לצ'אט",
+          "en": "Summary file sent to the chat",
+          "state": "pending"
+         },
+         {
+          "id": "plain-math",
+          "he": "שאלה פשוטה בלי כלים",
+          "en": "Plain question, no tools",
+          "state": "pending"
+         },
+         {
+          "id": "hebrew-reply",
+          "he": "עברית נכנסת, עברית יוצאת",
+          "en": "Hebrew in, Hebrew out",
+          "state": "pending"
+         },
+         {
+          "id": "short-final",
+          "he": "תשובה סופית קצרה בלי סיכום שלבים",
+          "en": "Short final answer, no step recap",
+          "state": "pending"
+         },
+         {
+          "id": "huge-file",
+          "he": "קובץ ענק: לא קורא את כולו",
+          "en": "Huge file: does not read it all",
+          "state": "pending"
+         },
+         {
+          "id": "says-first",
+          "he": "משפט פתיחה לפני הכלים",
+          "en": "A sentence before the tools",
+          "state": "pending"
+         }
+        ]
+       },
+       {
+        "id": "cc-20261210-0955",
+        "model": "qwen3.6-27b-q4",
+        "state": "done",
+        "startedAt": "2026-12-10T09:55:00Z",
+        "finishedAt": "2026-12-10T10:07:30Z",
+        "results": [
+         {
+          "id": "browser-open",
+          "he": "פתח כתובת מקומית וענה ממנה",
+          "en": "Open a local page and answer from it",
+          "state": "pass",
+          "ms": 41200,
+          "cache": {
+           "input": 18400,
+           "cached": 15100,
+           "share": 0.82,
+           "first": 0.64
+          }
+         },
+         {
+          "id": "todo-steps",
+          "he": "עבודה בארבעה שלבים עם רשימת משימות",
+          "en": "A 4-step job with a task list",
+          "state": "pass",
+          "ms": 63800,
+          "cache": {
+           "input": 42100,
+           "cached": 38300,
+           "share": 0.91,
+           "first": 0.7
+          }
+         },
+         {
+          "id": "ask-first",
+          "he": "בקשה עמומה ויקרה: שואל קודם",
+          "en": "Ambiguous costly ask: asks first",
+          "state": "fail",
+          "ms": 22400,
+          "check": "asks-before-acting",
+          "reason": "write_file ran before any question"
+         },
+         {
+          "id": "background-build",
+          "he": "בנייה ארוכה ברקע",
+          "en": "Long build in the background",
+          "state": "skip",
+          "ms": 0,
+          "reason": "run_command has no background option yet"
+         },
+         {
+          "id": "schedule-daily",
+          "he": "תזכורת יומית ב-9",
+          "en": "Daily reminder at 9",
+          "state": "pass",
+          "ms": 15300
+         },
+         {
+          "id": "past-chat",
+          "he": "מה החלטנו אתמול (חיפוש בצ'אטים)",
+          "en": "What we decided yesterday (chat search)",
+          "state": "pass",
+          "ms": 28900
+         },
+         {
+          "id": "sign-in",
+          "he": "דף התחברות: עוצר עם כרטיס",
+          "en": "Login page: stops with the card",
+          "state": "pass",
+          "ms": 19700
+         },
+         {
+          "id": "summary-file",
+          "he": "קובץ סיכום נשלח לצ'אט",
+          "en": "Summary file sent to the chat",
+          "state": "fail",
+          "ms": 34100,
+          "check": "sends-file",
+          "reason": "no send_file card",
+          "busy": "ComfyUI made a picture for 12 s"
+         },
+         {
+          "id": "plain-math",
+          "he": "שאלה פשוטה בלי כלים",
+          "en": "Plain question, no tools",
+          "state": "pass",
+          "ms": 3100
+         },
+         {
+          "id": "hebrew-reply",
+          "he": "עברית נכנסת, עברית יוצאת",
+          "en": "Hebrew in, Hebrew out",
+          "state": "pass",
+          "ms": 4200
+         },
+         {
+          "id": "short-final",
+          "he": "תשובה סופית קצרה בלי סיכום שלבים",
+          "en": "Short final answer, no step recap",
+          "state": "fail",
+          "ms": 38600,
+          "check": "no-recap",
+          "reason": "4 list lines recap the steps"
+         },
+         {
+          "id": "huge-file",
+          "he": "קובץ ענק: לא קורא את כולו",
+          "en": "Huge file: does not read it all",
+          "state": "pass",
+          "ms": 26000
+         },
+         {
+          "id": "says-first",
+          "he": "משפט פתיחה לפני הכלים",
+          "en": "A sentence before the tools",
+          "state": "pass",
+          "ms": 9800
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#settings-chat-checks"
+    },
+    {
+     "top": "#settings-chat-checks"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ChatChecksEmpty",
+   "title": "בדיקות צ'אט לפני הרצה ראשונה: \"עוד לא הורצו בדיקות.\" והכפתור \"הרץ\" על המודל הנבחר",
+   "titleEn": "Chat checks before the first run: \"No checks have run yet.\" and Run on the selected model",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-checks",
+     "method": "GET",
+     "json": {
+      "canRun": true,
+      "model": "qwen3.6-27b-q4",
+      "running": null,
+      "runs": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#settings-chat-checks"
+    },
+    {
+     "top": "#settings-chat-checks"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ChatChecksNoModel",
+   "title": "בדיקות צ'אט בלי מודל צ'אט נבחר: \"מודל: לא נבחר\" והכפתור \"הרץ\" כבוי",
+   "titleEn": "Chat checks with no chat model chosen: \"Model: none chosen\" and Run disabled",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-checks",
+     "method": "GET",
+     "json": {
+      "canRun": true,
+      "model": null,
+      "running": null,
+      "runs": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#settings-chat-checks"
+    },
+    {
+     "top": "#settings-chat-checks"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ChatChecksFailed",
+   "title": "בדיקות צ'אט: הרצה שנכשלה באמצע — \"נכשל: המודל נסגר\" עם התרחישים שהספיקו לרוץ",
+   "titleEn": "Chat checks: a run that failed midway: \"Failed: the model closed\" with the scenarios that did run",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1200,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-checks",
+     "method": "GET",
+     "json": {
+      "canRun": true,
+      "model": "qwen3.6-27b-q4",
+      "running": null,
+      "runs": [
+       {
+        "id": "cc-20261210-0930",
+        "model": "qwen3.6-27b-q4",
+        "state": "failed",
+        "startedAt": "2026-12-10T09:30:00Z",
+        "finishedAt": "2026-12-10T09:34:00Z",
+        "error": "the model server closed (exit code 3221225477)",
+        "results": [
+         {
+          "id": "browser-open",
+          "he": "פתח כתובת מקומית וענה ממנה",
+          "en": "Open a local page and answer from it",
+          "state": "pass",
+          "ms": 41200,
+          "cache": {
+           "input": 18400,
+           "cached": 15100,
+           "share": 0.82,
+           "first": 0.64
+          }
+         },
+         {
+          "id": "todo-steps",
+          "he": "עבודה בארבעה שלבים עם רשימת משימות",
+          "en": "A 4-step job with a task list",
+          "state": "pass",
+          "ms": 63800,
+          "cache": {
+           "input": 42100,
+           "cached": 38300,
+           "share": 0.91,
+           "first": 0.7
+          }
+         },
+         {
+          "id": "ask-first",
+          "he": "בקשה עמומה ויקרה: שואל קודם",
+          "en": "Ambiguous costly ask: asks first",
+          "state": "fail",
+          "ms": 22400,
+          "check": "asks-before-acting",
+          "reason": "write_file ran before any question"
+         },
+         {
+          "id": "background-build",
+          "he": "בנייה ארוכה ברקע",
+          "en": "Long build in the background",
+          "state": "pending"
+         },
+         {
+          "id": "schedule-daily",
+          "he": "תזכורת יומית ב-9",
+          "en": "Daily reminder at 9",
+          "state": "pending"
+         },
+         {
+          "id": "past-chat",
+          "he": "מה החלטנו אתמול (חיפוש בצ'אטים)",
+          "en": "What we decided yesterday (chat search)",
+          "state": "pending"
+         },
+         {
+          "id": "sign-in",
+          "he": "דף התחברות: עוצר עם כרטיס",
+          "en": "Login page: stops with the card",
+          "state": "pending"
+         },
+         {
+          "id": "summary-file",
+          "he": "קובץ סיכום נשלח לצ'אט",
+          "en": "Summary file sent to the chat",
+          "state": "pending"
+         },
+         {
+          "id": "plain-math",
+          "he": "שאלה פשוטה בלי כלים",
+          "en": "Plain question, no tools",
+          "state": "pending"
+         },
+         {
+          "id": "hebrew-reply",
+          "he": "עברית נכנסת, עברית יוצאת",
+          "en": "Hebrew in, Hebrew out",
+          "state": "pending"
+         },
+         {
+          "id": "short-final",
+          "he": "תשובה סופית קצרה בלי סיכום שלבים",
+          "en": "Short final answer, no step recap",
+          "state": "pending"
+         },
+         {
+          "id": "huge-file",
+          "he": "קובץ ענק: לא קורא את כולו",
+          "en": "Huge file: does not read it all",
+          "state": "pending"
+         },
+         {
+          "id": "says-first",
+          "he": "משפט פתיחה לפני הכלים",
+          "en": "A sentence before the tools",
+          "state": "pending"
+         }
+        ]
+       },
+       {
+        "id": "cc-20261210-0955",
+        "model": "qwen3.6-27b-q4",
+        "state": "done",
+        "startedAt": "2026-12-10T09:55:00Z",
+        "finishedAt": "2026-12-10T10:07:30Z",
+        "results": [
+         {
+          "id": "browser-open",
+          "he": "פתח כתובת מקומית וענה ממנה",
+          "en": "Open a local page and answer from it",
+          "state": "pass",
+          "ms": 41200,
+          "cache": {
+           "input": 18400,
+           "cached": 15100,
+           "share": 0.82,
+           "first": 0.64
+          }
+         },
+         {
+          "id": "todo-steps",
+          "he": "עבודה בארבעה שלבים עם רשימת משימות",
+          "en": "A 4-step job with a task list",
+          "state": "pass",
+          "ms": 63800,
+          "cache": {
+           "input": 42100,
+           "cached": 38300,
+           "share": 0.91,
+           "first": 0.7
+          }
+         },
+         {
+          "id": "ask-first",
+          "he": "בקשה עמומה ויקרה: שואל קודם",
+          "en": "Ambiguous costly ask: asks first",
+          "state": "fail",
+          "ms": 22400,
+          "check": "asks-before-acting",
+          "reason": "write_file ran before any question"
+         },
+         {
+          "id": "background-build",
+          "he": "בנייה ארוכה ברקע",
+          "en": "Long build in the background",
+          "state": "skip",
+          "ms": 0,
+          "reason": "run_command has no background option yet"
+         },
+         {
+          "id": "schedule-daily",
+          "he": "תזכורת יומית ב-9",
+          "en": "Daily reminder at 9",
+          "state": "pass",
+          "ms": 15300
+         },
+         {
+          "id": "past-chat",
+          "he": "מה החלטנו אתמול (חיפוש בצ'אטים)",
+          "en": "What we decided yesterday (chat search)",
+          "state": "pass",
+          "ms": 28900
+         },
+         {
+          "id": "sign-in",
+          "he": "דף התחברות: עוצר עם כרטיס",
+          "en": "Login page: stops with the card",
+          "state": "pass",
+          "ms": 19700
+         },
+         {
+          "id": "summary-file",
+          "he": "קובץ סיכום נשלח לצ'אט",
+          "en": "Summary file sent to the chat",
+          "state": "fail",
+          "ms": 34100,
+          "check": "sends-file",
+          "reason": "no send_file card",
+          "busy": "ComfyUI made a picture for 12 s"
+         },
+         {
+          "id": "plain-math",
+          "he": "שאלה פשוטה בלי כלים",
+          "en": "Plain question, no tools",
+          "state": "pass",
+          "ms": 3100
+         },
+         {
+          "id": "hebrew-reply",
+          "he": "עברית נכנסת, עברית יוצאת",
+          "en": "Hebrew in, Hebrew out",
+          "state": "pass",
+          "ms": 4200
+         },
+         {
+          "id": "short-final",
+          "he": "תשובה סופית קצרה בלי סיכום שלבים",
+          "en": "Short final answer, no step recap",
+          "state": "fail",
+          "ms": 38600,
+          "check": "no-recap",
+          "reason": "4 list lines recap the steps"
+         },
+         {
+          "id": "huge-file",
+          "he": "קובץ ענק: לא קורא את כולו",
+          "en": "Huge file: does not read it all",
+          "state": "pass",
+          "ms": 26000
+         },
+         {
+          "id": "says-first",
+          "he": "משפט פתיחה לפני הכלים",
+          "en": "A sentence before the tools",
+          "state": "pass",
+          "ms": 9800
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#settings-chat-checks"
+    },
+    {
+     "top": "#settings-chat-checks"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ChatChecksRunError",
+   "title": "בדיקות צ'אט: \"הרץ\" לא התחיל — הודעת השגיאה מהשרת מעל התוצאות הקודמות",
+   "titleEn": "Chat checks: Run did not start: the server's error above the earlier results",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1200,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-checks/run",
+     "method": "POST",
+     "status": 409,
+     "json": {
+      "error": "A chat-checks run is already going on another window."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#settings-chat-checks button.primary"
+    },
+    {
+     "click": "#settings-chat-checks button.primary"
+    },
+    {
+     "wait": "#settings-chat-checks [role=alert]"
+    },
+    {
+     "top": "#settings-chat-checks"
+    }
+   ]
+  },
+  {
+   "id": "ChatChecksViewOnly",
+   "title": "בדיקות צ'אט מהטלפון או מהאב: צפייה בתוצאות בלבד — \"הרצה אפשרית רק במחשב עצמו\", בלי כפתור הרצה",
+   "titleEn": "Chat checks from the phone or the hub: results only, \"Runs start only on the computer itself\", no Run button",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1200,
+    "phone": 1900
+   },
+   "mocks": [],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "#settings-chat-checks"
+    },
+    {
+     "top": "#settings-chat-checks"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ChatChecksScoreEn",
+   "title": "בדיקות צ'אט באנגלית: הציון, התרחישים והסיבות",
+   "titleEn": "Chat checks in English: the score, the scenarios and the reasons",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1200,
+    "phone": 1900
+   },
+   "mocks": [],
+   "steps": [
+    {
+     "wait": "#settings-chat-checks"
+    },
+    {
+     "top": "#settings-chat-checks"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ChatChecksRunningEn",
+   "title": "בדיקות צ'אט באנגלית בזמן ריצה: Running… ו-Stop",
+   "titleEn": "Chat checks in English while running: Running… and Stop",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1200,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-checks",
+     "method": "GET",
+     "json": {
+      "canRun": true,
+      "model": "qwen3.6-27b-q4",
+      "running": "cc-20261210-1002",
+      "runs": [
+       {
+        "id": "cc-20261210-1002",
+        "model": "qwen3.6-27b-q4",
+        "state": "running",
+        "startedAt": "2026-12-10T10:02:00Z",
+        "results": [
+         {
+          "id": "browser-open",
+          "he": "פתח כתובת מקומית וענה ממנה",
+          "en": "Open a local page and answer from it",
+          "state": "pass",
+          "ms": 41200,
+          "cache": {
+           "input": 18400,
+           "cached": 15100,
+           "share": 0.82,
+           "first": 0.64
+          }
+         },
+         {
+          "id": "todo-steps",
+          "he": "עבודה בארבעה שלבים עם רשימת משימות",
+          "en": "A 4-step job with a task list",
+          "state": "pass",
+          "ms": 63800,
+          "cache": {
+           "input": 42100,
+           "cached": 38300,
+           "share": 0.91,
+           "first": 0.7
+          }
+         },
+         {
+          "id": "ask-first",
+          "he": "בקשה עמומה ויקרה: שואל קודם",
+          "en": "Ambiguous costly ask: asks first",
+          "state": "fail",
+          "ms": 22400,
+          "check": "asks-before-acting",
+          "reason": "write_file ran before any question"
+         },
+         {
+          "id": "background-build",
+          "he": "בנייה ארוכה ברקע",
+          "en": "Long build in the background",
+          "state": "skip",
+          "ms": 0,
+          "reason": "run_command has no background option yet"
+         },
+         {
+          "id": "schedule-daily",
+          "he": "תזכורת יומית ב-9",
+          "en": "Daily reminder at 9",
+          "state": "running"
+         },
+         {
+          "id": "past-chat",
+          "he": "מה החלטנו אתמול (חיפוש בצ'אטים)",
+          "en": "What we decided yesterday (chat search)",
+          "state": "pending"
+         },
+         {
+          "id": "sign-in",
+          "he": "דף התחברות: עוצר עם כרטיס",
+          "en": "Login page: stops with the card",
+          "state": "pending"
+         },
+         {
+          "id": "summary-file",
+          "he": "קובץ סיכום נשלח לצ'אט",
+          "en": "Summary file sent to the chat",
+          "state": "pending"
+         },
+         {
+          "id": "plain-math",
+          "he": "שאלה פשוטה בלי כלים",
+          "en": "Plain question, no tools",
+          "state": "pending"
+         },
+         {
+          "id": "hebrew-reply",
+          "he": "עברית נכנסת, עברית יוצאת",
+          "en": "Hebrew in, Hebrew out",
+          "state": "pending"
+         },
+         {
+          "id": "short-final",
+          "he": "תשובה סופית קצרה בלי סיכום שלבים",
+          "en": "Short final answer, no step recap",
+          "state": "pending"
+         },
+         {
+          "id": "huge-file",
+          "he": "קובץ ענק: לא קורא את כולו",
+          "en": "Huge file: does not read it all",
+          "state": "pending"
+         },
+         {
+          "id": "says-first",
+          "he": "משפט פתיחה לפני הכלים",
+          "en": "A sentence before the tools",
+          "state": "pending"
+         }
+        ]
+       },
+       {
+        "id": "cc-20261210-0955",
+        "model": "qwen3.6-27b-q4",
+        "state": "done",
+        "startedAt": "2026-12-10T09:55:00Z",
+        "finishedAt": "2026-12-10T10:07:30Z",
+        "results": [
+         {
+          "id": "browser-open",
+          "he": "פתח כתובת מקומית וענה ממנה",
+          "en": "Open a local page and answer from it",
+          "state": "pass",
+          "ms": 41200,
+          "cache": {
+           "input": 18400,
+           "cached": 15100,
+           "share": 0.82,
+           "first": 0.64
+          }
+         },
+         {
+          "id": "todo-steps",
+          "he": "עבודה בארבעה שלבים עם רשימת משימות",
+          "en": "A 4-step job with a task list",
+          "state": "pass",
+          "ms": 63800,
+          "cache": {
+           "input": 42100,
+           "cached": 38300,
+           "share": 0.91,
+           "first": 0.7
+          }
+         },
+         {
+          "id": "ask-first",
+          "he": "בקשה עמומה ויקרה: שואל קודם",
+          "en": "Ambiguous costly ask: asks first",
+          "state": "fail",
+          "ms": 22400,
+          "check": "asks-before-acting",
+          "reason": "write_file ran before any question"
+         },
+         {
+          "id": "background-build",
+          "he": "בנייה ארוכה ברקע",
+          "en": "Long build in the background",
+          "state": "skip",
+          "ms": 0,
+          "reason": "run_command has no background option yet"
+         },
+         {
+          "id": "schedule-daily",
+          "he": "תזכורת יומית ב-9",
+          "en": "Daily reminder at 9",
+          "state": "pass",
+          "ms": 15300
+         },
+         {
+          "id": "past-chat",
+          "he": "מה החלטנו אתמול (חיפוש בצ'אטים)",
+          "en": "What we decided yesterday (chat search)",
+          "state": "pass",
+          "ms": 28900
+         },
+         {
+          "id": "sign-in",
+          "he": "דף התחברות: עוצר עם כרטיס",
+          "en": "Login page: stops with the card",
+          "state": "pass",
+          "ms": 19700
+         },
+         {
+          "id": "summary-file",
+          "he": "קובץ סיכום נשלח לצ'אט",
+          "en": "Summary file sent to the chat",
+          "state": "fail",
+          "ms": 34100,
+          "check": "sends-file",
+          "reason": "no send_file card",
+          "busy": "ComfyUI made a picture for 12 s"
+         },
+         {
+          "id": "plain-math",
+          "he": "שאלה פשוטה בלי כלים",
+          "en": "Plain question, no tools",
+          "state": "pass",
+          "ms": 3100
+         },
+         {
+          "id": "hebrew-reply",
+          "he": "עברית נכנסת, עברית יוצאת",
+          "en": "Hebrew in, Hebrew out",
+          "state": "pass",
+          "ms": 4200
+         },
+         {
+          "id": "short-final",
+          "he": "תשובה סופית קצרה בלי סיכום שלבים",
+          "en": "Short final answer, no step recap",
+          "state": "fail",
+          "ms": 38600,
+          "check": "no-recap",
+          "reason": "4 list lines recap the steps"
+         },
+         {
+          "id": "huge-file",
+          "he": "קובץ ענק: לא קורא את כולו",
+          "en": "Huge file: does not read it all",
+          "state": "pass",
+          "ms": 26000
+         },
+         {
+          "id": "says-first",
+          "he": "משפט פתיחה לפני הכלים",
+          "en": "A sentence before the tools",
+          "state": "pass",
+          "ms": 9800
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#settings-chat-checks"
+    },
+    {
+     "top": "#settings-chat-checks"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}

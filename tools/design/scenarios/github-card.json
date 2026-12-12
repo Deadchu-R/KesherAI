@@ -1,0 +1,372 @@
+{
+ "group": "חיבורים · GitHub",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "GitHubCardExpired",
+   "title": "חיבורים › GitHub: הקוד פג, \"הקוד פג. נסה שוב.\" באדום מעל \"התחבר עם GitHub\" ו\"התחבר עם קוד\"",
+   "titleEn": "Connections › GitHub: the code expired, \"The code expired. Try again.\" in red above Sign in with GitHub and Sign in with a code",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": false,
+      "via": null,
+      "login": null,
+      "scopes": null,
+      "customClient": false,
+      "gcm": true,
+      "pending": {
+       "kind": "device",
+       "state": "expired"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card"
+    },
+    {
+     "top": ".gh-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCardDenied",
+   "title": "GitHub לא אישר: סיבה ארוכה מ-GitHub בעברית נשברת בתוך הכרטיס, והכפתורים מתחת",
+   "titleEn": "GitHub denied the sign-in: GitHub's long reason wraps inside the card, the buttons below it",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": false,
+      "via": null,
+      "login": null,
+      "scopes": null,
+      "customClient": false,
+      "gcm": true,
+      "pending": {
+       "kind": "device",
+       "state": "denied",
+       "error": "המשתמש ביטל את ההתחברות בדף של GitHub, או שהארגון roee-kesher-labs דורש אישור מנהל לאפליקציות OAuth חדשות לפני שאפשר להתחבר"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card"
+    },
+    {
+     "top": ".gh-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCardLoading",
+   "title": "GitHub בטעינה: הכרטיס לא מוצג עד שהמצב מגיע מהמחשב (אין סימן טעינה); שאר החיבורים במקום",
+   "titleEn": "GitHub loading: the card shows nothing until the state arrives from the PC (no loading sign); the other connections stay",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": false,
+      "via": null,
+      "login": null,
+      "scopes": null,
+      "customClient": false,
+      "gcm": true,
+      "pending": null
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "GitHubCardError",
+   "title": "GitHub כשהמחשב לא עונה (500): הכרטיס לא מוצג בכלל, בלי הודעת שגיאה",
+   "titleEn": "GitHub when the PC does not answer (500): the card is not shown at all, no error message",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "internal"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "GitHubCardReposError",
+   "title": "GitHub מחובר אבל רשימת המאגרים לא נטענה (502): החשבון וההרשאות מוצגים, בלי שורת \"מגיע ל-N מאגרים\"",
+   "titleEn": "GitHub signed in but the repository list failed (502): account and permissions shown, no \"Reaches N repositories\" line",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-kesher",
+      "scopes": "repo read:org workflow",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "status": 502,
+     "json": {
+      "error": "GitHub did not answer"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card"
+    },
+    {
+     "top": ".gh-card"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "GitHubCardLongHe",
+   "title": "GitHub מחובר עם שם משתמש ארוך ושמות מאגרים ארוכים: הפס נשבר, השמות נשארים LTR ולא יוצאים מהכרטיס",
+   "titleEn": "GitHub signed in with a long login and long repository names: the pill wraps, names stay LTR and inside the card",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-tal-kesher-ai-studio-automation",
+      "scopes": "repo read:org workflow gist read:user",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "json": {
+      "count": 100,
+      "more": true,
+      "names": [
+       "roee-tal-kesher-ai-studio-automation/kesher-desktop-electron-shell-experimental",
+       "kesher-labs-international/hub-relay-and-push-notification-service",
+       "roee-tal-kesher-ai-studio-automation/unreal-formigration-blueprints"
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card .gh-repos"
+    },
+    {
+     "top": ".gh-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCardEn",
+   "title": "GitHub באנגלית: Signed in · roee-kesher, What KesherAI may do, Reaches 30+ repositories, Switch account, Sign out",
+   "titleEn": "GitHub in English: Signed in · roee-kesher, What KesherAI may do, Reaches 30+ repositories, Switch account, Sign out",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": true,
+      "via": "device",
+      "login": "roee-kesher",
+      "scopes": "repo read:org workflow",
+      "customClient": false,
+      "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+      "gcm": true,
+      "pending": null
+     }
+    },
+    {
+     "url": "**/api/github/repos",
+     "method": "GET",
+     "json": {
+      "count": 30,
+      "more": true,
+      "names": [
+       "roee-kesher/KesherAI",
+       "roee-kesher/ForMigration",
+       "roee-kesher/dotfiles",
+       "kesher-labs/hub",
+       "kesher-labs/site"
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card .gh-repos"
+    },
+    {
+     "top": ".gh-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GitHubCardSignInEn",
+   "title": "GitHub באנגלית לפני התחברות: Not signed in, Sign in with GitHub, Sign in with a code והרשאות במילים",
+   "titleEn": "GitHub in English before signing in: Not signed in, Sign in with GitHub, Sign in with a code and the permissions in words",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "method": "GET",
+     "json": {
+      "configured": true,
+      "connected": false,
+      "via": null,
+      "login": null,
+      "scopes": null,
+      "customClient": false,
+      "gcm": true,
+      "pending": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gh-card"
+    },
+    {
+     "top": ".gh-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

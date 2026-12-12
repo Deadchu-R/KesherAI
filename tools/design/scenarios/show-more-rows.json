@@ -1,0 +1,6948 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ShowMoreRowsSidebar",
+   "title": "התפריט הצדדי עם 75 צ'אטים: 60 הראשונים מוצגים ובסוף הרשימה \"הצג עוד (15 נוספים)\"",
+   "titleEn": "The sidebar with 75 chats: the first 60 show, and at the end of the list \"Show more (15 more)\"",
+   "route": "#/settings",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "KesherAI",
+       "workspace": "D:\\Projects\\KesherAI",
+       "createdAt": {
+        "$ago": "30d"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "p2",
+       "name": "טיול ליוון",
+       "createdAt": {
+        "$ago": "9d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/health",
+       "#/task-inbox?research"
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "sm0",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 1",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1h"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "sm1",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 2",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "sm2",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 3",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "3h"
+       },
+       "updatedAt": {
+        "$ago": "3h"
+       }
+      },
+      {
+       "id": "sm3",
+       "projectId": null,
+       "title": "מלונות באתונה 4",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "4h"
+       },
+       "updatedAt": {
+        "$ago": "4h"
+       }
+      },
+      {
+       "id": "sm4",
+       "projectId": null,
+       "title": "באג בהורדות 5",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5h"
+       },
+       "updatedAt": {
+        "$ago": "5h"
+       }
+      },
+      {
+       "id": "sm5",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 6",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "6h"
+       },
+       "updatedAt": {
+        "$ago": "6h"
+       }
+      },
+      {
+       "id": "sm6",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 7",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "7h"
+       },
+       "updatedAt": {
+        "$ago": "7h"
+       }
+      },
+      {
+       "id": "sm7",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 8",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "8h"
+       },
+       "updatedAt": {
+        "$ago": "8h"
+       }
+      },
+      {
+       "id": "sm8",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 9",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "9h"
+       },
+       "updatedAt": {
+        "$ago": "9h"
+       }
+      },
+      {
+       "id": "sm9",
+       "projectId": null,
+       "title": "מלונות באתונה 10",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "10h"
+       },
+       "updatedAt": {
+        "$ago": "10h"
+       }
+      },
+      {
+       "id": "sm10",
+       "projectId": null,
+       "title": "באג בהורדות 11",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "11h"
+       },
+       "updatedAt": {
+        "$ago": "11h"
+       }
+      },
+      {
+       "id": "sm11",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 12",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "12h"
+       },
+       "updatedAt": {
+        "$ago": "12h"
+       }
+      },
+      {
+       "id": "sm12",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 13",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "13h"
+       },
+       "updatedAt": {
+        "$ago": "13h"
+       }
+      },
+      {
+       "id": "sm13",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 14",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "14h"
+       },
+       "updatedAt": {
+        "$ago": "14h"
+       }
+      },
+      {
+       "id": "sm14",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 15",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "15h"
+       },
+       "updatedAt": {
+        "$ago": "15h"
+       }
+      },
+      {
+       "id": "sm15",
+       "projectId": null,
+       "title": "מלונות באתונה 16",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "16h"
+       },
+       "updatedAt": {
+        "$ago": "16h"
+       }
+      },
+      {
+       "id": "sm16",
+       "projectId": null,
+       "title": "באג בהורדות 17",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "17h"
+       },
+       "updatedAt": {
+        "$ago": "17h"
+       }
+      },
+      {
+       "id": "sm17",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 18",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "18h"
+       },
+       "updatedAt": {
+        "$ago": "18h"
+       }
+      },
+      {
+       "id": "sm18",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 19",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "19h"
+       },
+       "updatedAt": {
+        "$ago": "19h"
+       }
+      },
+      {
+       "id": "sm19",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 20",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "20h"
+       },
+       "updatedAt": {
+        "$ago": "20h"
+       }
+      },
+      {
+       "id": "sm20",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 21",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "21h"
+       },
+       "updatedAt": {
+        "$ago": "21h"
+       }
+      },
+      {
+       "id": "sm21",
+       "projectId": null,
+       "title": "מלונות באתונה 22",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "22h"
+       },
+       "updatedAt": {
+        "$ago": "22h"
+       }
+      },
+      {
+       "id": "sm22",
+       "projectId": null,
+       "title": "באג בהורדות 23",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "23h"
+       },
+       "updatedAt": {
+        "$ago": "23h"
+       }
+      },
+      {
+       "id": "sm23",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 24",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "24h"
+       },
+       "updatedAt": {
+        "$ago": "24h"
+       }
+      },
+      {
+       "id": "sm24",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 25",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "25h"
+       },
+       "updatedAt": {
+        "$ago": "25h"
+       }
+      },
+      {
+       "id": "sm25",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 26",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "26h"
+       },
+       "updatedAt": {
+        "$ago": "26h"
+       }
+      },
+      {
+       "id": "sm26",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 27",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "27h"
+       },
+       "updatedAt": {
+        "$ago": "27h"
+       }
+      },
+      {
+       "id": "sm27",
+       "projectId": null,
+       "title": "מלונות באתונה 28",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "28h"
+       },
+       "updatedAt": {
+        "$ago": "28h"
+       }
+      },
+      {
+       "id": "sm28",
+       "projectId": null,
+       "title": "באג בהורדות 29",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "29h"
+       },
+       "updatedAt": {
+        "$ago": "29h"
+       }
+      },
+      {
+       "id": "sm29",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 30",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "30h"
+       },
+       "updatedAt": {
+        "$ago": "30h"
+       }
+      },
+      {
+       "id": "sm30",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 31",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "31h"
+       },
+       "updatedAt": {
+        "$ago": "31h"
+       }
+      },
+      {
+       "id": "sm31",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 32",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "32h"
+       },
+       "updatedAt": {
+        "$ago": "32h"
+       }
+      },
+      {
+       "id": "sm32",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 33",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "33h"
+       },
+       "updatedAt": {
+        "$ago": "33h"
+       }
+      },
+      {
+       "id": "sm33",
+       "projectId": null,
+       "title": "מלונות באתונה 34",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "34h"
+       },
+       "updatedAt": {
+        "$ago": "34h"
+       }
+      },
+      {
+       "id": "sm34",
+       "projectId": null,
+       "title": "באג בהורדות 35",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "35h"
+       },
+       "updatedAt": {
+        "$ago": "35h"
+       }
+      },
+      {
+       "id": "sm35",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 36",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "36h"
+       },
+       "updatedAt": {
+        "$ago": "36h"
+       }
+      },
+      {
+       "id": "sm36",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 37",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "37h"
+       },
+       "updatedAt": {
+        "$ago": "37h"
+       }
+      },
+      {
+       "id": "sm37",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 38",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "38h"
+       },
+       "updatedAt": {
+        "$ago": "38h"
+       }
+      },
+      {
+       "id": "sm38",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 39",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "39h"
+       },
+       "updatedAt": {
+        "$ago": "39h"
+       }
+      },
+      {
+       "id": "sm39",
+       "projectId": null,
+       "title": "מלונות באתונה 40",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "40h"
+       },
+       "updatedAt": {
+        "$ago": "40h"
+       }
+      },
+      {
+       "id": "sm40",
+       "projectId": null,
+       "title": "באג בהורדות 41",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "41h"
+       },
+       "updatedAt": {
+        "$ago": "41h"
+       }
+      },
+      {
+       "id": "sm41",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 42",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "42h"
+       },
+       "updatedAt": {
+        "$ago": "42h"
+       }
+      },
+      {
+       "id": "sm42",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 43",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "43h"
+       },
+       "updatedAt": {
+        "$ago": "43h"
+       }
+      },
+      {
+       "id": "sm43",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 44",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "44h"
+       },
+       "updatedAt": {
+        "$ago": "44h"
+       }
+      },
+      {
+       "id": "sm44",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 45",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "45h"
+       },
+       "updatedAt": {
+        "$ago": "45h"
+       }
+      },
+      {
+       "id": "sm45",
+       "projectId": null,
+       "title": "מלונות באתונה 46",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "46h"
+       },
+       "updatedAt": {
+        "$ago": "46h"
+       }
+      },
+      {
+       "id": "sm46",
+       "projectId": null,
+       "title": "באג בהורדות 47",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "47h"
+       },
+       "updatedAt": {
+        "$ago": "47h"
+       }
+      },
+      {
+       "id": "sm47",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 48",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "48h"
+       },
+       "updatedAt": {
+        "$ago": "48h"
+       }
+      },
+      {
+       "id": "sm48",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 49",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "49h"
+       },
+       "updatedAt": {
+        "$ago": "49h"
+       }
+      },
+      {
+       "id": "sm49",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 50",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "50h"
+       },
+       "updatedAt": {
+        "$ago": "50h"
+       }
+      },
+      {
+       "id": "sm50",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 51",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "51h"
+       },
+       "updatedAt": {
+        "$ago": "51h"
+       }
+      },
+      {
+       "id": "sm51",
+       "projectId": null,
+       "title": "מלונות באתונה 52",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "52h"
+       },
+       "updatedAt": {
+        "$ago": "52h"
+       }
+      },
+      {
+       "id": "sm52",
+       "projectId": null,
+       "title": "באג בהורדות 53",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "53h"
+       },
+       "updatedAt": {
+        "$ago": "53h"
+       }
+      },
+      {
+       "id": "sm53",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 54",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "54h"
+       },
+       "updatedAt": {
+        "$ago": "54h"
+       }
+      },
+      {
+       "id": "sm54",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 55",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "55h"
+       },
+       "updatedAt": {
+        "$ago": "55h"
+       }
+      },
+      {
+       "id": "sm55",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 56",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "56h"
+       },
+       "updatedAt": {
+        "$ago": "56h"
+       }
+      },
+      {
+       "id": "sm56",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 57",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "57h"
+       },
+       "updatedAt": {
+        "$ago": "57h"
+       }
+      },
+      {
+       "id": "sm57",
+       "projectId": null,
+       "title": "מלונות באתונה 58",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "58h"
+       },
+       "updatedAt": {
+        "$ago": "58h"
+       }
+      },
+      {
+       "id": "sm58",
+       "projectId": null,
+       "title": "באג בהורדות 59",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "59h"
+       },
+       "updatedAt": {
+        "$ago": "59h"
+       }
+      },
+      {
+       "id": "sm59",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 60",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "60h"
+       },
+       "updatedAt": {
+        "$ago": "60h"
+       }
+      },
+      {
+       "id": "sm60",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 61",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "61h"
+       },
+       "updatedAt": {
+        "$ago": "61h"
+       }
+      },
+      {
+       "id": "sm61",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 62",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "62h"
+       },
+       "updatedAt": {
+        "$ago": "62h"
+       }
+      },
+      {
+       "id": "sm62",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 63",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "63h"
+       },
+       "updatedAt": {
+        "$ago": "63h"
+       }
+      },
+      {
+       "id": "sm63",
+       "projectId": null,
+       "title": "מלונות באתונה 64",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "64h"
+       },
+       "updatedAt": {
+        "$ago": "64h"
+       }
+      },
+      {
+       "id": "sm64",
+       "projectId": null,
+       "title": "באג בהורדות 65",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "65h"
+       },
+       "updatedAt": {
+        "$ago": "65h"
+       }
+      },
+      {
+       "id": "sm65",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 66",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "66h"
+       },
+       "updatedAt": {
+        "$ago": "66h"
+       }
+      },
+      {
+       "id": "sm66",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 67",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "67h"
+       },
+       "updatedAt": {
+        "$ago": "67h"
+       }
+      },
+      {
+       "id": "sm67",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 68",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "68h"
+       },
+       "updatedAt": {
+        "$ago": "68h"
+       }
+      },
+      {
+       "id": "sm68",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 69",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "69h"
+       },
+       "updatedAt": {
+        "$ago": "69h"
+       }
+      },
+      {
+       "id": "sm69",
+       "projectId": null,
+       "title": "מלונות באתונה 70",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "70h"
+       },
+       "updatedAt": {
+        "$ago": "70h"
+       }
+      },
+      {
+       "id": "sm70",
+       "projectId": null,
+       "title": "באג בהורדות 71",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "71h"
+       },
+       "updatedAt": {
+        "$ago": "71h"
+       }
+      },
+      {
+       "id": "sm71",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 72",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "72h"
+       },
+       "updatedAt": {
+        "$ago": "72h"
+       }
+      },
+      {
+       "id": "sm72",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 73",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "73h"
+       },
+       "updatedAt": {
+        "$ago": "73h"
+       }
+      },
+      {
+       "id": "sm73",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 74",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "74h"
+       },
+       "updatedAt": {
+        "$ago": "74h"
+       }
+      },
+      {
+       "id": "sm74",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 75",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "75h"
+       },
+       "updatedAt": {
+        "$ago": "75h"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sidebar .show-more-rows"
+    },
+    {
+     "scroll": ".sidebar .show-more-rows"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "wait": ".sidebar .show-more-rows"
+    },
+    {
+     "scroll": ".sidebar .show-more-rows"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ShowMoreRowsAfterClick",
+   "title": "אחרי \"הצג עוד\": כל 75 הצ'אטים מוצגים והכפתור נעלם",
+   "titleEn": "After \"Show more\": all 75 chats show and the button is gone",
+   "route": "#/settings",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "KesherAI",
+       "workspace": "D:\\Projects\\KesherAI",
+       "createdAt": {
+        "$ago": "30d"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "p2",
+       "name": "טיול ליוון",
+       "createdAt": {
+        "$ago": "9d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/health",
+       "#/task-inbox?research"
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "sm0",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 1",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1h"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "sm1",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 2",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "sm2",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 3",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "3h"
+       },
+       "updatedAt": {
+        "$ago": "3h"
+       }
+      },
+      {
+       "id": "sm3",
+       "projectId": null,
+       "title": "מלונות באתונה 4",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "4h"
+       },
+       "updatedAt": {
+        "$ago": "4h"
+       }
+      },
+      {
+       "id": "sm4",
+       "projectId": null,
+       "title": "באג בהורדות 5",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5h"
+       },
+       "updatedAt": {
+        "$ago": "5h"
+       }
+      },
+      {
+       "id": "sm5",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 6",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "6h"
+       },
+       "updatedAt": {
+        "$ago": "6h"
+       }
+      },
+      {
+       "id": "sm6",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 7",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "7h"
+       },
+       "updatedAt": {
+        "$ago": "7h"
+       }
+      },
+      {
+       "id": "sm7",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 8",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "8h"
+       },
+       "updatedAt": {
+        "$ago": "8h"
+       }
+      },
+      {
+       "id": "sm8",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 9",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "9h"
+       },
+       "updatedAt": {
+        "$ago": "9h"
+       }
+      },
+      {
+       "id": "sm9",
+       "projectId": null,
+       "title": "מלונות באתונה 10",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "10h"
+       },
+       "updatedAt": {
+        "$ago": "10h"
+       }
+      },
+      {
+       "id": "sm10",
+       "projectId": null,
+       "title": "באג בהורדות 11",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "11h"
+       },
+       "updatedAt": {
+        "$ago": "11h"
+       }
+      },
+      {
+       "id": "sm11",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 12",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "12h"
+       },
+       "updatedAt": {
+        "$ago": "12h"
+       }
+      },
+      {
+       "id": "sm12",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 13",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "13h"
+       },
+       "updatedAt": {
+        "$ago": "13h"
+       }
+      },
+      {
+       "id": "sm13",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 14",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "14h"
+       },
+       "updatedAt": {
+        "$ago": "14h"
+       }
+      },
+      {
+       "id": "sm14",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 15",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "15h"
+       },
+       "updatedAt": {
+        "$ago": "15h"
+       }
+      },
+      {
+       "id": "sm15",
+       "projectId": null,
+       "title": "מלונות באתונה 16",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "16h"
+       },
+       "updatedAt": {
+        "$ago": "16h"
+       }
+      },
+      {
+       "id": "sm16",
+       "projectId": null,
+       "title": "באג בהורדות 17",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "17h"
+       },
+       "updatedAt": {
+        "$ago": "17h"
+       }
+      },
+      {
+       "id": "sm17",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 18",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "18h"
+       },
+       "updatedAt": {
+        "$ago": "18h"
+       }
+      },
+      {
+       "id": "sm18",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 19",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "19h"
+       },
+       "updatedAt": {
+        "$ago": "19h"
+       }
+      },
+      {
+       "id": "sm19",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 20",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "20h"
+       },
+       "updatedAt": {
+        "$ago": "20h"
+       }
+      },
+      {
+       "id": "sm20",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 21",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "21h"
+       },
+       "updatedAt": {
+        "$ago": "21h"
+       }
+      },
+      {
+       "id": "sm21",
+       "projectId": null,
+       "title": "מלונות באתונה 22",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "22h"
+       },
+       "updatedAt": {
+        "$ago": "22h"
+       }
+      },
+      {
+       "id": "sm22",
+       "projectId": null,
+       "title": "באג בהורדות 23",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "23h"
+       },
+       "updatedAt": {
+        "$ago": "23h"
+       }
+      },
+      {
+       "id": "sm23",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 24",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "24h"
+       },
+       "updatedAt": {
+        "$ago": "24h"
+       }
+      },
+      {
+       "id": "sm24",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 25",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "25h"
+       },
+       "updatedAt": {
+        "$ago": "25h"
+       }
+      },
+      {
+       "id": "sm25",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 26",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "26h"
+       },
+       "updatedAt": {
+        "$ago": "26h"
+       }
+      },
+      {
+       "id": "sm26",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 27",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "27h"
+       },
+       "updatedAt": {
+        "$ago": "27h"
+       }
+      },
+      {
+       "id": "sm27",
+       "projectId": null,
+       "title": "מלונות באתונה 28",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "28h"
+       },
+       "updatedAt": {
+        "$ago": "28h"
+       }
+      },
+      {
+       "id": "sm28",
+       "projectId": null,
+       "title": "באג בהורדות 29",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "29h"
+       },
+       "updatedAt": {
+        "$ago": "29h"
+       }
+      },
+      {
+       "id": "sm29",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 30",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "30h"
+       },
+       "updatedAt": {
+        "$ago": "30h"
+       }
+      },
+      {
+       "id": "sm30",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 31",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "31h"
+       },
+       "updatedAt": {
+        "$ago": "31h"
+       }
+      },
+      {
+       "id": "sm31",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 32",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "32h"
+       },
+       "updatedAt": {
+        "$ago": "32h"
+       }
+      },
+      {
+       "id": "sm32",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 33",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "33h"
+       },
+       "updatedAt": {
+        "$ago": "33h"
+       }
+      },
+      {
+       "id": "sm33",
+       "projectId": null,
+       "title": "מלונות באתונה 34",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "34h"
+       },
+       "updatedAt": {
+        "$ago": "34h"
+       }
+      },
+      {
+       "id": "sm34",
+       "projectId": null,
+       "title": "באג בהורדות 35",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "35h"
+       },
+       "updatedAt": {
+        "$ago": "35h"
+       }
+      },
+      {
+       "id": "sm35",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 36",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "36h"
+       },
+       "updatedAt": {
+        "$ago": "36h"
+       }
+      },
+      {
+       "id": "sm36",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 37",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "37h"
+       },
+       "updatedAt": {
+        "$ago": "37h"
+       }
+      },
+      {
+       "id": "sm37",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 38",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "38h"
+       },
+       "updatedAt": {
+        "$ago": "38h"
+       }
+      },
+      {
+       "id": "sm38",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 39",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "39h"
+       },
+       "updatedAt": {
+        "$ago": "39h"
+       }
+      },
+      {
+       "id": "sm39",
+       "projectId": null,
+       "title": "מלונות באתונה 40",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "40h"
+       },
+       "updatedAt": {
+        "$ago": "40h"
+       }
+      },
+      {
+       "id": "sm40",
+       "projectId": null,
+       "title": "באג בהורדות 41",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "41h"
+       },
+       "updatedAt": {
+        "$ago": "41h"
+       }
+      },
+      {
+       "id": "sm41",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 42",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "42h"
+       },
+       "updatedAt": {
+        "$ago": "42h"
+       }
+      },
+      {
+       "id": "sm42",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 43",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "43h"
+       },
+       "updatedAt": {
+        "$ago": "43h"
+       }
+      },
+      {
+       "id": "sm43",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 44",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "44h"
+       },
+       "updatedAt": {
+        "$ago": "44h"
+       }
+      },
+      {
+       "id": "sm44",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 45",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "45h"
+       },
+       "updatedAt": {
+        "$ago": "45h"
+       }
+      },
+      {
+       "id": "sm45",
+       "projectId": null,
+       "title": "מלונות באתונה 46",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "46h"
+       },
+       "updatedAt": {
+        "$ago": "46h"
+       }
+      },
+      {
+       "id": "sm46",
+       "projectId": null,
+       "title": "באג בהורדות 47",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "47h"
+       },
+       "updatedAt": {
+        "$ago": "47h"
+       }
+      },
+      {
+       "id": "sm47",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 48",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "48h"
+       },
+       "updatedAt": {
+        "$ago": "48h"
+       }
+      },
+      {
+       "id": "sm48",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 49",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "49h"
+       },
+       "updatedAt": {
+        "$ago": "49h"
+       }
+      },
+      {
+       "id": "sm49",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 50",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "50h"
+       },
+       "updatedAt": {
+        "$ago": "50h"
+       }
+      },
+      {
+       "id": "sm50",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 51",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "51h"
+       },
+       "updatedAt": {
+        "$ago": "51h"
+       }
+      },
+      {
+       "id": "sm51",
+       "projectId": null,
+       "title": "מלונות באתונה 52",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "52h"
+       },
+       "updatedAt": {
+        "$ago": "52h"
+       }
+      },
+      {
+       "id": "sm52",
+       "projectId": null,
+       "title": "באג בהורדות 53",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "53h"
+       },
+       "updatedAt": {
+        "$ago": "53h"
+       }
+      },
+      {
+       "id": "sm53",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 54",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "54h"
+       },
+       "updatedAt": {
+        "$ago": "54h"
+       }
+      },
+      {
+       "id": "sm54",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 55",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "55h"
+       },
+       "updatedAt": {
+        "$ago": "55h"
+       }
+      },
+      {
+       "id": "sm55",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 56",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "56h"
+       },
+       "updatedAt": {
+        "$ago": "56h"
+       }
+      },
+      {
+       "id": "sm56",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 57",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "57h"
+       },
+       "updatedAt": {
+        "$ago": "57h"
+       }
+      },
+      {
+       "id": "sm57",
+       "projectId": null,
+       "title": "מלונות באתונה 58",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "58h"
+       },
+       "updatedAt": {
+        "$ago": "58h"
+       }
+      },
+      {
+       "id": "sm58",
+       "projectId": null,
+       "title": "באג בהורדות 59",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "59h"
+       },
+       "updatedAt": {
+        "$ago": "59h"
+       }
+      },
+      {
+       "id": "sm59",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 60",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "60h"
+       },
+       "updatedAt": {
+        "$ago": "60h"
+       }
+      },
+      {
+       "id": "sm60",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 61",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "61h"
+       },
+       "updatedAt": {
+        "$ago": "61h"
+       }
+      },
+      {
+       "id": "sm61",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 62",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "62h"
+       },
+       "updatedAt": {
+        "$ago": "62h"
+       }
+      },
+      {
+       "id": "sm62",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 63",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "63h"
+       },
+       "updatedAt": {
+        "$ago": "63h"
+       }
+      },
+      {
+       "id": "sm63",
+       "projectId": null,
+       "title": "מלונות באתונה 64",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "64h"
+       },
+       "updatedAt": {
+        "$ago": "64h"
+       }
+      },
+      {
+       "id": "sm64",
+       "projectId": null,
+       "title": "באג בהורדות 65",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "65h"
+       },
+       "updatedAt": {
+        "$ago": "65h"
+       }
+      },
+      {
+       "id": "sm65",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 66",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "66h"
+       },
+       "updatedAt": {
+        "$ago": "66h"
+       }
+      },
+      {
+       "id": "sm66",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 67",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "67h"
+       },
+       "updatedAt": {
+        "$ago": "67h"
+       }
+      },
+      {
+       "id": "sm67",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 68",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "68h"
+       },
+       "updatedAt": {
+        "$ago": "68h"
+       }
+      },
+      {
+       "id": "sm68",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 69",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "69h"
+       },
+       "updatedAt": {
+        "$ago": "69h"
+       }
+      },
+      {
+       "id": "sm69",
+       "projectId": null,
+       "title": "מלונות באתונה 70",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "70h"
+       },
+       "updatedAt": {
+        "$ago": "70h"
+       }
+      },
+      {
+       "id": "sm70",
+       "projectId": null,
+       "title": "באג בהורדות 71",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "71h"
+       },
+       "updatedAt": {
+        "$ago": "71h"
+       }
+      },
+      {
+       "id": "sm71",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 72",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "72h"
+       },
+       "updatedAt": {
+        "$ago": "72h"
+       }
+      },
+      {
+       "id": "sm72",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 73",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "73h"
+       },
+       "updatedAt": {
+        "$ago": "73h"
+       }
+      },
+      {
+       "id": "sm73",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 74",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "74h"
+       },
+       "updatedAt": {
+        "$ago": "74h"
+       }
+      },
+      {
+       "id": "sm74",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 75",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "75h"
+       },
+       "updatedAt": {
+        "$ago": "75h"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sidebar .show-more-rows"
+    },
+    {
+     "scroll": ".sidebar .show-more-rows"
+    },
+    {
+     "click": ".sidebar .show-more-rows"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "wait": ".sidebar .show-more-rows"
+    },
+    {
+     "scroll": ".sidebar .show-more-rows"
+    },
+    {
+     "click": ".sidebar .show-more-rows"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ShowMoreRowsNone",
+   "title": "רשימה קצרה (12 צ'אטים): אין כפתור \"הצג עוד\" בכלל — הכפתור מופיע רק כשיש שורות מוסתרות",
+   "titleEn": "A short list (12 chats): no \"Show more\" button at all — it shows only when rows are hidden",
+   "route": "#/settings",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "KesherAI",
+       "workspace": "D:\\Projects\\KesherAI",
+       "createdAt": {
+        "$ago": "30d"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "p2",
+       "name": "טיול ליוון",
+       "createdAt": {
+        "$ago": "9d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/health",
+       "#/task-inbox?research"
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "sm0",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 1",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1h"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "sm1",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 2",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "sm2",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 3",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "3h"
+       },
+       "updatedAt": {
+        "$ago": "3h"
+       }
+      },
+      {
+       "id": "sm3",
+       "projectId": null,
+       "title": "מלונות באתונה 4",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "4h"
+       },
+       "updatedAt": {
+        "$ago": "4h"
+       }
+      },
+      {
+       "id": "sm4",
+       "projectId": null,
+       "title": "באג בהורדות 5",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5h"
+       },
+       "updatedAt": {
+        "$ago": "5h"
+       }
+      },
+      {
+       "id": "sm5",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 6",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "6h"
+       },
+       "updatedAt": {
+        "$ago": "6h"
+       }
+      },
+      {
+       "id": "sm6",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 7",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "7h"
+       },
+       "updatedAt": {
+        "$ago": "7h"
+       }
+      },
+      {
+       "id": "sm7",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 8",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "8h"
+       },
+       "updatedAt": {
+        "$ago": "8h"
+       }
+      },
+      {
+       "id": "sm8",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 9",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "9h"
+       },
+       "updatedAt": {
+        "$ago": "9h"
+       }
+      },
+      {
+       "id": "sm9",
+       "projectId": null,
+       "title": "מלונות באתונה 10",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "10h"
+       },
+       "updatedAt": {
+        "$ago": "10h"
+       }
+      },
+      {
+       "id": "sm10",
+       "projectId": null,
+       "title": "באג בהורדות 11",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "11h"
+       },
+       "updatedAt": {
+        "$ago": "11h"
+       }
+      },
+      {
+       "id": "sm11",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 12",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "12h"
+       },
+       "updatedAt": {
+        "$ago": "12h"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sidebar .section-head"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ShowMoreRowsLoading",
+   "title": "רשימת הצ'אטים עוד נטענת: אין שורות ואין \"הצג עוד\" עד שהרשימה מגיעה",
+   "titleEn": "The chat list is still loading: no rows and no \"Show more\" until the list arrives",
+   "route": "#/settings",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "KesherAI",
+       "workspace": "D:\\Projects\\KesherAI",
+       "createdAt": {
+        "$ago": "30d"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "p2",
+       "name": "טיול ליוון",
+       "createdAt": {
+        "$ago": "9d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/health",
+       "#/task-inbox?research"
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "sm0",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 1",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1h"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "sm1",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 2",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "sm2",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 3",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "3h"
+       },
+       "updatedAt": {
+        "$ago": "3h"
+       }
+      },
+      {
+       "id": "sm3",
+       "projectId": null,
+       "title": "מלונות באתונה 4",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "4h"
+       },
+       "updatedAt": {
+        "$ago": "4h"
+       }
+      },
+      {
+       "id": "sm4",
+       "projectId": null,
+       "title": "באג בהורדות 5",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5h"
+       },
+       "updatedAt": {
+        "$ago": "5h"
+       }
+      },
+      {
+       "id": "sm5",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 6",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "6h"
+       },
+       "updatedAt": {
+        "$ago": "6h"
+       }
+      },
+      {
+       "id": "sm6",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 7",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "7h"
+       },
+       "updatedAt": {
+        "$ago": "7h"
+       }
+      },
+      {
+       "id": "sm7",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 8",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "8h"
+       },
+       "updatedAt": {
+        "$ago": "8h"
+       }
+      },
+      {
+       "id": "sm8",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 9",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "9h"
+       },
+       "updatedAt": {
+        "$ago": "9h"
+       }
+      },
+      {
+       "id": "sm9",
+       "projectId": null,
+       "title": "מלונות באתונה 10",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "10h"
+       },
+       "updatedAt": {
+        "$ago": "10h"
+       }
+      },
+      {
+       "id": "sm10",
+       "projectId": null,
+       "title": "באג בהורדות 11",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "11h"
+       },
+       "updatedAt": {
+        "$ago": "11h"
+       }
+      },
+      {
+       "id": "sm11",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 12",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "12h"
+       },
+       "updatedAt": {
+        "$ago": "12h"
+       }
+      },
+      {
+       "id": "sm12",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 13",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "13h"
+       },
+       "updatedAt": {
+        "$ago": "13h"
+       }
+      },
+      {
+       "id": "sm13",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 14",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "14h"
+       },
+       "updatedAt": {
+        "$ago": "14h"
+       }
+      },
+      {
+       "id": "sm14",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 15",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "15h"
+       },
+       "updatedAt": {
+        "$ago": "15h"
+       }
+      },
+      {
+       "id": "sm15",
+       "projectId": null,
+       "title": "מלונות באתונה 16",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "16h"
+       },
+       "updatedAt": {
+        "$ago": "16h"
+       }
+      },
+      {
+       "id": "sm16",
+       "projectId": null,
+       "title": "באג בהורדות 17",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "17h"
+       },
+       "updatedAt": {
+        "$ago": "17h"
+       }
+      },
+      {
+       "id": "sm17",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 18",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "18h"
+       },
+       "updatedAt": {
+        "$ago": "18h"
+       }
+      },
+      {
+       "id": "sm18",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 19",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "19h"
+       },
+       "updatedAt": {
+        "$ago": "19h"
+       }
+      },
+      {
+       "id": "sm19",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 20",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "20h"
+       },
+       "updatedAt": {
+        "$ago": "20h"
+       }
+      },
+      {
+       "id": "sm20",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 21",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "21h"
+       },
+       "updatedAt": {
+        "$ago": "21h"
+       }
+      },
+      {
+       "id": "sm21",
+       "projectId": null,
+       "title": "מלונות באתונה 22",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "22h"
+       },
+       "updatedAt": {
+        "$ago": "22h"
+       }
+      },
+      {
+       "id": "sm22",
+       "projectId": null,
+       "title": "באג בהורדות 23",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "23h"
+       },
+       "updatedAt": {
+        "$ago": "23h"
+       }
+      },
+      {
+       "id": "sm23",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 24",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "24h"
+       },
+       "updatedAt": {
+        "$ago": "24h"
+       }
+      },
+      {
+       "id": "sm24",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 25",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "25h"
+       },
+       "updatedAt": {
+        "$ago": "25h"
+       }
+      },
+      {
+       "id": "sm25",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 26",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "26h"
+       },
+       "updatedAt": {
+        "$ago": "26h"
+       }
+      },
+      {
+       "id": "sm26",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 27",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "27h"
+       },
+       "updatedAt": {
+        "$ago": "27h"
+       }
+      },
+      {
+       "id": "sm27",
+       "projectId": null,
+       "title": "מלונות באתונה 28",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "28h"
+       },
+       "updatedAt": {
+        "$ago": "28h"
+       }
+      },
+      {
+       "id": "sm28",
+       "projectId": null,
+       "title": "באג בהורדות 29",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "29h"
+       },
+       "updatedAt": {
+        "$ago": "29h"
+       }
+      },
+      {
+       "id": "sm29",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 30",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "30h"
+       },
+       "updatedAt": {
+        "$ago": "30h"
+       }
+      },
+      {
+       "id": "sm30",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 31",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "31h"
+       },
+       "updatedAt": {
+        "$ago": "31h"
+       }
+      },
+      {
+       "id": "sm31",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 32",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "32h"
+       },
+       "updatedAt": {
+        "$ago": "32h"
+       }
+      },
+      {
+       "id": "sm32",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 33",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "33h"
+       },
+       "updatedAt": {
+        "$ago": "33h"
+       }
+      },
+      {
+       "id": "sm33",
+       "projectId": null,
+       "title": "מלונות באתונה 34",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "34h"
+       },
+       "updatedAt": {
+        "$ago": "34h"
+       }
+      },
+      {
+       "id": "sm34",
+       "projectId": null,
+       "title": "באג בהורדות 35",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "35h"
+       },
+       "updatedAt": {
+        "$ago": "35h"
+       }
+      },
+      {
+       "id": "sm35",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 36",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "36h"
+       },
+       "updatedAt": {
+        "$ago": "36h"
+       }
+      },
+      {
+       "id": "sm36",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 37",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "37h"
+       },
+       "updatedAt": {
+        "$ago": "37h"
+       }
+      },
+      {
+       "id": "sm37",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 38",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "38h"
+       },
+       "updatedAt": {
+        "$ago": "38h"
+       }
+      },
+      {
+       "id": "sm38",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 39",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "39h"
+       },
+       "updatedAt": {
+        "$ago": "39h"
+       }
+      },
+      {
+       "id": "sm39",
+       "projectId": null,
+       "title": "מלונות באתונה 40",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "40h"
+       },
+       "updatedAt": {
+        "$ago": "40h"
+       }
+      },
+      {
+       "id": "sm40",
+       "projectId": null,
+       "title": "באג בהורדות 41",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "41h"
+       },
+       "updatedAt": {
+        "$ago": "41h"
+       }
+      },
+      {
+       "id": "sm41",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 42",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "42h"
+       },
+       "updatedAt": {
+        "$ago": "42h"
+       }
+      },
+      {
+       "id": "sm42",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 43",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "43h"
+       },
+       "updatedAt": {
+        "$ago": "43h"
+       }
+      },
+      {
+       "id": "sm43",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 44",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "44h"
+       },
+       "updatedAt": {
+        "$ago": "44h"
+       }
+      },
+      {
+       "id": "sm44",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 45",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "45h"
+       },
+       "updatedAt": {
+        "$ago": "45h"
+       }
+      },
+      {
+       "id": "sm45",
+       "projectId": null,
+       "title": "מלונות באתונה 46",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "46h"
+       },
+       "updatedAt": {
+        "$ago": "46h"
+       }
+      },
+      {
+       "id": "sm46",
+       "projectId": null,
+       "title": "באג בהורדות 47",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "47h"
+       },
+       "updatedAt": {
+        "$ago": "47h"
+       }
+      },
+      {
+       "id": "sm47",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 48",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "48h"
+       },
+       "updatedAt": {
+        "$ago": "48h"
+       }
+      },
+      {
+       "id": "sm48",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 49",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "49h"
+       },
+       "updatedAt": {
+        "$ago": "49h"
+       }
+      },
+      {
+       "id": "sm49",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 50",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "50h"
+       },
+       "updatedAt": {
+        "$ago": "50h"
+       }
+      },
+      {
+       "id": "sm50",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 51",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "51h"
+       },
+       "updatedAt": {
+        "$ago": "51h"
+       }
+      },
+      {
+       "id": "sm51",
+       "projectId": null,
+       "title": "מלונות באתונה 52",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "52h"
+       },
+       "updatedAt": {
+        "$ago": "52h"
+       }
+      },
+      {
+       "id": "sm52",
+       "projectId": null,
+       "title": "באג בהורדות 53",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "53h"
+       },
+       "updatedAt": {
+        "$ago": "53h"
+       }
+      },
+      {
+       "id": "sm53",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 54",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "54h"
+       },
+       "updatedAt": {
+        "$ago": "54h"
+       }
+      },
+      {
+       "id": "sm54",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 55",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "55h"
+       },
+       "updatedAt": {
+        "$ago": "55h"
+       }
+      },
+      {
+       "id": "sm55",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 56",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "56h"
+       },
+       "updatedAt": {
+        "$ago": "56h"
+       }
+      },
+      {
+       "id": "sm56",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 57",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "57h"
+       },
+       "updatedAt": {
+        "$ago": "57h"
+       }
+      },
+      {
+       "id": "sm57",
+       "projectId": null,
+       "title": "מלונות באתונה 58",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "58h"
+       },
+       "updatedAt": {
+        "$ago": "58h"
+       }
+      },
+      {
+       "id": "sm58",
+       "projectId": null,
+       "title": "באג בהורדות 59",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "59h"
+       },
+       "updatedAt": {
+        "$ago": "59h"
+       }
+      },
+      {
+       "id": "sm59",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 60",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "60h"
+       },
+       "updatedAt": {
+        "$ago": "60h"
+       }
+      },
+      {
+       "id": "sm60",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 61",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "61h"
+       },
+       "updatedAt": {
+        "$ago": "61h"
+       }
+      },
+      {
+       "id": "sm61",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 62",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "62h"
+       },
+       "updatedAt": {
+        "$ago": "62h"
+       }
+      },
+      {
+       "id": "sm62",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 63",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "63h"
+       },
+       "updatedAt": {
+        "$ago": "63h"
+       }
+      },
+      {
+       "id": "sm63",
+       "projectId": null,
+       "title": "מלונות באתונה 64",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "64h"
+       },
+       "updatedAt": {
+        "$ago": "64h"
+       }
+      },
+      {
+       "id": "sm64",
+       "projectId": null,
+       "title": "באג בהורדות 65",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "65h"
+       },
+       "updatedAt": {
+        "$ago": "65h"
+       }
+      },
+      {
+       "id": "sm65",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 66",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "66h"
+       },
+       "updatedAt": {
+        "$ago": "66h"
+       }
+      },
+      {
+       "id": "sm66",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 67",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "67h"
+       },
+       "updatedAt": {
+        "$ago": "67h"
+       }
+      },
+      {
+       "id": "sm67",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 68",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "68h"
+       },
+       "updatedAt": {
+        "$ago": "68h"
+       }
+      },
+      {
+       "id": "sm68",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 69",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "69h"
+       },
+       "updatedAt": {
+        "$ago": "69h"
+       }
+      },
+      {
+       "id": "sm69",
+       "projectId": null,
+       "title": "מלונות באתונה 70",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "70h"
+       },
+       "updatedAt": {
+        "$ago": "70h"
+       }
+      },
+      {
+       "id": "sm70",
+       "projectId": null,
+       "title": "באג בהורדות 71",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "71h"
+       },
+       "updatedAt": {
+        "$ago": "71h"
+       }
+      },
+      {
+       "id": "sm71",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 72",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "72h"
+       },
+       "updatedAt": {
+        "$ago": "72h"
+       }
+      },
+      {
+       "id": "sm72",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון 73",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "73h"
+       },
+       "updatedAt": {
+        "$ago": "73h"
+       }
+      },
+      {
+       "id": "sm73",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 74",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "74h"
+       },
+       "updatedAt": {
+        "$ago": "74h"
+       }
+      },
+      {
+       "id": "sm74",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 75",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "75h"
+       },
+       "updatedAt": {
+        "$ago": "75h"
+       }
+      }
+     ],
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ShowMoreRowsError",
+   "title": "רשימת הצ'אטים לא נטענה (500): אין שורות ולכן אין \"הצג עוד\"",
+   "titleEn": "The chat list does not load (500): no rows, so no \"Show more\"",
+   "route": "#/settings",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "KesherAI",
+       "workspace": "D:\\Projects\\KesherAI",
+       "createdAt": {
+        "$ago": "30d"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "p2",
+       "name": "טיול ליוון",
+       "createdAt": {
+        "$ago": "9d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/health",
+       "#/task-inbox?research"
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "list failed"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ShowMoreRowsLongHebrew",
+   "title": "140 צ'אטים עם כותרות ארוכות בעברית: \"הצג עוד (80 נוספים)\" בשורה אחת מתחת לכותרות שנחתכות",
+   "titleEn": "140 chats with long Hebrew titles: \"Show more (80 more)\" on one line under the clipped titles",
+   "route": "#/settings",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "KesherAI",
+       "workspace": "D:\\Projects\\KesherAI",
+       "createdAt": {
+        "$ago": "30d"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "p2",
+       "name": "טיול ליוון",
+       "createdAt": {
+        "$ago": "9d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/health",
+       "#/task-inbox?research"
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "sm0",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (1)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1h"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "sm1",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 2",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "sm2",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 3",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "3h"
+       },
+       "updatedAt": {
+        "$ago": "3h"
+       }
+      },
+      {
+       "id": "sm3",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (4)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "4h"
+       },
+       "updatedAt": {
+        "$ago": "4h"
+       }
+      },
+      {
+       "id": "sm4",
+       "projectId": null,
+       "title": "באג בהורדות 5",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5h"
+       },
+       "updatedAt": {
+        "$ago": "5h"
+       }
+      },
+      {
+       "id": "sm5",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 6",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "6h"
+       },
+       "updatedAt": {
+        "$ago": "6h"
+       }
+      },
+      {
+       "id": "sm6",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (7)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "7h"
+       },
+       "updatedAt": {
+        "$ago": "7h"
+       }
+      },
+      {
+       "id": "sm7",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 8",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "8h"
+       },
+       "updatedAt": {
+        "$ago": "8h"
+       }
+      },
+      {
+       "id": "sm8",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 9",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "9h"
+       },
+       "updatedAt": {
+        "$ago": "9h"
+       }
+      },
+      {
+       "id": "sm9",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (10)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "10h"
+       },
+       "updatedAt": {
+        "$ago": "10h"
+       }
+      },
+      {
+       "id": "sm10",
+       "projectId": null,
+       "title": "באג בהורדות 11",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "11h"
+       },
+       "updatedAt": {
+        "$ago": "11h"
+       }
+      },
+      {
+       "id": "sm11",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 12",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "12h"
+       },
+       "updatedAt": {
+        "$ago": "12h"
+       }
+      },
+      {
+       "id": "sm12",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (13)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "13h"
+       },
+       "updatedAt": {
+        "$ago": "13h"
+       }
+      },
+      {
+       "id": "sm13",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 14",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "14h"
+       },
+       "updatedAt": {
+        "$ago": "14h"
+       }
+      },
+      {
+       "id": "sm14",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 15",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "15h"
+       },
+       "updatedAt": {
+        "$ago": "15h"
+       }
+      },
+      {
+       "id": "sm15",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (16)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "16h"
+       },
+       "updatedAt": {
+        "$ago": "16h"
+       }
+      },
+      {
+       "id": "sm16",
+       "projectId": null,
+       "title": "באג בהורדות 17",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "17h"
+       },
+       "updatedAt": {
+        "$ago": "17h"
+       }
+      },
+      {
+       "id": "sm17",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 18",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "18h"
+       },
+       "updatedAt": {
+        "$ago": "18h"
+       }
+      },
+      {
+       "id": "sm18",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (19)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "19h"
+       },
+       "updatedAt": {
+        "$ago": "19h"
+       }
+      },
+      {
+       "id": "sm19",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 20",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "20h"
+       },
+       "updatedAt": {
+        "$ago": "20h"
+       }
+      },
+      {
+       "id": "sm20",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 21",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "21h"
+       },
+       "updatedAt": {
+        "$ago": "21h"
+       }
+      },
+      {
+       "id": "sm21",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (22)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "22h"
+       },
+       "updatedAt": {
+        "$ago": "22h"
+       }
+      },
+      {
+       "id": "sm22",
+       "projectId": null,
+       "title": "באג בהורדות 23",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "23h"
+       },
+       "updatedAt": {
+        "$ago": "23h"
+       }
+      },
+      {
+       "id": "sm23",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 24",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "24h"
+       },
+       "updatedAt": {
+        "$ago": "24h"
+       }
+      },
+      {
+       "id": "sm24",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (25)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "25h"
+       },
+       "updatedAt": {
+        "$ago": "25h"
+       }
+      },
+      {
+       "id": "sm25",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 26",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "26h"
+       },
+       "updatedAt": {
+        "$ago": "26h"
+       }
+      },
+      {
+       "id": "sm26",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 27",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "27h"
+       },
+       "updatedAt": {
+        "$ago": "27h"
+       }
+      },
+      {
+       "id": "sm27",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (28)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "28h"
+       },
+       "updatedAt": {
+        "$ago": "28h"
+       }
+      },
+      {
+       "id": "sm28",
+       "projectId": null,
+       "title": "באג בהורדות 29",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "29h"
+       },
+       "updatedAt": {
+        "$ago": "29h"
+       }
+      },
+      {
+       "id": "sm29",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 30",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "30h"
+       },
+       "updatedAt": {
+        "$ago": "30h"
+       }
+      },
+      {
+       "id": "sm30",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (31)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "31h"
+       },
+       "updatedAt": {
+        "$ago": "31h"
+       }
+      },
+      {
+       "id": "sm31",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 32",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "32h"
+       },
+       "updatedAt": {
+        "$ago": "32h"
+       }
+      },
+      {
+       "id": "sm32",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 33",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "33h"
+       },
+       "updatedAt": {
+        "$ago": "33h"
+       }
+      },
+      {
+       "id": "sm33",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (34)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "34h"
+       },
+       "updatedAt": {
+        "$ago": "34h"
+       }
+      },
+      {
+       "id": "sm34",
+       "projectId": null,
+       "title": "באג בהורדות 35",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "35h"
+       },
+       "updatedAt": {
+        "$ago": "35h"
+       }
+      },
+      {
+       "id": "sm35",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 36",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "36h"
+       },
+       "updatedAt": {
+        "$ago": "36h"
+       }
+      },
+      {
+       "id": "sm36",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (37)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "37h"
+       },
+       "updatedAt": {
+        "$ago": "37h"
+       }
+      },
+      {
+       "id": "sm37",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 38",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "38h"
+       },
+       "updatedAt": {
+        "$ago": "38h"
+       }
+      },
+      {
+       "id": "sm38",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 39",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "39h"
+       },
+       "updatedAt": {
+        "$ago": "39h"
+       }
+      },
+      {
+       "id": "sm39",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (40)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "40h"
+       },
+       "updatedAt": {
+        "$ago": "40h"
+       }
+      },
+      {
+       "id": "sm40",
+       "projectId": null,
+       "title": "באג בהורדות 41",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "41h"
+       },
+       "updatedAt": {
+        "$ago": "41h"
+       }
+      },
+      {
+       "id": "sm41",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 42",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "42h"
+       },
+       "updatedAt": {
+        "$ago": "42h"
+       }
+      },
+      {
+       "id": "sm42",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (43)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "43h"
+       },
+       "updatedAt": {
+        "$ago": "43h"
+       }
+      },
+      {
+       "id": "sm43",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 44",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "44h"
+       },
+       "updatedAt": {
+        "$ago": "44h"
+       }
+      },
+      {
+       "id": "sm44",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 45",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "45h"
+       },
+       "updatedAt": {
+        "$ago": "45h"
+       }
+      },
+      {
+       "id": "sm45",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (46)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "46h"
+       },
+       "updatedAt": {
+        "$ago": "46h"
+       }
+      },
+      {
+       "id": "sm46",
+       "projectId": null,
+       "title": "באג בהורדות 47",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "47h"
+       },
+       "updatedAt": {
+        "$ago": "47h"
+       }
+      },
+      {
+       "id": "sm47",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 48",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "48h"
+       },
+       "updatedAt": {
+        "$ago": "48h"
+       }
+      },
+      {
+       "id": "sm48",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (49)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "49h"
+       },
+       "updatedAt": {
+        "$ago": "49h"
+       }
+      },
+      {
+       "id": "sm49",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 50",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "50h"
+       },
+       "updatedAt": {
+        "$ago": "50h"
+       }
+      },
+      {
+       "id": "sm50",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 51",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "51h"
+       },
+       "updatedAt": {
+        "$ago": "51h"
+       }
+      },
+      {
+       "id": "sm51",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (52)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "52h"
+       },
+       "updatedAt": {
+        "$ago": "52h"
+       }
+      },
+      {
+       "id": "sm52",
+       "projectId": null,
+       "title": "באג בהורדות 53",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "53h"
+       },
+       "updatedAt": {
+        "$ago": "53h"
+       }
+      },
+      {
+       "id": "sm53",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 54",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "54h"
+       },
+       "updatedAt": {
+        "$ago": "54h"
+       }
+      },
+      {
+       "id": "sm54",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (55)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "55h"
+       },
+       "updatedAt": {
+        "$ago": "55h"
+       }
+      },
+      {
+       "id": "sm55",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 56",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "56h"
+       },
+       "updatedAt": {
+        "$ago": "56h"
+       }
+      },
+      {
+       "id": "sm56",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 57",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "57h"
+       },
+       "updatedAt": {
+        "$ago": "57h"
+       }
+      },
+      {
+       "id": "sm57",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (58)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "58h"
+       },
+       "updatedAt": {
+        "$ago": "58h"
+       }
+      },
+      {
+       "id": "sm58",
+       "projectId": null,
+       "title": "באג בהורדות 59",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "59h"
+       },
+       "updatedAt": {
+        "$ago": "59h"
+       }
+      },
+      {
+       "id": "sm59",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 60",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "60h"
+       },
+       "updatedAt": {
+        "$ago": "60h"
+       }
+      },
+      {
+       "id": "sm60",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (61)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "61h"
+       },
+       "updatedAt": {
+        "$ago": "61h"
+       }
+      },
+      {
+       "id": "sm61",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 62",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "62h"
+       },
+       "updatedAt": {
+        "$ago": "62h"
+       }
+      },
+      {
+       "id": "sm62",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 63",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "63h"
+       },
+       "updatedAt": {
+        "$ago": "63h"
+       }
+      },
+      {
+       "id": "sm63",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (64)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "64h"
+       },
+       "updatedAt": {
+        "$ago": "64h"
+       }
+      },
+      {
+       "id": "sm64",
+       "projectId": null,
+       "title": "באג בהורדות 65",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "65h"
+       },
+       "updatedAt": {
+        "$ago": "65h"
+       }
+      },
+      {
+       "id": "sm65",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 66",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "66h"
+       },
+       "updatedAt": {
+        "$ago": "66h"
+       }
+      },
+      {
+       "id": "sm66",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (67)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "67h"
+       },
+       "updatedAt": {
+        "$ago": "67h"
+       }
+      },
+      {
+       "id": "sm67",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 68",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "68h"
+       },
+       "updatedAt": {
+        "$ago": "68h"
+       }
+      },
+      {
+       "id": "sm68",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 69",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "69h"
+       },
+       "updatedAt": {
+        "$ago": "69h"
+       }
+      },
+      {
+       "id": "sm69",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (70)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "70h"
+       },
+       "updatedAt": {
+        "$ago": "70h"
+       }
+      },
+      {
+       "id": "sm70",
+       "projectId": null,
+       "title": "באג בהורדות 71",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "71h"
+       },
+       "updatedAt": {
+        "$ago": "71h"
+       }
+      },
+      {
+       "id": "sm71",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 72",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "72h"
+       },
+       "updatedAt": {
+        "$ago": "72h"
+       }
+      },
+      {
+       "id": "sm72",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (73)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "73h"
+       },
+       "updatedAt": {
+        "$ago": "73h"
+       }
+      },
+      {
+       "id": "sm73",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 74",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "74h"
+       },
+       "updatedAt": {
+        "$ago": "74h"
+       }
+      },
+      {
+       "id": "sm74",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 75",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "75h"
+       },
+       "updatedAt": {
+        "$ago": "75h"
+       }
+      },
+      {
+       "id": "sm75",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (76)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "76h"
+       },
+       "updatedAt": {
+        "$ago": "76h"
+       }
+      },
+      {
+       "id": "sm76",
+       "projectId": null,
+       "title": "באג בהורדות 77",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "77h"
+       },
+       "updatedAt": {
+        "$ago": "77h"
+       }
+      },
+      {
+       "id": "sm77",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 78",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "78h"
+       },
+       "updatedAt": {
+        "$ago": "78h"
+       }
+      },
+      {
+       "id": "sm78",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (79)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "79h"
+       },
+       "updatedAt": {
+        "$ago": "79h"
+       }
+      },
+      {
+       "id": "sm79",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 80",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "80h"
+       },
+       "updatedAt": {
+        "$ago": "80h"
+       }
+      },
+      {
+       "id": "sm80",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 81",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "81h"
+       },
+       "updatedAt": {
+        "$ago": "81h"
+       }
+      },
+      {
+       "id": "sm81",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (82)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "82h"
+       },
+       "updatedAt": {
+        "$ago": "82h"
+       }
+      },
+      {
+       "id": "sm82",
+       "projectId": null,
+       "title": "באג בהורדות 83",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "83h"
+       },
+       "updatedAt": {
+        "$ago": "83h"
+       }
+      },
+      {
+       "id": "sm83",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 84",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "84h"
+       },
+       "updatedAt": {
+        "$ago": "84h"
+       }
+      },
+      {
+       "id": "sm84",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (85)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "85h"
+       },
+       "updatedAt": {
+        "$ago": "85h"
+       }
+      },
+      {
+       "id": "sm85",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 86",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "86h"
+       },
+       "updatedAt": {
+        "$ago": "86h"
+       }
+      },
+      {
+       "id": "sm86",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 87",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "87h"
+       },
+       "updatedAt": {
+        "$ago": "87h"
+       }
+      },
+      {
+       "id": "sm87",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (88)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "88h"
+       },
+       "updatedAt": {
+        "$ago": "88h"
+       }
+      },
+      {
+       "id": "sm88",
+       "projectId": null,
+       "title": "באג בהורדות 89",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "89h"
+       },
+       "updatedAt": {
+        "$ago": "89h"
+       }
+      },
+      {
+       "id": "sm89",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 90",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "90h"
+       },
+       "updatedAt": {
+        "$ago": "90h"
+       }
+      },
+      {
+       "id": "sm90",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (91)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "91h"
+       },
+       "updatedAt": {
+        "$ago": "91h"
+       }
+      },
+      {
+       "id": "sm91",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 92",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "92h"
+       },
+       "updatedAt": {
+        "$ago": "92h"
+       }
+      },
+      {
+       "id": "sm92",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 93",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "93h"
+       },
+       "updatedAt": {
+        "$ago": "93h"
+       }
+      },
+      {
+       "id": "sm93",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (94)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "94h"
+       },
+       "updatedAt": {
+        "$ago": "94h"
+       }
+      },
+      {
+       "id": "sm94",
+       "projectId": null,
+       "title": "באג בהורדות 95",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "95h"
+       },
+       "updatedAt": {
+        "$ago": "95h"
+       }
+      },
+      {
+       "id": "sm95",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 96",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "96h"
+       },
+       "updatedAt": {
+        "$ago": "96h"
+       }
+      },
+      {
+       "id": "sm96",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (97)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "97h"
+       },
+       "updatedAt": {
+        "$ago": "97h"
+       }
+      },
+      {
+       "id": "sm97",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 98",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "98h"
+       },
+       "updatedAt": {
+        "$ago": "98h"
+       }
+      },
+      {
+       "id": "sm98",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 99",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "99h"
+       },
+       "updatedAt": {
+        "$ago": "99h"
+       }
+      },
+      {
+       "id": "sm99",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (100)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "100h"
+       },
+       "updatedAt": {
+        "$ago": "100h"
+       }
+      },
+      {
+       "id": "sm100",
+       "projectId": null,
+       "title": "באג בהורדות 101",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "101h"
+       },
+       "updatedAt": {
+        "$ago": "101h"
+       }
+      },
+      {
+       "id": "sm101",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 102",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "102h"
+       },
+       "updatedAt": {
+        "$ago": "102h"
+       }
+      },
+      {
+       "id": "sm102",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (103)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "103h"
+       },
+       "updatedAt": {
+        "$ago": "103h"
+       }
+      },
+      {
+       "id": "sm103",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 104",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "104h"
+       },
+       "updatedAt": {
+        "$ago": "104h"
+       }
+      },
+      {
+       "id": "sm104",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 105",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "105h"
+       },
+       "updatedAt": {
+        "$ago": "105h"
+       }
+      },
+      {
+       "id": "sm105",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (106)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "106h"
+       },
+       "updatedAt": {
+        "$ago": "106h"
+       }
+      },
+      {
+       "id": "sm106",
+       "projectId": null,
+       "title": "באג בהורדות 107",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "107h"
+       },
+       "updatedAt": {
+        "$ago": "107h"
+       }
+      },
+      {
+       "id": "sm107",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 108",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "108h"
+       },
+       "updatedAt": {
+        "$ago": "108h"
+       }
+      },
+      {
+       "id": "sm108",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (109)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "109h"
+       },
+       "updatedAt": {
+        "$ago": "109h"
+       }
+      },
+      {
+       "id": "sm109",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 110",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "110h"
+       },
+       "updatedAt": {
+        "$ago": "110h"
+       }
+      },
+      {
+       "id": "sm110",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 111",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "111h"
+       },
+       "updatedAt": {
+        "$ago": "111h"
+       }
+      },
+      {
+       "id": "sm111",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (112)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "112h"
+       },
+       "updatedAt": {
+        "$ago": "112h"
+       }
+      },
+      {
+       "id": "sm112",
+       "projectId": null,
+       "title": "באג בהורדות 113",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "113h"
+       },
+       "updatedAt": {
+        "$ago": "113h"
+       }
+      },
+      {
+       "id": "sm113",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 114",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "114h"
+       },
+       "updatedAt": {
+        "$ago": "114h"
+       }
+      },
+      {
+       "id": "sm114",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (115)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "115h"
+       },
+       "updatedAt": {
+        "$ago": "115h"
+       }
+      },
+      {
+       "id": "sm115",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 116",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "116h"
+       },
+       "updatedAt": {
+        "$ago": "116h"
+       }
+      },
+      {
+       "id": "sm116",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 117",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "117h"
+       },
+       "updatedAt": {
+        "$ago": "117h"
+       }
+      },
+      {
+       "id": "sm117",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (118)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "118h"
+       },
+       "updatedAt": {
+        "$ago": "118h"
+       }
+      },
+      {
+       "id": "sm118",
+       "projectId": null,
+       "title": "באג בהורדות 119",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "119h"
+       },
+       "updatedAt": {
+        "$ago": "119h"
+       }
+      },
+      {
+       "id": "sm119",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 120",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "120h"
+       },
+       "updatedAt": {
+        "$ago": "120h"
+       }
+      },
+      {
+       "id": "sm120",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (121)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "121h"
+       },
+       "updatedAt": {
+        "$ago": "121h"
+       }
+      },
+      {
+       "id": "sm121",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 122",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "122h"
+       },
+       "updatedAt": {
+        "$ago": "122h"
+       }
+      },
+      {
+       "id": "sm122",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 123",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "123h"
+       },
+       "updatedAt": {
+        "$ago": "123h"
+       }
+      },
+      {
+       "id": "sm123",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (124)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "124h"
+       },
+       "updatedAt": {
+        "$ago": "124h"
+       }
+      },
+      {
+       "id": "sm124",
+       "projectId": null,
+       "title": "באג בהורדות 125",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "125h"
+       },
+       "updatedAt": {
+        "$ago": "125h"
+       }
+      },
+      {
+       "id": "sm125",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 126",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "126h"
+       },
+       "updatedAt": {
+        "$ago": "126h"
+       }
+      },
+      {
+       "id": "sm126",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (127)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "127h"
+       },
+       "updatedAt": {
+        "$ago": "127h"
+       }
+      },
+      {
+       "id": "sm127",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 128",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "128h"
+       },
+       "updatedAt": {
+        "$ago": "128h"
+       }
+      },
+      {
+       "id": "sm128",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 129",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "129h"
+       },
+       "updatedAt": {
+        "$ago": "129h"
+       }
+      },
+      {
+       "id": "sm129",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (130)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "130h"
+       },
+       "updatedAt": {
+        "$ago": "130h"
+       }
+      },
+      {
+       "id": "sm130",
+       "projectId": null,
+       "title": "באג בהורדות 131",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "131h"
+       },
+       "updatedAt": {
+        "$ago": "131h"
+       }
+      },
+      {
+       "id": "sm131",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 132",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "132h"
+       },
+       "updatedAt": {
+        "$ago": "132h"
+       }
+      },
+      {
+       "id": "sm132",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (133)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "133h"
+       },
+       "updatedAt": {
+        "$ago": "133h"
+       }
+      },
+      {
+       "id": "sm133",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 134",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "134h"
+       },
+       "updatedAt": {
+        "$ago": "134h"
+       }
+      },
+      {
+       "id": "sm134",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק 135",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "135h"
+       },
+       "updatedAt": {
+        "$ago": "135h"
+       }
+      },
+      {
+       "id": "sm135",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (136)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "136h"
+       },
+       "updatedAt": {
+        "$ago": "136h"
+       }
+      },
+      {
+       "id": "sm136",
+       "projectId": null,
+       "title": "באג בהורדות 137",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "137h"
+       },
+       "updatedAt": {
+        "$ago": "137h"
+       }
+      },
+      {
+       "id": "sm137",
+       "projectId": null,
+       "title": "מחקר מנועי הקראה 138",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "138h"
+       },
+       "updatedAt": {
+        "$ago": "138h"
+       }
+      },
+      {
+       "id": "sm138",
+       "projectId": null,
+       "title": "שיחה ארוכה מאוד על תכנון כל הטיול ליוון כולל טיסות, מלונות, השכרת רכב ומסעדות בכל אחד מהאיים (139)",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "139h"
+       },
+       "updatedAt": {
+        "$ago": "139h"
+       }
+      },
+      {
+       "id": "sm139",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות 140",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "140h"
+       },
+       "updatedAt": {
+        "$ago": "140h"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sidebar .show-more-rows"
+    },
+    {
+     "scroll": ".sidebar .show-more-rows"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "wait": ".sidebar .show-more-rows"
+    },
+    {
+     "scroll": ".sidebar .show-more-rows"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ShowMoreRowsEnglish",
+   "title": "הכפתור באנגלית: \"Show more (15 more)\" בסוף רשימת Recents",
+   "titleEn": "The button in English: \"Show more (15 more)\" at the end of the Recents list",
+   "route": "#/settings",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "KesherAI",
+       "workspace": "D:\\Projects\\KesherAI",
+       "createdAt": {
+        "$ago": "30d"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "p2",
+       "name": "טיול ליוון",
+       "createdAt": {
+        "$ago": "9d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/health",
+       "#/task-inbox?research"
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "sm0",
+       "projectId": null,
+       "title": "Greece trip plan 1",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1h"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "sm1",
+       "projectId": null,
+       "title": "Team meeting summary 2",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "sm2",
+       "projectId": null,
+       "title": "Ideas for the next level 3",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "3h"
+       },
+       "updatedAt": {
+        "$ago": "3h"
+       }
+      },
+      {
+       "id": "sm3",
+       "projectId": null,
+       "title": "Hotels in Athens 4",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "4h"
+       },
+       "updatedAt": {
+        "$ago": "4h"
+       }
+      },
+      {
+       "id": "sm4",
+       "projectId": null,
+       "title": "Downloads bug 5",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5h"
+       },
+       "updatedAt": {
+        "$ago": "5h"
+       }
+      },
+      {
+       "id": "sm5",
+       "projectId": null,
+       "title": "TTS engines research 6",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "6h"
+       },
+       "updatedAt": {
+        "$ago": "6h"
+       }
+      },
+      {
+       "id": "sm6",
+       "projectId": null,
+       "title": "Greece trip plan 7",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "7h"
+       },
+       "updatedAt": {
+        "$ago": "7h"
+       }
+      },
+      {
+       "id": "sm7",
+       "projectId": null,
+       "title": "Team meeting summary 8",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "8h"
+       },
+       "updatedAt": {
+        "$ago": "8h"
+       }
+      },
+      {
+       "id": "sm8",
+       "projectId": null,
+       "title": "Ideas for the next level 9",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "9h"
+       },
+       "updatedAt": {
+        "$ago": "9h"
+       }
+      },
+      {
+       "id": "sm9",
+       "projectId": null,
+       "title": "Hotels in Athens 10",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "10h"
+       },
+       "updatedAt": {
+        "$ago": "10h"
+       }
+      },
+      {
+       "id": "sm10",
+       "projectId": null,
+       "title": "Downloads bug 11",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "11h"
+       },
+       "updatedAt": {
+        "$ago": "11h"
+       }
+      },
+      {
+       "id": "sm11",
+       "projectId": null,
+       "title": "TTS engines research 12",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "12h"
+       },
+       "updatedAt": {
+        "$ago": "12h"
+       }
+      },
+      {
+       "id": "sm12",
+       "projectId": null,
+       "title": "Greece trip plan 13",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "13h"
+       },
+       "updatedAt": {
+        "$ago": "13h"
+       }
+      },
+      {
+       "id": "sm13",
+       "projectId": null,
+       "title": "Team meeting summary 14",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "14h"
+       },
+       "updatedAt": {
+        "$ago": "14h"
+       }
+      },
+      {
+       "id": "sm14",
+       "projectId": null,
+       "title": "Ideas for the next level 15",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "15h"
+       },
+       "updatedAt": {
+        "$ago": "15h"
+       }
+      },
+      {
+       "id": "sm15",
+       "projectId": null,
+       "title": "Hotels in Athens 16",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "16h"
+       },
+       "updatedAt": {
+        "$ago": "16h"
+       }
+      },
+      {
+       "id": "sm16",
+       "projectId": null,
+       "title": "Downloads bug 17",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "17h"
+       },
+       "updatedAt": {
+        "$ago": "17h"
+       }
+      },
+      {
+       "id": "sm17",
+       "projectId": null,
+       "title": "TTS engines research 18",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "18h"
+       },
+       "updatedAt": {
+        "$ago": "18h"
+       }
+      },
+      {
+       "id": "sm18",
+       "projectId": null,
+       "title": "Greece trip plan 19",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "19h"
+       },
+       "updatedAt": {
+        "$ago": "19h"
+       }
+      },
+      {
+       "id": "sm19",
+       "projectId": null,
+       "title": "Team meeting summary 20",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "20h"
+       },
+       "updatedAt": {
+        "$ago": "20h"
+       }
+      },
+      {
+       "id": "sm20",
+       "projectId": null,
+       "title": "Ideas for the next level 21",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "21h"
+       },
+       "updatedAt": {
+        "$ago": "21h"
+       }
+      },
+      {
+       "id": "sm21",
+       "projectId": null,
+       "title": "Hotels in Athens 22",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "22h"
+       },
+       "updatedAt": {
+        "$ago": "22h"
+       }
+      },
+      {
+       "id": "sm22",
+       "projectId": null,
+       "title": "Downloads bug 23",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "23h"
+       },
+       "updatedAt": {
+        "$ago": "23h"
+       }
+      },
+      {
+       "id": "sm23",
+       "projectId": null,
+       "title": "TTS engines research 24",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "24h"
+       },
+       "updatedAt": {
+        "$ago": "24h"
+       }
+      },
+      {
+       "id": "sm24",
+       "projectId": null,
+       "title": "Greece trip plan 25",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "25h"
+       },
+       "updatedAt": {
+        "$ago": "25h"
+       }
+      },
+      {
+       "id": "sm25",
+       "projectId": null,
+       "title": "Team meeting summary 26",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "26h"
+       },
+       "updatedAt": {
+        "$ago": "26h"
+       }
+      },
+      {
+       "id": "sm26",
+       "projectId": null,
+       "title": "Ideas for the next level 27",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "27h"
+       },
+       "updatedAt": {
+        "$ago": "27h"
+       }
+      },
+      {
+       "id": "sm27",
+       "projectId": null,
+       "title": "Hotels in Athens 28",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "28h"
+       },
+       "updatedAt": {
+        "$ago": "28h"
+       }
+      },
+      {
+       "id": "sm28",
+       "projectId": null,
+       "title": "Downloads bug 29",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "29h"
+       },
+       "updatedAt": {
+        "$ago": "29h"
+       }
+      },
+      {
+       "id": "sm29",
+       "projectId": null,
+       "title": "TTS engines research 30",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "30h"
+       },
+       "updatedAt": {
+        "$ago": "30h"
+       }
+      },
+      {
+       "id": "sm30",
+       "projectId": null,
+       "title": "Greece trip plan 31",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "31h"
+       },
+       "updatedAt": {
+        "$ago": "31h"
+       }
+      },
+      {
+       "id": "sm31",
+       "projectId": null,
+       "title": "Team meeting summary 32",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "32h"
+       },
+       "updatedAt": {
+        "$ago": "32h"
+       }
+      },
+      {
+       "id": "sm32",
+       "projectId": null,
+       "title": "Ideas for the next level 33",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "33h"
+       },
+       "updatedAt": {
+        "$ago": "33h"
+       }
+      },
+      {
+       "id": "sm33",
+       "projectId": null,
+       "title": "Hotels in Athens 34",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "34h"
+       },
+       "updatedAt": {
+        "$ago": "34h"
+       }
+      },
+      {
+       "id": "sm34",
+       "projectId": null,
+       "title": "Downloads bug 35",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "35h"
+       },
+       "updatedAt": {
+        "$ago": "35h"
+       }
+      },
+      {
+       "id": "sm35",
+       "projectId": null,
+       "title": "TTS engines research 36",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "36h"
+       },
+       "updatedAt": {
+        "$ago": "36h"
+       }
+      },
+      {
+       "id": "sm36",
+       "projectId": null,
+       "title": "Greece trip plan 37",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "37h"
+       },
+       "updatedAt": {
+        "$ago": "37h"
+       }
+      },
+      {
+       "id": "sm37",
+       "projectId": null,
+       "title": "Team meeting summary 38",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "38h"
+       },
+       "updatedAt": {
+        "$ago": "38h"
+       }
+      },
+      {
+       "id": "sm38",
+       "projectId": null,
+       "title": "Ideas for the next level 39",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "39h"
+       },
+       "updatedAt": {
+        "$ago": "39h"
+       }
+      },
+      {
+       "id": "sm39",
+       "projectId": null,
+       "title": "Hotels in Athens 40",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "40h"
+       },
+       "updatedAt": {
+        "$ago": "40h"
+       }
+      },
+      {
+       "id": "sm40",
+       "projectId": null,
+       "title": "Downloads bug 41",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "41h"
+       },
+       "updatedAt": {
+        "$ago": "41h"
+       }
+      },
+      {
+       "id": "sm41",
+       "projectId": null,
+       "title": "TTS engines research 42",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "42h"
+       },
+       "updatedAt": {
+        "$ago": "42h"
+       }
+      },
+      {
+       "id": "sm42",
+       "projectId": null,
+       "title": "Greece trip plan 43",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "43h"
+       },
+       "updatedAt": {
+        "$ago": "43h"
+       }
+      },
+      {
+       "id": "sm43",
+       "projectId": null,
+       "title": "Team meeting summary 44",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "44h"
+       },
+       "updatedAt": {
+        "$ago": "44h"
+       }
+      },
+      {
+       "id": "sm44",
+       "projectId": null,
+       "title": "Ideas for the next level 45",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "45h"
+       },
+       "updatedAt": {
+        "$ago": "45h"
+       }
+      },
+      {
+       "id": "sm45",
+       "projectId": null,
+       "title": "Hotels in Athens 46",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "46h"
+       },
+       "updatedAt": {
+        "$ago": "46h"
+       }
+      },
+      {
+       "id": "sm46",
+       "projectId": null,
+       "title": "Downloads bug 47",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "47h"
+       },
+       "updatedAt": {
+        "$ago": "47h"
+       }
+      },
+      {
+       "id": "sm47",
+       "projectId": null,
+       "title": "TTS engines research 48",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "48h"
+       },
+       "updatedAt": {
+        "$ago": "48h"
+       }
+      },
+      {
+       "id": "sm48",
+       "projectId": null,
+       "title": "Greece trip plan 49",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "49h"
+       },
+       "updatedAt": {
+        "$ago": "49h"
+       }
+      },
+      {
+       "id": "sm49",
+       "projectId": null,
+       "title": "Team meeting summary 50",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "50h"
+       },
+       "updatedAt": {
+        "$ago": "50h"
+       }
+      },
+      {
+       "id": "sm50",
+       "projectId": null,
+       "title": "Ideas for the next level 51",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "51h"
+       },
+       "updatedAt": {
+        "$ago": "51h"
+       }
+      },
+      {
+       "id": "sm51",
+       "projectId": null,
+       "title": "Hotels in Athens 52",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "52h"
+       },
+       "updatedAt": {
+        "$ago": "52h"
+       }
+      },
+      {
+       "id": "sm52",
+       "projectId": null,
+       "title": "Downloads bug 53",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "53h"
+       },
+       "updatedAt": {
+        "$ago": "53h"
+       }
+      },
+      {
+       "id": "sm53",
+       "projectId": null,
+       "title": "TTS engines research 54",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "54h"
+       },
+       "updatedAt": {
+        "$ago": "54h"
+       }
+      },
+      {
+       "id": "sm54",
+       "projectId": null,
+       "title": "Greece trip plan 55",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "55h"
+       },
+       "updatedAt": {
+        "$ago": "55h"
+       }
+      },
+      {
+       "id": "sm55",
+       "projectId": null,
+       "title": "Team meeting summary 56",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "56h"
+       },
+       "updatedAt": {
+        "$ago": "56h"
+       }
+      },
+      {
+       "id": "sm56",
+       "projectId": null,
+       "title": "Ideas for the next level 57",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "57h"
+       },
+       "updatedAt": {
+        "$ago": "57h"
+       }
+      },
+      {
+       "id": "sm57",
+       "projectId": null,
+       "title": "Hotels in Athens 58",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "58h"
+       },
+       "updatedAt": {
+        "$ago": "58h"
+       }
+      },
+      {
+       "id": "sm58",
+       "projectId": null,
+       "title": "Downloads bug 59",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "59h"
+       },
+       "updatedAt": {
+        "$ago": "59h"
+       }
+      },
+      {
+       "id": "sm59",
+       "projectId": null,
+       "title": "TTS engines research 60",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "60h"
+       },
+       "updatedAt": {
+        "$ago": "60h"
+       }
+      },
+      {
+       "id": "sm60",
+       "projectId": null,
+       "title": "Greece trip plan 61",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "61h"
+       },
+       "updatedAt": {
+        "$ago": "61h"
+       }
+      },
+      {
+       "id": "sm61",
+       "projectId": null,
+       "title": "Team meeting summary 62",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "62h"
+       },
+       "updatedAt": {
+        "$ago": "62h"
+       }
+      },
+      {
+       "id": "sm62",
+       "projectId": null,
+       "title": "Ideas for the next level 63",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "63h"
+       },
+       "updatedAt": {
+        "$ago": "63h"
+       }
+      },
+      {
+       "id": "sm63",
+       "projectId": null,
+       "title": "Hotels in Athens 64",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "64h"
+       },
+       "updatedAt": {
+        "$ago": "64h"
+       }
+      },
+      {
+       "id": "sm64",
+       "projectId": null,
+       "title": "Downloads bug 65",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "65h"
+       },
+       "updatedAt": {
+        "$ago": "65h"
+       }
+      },
+      {
+       "id": "sm65",
+       "projectId": null,
+       "title": "TTS engines research 66",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "66h"
+       },
+       "updatedAt": {
+        "$ago": "66h"
+       }
+      },
+      {
+       "id": "sm66",
+       "projectId": null,
+       "title": "Greece trip plan 67",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "67h"
+       },
+       "updatedAt": {
+        "$ago": "67h"
+       }
+      },
+      {
+       "id": "sm67",
+       "projectId": null,
+       "title": "Team meeting summary 68",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "68h"
+       },
+       "updatedAt": {
+        "$ago": "68h"
+       }
+      },
+      {
+       "id": "sm68",
+       "projectId": null,
+       "title": "Ideas for the next level 69",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "69h"
+       },
+       "updatedAt": {
+        "$ago": "69h"
+       }
+      },
+      {
+       "id": "sm69",
+       "projectId": null,
+       "title": "Hotels in Athens 70",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "70h"
+       },
+       "updatedAt": {
+        "$ago": "70h"
+       }
+      },
+      {
+       "id": "sm70",
+       "projectId": null,
+       "title": "Downloads bug 71",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "71h"
+       },
+       "updatedAt": {
+        "$ago": "71h"
+       }
+      },
+      {
+       "id": "sm71",
+       "projectId": null,
+       "title": "TTS engines research 72",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "72h"
+       },
+       "updatedAt": {
+        "$ago": "72h"
+       }
+      },
+      {
+       "id": "sm72",
+       "projectId": null,
+       "title": "Greece trip plan 73",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "73h"
+       },
+       "updatedAt": {
+        "$ago": "73h"
+       }
+      },
+      {
+       "id": "sm73",
+       "projectId": null,
+       "title": "Team meeting summary 74",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "74h"
+       },
+       "updatedAt": {
+        "$ago": "74h"
+       }
+      },
+      {
+       "id": "sm74",
+       "projectId": null,
+       "title": "Ideas for the next level 75",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "75h"
+       },
+       "updatedAt": {
+        "$ago": "75h"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sidebar .show-more-rows"
+    },
+    {
+     "scroll": ".sidebar .show-more-rows"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "wait": ".sidebar .show-more-rows"
+    },
+    {
+     "scroll": ".sidebar .show-more-rows"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  }
+ ]
+}

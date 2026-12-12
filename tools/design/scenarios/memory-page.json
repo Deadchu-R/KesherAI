@@ -1,0 +1,951 @@
+{
+ "group": "זיכרון · Memory",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MemoryPageDefault",
+   "title": "זיכרון: נושאים כלליים ופרויקט KesherAI, כל פרט עם \"ממך\" או \"נשמר לבד\", ערוך/העבר/מחק, ההגדרות והערות המאמן",
+   "titleEn": "Memory: general topics and the KesherAI project, each fact \"from you\" or \"filed\", Edit/Move/Delete, the settings and the coach's notes",
+   "route": "#/memory",
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [
+       {
+        "id": "t1",
+        "title": "עבודה",
+        "facts": [
+         {
+          "text": "מפתח משחקים ב-Unreal",
+          "at": {
+           "$ago": "40d"
+          },
+          "source": "you"
+         },
+         {
+          "text": "עובד על מערכות UI",
+          "at": {
+           "$ago": "12d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "12d"
+        }
+       },
+       {
+        "id": "t2",
+        "title": "העדפות",
+        "facts": [
+         {
+          "text": "מעדיף תשובות קצרות בעברית",
+          "at": {
+           "$ago": "6d"
+          },
+          "source": "auto"
+         },
+         {
+          "text": "עובד בעיקר מהטלפון באמצע השבוע",
+          "at": {
+           "$ago": "2d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "2d"
+        }
+       },
+       {
+        "id": "t3",
+        "title": "הערות",
+        "project": "p1",
+        "facts": [
+         {
+          "text": "הפרויקט כתוב ב-TypeScript עם pnpm",
+          "at": {
+           "$ago": "9d"
+          },
+          "source": "you"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "9d"
+        }
+       }
+      ],
+      "paused": false,
+      "auto": true,
+      "recap": false,
+      "isolated": [],
+      "projects": {
+       "p1": "KesherAI"
+      },
+      "recapItems": []
+     }
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [
+       "שולח משימות קצרות ומצפה לביצוע בלי שאלות",
+       "בודק את התוצאה בטלפון"
+      ],
+      "learn": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".memory-page"
+    },
+    {
+     "wait": ".memory-topic"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MemoryPageEmpty",
+   "title": "זיכרון ריק: \"עוד אין כלום בזיכרון.\", בלי חיפוש ובלי כפתור איפוס; ההוספה והייבוא נשארים",
+   "titleEn": "Empty memory: \"Nothing in memory yet.\", no search and no Reset; Add and Import stay",
+   "route": "#/memory",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [],
+      "paused": false,
+      "auto": true,
+      "recap": false,
+      "isolated": [],
+      "projects": {},
+      "recapItems": []
+     }
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [],
+      "learn": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".memory-page"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MemoryPageLoading",
+   "title": "זיכרון בטעינה: העמוד לא מציג כלום (גם לא כותרת) עד ש-/api/memory עונה",
+   "titleEn": "Memory loading: the page shows nothing (not even the heading) until /api/memory answers",
+   "route": "#/memory",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [
+       {
+        "id": "t1",
+        "title": "עבודה",
+        "facts": [
+         {
+          "text": "מפתח משחקים ב-Unreal",
+          "at": {
+           "$ago": "40d"
+          },
+          "source": "you"
+         },
+         {
+          "text": "עובד על מערכות UI",
+          "at": {
+           "$ago": "12d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "12d"
+        }
+       },
+       {
+        "id": "t2",
+        "title": "העדפות",
+        "facts": [
+         {
+          "text": "מעדיף תשובות קצרות בעברית",
+          "at": {
+           "$ago": "6d"
+          },
+          "source": "auto"
+         },
+         {
+          "text": "עובד בעיקר מהטלפון באמצע השבוע",
+          "at": {
+           "$ago": "2d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "2d"
+        }
+       },
+       {
+        "id": "t3",
+        "title": "הערות",
+        "project": "p1",
+        "facts": [
+         {
+          "text": "הפרויקט כתוב ב-TypeScript עם pnpm",
+          "at": {
+           "$ago": "9d"
+          },
+          "source": "you"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "9d"
+        }
+       }
+      ],
+      "paused": false,
+      "auto": true,
+      "recap": false,
+      "isolated": [],
+      "projects": {
+       "p1": "KesherAI"
+      },
+      "recapItems": []
+     },
+     "delayMs": 20000
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [
+       "שולח משימות קצרות ומצפה לביצוע בלי שאלות",
+       "בודק את התוצאה בטלפון"
+      ],
+      "learn": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MemoryPageError",
+   "title": "זיכרון כשהשרת נכשל (500): העמוד נשאר ריק, בלי הודעת שגיאה, כי הוא לא מציג כלום עד שיש נתונים",
+   "titleEn": "Memory when the server fails (500): the page stays blank with no error message, since it shows nothing until data arrives",
+   "route": "#/memory",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [],
+      "paused": false,
+      "auto": true,
+      "recap": false,
+      "isolated": [],
+      "projects": {
+       "p1": "KesherAI"
+      },
+      "recapItems": []
+     },
+     "status": 500
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [
+       "שולח משימות קצרות ומצפה לביצוע בלי שאלות",
+       "בודק את התוצאה בטלפון"
+      ],
+      "learn": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MemoryPagePaused",
+   "title": "זיכרון מושהה: \"להשתמש בזיכרון\" כבוי, \"לשמור לבד\" אפור, והנושאים שנשמרו נשארים",
+   "titleEn": "Memory paused: \"Use memory\" off, \"File by itself\" greyed, and the kept topics stay",
+   "route": "#/memory",
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [
+       {
+        "id": "t1",
+        "title": "עבודה",
+        "facts": [
+         {
+          "text": "מפתח משחקים ב-Unreal",
+          "at": {
+           "$ago": "40d"
+          },
+          "source": "you"
+         },
+         {
+          "text": "עובד על מערכות UI",
+          "at": {
+           "$ago": "12d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "12d"
+        }
+       },
+       {
+        "id": "t2",
+        "title": "העדפות",
+        "facts": [
+         {
+          "text": "מעדיף תשובות קצרות בעברית",
+          "at": {
+           "$ago": "6d"
+          },
+          "source": "auto"
+         },
+         {
+          "text": "עובד בעיקר מהטלפון באמצע השבוע",
+          "at": {
+           "$ago": "2d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "2d"
+        }
+       },
+       {
+        "id": "t3",
+        "title": "הערות",
+        "project": "p1",
+        "facts": [
+         {
+          "text": "הפרויקט כתוב ב-TypeScript עם pnpm",
+          "at": {
+           "$ago": "9d"
+          },
+          "source": "you"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "9d"
+        }
+       }
+      ],
+      "paused": true,
+      "auto": true,
+      "recap": false,
+      "isolated": [],
+      "projects": {
+       "p1": "KesherAI"
+      },
+      "recapItems": []
+     }
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [
+       "שולח משימות קצרות ומצפה לביצוע בלי שאלות",
+       "בודק את התוצאה בטלפון"
+      ],
+      "learn": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".memory-page"
+    },
+    {
+     "wait": ".memory-topic"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MemoryPageRecap",
+   "title": "זיכרון עם הסיכום החודשי: \"מה למדתי עליך החודש\", שלושה פרטים עם \"הסר\" וכפתור \"הבנתי\"",
+   "titleEn": "Memory with the monthly recap: \"What I learned about you this month\", three facts with Remove and \"Got it\"",
+   "route": "#/memory",
+   "height": {
+    "desktop": 1700,
+    "phone": 2900
+   },
+   "mocks": [
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [
+       {
+        "id": "t1",
+        "title": "עבודה",
+        "facts": [
+         {
+          "text": "מפתח משחקים ב-Unreal",
+          "at": {
+           "$ago": "40d"
+          },
+          "source": "you"
+         },
+         {
+          "text": "עובד על מערכות UI",
+          "at": {
+           "$ago": "12d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "12d"
+        }
+       },
+       {
+        "id": "t2",
+        "title": "העדפות",
+        "facts": [
+         {
+          "text": "מעדיף תשובות קצרות בעברית",
+          "at": {
+           "$ago": "6d"
+          },
+          "source": "auto"
+         },
+         {
+          "text": "עובד בעיקר מהטלפון באמצע השבוע",
+          "at": {
+           "$ago": "2d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "2d"
+        }
+       },
+       {
+        "id": "t3",
+        "title": "הערות",
+        "project": "p1",
+        "facts": [
+         {
+          "text": "הפרויקט כתוב ב-TypeScript עם pnpm",
+          "at": {
+           "$ago": "9d"
+          },
+          "source": "you"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "9d"
+        }
+       }
+      ],
+      "paused": false,
+      "auto": true,
+      "recap": true,
+      "isolated": [],
+      "projects": {
+       "p1": "KesherAI"
+      },
+      "recapItems": [
+       {
+        "topicId": "t2",
+        "title": "העדפות",
+        "index": 1,
+        "text": "עובד בעיקר מהטלפון באמצע השבוע",
+        "at": {
+         "$ago": "2d"
+        }
+       },
+       {
+        "topicId": "t2",
+        "title": "העדפות",
+        "index": 0,
+        "text": "מעדיף תשובות קצרות בעברית",
+        "at": {
+         "$ago": "6d"
+        }
+       },
+       {
+        "topicId": "t3",
+        "title": "הערות",
+        "project": "p1",
+        "index": 0,
+        "text": "הפרויקט כתוב ב-TypeScript עם pnpm",
+        "at": {
+         "$ago": "9d"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [
+       "שולח משימות קצרות ומצפה לביצוע בלי שאלות",
+       "בודק את התוצאה בטלפון"
+      ],
+      "learn": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".memory-page"
+    },
+    {
+     "wait": ".memory-recap"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MemoryPageLongHebrew",
+   "title": "זיכרון עם טקסט עברי ארוך: שם נושא ארוך ופרט של שתי שורות ויותר, הכפתורים נשארים בשורה",
+   "titleEn": "Memory with long Hebrew text: a long topic name and a fact over two lines, the buttons stay in line",
+   "route": "#/memory",
+   "height": {
+    "desktop": 1300,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [
+       {
+        "id": "t1",
+        "title": "עבודה ותחביבים מחוץ לשעות העבודה הרגילות",
+        "facts": [
+         {
+          "text": "אני עובד במשרה מלאה כמפתח משחקים בסטודיו קטן בתל אביב, בערבים בונה כלי פנימי לניהול משימות של הצוות, ומעדיף שכל הסבר יגיע עם דוגמה קצרה בעברית ובלי מונחים באנגלית כשאפשר",
+          "at": {
+           "$ago": "3d"
+          },
+          "source": "you"
+         },
+         {
+          "text": "לומד לנגן בגיטרה קלאסית כבר שנתיים ומתאמן בעיקר בסופי שבוע, לפעמים גם בלילות כשהבית שקט",
+          "at": {
+           "$ago": "8d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "3d"
+        }
+       }
+      ],
+      "paused": false,
+      "auto": true,
+      "recap": false,
+      "isolated": [],
+      "projects": {},
+      "recapItems": []
+     }
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [
+       "שולח משימות קצרות ומצפה לביצוע בלי שאלות",
+       "בודק את התוצאה בטלפון"
+      ],
+      "learn": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".memory-page"
+    },
+    {
+     "wait": ".memory-topic"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "MemoryPageEn",
+   "title": "זיכרון באנגלית: נושאים, פרויקט KesherAI, ההגדרות והערות המאמן",
+   "titleEn": "Memory in English: topics, the KesherAI project, the settings and the coach's notes",
+   "route": "#/memory",
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [
+       {
+        "id": "t1",
+        "title": "Work",
+        "facts": [
+         {
+          "text": "Makes games in Unreal",
+          "at": {
+           "$ago": "40d"
+          },
+          "source": "you"
+         },
+         {
+          "text": "Works on UI systems",
+          "at": {
+           "$ago": "12d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "12d"
+        }
+       },
+       {
+        "id": "t2",
+        "title": "Preferences",
+        "facts": [
+         {
+          "text": "Prefers short answers",
+          "at": {
+           "$ago": "6d"
+          },
+          "source": "auto"
+         },
+         {
+          "text": "Works mostly from the phone midweek",
+          "at": {
+           "$ago": "2d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "2d"
+        }
+       },
+       {
+        "id": "t3",
+        "title": "Notes",
+        "project": "p1",
+        "facts": [
+         {
+          "text": "The project is TypeScript with pnpm",
+          "at": {
+           "$ago": "9d"
+          },
+          "source": "you"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "9d"
+        }
+       }
+      ],
+      "paused": false,
+      "auto": true,
+      "recap": false,
+      "isolated": [],
+      "projects": {
+       "p1": "KesherAI"
+      },
+      "recapItems": []
+     }
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [
+       "Sends short tasks and expects them done without questions",
+       "Checks results on the phone"
+      ],
+      "learn": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".memory-page"
+    },
+    {
+     "wait": ".memory-topic"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MemoryPagePhoneEdit",
+   "title": "זיכרון בטלפון (390): עריכת פרט פתוחה, שדה עם \"שמור\" ו\"ביטול\" ברוחב המסך",
+   "titleEn": "Memory on the phone (390): editing a fact, a field with Save and Cancel across the screen",
+   "route": "#/memory",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [
+       {
+        "id": "t1",
+        "title": "עבודה",
+        "facts": [
+         {
+          "text": "מפתח משחקים ב-Unreal",
+          "at": {
+           "$ago": "40d"
+          },
+          "source": "you"
+         },
+         {
+          "text": "עובד על מערכות UI",
+          "at": {
+           "$ago": "12d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "12d"
+        }
+       },
+       {
+        "id": "t2",
+        "title": "העדפות",
+        "facts": [
+         {
+          "text": "מעדיף תשובות קצרות בעברית",
+          "at": {
+           "$ago": "6d"
+          },
+          "source": "auto"
+         },
+         {
+          "text": "עובד בעיקר מהטלפון באמצע השבוע",
+          "at": {
+           "$ago": "2d"
+          },
+          "source": "auto"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "2d"
+        }
+       },
+       {
+        "id": "t3",
+        "title": "הערות",
+        "project": "p1",
+        "facts": [
+         {
+          "text": "הפרויקט כתוב ב-TypeScript עם pnpm",
+          "at": {
+           "$ago": "9d"
+          },
+          "source": "you"
+         }
+        ],
+        "updatedAt": {
+         "$ago": "9d"
+        }
+       }
+      ],
+      "paused": false,
+      "auto": true,
+      "recap": false,
+      "isolated": [],
+      "projects": {
+       "p1": "KesherAI"
+      },
+      "recapItems": []
+     }
+    },
+    {
+     "url": "**/api/coach/profile",
+     "method": "GET",
+     "json": {
+      "notes": [
+       "שולח משימות קצרות ומצפה לביצוע בלי שאלות",
+       "בודק את התוצאה בטלפון"
+      ],
+      "learn": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".memory-page"
+    },
+    {
+     "wait": ".memory-topic"
+    },
+    {
+     "top": ".memory-topic"
+    },
+    {
+     "click": ".memory-topic li:first-child button.link-btn"
+    },
+    {
+     "wait": ".memory-topic form"
+    }
+   ]
+  }
+ ]
+}

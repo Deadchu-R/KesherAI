@@ -1,0 +1,1024 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RoutinesDefault",
+   "title": "צינורות › שגרות: ארבע שגרות — \"הבאה:\", \"רצה עכשיו…\", ✓/⚠ ו\"תוצאה אחרונה\", ▶ עכשיו, עריכה, ✕ — וטיימרים בצ'אטים",
+   "titleEn": "Pipelines › Routines: four routines — Next:, \"Running now…\", ✓/⚠ and \"last result\", ▶ Now, Edit, ✕ — and chat timers",
+   "route": "#/pipelines",
+   "height": {
+    "desktop": 1000,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/pipelines",
+     "method": "GET",
+     "json": {
+      "pipelines": [
+       {
+        "id": "pl1",
+        "name": "סיכום בוקר",
+        "inputs": [],
+        "steps": []
+       }
+      ],
+      "templates": []
+     }
+    },
+    {
+     "url": "**/api/pipelines/runs",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/routines",
+     "method": "GET",
+     "json": [
+      {
+       "id": "r1",
+       "name": "סיכום בוקר",
+       "enabled": true,
+       "schedule": {
+        "kind": "daily",
+        "time": "08:00",
+        "days": [
+         0,
+         1,
+         2,
+         3,
+         4
+        ]
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "סכם את המיילים שלא נקראו"
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "20h"
+       },
+       "lastRun": {
+        "$ago": "4h"
+       },
+       "lastStatus": "done",
+       "lastLink": "#/c/c31"
+      },
+      {
+       "id": "r2",
+       "name": "בדיקה תקופתית",
+       "enabled": true,
+       "schedule": {
+        "kind": "every",
+        "minutes": 60
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "בדוק אם משהו צריך אותי",
+        "quiet": true
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "3h"
+       },
+       "lastRun": {
+        "$ago": "1h"
+       },
+       "lastStatus": "done",
+       "running": true
+      },
+      {
+       "id": "r3",
+       "name": "מחירי טיסות לאתונה",
+       "enabled": true,
+       "schedule": {
+        "kind": "page",
+        "url": "https://example.com/flights",
+        "minutes": 120
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "מה השתנה במחיר?"
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "1h"
+       },
+       "lastRun": {
+        "$ago": "1h"
+       },
+       "lastStatus": "error"
+      },
+      {
+       "id": "r4",
+       "name": "תקציר תיבת המשימות",
+       "enabled": false,
+       "schedule": {
+        "kind": "startup",
+        "delayMinutes": 3
+       },
+       "action": {
+        "type": "digest"
+       },
+       "notify": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/timers",
+     "method": "GET",
+     "json": {
+      "timers": [
+       {
+        "id": "t1",
+        "convId": "c41",
+        "prompt": "תזכיר לי לבדוק אם ההורדה של Qwen הסתיימה",
+        "due": {
+         "$inMs": "25m"
+        }
+       },
+       {
+        "id": "t2",
+        "convId": "c42",
+        "prompt": "בדוק שוב את מחיר הטיסה לאתונה ותגיד לי אם ירד מתחת ל-400 יורו",
+        "due": {
+         "$inMs": "26h"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/routines",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "h2:has-text('שגרות')"
+    },
+    {
+     "top": "h2:has-text('שגרות')"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RoutinesEmpty",
+   "title": "אין שגרות ואין טיימרים: רק הכותרת, \"+ שגרה\", \"💓 בדיקה תקופתית\" וההסבר מה שגרה עושה",
+   "titleEn": "No routines and no timers: only the title, \"+ Routine\", \"💓 Heartbeat\" and the note on what a routine does",
+   "route": "#/pipelines",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/pipelines",
+     "method": "GET",
+     "json": {
+      "pipelines": [
+       {
+        "id": "pl1",
+        "name": "סיכום בוקר",
+        "inputs": [],
+        "steps": []
+       }
+      ],
+      "templates": []
+     }
+    },
+    {
+     "url": "**/api/pipelines/runs",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/routines",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/timers",
+     "method": "GET",
+     "json": {
+      "timers": []
+     }
+    },
+    {
+     "url": "**/api/routines",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "h2:has-text('שגרות')"
+    },
+    {
+     "top": "h2:has-text('שגרות')"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RoutinesNewDraft",
+   "title": "\"+ שגרה\" פותח טופס: שם, \"בשעה קבועה\" 08:00 בימים א׳–ה׳, \"שאלה למודל\", פרסונה, מודל, התראה ושמירה",
+   "titleEn": "\"+ Routine\" opens a form: name, \"At a time\" 08:00 Su–Th, \"Ask a model\", persona, model, notify and Save",
+   "route": "#/pipelines",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/pipelines",
+     "method": "GET",
+     "json": {
+      "pipelines": [
+       {
+        "id": "pl1",
+        "name": "סיכום בוקר",
+        "inputs": [],
+        "steps": []
+       }
+      ],
+      "templates": []
+     }
+    },
+    {
+     "url": "**/api/pipelines/runs",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/routines",
+     "method": "GET",
+     "json": [
+      {
+       "id": "r1",
+       "name": "סיכום בוקר",
+       "enabled": true,
+       "schedule": {
+        "kind": "daily",
+        "time": "08:00",
+        "days": [
+         0,
+         1,
+         2,
+         3,
+         4
+        ]
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "סכם את המיילים שלא נקראו"
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "20h"
+       },
+       "lastRun": {
+        "$ago": "4h"
+       },
+       "lastStatus": "done",
+       "lastLink": "#/c/c31"
+      },
+      {
+       "id": "r2",
+       "name": "בדיקה תקופתית",
+       "enabled": true,
+       "schedule": {
+        "kind": "every",
+        "minutes": 60
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "בדוק אם משהו צריך אותי",
+        "quiet": true
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "3h"
+       },
+       "lastRun": {
+        "$ago": "1h"
+       },
+       "lastStatus": "done",
+       "running": true
+      },
+      {
+       "id": "r3",
+       "name": "מחירי טיסות לאתונה",
+       "enabled": true,
+       "schedule": {
+        "kind": "page",
+        "url": "https://example.com/flights",
+        "minutes": 120
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "מה השתנה במחיר?"
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "1h"
+       },
+       "lastRun": {
+        "$ago": "1h"
+       },
+       "lastStatus": "error"
+      },
+      {
+       "id": "r4",
+       "name": "תקציר תיבת המשימות",
+       "enabled": false,
+       "schedule": {
+        "kind": "startup",
+        "delayMinutes": 3
+       },
+       "action": {
+        "type": "digest"
+       },
+       "notify": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/timers",
+     "method": "GET",
+     "json": {
+      "timers": [
+       {
+        "id": "t1",
+        "convId": "c41",
+        "prompt": "תזכיר לי לבדוק אם ההורדה של Qwen הסתיימה",
+        "due": {
+         "$inMs": "25m"
+        }
+       },
+       {
+        "id": "t2",
+        "convId": "c42",
+        "prompt": "בדוק שוב את מחיר הטיסה לאתונה ותגיד לי אם ירד מתחת ל-400 יורו",
+        "due": {
+         "$inMs": "26h"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/routines",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/qwen3-14b-q4",
+        "name": "qwen3-14b-q4",
+        "category": "chat"
+       }
+      ],
+      "errors": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "h2:has-text('שגרות')"
+    },
+    {
+     "top": "h2:has-text('שגרות')"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "click": "button:has-text('+ שגרה')"
+    },
+    {
+     "wait": "form.pl-inputs"
+    },
+    {
+     "top": "form.pl-inputs"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RoutinesLoading",
+   "title": "רשימת השגרות עוד נטענת: רואים את הכותרת וההסבר, והרשימה לא מוצגת עד שהנתונים מגיעים (אין סימן טעינה)",
+   "titleEn": "The routine list is still loading: the title and note show; the list shows nothing until the data arrives (no loading sign)",
+   "route": "#/pipelines",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/pipelines",
+     "method": "GET",
+     "json": {
+      "pipelines": [
+       {
+        "id": "pl1",
+        "name": "סיכום בוקר",
+        "inputs": [],
+        "steps": []
+       }
+      ],
+      "templates": []
+     }
+    },
+    {
+     "url": "**/api/pipelines/runs",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/routines",
+     "method": "GET",
+     "json": [
+      {
+       "id": "r1",
+       "name": "סיכום בוקר",
+       "enabled": true,
+       "schedule": {
+        "kind": "daily",
+        "time": "08:00",
+        "days": [
+         0,
+         1,
+         2,
+         3,
+         4
+        ]
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "סכם את המיילים שלא נקראו"
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "20h"
+       },
+       "lastRun": {
+        "$ago": "4h"
+       },
+       "lastStatus": "done",
+       "lastLink": "#/c/c31"
+      },
+      {
+       "id": "r2",
+       "name": "בדיקה תקופתית",
+       "enabled": true,
+       "schedule": {
+        "kind": "every",
+        "minutes": 60
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "בדוק אם משהו צריך אותי",
+        "quiet": true
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "3h"
+       },
+       "lastRun": {
+        "$ago": "1h"
+       },
+       "lastStatus": "done",
+       "running": true
+      },
+      {
+       "id": "r3",
+       "name": "מחירי טיסות לאתונה",
+       "enabled": true,
+       "schedule": {
+        "kind": "page",
+        "url": "https://example.com/flights",
+        "minutes": 120
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "מה השתנה במחיר?"
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "1h"
+       },
+       "lastRun": {
+        "$ago": "1h"
+       },
+       "lastStatus": "error"
+      },
+      {
+       "id": "r4",
+       "name": "תקציר תיבת המשימות",
+       "enabled": false,
+       "schedule": {
+        "kind": "startup",
+        "delayMinutes": 3
+       },
+       "action": {
+        "type": "digest"
+       },
+       "notify": true
+      }
+     ],
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/timers",
+     "method": "GET",
+     "json": {
+      "timers": [
+       {
+        "id": "t1",
+        "convId": "c41",
+        "prompt": "תזכיר לי לבדוק אם ההורדה של Qwen הסתיימה",
+        "due": {
+         "$inMs": "25m"
+        }
+       },
+       {
+        "id": "t2",
+        "convId": "c42",
+        "prompt": "בדוק שוב את מחיר הטיסה לאתונה ותגיד לי אם ירד מתחת ל-400 יורו",
+        "due": {
+         "$inMs": "26h"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/routines",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "h2:has-text('שגרות')"
+    },
+    {
+     "top": "h2:has-text('שגרות')"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RoutinesError",
+   "title": "השרת לא מחזיר שגרות (500): הכותרת והכפתורים במקומם, הרשימה ריקה בשקט — בלי הודעת שגיאה",
+   "titleEn": "The server returns no routines (500): the title and buttons stay; the list is quietly empty — no error message",
+   "route": "#/pipelines",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/pipelines",
+     "method": "GET",
+     "json": {
+      "pipelines": [
+       {
+        "id": "pl1",
+        "name": "סיכום בוקר",
+        "inputs": [],
+        "steps": []
+       }
+      ],
+      "templates": []
+     }
+    },
+    {
+     "url": "**/api/pipelines/runs",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/routines",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "routines failed"
+     }
+    },
+    {
+     "url": "**/api/timers",
+     "method": "GET",
+     "json": {
+      "timers": [
+       {
+        "id": "t1",
+        "convId": "c41",
+        "prompt": "תזכיר לי לבדוק אם ההורדה של Qwen הסתיימה",
+        "due": {
+         "$inMs": "25m"
+        }
+       },
+       {
+        "id": "t2",
+        "convId": "c42",
+        "prompt": "בדוק שוב את מחיר הטיסה לאתונה ותגיד לי אם ירד מתחת ל-400 יורו",
+        "due": {
+         "$inMs": "26h"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/routines",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "h2:has-text('שגרות')"
+    },
+    {
+     "top": "h2:has-text('שגרות')"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RoutinesLongHebrew",
+   "title": "שם שגרה ארוך מאוד ונתיב תיקייה ארוך: השורה נשברת, הכפתורים ▶ עכשיו / עריכה / ✕ נשארים בהישג יד גם ב-390 פיקסלים",
+   "titleEn": "A very long routine name and folder path: the row wraps; ▶ Now / Edit / ✕ stay within reach at 390 px too",
+   "route": "#/pipelines",
+   "height": {
+    "desktop": 1000,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/pipelines",
+     "method": "GET",
+     "json": {
+      "pipelines": [
+       {
+        "id": "pl1",
+        "name": "סיכום בוקר",
+        "inputs": [],
+        "steps": []
+       }
+      ],
+      "templates": []
+     }
+    },
+    {
+     "url": "**/api/pipelines/runs",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/routines",
+     "method": "GET",
+     "json": [
+      {
+       "id": "r9",
+       "name": "סיכום שבועי מפורט של כל מה שקרה בפרויקטים, בתיבת המשימות, בהורדות ובמחקרים שהסתיימו, עם קישורים לכל תוצאה",
+       "enabled": true,
+       "schedule": {
+        "kind": "folder",
+        "path": "D:/Projects/KesherAI/docs/research/gemini-deep-research-results"
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "סכם"
+       },
+       "notify": true,
+       "lastRun": {
+        "$ago": "2d"
+       },
+       "lastStatus": "done",
+       "lastLink": "#/c/c32"
+      },
+      {
+       "id": "r1",
+       "name": "סיכום בוקר",
+       "enabled": true,
+       "schedule": {
+        "kind": "daily",
+        "time": "08:00",
+        "days": [
+         0,
+         1,
+         2,
+         3,
+         4
+        ]
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "סכם את המיילים שלא נקראו"
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "20h"
+       },
+       "lastRun": {
+        "$ago": "4h"
+       },
+       "lastStatus": "done",
+       "lastLink": "#/c/c31"
+      },
+      {
+       "id": "r2",
+       "name": "בדיקה תקופתית",
+       "enabled": true,
+       "schedule": {
+        "kind": "every",
+        "minutes": 60
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "בדוק אם משהו צריך אותי",
+        "quiet": true
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "3h"
+       },
+       "lastRun": {
+        "$ago": "1h"
+       },
+       "lastStatus": "done",
+       "running": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/timers",
+     "method": "GET",
+     "json": {
+      "timers": [
+       {
+        "id": "t1",
+        "convId": "c41",
+        "prompt": "תזכיר לי לבדוק אם ההורדה של Qwen הסתיימה",
+        "due": {
+         "$inMs": "25m"
+        }
+       },
+       {
+        "id": "t2",
+        "convId": "c42",
+        "prompt": "בדוק שוב את מחיר הטיסה לאתונה ותגיד לי אם ירד מתחת ל-400 יורו",
+        "due": {
+         "$inMs": "26h"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/routines",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "h2:has-text('שגרות')"
+    },
+    {
+     "top": "h2:has-text('שגרות')"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "RoutinesEnglish",
+   "title": "שגרות באנגלית: Routines, \"+ Routine\", \"💓 Heartbeat\", Next:, \"Running now…\", last result ו-Chat timers",
+   "titleEn": "Routines in English: Routines, \"+ Routine\", \"💓 Heartbeat\", Next:, \"Running now…\", last result and Chat timers",
+   "route": "#/pipelines",
+   "height": {
+    "desktop": 1000,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/pipelines",
+     "method": "GET",
+     "json": {
+      "pipelines": [
+       {
+        "id": "pl1",
+        "name": "סיכום בוקר",
+        "inputs": [],
+        "steps": []
+       }
+      ],
+      "templates": []
+     }
+    },
+    {
+     "url": "**/api/pipelines/runs",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/routines",
+     "method": "GET",
+     "json": [
+      {
+       "id": "r1",
+       "name": "Morning summary",
+       "enabled": true,
+       "schedule": {
+        "kind": "daily",
+        "time": "08:00",
+        "days": [
+         0,
+         1,
+         2,
+         3,
+         4
+        ]
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "Summarize unread mail"
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "20h"
+       },
+       "lastRun": {
+        "$ago": "4h"
+       },
+       "lastStatus": "done",
+       "lastLink": "#/c/c31"
+      },
+      {
+       "id": "r2",
+       "name": "Heartbeat",
+       "enabled": true,
+       "schedule": {
+        "kind": "every",
+        "minutes": 60
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "Check if anything needs me",
+        "quiet": true
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "3h"
+       },
+       "lastRun": {
+        "$ago": "1h"
+       },
+       "lastStatus": "done",
+       "running": true
+      },
+      {
+       "id": "r3",
+       "name": "Athens flight prices",
+       "enabled": true,
+       "schedule": {
+        "kind": "page",
+        "url": "https://example.com/flights",
+        "minutes": 120
+       },
+       "action": {
+        "type": "prompt",
+        "prompt": "What changed?"
+       },
+       "notify": true,
+       "nextRun": {
+        "$in": "1h"
+       },
+       "lastRun": {
+        "$ago": "1h"
+       },
+       "lastStatus": "error"
+      },
+      {
+       "id": "r4",
+       "name": "Inbox digest",
+       "enabled": false,
+       "schedule": {
+        "kind": "startup",
+        "delayMinutes": 3
+       },
+       "action": {
+        "type": "digest"
+       },
+       "notify": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/timers",
+     "method": "GET",
+     "json": {
+      "timers": [
+       {
+        "id": "t1",
+        "convId": "c41",
+        "prompt": "Remind me to check the Qwen download",
+        "due": {
+         "$inMs": "25m"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/routines",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "h2:has-text('Routines')"
+    },
+    {
+     "top": "h2:has-text('Routines')"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}

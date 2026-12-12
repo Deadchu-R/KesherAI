@@ -1,0 +1,651 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-12T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/pc-health*",
+      "json": {
+        "reading": {
+          "at": "2026-11-30T19:00:00Z",
+          "drives": [
+            {
+              "name": "C:",
+              "freeBytes": 229780750336,
+              "totalBytes": 1099511627776
+            },
+            {
+              "name": "D:",
+              "freeBytes": 103079215104,
+              "totalBytes": 2199023255552
+            },
+            {
+              "name": "E:",
+              "freeBytes": 32212254720,
+              "totalBytes": 1099511627776
+            }
+          ],
+          "kesher": [],
+          "windowsOld": false,
+          "restartPending": false,
+          "startup": [],
+          "ram": {
+            "usedBytes": 40802189312,
+            "totalBytes": 103079215104
+          },
+          "cpu": {
+            "percent": 34,
+            "temp": 71
+          },
+          "gpus": [
+            {
+              "name": "NVIDIA GeForce RTX 3090",
+              "temp": 79,
+              "memUsedBytes": 20401094656,
+              "memTotalBytes": 25769803776
+            }
+          ],
+          "uptimeHours": 14
+        },
+        "items": [
+          {
+            "level": "warn",
+            "title": "כונן E: כמעט מלא",
+            "fix": "\"אחסון ותוכנות\" מראה מה תופס מקום."
+          }
+        ],
+        "live": {
+          "model": "qwen3-14b-q4.gguf",
+          "gpuApps": [
+            {
+              "pid": 4120,
+              "name": "llama-server.exe",
+              "bytes": 9663676416,
+              "own": true
+            },
+            {
+              "pid": 5120,
+              "name": "ollama.exe",
+              "bytes": 6442450944,
+              "own": false
+            },
+            {
+              "pid": 988,
+              "name": "chrome.exe",
+              "bytes": 629145600,
+              "own": false
+            }
+          ]
+        },
+        "heavy": {
+          "running": {
+            "he": "יצירת תמונה",
+            "en": "Making an image",
+            "since": 0
+          },
+          "waiting": []
+        },
+        "running": {
+          "downloads": 1,
+          "tasks": [
+            "תיקון סטטוס ההאב"
+          ],
+          "selfWork": true
+        }
+      }
+    },
+    {
+      "url": "**/api/guard",
+      "json": {
+        "config": {
+          "enabled": true,
+          "maxCpuPercent": 85,
+          "maxCpuTemp": 90,
+          "resumeCpuTemp": 80
+        },
+        "system": {
+          "cpu": 34,
+          "cpuTemp": 71
+        },
+        "cpuStage": "ok"
+      }
+    },
+    {
+      "url": "**/api/cpu-temp",
+      "json": {
+        "supported": true,
+        "installed": true,
+        "running": true,
+        "version": "0.9.6",
+        "task": true
+      }
+    },
+    {
+      "url": "**/api/cpu-pool",
+      "json": {
+        "available": true,
+        "roles": [
+          {
+            "role": "watchdog",
+            "model": "Qwen3.5-2B-Q4_K_M",
+            "state": "loaded",
+            "threads": 4,
+            "queued": 0,
+            "ramMb": 1900
+          },
+          {
+            "role": "embeddings",
+            "model": "Qwen3-Embedding-0.6B-Q8_0",
+            "state": "loaded",
+            "threads": 2,
+            "queued": 0,
+            "ramMb": 700
+          }
+        ],
+        "threadsBudget": 14,
+        "throttle": "none",
+        "settings": {
+          "enabled": true,
+          "maxGenerating": 2,
+          "ramBudgetMb": 8192,
+          "idleWatchdog": 5,
+          "idleChat": 10,
+          "pinCcd": true,
+          "translatorDevice": "cpu"
+        },
+        "engine": "router",
+        "pinnable": true,
+        "running": 1,
+        "maxGenerating": 2,
+        "ramUsedMb": 2600,
+        "ramBudgetMb": 8192
+      }
+    },
+    {
+      "url": "**/api/faults",
+      "json": []
+    }
+  ],
+  "boards": [
+    {
+      "id": "EngineDiagFull",
+      "title": "בריאות המחשב: \"מנועים וכלים\" — Unreal, Unity (שלוש גרסאות), Godot, FFmpeg ו-Git נמצאו, עם הגרסאות",
+      "titleEn": "PC Health: \"Engines and tools\": Unreal, Unity (three versions), Godot, FFmpeg and Git found, with their versions",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/diagnostics/tools*",
+          "json": {
+            "rows": [
+              {
+                "id": "unreal",
+                "kind": "engine",
+                "name": "Unreal Engine",
+                "found": true,
+                "versions": [
+                  "5.5.1",
+                  "5.4.4"
+                ]
+              },
+              {
+                "id": "unity",
+                "kind": "engine",
+                "name": "Unity",
+                "found": true,
+                "versions": [
+                  "6000.0.32f1",
+                  "2022.3.50f1",
+                  "2020.3.48f1"
+                ]
+              },
+              {
+                "id": "godot",
+                "kind": "engine",
+                "name": "Godot",
+                "found": true,
+                "versions": [
+                  "4.4.1"
+                ]
+              },
+              {
+                "id": "ffmpeg",
+                "kind": "tool",
+                "name": "FFmpeg",
+                "found": true,
+                "versions": [
+                  "7.1"
+                ]
+              },
+              {
+                "id": "git",
+                "kind": "tool",
+                "name": "Git",
+                "found": true,
+                "versions": [
+                  "2.47.1"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".engine-diag"
+        },
+        {
+          "wait": ".engine-diag-list"
+        }
+      ]
+    },
+    {
+      "id": "EngineDiagFullEn",
+      "title": "בריאות המחשב באנגלית: \"מנועים וכלים\" — כל המנועים והכלים נמצאו",
+      "titleEn": "PC Health in English: \"Engines and tools\" with every engine and tool found",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/diagnostics/tools*",
+          "json": {
+            "rows": [
+              {
+                "id": "unreal",
+                "kind": "engine",
+                "name": "Unreal Engine",
+                "found": true,
+                "versions": [
+                  "5.5.1",
+                  "5.4.4"
+                ]
+              },
+              {
+                "id": "unity",
+                "kind": "engine",
+                "name": "Unity",
+                "found": true,
+                "versions": [
+                  "6000.0.32f1",
+                  "2022.3.50f1",
+                  "2020.3.48f1"
+                ]
+              },
+              {
+                "id": "godot",
+                "kind": "engine",
+                "name": "Godot",
+                "found": true,
+                "versions": [
+                  "4.4.1"
+                ]
+              },
+              {
+                "id": "ffmpeg",
+                "kind": "tool",
+                "name": "FFmpeg",
+                "found": true,
+                "versions": [
+                  "7.1"
+                ]
+              },
+              {
+                "id": "git",
+                "kind": "tool",
+                "name": "Git",
+                "found": true,
+                "versions": [
+                  "2.47.1"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".engine-diag"
+        },
+        {
+          "wait": ".engine-diag-list"
+        }
+      ]
+    },
+    {
+      "id": "EngineDiagPartial",
+      "title": "מנועים וכלים: חלק חסר — Unreal ו-FFmpeg לא נמצאו, Git \"מותקן\" בלי גרסה, והבדיקה של Godot נכשלה (חריגת זמן, סימן ! אדום)",
+      "titleEn": "Engines and tools: some missing: Unreal and FFmpeg not found, Git \"Installed\" with no version, Godot's check timed out (red !)",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/diagnostics/tools*",
+          "json": {
+            "rows": [
+              {
+                "id": "unreal",
+                "kind": "engine",
+                "name": "Unreal Engine",
+                "found": false,
+                "versions": []
+              },
+              {
+                "id": "unity",
+                "kind": "engine",
+                "name": "Unity",
+                "found": true,
+                "versions": [
+                  "6000.0.32f1"
+                ]
+              },
+              {
+                "id": "godot",
+                "kind": "engine",
+                "name": "Godot",
+                "found": false,
+                "versions": [],
+                "error": "timed out after 8000 ms"
+              },
+              {
+                "id": "ffmpeg",
+                "kind": "tool",
+                "name": "FFmpeg",
+                "found": false,
+                "versions": []
+              },
+              {
+                "id": "git",
+                "kind": "tool",
+                "name": "Git",
+                "found": true,
+                "versions": []
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".engine-diag"
+        },
+        {
+          "wait": ".engine-diag-row .pill.bad"
+        }
+      ]
+    },
+    {
+      "id": "EngineDiagNone",
+      "title": "מנועים וכלים: מחשב חדש — שום מנוע או כלי לא נמצא, כל השורות \"לא נמצא\"",
+      "titleEn": "Engines and tools: a fresh PC: no engine or tool found, every row \"Not found\"",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/diagnostics/tools*",
+          "json": {
+            "rows": [
+              {
+                "id": "unreal",
+                "kind": "engine",
+                "name": "Unreal Engine",
+                "found": false,
+                "versions": []
+              },
+              {
+                "id": "unity",
+                "kind": "engine",
+                "name": "Unity",
+                "found": false,
+                "versions": []
+              },
+              {
+                "id": "godot",
+                "kind": "engine",
+                "name": "Godot",
+                "found": false,
+                "versions": []
+              },
+              {
+                "id": "ffmpeg",
+                "kind": "tool",
+                "name": "FFmpeg",
+                "found": false,
+                "versions": []
+              },
+              {
+                "id": "git",
+                "kind": "tool",
+                "name": "Git",
+                "found": false,
+                "versions": []
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".engine-diag"
+        },
+        {
+          "wait": ".engine-diag-list"
+        }
+      ]
+    },
+    {
+      "id": "EngineDiagLoading",
+      "title": "מנועים וכלים בטעינה: \"מחפש מנועים וכלים במחשב…\" והכפתור \"בודק…\" כבוי",
+      "titleEn": "Engines and tools loading: \"Looking for engines and tools on the PC…\" with the button showing \"Checking…\", disabled",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/diagnostics/tools*",
+          "json": {
+            "rows": [
+              {
+                "id": "unreal",
+                "kind": "engine",
+                "name": "Unreal Engine",
+                "found": true,
+                "versions": [
+                  "5.5.1",
+                  "5.4.4"
+                ]
+              },
+              {
+                "id": "unity",
+                "kind": "engine",
+                "name": "Unity",
+                "found": true,
+                "versions": [
+                  "6000.0.32f1",
+                  "2022.3.50f1",
+                  "2020.3.48f1"
+                ]
+              },
+              {
+                "id": "godot",
+                "kind": "engine",
+                "name": "Godot",
+                "found": true,
+                "versions": [
+                  "4.4.1"
+                ]
+              },
+              {
+                "id": "ffmpeg",
+                "kind": "tool",
+                "name": "FFmpeg",
+                "found": true,
+                "versions": [
+                  "7.1"
+                ]
+              },
+              {
+                "id": "git",
+                "kind": "tool",
+                "name": "Git",
+                "found": true,
+                "versions": [
+                  "2.47.1"
+                ]
+              }
+            ]
+          },
+          "delayMs": 20000
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".engine-diag"
+        },
+        {
+          "wait": ".engine-diag p.muted"
+        }
+      ]
+    },
+    {
+      "id": "EngineDiagError",
+      "title": "מנועים וכלים: השרת לא ענה — \"לא הצלחתי לקרוא את הרשימה מהמחשב.\" באדום, ו\"בדוק שוב\" זמין",
+      "titleEn": "Engines and tools: the server failed: \"Could not read the list from the PC.\" in red, \"Check again\" available",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/diagnostics/tools*",
+          "status": 500,
+          "json": {
+            "error": "internal"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".engine-diag"
+        },
+        {
+          "wait": ".engine-diag p.error"
+        }
+      ]
+    },
+    {
+      "id": "EngineDiagErrorEn",
+      "title": "מנועים וכלים באנגלית: אין רשת למחשב — הודעת השגיאה",
+      "titleEn": "Engines and tools in English: no connection to the PC: the error line",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/diagnostics/tools*",
+          "abort": true
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "top": ".engine-diag"
+        },
+        {
+          "wait": ".engine-diag p.error"
+        }
+      ]
+    }
+  ]
+}

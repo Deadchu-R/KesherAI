@@ -1,0 +1,530 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-07T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/appearance",
+   "method": "GET",
+   "json": {
+    "appearance": {
+     "agentBar": true
+    },
+    "canUndo": false
+   }
+  },
+  {
+   "url": "**/api/agent-overlay",
+   "method": "GET",
+   "json": {
+    "enabled": true,
+    "paused": false,
+    "autoMinSec": 0,
+    "pcMin": false,
+    "runs": [
+     {
+      "kind": "task",
+      "id": "r-20261207-12",
+      "title": "תיקון גלילה ברשימת ההורדות בטלפון",
+      "executor": "Antigravity",
+      "startedAt": {
+       "$agoMs": "7m"
+      }
+     },
+     {
+      "kind": "selfwork",
+      "id": "sw-0712-3",
+      "title": "עבודה עצמית: בדיקות לסינון ביומן השימוש",
+      "executor": "המודל המקומי",
+      "startedAt": {
+       "$agoMs": "3m"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/projects",
+   "method": "GET",
+   "json": []
+  },
+  {
+   "url": "**/api/conversations",
+   "method": "GET",
+   "json": []
+  }
+ ],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AgentOverlayBarRow",
+   "title": "הפס הירוק כשורה דקה (ברירת המחדל): נקודה ירוקה, \"2 סוכנים פועלים על המחשב\", ▴ ו-\"–\" להקטנה לנקודה",
+   "titleEn": "The green bar as a thin row (the default): green dot, \"2 agents are working on this PC\", ▴ and \"–\" to shrink to a dot",
+   "route": "#/settings",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".ao-bar.ao-min"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AgentOverlayBarCard",
+   "title": "הפס הירוק פתוח ככרטיס: שורה לכל ריצה (כותרת, מי מריץ, זמן, ■ עצור) ו\"⏸ השהה הכול\"",
+   "titleEn": "The green bar open as a card: a row per run (title, who runs it, time, ■ Stop) and \"⏸ Pause all\"",
+   "route": "#/settings",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.agentBar.min",
+      "value": "0"
+     }
+    },
+    {
+     "wait": ".ao-list"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AgentOverlayBarDot",
+   "title": "הפס הירוק מוקטן לנקודה בפינה: המספר בלבד; לחיצה פותחת את השורה הדקה",
+   "titleEn": "The green bar shrunk to a corner dot: the count only; a tap opens the thin row",
+   "route": "#/settings",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.agentBar.min",
+      "value": "2"
+     }
+    },
+    {
+     "wait": ".ao-pip"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AgentOverlayBarWaiting",
+   "title": "ריצה שמחכה לך פותחת את הכרטיס לבד, גם כשהפס נשמר כשורה דקה: \"שליטה במחשב: לפתוח את ההגדרות\"",
+   "titleEn": "A run that waits for you opens the card by itself, even when the bar was left as a thin row: \"Computer control: open Settings\"",
+   "route": "#/settings",
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/agent-overlay",
+     "method": "GET",
+     "json": {
+      "enabled": true,
+      "paused": false,
+      "autoMinSec": 0,
+      "pcMin": false,
+      "runs": [
+       {
+        "kind": "task",
+        "id": "r-20261207-12",
+        "title": "תיקון גלילה ברשימת ההורדות בטלפון",
+        "executor": "Antigravity",
+        "startedAt": {
+         "$agoMs": "7m"
+        }
+       },
+       {
+        "kind": "selfwork",
+        "id": "sw-0712-3",
+        "title": "עבודה עצמית: בדיקות לסינון ביומן השימוש",
+        "executor": "המודל המקומי",
+        "startedAt": {
+         "$agoMs": "3m"
+        }
+       },
+       {
+        "kind": "computer",
+        "id": "ct-1a2b",
+        "title": "שליטה במחשב: לפתוח את ההגדרות",
+        "executor": "Gemini",
+        "startedAt": {
+         "$agoMs": "41s"
+        },
+        "waiting": true
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".ao-list"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AgentOverlayBarLongHe",
+   "title": "הפס הירוק עם 5 ריצות וכותרות ארוכות בעברית: 3 שורות, כל כותרת נחתכת עם …, \"+2\" ליד \"השהה הכול\", והכרטיס גולל בעצמו",
+   "titleEn": "The green bar with 5 runs and long Hebrew titles: 3 rows, each title cut with …, \"+2\" beside Pause all, and the card scrolls on its own",
+   "route": "#/settings",
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/agent-overlay",
+     "method": "GET",
+     "json": {
+      "enabled": true,
+      "paused": false,
+      "autoMinSec": 0,
+      "pcMin": false,
+      "runs": [
+       {
+        "kind": "task",
+        "id": "r-1",
+        "title": "תיקון הגלילה ברשימת ההורדות בטלפון כשיש יותר ממאה קבצים",
+        "executor": "Antigravity",
+        "startedAt": {
+         "$agoMs": "1h"
+        }
+       },
+       {
+        "kind": "selfwork",
+        "id": "sw-2",
+        "title": "עבודה עצמית: בדיקות לכל מצבי תיבת המשימות כולל טקסט ארוך",
+        "executor": "המודל המקומי",
+        "startedAt": {
+         "$agoMs": "34m"
+        }
+       },
+       {
+        "kind": "task",
+        "id": "r-3",
+        "title": "סידור מחדש של מסך ההגדרות לפי קבוצות",
+        "executor": "Claude Code",
+        "startedAt": {
+         "$agoMs": "12m"
+        }
+       },
+       {
+        "kind": "task",
+        "id": "r-4",
+        "title": "תרגום עמוד העזרה",
+        "executor": "המודל המקומי",
+        "startedAt": {
+         "$agoMs": "5m"
+        }
+       },
+       {
+        "kind": "task",
+        "id": "r-5",
+        "title": "בדיקת קישורים שבורים",
+        "executor": "Antigravity",
+        "startedAt": {
+         "$agoMs": "2m"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.agentBar.min",
+      "value": "0"
+     }
+    },
+    {
+     "wait": ".ao-list"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "AgentOverlayBarEn",
+   "title": "The green bar in English (LTR), open: \"2 agents are working on this PC\", Stop and Pause all",
+   "titleEn": "The green bar in English (LTR), open: \"2 agents are working on this PC\", Stop and Pause all",
+   "route": "#/settings",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.agentBar.min",
+      "value": "0"
+     }
+    },
+    {
+     "wait": ".ao-list"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AgentOverlayBarLoading",
+   "title": "הפס הירוק לפני התשובה הראשונה מהמחשב: לא מופיע כלום ואין מקום שמור בתחתית (בלי שלד)",
+   "titleEn": "The green bar before the PC's first answer: nothing shows and no room is kept at the bottom (no skeleton)",
+   "route": "#/settings",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/agent-overlay",
+     "method": "GET",
+     "json": {
+      "enabled": true,
+      "paused": false,
+      "autoMinSec": 0,
+      "pcMin": false,
+      "runs": [
+       {
+        "kind": "task",
+        "id": "r-20261207-12",
+        "title": "תיקון גלילה ברשימת ההורדות בטלפון",
+        "executor": "Antigravity",
+        "startedAt": {
+         "$agoMs": "7m"
+        }
+       },
+       {
+        "kind": "selfwork",
+        "id": "sw-0712-3",
+        "title": "עבודה עצמית: בדיקות לסינון ביומן השימוש",
+        "executor": "המודל המקומי",
+        "startedAt": {
+         "$agoMs": "3m"
+        }
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AgentOverlayBarError",
+   "title": "הפס הירוק כשהמחשב לא עונה: הפס נעלם (לא \"0 סוכנים\" ולא שגיאה), ומופיע שוב כשהחיבור חוזר",
+   "titleEn": "The green bar when the PC does not answer: the bar goes (no \"0 agents\" and no error), and comes back when the connection does",
+   "route": "#/settings",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/agent-overlay",
+     "abort": true
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AgentOverlayBarInChat",
+   "title": "הפס הירוק בצ'אט, פתוח ככרטיס: יושב מעל שורת הכתיבה ולא מכסה אותה; גולל בתוכו כשהוא ארוך",
+   "titleEn": "The green bar in a chat, open as a card: it sits above the message box without covering it; it scrolls inside when long",
+   "route": "#/c/c1",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "סקריפט תנועה לשחקן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה סקריפט קצר: הוא קורא את מקשי החיצים ומזיז את השחקן במהירות קבועה.\n\n```csharp\nvoid Update() {\n  var d = new Vector3(Input.GetAxis(\"Horizontal\"), 0, Input.GetAxis(\"Vertical\"));\n  transform.position += d * speed * Time.deltaTime;\n}\n```"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/gemma-3-12b",
+        "name": "Gemma 3 12B",
+        "providerId": "llamacpp",
+        "providerModelId": "gemma-3-12b",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.agentBar.min",
+      "value": "0"
+     }
+    },
+    {
+     "wait": ".ao-list"
+    },
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,738 @@
+{
+ "group": "הורדות · Downloads",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/hardware",
+   "json": {
+    "platform": "win32",
+    "ramTotal": 34359738368,
+    "gpus": [
+     {
+      "name": "RTX 4070",
+      "vramTotal": 12884901888
+     }
+    ],
+    "unifiedMemory": false
+   }
+  },
+  {
+   "url": "**/api/models/local",
+   "json": []
+  },
+  {
+   "url": "**/api/downloads/events",
+   "method": "GET",
+   "body": "",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "DownloadsCornerMixed",
+   "title": "חלון ההורדות בפינה: הורדה רצה, מושהית (\"המשך\"), שהסתיימה (גודל) ושנעצרה (\"נסה שוב\"), עם ✕ להסרה ובתחתית הגבלת מהירות והתראה",
+   "titleEn": "Downloads corner panel: one running, one paused (Resume), one done (size) and one stopped (Retry), ✕ to remove, and the speed limit and notify below",
+   "route": "#/models",
+   "height": {
+    "desktop": 1000,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/downloads",
+     "method": "GET",
+     "json": [
+      {
+       "id": "m1",
+       "label": "unsloth/Qwen3-8B-GGUF · Qwen3-8B-Q4_K_M.gguf",
+       "url": "https://huggingface.co/unsloth/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
+       "dest": "E:/KesherAI/heavy/chat/Qwen3-8B-Q4_K_M.gguf",
+       "status": "downloading",
+       "received": 2254857830,
+       "total": 5261334937,
+       "speed": 23500000,
+       "etaSeconds": 128
+      },
+      {
+       "id": "m2",
+       "label": "bartowski/gemma-3-27b-it-GGUF · gemma-3-27b-it-Q4_K_M.gguf",
+       "url": "https://huggingface.co/bartowski/gemma-3-27b-it-GGUF/resolve/main/gemma-3-27b-it-Q4_K_M.gguf",
+       "dest": "E:/KesherAI/heavy/chat/gemma-3-27b-it-Q4_K_M.gguf",
+       "status": "paused",
+       "received": 6871947673,
+       "total": 17716740096,
+       "speed": 0
+      },
+      {
+       "id": "m3",
+       "label": "city96/FLUX.1-dev-gguf · flux1-dev-Q4_K_S.gguf",
+       "url": "https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q4_K_S.gguf",
+       "dest": "E:/KesherAI/heavy/chat/flux1-dev-Q4_K_S.gguf",
+       "status": "done",
+       "received": 7301444403,
+       "total": 7301444403,
+       "speed": 0
+      },
+      {
+       "id": "m4",
+       "label": "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF · qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+       "url": "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+       "dest": "E:/KesherAI/heavy/chat/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+       "status": "cancelled",
+       "received": 1288490188,
+       "total": 5046586572,
+       "speed": 0
+      }
+     ]
+    },
+    {
+     "url": "**/api/downloads/limit",
+     "method": "GET",
+     "json": {
+      "mbps": 0
+     }
+    },
+    {
+     "url": "**/api/downloads/notify",
+     "method": "GET",
+     "json": {
+      "on": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "click": ".dl-button"
+    },
+    {
+     "wait": ".dl-job"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "phoneSteps": [
+    {
+     "click": ".dl-button"
+    },
+    {
+     "wait": ".dl-job"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he"
+  },
+  {
+   "id": "DownloadsCornerEmpty",
+   "title": "אין הורדות: כפתור ההורדות לא מופיע בפינה בכלל (רשימה ריקה מהמחשב)",
+   "titleEn": "No downloads: the downloads button does not show in the corner at all (an empty list from the PC)",
+   "route": "#/models",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/downloads",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/downloads/limit",
+     "method": "GET",
+     "json": {
+      "mbps": 0
+     }
+    },
+    {
+     "url": "**/api/downloads/notify",
+     "method": "GET",
+     "json": {
+      "on": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 4500
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he"
+  },
+  {
+   "id": "DownloadsCornerLoading",
+   "title": "רשימת ההורדות עוד לא הגיעה מהמחשב: אין כפתור בפינה עד שהיא מגיעה (בלי שלד ובלי ספינר)",
+   "titleEn": "The downloads list has not come from the PC yet: no corner button until it does (no skeleton, no spinner)",
+   "route": "#/models",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/downloads",
+     "method": "GET",
+     "json": [
+      {
+       "id": "m1",
+       "label": "unsloth/Qwen3-8B-GGUF · Qwen3-8B-Q4_K_M.gguf",
+       "url": "https://huggingface.co/unsloth/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
+       "dest": "E:/KesherAI/heavy/chat/Qwen3-8B-Q4_K_M.gguf",
+       "status": "downloading",
+       "received": 2254857830,
+       "total": 5261334937,
+       "speed": 23500000,
+       "etaSeconds": 128
+      },
+      {
+       "id": "m2",
+       "label": "bartowski/gemma-3-27b-it-GGUF · gemma-3-27b-it-Q4_K_M.gguf",
+       "url": "https://huggingface.co/bartowski/gemma-3-27b-it-GGUF/resolve/main/gemma-3-27b-it-Q4_K_M.gguf",
+       "dest": "E:/KesherAI/heavy/chat/gemma-3-27b-it-Q4_K_M.gguf",
+       "status": "paused",
+       "received": 6871947673,
+       "total": 17716740096,
+       "speed": 0
+      },
+      {
+       "id": "m3",
+       "label": "city96/FLUX.1-dev-gguf · flux1-dev-Q4_K_S.gguf",
+       "url": "https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q4_K_S.gguf",
+       "dest": "E:/KesherAI/heavy/chat/flux1-dev-Q4_K_S.gguf",
+       "status": "done",
+       "received": 7301444403,
+       "total": 7301444403,
+       "speed": 0
+      },
+      {
+       "id": "m4",
+       "label": "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF · qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+       "url": "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+       "dest": "E:/KesherAI/heavy/chat/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+       "status": "cancelled",
+       "received": 1288490188,
+       "total": 5046586572,
+       "speed": 0
+      }
+     ],
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/downloads/limit",
+     "method": "GET",
+     "json": {
+      "mbps": 0
+     }
+    },
+    {
+     "url": "**/api/downloads/notify",
+     "method": "GET",
+     "json": {
+      "on": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 4500
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he"
+  },
+  {
+   "id": "DownloadsCornerRetryError",
+   "title": "הורדה שנכשלה בגלל הרשת: \"נסה שוב (ממשיך מאיפה שעצר)\" נלחץ והמחשב ענה בשגיאה, שמופיעה באדום מתחת לכפתור",
+   "titleEn": "A download failed on the network: \"Retry (resumes)\" was pressed and the PC answered with an error, shown in red under the button",
+   "route": "#/models",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/downloads",
+     "method": "GET",
+     "json": [
+      {
+       "id": "e1",
+       "label": "unsloth/Qwen3-14B-GGUF · Qwen3-14B-Q4_K_M.gguf",
+       "url": "https://huggingface.co/unsloth/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q4_K_M.gguf",
+       "dest": "E:/KesherAI/heavy/chat/Qwen3-14B-Q4_K_M.gguf",
+       "status": "failed",
+       "received": 3543348019,
+       "total": 9663676416,
+       "speed": 0,
+       "error": "ETIMEDOUT: read timed out after 60000 ms",
+       "errorKind": "network"
+      }
+     ]
+    },
+    {
+     "url": "**/api/downloads/limit",
+     "method": "GET",
+     "json": {
+      "mbps": 0
+     }
+    },
+    {
+     "url": "**/api/downloads/notify",
+     "method": "GET",
+     "json": {
+      "on": true
+     }
+    },
+    {
+     "url": "**/api/downloads/e1/retry",
+     "method": "POST",
+     "status": 500,
+     "json": {
+      "error": "לא הצלחתי להמשיך את ההורדה: השרת של Hugging Face לא עונה כרגע."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "click": ".dl-button"
+    },
+    {
+     "wait": ".dl-job"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": ".dl-error button.primary"
+    },
+    {
+     "wait": ".dl-error .error"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "phoneSteps": [
+    {
+     "click": ".dl-button"
+    },
+    {
+     "wait": ".dl-job"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": ".dl-error button.primary"
+    },
+    {
+     "wait": ".dl-error .error"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he"
+  },
+  {
+   "id": "DownloadsCornerOffline",
+   "title": "החיבור למחשב נפל: בקשת רשימת ההורדות לא עונה, אז הכפתור בפינה לא מופיע והדף נשאר כמו שהוא",
+   "titleEn": "The connection to the PC is lost: the downloads list request gets no answer, so the corner button does not show and the page stays as it is",
+   "route": "#/models",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/downloads",
+     "method": "GET",
+     "abort": true
+    },
+    {
+     "url": "**/api/downloads/events",
+     "method": "GET",
+     "abort": true
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 4500
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he"
+  },
+  {
+   "id": "DownloadsCornerLongNames",
+   "title": "שמות ארוכים מאוד ושגיאות ארוכות: חמש הורדות (רצה, שתיים בתור, כונן מלא, צריך טוקן) — השמות נחתכים, שורת הסיכום וכפתורי התיקון נשארים",
+   "titleEn": "Very long names and errors: five downloads (running, two waiting, disk full, needs a token); names truncate, the summary line and fix buttons stay",
+   "route": "#/models",
+   "height": {
+    "desktop": 1500,
+    "phone": 2000
+   },
+   "mocks": [
+    {
+     "url": "**/api/downloads",
+     "method": "GET",
+     "json": [
+      {
+       "id": "l1",
+       "label": "ivrit-ai/whisper-large-v3-turbo-hebrew-finetuned-ct2-int8-GGUF · whisper-large-v3-turbo-hebrew-finetuned-ivrit-ai-crowd-transcribe-v5-q8_0.gguf",
+       "url": "https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-hebrew-finetuned-ct2-int8-GGUF/resolve/main/whisper-large-v3-turbo-hebrew-finetuned-ivrit-ai-crowd-transcribe-v5-q8_0.gguf",
+       "dest": "E:/KesherAI/heavy/chat/whisper-large-v3-turbo-hebrew-finetuned-ivrit-ai-crowd-transcribe-v5-q8_0.gguf",
+       "status": "downloading",
+       "received": 644245094,
+       "total": 1717986918,
+       "speed": 4100000,
+       "etaSeconds": 262
+      },
+      {
+       "id": "l2",
+       "label": "dicta-il/dictalm2.0-instruct-hebrew-long-context-128k-GGUF · dictalm2.0-instruct-hebrew-long-context-128k-Q5_K_M-00001-of-00003.gguf",
+       "url": "https://huggingface.co/dicta-il/dictalm2.0-instruct-hebrew-long-context-128k-GGUF/resolve/main/dictalm2.0-instruct-hebrew-long-context-128k-Q5_K_M-00001-of-00003.gguf",
+       "dest": "E:/KesherAI/heavy/chat/dictalm2.0-instruct-hebrew-long-context-128k-Q5_K_M-00001-of-00003.gguf",
+       "status": "queued",
+       "received": 0,
+       "total": 5798205849,
+       "speed": 0,
+       "position": 1
+      },
+      {
+       "id": "l3",
+       "label": "dicta-il/dictalm2.0-instruct-hebrew-long-context-128k-GGUF · dictalm2.0-instruct-hebrew-long-context-128k-Q5_K_M-00002-of-00003.gguf",
+       "url": "https://huggingface.co/dicta-il/dictalm2.0-instruct-hebrew-long-context-128k-GGUF/resolve/main/dictalm2.0-instruct-hebrew-long-context-128k-Q5_K_M-00002-of-00003.gguf",
+       "dest": "E:/KesherAI/heavy/chat/dictalm2.0-instruct-hebrew-long-context-128k-Q5_K_M-00002-of-00003.gguf",
+       "status": "queued",
+       "received": 0,
+       "total": 5798205849,
+       "speed": 0,
+       "position": 2
+      },
+      {
+       "id": "l4",
+       "label": "yam-peleg/Hebrew-Mistral-7B-200K-very-long-model-name-for-testing-GGUF · Hebrew-Mistral-7B-200K-Q6_K.gguf",
+       "url": "https://huggingface.co/yam-peleg/Hebrew-Mistral-7B-200K-very-long-model-name-for-testing-GGUF/resolve/main/Hebrew-Mistral-7B-200K-Q6_K.gguf",
+       "dest": "E:/KesherAI/heavy/chat/Hebrew-Mistral-7B-200K-Q6_K.gguf",
+       "status": "failed",
+       "received": 2362232012,
+       "total": 6335076761,
+       "speed": 0,
+       "error": "ENOSPC: no space left on device, write 'E:/KesherAI/heavy/chat/Hebrew-Mistral-7B-200K-Q6_K.gguf.part'",
+       "errorKind": "disk-full"
+      },
+      {
+       "id": "l5",
+       "label": "TheBloke/a-very-long-repository-name-that-keeps-going-and-going-GGUF · model-with-a-name-longer-than-the-panel.Q4_K_M.gguf",
+       "url": "https://huggingface.co/TheBloke/a-very-long-repository-name-that-keeps-going-and-going-GGUF/resolve/main/model-with-a-name-longer-than-the-panel.Q4_K_M.gguf",
+       "dest": "E:/KesherAI/heavy/chat/model-with-a-name-longer-than-the-panel.Q4_K_M.gguf",
+       "status": "failed",
+       "received": 0,
+       "total": 4402341478,
+       "speed": 0,
+       "error": "401 Unauthorized: Access to model is restricted. You must be authenticated to access it.",
+       "errorKind": "auth"
+      }
+     ]
+    },
+    {
+     "url": "**/api/downloads/limit",
+     "method": "GET",
+     "json": {
+      "mbps": 0
+     }
+    },
+    {
+     "url": "**/api/downloads/notify",
+     "method": "GET",
+     "json": {
+      "on": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "click": ".dl-button"
+    },
+    {
+     "wait": ".dl-job"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "phoneSteps": [
+    {
+     "click": ".dl-button"
+    },
+    {
+     "wait": ".dl-job"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he"
+  },
+  {
+   "id": "DownloadsCornerEn",
+   "locale": "en",
+   "title": "חלון ההורדות באנגלית: רצה, מושהית, הסתיימה, נעצרה ונכשלה ברשת עם \"Retry (resumes)\"",
+   "titleEn": "Downloads corner panel in English: running, paused, done, stopped and a network failure with \"Retry (resumes)\"",
+   "route": "#/models",
+   "height": {
+    "desktop": 1200,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/downloads",
+     "method": "GET",
+     "json": [
+      {
+       "id": "m1",
+       "label": "unsloth/Qwen3-8B-GGUF · Qwen3-8B-Q4_K_M.gguf",
+       "url": "https://huggingface.co/unsloth/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
+       "dest": "E:/KesherAI/heavy/chat/Qwen3-8B-Q4_K_M.gguf",
+       "status": "downloading",
+       "received": 2254857830,
+       "total": 5261334937,
+       "speed": 23500000,
+       "etaSeconds": 128
+      },
+      {
+       "id": "m2",
+       "label": "bartowski/gemma-3-27b-it-GGUF · gemma-3-27b-it-Q4_K_M.gguf",
+       "url": "https://huggingface.co/bartowski/gemma-3-27b-it-GGUF/resolve/main/gemma-3-27b-it-Q4_K_M.gguf",
+       "dest": "E:/KesherAI/heavy/chat/gemma-3-27b-it-Q4_K_M.gguf",
+       "status": "paused",
+       "received": 6871947673,
+       "total": 17716740096,
+       "speed": 0
+      },
+      {
+       "id": "m3",
+       "label": "city96/FLUX.1-dev-gguf · flux1-dev-Q4_K_S.gguf",
+       "url": "https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q4_K_S.gguf",
+       "dest": "E:/KesherAI/heavy/chat/flux1-dev-Q4_K_S.gguf",
+       "status": "done",
+       "received": 7301444403,
+       "total": 7301444403,
+       "speed": 0
+      },
+      {
+       "id": "m4",
+       "label": "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF · qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+       "url": "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+       "dest": "E:/KesherAI/heavy/chat/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+       "status": "cancelled",
+       "received": 1288490188,
+       "total": 5046586572,
+       "speed": 0
+      },
+      {
+       "id": "e1",
+       "label": "unsloth/Qwen3-14B-GGUF · Qwen3-14B-Q4_K_M.gguf",
+       "url": "https://huggingface.co/unsloth/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q4_K_M.gguf",
+       "dest": "E:/KesherAI/heavy/chat/Qwen3-14B-Q4_K_M.gguf",
+       "status": "failed",
+       "received": 3543348019,
+       "total": 9663676416,
+       "speed": 0,
+       "error": "ETIMEDOUT: read timed out after 60000 ms",
+       "errorKind": "network"
+      }
+     ]
+    },
+    {
+     "url": "**/api/downloads/limit",
+     "method": "GET",
+     "json": {
+      "mbps": 0
+     }
+    },
+    {
+     "url": "**/api/downloads/notify",
+     "method": "GET",
+     "json": {
+      "on": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "click": ".dl-button"
+    },
+    {
+     "wait": ".dl-job"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "phoneSteps": [
+    {
+     "click": ".dl-button"
+    },
+    {
+     "wait": ".dl-job"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "DownloadsCornerInChat",
+   "title": "בתוך צ'אט: הסוכן התחיל הורדה, והטבעת בפינה מראה אחוזים; החלון נפתח מעל השיחה בלי לכסות את שורת הכתיבה",
+   "titleEn": "In a chat: the agent started a download and the corner ring shows the percent; the panel opens over the chat without covering the composer",
+   "route": "#/c/c148",
+   "height": {
+    "desktop": 900,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/downloads",
+     "method": "GET",
+     "json": [
+      {
+       "id": "m1",
+       "label": "unsloth/Qwen3-8B-GGUF · Qwen3-8B-Q4_K_M.gguf",
+       "url": "https://huggingface.co/unsloth/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
+       "dest": "E:/KesherAI/heavy/chat/Qwen3-8B-Q4_K_M.gguf",
+       "status": "downloading",
+       "received": 2254857830,
+       "total": 5261334937,
+       "speed": 23500000,
+       "etaSeconds": 128
+      }
+     ]
+    },
+    {
+     "url": "**/api/downloads/limit",
+     "method": "GET",
+     "json": {
+      "mbps": 0
+     }
+    },
+    {
+     "url": "**/api/downloads/notify",
+     "method": "GET",
+     "json": {
+      "on": true
+     }
+    },
+    {
+     "url": "**/api/conversations/c148",
+     "method": "GET",
+     "json": {
+      "id": "c148",
+      "projectId": null,
+      "title": "הורדת מודל לצ'אט",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c148",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תוריד לי את Qwen3 8B כדי שאוכל לעבוד בלי אינטרנט"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "התחלתי להוריד את Qwen3-8B (4.9 GB). ההתקדמות בכפתור ההורדות בפינה; אפשר להמשיך לכתוב בזמן הזה."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c148/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "click": ".dl-button"
+    },
+    {
+     "wait": ".dl-job"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "phoneSteps": [
+    {
+     "click": ".dl-button"
+    },
+    {
+     "wait": ".dl-job"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he"
+  }
+ ]
+}

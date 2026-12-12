@@ -1,0 +1,1201 @@
+{
+ "group": "המחשב · Computer",
+ "now": "2026-12-01T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/faults",
+   "json": [
+    {
+     "at": "2026-12-10T08:12:00Z",
+     "kind": "tool",
+     "where": "web_search",
+     "message": "החיפוש נכשל: תם הזמן אחרי 30 שניות"
+    },
+    {
+     "at": "2026-12-09T21:40:00Z",
+     "kind": "engine",
+     "where": "llama-server",
+     "message": "המנוע נסגר באמצע תשובה (קוד 3221225477)"
+    }
+   ]
+  },
+  {
+   "url": "**/api/guard",
+   "json": {
+    "config": {
+     "enabled": true,
+     "maxCpuPercent": 85,
+     "maxCpuTemp": 90,
+     "resumeCpuTemp": 80
+    },
+    "system": {
+     "cpu": 34,
+     "cpuTemp": 71
+    },
+    "cpuStage": "ok"
+   }
+  },
+  {
+   "url": "**/api/cpu-temp",
+   "json": {
+    "supported": true,
+    "installed": true,
+    "running": true,
+    "version": "0.9.6",
+    "task": true
+   }
+  },
+  {
+   "url": "**/api/cpu-pool",
+   "json": {
+    "available": true,
+    "roles": [
+     {
+      "role": "watchdog",
+      "model": "Qwen3.5-2B-Q4_K_M",
+      "state": "loaded",
+      "threads": 4,
+      "queued": 0,
+      "ramMb": 1900
+     },
+     {
+      "role": "embeddings",
+      "model": "Qwen3-Embedding-0.6B-Q8_0",
+      "state": "loaded",
+      "threads": 2,
+      "queued": 0,
+      "ramMb": 700
+     }
+    ],
+    "threadsBudget": 14,
+    "throttle": "none",
+    "settings": {
+     "enabled": true,
+     "maxGenerating": 2,
+     "ramBudgetMb": 8192,
+     "idleWatchdog": 5,
+     "idleChat": 10,
+     "pinCcd": true,
+     "translatorDevice": "cpu"
+    },
+    "engine": "router",
+    "pinnable": true,
+    "running": 1,
+    "maxGenerating": 2,
+    "ramUsedMb": 2600,
+    "ramBudgetMb": 8192
+   }
+  },
+  {
+   "url": "**/api/pc-health/disk/index*",
+   "json": {
+    "scanning": false,
+    "index": {
+     "at": "2026-12-01T06:00:00Z",
+     "ms": 142000,
+     "root": "C:\\",
+     "engine": "walker",
+     "entries": 1480000,
+     "partial": false,
+     "bytes": 388694540288
+    }
+   },
+   "method": "GET"
+  },
+  {
+   "url": "**/api/pc-health/disk/recs*",
+   "json": {
+    "recs": [
+     {
+      "id": "user-temp:C:\\Users\\me\\AppData\\Local\\Temp",
+      "ruleId": "user-temp",
+      "path": "C:\\Users\\me\\AppData\\Local\\Temp",
+      "bytes": 33285996544,
+      "risk": "safe",
+      "action": "clean",
+      "admin": false,
+      "he": "קבצים זמניים של התוכנות. נוצרים מחדש לפי הצורך",
+      "en": "Programs' temporary files. Created again when needed"
+     },
+     {
+      "id": "win-update-download:C:\\Windows\\SoftwareDistribution\\Download",
+      "ruleId": "win-update-download",
+      "path": "C:\\Windows\\SoftwareDistribution\\Download",
+      "bytes": 9878424780,
+      "risk": "safe",
+      "action": "clean",
+      "admin": true,
+      "he": "קבצי עדכוני Windows שכבר הורדו. Windows מוריד שוב אם צריך",
+      "en": "Windows Update files already downloaded. Windows downloads them again if needed"
+     },
+     {
+      "id": "shader-cache:C:\\Users\\me\\AppData\\Local\\D3DSCache",
+      "ruleId": "shader-cache",
+      "path": "C:\\Users\\me\\AppData\\Local\\D3DSCache",
+      "bytes": 6871947673,
+      "risk": "safe",
+      "action": "clean",
+      "admin": false,
+      "he": "מטמון שיידרים של כרטיס המסך. נבנה מחדש במשחקים (עלול לגרום לגמגום קצר בהפעלה הבאה)",
+      "en": "Graphics shader cache. Rebuilt by the games (a short stutter on the next launch)"
+     },
+     {
+      "id": "node-modules:D:\\proj\\node_modules",
+      "ruleId": "node-modules",
+      "path": "C:\\Users\\me\\proj\\node_modules",
+      "bytes": 4402341478,
+      "risk": "check",
+      "action": "quarantine",
+      "admin": false,
+      "he": "תלויות של פרויקט (node_modules). חוזרות עם npm/pnpm install. נשמר 7 ימים להחזרה",
+      "en": "A project's dependencies (node_modules). Come back with npm/pnpm install. Kept 7 days to undo"
+     },
+     {
+      "id": "old-installer:x",
+      "ruleId": "old-installer",
+      "path": "C:\\Users\\me\\Downloads\\setup-2024.exe",
+      "bytes": 3006477107,
+      "risk": "check",
+      "action": "quarantine",
+      "admin": false,
+      "he": "קובץ התקנה ישן בהורדות (לפחות 60 יום). אם התוכנה כבר מותקנת אין בו צורך. נשמר 7 ימים להחזרה",
+      "en": "An old installer in Downloads (at least 60 days). If the program is installed it is not needed. Kept 7 days to undo"
+     },
+     {
+      "id": "vhdx:x",
+      "ruleId": "vhdx",
+      "path": "C:\\Users\\me\\AppData\\Local\\Packages\\CanonicalGroupLimited.Ubuntu\\LocalState\\ext4.vhdx",
+      "bytes": 68719476736,
+      "risk": "never",
+      "action": "advice",
+      "admin": false,
+      "he": "דיסק וירטואלי (WSL / Docker). לא נמחק לעולם. אפשר לכווץ אותו (תפוס הרבה יותר ממה שבשימוש) או להעביר לכונן אחר",
+      "en": "A virtual disk (WSL / Docker). Never deleted. It can be compacted (it holds more than is in use) or moved to another drive"
+     },
+     {
+      "id": "windows-old:C:\\Windows.old",
+      "ruleId": "windows-old",
+      "path": "C:\\Windows.old",
+      "bytes": 25769803776,
+      "risk": "check",
+      "action": "advice",
+      "admin": true,
+      "he": "ההתקנה הקודמת של Windows",
+      "en": "The previous Windows install"
+     },
+     {
+      "id": "hiberfil:C:\\hiberfil.sys",
+      "ruleId": "hiberfil",
+      "path": "C:\\hiberfil.sys",
+      "bytes": 13958643712,
+      "risk": "check",
+      "action": "advice",
+      "admin": true,
+      "he": "קובץ השינה העמוקה",
+      "en": "The hibernation file"
+     }
+    ],
+    "totals": {
+     "safe": 50036368998,
+     "safeNeedsAdmin": 9878424780,
+     "check": 7408818585
+    }
+   }
+  },
+  {
+   "url": "**/api/pc-health/disk/browse**",
+   "json": {
+    "path": "C:\\",
+    "bytes": 388694540288,
+    "files": 1480000,
+    "crumbs": [
+     {
+      "name": "C:\\",
+      "path": "C:\\"
+     }
+    ],
+    "entries": [
+     {
+      "name": "Users",
+      "path": "C:\\Users",
+      "bytes": 227633266688,
+      "kind": "dir",
+      "share": 0.42,
+      "open": true,
+      "files": 412000,
+      "risk": {
+       "risk": "none"
+      }
+     },
+     {
+      "name": "Windows",
+      "path": "C:\\Windows",
+      "bytes": 62277025792,
+      "kind": "dir",
+      "share": 0.12,
+      "open": true,
+      "files": 210000,
+      "risk": {
+       "risk": "never",
+       "protectedReason": "system"
+      }
+     },
+     {
+      "name": "Program Files",
+      "path": "C:\\Program Files",
+      "bytes": 47244640256,
+      "kind": "dir",
+      "share": 0.09,
+      "open": true,
+      "files": 98000,
+      "risk": {
+       "risk": "never",
+       "protectedReason": "program-files"
+      }
+     },
+     {
+      "name": "ProgramData",
+      "path": "C:\\ProgramData",
+      "bytes": 22548578304,
+      "kind": "dir",
+      "share": 0.04,
+      "open": true,
+      "files": 31000,
+      "risk": {
+       "risk": "never",
+       "protectedReason": "user-folder"
+      }
+     },
+     {
+      "name": "pagefile.sys",
+      "path": "C:\\pagefile.sys",
+      "bytes": 17179869184,
+      "kind": "file",
+      "share": 0.03,
+      "open": false,
+      "risk": {
+       "risk": "never",
+       "ruleId": "pagefile",
+       "action": "advice"
+      }
+     },
+     {
+      "name": "…",
+      "path": "C:\\",
+      "bytes": 10093173145,
+      "kind": "other",
+      "share": 0.02,
+      "open": false,
+      "files": 88000
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/pc-health/disk/growth*",
+   "json": {
+    "days": 7,
+    "growth": {
+     "from": {
+      "id": 1,
+      "at": 1764000000000,
+      "bytes": 0
+     },
+     "to": {
+      "id": 2,
+      "at": 1764568800000,
+      "bytes": 0
+     },
+     "items": [
+      {
+       "path": "C:\\Users\\me\\AppData\\Local\\pip\\cache",
+       "depth": 5,
+       "grew": 19756849561,
+       "bytes": 24159191040,
+       "isNew": false
+      },
+      {
+       "path": "C:\\Users\\me\\Documents\\Unreal Projects\\MyGame\\DerivedDataCache",
+       "depth": 4,
+       "grew": 8589934592,
+       "bytes": 12884901888,
+       "isNew": false
+      },
+      {
+       "path": "C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue",
+       "depth": 4,
+       "grew": 2147483648,
+       "bytes": 2147483648,
+       "isNew": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "url": "**/api/pc-health/disk/dupes",
+   "json": {
+    "running": false,
+    "result": {
+     "at": "2026-12-01T09:00:00Z",
+     "folders": [
+      "C:\\Users\\me\\Pictures"
+     ],
+     "files": 18234,
+     "groups": [
+      {
+       "bytes": 4294967296,
+       "hash": "a1",
+       "files": [
+        {
+         "path": "C:\\Users\\me\\Pictures\\Trip 2024\\video-001.mp4",
+         "modified": 1720000000000
+        },
+        {
+         "path": "C:\\Users\\me\\Pictures\\Backup\\Trip 2024 copy\\a very long folder name that must not leave its box on a phone\\video-001.mp4",
+         "modified": 1730000000000
+        }
+       ],
+       "wasted": 4294967296
+      },
+      {
+       "bytes": 524288000,
+       "hash": "b2",
+       "files": [
+        {
+         "path": "C:\\Users\\me\\Pictures\\raw\\IMG_2231.CR3",
+         "modified": 1700000000000
+        },
+        {
+         "path": "C:\\Users\\me\\Pictures\\export\\IMG_2231.CR3",
+         "modified": 1710000000000
+        },
+        {
+         "path": "C:\\Users\\me\\Pictures\\old\\IMG_2231.CR3",
+         "modified": 1715000000000
+        }
+       ],
+       "wasted": 1048576000
+      }
+     ],
+     "wasted": 5343543296,
+     "partial": false
+    }
+   },
+   "method": "GET"
+  },
+  {
+   "url": "**/api/pc-health/disk/explain",
+   "json": {
+    "profile": {
+     "name": "Users",
+     "parent": "C:",
+     "bytes": 227633266688,
+     "files": 412000,
+     "exts": [
+      {
+       "ext": "mp4",
+       "share": 0.41
+      },
+      {
+       "ext": "uasset",
+       "share": 0.22
+      },
+      {
+       "ext": "vhdx",
+       "share": 0.18
+      },
+      {
+       "ext": "jpg",
+       "share": 0.07
+      }
+     ],
+     "age": {
+      "week": 0.05,
+      "month": 0.12,
+      "year": 0.43,
+      "older": 0.4
+     },
+     "sampled": true
+    },
+    "answer": {
+     "owner": "Windows",
+     "category": "user_data",
+     "reason": "תיקיית המשתמשים של Windows: הקבצים שלך, הגדרות ותוכנות. לא לנקות בלי לבדוק כל תיקייה בנפרד.",
+     "confidence": 0.95
+    }
+   }
+  },
+  {
+   "url": "**/api/pc-health/disk/log",
+   "json": {
+    "log": [
+     {
+      "id": "node-modules:x@1",
+      "at": 1764572400000,
+      "path": "C:\\Users\\me\\old\\node_modules",
+      "bytes": 3435973836,
+      "mode": "quarantined"
+     },
+     {
+      "id": "user-temp:x@2",
+      "at": 1764489600000,
+      "path": "C:\\Users\\me\\AppData\\Local\\Temp",
+      "bytes": 12884901888,
+      "mode": "cleaned"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/pc-health/disk/drives",
+   "json": {
+    "drives": [
+     {
+      "root": "C:\\",
+      "key": "c",
+      "label": "C:",
+      "system": true,
+      "free": 229780750336,
+      "total": 1099511627776,
+      "indexed": true,
+      "scanning": false
+     },
+     {
+      "root": "D:\\",
+      "key": "d",
+      "label": "D:",
+      "system": false,
+      "free": 103079215104,
+      "total": 2199023255552,
+      "indexed": false,
+      "scanning": false
+     },
+     {
+      "root": "E:\\",
+      "key": "e",
+      "label": "E: Games",
+      "system": false,
+      "free": 32212254720,
+      "total": 1099511627776,
+      "indexed": true,
+      "scanning": false
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/pc-health/disk/auto",
+   "method": "GET",
+   "json": {
+    "on": false,
+    "minPct": 15,
+    "minGB": 30,
+    "last": null
+   }
+  },
+  {
+   "url": "**/api/pc-health/disk/win-tasks",
+   "json": {
+    "available": true,
+    "tasks": [
+     {
+      "id": "windows-old",
+      "he": "מחיקת Windows.old (ההתקנה הקודמת של Windows)",
+      "en": "Remove Windows.old (the previous Windows install)",
+      "riskHe": "אחרי זה אי אפשר לחזור לגרסת Windows הקודמת",
+      "riskEn": "After this you cannot go back to the previous Windows version"
+     },
+     {
+      "id": "component-cleanup",
+      "he": "ניקוי רכיבי עדכון ישנים (DISM)",
+      "en": "Clean old update components (DISM)",
+      "riskHe": "עדכונים שכבר הותקנו לא יוכלו להיות מוסרים",
+      "riskEn": "Installed updates can no longer be uninstalled"
+     },
+     {
+      "id": "hibernate-off",
+      "he": "כיבוי מצב שינה עמוקה (hiberfil.sys)",
+      "en": "Turn off hibernation (hiberfil.sys)",
+      "riskHe": "אין שינה עמוקה ואין הפעלה מהירה",
+      "riskEn": "No hibernate and no fast startup",
+      "undo": {
+       "he": "אפשר להחזיר עם powercfg /h on",
+       "en": "Undo with powercfg /h on"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/pc-health*",
+   "json": {
+    "reading": {
+     "at": "2026-12-10T09:55:00Z",
+     "drives": [
+      {
+       "name": "C:",
+       "freeBytes": 229780750336,
+       "totalBytes": 1099511627776
+      },
+      {
+       "name": "D:",
+       "freeBytes": 103079215104,
+       "totalBytes": 2199023255552
+      },
+      {
+       "name": "E:",
+       "freeBytes": 32212254720,
+       "totalBytes": 1099511627776
+      }
+     ],
+     "kesher": [
+      {
+       "name": "models",
+       "bytes": 199715979264
+      },
+      {
+       "name": "data",
+       "bytes": 13314398617.6
+      },
+      {
+       "name": "checkpoints",
+       "bytes": 3328599654.4,
+       "partial": true
+      }
+     ],
+     "temp": {
+      "bytes": 15247133900.8
+     },
+     "janitor": {
+      "lastAt": "2026-12-10T04:00:00Z",
+      "lastBytes": 2791728742.4,
+      "totalBytes": 44023414784,
+      "stuck": 2,
+      "agentsPaused": false
+     },
+     "windowsOld": true,
+     "restartPending": true,
+     "startup": [
+      "Steam",
+      "Discord",
+      "OneDrive",
+      "NVIDIA Broadcast",
+      "Logitech G HUB"
+     ],
+     "ram": {
+      "usedBytes": 40802189312,
+      "totalBytes": 103079215104
+     },
+     "cpu": {
+      "percent": 34,
+      "temp": 71
+     },
+     "gpus": [
+      {
+       "name": "NVIDIA GeForce RTX 3090",
+       "temp": 79,
+       "memUsedBytes": 20401094656,
+       "memTotalBytes": 25769803776
+      }
+     ],
+     "uptimeHours": 14
+    },
+    "items": [
+     {
+      "level": "bad",
+      "title": "כונן E: כמעט מלא (3% פנוי)",
+      "fix": "\"אחסון ותוכנות\" מראה מה תופס מקום. מנהל הדיסק מציע מה בטוח לנקות."
+     },
+     {
+      "level": "warn",
+      "title": "עדכון Windows מחכה להפעלה מחדש",
+      "fix": "הפעל מחדש כשנוח לך; העבודות של KesherAI ימשיכו מאיפה שעצרו."
+     },
+     {
+      "level": "warn",
+      "title": "כרטיס המסך חם (79°C)",
+      "fix": "בדוק שהמאווררים נקיים ושיש זרימת אוויר מאחורי המחשב."
+     },
+     {
+      "level": "ok",
+      "title": "זיכרון: 38 מתוך 96 GB בשימוש",
+      "fix": "יש מקום למודל גדול נוסף."
+     }
+    ],
+    "live": {
+     "model": "qwen3-14b-q4.gguf",
+     "gpuApps": [
+      {
+       "pid": 4120,
+       "name": "llama-server.exe",
+       "bytes": 9663676416,
+       "own": true
+      },
+      {
+       "pid": 5120,
+       "name": "ollama.exe",
+       "bytes": 6442450944,
+       "own": false
+      },
+      {
+       "pid": 988,
+       "name": "chrome.exe",
+       "bytes": 629145600,
+       "own": false
+      }
+     ]
+    },
+    "shutdown": {
+     "line": {
+      "he": "הריצה הקודמת נסגרה כרגיל (עדכון של KesherAI).",
+      "en": "The last run closed normally (a KesherAI update)."
+     },
+     "windows": [
+      {
+       "id": 41,
+       "at": "2026-12-08T22:14:00Z",
+       "meaning": {
+        "he": "המחשב כבה בלי כיבוי מסודר (הפסקת חשמל או לחיצה ארוכה)",
+        "en": "The PC turned off without a clean shutdown (power cut or long press)"
+       }
+      }
+     ]
+    },
+    "heavy": {
+     "running": {
+      "he": "יצירת תמונה",
+      "en": "Making an image",
+      "since": 0
+     },
+     "waiting": [
+      {
+       "he": "תמלול הקלטה",
+       "en": "Transcribing a recording"
+      }
+     ]
+    },
+    "running": {
+     "downloads": 1,
+     "tasks": [
+      "תיקון סטטוס ההאב"
+     ],
+     "selfWork": true
+    }
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "DiskWinToolsList",
+   "title": "מנהל הדיסק › כלי הניקוי של Windows: רשימה קבועה (Windows.old עד 24 GB, DISM, שינה עמוקה עד 13 GB) עם הסיכון, ומתחת הדיסק הווירטואלי של WSL",
+   "titleEn": "Disk manager › Windows' own cleaning tools: a fixed list (Windows.old up to 24 GB, DISM, hibernation up to 13 GB) with the risk, then WSL's virtual disk",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".disk-wintools"
+    },
+    {
+     "top": ".disk-wintools"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DiskWinToolsConfirm",
+   "title": "כלי הניקוי של Windows: ״הרץ…״ פותח אישור — ״להריץ את הכלי הזה?״ עם הסיכון, כן, הרץ / ביטול",
+   "titleEn": "Windows' cleaning tools: Run… opens a confirm — \"Run this tool?\" with the risk, Yes, run / Cancel",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".disk-wintools li:first-child button.disk-remove"
+    },
+    {
+     "click": ".disk-wintools li:first-child button.disk-remove"
+    },
+    {
+     "wait": ".disk-wintools [role=alertdialog]"
+    },
+    {
+     "top": ".disk-wintools"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DiskWinToolsRunning",
+   "title": "כלי הניקוי של Windows בזמן ריצה: כל הכפתורים ״רץ…״ ומושבתים עד ש-Windows מסיים (מחכה לאישור Windows במחשב)",
+   "titleEn": "Windows' cleaning tools while running: every button says Running… and is disabled until Windows finishes (waiting for the Windows prompt on the PC)",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health/disk/win-task",
+     "method": "POST",
+     "json": {
+      "freed": 0
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".disk-wintools li:first-child button.disk-remove"
+    },
+    {
+     "click": ".disk-wintools li:first-child button.disk-remove"
+    },
+    {
+     "click": ".disk-wintools [role=alertdialog] button.primary"
+    },
+    {
+     "wait": ".disk-wintools button:has-text(\"רץ…\")"
+    },
+    {
+     "top": ".disk-wintools"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DiskWinToolsDone",
+   "title": "כלי הניקוי של Windows אחרי ריצה: ״שוחררו 24 GB״ בשורת המצב של מנהל הדיסק",
+   "titleEn": "Windows' cleaning tools after a run: \"Freed 24 GB\" on the disk manager's status line",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health/disk/win-task",
+     "method": "POST",
+     "json": {
+      "freed": 25769803776
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".disk-wintools li:first-child button.disk-remove"
+    },
+    {
+     "click": ".disk-wintools li:first-child button.disk-remove"
+    },
+    {
+     "click": ".disk-wintools [role=alertdialog] button.primary"
+    },
+    {
+     "wait": ".disk-manager p[role=status]:has-text(\"שוחררו\")"
+    },
+    {
+     "top": ".disk-manager"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DiskWinToolsError",
+   "title": "כלי הניקוי של Windows כשהכלי נכשל: הודעת השגיאה בשורת המצב (Windows סירב / בוטל באישור), והרשימה נשארת",
+   "titleEn": "Windows' cleaning tools when the tool fails: the error on the status line (Windows refused / the prompt was cancelled), and the list stays",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health/disk/win-task",
+     "method": "POST",
+     "status": 500,
+     "json": {
+      "error": "Windows לא אישר: חלון האישור נסגר בלי ״כן״"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".disk-wintools li:first-child button.disk-remove"
+    },
+    {
+     "click": ".disk-wintools li:first-child button.disk-remove"
+    },
+    {
+     "click": ".disk-wintools [role=alertdialog] button.primary"
+    },
+    {
+     "wait": ".disk-manager p[role=status]:has-text(\"Windows לא אישר\")"
+    },
+    {
+     "top": ".disk-manager"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DiskWinToolsCompact",
+   "title": "דיסק וירטואלי של WSL: ״כווץ…״ — השלבים (wsl --shutdown, Optimize-VHD), תיבת ״אני מאשר לעצור את WSL״ ו״כווץ עכשיו״ מושבת עד הסימון",
+   "titleEn": "WSL virtual disk: Compact… — the steps (wsl --shutdown, Optimize-VHD), the \"I approve stopping WSL\" box and Compact now disabled until ticked",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health/disk/vhdx?*",
+     "json": {
+      "kind": "compact",
+      "path": "C:\\Users\\me\\AppData\\Local\\Packages\\CanonicalGroupLimited.Ubuntu\\LocalState\\ext4.vhdx",
+      "bytes": 68719476736,
+      "steps": [
+       {
+        "id": "stop",
+        "he": "עצירת WSL ו-Docker",
+        "en": "Stop WSL and Docker",
+        "command": "wsl --shutdown",
+        "runs": true,
+        "approval": true
+       },
+       {
+        "id": "compact",
+        "he": "כיווץ הדיסק הווירטואלי",
+        "en": "Compact the virtual disk",
+        "command": "Optimize-VHD -Mode Full",
+        "runs": true
+       },
+       {
+        "id": "start",
+        "he": "WSL יעלה שוב בפעם הבאה שתפתח אותו",
+        "en": "WSL starts again the next time you open it",
+        "runs": false
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".disk-wintools button:has-text(\"כווץ…\")"
+    },
+    {
+     "click": ".disk-wintools button:has-text(\"כווץ…\")"
+    },
+    {
+     "wait": ".disk-steps"
+    },
+    {
+     "top": ".disk-steps"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DiskWinToolsMove",
+   "title": "דיסק וירטואלי של WSL: ״העבר לכונן אחר…״ — שלושה שלבים לביצוע על ידך (export, unregister, import) עם הפקודות ב-LTR, וסגור",
+   "titleEn": "WSL virtual disk: Move to another drive… — three steps for you (export, unregister, import) with the commands LTR, and Close",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health/disk/vhdx?*",
+     "json": {
+      "kind": "move",
+      "path": "C:\\Users\\me\\AppData\\Local\\Packages\\CanonicalGroupLimited.Ubuntu\\LocalState\\ext4.vhdx",
+      "bytes": 68719476736,
+      "steps": [
+       {
+        "id": "export",
+        "he": "ייצוא ההפצה לקובץ בכונן D:",
+        "en": "Export the distro to a file on D:",
+        "command": "wsl --export Ubuntu D:\\wsl\\ubuntu.tar",
+        "runs": false
+       },
+       {
+        "id": "unregister",
+        "he": "הסרת ההפצה מ-C: (אחרי שבדקת שהקובץ נשמר)",
+        "en": "Unregister the distro from C: (after checking the file was saved)",
+        "command": "wsl --unregister Ubuntu",
+        "runs": false
+       },
+       {
+        "id": "import",
+        "he": "ייבוא ההפצה לתיקייה ב-D:",
+        "en": "Import the distro into a folder on D:",
+        "command": "wsl --import Ubuntu D:\\wsl\\Ubuntu D:\\wsl\\ubuntu.tar",
+        "runs": false
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".disk-wintools button:has-text(\"העבר לכונן אחר…\")"
+    },
+    {
+     "click": ".disk-wintools button:has-text(\"העבר לכונן אחר…\")"
+    },
+    {
+     "wait": ".disk-steps"
+    },
+    {
+     "top": ".disk-steps"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DiskWinToolsHidden",
+   "title": "כלי Windows כשאין מה להציג (לא Windows ואין דיסק וירטואלי): החלק לא מופיע בכלל, והכרטיס ממשיך ל״מה גדל הכי מהר״",
+   "titleEn": "Windows tools with nothing to show (not Windows and no virtual disk): the part is not shown at all, and the card goes on to Growing fastest",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health/disk/win-tasks",
+     "json": {
+      "available": false,
+      "tasks": []
+     }
+    },
+    {
+     "url": "**/api/pc-health/disk/recs*",
+     "json": {
+      "recs": [
+       {
+        "id": "user-temp:C:\\Users\\me\\AppData\\Local\\Temp",
+        "ruleId": "user-temp",
+        "path": "C:\\Users\\me\\AppData\\Local\\Temp",
+        "bytes": 33285996544,
+        "risk": "safe",
+        "action": "clean",
+        "admin": false,
+        "he": "קבצים זמניים של התוכנות. נוצרים מחדש לפי הצורך",
+        "en": "Programs' temporary files. Created again when needed"
+       },
+       {
+        "id": "win-update-download:C:\\Windows\\SoftwareDistribution\\Download",
+        "ruleId": "win-update-download",
+        "path": "C:\\Windows\\SoftwareDistribution\\Download",
+        "bytes": 9878424780,
+        "risk": "safe",
+        "action": "clean",
+        "admin": true,
+        "he": "קבצי עדכוני Windows שכבר הורדו. Windows מוריד שוב אם צריך",
+        "en": "Windows Update files already downloaded. Windows downloads them again if needed"
+       },
+       {
+        "id": "shader-cache:C:\\Users\\me\\AppData\\Local\\D3DSCache",
+        "ruleId": "shader-cache",
+        "path": "C:\\Users\\me\\AppData\\Local\\D3DSCache",
+        "bytes": 6871947673,
+        "risk": "safe",
+        "action": "clean",
+        "admin": false,
+        "he": "מטמון שיידרים של כרטיס המסך. נבנה מחדש במשחקים (עלול לגרום לגמגום קצר בהפעלה הבאה)",
+        "en": "Graphics shader cache. Rebuilt by the games (a short stutter on the next launch)"
+       },
+       {
+        "id": "node-modules:D:\\proj\\node_modules",
+        "ruleId": "node-modules",
+        "path": "C:\\Users\\me\\proj\\node_modules",
+        "bytes": 4402341478,
+        "risk": "check",
+        "action": "quarantine",
+        "admin": false,
+        "he": "תלויות של פרויקט (node_modules). חוזרות עם npm/pnpm install. נשמר 7 ימים להחזרה",
+        "en": "A project's dependencies (node_modules). Come back with npm/pnpm install. Kept 7 days to undo"
+       },
+       {
+        "id": "old-installer:x",
+        "ruleId": "old-installer",
+        "path": "C:\\Users\\me\\Downloads\\setup-2024.exe",
+        "bytes": 3006477107,
+        "risk": "check",
+        "action": "quarantine",
+        "admin": false,
+        "he": "קובץ התקנה ישן בהורדות (לפחות 60 יום). אם התוכנה כבר מותקנת אין בו צורך. נשמר 7 ימים להחזרה",
+        "en": "An old installer in Downloads (at least 60 days). If the program is installed it is not needed. Kept 7 days to undo"
+       }
+      ],
+      "totals": {
+       "safe": 50036368998,
+       "safeNeedsAdmin": 9878424780,
+       "check": 7408818585
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".disk-reclaim"
+    },
+    {
+     "top": ".disk-manager"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "DiskWinToolsLongHe",
+   "title": "כלי הניקוי של Windows עם טקסט עברי ארוך: התיאור והסיכון נשברים בשורות, ״עד 24 GB״ נשאר צמוד והכפתור מתחת",
+   "titleEn": "Windows' cleaning tools with long Hebrew text: the description and risk wrap, \"up to 24 GB\" stays attached and the button below",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2300
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health/disk/win-tasks",
+     "json": {
+      "available": true,
+      "tasks": [
+       {
+        "id": "windows-old",
+        "he": "מחיקת Windows.old (ההתקנה הקודמת של Windows) — כלי רשמי של Windows שרץ על המחשב עם אישור מנהל אחד ומפנה מקום שהמערכת שומרת לגיבוי",
+        "en": "Remove Windows.old (the previous Windows install)",
+        "riskHe": "אחרי זה אי אפשר לחזור לגרסת Windows הקודמת. כדאי להריץ רק אחרי שבדקת שהמחשב עובד טוב כמה ימים אחרי העדכון האחרון",
+        "riskEn": "After this you cannot go back to the previous Windows version"
+       },
+       {
+        "id": "component-cleanup",
+        "he": "ניקוי רכיבי עדכון ישנים (DISM) — כלי רשמי של Windows שרץ על המחשב עם אישור מנהל אחד ומפנה מקום שהמערכת שומרת לגיבוי",
+        "en": "Clean old update components (DISM)",
+        "riskHe": "עדכונים שכבר הותקנו לא יוכלו להיות מוסרים. כדאי להריץ רק אחרי שבדקת שהמחשב עובד טוב כמה ימים אחרי העדכון האחרון",
+        "riskEn": "Installed updates can no longer be uninstalled"
+       },
+       {
+        "id": "hibernate-off",
+        "he": "כיבוי מצב שינה עמוקה (hiberfil.sys) — כלי רשמי של Windows שרץ על המחשב עם אישור מנהל אחד ומפנה מקום שהמערכת שומרת לגיבוי",
+        "en": "Turn off hibernation (hiberfil.sys)",
+        "riskHe": "אין שינה עמוקה ואין הפעלה מהירה. כדאי להריץ רק אחרי שבדקת שהמחשב עובד טוב כמה ימים אחרי העדכון האחרון",
+        "riskEn": "No hibernate and no fast startup",
+        "undo": {
+         "he": "אפשר להחזיר עם powercfg /h on",
+         "en": "Undo with powercfg /h on"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".disk-wintools"
+    },
+    {
+     "top": ".disk-wintools"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DiskWinToolsEn",
+   "title": "כלי הניקוי של Windows באנגלית (LTR): Windows' own cleaning tools, Run… והדיסקים הווירטואליים",
+   "titleEn": "Windows' cleaning tools in English (LTR): Windows' own cleaning tools, Run… and the virtual disks",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".disk-wintools"
+    },
+    {
+     "top": ".disk-wintools"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

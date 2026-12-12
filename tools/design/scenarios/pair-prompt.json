@@ -1,0 +1,284 @@
+{
+ "group": "טלפון · Phone",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PairPromptDefault",
+   "title": "טלפון מבקש להתחבר: חלון \"Pixel 9 רוצה להתחבר למחשב הזה\", כתובת ברשת, קוד גדול 4827 וכפתורי \"דחה\" ו\"אשר\"",
+   "titleEn": "A phone asks to connect: \"Pixel 9 wants to connect to this computer\", its network address, a big 4827 code and Deny / Allow",
+   "route": "#/settings",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/pair",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "code": "4827",
+       "device": "Pixel 9",
+       "from": "192.168.1.34"
+      }
+     ]
+    },
+    {
+     "url": "**/api/pair/*",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dialog .pair-code"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PairPromptQueue",
+   "title": "שתי בקשות חיבור: אחרי \"דחה\" לראשונה, החלון מציג מיד את הבקשה הבאה (Galaxy Tab S10, קוד 1903)",
+   "titleEn": "Two connection requests: after Deny on the first, the dialog shows the next one right away (Galaxy Tab S10, code 1903)",
+   "route": "#/settings",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/pair",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "code": "4827",
+       "device": "Pixel 9",
+       "from": "192.168.1.34"
+      },
+      {
+       "id": "p2",
+       "code": "1903",
+       "device": "Galaxy Tab S10",
+       "from": "192.168.1.52"
+      }
+     ]
+    },
+    {
+     "url": "**/api/pair/*",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dialog .pair-code"
+    },
+    {
+     "click": ".dialog .row button:not(.primary)"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PairPromptEmpty",
+   "title": "אין בקשות חיבור: שום חלון לא קופץ, הדף נשאר כמו שהוא (והמחשב ממשיך לבדוק כל 3 שניות)",
+   "titleEn": "No connection requests: no dialog pops up, the page stays as it is (the PC keeps checking every 3 seconds)",
+   "route": "#/settings",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/pair",
+     "method": "GET",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 4000
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PairPromptLoading",
+   "title": "בקשות החיבור עוד נקראות מהשרת: אין חלון ואין סימן טעינה — הוא מופיע רק כשיש בקשה",
+   "titleEn": "Connection requests still being read from the server: no dialog and no loading sign — it shows only when there is a request",
+   "route": "#/settings",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/pair",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "code": "4827",
+       "device": "Pixel 9",
+       "from": "192.168.1.34"
+      }
+     ],
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 4000
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PairPromptError",
+   "title": "השרת לא עונה על בקשות חיבור (401, תצוגה מטלפון): הבדיקה נעצרת בשקט ושום חלון לא מוצג",
+   "titleEn": "The server refuses connection requests (401, a phone's view): checking stops quietly and no dialog is shown",
+   "route": "#/settings",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/pair",
+     "method": "GET",
+     "status": 401,
+     "json": {
+      "error": "pairing is answered only on the computer"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 4000
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PairPromptLongHebrew",
+   "title": "בקשת חיבור עם שם מכשיר ארוך בעברית וכתובת IPv6 ארוכה: הכותרת וההסבר נשברים לשורות, הקוד והכפתורים במקומם",
+   "titleEn": "A request with a long Hebrew device name and a long IPv6 address: the title and note wrap; the code and the buttons stay in place",
+   "route": "#/settings",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/pair",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p3",
+       "code": "7714",
+       "device": "הטלפון של רועי — Samsung Galaxy S25 Ultra עם אפליקציית KesherAI החדשה",
+       "from": "fe80::1c4a:9bff:fe21:7d3e%wlan0 (רשת הבית, חדר העבודה בקומה השנייה)"
+      }
+     ]
+    },
+    {
+     "url": "**/api/pair/*",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dialog .pair-code"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "PairPromptEnglish",
+   "title": "בקשת חיבור באנגלית: \"Pixel 9 wants to connect to this computer\", \"From the network\", הקוד ו-Deny / Allow",
+   "titleEn": "A connection request in English: \"Pixel 9 wants to connect to this computer\", \"From the network\", the code and Deny / Allow",
+   "route": "#/settings",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/pair",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "code": "4827",
+       "device": "Pixel 9",
+       "from": "192.168.1.34"
+      }
+     ]
+    },
+    {
+     "url": "**/api/pair/*",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dialog .pair-code"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
