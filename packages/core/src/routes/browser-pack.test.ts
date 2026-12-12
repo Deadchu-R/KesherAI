@@ -15,7 +15,7 @@ test("the Chrome package has only Chrome's manifest keys; Firefox's keeps its ow
   // The Chrome Web Store refuses a description over 132 characters.
   assert.ok(String(chrome.description).length <= 132);
   const firefox = manifestOf(await packExtension(folder, "firefox"));
-  assert.deepEqual(firefox.background, { scripts: ["page.js", "background.js"] });
+  assert.deepEqual(firefox.background, { scripts: ["page.js", "image-fit.js", "background.js"] });
   assert.ok(firefox.browser_specific_settings);
 });
 
