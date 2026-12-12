@@ -3,15 +3,46 @@
  "now": "2026-12-08T20:00:00Z",
  "mocks": [],
  "boards": [
-  {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "PromptsPageDefault",
-   "title": "פרומפטים: שלושה שמורים בקבוצות \"עם טופס\", \"עם טקסט אחרי הפקודה\" ו\"טקסט קבוע\", סינון למעלה ו\"להוסיף בלחיצה\" לתבניות שחסרות",
-   "titleEn": "Prompts: three saved ones grouped \"With a form\", \"Takes your text\" and \"Fixed text\", the filter on top and \"Add with one click\" for missing templates",
+     {
+       "viewports": ["desktop", "phone"],
+       "locale": "he",
+       "id": "PromptsPageDefaultBefore",
+       "title": "לפני: פרומפטים ברשימה אחת בלי קבוצות צבע ובלי סינון משותף (המראה הישן)",
+       "titleEn": "Before: prompts in one flat list without colour groups or a shared filter (old look)",
+       "route": "#/prompts",
+       "height": { "desktop": 1000, "phone": 1700 },
+       "mocks": [
+         {
+           "url": "**/api/prompts",
+           "method": "GET",
+           "json": {
+             "prompts": [
+               { "id": "p1", "command": "translate", "title": "תרגום (עברית ⇄ אנגלית)", "text": "תתרגם בין עברית לאנגלית ותשמור על הטון:\n\n{{input}}" },
+               { "id": "p2", "command": "reply", "title": "תשובה ללקוח", "text": "תכתוב תשובה ל{{לקוח}} בטון {{טון | select:options=[\"רשמי\",\"קליל\"]:default=\"רשמי\":required}} על: {{נושא | textarea}}" },
+               { "id": "p3", "command": "standup", "title": "עדכון בוקר", "text": "תכתוב עדכון בוקר קצר לצוות: מה עשיתי אתמול, מה היום, ומה תקוע. שלוש שורות, בלי הקדמות." }
+             ],
+             "templates": [
+               { "command": "summarize", "title": "Summarize", "text": "Summarize in 5 short bullets:\n\n{{input}}" },
+               { "command": "fix", "title": "Fix a bug", "text": "Find the bug and fix it, explain in one line:\n\n{{input}}" }
+             ]
+           }
+         }
+       ],
+       "steps": [
+         { "local": { "key": "kesher-token", "value": "design" } },
+         { "wait": ".page.prompts" },
+         { "wait": ".persona-card" }
+       ]
+     },
+     {
+       "viewports": [
+         "desktop",
+         "phone"
+       ],
+       "locale": "he",
+       "id": "PromptsPageDefault",
+       "title": "פרומפטים בקבוצות צבע עם סינון משותף: \"עם טופס\", \"עם טקסט אחרי הפקודה\" ו\"טקסט קבוע\"",
+       "titleEn": "Prompts in colour-coded groups with a shared filter: With a form, Takes your text and Fixed text",
    "route": "#/prompts",
    "height": {
     "desktop": 1000,
@@ -86,27 +117,27 @@
     }
    ],
    "steps": [
-    {
-     "local": {
-      "key": "kesher-token",
-      "value": "design"
-     }
-    },
-    {
-     "wait": ".page.prompts"
-    },
-    {
-     "wait": ".persona-card"
-    }
-   ]
-  },
-  {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "PromptsPageEditor",
+         {
+          "local": {
+           "key": "kesher-token",
+           "value": "design"
+          }
+         },
+         {
+          "wait": ".page.prompts"
+         },
+         {
+          "wait": ".list-group.cat-coded"
+         }
+        ]
+       },
+       {
+        "viewports": [
+         "desktop",
+         "phone"
+        ],
+        "locale": "he",
+        "id": "PromptsPageEditor",
    "title": "עריכת פרומפט: פקודה /reply, כותרת, הפרומפט עם שדות {{טון | select…}} ו\"שמור\"; הרשימה מתחת",
    "titleEn": "Editing a prompt: command /reply, title, the prompt with {{tone | select…}} fields and Save; the list below",
    "route": "#/prompts",
