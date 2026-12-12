@@ -1,0 +1,37 @@
+boards: 10
+board 0 DiskWinToolsList viewports=['desktop', 'phone', 'chat'] locale=he
+board 1 DiskWinToolsConfirm viewports=['desktop', 'phone', 'chat'] locale=he
+board 2 DiskWinToolsRunning viewports=['desktop', 'phone', 'chat'] locale=he
+board 3 DiskWinToolsDone viewports=['desktop', 'phone', 'chat'] locale=he
+board 4 DiskWinToolsError viewports=['desktop', 'phone', 'chat'] locale=he
+board 5 DiskWinToolsCompact viewports=['desktop', 'phone', 'chat'] locale=he
+board 6 DiskWinToolsMove viewports=['desktop', 'phone', 'chat'] locale=he
+board 7 DiskWinToolsHidden viewports=['desktop', 'phone', 'chat'] locale=he
+board 8 DiskWinToolsLongHe viewports=['desktop', 'phone', 'chat'] locale=he
+board 9 DiskWinToolsEn viewports=['desktop', 'phone', 'chat'] locale=en
+DiskWinToolsList he=125 en=133 OK
+DiskWinToolsConfirm he=90 en=97 OK
+DiskWinToolsRunning he=106 en=147 OK
+DiskWinToolsDone he=72 en=84 OK
+DiskWinToolsError he=102 en=138 OK
+DiskWinToolsCompact he=129 en=141 OK
+DiskWinToolsMove he=120 en=124 OK
+DiskWinToolsHidden he=111 en=139 OK
+DiskWinToolsLongHe he=104 en=127 OK
+DiskWinToolsEn he=92 en=97 OK
+routes: ['#/health']
+locales: ['en', 'he']
+file ends with: 's": 400\n        }\n       ]\n      }\n ]\n}\n'
+selectors used:
+  .disk-manager -> {'disk-manager': False}
+  .disk-manager p[role=status]:has-text("Windows לא אישר") -> {'disk-manager': False}
+  .disk-manager p[role=status]:has-text("שוחררו") -> {'disk-manager': False}
+  .disk-reclaim -> {'disk-reclaim': False}
+  .disk-steps -> {'disk-steps': True}
+  .disk-wintools -> {'disk-wintools': True}
+  .disk-wintools [role=alertdialog] -> {'disk-wintools': True}
+  .disk-wintools [role=alertdialog] button.primary -> {'disk-wintools': True, 'primary': True}
+  .disk-wintools button:has-text("העבר לכונן אחר…") -> {'disk-wintools': True}
+  .disk-wintools button:has-text("כווץ…") -> {'disk-wintools': True}
+  .disk-wintools button:has-text("רץ…") -> {'disk-wintools': True}
+  .disk-wintools li:first-child button.disk-remove -> {'disk-wintools': True, 'disk-remove': True}
