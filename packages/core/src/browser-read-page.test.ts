@@ -36,7 +36,12 @@ async function read(html: string): Promise<{ title: string; url: string; text: s
   } catch {
     return undefined;
   }
-  const browser = await chromium.launch().catch(() => undefined);
+  // Playwright's own Chromium when it was downloaded; otherwise the Chrome or Edge already on this
+// machine (channel launches the installed browser and downloads nothing). Nothing at all → skip below.
+const browser =
+  (await chromium.launch().catch(() => undefined)) ??
+  (await chromium.launch({ channel: "chrome" }).catch(() => undefined)) ??
+  (await chromium.launch({ channel: "msedge" }).catch(() => undefined));
   if (!browser) return undefined;
   try {
     const page = await browser.newPage();
