@@ -661,7 +661,169 @@
    ]
   },
   {
-   "id": "ImagePanelResizeEn",
+       "id": "ImagePanelInpaintVersion",
+       "title": "פאנל התמונה › שינוי אזור: אחרי השמירה הכותרת מראה v3 והתוצאה מחליפה את הגרסה הקודמת במקום",
+       "titleEn": "Picture panel › Change area: after saving, the title shows v3 and the result replaces the previous version in place",
+       "route": "#/c/ip1",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 860,
+        "phone": 844
+       },
+       "mocks": [
+        {
+         "url": "**/api/images",
+         "method": "POST",
+         "json": {
+          "assets": [
+           {
+            "id": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a54"
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/images/version",
+         "method": "POST",
+         "json": {
+          "asset": {
+           "id": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a54"
+          }
+         }
+        },
+        {
+         "url": "**/api/assets/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a54*",
+         "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"512\" height=\"512\" viewBox=\"0 0 512 512\"><defs><linearGradient id=\"s\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffb36b\"/><stop offset=\"1\" stop-color=\"#5a3fd9\"/></linearGradient></defs><rect width=\"512\" height=\"512\" fill=\"url(#s)\"/><circle cx=\"380\" cy=\"130\" r=\"56\" fill=\"#ffe7a3\"/><path d=\"M0 400 L140 250 L250 360 L360 220 L512 380 L512 512 L0 512 Z\" fill=\"#1d2440\"/><path d=\"M0 450 L180 330 L330 450 L512 360 L512 512 L0 512 Z\" fill=\"#0f1426\"/><rect x=\"120\" y=\"180\" width=\"160\" height=\"120\" fill=\"#ffcf87\" opacity=\"0.8\"/></svg>",
+         "contentType": "image/svg+xml"
+        },
+        {
+         "url": "**/api/images/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a54/info",
+         "json": {
+          "id": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a54",
+          "mimeType": "image/png",
+          "width": 1024,
+          "height": 1024,
+          "model": "flux-schnell",
+          "prompt": "warmer orange sky",
+          "bytes": 410000,
+          "version": 3,
+          "parent": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a52"
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".image-card"
+        },
+        {
+         "click": ".image-card >> nth=1"
+        },
+        {
+         "wait": ".img-sf .img-sf-tools"
+        },
+        {
+         "click": ".img-sf-tools .chip-text >> nth=3"
+        },
+        {
+         "wait": ".img-sf .img-region"
+        },
+        {
+         "fill": ".img-sf-edit input[dir=auto]",
+         "value": "עננים כתומים יותר"
+        },
+        {
+         "click": ".img-sf-edit button.primary"
+        },
+        {
+         "wait": ".artifact-bar strong"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
+      {
+       "id": "ImagePanelVariationsVersion",
+       "title": "פאנל התמונה › וריאציות: כל תוצאה נשמרת כגרסה הבאה בשרשרת והכותרת מתעדכנת לגרסה האחרונה",
+       "titleEn": "Picture panel › Variations: each result is saved as the next version in the chain and the title updates to the latest version",
+       "route": "#/c/ip1",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 860,
+        "phone": 844
+       },
+       "mocks": [
+        {
+         "url": "**/api/images",
+         "method": "POST",
+         "json": {
+          "assets": [
+           {
+            "id": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a55"
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/images/version",
+         "method": "POST",
+         "json": {
+          "asset": {
+           "id": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a55"
+          }
+         }
+        },
+        {
+         "url": "**/api/assets/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a55*",
+         "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"512\" height=\"512\" viewBox=\"0 0 512 512\"><defs><linearGradient id=\"s\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffc78a\"/><stop offset=\"1\" stop-color=\"#6b4fe0\"/></linearGradient></defs><rect width=\"512\" height=\"512\" fill=\"url(#s)\"/><circle cx=\"380\" cy=\"130\" r=\"56\" fill=\"#fff1c4\"/><path d=\"M0 400 L140 250 L250 360 L360 220 L512 380 L512 512 L0 512 Z\" fill=\"#1d2440\"/><path d=\"M0 450 L180 330 L330 450 L512 360 L512 512 L0 512 Z\" fill=\"#0f1426\"/></svg>",
+         "contentType": "image/svg+xml"
+        },
+        {
+         "url": "**/api/images/3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a55/info",
+         "json": {
+          "id": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a55",
+          "mimeType": "image/png",
+          "width": 1024,
+          "height": 1024,
+          "model": "flux-schnell",
+          "prompt": "mountains at sunset, flat poster style, warm sky",
+          "bytes": 415000,
+          "version": 3,
+          "parent": "3a1c2e4f-5b6d-4e7f-8a9b-0c1d2e3f4a52"
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".image-card"
+        },
+        {
+         "click": ".image-card >> nth=1"
+        },
+        {
+         "wait": ".img-sf .img-sf-tools"
+        },
+        {
+         "click": ".img-sf-tools .chip-text >> nth=5"
+        },
+        {
+         "wait": ".artifact-bar strong"
+        },
+        {
+         "waitMs": 500
+        }
+       ]
+      },
+      {
+       "id": "ImagePanelResizeEn",
    "title": "פאנל התמונה באנגלית › Resize",
    "titleEn": "Picture panel in English › Resize",
    "route": "#/c/ip2",
