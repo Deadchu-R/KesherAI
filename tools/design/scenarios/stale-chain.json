@@ -1183,37 +1183,89 @@
       ]
     },
     {
-      "id": "ChatStaleMoveCardErrorEn",
-      "title": "משימות שמחכות יותר מדי בצ'אט באנגלית, שגיאה: \"Could not load\" עם הסיבה ו-Retry",
-      "titleEn": "Tasks waiting too long in a chat, in English, error: \"Could not load\" with the reason and Retry",
-      "route": "#/c/c303",
-      "viewports": [
-        "desktop",
-        "phone"
-      ],
-      "locale": "en",
-      "height": {
-        "desktop": 760,
-        "phone": 900
-      },
-      "mocks": [
-        {
-          "url": "**/api/task-inbox?*",
-          "method": "GET",
-          "status": 503,
-          "json": {
-            "error": "The task inbox is not ready yet: the server is still starting"
+            "id": "ChatStaleMoveCardErrorEn",
+            "title": "משימות שמחכות יותר מדי בצ'אט באנגלית, שגיאה: \"Could not load\" עם הסיבה ו-Retry",
+            "titleEn": "Tasks waiting too long in a chat, in English, error: \"Could not load\" with the reason and Retry",
+            "route": "#/c/c303",
+            "viewports": [
+              "desktop",
+              "phone"
+            ],
+            "locale": "en",
+            "height": {
+              "desktop": 760,
+              "phone": 900
+            },
+            "mocks": [
+              {
+                "url": "**/api/task-inbox?*",
+                "method": "GET",
+                "status": 503,
+                "json": {
+                  "error": "The task inbox is not ready yet: the server is still starting"
+                }
+              }
+            ],
+            "steps": [
+              {
+                "wait": ".status-card.status-error"
+              },
+              {
+                "waitMs": 400
+              }
+            ]
+          },
+          {
+            "id": "ChatStaleMovePanelHe",
+            "title": "משימות שמחכות יותר מדי בפאנל הצ'אט: שעות, שרשרת גיבוי (GhostCLI → סוכן זמין → Claude), תצוגה מקדימה והערת פרטיות",
+            "titleEn": "Tasks waiting too long in the chat panel: hours, backup chain (GhostCLI → available agent → Claude), preview and privacy note",
+            "route": "#/c/c302",
+            "viewports": [
+              "desktop",
+              "phone"
+            ],
+            "locale": "he",
+            "height": {
+              "desktop": 800,
+              "phone": 1100
+            },
+            "steps": [
+              {
+                "click": ".status-card"
+              },
+              {
+                "wait": ".stale-move-panel"
+              },
+              {
+                "waitMs": 400
+              }
+            ]
+          },
+          {
+            "id": "ChatStaleMovePanelEn",
+            "title": "משימות שמחכות יותר מדי בפאנל הצ'אט באנגלית: שעות, שרשרת גיבוי, תצוגה מקדימה והערת פרטיות",
+            "titleEn": "Tasks waiting too long in the chat panel in English: hours, backup chain, preview and privacy note",
+            "route": "#/c/c303",
+            "viewports": [
+              "desktop",
+              "phone"
+            ],
+            "locale": "en",
+            "height": {
+              "desktop": 800,
+              "phone": 1100
+            },
+            "steps": [
+              {
+                "click": ".status-card"
+              },
+              {
+                "wait": ".stale-move-panel"
+              },
+              {
+                "waitMs": 400
+              }
+            ]
           }
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".status-card.status-error"
-        },
-        {
-          "waitMs": 400
-        }
-      ]
-    }
-  ]
-}
+        ]
+      }
