@@ -219,14 +219,15 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
       <input placeholder={t("noteForAgent")} value={note} onChange={(e) => setNote(e.target.value)} aria-label={t("noteForAgent")} />
       {nm.panel}
       <div className="cc-buttons">
-        <button type="button" className="primary" disabled={busy || nm.blocked} onClick={() => void decide("allow", canAlways ? grant : "once")}>{canAlways ? allowLabel(grant) : L("אשר פעם אחת", "Allow once")}</button>
+        {/* Settings › Phone › block high-risk approvals: on the phone this card offers Deny (and Stop) only. */}
+        {!nm.denyOnly && <button type="button" className="primary" disabled={busy || nm.blocked} onClick={() => void decide("allow", canAlways ? grant : "once")}>{canAlways ? allowLabel(grant) : L("אשר פעם אחת", "Allow once")}</button>}
         {/* Only there (this site or app): this time, this chat, 1 hour, or until revoked in Settings › Approvals. */}
-        {canAlways && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} where={c.kind === "browser" ? L(`ב-${where}`, `on ${where}`) : L(`ב-${where}`, `in ${where}`)} />}
+        {canAlways && !nm.denyOnly && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} where={c.kind === "browser" ? L(`ב-${where}`, `on ${where}`) : L(`ב-${where}`, `in ${where}`)} />}
         <button type="button" disabled={busy} onClick={() => void decide("deny")}>{t("deny")}</button>
-        {field && draft === undefined && <button type="button" disabled={busy} onClick={() => setDraft(original)}>✎ {L("ערוך", "Edit")}</button>}
+        {field && !nm.denyOnly && draft === undefined && <button type="button" disabled={busy} onClick={() => setDraft(original)}>✎ {L("ערוך", "Edit")}</button>}
         <button type="button" className="danger-btn" disabled={busy} onClick={() => void stopAll()}>■ {L("עצור הכול", "Stop everything")}</button>
       </div>
-      {field && draft !== undefined && (
+      {field && !nm.denyOnly && draft !== undefined && (
         <div className="stack cc-edit">
           <label className="small" dir="auto" htmlFor={`cc-edit-${ev.requestId}`}>{editLabel(field)} <span className="muted">{L("KesherAI בודק אותו באותם כללים, ומאשר פעם אחת.", "KesherAI checks it by the same rules and allows it once.")}</span></label>
           <textarea id={`cc-edit-${ev.requestId}`} className="cc-edit-text" dir={field === "text" || field === "value" ? "auto" : "ltr"} rows={field === "text" || field === "value" ? 3 : 2} maxLength={CONTROL_EDIT_MAX[field]} spellCheck={false} value={draft} onChange={(e) => (setEditErr(""), setDraft(field === "text" || field === "value" ? e.target.value : e.target.value.replace(/[\r\n\t]+/g, "")))} />

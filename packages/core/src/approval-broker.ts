@@ -54,6 +54,24 @@ export function remoteMayApprove(v: Pick<RiskVerdict, "level" | "blocked">): boo
   return v.level !== "HIGH" && !v.blocked;
 }
 
+/** The error a refused phone Approve of a HIGH-risk step returns (Settings › Phone › block high-risk approvals). */
+export const PHONE_HIGH_RISK_REFUSED = "אישור פעולה מסוכנת רק מהמחשב / High-risk steps are approved on the computer only";
+
+/**
+ * Whether the "block approving high-risk steps from the phone" setting refuses this answer: only when the setting is
+ * on, the answer is a yes (allow or always), it comes from another device (not this computer), and the step is HIGH
+ * or blocked by {@link classifyApproval}. A Deny is never refused; LOW and MEDIUM steps are unaffected.
+ *
+ * @param step - The waiting approval's tool, input, folder and control card.
+ * @param o - `setting` the config's blockHighRiskPhone; `local` whether the request is from this computer;
+ *   `decision` the answer; `forceHigh` true when another rule already marks the step high-risk (askRisk).
+ * @returns True when the server must refuse the answer.
+ */
+export function phoneApproveBlocked(step: ApprovalStep, o: { setting: boolean; local: boolean; decision: string; forceHigh?: boolean }): boolean {
+  if (!o.setting || o.local || o.decision === "deny") return false;
+  return !remoteMayApprove(classifyApproval(step, !!o.forceHigh));
+}
+
 /** The signed fields of one challenge. */
 export interface ChallengeClaims {
   v: 1;

@@ -755,6 +755,12 @@ export const KesherConfigSchema = z.object({
    * computer can turn it off (Settings > Phone).
    */
   numberMatch: z.boolean().default(true),
+  /**
+   * Block approving HIGH-risk steps from the phone (approval-broker.ts phoneApproveBlocked): when on, a HIGH-risk
+   * approval card on the phone (or any other device) offers Deny only, and the server refuses a remote Approve even if
+   * one is sent. Off by default (the phone keeps today's number-match approval); only this computer can change it.
+   */
+  blockHighRiskPhone: z.boolean().default(false),
   /** A cloud-synced folder (Google Drive for desktop, OneDrive, Dropbox) to mirror projects and conversations to. */
   syncFolder: z.string().optional(),
   /** A folder with an installer this computer built (electron-builder's output: latest.yml and the installer), passed on to my other computers. */

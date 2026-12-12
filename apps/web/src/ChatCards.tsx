@@ -383,14 +383,15 @@ export function ApprovalCard({ convId, ev, pending, result }: { convId: string; 
       {nm.panel}
       <div className="row">
         {/* Allow, and for how long: this time, this chat, 1 hour, or until revoked in Settings › Approvals. */}
-        <button type="button" className="primary" disabled={busy || nm.blocked} onClick={() => void decide("allow", undefined, canGrant ? grant : "once")}>{allowLabel(canGrant ? grant : "once")}</button>
-        {canGrant && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} {...(where ? { where } : {})} />}
+        {/* Settings › Phone › block high-risk approvals: a HIGH-risk ask on the phone offers Deny only. */}
+        {!nm.denyOnly && <button type="button" className="primary" disabled={busy || nm.blocked} onClick={() => void decide("allow", undefined, canGrant ? grant : "once")}>{allowLabel(canGrant ? grant : "once")}</button>}
+        {canGrant && !nm.denyOnly && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} {...(where ? { where } : {})} />}
         {/* More choices (for this model, everywhere, other times) for tools without a narrower place. */}
-        {!ev.scope && !danger && <button type="button" disabled={busy || nm.blocked} aria-expanded={scopeOpen} onClick={() => setScopeOpen(!scopeOpen)}>{L("עוד", "More")} ▾</button>}
+        {!ev.scope && !danger && !nm.denyOnly && <button type="button" disabled={busy || nm.blocked} aria-expanded={scopeOpen} onClick={() => setScopeOpen(!scopeOpen)}>{L("עוד", "More")} ▾</button>}
         <button type="button" disabled={busy} onClick={() => void decide("deny")}>{t("deny")}</button>
       </div>
-      {canGrant && grant !== "once" && where && <p className="muted small grant-where" dir="auto">{L(`רק ${where}`, `Only ${where}`)}{grant === "revoke" ? L(" · אפשר לבטל בהגדרות › אישורים", " · Revoke in Settings › Approvals") : ""}</p>}
-      {scopeOpen && (
+      {canGrant && !nm.denyOnly && grant !== "once" && where && <p className="muted small grant-where" dir="auto">{L(`רק ${where}`, `Only ${where}`)}{grant === "revoke" ? L(" · אפשר לבטל בהגדרות › אישורים", " · Revoke in Settings › Approvals") : ""}</p>}
+      {scopeOpen && !nm.denyOnly && (
         <div className="scope-menu" role="menu">
           <label className="small row">
             {L("לכמה זמן", "For how long")}
