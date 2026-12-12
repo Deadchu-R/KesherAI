@@ -3,18 +3,18 @@
  "mocks": [],
  "boards": [
   {
-   "id": "ChatControlSurface",
-   "title": "שליטה במחשב בצ'אט: כרטיס \"שליטה במחשב\" בהודעה; בפאנל תצוגה חיה של המסך, \"עכשיו\", רשימת הצעדים, עצירה (■) ושאלה על מה שעל המסך. בטלפון: צפייה, עצירה ושאלה",
-   "titleEn": "Computer control in chat: a card in the message; the panel shows the live screen, the \"Now\" line, the steps list, Stop and an ask box. Phone: view, Stop and ask",
-   "route": "#/c/c12",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "height": {
-    "desktop": 800,
-    "phone": 844
-   },
+       "id": "ChatControlSurface",
+       "title": "שליטה במחשב בצ'אט: כרטיס עם \"עכשיו\", השהיה/השתלטות/עצירה ורשימת צעדים; בפאנל תצוגה חיה ושאלה. בטלפון: צפייה, עצירה ושאלה",
+       "titleEn": "Computer control in chat: card with Now, Pause/Take over/Stop and steps list; panel shows live view and ask box. Phone: view, Stop and ask",
+       "route": "#/c/c12",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "height": {
+        "desktop": 800,
+        "phone": 844
+       },
    "mocks": [
     {
      "url": "**/api/conversations/c12",
@@ -118,19 +118,20 @@
     },
     {
      "url": "**/api/control/live*",
-     "json": {
-      "paused": false,
-      "mode": "auto",
-      "skipAllowed": false,
-      "browser": {
-       "active": false,
-       "pane": false
-      },
-      "computer": {
-       "enabled": true,
-       "active": true,
-       "app": "EpicGamesLauncher"
-      },
+            "json": {
+             "paused": false,
+             "takenOver": false,
+             "mode": "auto",
+             "skipAllowed": false,
+             "browser": {
+              "active": false,
+              "pane": true
+             },
+             "computer": {
+              "enabled": true,
+              "active": true,
+              "app": "EpicGamesLauncher"
+             },
       "log": [
        {
         "at": {
