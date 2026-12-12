@@ -1,0 +1,230 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-12T04:04:00Z",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "KesherAI",
+          "branch": "main",
+          "fetchMinutes": 5,
+          "dailyCap": 10,
+          "maxMinutes": 120,
+          "model": "",
+          "allowedPaths": ["apps/**", "packages/**"],
+          "forbiddenPaths": [],
+          "commands": ["pnpm -s typecheck"],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "askBeforeNext": { "antigravity": true, "local": false },
+          "opencode": {
+            "enabled": true,
+            "small": "opencode-go/mimo-v2.6-flash",
+            "strong": "opencode-go/mimo-v2.6-pro",
+            "dailyCap": 15
+          },
+          "claude": {
+            "enabled": true,
+            "askRun": true,
+            "dailyCap": 5,
+            "fiveHourMax": 80,
+            "weekMax": 85,
+            "model": ""
+          },
+          "loop": true
+        },
+        "today": { "date": "2026-12-12", "used": 2 },
+        "busy": { "free": true, "reasons": [] },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": { "$agoMs": "1m" },
+        "models": [],
+        "opencode": {
+          "ready": true,
+          "used": 3,
+          "models": ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"]
+        },
+        "claude": {
+          "installed": true,
+          "loggedIn": true,
+          "account": "subscription",
+          "used": 1,
+          "quota": {
+            "at": { "$agoMs": "5m" },
+            "fiveHour": { "used": 12, "limit": 80 },
+            "week": { "used": 42, "limit": 85 }
+          }
+        },
+        "tasks": [],
+        "dailySummary": {
+          "windowHours": 24,
+          "finished": [
+            { "id": "t48", "title": "תיקון גלישת טקסט בכרטיס סטטוס", "agent": "self-work", "finishedAt": { "$ago": "3h" } },
+            { "id": "t51", "title": "Fix lead-daily h4 spacing on phone", "agent": "claude", "finishedAt": { "$ago": "6h" } },
+            { "id": "t47", "title": "עדכון תרגום ממשק הגדרות", "agent": "self-work", "finishedAt": { "$ago": "9h" } }
+          ],
+          "waitingForRoee": [
+            { "id": "t52", "title": "אישור שינוי צבע רקע בערכת נושא", "since": { "$ago": "2h" }, "reason": "needs-owner-choice" },
+            { "id": "t53", "title": "Review PR #892: autonomy merge rule", "since": { "$ago": "5h" }, "reason": "review" }
+          ]
+        }
+      }
+    },
+    {
+      "url": "**/api/conversations/c701",
+      "method": "GET",
+      "json": {
+        "id": "c701",
+        "projectId": null,
+        "title": "סיכום יומי בליד",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "10m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 2,
+        "session": {
+          "id": "c701",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": { "$ago": "10m" },
+            "type": "user",
+            "text": "מה קרה ביממה האחרונה?"
+          },
+          {
+            "seq": 2,
+            "at": { "$ago": "9m" },
+            "type": "assistant",
+            "turn": 1,
+            "text": "ב־24 השעות האחרונות הסתיימו 3 משימות, ו־2 מחכות לאישור שלך.",
+            "surface": {
+              "kind": "lead-daily",
+              "data": {
+                "windowHours": 24,
+                "finished": [
+                  { "id": "t48", "title": "תיקון גלישת טקסט בכרטיס סטטוס", "agent": "self-work", "finishedAt": { "$ago": "3h" } },
+                  { "id": "t51", "title": "Fix lead-daily h4 spacing on phone", "agent": "claude", "finishedAt": { "$ago": "6h" } },
+                  { "id": "t47", "title": "עדכון תרגום ממשק הגדרות", "agent": "self-work", "finishedAt": { "$ago": "9h" } }
+                ],
+                "waitingForRoee": [
+                  { "id": "t52", "title": "אישור שינוי צבע רקע בערכת נושא", "since": { "$ago": "2h" }, "reason": "needs-owner-choice" },
+                  { "id": "t53", "title": "Review PR #892: autonomy merge rule", "since": { "$ago": "5h" }, "reason": "review" }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c701/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c702",
+      "method": "GET",
+      "json": {
+        "id": "c702",
+        "projectId": null,
+        "title": "Lead daily summary",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "10m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 2,
+        "session": {
+          "id": "c702",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": { "$ago": "10m" },
+            "type": "user",
+            "text": "What happened in the last 24 hours?"
+          },
+          {
+            "seq": 2,
+            "at": { "$ago": "9m" },
+            "type": "assistant",
+            "turn": 1,
+            "text": "In the last 24 hours, 3 tasks finished and 2 are waiting for your review.",
+            "surface": {
+              "kind": "lead-daily",
+              "data": {
+                "windowHours": 24,
+                "finished": [
+                  { "id": "t48", "title": "Fix status card text overflow", "agent": "self-work", "finishedAt": { "$ago": "3h" } },
+                  { "id": "t51", "title": "Fix lead-daily h4 spacing on phone", "agent": "claude", "finishedAt": { "$ago": "6h" } },
+                  { "id": "t47", "title": "Update settings UI translations", "agent": "self-work", "finishedAt": { "$ago": "9h" } }
+                ],
+                "waitingForRoee": [
+                  { "id": "t52", "title": "Approve theme background colour change", "since": { "$ago": "2h" }, "reason": "needs-owner-choice" },
+                  { "id": "t53", "title": "Review PR #892: autonomy merge rule", "since": { "$ago": "5h" }, "reason": "review" }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c702/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "LeadDailySummaryHeStyles",
+      "title": "צ׳אט ליד › כרטיס סיכום יומי (.lead-daily): משימות שהסתיימו ב־24 שעות + ממתינות לרועי, רוחב עד 760px, גלישת טקסט בטלפון",
+      "titleEn": "Lead chat › Daily summary card (.lead-daily): tasks finished in 24h + waiting for Roee, max 760px, text wraps on phone",
+      "route": "#/c/c701",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 720, "phone": 980 },
+      "steps": [
+        { "wait": ".lead-daily" },
+        { "top": ".lead-daily" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "LeadDailySummaryEnStyles",
+      "title": "Lead chat › Daily summary card (.lead-daily): finished in 24h + waiting for Roee, max 760px wide, text wraps at 390px",
+      "titleEn": "Lead chat › Daily summary card (.lead-daily): finished in 24h + waiting for Roee, max 760px wide, text wraps at 390px",
+      "route": "#/c/c702",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 720, "phone": 980 },
+      "steps": [
+        { "wait": ".lead-daily" },
+        { "top": ".lead-daily" },
+        { "waitMs": 400 }
+      ]
+    }
+  ]
+}
