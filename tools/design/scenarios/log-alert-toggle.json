@@ -296,7 +296,7 @@
  "boards": [
   {
    "id": "LogAlertOff",
-   "title": "יומנים › \"הודע לטלפון על שגיאה חדשה ביומן של KesherAI\": כבוי (ברירת המחדל), עם ההסבר: כל 10 דקות, פעם אחת לכל שגיאה",
+   "title": "יומנים › התראה לטלפון על שגיאה חדשה: כבוי (ברירת מחדל), הסבר: כל 10 דקות, פעם אחת לכל שגיאה",
    "titleEn": "Logs › \"Tell my phone about a new error in KesherAI's log\": off (the default), with the note: every 10 minutes, once per error",
    "route": "#/logs",
    "viewports": [
