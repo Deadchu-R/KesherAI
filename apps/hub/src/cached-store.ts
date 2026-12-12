@@ -16,7 +16,6 @@
  */
 import { storageCode } from "./storage-guard.js";
 import type { AgentEventRow, AuditRow, DeviceRow, HubStore, OauthClientRow, OauthCodeRow, OauthGrantRow, PairingRow, QueuedRow, SessionRow, TicketRow } from "./store.js";
-import type { SealedKind } from "../../../packages/shared/src/hub.js";
 
 /** Audit lines kept in memory (the owner page shows 100). */
 const AUDIT_KEPT = 100;
@@ -207,19 +206,13 @@ export class CachedStore implements HubStore {
     return this.inner.queued(to);
   }
   /** @inheritdoc */
-      dequeue(to: string, id: string): boolean {
-        const gone = this.inner.dequeue(to, id);
-        if (gone && this.queueSize !== undefined) this.queueSize = Math.max(0, this.queueSize - 1);
-        return gone;
-      }
-      /** @inheritdoc */
-      dequeueReplacing(to: string, from: string, kind: SealedKind): number {
-        const n = this.inner.dequeueReplacing(to, from, kind);
-        if (n > 0 && this.queueSize !== undefined) this.queueSize = Math.max(0, this.queueSize - n);
-        return n;
-      }
-      /** @inheritdoc */
-      dropQueueFor(to: string): void {
+  dequeue(to: string, id: string): boolean {
+    const gone = this.inner.dequeue(to, id);
+    if (gone && this.queueSize !== undefined) this.queueSize = Math.max(0, this.queueSize - 1);
+    return gone;
+  }
+  /** @inheritdoc */
+  dropQueueFor(to: string): void {
     this.inner.dropQueueFor(to);
     this.queueSize = undefined;
   }

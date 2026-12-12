@@ -1217,27 +1217,23 @@ export class Hub {
       if (!this.limits.take(`command:${from.id}`, LIMITS.command)) return refuse("rate-limited", env.id);
     }
     const t = this.now();
-          // The note is for the push only: the queued and delivered envelope goes without it.
-          const { note, ...plain } = env;
-          if (LIVE_KINDS.has(env.kind)) return this.relayLive(from, to, env, plain, note);
-          // Coalesce high-frequency updates: when a replacing kind arrives for an offline recipient, drop older queued rows
-          // of the same kind and sender so SQLite rows stay bounded and the device gets only the newest state on reconnect.
-          if (REPLACING_KINDS.has(env.kind)) this.store.dequeueReplacing(to.id, from.id, env.kind);
-          let added: boolean;
-          try {
-            added = this.store.enqueue({ id: env.id, to: to.id, from: from.id, kind: env.kind, expiresAt: t + env.ttl * 1000, env: JSON.stringify(plain), createdAt: t });
-          } catch (e) {
-            if (!storageCode(e)) throw e;
-            // Storage refused: a recipient that is on still gets it now (not kept, so no redelivery); one that is off cannot.
-            if (!this.sockets.send(to.id, { t: "deliver", env: plain })) return refuse("storage-limit", env.id);
-            return void this.sockets.send(from.id, { t: "sent", id: env.id, queued: false });
-          }
-          if (!added) return void this.sockets.send(from.id, { t: "sent", id: env.id, queued: true });
-          const online = this.sockets.send(to.id, { t: "deliver", env: plain });
-          this.sockets.send(from.id, { t: "sent", id: env.id, queued: !online });
-          this.audit(`relay-${env.kind}`, { deviceId: from.id });
-          this.onQueueWrite?.();
-        }
+    // The note is for the push only: the queued and delivered envelope goes without it.
+    const { note, ...plain } = env;
+    if (LIVE_KINDS.has(env.kind)) return this.relayLive(from, to, env, plain, note);
+    let added: boolean;
+    try {
+      added = this.store.enqueue({ id: env.id, to: to.id, from: from.id, kind: env.kind, expiresAt: t + env.ttl * 1000, env: JSON.stringify(plain), createdAt: t });
+    } catch (e) {
+      if (!storageCode(e)) throw e;
+      // Storage refused: a recipient that is on still gets it now (not kept, so no redelivery); one that is off cannot.
+      if (!this.sockets.send(to.id, { t: "deliver", env: plain })) return refuse("storage-limit", env.id);
+      return void this.sockets.send(from.id, { t: "sent", id: env.id, queued: false });
+    }
+    if (!added) return void this.sockets.send(from.id, { t: "sent", id: env.id, queued: true });
+    const online = this.sockets.send(to.id, { t: "deliver", env: plain });
+    this.sockets.send(from.id, { t: "sent", id: env.id, queued: !online });
+    this.audit(`relay-${env.kind}`, { deviceId: from.id });
+  }
 
   /**
    * Routes a snapshot kind ({@link LIVE_KINDS}) without the queue table: delivered now when the recipient is on, and
@@ -2167,29 +2163,12 @@ export class Hub {
     this.store.pruneSessions(t - HUB_TIMES.sessionIdle, t - HUB_TIMES.sessionMax);
     this.store.prunePairings(t);
     this.store.pruneTickets(t);
-          this.store.pruneAudit(t - HUB_TIMES.audit);
-          this.store.pruneAgentEvents(t - HUB_LIMITS.agentKeepMs);
-          this.connector.cleanup();
-          const pruned = this.store.pruneQueue(t);
-          this.cleanedAt = t;
-          this.cleanedWrites = this.store.expiringWrites;
-          return pruned + expired;
-        }
-
-        /**
-         * The earliest queue expiry across all recipients, or undefined when the queue is empty. Used by the Durable Object
-         * to schedule its cleanup alarm at the next TTL boundary instead of polling.
-         */
-        earliestQueueExpiry(): number | undefined {
-          try {
-            const row = (this.store as unknown as { earliestQueueExpiry?: () => number | undefined }).earliestQueueExpiry?.();
-            if (row !== undefined) return row;
-          } catch {
-            // Fall through to undefined; the alarm uses the 5-minute fallback.
-          }
-          return undefined;
-        }
-
-        /** Optional callback the Durable Object sets so relay writes can reschedule the cleanup alarm. */
-        onQueueWrite?: () => void;
-      }
+    this.store.pruneAudit(t - HUB_TIMES.audit);
+    this.store.pruneAgentEvents(t - HUB_LIMITS.agentKeepMs);
+    this.connector.cleanup();
+    const pruned = this.store.pruneQueue(t);
+    this.cleanedAt = t;
+    this.cleanedWrites = this.store.expiringWrites;
+    return pruned + expired;
+  }
+}
