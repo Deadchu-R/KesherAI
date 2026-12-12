@@ -1,0 +1,214 @@
+{
+  "group": "ביצועים ורכיבים · Performance and Components",
+  "now": "2026-12-12T23:41:00Z",
+  "mocks": [
+    {
+      "url": "**/api/routines",
+      "method": "GET",
+      "json": [
+        {
+          "id": "r1",
+          "name": "סיכום בוקר",
+          "enabled": true,
+          "schedule": { "kind": "daily", "time": "08:00", "days": [0, 1, 2, 3, 4] },
+          "action": { "type": "prompt", "prompt": "סכם את המיילים שלא נקראו" },
+          "notify": true,
+          "nextRun": { "$in": "8h" },
+          "lastRun": { "$ago": "16h" },
+          "lastStatus": "done",
+          "lastLink": "#/c/c31"
+        },
+        {
+          "id": "r2",
+          "name": "בדיקה תקופתית",
+          "enabled": true,
+          "schedule": { "kind": "every", "minutes": 60 },
+          "action": { "type": "prompt", "prompt": "בדוק סטטוס שרתים" },
+          "notify": false,
+          "running": true
+        }
+      ]
+    },
+    {
+      "url": "**/api/pipelines",
+      "method": "GET",
+      "json": { "pipelines": [{ "id": "pl1", "name": "סיכום יומי", "inputs": [], "steps": [] }], "templates": [] }
+    },
+    {
+      "url": "**/api/speech/tts/hebrew",
+      "method": "GET",
+      "json": {
+        "engine": "f5",
+        "f5": { "installed": true, "loaded": true, "sizeGb": 1.2, "model": "F5-TTS-Hebrew-v1" },
+        "zonos": { "found": [], "supported": false, "note": { "he": "לא נתמך עדיין ב-Windows", "en": "Not supported on Windows yet" } }
+      }
+    },
+    {
+      "url": "**/api/speech/tts/local",
+      "method": "GET",
+      "json": { "ready": true, "busy": false, "sizeMb": 85, "voices": [{ "id": 16, "name": "Michael" }, { "id": 3, "name": "Heart" }] }
+    },
+    {
+      "url": "**/api/training",
+      "method": "GET",
+      "json": {
+        "kinds": [
+          { "id": "image-lora", "ready": true, "notes": [], "estimate": "15–30 min (SDXL, 600 steps)" },
+          { "id": "chat-lora", "ready": true, "notes": ["Make a dataset from your chats and documents."] },
+          { "id": "voice", "ready": true, "notes": ["2 voices kept. Add another below."] }
+        ],
+        "jobs": []
+      }
+    },
+    {
+      "url": "**/api/version",
+      "method": "GET",
+      "json": { "version": "0.6.663", "commit": "61713bd", "install": "packaged" }
+    },
+    {
+      "url": "**/api/pc-health/app-memory",
+      "method": "GET",
+      "json": {
+        "source": "electron",
+        "totalMb": 482,
+        "processes": [
+          { "pid": 1234, "name": "KesherAI", "type": "main", "mb": 280 },
+          { "pid": 1235, "name": "KesherAI", "type": "renderer", "mb": 142 },
+          { "pid": 1236, "name": "KesherAI", "type": "gpu", "mb": 60 }
+        ]
+      }
+    },
+    {
+      "url": "**/api/model-router",
+      "method": "GET",
+      "json": {
+        "defaultAuto": true,
+        "cloudKinds": ["tools", "code", "research"],
+        "models": [
+          { "id": "m1", "name": "Qwen3-8B", "where": "local", "strengths": ["hebrew", "fast"], "custom": false, "loaded": true },
+          { "id": "m2", "name": "Gemini-2.5-Flash", "where": "cloud", "strengths": ["tools", "code", "research"], "custom": false, "loaded": false }
+        ],
+        "labels": {
+          "tools": { "he": "כלים", "en": "Tools" },
+          "hebrew": { "he": "עברית", "en": "Hebrew" },
+          "code": { "he": "קוד", "en": "Code" },
+          "research": { "he": "מחקר", "en": "Research" },
+          "vision": { "he": "ראייה", "en": "Vision" },
+          "fast": { "he": "מהיר", "en": "Fast" }
+        }
+      }
+    },
+    {
+      "url": "**/api/study/avatar",
+      "method": "GET",
+      "json": { "accepted": false, "clip": null }
+    },
+    {
+      "url": "**/api/images/upscale",
+      "method": "GET",
+      "json": { "ready": true, "modelMb": 67, "busy": false }
+    }
+  ],
+  "boards": [
+    {
+      "id": "RichTextMemoised",
+      "title": "RichText: רנדור Markdown עם memo, טעינה עצלה של גרפים ופונקציות, ובידוד RTL/LTR בהודעות ארוכות",
+      "titleEn": "RichText: memoised Markdown render, lazy-loaded charts and function graphs, RTL/LTR isolation in long messages",
+      "route": "#/chat/c8",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 700, "phone": 900 },
+      "locale": "he",
+      "steps": [{ "wait": ".message" }]
+    },
+    {
+      "id": "RoutinesPollerPause",
+      "title": "שגרות: רשימת שגרות עם סקר שנעצר כשהדף מוסתר, וחיווי \"רצה עכשיו\" לשגרות פעילות",
+      "titleEn": "Routines: routine list with poller that pauses when hidden, and \"Running now\" indicator for active routines",
+      "route": "#/pipelines",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 800, "phone": 1200 },
+      "locale": "he",
+      "steps": [{ "wait": "h2:has-text('שגרות')" }]
+    },
+    {
+      "id": "SpeakStopBar",
+      "title": "הקראה: כפתור 🔊 מתחת לתשובה, פס עצירה ■ בזמן הקראה, ובחירת קול עברי F5-TTS",
+      "titleEn": "Speak: 🔊 button under answer, Stop bar ■ while reading, and F5-TTS Hebrew voice picker",
+      "route": "#/settings/accessibility",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 900 },
+      "locale": "he",
+      "steps": [{ "wait": ".hebrew-voice" }]
+    },
+    {
+      "id": "TrainingPageRunner",
+      "title": "אימון מודלים: כרטיס קול עם מנוע אמיתי, ראנר גנרי לסוגי אימון, והודעת דרישות VRAM",
+      "titleEn": "Training: voice card with real engine, generic runner for training kinds, and VRAM requirement notice",
+      "route": "#/training",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 980, "phone": 1180 },
+      "locale": "he",
+      "steps": [{ "wait": ".training-kind" }]
+    },
+    {
+      "id": "UpdatesPageSchedule",
+      "title": "עדכונים: לוח זמנים להתקנה אוטומטית, עדכונים ממתינים עם אפשרות לכפות, ושעון עצמאי",
+      "titleEn": "Updates: auto-install schedule, waiting updates with force option, and autonomous watchdog",
+      "route": "#/updates",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 800, "phone": 1100 },
+      "locale": "he",
+      "steps": [{ "wait": ".update-row" }]
+    },
+    {
+      "id": "SidebarWindowedRows",
+      "title": "תפריט צדדי: רשימות שיחות ארוכות ב-WindowedRows, קבוצות ניווט, חיפוש וסיכות ניתנות לגרירה",
+      "titleEn": "Sidebar: long chat lists in WindowedRows, nav groups, search and draggable pins",
+      "route": "#/",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 800 },
+      "locale": "he",
+      "steps": [{ "wait": ".sidebar" }]
+    },
+    {
+      "id": "AppMemoryCardPoller",
+      "title": "זיכרון KesherAI: כרטיס מתקפל עם סקר כל 10 שניות שנעצר כשהכרטיס סגור או הדף מוסתר",
+      "titleEn": "KesherAI memory: collapsible card with 10s poller that pauses when closed or page hidden",
+      "route": "#/health",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 600, "phone": 700 },
+      "locale": "he",
+      "steps": [{ "wait": ".app-memory" }]
+    },
+    {
+      "id": "AutoModelSectionStrengths",
+      "title": "מודל אוטומטי: בחירת חוזקות לכל מודל, מה מותר לענן, ומודל ניתוב קטן בצד",
+      "titleEn": "Auto model: strength chips per model, cloud permissions, and small router model beside",
+      "route": "#/settings/models",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1400 },
+      "locale": "he",
+      "steps": [{ "wait": ".auto-model" }]
+    },
+    {
+      "id": "AvatarCameraSetup",
+      "title": "מצלמת אווטאר: מדריך הקלטה עם טיפים לתנועה טבעית, טיימר, ויצירת מצלמה וירטואלית ל-Zoom",
+      "titleEn": "Avatar camera: recording guide with natural movement tips, timer, and virtual camera for Zoom",
+      "route": "#/avatar-camera",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 800, "phone": 1000 },
+      "locale": "he",
+      "steps": [{ "wait": ".avatar-step" }]
+    },
+    {
+      "id": "BatchImagesTools",
+      "title": "עיבוד תמונות באצווה: הסרת רקע מקומית, הגדלה פי 4, הורדה כ-ZIP, וסקר כשהמודל עסוק",
+      "titleEn": "Batch images: local background removal, 4× upscale, ZIP download, and poller while model busy",
+      "route": "#/batch-images",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 800, "phone": 1100 },
+      "locale": "he",
+      "steps": [{ "wait": ".batch-action" }]
+    }
+  ]
+}
