@@ -1,0 +1,97 @@
+{
+  "group": "מודלים · Models",
+  "now": "2026-12-12T04:30:00Z",
+  "boards": [
+    {
+      "id": "KvDraftChoices",
+      "title": "מודלים › ⚙ הגדרות טעינה: בחירות KV ו-MTP (ניחוש טוקנים קדימה) — כפתורי אוטומטי/2/3/4, הצעת 8 ביט ואזהרת 4 ביט; נשמר רק בשמירת הדיאלוג",
+      "titleEn": "Models › ⚙ Load settings: KV and MTP choices (tokens guessed ahead) — Auto/2/3/4 buttons, 8-bit advice and 4-bit warning; saved only on dialog save",
+      "route": "#/models",
+      "shot": {
+        "desktop": ".load-settings"
+      },
+      "height": {
+        "desktop": 760,
+        "phone": 1500
+      },
+      "steps": [
+        {
+          "wait": ".icon-btn[aria-label]"
+        },
+        {
+          "click": ".icon-btn[aria-label]"
+        },
+        {
+          "wait": ".load-settings [data-testid=kv-draft]"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".icon-btn[aria-label]"
+        },
+        {
+          "click": ".icon-btn[aria-label]"
+        },
+        {
+          "wait": ".load-settings [data-testid=kv-draft]"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/models/local",
+          "json": [
+            {
+              "path": "D:/Models/chat/Qwen4-35B-A3B-Q4_K_M.gguf",
+              "name": "Qwen4-35B-A3B-Q4_K_M.gguf",
+              "size": 22548578304,
+              "source": "KesherAI",
+              "gguf": true
+            }
+          ]
+        },
+        {
+          "url": "**/api/models/load-settings*",
+          "json": {
+            "settings": {
+              "ctx": 32768,
+              "kv": "q4_0",
+              "cpuMoe": 22
+            },
+            "sampling": {
+              "state": "none"
+            }
+          }
+        },
+        {
+          "url": "**/api/models/spec-support",
+          "json": {
+            "specType": true,
+            "mtp": true,
+            "mtpHead": true,
+            "known": true
+          }
+        },
+        {
+          "url": "**/api/hardware",
+          "json": {
+            "platform": "win32",
+            "ramTotal": 103079215104,
+            "gpus": [
+              {
+                "name": "RTX 3090",
+                "vramTotal": 25769803776
+              }
+            ],
+            "unifiedMemory": false
+          }
+        }
+      ]
+    }
+  ]
+}
