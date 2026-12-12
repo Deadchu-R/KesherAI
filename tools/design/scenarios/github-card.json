@@ -327,46 +327,213 @@
    ]
   },
   {
-   "id": "GitHubCardSignInEn",
-   "title": "GitHub באנגלית לפני התחברות: Not signed in, Sign in with GitHub, Sign in with a code והרשאות במילים",
-   "titleEn": "GitHub in English before signing in: Not signed in, Sign in with GitHub, Sign in with a code and the permissions in words",
-   "route": "#/connections",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 1100,
-    "phone": 1700
-   },
-   "mocks": [
-    {
-     "url": "**/api/github",
-     "method": "GET",
-     "json": {
-      "configured": true,
-      "connected": false,
-      "via": null,
-      "login": null,
-      "scopes": null,
-      "customClient": false,
-      "gcm": true,
-      "pending": null
-     }
+       "id": "GitHubCardSignInEn",
+       "title": "GitHub באנגלית לפני התחברות: Not signed in, Sign in with GitHub, Sign in with a code והרשאות במילים",
+       "titleEn": "GitHub in English before signing in: Not signed in, Sign in with GitHub, Sign in with a code and the permissions in words",
+       "route": "#/connections",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "en",
+       "height": {
+        "desktop": 1100,
+        "phone": 1700
+       },
+       "mocks": [
+        {
+         "url": "**/api/github",
+         "method": "GET",
+         "json": {
+          "configured": true,
+          "connected": false,
+          "via": null,
+          "login": null,
+          "scopes": null,
+          "customClient": false,
+          "gcm": true,
+          "pending": null
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".gh-card"
+        },
+        {
+         "top": ".gh-card"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
+      {
+       "id": "GitHubCardSwitchAccount",
+       "title": "GitHub מחובר: כפתור \"החלף חשבון\" מופיע רק כשהחיבור לא דרך GCM בטלפון, ליד \"התנתק\"",
+       "titleEn": "GitHub signed in: Switch account button appears only when not via GCM on the phone, next to Sign out",
+       "route": "#/connections",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1100,
+        "phone": 1700
+       },
+       "mocks": [
+        {
+         "url": "**/api/github",
+         "method": "GET",
+         "json": {
+          "configured": true,
+          "connected": true,
+          "via": "device",
+          "login": "roee-kesher",
+          "scopes": "repo read:org workflow",
+          "customClient": false,
+          "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+          "gcm": true,
+          "pending": null
+         }
+        },
+        {
+         "url": "**/api/github/repos",
+         "method": "GET",
+         "json": {
+          "count": 30,
+          "more": true,
+          "names": [
+           "roee-kesher/KesherAI",
+           "roee-kesher/ForMigration",
+           "roee-kesher/dotfiles"
+          ]
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".gh-card button"
+        },
+        {
+         "top": ".gh-card"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
+      {
+       "id": "GitHubCardRevokeLink",
+       "title": "GitHub מחובר: שורת \"לביטול הגישה…\" עם קישור להרשאות ב-github.com מופיעה אחרי הכפתורים",
+       "titleEn": "GitHub signed in: the To remove access line with a link to permissions on github.com appears after the buttons",
+       "route": "#/connections",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1100,
+        "phone": 1700
+       },
+       "mocks": [
+        {
+         "url": "**/api/github",
+         "method": "GET",
+         "json": {
+          "configured": true,
+          "connected": true,
+          "via": "device",
+          "login": "roee-kesher",
+          "scopes": "repo read:org workflow",
+          "customClient": false,
+          "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+          "gcm": true,
+          "pending": null
+         }
+        },
+        {
+         "url": "**/api/github/repos",
+         "method": "GET",
+         "json": {
+          "count": 30,
+          "more": false,
+          "names": [
+           "roee-kesher/KesherAI"
+          ]
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".gh-card a[href*='github.com']"
+        },
+        {
+         "top": ".gh-card"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
+      {
+       "id": "GitHubCardClonePicker",
+       "title": "GitHub מחובר: בורר השכפול מופיע בתחתית הכרטיס ומאפשר לבחור מאגר ל-Projects",
+       "titleEn": "GitHub signed in: the clone picker appears at the bottom of the card and lets you pick a repo for Projects",
+       "route": "#/connections",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1100,
+        "phone": 1900
+       },
+       "mocks": [
+        {
+         "url": "**/api/github",
+         "method": "GET",
+         "json": {
+          "configured": true,
+          "connected": true,
+          "via": "device",
+          "login": "roee-kesher",
+          "scopes": "repo read:org workflow",
+          "customClient": false,
+          "revokeUrl": "https://github.com/settings/connections/applications/Ov23liKesher",
+          "gcm": true,
+          "pending": null
+         }
+        },
+        {
+         "url": "**/api/github/repos",
+         "method": "GET",
+         "json": {
+          "count": 30,
+          "more": true,
+          "names": [
+           "roee-kesher/KesherAI",
+           "roee-kesher/ForMigration",
+           "roee-kesher/dotfiles",
+           "kesher-labs/hub"
+          ]
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".gh-card .gh-clone-picker"
+        },
+        {
+         "top": ".gh-card"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      }
+     ]
     }
-   ],
-   "steps": [
-    {
-     "wait": ".gh-card"
-    },
-    {
-     "top": ".gh-card"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  }
- ]
-}
