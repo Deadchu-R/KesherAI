@@ -1,0 +1,105 @@
+{
+ "group": "לימוד · Study",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c30",
+   "method": "GET",
+   "json": {
+    "id": "c30",
+    "projectId": null,
+    "title": "ציון פתוח עם רובריקה",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": { "$ago": "20m" },
+    "updatedAt": { "$ago": "1m" },
+    "messageCount": 4,
+    "session": {
+     "id": "c30",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": { "$ago": "5m" },
+      "type": "user",
+      "text": "בדוק לי את התשובה הפתוחה"
+     },
+     {
+      "seq": 2,
+      "at": { "$ago": "4m" },
+      "type": "assistant",
+      "turn": 1,
+      "text": "הנה הציון המפורט לפי הרובריקה:\n\n[OpenGradeView:full](#/study/grade/full)\n\nוגם גרסה מקוצרת:\n\n[OpenGradeView:rules](#/study/grade/rules)"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/study/grade/full",
+   "method": "GET",
+   "json": {
+    "score": 85,
+    "covered": ["הלב הוא משאבה שרירית", "מזרים דם עורקי לרקמות"],
+    "missing": ["הסתמים מונעים זרימה חוזרת"],
+    "feedback": "תשובה טובה מאוד, כמעט מלאה.",
+    "source": "model"
+   }
+  },
+  {
+   "url": "**/api/study/grade/rules",
+   "method": "GET",
+   "json": {
+    "score": 50,
+    "covered": ["הכליות מסננות את הדם"],
+    "missing": ["ייצור שתן", "איזון נוזלים ואלקטרוליטים"],
+    "feedback": "כיסית 1 מתוך 3 נקודות. המערכת בודקת מילים, לא משמעות; כדאי להשוות לתשובה לדוגמה.",
+    "source": "rules"
+   }
+  },
+  {
+   "url": "**/api/study/grade/low",
+   "method": "GET",
+   "json": {
+    "score": 20,
+    "covered": [],
+    "missing": ["הגדרה בסיסית", "תיאור התהליך", "דוגמה קלינית"],
+    "feedback": "התשובה רחוקה מהמצופה. כדאי לחזור על החומר.",
+    "source": "model"
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "OpenGradeFull",
+   "title": "ציון פתוח מלא: רובריקה עם ניקוד, נקודות שכוסו וחסרות, ומשוב; ציון ≥70 מסומן ✓ ירוק",
+   "titleEn": "Full open grade: rubric with score, covered and missing points, feedback; ≥70 marked ✓ green",
+   "route": "#/study/grade/full",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 600, "phone": 500 }
+  },
+  {
+   "id": "OpenGradeRules",
+   "title": "ציון לפי מילות מפתח (בלי מודל): שבב 📴 בראש, ציון 35–69 מסומן ◐ כתום, רשימת נקודות",
+   "titleEn": "Key-term grade (no model): 📴 chip at top, 35–69 marked ◐ orange, point lists",
+   "route": "#/study/grade/rules",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 600, "phone": 540 }
+  },
+  {
+   "id": "OpenGradeLow",
+   "title": "ציון נמוך (<35): סימן ✗ אדום, כל הנקודות חסרות, משוב מכוון",
+   "titleEn": "Low score (<35): red ✗ mark, all points missing, guiding feedback",
+   "route": "#/study/grade/low",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 600, "phone": 500 }
+  }
+ ]
+}
