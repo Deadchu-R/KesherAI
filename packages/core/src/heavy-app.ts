@@ -484,7 +484,9 @@ export class LightProfile {
       }
       this.state = this.detector.feed(await this.d.look().catch(() => ({ games: [] })), s.programs, releaseMinutes(s.releaseMinutes) * 60_000, resolveThresholds(s.thresholds));
       // Every reader sees the same answer (game-signal.ts); set before the actions, so a start racing them is refused.
-      this.d.signal?.set(this.state.heavy, this.state.apps, s.pauseInbox);
+      // While a game runs no local model loads or answers (Roee 12.12: GTA 6 froze with a model on the card), whatever
+      // the inbox switch says; the small chat model on the processor stays exempt in the guard.
+      this.d.signal?.set(this.state.heavy, this.state.apps, true);
       if (this.state.changed === "on") {
         this.d.log?.(`light profile on (${this.state.apps.slice(0, 3).join(", ")})`);
         // The run first (its turn stops), then the card is freed under it: nothing reloads the model in between.
@@ -495,6 +497,7 @@ export class LightProfile {
         const fresh = s.unloadGpu ? await this.d.actions.unloadGpu().catch(() => []) : [];
         this.unloaded = [...new Set([...this.pending, ...fresh])];
         this.pending = [];
+        this.d.log?.(gameLogLine(this.state.why, fresh, s.unloadGpu));
       } else if (this.state.changed === "off") await this.leave(s);
       else if (this.state.heavy && s.unloadGpu && this.d.actions.gpuLoaded?.()) {
         // A model came back during the game (a start outside the guard): freed again.
@@ -615,6 +618,21 @@ export class LightProfile {
   }
 }
 
+/**
+ * The one evidence line written when a game turns the profile on: what was seen and what was unloaded for it.
+ *
+ * @param why - The reasons (the first one is named, with its graphics use when the graphics rule found it).
+ * @param unloaded - The models unloaded now.
+ * @param unloadOn - Whether the profile unloads the card's models at all.
+ * @returns e.g. `game: GTA6 (gpu 85%, vram 9000 MB) → local models unloaded (chat model)`.
+ */
+export function gameLogLine(why: readonly HeavyReason[], unloaded: readonly string[], unloadOn: boolean): string {
+  const r = why[0];
+  const use = r?.kind === "gpu" ? ` (gpu ${r.value ?? 0}%, vram ${r.vramMb ?? 0} MB)` : r ? ` (${r.kind})` : "";
+  const after = !unloadOn ? "local models kept (unload is off)" : unloaded.length ? `local models unloaded (${unloaded.join(", ")})` : "local models unloaded (none were loaded)";
+  return `game: ${r?.app ?? "?"}${use} → ${after}`;
+}
+
 /** The PowerShell that names the foreground app when it covers its whole screen (one spawn per look). */
 const FULLSCREEN_PS = `
 Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
@@ -660,8 +678,8 @@ const readFullscreenKept = ttlCached(
 
 /**
  * Per-process graphics use from `Get-Counter` output lines of the form `pid_<pid>_...<TAB>value` (for the GPU Process
- * Memory dedicated usage in bytes and the 3D engine's utilization). Pure, so it is tested; the reader that would feed it
- * is not wired yet (Get-Counter takes seconds per call: measure on the PC first).
+ * Memory dedicated usage in bytes and the 3D engine's utilization). Pure, so it is tested; fed by gpu-watch.ts's Windows
+ * fallback (typeperf) when nvidia-smi is missing or shows no use.
  *
  * @param mem - Lines `instance<TAB>bytes`.
  * @param util - Lines `instance<TAB>percent` for 3D engines.
