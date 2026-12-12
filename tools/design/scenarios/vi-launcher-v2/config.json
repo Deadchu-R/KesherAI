@@ -1,0 +1,15 @@
+{
+  "rclonePath": "",
+  "pc": {
+    "vodkaExe": "E:\\Games\\Torrents\\GTA-6-Proj\\VODKA\\vodka.exe",
+    "gameDir": "E:\\Games\\Torrents\\GTA-6-Proj\\VODKA",
+    "env": {
+      "LARP_MODE": "series-x",
+      "LARP_CONSOLE": "series-x"
+    }
+  },
+  "ally": {
+    "larpDir": "E:\\Games\\Torrents\\GTA-6-Proj\\LarpAMD\\Larp",
+    "frameRate": 30
+  }
+}
