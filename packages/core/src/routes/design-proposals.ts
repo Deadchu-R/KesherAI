@@ -32,6 +32,8 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
   app.get<{ Querystring: { fields?: string; limit?: string; offset?: string } }>("/api/design-proposals", async (req, reply) => {
     const fields = req.query.fields === "canvas" ? "c" : req.query.fields === "summary" ? "s" : "f";
     const summary = fields !== "f";
+    // A new BASE_VERSION (Claude published the design doc) turns the accepted designs published before the list is read.
+    await Promise.resolve(store.syncPublished?.()).catch(() => []);
     const all = await store.list();
     const page = pageOf(all, req.query.offset, req.query.limit);
     const items = fields === "c" ? page.items.map((p) => canvasIndexItem(p, store.queueAhead(p.id), store.heldByGame(p.id))) : summary ? page.items.map(summaryProposal) : page.items;
@@ -104,6 +106,17 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
     const ids = Array.isArray(b.ids) ? b.ids.filter((x): x is string => typeof x === "string").slice(0, 500) : undefined;
     try {
       return { marked: await store.publishAccepted({ doc: typeof b.doc === "string" ? b.doc : undefined, version }, ids) };
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
+  // "סמן הכול כפורסם / Mark all published" in the Designs tab (PC, phone through remote, and the chat surface): every
+  // accepted design now, no version needed. Idempotent.
+  app.post<{ Body: { doc?: unknown; version?: unknown } | null }>("/api/design-proposals/published/all", async (req, reply) => {
+    const b = req.body ?? {};
+    try {
+      return { marked: await store.markAllPublished({ doc: typeof b.doc === "string" ? b.doc : undefined, version: typeof b.version === "string" ? b.version : undefined }) };
     } catch (e) {
       return fail(reply, e);
     }
