@@ -1,0 +1,163 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-12T13:20:00Z",
+  "mocks": [
+    {
+      "url": "**/api/conversations",
+      "method": "GET",
+      "json": [
+        {
+          "id": "c1",
+          "projectId": null,
+          "title": "תוכנית לטיול ביוון",
+          "kind": "chat",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": { "$ago": "5m" },
+          "updatedAt": { "$ago": "5m" }
+        },
+        {
+          "id": "c2",
+          "projectId": null,
+          "title": "סיכום הפגישה עם הצוות",
+          "kind": "chat",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": { "$ago": "2h" },
+          "updatedAt": { "$ago": "2h" }
+        },
+        {
+          "id": "c3",
+          "projectId": null,
+          "title": "רעיונות לשלב הבא במשחק",
+          "kind": "chat",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": { "$ago": "1d" },
+          "updatedAt": { "$ago": "1d" }
+        }
+      ]
+    },
+    {
+      "url": "**/api/user",
+      "method": "GET",
+      "json": { "name": "רועי" }
+    },
+    {
+      "url": "**/api/health",
+      "method": "GET",
+      "json": { "ok": true }
+    },
+    {
+      "url": "**/api/remote-desktop",
+      "method": "GET",
+      "json": { "active": false, "waiting": [] }
+    },
+    {
+      "url": "**/api/settings",
+      "method": "GET",
+      "json": { "activeModels": { "chat": "llamacpp/Qwen3.8-27B-Q4" } }
+    }
+  ],
+  "boards": [
+    {
+      "id": "AppHome",
+      "title": "App: מסך הבית עם ברכה, תיבת הודעה, רעיונות וצ'אטים אחרונים; RemoteBanner כבוי, סרגל צד במחשב ולשוניות בטלפון",
+      "titleEn": "App: Home with greeting, message box, ideas and recent chats; RemoteBanner off, sidebar on desktop and bottom tabs on phone",
+      "route": "#/",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "steps": [
+        { "local": { "key": "kesher-about-later", "value": "1" } },
+        { "wait": ".home-composer" }
+      ]
+    },
+    {
+      "id": "AppRemoteActive",
+      "title": "App: הטלפון שולט במחשב — RemoteBanner בראש המסך עם כפתור נתק, והעמוד ממשיך כרגיל מתחתיו",
+      "titleEn": "App: Phone controlling this computer — RemoteBanner at the top with Disconnect, the page continues normally below it",
+      "route": "#/",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mockOverrides": [
+        {
+          "url": "**/api/remote-desktop",
+          "method": "GET",
+          "json": { "active": true, "waiting": [] }
+        }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-about-later", "value": "1" } },
+        { "wait": ".remote-banner" }
+      ]
+    },
+    {
+      "id": "AppRemoteAsk",
+      "title": "App: בקשת שליטה מהטלפון — RemoteBanner עם שם המכשיר ושלושה כפתורים: אשר פעם אחת, תמיד, דחה",
+      "titleEn": "App: Control request from the phone — RemoteBanner with the device name and three buttons: Allow once, Always, Deny",
+      "route": "#/",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mockOverrides": [
+        {
+          "url": "**/api/remote-desktop",
+          "method": "GET",
+          "json": { "active": false, "waiting": [{ "code": "abc123", "device": "Pixel 9" }] }
+        }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-about-later", "value": "1" } },
+        { "wait": ".remote-banner" }
+      ]
+    },
+    {
+      "id": "AppOffline",
+      "title": "App: השרת לא זמין — הודעת שגיאה עם כפתור נסה שוב במקום העמוד, RemoteBanner והתראות מוסתרים",
+      "titleEn": "App: Server unavailable — error row with Retry instead of the page, RemoteBanner and notifications hidden",
+      "route": "#/",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mockOverrides": [
+        { "url": "**/api/health", "method": "GET", "status": 502, "json": {} },
+        { "url": "**/api/conversations", "method": "GET", "status": 502, "json": {} }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-about-later", "value": "1" } },
+        { "wait": ".error.row" }
+      ]
+    },
+    {
+      "id": "AppApprovalsPill",
+      "title": "App: גלולת אישורים מחכה — קישור ✋ עם מספר ההמתנות מופיע מעל הלשוניות בטלפון ובצד התחתון במחשב",
+      "titleEn": "App: Approvals pill waiting — a ✋ link with the count appears above the phone tabs and at the bottom on desktop",
+      "route": "#/settings",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "pendingApprovals": [
+        {
+          "id": "ap-1",
+          "tool": "edit_file",
+          "target": "apps/web/src/App.tsx",
+          "reason": "approval",
+          "body": { "en": "Waiting for approval on a file change" }
+        }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-about-later", "value": "1" } },
+        { "wait": ".approvals-pill" }
+      ]
+    },
+    {
+      "id": "AppHomeEn",
+      "title": "App באנגלית: Home עם ברכה, תיבת הודעה, Ideas ו-Recent chats; סרגל צד במחשב ולשוניות בטלפון",
+      "titleEn": "App in English: Home with greeting, message box, Ideas and Recent chats; sidebar on desktop and bottom tabs on phone",
+      "route": "#/",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "steps": [
+        { "local": { "key": "kesher-about-later", "value": "1" } },
+        { "wait": ".home-composer" }
+      ]
+    }
+  ]
+}
