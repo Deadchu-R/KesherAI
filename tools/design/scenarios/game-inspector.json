@@ -1470,9 +1470,169 @@
      "click": ".ws .games-hit:has-text(\"BP_Ship\")"
     },
     {
-     "wait": ".games-ue"
-    }
-   ]
-  }
- ]
-}
+           "wait": ".games-ue"
+          }
+         ]
+        },
+        {
+         "id": "GameInspectorMaterialsPane",
+         "title": "Workspace: חלונית Materials לקריאה בלבד, מסננת רק קבצי .mat ומציגה ערכים ללא כפתור עריכה",
+         "titleEn": "Workspace: read-only Materials pane, filters only .mat files and shows values without an edit button",
+         "route": "#/games",
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "height": {
+          "desktop": 900,
+          "phone": 1100
+         },
+         "steps": [
+          {
+           "wait": ".games-card"
+          },
+          {
+           "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"סביבת עבודה\")"
+          },
+          {
+           "wait": ".ws"
+          },
+          {
+           "click": ".ws-tabs button:has-text(\"Materials\")"
+          },
+          {
+           "wait": ".games-cp-files li"
+          }
+         ]
+        },
+        {
+         "id": "GameInspectorAnimationPane",
+         "title": "Workspace: חלונית Animation לקריאה בלבד, מסננת קבצי .anim/.controller ומציגה רשימה ללא עריכה",
+         "titleEn": "Workspace: read-only Animation pane, filters .anim/.controller files and shows a list without editing",
+         "route": "#/games",
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "height": {
+          "desktop": 900,
+          "phone": 1100
+         },
+         "steps": [
+          {
+           "wait": ".games-card"
+          },
+          {
+           "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"סביבת עבודה\")"
+          },
+          {
+           "wait": ".ws"
+          },
+          {
+           "click": ".ws-tabs button:has-text(\"Animation\")"
+          },
+          {
+           "wait": ".games-cp-files li"
+          }
+         ]
+        },
+        {
+         "id": "GameInspectorGraphsTab",
+         "title": "Workspace: לשונית Graphs פתוחה, מציגה את עמוד הגרפים של Unity בתוך סביבת העבודה",
+         "titleEn": "Workspace: Graphs tab open, showing Unity's graphs page inside the workspace",
+         "route": "#/games",
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "height": {
+          "desktop": 900,
+          "phone": 1100
+         },
+         "steps": [
+          {
+           "wait": ".games-card"
+          },
+          {
+           "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"סביבת עבודה\")"
+          },
+          {
+           "wait": ".ws"
+          },
+          {
+           "click": ".ws-tabs button:has-text(\"Graphs\")"
+          },
+          {
+           "waitMs": 300
+          }
+         ]
+        },
+        {
+         "id": "GameInspectorMaterialsPaneEn",
+         "title": "Workspace באנגלית: חלונית Materials לקריאה בלבד עם סינון .mat וללא עריכה",
+         "titleEn": "Workspace in English: read-only Materials pane with .mat filter and no editing",
+         "route": "#/games",
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "en",
+         "height": {
+          "desktop": 900,
+          "phone": 1100
+         },
+         "steps": [
+          {
+           "wait": ".games-card"
+          },
+          {
+           "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"Workspace\")"
+          },
+          {
+           "wait": ".ws"
+          },
+          {
+           "click": ".ws-tabs button:has-text(\"Materials\")"
+          },
+          {
+           "wait": ".games-cp-files li"
+          }
+         ]
+        },
+        {
+         "id": "GameInspectorGraphsTabEn",
+         "title": "Workspace באנגלית: לשונית Graphs פתוחה בתוך סביבת העבודה",
+         "titleEn": "Workspace in English: Graphs tab open inside the workspace",
+         "route": "#/games",
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "en",
+         "height": {
+          "desktop": 900,
+          "phone": 1100
+         },
+         "steps": [
+          {
+           "wait": ".games-card"
+          },
+          {
+           "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"Workspace\")"
+          },
+          {
+           "wait": ".ws"
+          },
+          {
+           "click": ".ws-tabs button:has-text(\"Graphs\")"
+          },
+          {
+           "waitMs": 300
+          }
+         ]
+        }
+       ]
+      }
