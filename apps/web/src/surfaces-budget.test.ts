@@ -72,7 +72,7 @@ const BUDGET_KB: Record<string, number> = {
   schedule: 8.5, // 2026-12-09 measured 8.1 (was an estimate of 6.5): new (settings/ScheduleSurface.tsx + WeeklyScheduleEditor.tsx + schedule-view.ts + css + the shared shell; the schedule maths is in @kesher/shared): estimate until `pnpm measure:surfaces` runs
   processor: 5, // 2026-12-07: new (ModelLifecycle.tsx, card + panel + the Processor card's section, + the shared shell): estimate until `pnpm measure:surfaces` runs
   logs: 7.6, // 2026-12-07: pages/LogsSurface.tsx + the shared shell + logs-view helpers + log-alert toggle + safe readers; measured 6.9 KB
-  companion: 6, // 2026-12-10: measured 5.6 KB after the connection card (CompanionConnection); 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
+  companion: 6.5, // 2026-12-12: measured 6.1 KB after SecretField masks the extension key (r-20261201-162); 2026-12-10: measured 5.6 KB after the connection card (CompanionConnection); 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
   "lead-status": 1.1, // 2026-12-07: measured 0.9 KB (938 B), budget ~10% above; 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage; measured 0.9 KB 2026-12-05
 };
 /**
