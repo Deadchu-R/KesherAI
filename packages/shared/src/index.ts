@@ -65,6 +65,7 @@ export * from "./study-speech.js";
 export * from "./link-beacon.js";
 export * from "./direct-path.js";
 export * from "./lan-first.js";
+export * from "./extension-sync.js";
 export * from "./connect-why.js";
 export * from "./server-link.js";
 export * from "./android-app.js";
