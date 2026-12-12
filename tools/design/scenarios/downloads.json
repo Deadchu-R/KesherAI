@@ -533,25 +533,25 @@
    ]
   },
   {
-   "id": "DownloadsPage",
-   "title": "דף הורדות מלא: מהירות כוללת, כוננים, רצות, תור לסידור, הסתיימו ונכשלו",
-   "route": "#/downloads",
-   "steps": [
-    {
-     "wait": ".dl-item"
-    },
-    {
-     "waitMs": 300
-    }
-   ],
-   "shot": {
-    "desktop": ".dl-page",
-    "phone": ".dl-page"
-   },
-   "height": {
-    "desktop": 1300,
-    "phone": 2600
-   },
+       "id": "DownloadsPage",
+       "title": "דף הורדות: סיכום (dl-summary), רצות/תור/הסתיימו/נכשלו, pollers נעצרים כשהטאב מוסתר, ו-shared list reads",
+       "route": "#/downloads",
+       "steps": [
+        {
+         "wait": ".dl-item"
+        },
+        {
+         "waitMs": 300
+        }
+       ],
+       "shot": {
+        "desktop": ".dl-page",
+        "phone": ".dl-page"
+       },
+       "height": {
+        "desktop": 1300,
+        "phone": 2600
+       },
    "mocks": [
     {
      "url": "**/api/downloads",
@@ -1022,7 +1022,63 @@
    ]
   },
   {
-   "id": "DownloadsVerifyRepair",
+       "id": "DownloadsHiddenPoller",
+       "title": "הורדות: pollers נעצרים כשהטאב מוסתר (whenHidden: pause) וחוזרים כשחוזרים אליו; shared list reads דרך useDownloads",
+       "route": "#/downloads",
+       "steps": [
+        {
+         "wait": ".dl-summary"
+        },
+        {
+         "waitMs": 300
+        }
+       ],
+       "shot": {
+        "desktop": ".dl-page",
+        "phone": ".dl-page"
+       },
+       "height": {
+        "desktop": 900,
+        "phone": 1800
+       },
+       "mocks": [
+        {
+         "url": "**/api/downloads",
+         "method": "GET",
+         "json": [
+          {
+           "id": "h1",
+           "label": "bartowski/gemma-3-27b-it-GGUF · gemma-3-27b-it-Q4_K_M.gguf",
+           "url": "https://huggingface.co/x/resolve/main/f.gguf",
+           "dest": "E:/KesherAI/heavy/chat/f.gguf",
+           "status": "downloading",
+           "received": 6871947673,
+           "total": 17716740096,
+           "speed": 19084083,
+           "etaSeconds": 556
+          }
+         ]
+        },
+        {
+         "url": "**/api/downloads/drives",
+         "json": [
+          {
+           "id": "heavy",
+           "freeGb": 312,
+           "totalGb": 2000
+          }
+         ]
+        },
+        {
+         "url": "**/api/downloads/concurrency",
+         "json": {
+          "max": 2
+         }
+        }
+       ]
+      },
+      {
+       "id": "DownloadsVerifyRepair",
    "title": "דף הורדות: \"בדוק את הקובץ\" מול ה-hash של Hugging Face, \"זהה לקובץ באתר\", ו\"תקן\" כשהקובץ שונה (רק החלקים הפגומים או הורדה מחדש)",
    "route": "#/downloads",
    "steps": [
