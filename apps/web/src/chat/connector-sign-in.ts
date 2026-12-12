@@ -39,6 +39,55 @@ export function needingSignIn<T extends ConnectorLike>(servers: readonly T[], di
 }
 
 /**
+ * Splits an OAuth scope string ("tools admin offline_access") into its scopes, without repeats or empty parts.
+ *
+ * @param scope - The space-separated scopes, or undefined.
+ */
+export function scopesOf(scope: string | undefined): string[] {
+  return [...new Set((scope ?? "").split(/\s+/).filter(Boolean))].slice(0, 30);
+}
+
+/**
+ * The scopes a sign-in page will ask for, read from its address (`scope=` of the authorize URL), for the preview.
+ *
+ * @param url - The consent page's address from `/api/mcp/servers/:id/sign-in`.
+ */
+export function scopesFromSignInUrl(url: string): string[] {
+  try {
+    return scopesOf(new URL(url).searchParams.get("scope") ?? undefined);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * A short, plain word for a common scope (the preview shows the raw scope too, so an unknown one stays honest).
+ *
+ * @param scope - One scope, e.g. "offline_access", "repo:read", "admin".
+ * @param he - Hebrew.
+ * @returns The plain word, or undefined when the scope is not a common one.
+ */
+export function scopeHint(scope: string, he: boolean): string | undefined {
+  const s = scope.toLowerCase();
+  if (s === "offline_access") return he ? "להישאר מחובר" : "stay signed in";
+  if (s === "openid" || s === "profile" || s === "email") return he ? "מי אתה" : "who you are";
+  if (/(^|[:._/-])(admin|manage|owner)($|[:._/-])/.test(s)) return he ? "ניהול מלא" : "full control";
+  if (/(^|[:._/-])(write|edit|create|delete)($|[:._/-])/.test(s)) return he ? "לשנות" : "change things";
+  if (/(^|[:._/-])(read|view|list)($|[:._/-])/.test(s)) return he ? "לקרוא" : "read";
+  return undefined;
+}
+
+/**
+ * Whether a connector is signed in with every scope its tools asked for (a waiting tool call then goes on by itself:
+ * core mcp.ts callAfterSignIn).
+ *
+ * @param status - The connector's status from `/api/mcp`.
+ */
+export function signInDone(status: { state: string; needsScope?: string }): boolean {
+  return status.state === "ready" && status.needsScope === undefined;
+}
+
+/**
  * The "asleep" badge of a packaged program (.mcpb / plugin server, core mcp.ts lazy start): its tools are offered from
  * the last start and the first call wakes it; it stops again after 10 minutes idle. Only a ready server can be asleep.
  *
