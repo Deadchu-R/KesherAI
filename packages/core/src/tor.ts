@@ -4,12 +4,13 @@
  * and starts it only when a page does not open directly; it stops after 15 idle minutes. Pages read this way say
  * so. A chat can switch it off (its web settings).
  */
-import { spawn, execFile, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fetchViaSocks, type ProxiedPage } from "./socks-fetch.js";
+import { extractArchive } from "./llamacpp.js";
 
 /** Tor's name for this computer's bundle, or undefined where it has none. */
 export function torPlatform(platform = process.platform, arch = process.arch): string | undefined {
@@ -87,7 +88,10 @@ export class Tor {
       await mkdir(this.dir, { recursive: true });
       const archive = join(this.dir, file);
       await writeFile(archive, data);
-      await new Promise<void>((resolve, reject) => execFile("tar", ["-xzf", archive, "-C", this.dir], { windowsHide: true }, (err) => (err ? reject(new Error(`Could not unpack Tor: ${err.message}`)) : resolve())));
+      // The shared unpacker also works when Git's GNU tar comes first on PATH (it reads "C:\…" as a remote host).
+      await extractArchive(archive, this.dir).catch((err: unknown) => {
+        throw new Error(`Could not unpack Tor: ${err instanceof Error ? err.message : String(err)}`);
+      });
       await rm(archive, { force: true });
       if (!this.installed()) throw new Error("Tor was unpacked but its program is missing.");
       await writeFile(join(this.dir, "version.txt"), v);
