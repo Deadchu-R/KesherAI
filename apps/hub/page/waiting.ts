@@ -5,6 +5,8 @@
  *
  * - A chat's or a sub-agent's step (the PC's sealed `approvals` snapshot): what (the chat, the tool, a short preview),
  *   who asks and why, with Approve once / Allow for a while / Deny.
+ * - A background task's step at a Needs-approval gate (same snapshot, 0b approval cards): Approve once / Edit / Deny;
+ *   Edit sends the owner's one-line command, which the PC checks again with the same policy and tiers.
  * - "Run this task in Antigravity?": Run / Not now (one press is one run, as on the PC).
  * - A live agent card that waits (a helper's yes/no, an Antigravity step) and is not in a snapshot: its own buttons.
  *
@@ -13,6 +15,7 @@
  */
 import { isGoing, type AgentCard } from "../../../packages/shared/src/hub-agents.js";
 import type { HubApproval, HubPresence } from "../../../packages/shared/src/hub-protocol.js";
+import { cleanStepEdit, STEP_EDIT_MAX } from "../../../packages/shared/src/step-tiers.js";
 import { h, L, when } from "./dom.js";
 import type { HubDevice } from "./device.js";
 import { runWithUndo } from "./run-button.js";
@@ -82,6 +85,17 @@ function buttons(v: WaitingView, e: WaitingEntry): HTMLElement {
     return h("div", { class: "row wrap acts" }, go, btn(L("לא עכשיו", "Not now"), "", () => v.device.answerApproval(pc, a, "deny")));
   }
   const label = FOR.find(([m]) => m === forMinutes) ?? FOR[1]!;
+  // Edit: the owner's own command in place of the agent's (one line); a blocked or bad edit is refused by the PC.
+  const edit = () => {
+    const raw = prompt(L(`ערוך את הפקודה (שורה אחת, עד ${STEP_EDIT_MAX} תווים). המחשב בודק אותה שוב לפני שהיא רצה.`, `Edit the command (one line, up to ${STEP_EDIT_MAX} characters). The PC checks it again before it runs.`), a.preview);
+    if (raw === null) return Promise.resolve(true);
+    const cmd = cleanStepEdit(raw);
+    if (!cmd || cmd === a.preview) {
+      if (!cmd) alert(L(`שורה אחת, עד ${STEP_EDIT_MAX} תווים.`, `One line, up to ${STEP_EDIT_MAX} characters.`));
+      return Promise.resolve(true);
+    }
+    return v.device.answerApproval(pc, a, "allow", undefined, cmd);
+  };
   return h(
     "div",
     { class: "row wrap acts" },
@@ -98,6 +112,7 @@ function buttons(v: WaitingView, e: WaitingEntry): HTMLElement {
           ),
         )
       : null,
+    a.editable ? btn(L("✎ ערוך", "✎ Edit"), "", edit, L("לשנות את הפקודה לפני שמאשרים", "Change the command before allowing it")) : null,
     btn(L("דחה", "Deny"), "bad", () => v.device.answerApproval(pc, a, "deny")),
   );
 }

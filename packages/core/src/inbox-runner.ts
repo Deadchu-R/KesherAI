@@ -4251,6 +4251,18 @@ export class TaskInbox {
   }
 
   /**
+   * The background steps that wait at a Needs-approval gate now (a task in `needs-approval` with its `pending` ask),
+   * for the hub's approval snapshot, so the phone shows them as Approve / Edit / Deny cards. An Always-allow step never
+   * waits and a Blocked one is refused before it is asked, so neither is ever listed.
+   *
+   * @returns One entry per waiting step: the task's id and title, and its ask.
+   */
+  openSteps(): Array<{ id: string; title: string; pending: InboxApprovalAsk }> {
+    if (!this.loaded) return [];
+    return this.saved.tasks.filter((t) => t.status === "needs-approval" && t.pending && t.pending.until > this.now()).map((t) => ({ id: t.id, title: t.title, pending: t.pending! }));
+  }
+
+  /**
    * Asks "Run this in Antigravity?" before one message a chat's agent sends to Antigravity (the `@antigravity`
    * sub-agent): the same ask as an inbox task (the PC, the phone in remote, the hub), one ask for one message, 30
    * minutes, never remembered, and a yes counts against the same daily limit.
