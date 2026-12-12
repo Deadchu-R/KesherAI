@@ -1,4 +1,4 @@
-/* global readPage, clickRef, typeRef */
+/* global readPage, clickRef, typeRef, kesherShrinkImage, kesherFitSize */
 // KesherAI browser extension: connects to the KesherAI app on this computer and carries out
 // the agent's browser commands (list tabs, open, read, click, type, screenshot).
 // The app asks you before each action unless you chose otherwise. It never types into password fields.
@@ -7,6 +7,8 @@
 
 // The page helpers (readPage, clickRef, typeRef) are in page.js, shared with the KesherAI app's own browser.
 if (typeof readPage === "undefined" && typeof importScripts === "function") importScripts("page.js");
+// The picture shrinker (long side at most 1568 px before a screenshot goes to the model) is in image-fit.js.
+if (typeof kesherShrinkImage === "undefined" && typeof importScripts === "function") importScripts("image-fit.js");
 
 let ws;
 let state = "off"; // off | connecting | on | wrong-key | no-app
@@ -177,7 +179,12 @@ async function run(action, a) {
     await ensureSite(tab.id);
     await chrome.tabs.update(tab.id, { active: true });
     await new Promise((r) => setTimeout(r, 400));
-    return { dataUrl: await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" }) };
+    const shot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+    // Long side at most 1568 px (image-fit.js): a shrunk picture goes as WebP 0.85, a small one stays the PNG it was.
+    const bmp = await createImageBitmap(await (await fetch(shot)).blob());
+    if (!kesherFitSize(bmp.width, bmp.height).scaled) return { dataUrl: shot };
+    const blob = await kesherShrinkImage(bmp, { type: "image/webp" });
+    return { dataUrl: await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => bad(fr.error); fr.readAsDataURL(blob); }) };
   }
   throw new Error(`Unknown action ${action}`);
 }
