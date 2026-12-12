@@ -1,0 +1,820 @@
+{
+ "group": "מודלים · Models",
+ "now": "2026-12-08T19:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MoeTuneNeverTuned",
+   "title": "כוונון למחשב הזה לפני כוונון ראשון: הכפתור, \"למדוד גם (כמה דקות)\" וההסבר, בלי שורת תוצאה; בכרטיס המודל אין שורה",
+   "titleEn": "Tune for this PC before the first tune: the button, \"Also measure (a few minutes)\" and the explanation, no result line; the model card shows none",
+   "route": "#/models",
+   "height": {
+    "desktop": 760,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/local",
+     "json": [
+      {
+       "path": "D:/Models/chat/Qwen4-35B-A3B-Q4_K_M.gguf",
+       "name": "Qwen4-35B-A3B-Q4_K_M.gguf",
+       "size": 22548578304,
+       "source": "KesherAI",
+       "gguf": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/models/load-settings*",
+     "json": {
+      "settings": {
+       "ctx": 32768,
+       "kv": "q4_0",
+       "cpuMoe": 22
+      },
+      "sampling": {
+       "state": "none"
+      }
+     }
+    },
+    {
+     "url": "**/api/models/spec-support",
+     "json": {
+      "specType": true,
+      "mtp": true,
+      "mtpHead": true,
+      "known": true
+     }
+    },
+    {
+     "url": "**/api/hardware",
+     "json": {
+      "platform": "win32",
+      "ramTotal": 103079215104,
+      "gpus": [
+       {
+        "name": "RTX 3090",
+        "vramTotal": 25769803776
+       }
+      ],
+      "unifiedMemory": false
+     }
+    },
+    {
+     "url": "**/api/downloads",
+     "json": []
+    },
+    {
+     "url": "**/api/models/moe-tune",
+     "method": "GET",
+     "json": {
+      "saved": {},
+      "build": "b9999",
+      "run": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".icon-btn[aria-label]"
+    },
+    {
+     "click": ".icon-btn[aria-label]"
+    },
+    {
+     "wait": ".load-settings [data-testid=moe-tune]"
+    },
+    {
+     "top": "[data-testid=moe-tune]"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "shot": {
+    "desktop": ".load-settings",
+    "phone": ".load-settings"
+   }
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MoeTuneMeasuring",
+   "title": "מודד: הכפתור \"מודד… 3/8\" כבוי, \"עצירה\" לידו, תיבת הסימון כבויה; נבדק שוב כל 3 שניות",
+   "titleEn": "Measuring: the button \"Measuring… 3/8\" disabled, Stop beside it, the checkbox disabled; checked again every 3 s",
+   "route": "#/models",
+   "height": {
+    "desktop": 760,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/local",
+     "json": [
+      {
+       "path": "D:/Models/chat/Qwen4-35B-A3B-Q4_K_M.gguf",
+       "name": "Qwen4-35B-A3B-Q4_K_M.gguf",
+       "size": 22548578304,
+       "source": "KesherAI",
+       "gguf": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/models/load-settings*",
+     "json": {
+      "settings": {
+       "ctx": 32768,
+       "kv": "q4_0",
+       "cpuMoe": 22
+      },
+      "sampling": {
+       "state": "none"
+      }
+     }
+    },
+    {
+     "url": "**/api/models/spec-support",
+     "json": {
+      "specType": true,
+      "mtp": true,
+      "mtpHead": true,
+      "known": true
+     }
+    },
+    {
+     "url": "**/api/hardware",
+     "json": {
+      "platform": "win32",
+      "ramTotal": 103079215104,
+      "gpus": [
+       {
+        "name": "RTX 3090",
+        "vramTotal": 25769803776
+       }
+      ],
+      "unifiedMemory": false
+     }
+    },
+    {
+     "url": "**/api/downloads",
+     "json": []
+    },
+    {
+     "url": "**/api/models/moe-tune",
+     "method": "GET",
+     "json": {
+      "saved": {},
+      "build": "b9999",
+      "run": {
+       "model": "Qwen4-35B-A3B-Q4_K_M.gguf",
+       "status": "running",
+       "step": 3,
+       "steps": 8
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".icon-btn[aria-label]"
+    },
+    {
+     "click": ".icon-btn[aria-label]"
+    },
+    {
+     "wait": ".load-settings [data-testid=moe-tune]"
+    },
+    {
+     "top": "[data-testid=moe-tune]"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "shot": {
+    "desktop": ".load-settings",
+    "phone": ".load-settings"
+   }
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MoeTunePlannedStale",
+   "title": "תוכנן ולא נמדד, המנוע הוחלף והמודל אולי לא נכנס: \"תוכנן למחשב הזה: 30 שכבות… · ייתכן שהמודל לא נכנס · גרסת המנוע השתנתה\"",
+   "titleEn": "Planned, not measured, engine replaced, may not fit: \"Planned for this PC: 30 expert layers… · may not fit · the engine build changed, measure again\"",
+   "route": "#/models",
+   "height": {
+    "desktop": 760,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/local",
+     "json": [
+      {
+       "path": "D:/Models/chat/Qwen4-35B-A3B-Q4_K_M.gguf",
+       "name": "Qwen4-35B-A3B-Q4_K_M.gguf",
+       "size": 22548578304,
+       "source": "KesherAI",
+       "gguf": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/models/load-settings*",
+     "json": {
+      "settings": {
+       "ctx": 32768,
+       "kv": "q4_0",
+       "cpuMoe": 22
+      },
+      "sampling": {
+       "state": "none"
+      }
+     }
+    },
+    {
+     "url": "**/api/models/spec-support",
+     "json": {
+      "specType": true,
+      "mtp": true,
+      "mtpHead": true,
+      "known": true
+     }
+    },
+    {
+     "url": "**/api/hardware",
+     "json": {
+      "platform": "win32",
+      "ramTotal": 103079215104,
+      "gpus": [
+       {
+        "name": "RTX 3090",
+        "vramTotal": 25769803776
+       }
+      ],
+      "unifiedMemory": false
+     }
+    },
+    {
+     "url": "**/api/downloads",
+     "json": []
+    },
+    {
+     "url": "**/api/models/moe-tune",
+     "method": "GET",
+     "json": {
+      "saved": {
+       "Qwen4-35B-A3B-Q4_K_M.gguf": {
+        "at": {
+         "$ago": "5m"
+        },
+        "build": "b9001",
+        "nCpuMoe": 30,
+        "source": "plan",
+        "tg": null,
+        "pp": 610,
+        "fits": false,
+        "rows": [],
+        "reason": {
+         "he": "",
+         "en": ""
+        }
+       }
+      },
+      "build": "b9999",
+      "run": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".icon-btn[aria-label]"
+    },
+    {
+     "click": ".icon-btn[aria-label]"
+    },
+    {
+     "wait": ".load-settings [data-testid=moe-tune]"
+    },
+    {
+     "top": "[data-testid=moe-tune]"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "shot": {
+    "desktop": ".load-settings",
+    "phone": ".load-settings"
+   }
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MoeTuneLoading",
+   "title": "המצב עוד נטען מ-/api/models/moe-tune: הכפתור וההסבר מוצגים, בלי שורת תוצאה ובלי מצב מדידה עד שהנתונים מגיעים",
+   "titleEn": "The state is still loading from /api/models/moe-tune: the button and explanation show, no result line or measuring state until the data arrives",
+   "route": "#/models",
+   "height": {
+    "desktop": 760,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/local",
+     "json": [
+      {
+       "path": "D:/Models/chat/Qwen4-35B-A3B-Q4_K_M.gguf",
+       "name": "Qwen4-35B-A3B-Q4_K_M.gguf",
+       "size": 22548578304,
+       "source": "KesherAI",
+       "gguf": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/models/load-settings*",
+     "json": {
+      "settings": {
+       "ctx": 32768,
+       "kv": "q4_0",
+       "cpuMoe": 22
+      },
+      "sampling": {
+       "state": "none"
+      }
+     }
+    },
+    {
+     "url": "**/api/models/spec-support",
+     "json": {
+      "specType": true,
+      "mtp": true,
+      "mtpHead": true,
+      "known": true
+     }
+    },
+    {
+     "url": "**/api/hardware",
+     "json": {
+      "platform": "win32",
+      "ramTotal": 103079215104,
+      "gpus": [
+       {
+        "name": "RTX 3090",
+        "vramTotal": 25769803776
+       }
+      ],
+      "unifiedMemory": false
+     }
+    },
+    {
+     "url": "**/api/downloads",
+     "json": []
+    },
+    {
+     "url": "**/api/models/moe-tune",
+     "method": "GET",
+     "delayMs": 30000,
+     "json": {
+      "saved": {},
+      "build": "b9999",
+      "run": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".icon-btn[aria-label]"
+    },
+    {
+     "click": ".icon-btn[aria-label]"
+    },
+    {
+     "wait": ".load-settings [data-testid=moe-tune]"
+    },
+    {
+     "top": "[data-testid=moe-tune]"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "shot": {
+    "desktop": ".load-settings",
+    "phone": ".load-settings"
+   }
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MoeTuneRefusedGame",
+   "title": "לחיצה על כוונון בזמן משחק (409): \"משחק פועל: הכוונון מופסק עד כמה דקות אחרי שהוא נסגר. המודלים בענן ממשיכים לעבוד.\"",
+   "titleEn": "Tune pressed while a game runs (409): the calm Hebrew sentence that tuning waits until a few minutes after the game closes; cloud models keep working",
+   "route": "#/models",
+   "height": {
+    "desktop": 760,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/local",
+     "json": [
+      {
+       "path": "D:/Models/chat/Qwen4-35B-A3B-Q4_K_M.gguf",
+       "name": "Qwen4-35B-A3B-Q4_K_M.gguf",
+       "size": 22548578304,
+       "source": "KesherAI",
+       "gguf": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/models/load-settings*",
+     "json": {
+      "settings": {
+       "ctx": 32768,
+       "kv": "q4_0",
+       "cpuMoe": 22
+      },
+      "sampling": {
+       "state": "none"
+      }
+     }
+    },
+    {
+     "url": "**/api/models/spec-support",
+     "json": {
+      "specType": true,
+      "mtp": true,
+      "mtpHead": true,
+      "known": true
+     }
+    },
+    {
+     "url": "**/api/hardware",
+     "json": {
+      "platform": "win32",
+      "ramTotal": 103079215104,
+      "gpus": [
+       {
+        "name": "RTX 3090",
+        "vramTotal": 25769803776
+       }
+      ],
+      "unifiedMemory": false
+     }
+    },
+    {
+     "url": "**/api/downloads",
+     "json": []
+    },
+    {
+     "url": "**/api/models/moe-tune",
+     "method": "GET",
+     "json": {
+      "saved": {},
+      "build": "b9999",
+      "run": null
+     }
+    },
+    {
+     "url": "**/api/models/moe-tune",
+     "method": "POST",
+     "status": 409,
+     "json": {
+      "error": "A game is running; tuning waits until it closes."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".icon-btn[aria-label]"
+    },
+    {
+     "click": ".icon-btn[aria-label]"
+    },
+    {
+     "wait": ".load-settings [data-testid=moe-tune]"
+    },
+    {
+     "top": "[data-testid=moe-tune]"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": "[data-testid=moe-tune] button"
+    },
+    {
+     "wait": "[data-testid=moe-tune] [role=status]"
+    }
+   ],
+   "shot": {
+    "desktop": ".load-settings",
+    "phone": ".load-settings"
+   }
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MoeTuneSweepFailed",
+   "title": "המדידה נכשלה ונעצרה במשחק: שגיאת השרת באדום (llama-bench יצא עם קוד 1) ו\"משחק התחיל: המדידה נעצרה עם מה שנמדד עד כה.\"",
+   "titleEn": "The measuring failed and a game stopped it: the server error in red (llama-bench exited with code 1) and \"A game started: the measuring stopped…\"",
+   "route": "#/models",
+   "height": {
+    "desktop": 800,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/local",
+     "json": [
+      {
+       "path": "D:/Models/chat/Qwen4-35B-A3B-Q4_K_M.gguf",
+       "name": "Qwen4-35B-A3B-Q4_K_M.gguf",
+       "size": 22548578304,
+       "source": "KesherAI",
+       "gguf": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/models/load-settings*",
+     "json": {
+      "settings": {
+       "ctx": 32768,
+       "kv": "q4_0",
+       "cpuMoe": 22
+      },
+      "sampling": {
+       "state": "none"
+      }
+     }
+    },
+    {
+     "url": "**/api/models/spec-support",
+     "json": {
+      "specType": true,
+      "mtp": true,
+      "mtpHead": true,
+      "known": true
+     }
+    },
+    {
+     "url": "**/api/hardware",
+     "json": {
+      "platform": "win32",
+      "ramTotal": 103079215104,
+      "gpus": [
+       {
+        "name": "RTX 3090",
+        "vramTotal": 25769803776
+       }
+      ],
+      "unifiedMemory": false
+     }
+    },
+    {
+     "url": "**/api/downloads",
+     "json": []
+    },
+    {
+     "url": "**/api/models/moe-tune",
+     "method": "GET",
+     "json": {
+      "saved": {
+       "Qwen4-35B-A3B-Q4_K_M.gguf": {
+        "at": {
+         "$ago": "5m"
+        },
+        "build": "b9999",
+        "nCpuMoe": 24,
+        "source": "sweep",
+        "tg": 61,
+        "pp": 610,
+        "fits": true,
+        "rows": [],
+        "reason": {
+         "he": "",
+         "en": ""
+        }
+       }
+      },
+      "build": "b9999",
+      "run": {
+       "model": "Qwen4-35B-A3B-Q4_K_M.gguf",
+       "status": "failed",
+       "step": 5,
+       "steps": 8,
+       "gameStopped": true,
+       "error": "llama-bench exited with code 1 (out of memory at -ncmoe 18)"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".icon-btn[aria-label]"
+    },
+    {
+     "click": ".icon-btn[aria-label]"
+    },
+    {
+     "wait": ".load-settings [data-testid=moe-tune]"
+    },
+    {
+     "top": "[data-testid=moe-tune]"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "shot": {
+    "desktop": ".load-settings",
+    "phone": ".load-settings"
+   }
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "MoeTuneEnglish",
+   "title": "באנגלית: \"Tune for this PC\", \"Also measure (a few minutes)\" ו-\"Tuned for this PC: 74 tokens/s writing, 22 expert layers on the processor (measured)\"",
+   "titleEn": "In English: \"Tune for this PC\", \"Also measure (a few minutes)\" and \"Tuned for this PC: 74 tokens/s writing, 22 expert layers on the processor (measured)\"",
+   "route": "#/models",
+   "height": {
+    "desktop": 760,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/local",
+     "json": [
+      {
+       "path": "D:/Models/chat/Qwen4-35B-A3B-Q4_K_M.gguf",
+       "name": "Qwen4-35B-A3B-Q4_K_M.gguf",
+       "size": 22548578304,
+       "source": "KesherAI",
+       "gguf": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/models/load-settings*",
+     "json": {
+      "settings": {
+       "ctx": 32768,
+       "kv": "q4_0",
+       "cpuMoe": 22
+      },
+      "sampling": {
+       "state": "none"
+      }
+     }
+    },
+    {
+     "url": "**/api/models/spec-support",
+     "json": {
+      "specType": true,
+      "mtp": true,
+      "mtpHead": true,
+      "known": true
+     }
+    },
+    {
+     "url": "**/api/hardware",
+     "json": {
+      "platform": "win32",
+      "ramTotal": 103079215104,
+      "gpus": [
+       {
+        "name": "RTX 3090",
+        "vramTotal": 25769803776
+       }
+      ],
+      "unifiedMemory": false
+     }
+    },
+    {
+     "url": "**/api/downloads",
+     "json": []
+    },
+    {
+     "url": "**/api/models/moe-tune",
+     "method": "GET",
+     "json": {
+      "saved": {
+       "Qwen4-35B-A3B-Q4_K_M.gguf": {
+        "at": {
+         "$ago": "5m"
+        },
+        "build": "b9999",
+        "nCpuMoe": 22,
+        "source": "sweep",
+        "tg": 74,
+        "pp": 610,
+        "fits": true,
+        "rows": [],
+        "reason": {
+         "he": "",
+         "en": ""
+        }
+       }
+      },
+      "build": "b9999",
+      "run": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".icon-btn[aria-label]"
+    },
+    {
+     "click": ".icon-btn[aria-label]"
+    },
+    {
+     "wait": ".load-settings [data-testid=moe-tune]"
+    },
+    {
+     "top": "[data-testid=moe-tune]"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "shot": {
+    "desktop": ".load-settings",
+    "phone": ".load-settings"
+   }
+  }
+ ]
+}
