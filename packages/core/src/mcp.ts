@@ -43,6 +43,8 @@ export interface McpServerConfig {
   args?: string[];
   /** stdio: extra environment variables (API keys go here). */
   env?: Record<string, string>;
+  /** stdio: the folder it starts in (an extension's own folder; set when it starts, never saved). */
+  cwd?: string;
   /** http: the server URL. */
   url?: string;
   /** http: extra headers, e.g. `Authorization: Bearer …` for services that take a token. */
