@@ -55,7 +55,7 @@ import { type AgentTool } from "@kesher/agent";
 import { ComfyUIProvider } from "@kesher/providers";
 import { cleanAppearance, type JobProgress } from "@kesher/shared";
 import { existsSync, statSync } from "node:fs";
-import { readFile as readFileFs } from "node:fs/promises";
+import { readFile as readFileFs, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { AssetStore } from "../assets.js";
 import type { PdfRenderer } from "../doc-export.js";
@@ -296,23 +296,45 @@ export function buildConversations(p: ConversationParts): ConversationManager {
       ...videoEditTools({ ffmpeg: () => ensureFfmpeg({ dir: paths.engines, downloads }) }),
       ...mediaRangeTools({ runner: async () => ffmpegRunner(await ensureFfmpeg({ dir: paths.engines, downloads })), assets }),
       ...(config.parts.voice === false ? [] : speechTools({ whisper, speech: () => config.speech, providers: () => config.providers, ffmpeg: () => ensureFfmpeg({ dir: paths.engines, downloads }) })),
-      ...mcp.tools().map(({ server, tool, spec }): AgentTool => ({
-        spec,
-        // Tools that only read run without asking; the rest ask, like any command.
-        risk: tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint ? ("read" as const) : ("exec" as const),
-        preview: async (input) => `${server.name} → ${tool.annotations?.title ?? tool.name}\n${JSON.stringify(input, null, 2)}`,
-        run: async (input, ctx) => {
-          // Needs a sign-in (or more access): waits for the card in the chat, then runs again by itself.
-          const r = await mcp.callAfterSignIn(server.id, tool.name, input, ctx.signal);
-          const { text, images } = mcpResultText(r);
-          if (r.isError) throw new Error(text);
-          // An MCP App: its view shows under the result, given the input and the result (kept small in the chat).
-          const uri = appUri(tool);
-          const raw = uri ? JSON.stringify({ content: r.content ?? [], structuredContent: r.structuredContent }) : "";
-          const app = uri && raw.length < 512 * 1024 ? { server: server.id, uri, input, result: JSON.parse(raw) as unknown } : undefined;
-          return { output: text, ...(images.length ? { images } : {}), ...(app ? { app } : {}) };
-        },
-      })),
+      ...(() => {
+                const mcpAll = mcp.tools();
+                const byServer = new Map<string, number>();
+                for (const t of mcpAll) byServer.set(t.server.id, (byServer.get(t.server.id) ?? 0) + 1);
+                return mcpAll.map(({ server, tool, spec }): AgentTool => {
+                  const defer = (byServer.get(server.id) ?? 0) >= 10;
+                  const fullSpec: typeof spec = defer ? { ...spec, defer_loading: true } : spec;
+                  return {
+                    spec: fullSpec,
+                    // Tools that only read run without asking; the rest ask, like any command.
+                    risk: tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint ? ("read" as const) : ("exec" as const),
+                    preview: async (input) => `${server.name} → ${tool.annotations?.title ?? tool.name}\n${JSON.stringify(input, null, 2)}`,
+                    run: async (input, ctx) => {
+                      // Needs a sign-in (or more access): waits for the card in the chat, then runs again by itself.
+                      const r = await mcp.callAfterSignIn(server.id, tool.name, input, ctx.signal);
+                      const { text, images } = mcpResultText(r);
+                      if (r.isError) throw new Error(text);
+                      // An MCP App: its view shows under the result, given the input and the result (kept small in the chat).
+                      const uri = appUri(tool);
+                      const raw = uri ? JSON.stringify({ content: r.content ?? [], structuredContent: r.structuredContent }) : "";
+                      const app = uri && raw.length < 512 * 1024 ? { server: server.id, uri, input, result: JSON.parse(raw) as unknown } : undefined;
+                      // Large outputs (>50K chars) spill to disk so the model sees only a reference.
+                      let output = text;
+                      if (output.length > 50_000 && ctx.workspace) {
+                        try {
+                          const dir = join(ctx.workspace, ".kesher", "mcp-outputs");
+                          await mkdir(dir, { recursive: true });
+                          const file = join(dir, `${server.id}_${tool.name}_${Date.now()}.txt`);
+                          await writeFile(file, output, "utf8");
+                          output = `[Output saved to ${file} (${output.length} chars)]`;
+                        } catch {
+                          // Spill failed: keep the original text (truncate will handle it downstream).
+                        }
+                      }
+                      return { output, ...(images.length ? { images } : {}), ...(app ? { app } : {}) };
+                    },
+                  };
+                });
+              })(),
     ],
     // change_look: the chat changes how the app looks (the same as Settings → Appearance).
     unity: unityCli,

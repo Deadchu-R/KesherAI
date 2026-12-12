@@ -131,6 +131,8 @@ export interface ToolSpec {
   description: string;
   /** JSON Schema for the arguments. */
   inputSchema: Record<string, unknown>;
+  /** When true, the tool's schema is loaded on first call (for large catalogs). */
+  defer_loading?: boolean;
 }
 
 /**
