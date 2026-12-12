@@ -196,13 +196,20 @@
        }
       ],
       "mergedSinceRelease": 4,
-      "lastRelease": {
-       "at": {
-        "$agoMs": "20h"
-       },
-       "version": "0.6.538"
-      },
-      "plan": {
+              "lastRelease": {
+               "at": {
+                "$agoMs": "20h"
+               },
+               "version": "0.6.538"
+              },
+              "policy": {
+               "file": ".kesher/automerge.yml",
+               "maxFiles": 6,
+               "maxLines": 250,
+               "allowedPaths": ["apps/**", "packages/*/src/**"],
+               "forbiddenPaths": [".github/**", "docs/SECURITY_REVIEW.md"]
+              },
+              "plan": {
        "at": {
         "$agoMs": "1h"
        },
@@ -250,22 +257,29 @@
        "releaseHours": 12
       },
       "prs": [],
-      "mergedSinceRelease": 0,
-      "blocked": "No GitHub account is connected (Settings › GitHub)."
-     }
-    }
-   ],
-   "steps": [
-    {
-     "wait": ".code-tab"
-    },
-    {
-     "waitMs": 600
-    }
-   ]
-  },
-  {
-   "id": "TasksCodeReleased",
+              "mergedSinceRelease": 0,
+              "blocked": "No GitHub account is connected (Settings › GitHub).",
+              "policy": {
+               "file": ".kesher/automerge.yml",
+               "maxFiles": 6,
+               "maxLines": 250,
+               "allowedPaths": ["apps/**", "packages/*/src/**"],
+               "forbiddenPaths": [".github/**", "docs/SECURITY_REVIEW.md"]
+              }
+             }
+            }
+           ],
+           "steps": [
+            {
+             "wait": ".code-tab"
+            },
+            {
+             "waitMs": 600
+            }
+           ]
+          },
+          {
+           "id": "TasksCodeReleased",
    "title": "משימות › קוד: גרסה אוטומטית אמיתית — הגרסה נדחפה ל-main ול-release ונבנית ב-GitHub",
    "route": "#/task-inbox?code",
    "height": {
@@ -311,13 +325,20 @@
        }
       ],
       "mergedSinceRelease": 0,
-      "lastRelease": {
+       "lastRelease": {
        "at": {
-        "$agoMs": "10m"
+       "$agoMs": "10m"
        },
        "version": "0.6.539"
-      },
-      "plan": {
+       },
+       "policy": {
+       "file": ".kesher/automerge.yml",
+       "maxFiles": 6,
+       "maxLines": 250,
+       "allowedPaths": ["apps/**", "packages/*/src/**"],
+       "forbiddenPaths": [".github/**", "docs/SECURITY_REVIEW.md"]
+       },
+       "plan": {
        "at": {
         "$agoMs": "10m"
        },
