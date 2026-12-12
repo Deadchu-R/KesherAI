@@ -97,3 +97,8 @@ Where this meets the DataClient / WatchConnectivity bridge (r-20261205-136, buil
 `MessageClient` messages and the phone's `WearableListenerService`. A DataClient sync layer or an iOS
 WatchConnectivity session must not carry the `kw_`/`kd_` keys (each device keeps its own, encrypted), and should send
 the computer's address the same way as `/kesher/pc/address` (an origin only), so the watch's pairing works with either.
+
+Decided 12.12 (Roee), not built yet: the watch may also write to chats through the phone's key, not only approvals and
+status. `WearRelay.rpcPath` will grow a fixed list of chat calls (list chats, read the last messages, send a message,
+stop a turn), each with `?via=watch`; it stays an allowlist, never a free path, and a high-risk Approve stays on the phone.
+This is the scope r-20261205-135 and r-20261205-136 build on.
