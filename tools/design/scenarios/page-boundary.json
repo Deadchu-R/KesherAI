@@ -92,9 +92,9 @@
  ],
  "boards": [
   {
-   "id": "PageBoundaryStale",
-   "title": "דף שקובץ הקוד שלו לא נטען (אחרי עדכון): \"משהו השתבש בדף הזה\", \"KesherAI התעדכנה\", טען מחדש כפתור ראשי, העתק פרטים, לדף הבית",
-   "titleEn": "A page whose code file did not load (after an update): \"Something went wrong in this page\", \"KesherAI was updated\", Reload first, Copy details, Home",
+       "id": "PageBoundaryStale",
+       "title": "דף שקובץ הקוד שלו לא נטען (אחרי עדכון): \"משהו השתבש בדף הזה\", \"KesherAI התעדכנה\", נסה שוב כפתור ראשי, טען מחדש, העתק פרטים, לדף הבית",
+       "titleEn": "A page whose code file did not load (after an update): \"Something went wrong in this page\", \"KesherAI was updated\", Try again first, Reload, Copy details, Home",
    "route": "#/claude-import",
    "viewports": [
     "desktop",
@@ -221,9 +221,9 @@
    ]
   },
   {
-   "id": "PageBoundaryStaleEn",
-   "title": "כרטיס השגיאה באנגלית: Something went wrong in this page, KesherAI was updated, Reload, Copy details, Home",
-   "titleEn": "The error card in English: Something went wrong in this page, KesherAI was updated, Reload, Copy details, Home",
+       "id": "PageBoundaryStaleEn",
+       "title": "כרטיס השגיאה באנגלית: Something went wrong, KesherAI was updated, Try again ראשי, Reload, Copy details, Home",
+       "titleEn": "The error card in English: Something went wrong, KesherAI was updated, Try again first, Reload, Copy details, Home",
    "route": "#/claude-import",
    "viewports": [
     "desktop",
