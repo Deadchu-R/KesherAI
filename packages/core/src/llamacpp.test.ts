@@ -169,8 +169,8 @@ const small = { ramGiB: 32 };
 
 test("speedArgs: prompt reuse from b3000, lookup decoding from b12000, each only when nothing contradicts it", () => {
   assert.deepEqual(LlamaEngine.speedArgs([], "b12110", small), { args: ["--cache-reuse", "256", "--spec-type", "ngram-simple", "--spec-draft-n-max", "16"], features: ["prompt reuse", "lookup decoding"] });
-  assert.deepEqual(LlamaEngine.speedArgs([], "b5000"), { args: ["--cache-reuse", "256"], features: ["prompt reuse"] });
-  assert.deepEqual(LlamaEngine.speedArgs([], "b2000"), { args: [], features: [] });
+  assert.deepEqual(LlamaEngine.speedArgs([], "b5000", small), { args: ["--cache-reuse", "256"], features: ["prompt reuse"] });
+  assert.deepEqual(LlamaEngine.speedArgs([], "b2000", small), { args: [], features: [] });
   assert.deepEqual(LlamaEngine.speedArgs([], undefined), { args: [], features: [] });
 });
 
@@ -192,9 +192,9 @@ test("speedArgs: host-RAM prompt cache of 20 GB on a 64 GB computer, on builds t
   assert.equal(LlamaEngine.speedArgs(["-cram", "4096"], "b12110", big).args.includes("--cache-ram"), false);
   assert.ok(LlamaEngine.speedArgs([], "b12110", { ...big, vision: true }).args.includes("--cache-ram"));
 });
-  assert.deepEqual(LlamaEngine.speedArgs(["--spec-type", "draft-mtp"], "b12110").features, ["prompt reuse"]);
-  assert.deepEqual(LlamaEngine.speedArgs(["-md", "small.gguf"], "b12110").features, ["prompt reuse"]);
-  assert.deepEqual(LlamaEngine.speedArgs(["--cache-reuse", "0"], "b12110").features, ["lookup decoding"]);
+  assert.deepEqual(LlamaEngine.speedArgs(["--spec-type", "draft-mtp"], "b12110", small).features, ["prompt reuse"]);
+  assert.deepEqual(LlamaEngine.speedArgs(["-md", "small.gguf"], "b12110", small).features, ["prompt reuse"]);
+  assert.deepEqual(LlamaEngine.speedArgs(["--cache-reuse", "0"], "b12110", small).features, ["lookup decoding"]);
 });
 
 test("the slot's context is read from old and new llama-server logs, and from its arguments", () => {
