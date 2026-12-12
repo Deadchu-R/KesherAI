@@ -113,8 +113,8 @@
   "boards": [
     {
       "id": "AgentCliBarAll",
-      "title": "טרמינל של שיחת קוד: פס סוכני ה-CLI — Antigravity CLI, \"שיחה עם Antigravity\", עדכון, Claude Code על המודל המקומי ו-Freebuff עם עדכון",
-      "titleEn": "Code chat terminal: the agent CLI bar: Antigravity CLI, \"Chat with Antigravity\", Update, Claude Code on the local model, and Freebuff with its update",
+              "title": "פס סוכני ה-CLI: Antigravity CLI, שיחה, עדכון; Claude Code מקומי; Freebuff עם הפעלה ועדכון (npm)",
+              "titleEn": "Agent CLI bar: Antigravity CLI, chat, update; local Claude Code; Freebuff with start and update (npm)",
       "route": "#/c/cli7",
       "viewports": [
         "desktop",
@@ -167,8 +167,8 @@
     },
     {
       "id": "AgentCliBarAllEn",
-      "title": "פס סוכני ה-CLI באנגלית: הכול מותקן",
-      "titleEn": "The agent CLI bar in English: everything installed",
+              "title": "פס סוכני ה-CLI באנגלית: הכול מותקן, כולל Freebuff עם הפעלה ועדכון",
+              "titleEn": "The agent CLI bar in English: everything installed, including Freebuff with start and update",
       "route": "#/c/cli7",
       "viewports": [
         "desktop",
@@ -221,8 +221,8 @@
     },
     {
       "id": "AgentCliBarInstall",
-      "title": "פס סוכני ה-CLI במחשב חדש: \"התקנת Antigravity CLI (של Google)\", \"התקנת Freebuff (חינמי, עם פרסומות)\" ו\"בדיקה שוב\"",
-      "titleEn": "The agent CLI bar on a fresh PC: \"Install Antigravity CLI (Google's)\", \"Install Freebuff (free, with ads)\" and \"Check again\"",
+       "title": "פס סוכני ה-CLI במחשב חדש: התקנת Antigravity CLI (של Google) והתקנת Freebuff (חינמי, עם פרסומות, ב-npm)",
+       "titleEn": "The agent CLI bar on a fresh PC: Install Antigravity CLI (Google's) and Install Freebuff (free, with ads, via npm)",
       "route": "#/c/cli7",
       "viewports": [
         "desktop",
@@ -292,8 +292,8 @@
     },
     {
       "id": "AgentCliBarInstallEn",
-      "title": "פס סוכני ה-CLI באנגלית במחשב חדש: כפתורי ההתקנה",
-      "titleEn": "The agent CLI bar in English on a fresh PC: the install buttons",
+       "title": "פס סוכני ה-CLI באנגלית במחשב חדש: כפתורי ההתקנה של Antigravity ו-Freebuff (npm)",
+       "titleEn": "The agent CLI bar in English on a fresh PC: Install buttons for Antigravity and Freebuff (npm)",
       "route": "#/c/cli7",
       "viewports": [
         "desktop",
