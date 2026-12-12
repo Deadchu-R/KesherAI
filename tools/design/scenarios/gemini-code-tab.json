@@ -2791,6 +2791,221 @@
      "waitMs": 400
     }
    ]
-  }
- ]
-}
+       },
+       {
+        "id": "GeminiCodeCard",
+        "title": "צ'אט › כרטיס Gemini קוד: \"4/60 היום\", שורת סיכום ו\"פתיחה ›\"",
+        "titleEn": "Chat › Gemini code card: \"4/60 today\", the summary line and \"Open ›\"",
+        "surface": "gemini_code_status",
+        "view": "card",
+        "viewports": [
+         "desktop",
+         "phone"
+        ],
+        "locale": "he",
+        "mocks": [
+         {
+          "url": "**/api/task-inbox/chat-code",
+          "method": "GET",
+          "json": {
+           "on": true,
+           "used": 4,
+           "dailyCap": 60,
+           "agents": [
+            {
+             "letter": "E",
+             "state": "idle",
+             "lastSeenAt": {
+              "$agoMs": "4m"
+             }
+            },
+            {
+             "letter": "F",
+             "state": "idle",
+             "lastSeenAt": {
+              "$agoMs": "1m"
+             }
+            },
+            {
+             "letter": "G",
+             "state": "holding",
+             "lastSeenAt": {
+              "$agoMs": "20m"
+             },
+             "taskId": "c-20261204-05",
+             "until": {
+              "$inMs": "160m"
+             }
+            },
+            {
+             "letter": "H",
+             "state": "never"
+            }
+           ],
+           "tasks": [
+            {
+             "id": "c-20261204-07",
+             "title": "שנה את תווית הכפתור ברשימת המשימות",
+             "state": "checks",
+             "agent": "E",
+             "tries": 0,
+             "branch": "gem/c-20261204-07-button-label",
+             "checks": {
+              "ok": 1,
+              "total": 3
+             },
+             "at": {
+              "$agoMs": "3m"
+             }
+            }
+           ],
+           "more": 3,
+           "at": {
+            "$agoMs": "0s"
+           }
+          }
+         }
+        ],
+        "steps": [
+         {
+          "wait": ".item-card"
+         },
+         {
+          "waitMs": 400
+         }
+        ]
+       },
+       {
+        "id": "GeminiCodePanel",
+        "title": "צ'אט › פאנל Gemini קוד: אותו דף כמו בלשונית המשימות, עם כפתורי חזרה ומסך מלא",
+        "titleEn": "Chat › Gemini code panel: the same page as the Tasks tab, with Back and Full screen buttons",
+        "surface": "gemini_code_status",
+        "view": "panel",
+        "viewports": [
+         "desktop",
+         "phone"
+        ],
+        "locale": "he",
+        "height": {
+         "desktop": 900,
+         "phone": 1400
+        },
+        "mocks": [
+         {
+          "url": "**/api/task-inbox/chat-code",
+          "method": "GET",
+          "json": {
+           "on": true,
+           "used": 4,
+           "dailyCap": 60,
+           "agents": [
+            {
+             "letter": "E",
+             "state": "idle",
+             "lastSeenAt": {
+              "$agoMs": "4m"
+             }
+            },
+            {
+             "letter": "F",
+             "state": "idle",
+             "lastSeenAt": {
+              "$agoMs": "1m"
+             }
+            },
+            {
+             "letter": "G",
+             "state": "holding",
+             "lastSeenAt": {
+              "$agoMs": "20m"
+             },
+             "taskId": "c-20261204-05",
+             "until": {
+              "$inMs": "160m"
+             }
+            },
+            {
+             "letter": "H",
+             "state": "never"
+            }
+           ],
+           "tasks": [
+            {
+             "id": "c-20261204-07",
+             "title": "שנה את תווית הכפתור ברשימת המשימות",
+             "state": "checks",
+             "agent": "E",
+             "tries": 0,
+             "branch": "gem/c-20261204-07-button-label",
+             "checks": {
+              "ok": 1,
+              "total": 3
+             },
+             "at": {
+              "$agoMs": "3m"
+             }
+            },
+            {
+             "id": "c-20261204-06",
+             "title": "Add a Hebrew title to the empty state",
+             "state": "diff",
+             "agent": "F",
+             "tries": 0,
+             "branch": "gem/c-20261204-06-empty-title",
+             "at": {
+              "$agoMs": "1m"
+             }
+            },
+            {
+             "id": "c-20261204-05",
+             "title": "תקן ריווח בכרטיס הספקים",
+             "state": "reserved",
+             "agent": "G",
+             "until": {
+              "$inMs": "160m"
+             },
+             "tries": 0,
+             "branch": "gem/c-20261204-05-card-gap",
+             "at": {
+              "$agoMs": "20m"
+             }
+            }
+           ],
+           "more": 3,
+           "at": {
+            "$agoMs": "0s"
+           }
+          }
+         },
+         {
+          "url": "**/api/autonomy",
+          "method": "GET",
+          "json": {
+           "settings": {
+            "prs": true,
+            "autoMerge": true,
+            "maxFiles": 8,
+            "maxLines": 300,
+            "release": "off",
+            "releaseAfter": 5,
+            "releaseHours": 12
+           },
+           "prs": [],
+           "mergedSinceRelease": 0
+          }
+         }
+        ],
+        "steps": [
+         {
+          "wait": ".fl-sf .artifact-bar"
+         },
+         {
+          "wait": ".gcode-tab"
+         },
+         {
+          "waitMs": 400
+         }
+        ]
+       }
+      ]
+     }
