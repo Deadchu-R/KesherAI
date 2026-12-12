@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { timingSafeEqual } from "node:crypto";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
+import { loopbackAuth } from "../webmcp-bridge.js";
 import { builtInSensitiveHosts } from "../control-policy.js";
 import { addSite, listSites, removeSite, validateSiteHost } from "../site-permissions.js";
 import { browserDebugRoutes } from "./browser-debug.js";
@@ -285,7 +286,8 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.get<{ Querystring: { key?: string; browser?: string; version?: string; features?: string } }>("/api/browser/connect", { websocket: true }, (socket, req) => {
     const origin = String(req.headers.origin ?? "");
     const key = String(req.query.key ?? "");
-    if (!isLocalRequest(req) || !/^(chrome|moz)-extension:\/\//.test(origin) || !s.config.browserKey || !same(key, s.config.browserKey)) {
+    // 127.0.0.1 only, a local Host (no DNS rebinding), the extension's origin and the key (webmcp-bridge.ts).
+    if (!isLocalRequest(req) || !/^(chrome|moz)-extension:\/\//.test(origin) || !s.config.browserKey || !same(key, s.config.browserKey) || loopbackAuth({ remoteAddress: req.socket.remoteAddress, host: req.headers.host, origin, key }, s.config.browserKey)) {
       socket.send(JSON.stringify({ type: "error", error: "wrong-key" }));
       socket.close();
       return;

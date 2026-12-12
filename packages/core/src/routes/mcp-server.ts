@@ -252,7 +252,7 @@ function ownTools(s: KesherServices): Tool[] {
   ];
 }
 
-const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const PROTOCOLS = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 /**
  * The `/mcp` endpoint.
@@ -321,6 +321,9 @@ export async function mcpServerRoutes(app: FastifyInstance, s: KesherServices): 
       }
       case "ping":
         return ok({});
+      // 2026-07-28: what this server offers, without starting a session.
+      case "server/discover":
+        return ok({ supportedVersions: PROTOCOLS, capabilities: { tools: { listChanged: false } }, serverInfo: { name: branding.productName, version: (await s.updater.version()).version } });
       case "tools/list":
         return ok({ tools: toolsOf(s).map(({ run: _r, ...t }) => t) });
       case "tools/call": {

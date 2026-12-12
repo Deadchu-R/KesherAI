@@ -4,6 +4,7 @@ import { dirname, join, posix, win32 } from "node:path";
 import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
 import { childEnv } from "./child-env.js";
+import { newStateKey, parseDiscover, PROTOCOL_2026, signRequestState, speaks2026, verifyRequestState, type McpDiscovery } from "./mcp-2026.js";
 import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
 import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocumentClient, pickAuthMethod, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type ClientAuthMethod, type OAuthClient } from "./mcp-oauth.js";
 import { sealText, unsealText } from "./config.js";
@@ -102,6 +103,10 @@ export interface McpCallResult {
   content?: Array<{ type: string; text?: string; data?: string; mimeType?: string; resource?: { uri?: string; text?: string } }>;
   structuredContent?: unknown;
   isError?: boolean;
+  /** 2026-07-28: the server paused the call (needs input or time); its opaque state, sent back on resume. */
+  requestState?: string;
+  /** Set by the host on a paused call: a signed token for {@link McpManager.resume} (never from the server). */
+  resumeToken?: string;
 }
 
 /** How a server is doing, for the settings page. */
@@ -198,6 +203,7 @@ export function mcpResultText(r: McpCallResult): { text: string; images: Array<{
     else if (c.type === "resource_link") parts.push(JSON.stringify(c));
   }
   if (!parts.length && r.structuredContent !== undefined) parts.push(JSON.stringify(r.structuredContent, null, 2));
+  if (r.resumeToken) parts.push(`(The server paused this call. It can be resumed with POST /api/mcp/resume and this token: ${r.resumeToken})`);
   return { text: parts.join("\n\n") || (images.length ? "(an image)" : "(no output)"), images };
 }
 
@@ -240,6 +246,10 @@ export class McpManager {
   private servers: McpServerConfig[] = [];
   private live = new Map<string, { t: Transport; status: McpServerStatus }>();
   private connecting = new Map<string, Promise<void>>();
+  /** `server/discover` answers of 2026-07-28 servers, by server id. */
+  private discovery = new Map<string, McpDiscovery>();
+  /** Signs paused requests (in memory only: a restart ends old pauses). */
+  private stateKey = newStateKey();
   private auth: Record<string, SavedAuth> = {};
   private clientSecrets: Record<string, string> = {};
   private clients: Record<string, CachedClient> = {};
@@ -538,8 +548,14 @@ export class McpManager {
           : new HttpTransport(cfg, async () => (await this.tokenFor(id)) ?? (cfg.headers?.Authorization || cfg.headers?.authorization ? undefined : this.presetToken(cfg)), () => this.refreshToken(id));
       this.setStatus(id, { state: "connecting", tools: [] }, t);
       try {
-        const hello = (await t.request("initialize", { protocolVersion: PROTOCOL, capabilities: { roots: { listChanged: false }, extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [MCP_APP_MIME] } } }, clientInfo: CLIENT })) as { serverInfo?: { name?: string; version?: string } };
+        // Offers 2026-07-28; a server that does not know it answers with its own (older) version.
+        const hello = (await t.request("initialize", { protocolVersion: PROTOCOL_2026, capabilities: { roots: { listChanged: false }, extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [MCP_APP_MIME] } } }, clientInfo: CLIENT })) as { protocolVersion?: string; serverInfo?: { name?: string; version?: string } };
+        if (t instanceof HttpTransport && typeof hello.protocolVersion === "string") t.version = hello.protocolVersion;
         await t.notify("notifications/initialized");
+        // 2026-07-28: what the server offers (versions, capabilities, extensions); optional, so a failure or a
+        // server that never answers (3 s) is ignored.
+        if (speaks2026(hello.protocolVersion)) this.discovery.set(id, parseDiscover(await t.request("server/discover", {}, AbortSignal.timeout(3000)).catch(() => undefined)));
+        else this.discovery.delete(id);
         const tools: McpTool[] = [];
         let cursor: string | undefined;
         do {
@@ -567,6 +583,15 @@ export class McpManager {
     })().finally(() => this.connecting.delete(id));
     this.connecting.set(id, p);
     return p;
+  }
+
+  /**
+   * What a 2026-07-28 server said in `server/discover`, or undefined for older servers.
+   *
+   * @param id - The server.
+   */
+  discovered(id: string): McpDiscovery | undefined {
+    return this.discovery.get(id);
   }
 
   /** Every tool from every ready server, as tools for the agent. */
@@ -600,18 +625,47 @@ export class McpManager {
    * @returns The result.
    */
   call(serverId: string, tool: string, args: Json, signal?: AbortSignal): Promise<McpCallResult> {
-    return this.busy(serverId, () => this.callNow(serverId, tool, args, signal));
+    return this.busy(serverId, async () => this.pauseOf(serverId, tool, args, await this.callNow(serverId, tool, args, signal)));
+  }
+
+  /** How long a paused 2026-07-28 call can be resumed. */
+  static readonly PAUSE_MS = 15 * 60_000;
+
+  /** A paused answer of a 2026-07-28 server gets a signed resume token; any other answer passes unchanged. */
+  private pauseOf(serverId: string, tool: string, args: Json, r: McpCallResult): McpCallResult {
+    const { resumeToken: _forged, ...res } = r ?? {};
+    if (typeof res.requestState !== "string" || !this.discovery.has(serverId)) return res;
+    const token = signRequestState({ server: serverId, method: "tools/call", params: { name: tool, arguments: args }, serverState: res.requestState, exp: Date.now() + McpManager.PAUSE_MS }, this.stateKey);
+    return { ...res, resumeToken: token };
+  }
+
+  /**
+   * Resumes a paused 2026-07-28 call: checks the signed token (changed, foreign or expired tokens are refused)
+   * and sends the same call again with the server's state and, when given, the answer it asked for.
+   *
+   * @param token - The `resumeToken` of the paused result.
+   * @param input - What the server asked for (optional).
+   * @param signal - Stops the call.
+   * @returns The server's answer (paused again gets a new token).
+   */
+  resume(token: string, input?: Json, signal?: AbortSignal): Promise<McpCallResult> {
+    const s = verifyRequestState(token, this.stateKey);
+    if (!s || s.method !== "tools/call" || !this.servers.some((c) => c.id === s.server)) return Promise.reject(new Error("This paused request is not valid (changed, expired or from before a restart)."));
+    const tool = String(s.params.name ?? "");
+    const args = (s.params.arguments ?? {}) as Json;
+    const extra = { requestState: s.serverState, ...(input !== undefined ? { inputResponses: input } : {}) };
+    return this.busy(s.server, async () => this.pauseOf(s.server, tool, args, await this.callNow(s.server, tool, args, signal, extra)));
   }
 
   /** {@link call}, once the call is counted (a sleeping packaged server is started here). */
-  private async callNow(serverId: string, tool: string, args: Json, signal?: AbortSignal): Promise<McpCallResult> {
+  private async callNow(serverId: string, tool: string, args: Json, signal?: AbortSignal, extra?: Record<string, unknown>): Promise<McpCallResult> {
     let entry = this.live.get(serverId);
     if (entry?.status.state !== "ready" || entry.status.asleep) {
       await this.connect(serverId);
       entry = this.live.get(serverId);
     }
     try {
-      return (await entry!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
+      return (await entry!.t.request("tools/call", { name: tool, arguments: args, ...extra }, signal)) as McpCallResult;
     } catch (e) {
       // The program may have restarted or the online session expired: reconnect once.
       if (e instanceof McpNeedsSignIn && e.insufficientScope) {
@@ -621,7 +675,7 @@ export class McpManager {
       } else if (e instanceof McpNeedsSignIn) this.setStatus(serverId, { state: "needs-sign-in", tools: [] });
       if (signal?.aborted || e instanceof McpNeedsSignIn) throw e;
       await this.connect(serverId);
-      return (await this.live.get(serverId)!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
+      return (await this.live.get(serverId)!.t.request("tools/call", { name: tool, arguments: args, ...extra }, signal)) as McpCallResult;
     }
   }
 

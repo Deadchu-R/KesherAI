@@ -3,6 +3,7 @@ import type { AgentTool, ToolContext } from "@kesher/agent";
 import { chooseBrowser, type PreferredBrowser } from "./browser-choice.js";
 import { BrowserLog, hostOf, PAUSED_MESSAGE, redactUrl, untrusted, UNTRUSTED_RULE } from "./browser-safety.js";
 import { ControlLog } from "./control-policy.js";
+import { routeUiAction, webMcpToolsOf } from "./webmcp-bridge.js";
 import { withControlInfo } from "./control-gate.js";
 import { CdpPage, type CdpTransport } from "./cdp.js";
 import { cdpBrowserTools, isCdpRef, snapshotText } from "./browser-cdp-tools.js";
@@ -726,6 +727,42 @@ export function browserTools(b: BrowserBridge, saveShot?: (data: Buffer, mimeTyp
       preview: async (input, ctx) => `Read the page in tab ${input.tabId ?? "in front"}${await onSite(input, ctx.signal)}`,
       async run(input, ctx) {
         return { output: pageText(await b.call("read", { tabId: input.tabId, browser: input.browser }, ctx.signal), input) };
+      },
+    },
+    // Hybrid WebMCP: a page that offers its own tools (navigator.modelContext) is driven through them, in the
+    // built-in pane and in the Alt+K extension; other pages through browser_click / browser_type as before.
+    {
+      risk: "write",
+      spec: {
+        name: "browser_webmcp_tools",
+        description: `List the tools a page offers to AI agents itself (WebMCP), with their input schemas. When a page has one for what you need, use browser_webmcp_call instead of clicking. ${UNTRUSTED_RULE}`,
+        inputSchema: { type: "object", properties: tabArg },
+      },
+      preview: async (input, ctx) => `List the page's own tools in tab ${input.tabId ?? "in front"}${await onSite(input, ctx.signal)}`,
+      async run(input, ctx) {
+        const tools = webMcpToolsOf(await b.call("webmcp-list", { tabId: input.tabId, browser: input.browser }, ctx.signal));
+        if (!tools.length) return { output: "This page offers no WebMCP tools. Use browser_read and browser_click / browser_type." };
+        return { output: untrusted("the page's WebMCP tools", JSON.stringify(tools, null, 2)) };
+      },
+    },
+    {
+      risk: "write",
+      spec: {
+        name: "browser_webmcp_call",
+        description: "Run one of the page's own WebMCP tools (from browser_webmcp_tools): name and input. Never for passwords, codes or payment card details.",
+        inputSchema: { type: "object", properties: { ...tabArg, name: { type: "string" }, input: { type: "object" } }, required: ["name"] },
+      },
+      preview: async (input, ctx) => `Use the page's tool "${String(input.name)}"${await onSite(input, ctx.signal)}\n${JSON.stringify(input.input ?? {}, null, 2)}`,
+      async run(input, ctx) {
+        const where = { tabId: input.tabId, browser: input.browser };
+        const args = input.input && typeof input.input === "object" ? (input.input as Record<string, unknown>) : {};
+        const pageTools = webMcpToolsOf(await b.call("webmcp-list", where, ctx.signal));
+        const source = input.browser === "chrome" || !b.status().pane ? "extension" : "browser";
+        const route = routeUiAction({ source, action: String(input.name ?? ""), args }, pageTools);
+        if (route.via === "blocked") throw new Error(route.reason);
+        if (route.via === "bridge") throw new Error(`The page offers no WebMCP tool named "${String(input.name)}". Use browser_webmcp_tools to see its tools, or browser_click / browser_type.`);
+        const out = await b.call("webmcp-call", { ...where, name: route.tool.name, input: args }, ctx.signal);
+        return { output: untrusted("the page's WebMCP tool", typeof out === "string" ? out : JSON.stringify(out ?? null)) };
       },
     },
     {
