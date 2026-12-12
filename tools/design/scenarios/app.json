@@ -16,6 +16,14 @@
       "location": "local"
      },
      {
+      "id": "llamacpp/DictaLM-3.0-24B-Q4_K_M",
+      "providerId": "llamacpp",
+      "providerModelId": "DictaLM-3.0-24B-Q4_K_M",
+      "name": "DictaLM-3.0-24B-Q4_K_M",
+      "category": "chat",
+      "location": "local"
+     },
+     {
       "id": "cloudflare/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
       "providerId": "cloudflare",
       "providerModelId": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
