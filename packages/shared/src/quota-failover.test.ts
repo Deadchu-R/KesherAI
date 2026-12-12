@@ -228,3 +228,11 @@ test("staleMoveLine and staleBackup: the history line and the first agent that s
 test("staleRunHours: absent = 12, 0 or a bad value = off, capped at a week", () => {
   assert.deepEqual([staleRunHours(undefined), staleRunHours(0), staleRunHours("x"), staleRunHours(-3), staleRunHours(6), staleRunHours(999)], [12, 0, 0, 0, 6, 168]);
 });
+
+test("failover: a medium- or high-risk task never moves to Gemini code, which runs only low-risk tasks", () => {
+  const r = rooms({ ghostcli: { open: false, relay: true }, "gemini-code": { open: true, training: true, left: 0.9, maxSize: "M" }, opencode: { open: true, left: 0.2 } });
+  const t = task({ runBy: "ghostcli", executor: "ghostcli", risk: "medium", trainOk: true });
+  assert.deepEqual(pickFailover(t, r, FAILOVER_DEFAULTS), { action: "move", to: "opencode" });
+  assert.match(failoverBlock(t, "gemini-code", r["gemini-code"]) ?? "", /only low-risk/);
+  assert.equal(failoverBlock({ ...t, risk: "low" }, "gemini-code", r["gemini-code"]), undefined);
+});
