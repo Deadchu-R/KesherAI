@@ -484,6 +484,126 @@
           "waitMs": 400
         }
       ]
+    },
+    {
+      "id": "AgentBarDot",
+      "title": "הפס הירוק מוקטן לנקודה: אחרי \"–\" (או אחרי 30 שניות שקטות) נשארת רק נקודה ירוקה עם המספר בפינה, מעל סרגל הטלפון; לחיצה פותחת את השורה הדקה, והבחירה נשמרת",
+      "titleEn": "The green bar shrunk to a dot: after \"–\" (or 30 quiet seconds) only a green dot with the count stays in the corner, above the phone nav bar; a tap opens the thin row, and the choice is kept",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 800,
+        "phone": 844
+      },
+      "steps": [
+        {
+          "local": {
+            "key": "kesher.agentBar.min",
+            "value": "2"
+          }
+        },
+        {
+          "wait": ".ao-pip"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "AgentBarDotEn",
+      "title": "הפס הירוק כנקודה באנגלית (1280 ו-390 פיקסלים)",
+      "titleEn": "The green bar as a dot in English (1280 and 390 px)",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 800,
+        "phone": 844
+      },
+      "steps": [
+        {
+          "local": {
+            "key": "kesher.agentBar.min",
+            "value": "2"
+          }
+        },
+        {
+          "wait": ".ao-pip"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "AgentBarWaitOpens",
+      "title": "אישור ממתין: גם כשהפס נשמר כנקודה, ריצה שמחכה לך (שליטה במחשב) פותחת את הכרטיס לבד; נגיעה בפס מחזירה אותו לנקודה עד שאישור חדש ממתין",
+      "titleEn": "An approval waits: even with the bar kept as a dot, a run that waits for you (computer control) opens the card by itself; touching the bar sends it back to the dot until a new approval waits",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 800,
+        "phone": 844
+      },
+      "mocks": [
+        {
+          "url": "**/api/agent-overlay",
+          "method": "GET",
+          "json": {
+            "enabled": true,
+            "paused": false,
+            "autoMinSec": 30,
+            "pcMin": true,
+            "runs": [
+              {
+                "kind": "task",
+                "id": "r-20261207-12",
+                "title": "תיקון גלילה ברשימת ההורדות בטלפון",
+                "executor": "Antigravity",
+                "startedAt": {
+                  "$agoMs": "7m"
+                }
+              },
+              {
+                "kind": "computer",
+                "id": "ct-0712-5",
+                "title": "שליטה במחשב: לפתוח את ההגדרות",
+                "executor": "Gemini",
+                "startedAt": {
+                  "$agoMs": "1m"
+                },
+                "waiting": true
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher.agentBar.min",
+            "value": "2"
+          }
+        },
+        {
+          "wait": ".ao-list"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
     }
   ]
 }
