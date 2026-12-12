@@ -307,32 +307,32 @@
    ]
   },
   {
-   "id": "ChatDispatcherCard",
-   "title": "מתזמן המשימות בתוך צ'אט: כרטיס בהודעה אחרי dispatcher_status — שלוש המשימות הראשונות בתור, כל אחת עם הסיבה",
-   "titleEn": "Task dispatcher inside a chat: the card after dispatcher_status, the first three queued tasks, each with its reason",
-   "route": "#/c/c72",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 760,
-    "phone": 900
-   },
-   "steps": [
-    {
-     "wait": ".dispatcher-ranked-row"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  },
+       "id": "ChatDispatcherCard",
+       "title": "מתזמן המשימות בצ'אט: כרטיס אחרי dispatcher_status עם שלוש הראשונות בתור וסיבה, מתעדכן רק כשהסיכום משתנה",
+       "titleEn": "Task dispatcher in chat: card after dispatcher_status with the first three queued tasks and reason, redraws only when the summary changes",
+       "route": "#/c/c72",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 760,
+        "phone": 900
+       },
+       "steps": [
+        {
+         "wait": ".dispatcher-ranked-row"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
   {
-   "id": "ChatDispatcherPanel",
-   "title": "מתזמן המשימות בתוך צ'אט: הפאנל בצד (בטלפון מסך מלא) עם מתג, עשר הראשונות בתור עם \"למה?\" ושיחה עם המתזמן",
-   "titleEn": "Task dispatcher in a chat: side panel (full screen on the phone), on/off, top ten with \"why?\" and the dispatcher chat",
+       "id": "ChatDispatcherPanel",
+       "title": "מתזמן המשימות בצ'אט: פאנל צד (בטלפון מסך מלא) עם מתג, עשר הראשונות ו\"למה?\", מתעדכן רק כשהסיכום משתנה",
+       "titleEn": "Task dispatcher in chat: side panel (full screen on phone) with on/off, top ten with \"why?\", redraws only when summary changes",
    "route": "#/c/c72",
    "viewports": [
     "desktop",
