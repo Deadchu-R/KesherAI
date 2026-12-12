@@ -1,0 +1,144 @@
+{
+  "group": "חיבורים · Connections",
+  "now": "2026-12-12T10:00:00Z",
+  "mocks": [],
+  "boards": [
+    {
+      "viewports": ["phone"],
+      "locale": "he",
+      "id": "McpSectionPhoneHe",
+      "title": "MCP: מחברים פעילים עם תג \"ישן\", כרטיס התחברות OAuth בטלפון, ורשימת כלים מתרחבת",
+      "titleEn": "MCP: active connectors with asleep badge, OAuth sign-in card on phone, and expandable tools list",
+      "route": "#/connections",
+      "height": { "phone": 1480 },
+      "mocks": [
+        {
+          "url": "**/api/mcp",
+          "method": "GET",
+          "json": {
+            "servers": [
+              {
+                "id": "notion",
+                "name": "Notion",
+                "transport": "http",
+                "url": "https://mcp.notion.com/mcp",
+                "enabled": true,
+                "preset": "notion",
+                "signedIn": true,
+                "signIn": { "kind": "oauth", "service": "Notion" },
+                "status": {
+                  "state": "ready",
+                  "tools": [
+                    { "name": "search", "description": "Search pages and databases", "annotations": { "readOnlyHint": true } },
+                    { "name": "create_page", "description": "Create a new page" }
+                  ]
+                }
+              },
+              {
+                "id": "github",
+                "name": "GitHub",
+                "transport": "http",
+                "url": "https://api.githubcopilot.com/mcp/",
+                "enabled": true,
+                "preset": "github",
+                "signedIn": false,
+                "status": {
+                  "state": "needs-sign-in",
+                  "needsScope": "repo workflow",
+                  "tools": []
+                }
+              },
+              {
+                "id": "filesystem",
+                "name": "Filesystem",
+                "transport": "stdio",
+                "command": "npx",
+                "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
+                "enabled": true,
+                "signedIn": false,
+                "status": {
+                  "state": "ready",
+                  "asleep": true,
+                  "tools": [
+                    { "name": "read_file", "description": "Read a file", "annotations": { "readOnlyHint": true } }
+                  ]
+                }
+              }
+            ],
+            "presets": [
+              { "id": "jira", "name": "Jira", "he": "ניהול משימות ב-Jira", "en": "Manage Jira issues", "transport": "http" }
+            ]
+          }
+        },
+        {
+          "url": "**/api/github",
+          "method": "GET",
+          "json": { "configured": true, "connected": true, "login": "design-user" }
+        }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": ".mcp-list" },
+        { "click": ".mcp-row:nth-child(1) .link-btn" }
+      ]
+    },
+    {
+      "viewports": ["desktop"],
+      "locale": "en",
+      "id": "McpSectionChatEn",
+      "title": "MCP in-chat: GitHub sign-in card with scope preview, asleep badge on packaged server",
+      "titleEn": "MCP in-chat: GitHub sign-in card with scope preview, asleep badge on packaged server",
+      "route": "#/chat",
+      "surface": "mcp-section",
+      "height": { "desktop": 720 },
+      "mocks": [
+        {
+          "url": "**/api/mcp",
+          "method": "GET",
+          "json": {
+            "servers": [
+              {
+                "id": "github",
+                "name": "GitHub",
+                "transport": "http",
+                "url": "https://api.githubcopilot.com/mcp/",
+                "enabled": true,
+                "preset": "github",
+                "signedIn": false,
+                "status": {
+                  "state": "needs-sign-in",
+                  "needsScope": "repo workflow",
+                  "tools": []
+                }
+              },
+              {
+                "id": "filesystem",
+                "name": "Filesystem",
+                "transport": "stdio",
+                "command": "npx",
+                "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
+                "enabled": true,
+                "signedIn": false,
+                "status": {
+                  "state": "ready",
+                  "asleep": true,
+                  "tools": [{ "name": "read_file", "description": "Read a file", "annotations": { "readOnlyHint": true } }]
+                }
+              }
+            ],
+            "presets": []
+          }
+        },
+        {
+          "url": "**/api/github",
+          "method": "GET",
+          "json": { "configured": true, "connected": false, "login": null }
+        }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": ".mcp-list" }
+      ]
+    }
+  ]
+}
