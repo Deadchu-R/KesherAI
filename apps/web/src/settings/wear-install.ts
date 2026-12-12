@@ -12,7 +12,7 @@ export type WearStep = (typeof WEAR_STEPS)[number];
 /** Problem codes from the plugin (Problem.java). */
 export type WearProblem =
   | "OLD_PHONE" | "NO_APK_IN_BUILD" | "NOT_ON_WIFI" | "UNREACHABLE" | "WRONG_CODE" | "PAIRING_CLOSED" | "NOT_PAIRED"
-  | "AUTH_DENIED" | "DROPPED" | "OTHER_SIGNATURE" | "NO_SPACE" | "DOWNGRADE" | "OLD_WATCH" | "OTHER";
+  | "AUTH_DENIED" | "DROPPED" | "OTHER_SIGNATURE" | "NO_SPACE" | "DOWNGRADE" | "OLD_WATCH" | "VERSION_MISMATCH" | "OTHER";
 
 /** What the plugin reports (its "state" event and every call's answer). */
 export interface WearState {
@@ -22,6 +22,10 @@ export interface WearState {
   detail?: string;
   percent: number;
   askOnWatch: boolean;
+  /** True after the APK was sent, while the phone reads the installed version back from the watch. Absent on older phone builds. */
+  verifying?: boolean;
+  /** The version the watch reported after the install ("0.6.610 (412)"); "" when it could not be read. */
+  verifiedVersion?: string;
   canNext: boolean;
   canBack: boolean;
   revision: number;
@@ -150,6 +154,7 @@ export const PROBLEM_COPY: Record<WearProblem, Words> = {
   NO_SPACE: ["אין מספיק מקום בשעון. להסיר אפליקציה או מוזיקה ולנסות שוב.", "Not enough space on the watch. Remove an app or some music, then try again."],
   DOWNGRADE: ["בשעון כבר יש גרסה חדשה יותר של KesherAI. אין מה לעשות.", "The watch already has a newer KesherAI. Nothing to do."],
   OLD_WATCH: ["מערכת השעון ישנה מ-Wear OS 3, ואפליקציית השעון לא יכולה לרוץ עליה.", "The watch runs a system older than Wear OS 3; the KesherAI watch app cannot run on it."],
+  VERSION_MISMATCH: ["השעון אמר שההתקנה הצליחה, אבל הגרסה שמותקנת בו היא לא זו שנשלחה. להעיר את השעון ולנסות שוב.", "The watch said the install worked, but the version on it is not the one that was sent. Wake the watch and try again."],
   OTHER: ["קרה משהו לא צפוי. הפרטים למטה; אפשר לנסות שוב.", "Something unexpected happened. The details are below; you can try again."],
 };
 
@@ -206,4 +211,28 @@ export function versionLine(s: Pick<WearState, "bundled" | "watchVersion">, he: 
   if (s.watchVersion >= 0 && s.watchVersion === s.bundled.versionCode) return he ? `בשעון כבר יש את הגרסה הזאת (${name}).` : `The watch already has this version (${name}).`;
   if (s.watchVersion >= 0) return he ? `עדכון בשעון לגרסה ${name}.` : `Updates the watch to ${name}.`;
   return he ? `גרסת השעון שבטלפון: ${name}.` : `Watch app in this phone: ${name}.`;
+}
+
+/**
+ * The install step's status line: connecting, sending with a percentage, checking the version, or done (with the
+ * version the watch confirmed). Empty when there is nothing to say.
+ *
+ * @param s the plugin's state (only the install fields are read)
+ * @param he true for Hebrew
+ */
+export function installStatusLine(
+  s: Pick<WearState, "status" | "percent" | "verifying" | "verifiedVersion" | "installed">,
+  he: boolean,
+): string {
+  if (s.status === "WORKING") {
+    if (s.verifying) return he ? "בודק בשעון שהגרסה הנכונה הותקנה…" : "Checking the installed version on the watch…";
+    if (s.percent > 0) return he ? `שולח… ${s.percent}%` : `Sending… ${s.percent}%`;
+    return he ? "מתחבר לשעון…" : "Connecting to the watch…";
+  }
+  if (s.status === "DONE" && s.installed) {
+    const v = s.verifiedVersion ?? "";
+    if (v) return he ? `הותקן בשעון ונבדק: גרסה ${v}.` : `Installed on the watch and checked: version ${v}.`;
+    return he ? "הותקן בשעון." : "Installed on the watch.";
+  }
+  return "";
 }
