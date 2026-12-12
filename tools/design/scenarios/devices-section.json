@@ -4,8 +4,8 @@
  "boards": [
   {
    "id": "DevicesSectionDefault",
-   "title": "חיבורים › המכשירים שלי: שיתוף וסנכרון מסומנים, לפטופ מחובר עם 3 מודלים ושורת יכולות, MacBook לא זמין, בדוק עכשיו",
-   "titleEn": "Connections › My devices: share and sync on, a laptop online with 3 models and its capability line, a MacBook unreachable; Check now",
+   "title": "חיבורים › המכשירים שלי: שיתוף וסנכרון מסומנים, לפטופ מחובר עם 3 מודלים ושורת יכולות (RAM · GPU · על סוללה), MacBook לא זמין, בדוק עכשיו",
+        "titleEn": "Connections › My devices: share and sync on, a laptop online with 3 models and its capability line (RAM · GPU · on battery), a MacBook unreachable; Check now",
    "route": "#/connections",
    "viewports": [
     "desktop",
@@ -428,8 +428,8 @@
   },
   {
    "id": "DevicesSectionEn",
-   "title": "My devices in English: switches, an online laptop with its capability line, an unreachable MacBook, Check now",
-   "titleEn": "My devices in English: switches, an online laptop with its capability line, an unreachable MacBook, Check now",
+   "title": "My devices in English: switches, an online laptop with its capability line (RAM · GPU · on battery), an unreachable MacBook, Check now",
+        "titleEn": "My devices in English: switches, an online laptop with its capability line (RAM · GPU · on battery), an unreachable MacBook, Check now",
    "route": "#/connections",
    "viewports": [
     "desktop",
