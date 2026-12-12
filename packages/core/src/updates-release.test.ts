@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdtemp, readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { INSTALL_GRACE_MS, INSTALL_LOCK_MS, Updater, compareVersions, installLocked, installerFor, noteRunVersion } from "./updates.js";
@@ -216,6 +217,61 @@ test("exit 0 and the same version: recorded as ok first, then as failed after th
     srv.closeAllConnections();
     srv.close();
   }
+});
+
+test("process mutex: a second KesherAI process cannot start an installer beside a running one; a failing installer frees it", async () => {
+  const srv = createServer((req, res) => {
+    const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+    if (req.url === "/repos/o/r/releases?per_page=10") {
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify([{ tag_name: "v0.4.2", name: "KesherAI 0.4.2", body: "", assets: [...NAMES.slice(0, 4), "latest.yml", "latest-mac.yml", "latest-linux.yml"].map((name) => ({ name, size: 5, browser_download_url: `${base}/dl/${name}` })) }]));
+    }
+    if (req.url?.startsWith("/dl/latest")) return res.end(NAMES.map((n) => `  - url: ${n}\n    sha512: ${HELLO_SHA512}`).join("\n"));
+    if (req.url?.startsWith("/dl/")) return res.end("hello");
+    res.writeHead(404).end();
+  });
+  await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", ok));
+  const api = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+  const lockFile = join(await mkdtemp(join(tmpdir(), "kesher-lock-")), "install.lock");
+  let runs = 0;
+  let end!: (code: number | null) => void;
+  const exited = new Promise<number | null>((r) => (end = r));
+  // The simulated installer: it never closes the app and ends with exit code 2 (like "The ZIP file is damaged").
+  const first = new Updater(await mkdtemp(join(tmpdir(), "kesher-upd-")), { version: "0.4.1", repo: "o/r", api, lockFile, install: async () => { runs++; return { exited }; } });
+  // A second process (a restarted server): its own updater, the same data folder.
+  const second = new Updater(await mkdtemp(join(tmpdir(), "kesher-upd-")), { version: "0.4.1", repo: "o/r", api, lockFile, install: async () => { runs++; return { exited: new Promise<number | null>(() => undefined) }; } });
+  try {
+    await first.check();
+    await first.apply();
+    for (let i = 0; i < 100 && (first.status().running || runs === 0); i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(runs, 1);
+    await second.check();
+    await assert.rejects(second.apply(), /another KesherAI process/, "the lock file blocks the second process");
+    assert.equal(runs, 1, "no second installer");
+    end(2);
+    for (let i = 0; i < 100 && !first.status().installFailed; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(first.status().error, "ההתקנה הסתיימה עם קוד שגיאה 2 — נסה שוב", "the error is shown, not silent");
+    assert.equal(first.lastAttempts()[0]?.exitCode, 2);
+    for (let i = 0; i < 100 && existsSync(lockFile); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(existsSync(lockFile), false, "the failed install frees the lock");
+    // Now the other process may try.
+    await second.apply();
+    for (let i = 0; i < 100 && runs < 2; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(runs, 2);
+  } finally {
+    srv.closeAllConnections();
+    srv.close();
+  }
+});
+
+test("a failed update in parts is noted in the last tries and the log", () => {
+  const u = new Updater("/nonexistent", { version: "0.4.1", repo: "o/r", install: async () => undefined });
+  u.notePartsFallback("The ZIP file is damaged", "0.4.2");
+  const [a] = u.lastAttempts();
+  assert.equal(a?.ok, false);
+  assert.equal(a?.to, "0.4.2");
+  assert.match(a?.reason ?? "", /ZIP file is damaged.*full installer/);
+  assert.ok(u.status().log.some((l) => /ZIP file is damaged/.test(l)));
 });
 
 test("lastAttempts keeps the newest 5, newest first", () => {

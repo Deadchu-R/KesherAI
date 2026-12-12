@@ -11,6 +11,7 @@ import { runTempJanitor } from "./temp-janitor.js";
 import { dataLayout, systemTempDir } from "./data-drive.js";
 import { compareVersions, expectedSha512, installSpaceError as sharedSpaceError, MIN_INSTALL_FREE, MIN_INSTALL_FREE_AFTER_CLEANUP } from "@kesher/shared/update-helpers";
 import { feedName, keepForFeed, keepPrevious, parseFeed } from "./update-feed.js";
+import { acquireInstallLock, installLockHeld, pidAlive, releaseInstallLock, type InstallLockRecord } from "./install-lock.js";
 
 const exec = promisify(execFile);
 
@@ -99,6 +100,11 @@ export interface PackagedUpdates {
   api?: string;
   /** Where a checked installer is kept, to pass on to the user's other computers (updates without GitHub). */
   feedDir?: string;
+  /**
+   * The installer's process mutex in the data folder (install-lock.ts): while it is held, no other KesherAI process
+   * (a restarted server, the window's own updater) starts a second installer.
+   */
+  lockFile?: string;
 }
 
 /** Another of the user's computers that may have a newer installer. */
@@ -323,6 +329,64 @@ export class Updater {
     return installLocked({ startedAt: this.installerStartedAt, endedAt: this.installerEndedAt }, Date.now(), this.installGraceMs);
   }
 
+  /** Liveness check of the process that holds the lock file (tests pass their own). */
+  pidAlive: (pid: number) => boolean = pidAlive;
+
+  /** What the lock file is judged against now. */
+  private lockNow() {
+    return { now: Date.now(), running: this.packaged?.version ?? "", alive: this.pidAlive, lockMs: INSTALL_LOCK_MS, graceMs: this.installGraceMs };
+  }
+
+  /**
+   * Throws when an installer runs, in this process or (by the lock file) in another KesherAI process.
+   *
+   * @param text - The error text.
+   */
+  private async assertNotInstalling(text: string): Promise<void> {
+    if (this.installBusy) throw new Error(text);
+    await this.lockRelease;
+    const file = this.packaged?.lockFile;
+    const held = file ? await installLockHeld(file, this.lockNow()).catch(() => undefined) : undefined;
+    if (held) throw new Error(`${text} (another KesherAI process started the installer${held.to ? ` for ${held.to}` : ""})`);
+  }
+
+  /**
+   * Takes the lock file before an installer starts.
+   *
+   * @param startedAt - The start time written to the file.
+   * @param to - The version the installer brings.
+   * @throws Error when another process holds it.
+   */
+  private async takeLock(startedAt: number, to: string): Promise<void> {
+    const file = this.packaged?.lockFile;
+    if (!file) return;
+    await this.lockRelease;
+    const rec: InstallLockRecord = { pid: process.pid, startedAt, from: this.packaged?.version ?? "", to };
+    const held = await acquireInstallLock(file, rec, this.lockNow());
+    if (held) throw new Error(`An update is being installed by another KesherAI process${held.to ? ` (${held.to})` : ""}; try again when it ends.`);
+  }
+
+  /** Frees the lock file this process took (after a failed or stuck install). */
+  private freeLock(startedAt: number): void {
+    const file = this.packaged?.lockFile;
+    if (file) this.lockRelease = releaseInstallLock(file, startedAt).catch(() => undefined);
+  }
+
+  /** The last lock release under way (a retry waits for it). */
+  private lockRelease: Promise<void> | undefined;
+
+  /**
+   * Notes that the update in parts failed and the full installer is used instead (parts-update.ts `onFallback`), so a
+   * failure such as "The ZIP file is damaged" shows in the last tries and the update log instead of passing silently.
+   *
+   * @param reason - Why the parts could not be used (English).
+   * @param to - The version the parts were meant to bring ("" when unknown).
+   */
+  notePartsFallback(reason: string, to = ""): void {
+    this.noteAttempt(to, null, false, `the update in parts failed (${reason}); the full installer is used instead`);
+    this.packagedProgress = { ...this.packagedProgress, log: [...this.packagedProgress.log, `Update in parts failed: ${redact(reason)}; using the full installer`].slice(-200) };
+  }
+
   /**
    * Watches a started installer: when it ends and the app (this process) is still running after the grace period,
    * the install failed silently. The lock is lifted and the progress shows the error with Retry.
@@ -338,6 +402,7 @@ export class Updater {
       if (this.installerStartedAt !== started) return;
       line(`Installer has been running for ${(INSTALL_TIMEOUT_MS / 1000 / 60).toFixed(0)} minutes without finishing; killing it`);
       handle.child?.kill("SIGKILL");
+      this.freeLock(started);
       this.installerStartedAt = 0;
       this.installerEndedAt = undefined;
       this.noteAttempt(to, null, false, `stuck for ${INSTALL_TIMEOUT_MS / 60_000} minutes; stopped`);
@@ -352,6 +417,7 @@ export class Updater {
       // Non-zero exit code: the installer failed, report immediately.
       if (code !== null && code !== 0) {
         line(`Installer ended with error (exit code ${code})`);
+        this.freeLock(started);
         this.installerStartedAt = 0;
         this.installerEndedAt = undefined;
         this.noteAttempt(to, code, false, `the installer ended with exit code ${code}`);
@@ -364,6 +430,7 @@ export class Updater {
       line(`The installer ended (exit code ${code ?? "unknown"}); waiting for the app to restart`);
       const timer = setTimeout(() => {
         if (this.installerStartedAt !== started) return;
+        this.freeLock(started);
         this.installerStartedAt = 0;
         this.installerEndedAt = undefined;
         attempt.ok = false;
@@ -629,10 +696,20 @@ export class Updater {
         }
         line(`Downloaded in ${((Date.now() - t0) / 1000).toFixed(0)} s; starting the installer`);
         prog("Installing");
-        const handle = await installer.install(file);
-        this.installerStartedAt = Date.now();
+        const to = /(\d+\.\d+\.\d+)/.exec(p.name)?.[1] ?? "";
+        const startedAt = Date.now();
+        // The process mutex: a second KesherAI process must not start an installer beside this one.
+        await this.takeLock(startedAt, to);
+        let handle: void | InstallerHandle;
+        try {
+          handle = await installer.install(file);
+        } catch (err) {
+          this.freeLock(startedAt);
+          throw err;
+        }
+        this.installerStartedAt = startedAt;
         this.installerEndedAt = undefined;
-        if (handle && typeof handle === "object" && "exited" in handle) this.watchInstaller(handle, /(\d+\.\d+\.\d+)/.exec(p.name)?.[1] ?? "", line, saveLog);
+        if (handle && typeof handle === "object" && "exited" in handle) this.watchInstaller(handle, to, line, saveLog);
         line("The installer started; the app restarts when it finishes");
         this.packagedProgress = { ...this.packagedProgress, running: false, step: "Done", finishedAt: new Date().toISOString() } as UpdateProgress;
       } catch (err) {
@@ -681,7 +758,7 @@ export class Updater {
     if (this.status().running) throw new Error("An update is already running.");
     // The installer runs for a minute or two before it closes the app: a second "Update" in that time started a
     // second installer beside it, and the app did not come back (found on the PC, 2026-11-15, 0.6.237).
-    if (this.installBusy) throw new Error("An update is being installed; KesherAI restarts when it finishes.");
+    await this.assertNotInstalling("An update is being installed; KesherAI restarts when it finishes.");
     const info = await this.version();
     if (info.install === "git") throw new Error("This copy runs from the source code: use git to get a fresh copy.");
     await this.checkRelease(info, true);
@@ -697,10 +774,17 @@ export class Updater {
    */
   async runKeptInstaller(file: string): Promise<void> {
     if (!this.packaged || existsSync(join(this.root, ".git"))) throw new Error("This copy cannot run installers.");
-    if (this.installBusy) throw new Error("An update is being installed.");
+    await this.assertNotInstalling("An update is being installed.");
     await assertInstallSpace([this.root], undefined, tempCleanup);
-    await this.packaged.install(file);
-    this.installerStartedAt = Date.now();
+    const startedAt = Date.now();
+    await this.takeLock(startedAt, "");
+    try {
+      await this.packaged.install(file);
+    } catch (err) {
+      this.freeLock(startedAt);
+      throw err;
+    }
+    this.installerStartedAt = startedAt;
     this.installerEndedAt = undefined;
   }
 
@@ -715,7 +799,7 @@ export class Updater {
     if (this.status().running) throw new Error("An update is already running.");
     // The installer runs for a minute or two before it closes the app: a second "Update" in that time started a
     // second installer beside it, and the app did not come back (found on the PC, 2026-11-15, 0.6.237).
-    if (this.installBusy) throw new Error("An update is being installed; KesherAI restarts when it finishes.");
+    await this.assertNotInstalling("An update is being installed; KesherAI restarts when it finishes.");
     const info = await this.version();
     if (info.install !== "git") return this.applyRelease();
     await assertInstallSpace([this.root], undefined, tempCleanup);

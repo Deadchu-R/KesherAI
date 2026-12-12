@@ -551,7 +551,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   whisper.language = () => config.speech.language ?? "auto";
   whisper.keepFitting();
-  const updater = new Updater(undefined, options.updates ? { ...options.updates, feedDir: join(paths.root, "update-feed") } : undefined, join(paths.root, "logs"));
+  const updater = new Updater(undefined, options.updates ? { ...options.updates, feedDir: join(paths.root, "update-feed"), lockFile: join(paths.root, "install.lock") } : undefined, join(paths.root, "logs"));
   // "Update in parts": only the changed server/interface parts, verified against the shell's keys; on any failure the
   // full installer runs instead (the same path as "Update now").
   const partsUpdater =
@@ -563,7 +563,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
           shellVersion: options.partsUpdate.shellVersion,
           active: options.partsUpdate.active,
           restartServer: options.partsUpdate.restartServer,
-          onFallback: () => {
+          onFallback: (reason) => {
+            // Shown in the last tries and the update log (a damaged ZIP fell back silently on 11.12).
+            // A release that simply needs the full installer (a new shell) is not a failure.
+            if (!reason.startsWith("the full installer is needed")) updater.notePartsFallback(reason, partsUpdater?.state().offer?.version ?? "");
             void updater
               .check()
               .then((c) => (c.latestVersion && c.newCommits.length ? updater.apply() : undefined))
