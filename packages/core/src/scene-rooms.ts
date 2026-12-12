@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
+import { SceneEdits } from "./scene-edits.js";
 
 /**
  * Who else has the same scene open (Unity Studio's real-time collaboration, simply): each person's colour, camera and
@@ -62,6 +63,8 @@ export class SceneRooms {
   private rooms = new Map<string, Map<string, Stored>>();
   /** Makes the opaque ids: new on each start, so an id says nothing outside this run and this room. */
   private salt = randomBytes(16).toString("hex");
+  /** The rooms' live edits and drag locks (scene-edits.ts): last-writer-wins per property, soft lock while dragging. */
+  readonly edits = new SceneEdits();
 
   /**
    * A member's beat: who they are, where they look and what they chose; the answer is everyone else there now.
@@ -114,6 +117,7 @@ export class SceneRooms {
    * @param member - The member's id.
    */
   leave(room: string, member: string): void {
+    this.edits.release(room, member);
     this.rooms.get(room)?.delete(member);
     if (!this.rooms.get(room)?.size) this.rooms.delete(room);
   }
@@ -125,6 +129,7 @@ export class SceneRooms {
    * @returns How many open editors were taken out.
    */
   kick(device: string): number {
+    this.edits.releaseWhere(`${device}:`);
     let n = 0;
     for (const [key, r] of this.rooms) {
       for (const id of r.keys()) if (id.startsWith(`${device}:`)) { r.delete(id); n++; }
@@ -143,6 +148,20 @@ export class SceneRooms {
   open(room: string, now = Date.now()): boolean {
     this.sweep(now);
     return [...(this.rooms.get(room)?.values() ?? [])].some((m) => !m.guest);
+  }
+
+  /**
+   * One member's name and colour while they are in the room (who a drag lock or an edit is shown as).
+   *
+   * @param room - The scene's key.
+   * @param member - The member's id.
+   * @param now - The time (ms), for tests.
+   * @returns Their name, colour and whether they are a guest, or undefined when they are not in the room.
+   */
+  who(room: string, member: string, now = Date.now()): { name: string; colour: string; guest?: RoomGuest } | undefined {
+    this.sweep(now);
+    const m = this.rooms.get(room)?.get(member);
+    return m ? { name: m.name, colour: m.colour, ...(m.guest ? { guest: m.guest } : {}) } : undefined;
   }
 
   private opaque(room: string, member: string): string {
