@@ -7,7 +7,7 @@
  */
 import { execFile } from "node:child_process";
 import { parseGpuApps } from "./pc-fix.js";
-import { programKey, type GpuProcess } from "./heavy-app.js";
+import { parseGpuCounters, programKey, type GpuProcess } from "./heavy-app.js";
 
 /** One row of `nvidia-smi pmon`. */
 export interface PmonRow {
@@ -63,7 +63,52 @@ export interface GpuReaderDeps {
   /** KesherAI's own engines (llama.cpp, ComfyUI): never counted. */
   ownPids?: () => number[];
   now?: () => number;
+  /**
+   * Windows' own per-process counters (`GPU Process Memory` dedicated bytes, `GPU Engine` 3D use), asked when nvidia-smi
+   * is missing (AMD, Intel) or shows no use for any program (on Windows' WDDM driver pmon often prints "-" for every
+   * game: GTA 6 on 12.12 was never seen). Resolves `typeperf` CSV; default: the real typeperf on Windows, none elsewhere.
+   */
+  counters?: () => Promise<string>;
 }
+
+/** The two counter sets the Windows fallback reads. */
+const COUNTERS = ["\\GPU Process Memory(*)\\Dedicated Usage", "\\GPU Engine(*engtype_3D)\\Utilization Percentage"];
+
+/** The real Windows counters: two samples one second apart (the 3D use is a rate), 8 s limit, no window. */
+const realCounters = (): Promise<string> =>
+  new Promise((ok, no) => execFile("typeperf", [...COUNTERS, "-sc", "2"], { timeout: 8000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (e, out) => (e ? no(e) : ok(String(out)))));
+
+/**
+ * Parses `typeperf` CSV of the GPU counters into per-process use (the last sample row; KesherAI's own processes left out).
+ *
+ * @param out - What typeperf printed (a header row of counter paths, then quoted sample rows).
+ * @param names - Process id → name (a name from here beats `pid N`).
+ * @param own - KesherAI's own process ids (never counted).
+ * @returns One entry per process with a pid in the counters (empty on junk).
+ */
+export function parseTypeperfGpu(out: string, names: Map<number, string>, own: ReadonlySet<number> = new Set()): GpuProcess[] {
+  const rows = out
+    .split(/\r?\n/)
+    .filter((l) => l.startsWith('"'))
+    .map((l) => l.split('","').map((c) => c.replace(/^"|"$/g, "")));
+  const head = rows[0];
+  const last = rows.length > 1 ? rows[rows.length - 1] : undefined;
+  if (!head || !last) return [];
+  const mem: string[] = [];
+  const util: string[] = [];
+  head.forEach((path, i) => {
+    if (i === 0) return;
+    const pid = Number(/pid_(\d+)/i.exec(path)?.[1]);
+    if (!Number.isFinite(pid) || own.has(pid)) return;
+    const line = `${path}\t${last[i] ?? ""}`;
+    if (/dedicated usage/i.test(path)) mem.push(line);
+    else if (/utilization percentage/i.test(path)) util.push(line);
+  });
+  return parseGpuCounters(mem, util, names).filter((g) => g.vramMb > 0 || g.gpuPct > 0);
+}
+
+/** Whether a list shows any program using the card (a pmon of dashes shows none). */
+const anyUse = (list: readonly GpuProcess[]): boolean => list.some((g) => g.vramMb > 0 || g.gpuPct > 0);
 
 /** Minimum time between two looks. */
 export const GPU_LOOK_MS = 10_000;
@@ -91,7 +136,7 @@ export class GpuReader {
    */
   read(): Promise<GpuProcess[]> {
     const now = (this.d.now ?? Date.now)();
-    if (this.absent) return Promise.resolve([]);
+    if (this.absent && !this.counterReader()) return Promise.resolve([]);
     if (this.busy) return this.busy;
     if (now - this.last.at < GPU_LOOK_MS) return Promise.resolve(this.last.list);
     this.busy = this.look()
@@ -101,11 +146,26 @@ export class GpuReader {
     return this.busy;
   }
 
-  /** One look: pmon first, else the compute list with the card's total use on the biggest holder. */
+  /** One look: nvidia-smi first; when it is missing or shows no use, Windows' own counters. */
   private async look(): Promise<GpuProcess[]> {
-    const smi = this.d.smi ?? realSmi;
     const own = new Set(this.d.ownPids?.() ?? []);
     const names = this.d.names?.() ?? new Map<number, string>();
+    const list = await this.lookSmi(own, names);
+    const counters = this.counterReader();
+    if (anyUse(list) || !counters) return list;
+    const viaCounters = parseTypeperfGpu(await counters().catch(() => ""), names, own);
+    return viaCounters.length ? viaCounters : list;
+  }
+
+  /** The Windows counters: the injected one, else the real typeperf on Windows (not when a test fakes nvidia-smi). */
+  private counterReader(): (() => Promise<string>) | undefined {
+    return this.d.counters ?? (process.platform === "win32" && !this.d.smi ? realCounters : undefined);
+  }
+
+  /** nvidia-smi: pmon first, else the compute list with the card's total use on the biggest holder. */
+  private async lookSmi(own: Set<number>, names: Map<number, string>): Promise<GpuProcess[]> {
+    if (this.absent) return [];
+    const smi = this.d.smi ?? realSmi;
     const nameOf = (pid: number, fallback: string) => names.get(pid) ?? programKey(fallback);
     try {
       if (this.pmon) {
