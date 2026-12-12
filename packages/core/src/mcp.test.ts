@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MCP_PRESETS, McpManager, PIN_CHANGED_TEXT, appUri, configKey, forModel, isLazy, type McpServerConfig, mcpResultText, mcpToolName, migratePreset, missingTool, presetHelp, rpcFromSse, unityRelay } from "./mcp.js";
+import { MCP_PRESETS, McpManager, PIN_CHANGED_TEXT, appUri, configKey, forApp, forModel, isLazy, type McpServerConfig, mcpResultText, mcpToolName, migratePreset, missingTool, presetHelp, rpcFromSse, unityRelay } from "./mcp.js";
 import { waitFor } from "./test-util.js";
 
 const FAKE_STDIO = `
@@ -233,6 +233,11 @@ test("MCP Apps: a tool's view is read from its server, and a tool kept for the v
   assert.match(view!.text, /view/);
   assert.equal(view!.mimeType, "text/html;profile=mcp-app");
   assert.equal(forModel({ name: "x", _meta: { ui: { visibility: ["model", "app"] } } }), true);
+  // What the view may call (its host bridge's list): both tools here (the model's own and the view-only one).
+  assert.deepEqual(mcp.appToolNames("app").sort(), ["refresh", "show"]);
+  assert.equal(forApp({ name: "x", _meta: { ui: { visibility: ["model"] } } }), false);
+  assert.equal(forApp({ name: "x" }), true);
+  assert.deepEqual(mcp.appToolNames("nope"), []);
   await mcp.remove("app");
 });
 

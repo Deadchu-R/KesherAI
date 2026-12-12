@@ -104,6 +104,17 @@ export function forModel(tool: McpTool): boolean {
   return !Array.isArray(v) || v.includes("model");
 }
 
+/**
+ * Whether a server's own view (MCP App) may call a tool: unset visibility means both, else it must list `"app"`
+ * (a `visibility: ["model"]` tool is for the model only).
+ *
+ * @param tool - The tool as listed.
+ */
+export function forApp(tool: McpTool): boolean {
+  const v = tool._meta?.ui?.visibility;
+  return !Array.isArray(v) || v.includes("app");
+}
+
 /** What a tool call returned. */
 export interface McpCallResult {
   content?: Array<{ type: string; text?: string; data?: string; mimeType?: string; resource?: { uri?: string; text?: string } }>;
@@ -786,6 +797,18 @@ export class McpManager {
     const s = this.servers.find((x) => x.id === serverId && x.enabled);
     if (!s || s.disabledTools?.includes(name)) return undefined;
     return this.live.get(serverId)?.status.tools.find((t) => t.name === name);
+  }
+
+  /**
+   * The names of a ready server's tools its own view may call (not turned off, visibility includes `app`): the list
+   * the view's host bridge forwards `tools/call` for (web mcp-app-bridge.ts).
+   *
+   * @param serverId - The server.
+   */
+  appToolNames(serverId: string): string[] {
+    const s = this.servers.find((x) => x.id === serverId && x.enabled);
+    if (!s) return [];
+    return (this.live.get(serverId)?.status.tools ?? []).filter((t) => !s.disabledTools?.includes(t.name) && forApp(t)).map((t) => t.name);
   }
 
   // ---------- sign-in for online servers (MCP authorization: OAuth 2.1 + PKCE; the steps are in mcp-oauth.ts) ----------
