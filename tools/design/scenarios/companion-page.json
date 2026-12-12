@@ -74,9 +74,9 @@
  ],
  "boards": [
   {
-   "id": "CompanionPageUpToDate",
-   "title": "Kesher Companion: הכל תקין — KesherAI ״רץ ועונה״, 0.6.560 ״מעודכן״, 214 GB פנויים ב-C:, שומר־ראש 0/3 וכתובת החיבור",
-   "titleEn": "Kesher Companion: all fine: KesherAI Running, 0.6.560 Up to date, 214 GB free on C:, watchdog 0/3 and the connection address",
+       "id": "CompanionPageUpToDate",
+       "title": "Kesher Companion: הכל תקין — רץ ועונה, 0.6.560 מעודכן, 214 GB פנויים, שומר־ראש 0/3, חיבור מקומי וצ'אט",
+       "titleEn": "Kesher Companion: all fine: Running, 0.6.560 Up to date, 214 GB free, watchdog 0/3, local connection and chat",
    "route": "#/companion",
    "viewports": [
     "desktop",
@@ -323,9 +323,9 @@
    ]
   },
   {
-   "id": "CompanionPageMac",
-   "title": "Kesher Companion על Mac: ״התחל כשאני נכנס למחשב״ במקום ״התחל עם Windows״, ובלי תפריט המגש",
-   "titleEn": "Kesher Companion on a Mac: \"Start when I sign in\" instead of \"Start with Windows\", and no tray menu",
+       "id": "CompanionPageMac",
+       "title": "Kesher Companion על Mac: ״התחל כשאני נכנס למחשב״, בלי תפריט מגש, עם חיבור מקומי וצ'אט",
+       "titleEn": "Kesher Companion on Mac: \"Start when I sign in\", no tray menu, with local connection and chat",
    "route": "#/companion",
    "viewports": [
     "desktop",
@@ -372,16 +372,83 @@
     }
    ],
    "steps": [
-    {
-     "wait": ".companion-page section.card"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  },
-  {
-   "id": "CompanionPageLoading",
+         {
+          "wait": ".companion-page section.card"
+         },
+         {
+          "waitMs": 400
+         }
+        ]
+       },
+       {
+        "id": "CompanionPageConnection",
+        "title": "Kesher Companion: חיבור מקומי — כתובת http://127.0.0.1:47231, מפתח מוסתר וסטטוס חי",
+        "titleEn": "Kesher Companion: local connection — address http://127.0.0.1:47231, masked key and live status",
+        "route": "#/companion",
+        "viewports": [
+         "desktop",
+         "phone"
+        ],
+        "locale": "he",
+        "height": {
+         "desktop": 900,
+         "phone": 1300
+        },
+        "mocks": [
+         {
+          "url": "**/api/companion/status",
+          "json": {
+           "at": 1765360800000,
+           "companion": {
+            "version": "0.6.560",
+            "pid": 4120,
+            "startedAt": 1765353600000
+           },
+           "app": {
+            "running": true,
+            "apiAnswering": true,
+            "version": "0.6.560"
+           },
+           "disk": {
+            "drive": "C:",
+            "freeBytes": 229780750336,
+            "lowForUpdate": false
+           },
+           "watchdog": {
+            "used": 0,
+            "max": 3,
+            "stoppedByUser": false
+           },
+           "update": {
+            "phase": "idle",
+            "latest": "0.6.560",
+            "available": false
+           },
+           "autostart": true,
+           "system": "win32"
+          }
+         },
+         {
+          "url": "**/api/companion/connection",
+          "json": {
+           "available": true,
+           "address": "http://127.0.0.1:47231",
+           "maskedKey": "sk-…a7f3",
+           "canReveal": true
+          }
+         }
+        ],
+        "steps": [
+         {
+          "wait": ".companion-connection"
+         },
+         {
+          "waitMs": 400
+         }
+        ]
+       },
+       {
+        "id": "CompanionPageLoading",
    "title": "Kesher Companion בטעינה: ההסבר והכפתורים, עוד בלי כרטיס המצב — עד שה-Companion עונה",
    "titleEn": "Kesher Companion loading: the explanation and buttons, no status card yet, until the Companion answers",
    "route": "#/companion",
