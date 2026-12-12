@@ -1,1373 +1,1373 @@
 {
- "group": "ייבוא מ-Claude והרחבות · Import from Claude and extensions",
- "now": "2026-12-12T01:00:00Z",
- "mocks": [],
- "boards": [
-  {
-   "id": "ClaudeImportLoading",
-   "title": "ייבוא מ-Claude בזמן שהמחשב סורק: הכותרת וההסבר, פס טעינה במקום הרשימה, וכרטיס ההוקים כבר במקום",
-   "titleEn": "Import from Claude while the PC scans: the heading and note, a loading bar in place of the list, the hooks card already there",
-   "route": "#/claude-import",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1600
-   },
-   "mocks": [
+  "group": "ייבוא מ-Claude והרחבות · Import from Claude and extensions",
+  "now": "2026-12-12T01:00:00Z",
+  "mocks": [],
+  "boards": [
     {
-     "url": "**/api/claude-import",
-     "method": "GET",
-     "json": {
-      "items": [
-       {
-        "id": "connector:linear",
-        "kind": "connector",
-        "name": "linear",
-        "detail": "mcp.linear.app",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "connector:notes",
-        "kind": "connector",
-        "name": "notes",
-        "detail": "node",
-        "have": false,
-        "expect": "partly",
-        "why": "Keys are not copied: add them in the connector's settings."
-       },
-       {
-        "id": "extension:ext1",
-        "kind": "extension",
-        "name": "Notes",
-        "detail": "0.3.0",
-        "have": false,
-        "expect": "partly",
-        "why": "Its secret settings are in the system keychain: enter them again."
-       },
-       {
-        "id": "extension:ext2",
-        "kind": "extension",
-        "name": "Filesystem",
-        "detail": "1.1.0",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "marketplace:market",
-        "kind": "marketplace",
-        "name": "market",
-        "detail": "github.com/acme/market.git",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:acme",
-        "kind": "plugin",
-        "name": "acme",
-        "detail": "1.0.0 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:review-tools",
-        "kind": "plugin",
-        "name": "review-tools",
-        "detail": "0.4.2 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "skill:pdf-fill",
-        "kind": "skill",
-        "name": "pdf-fill",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "skill:broken",
-        "kind": "skill",
-        "name": "broken",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "command:review",
-        "kind": "command",
-        "name": "/review",
-        "have": false,
-        "expect": "works"
-       }
-      ]
-     },
-     "delayMs": 30000
-    }
-   ],
-   "steps": [
-    {
-     "wait": ".claude-import .page-loading"
-    },
-    {
-     "waitMs": 600
-    }
-   ]
-  },
-  {
-   "id": "ClaudeImportEmpty",
-   "title": "ייבוא מ-Claude כשלא נמצא כלום: \"לא נמצא כלום לייבוא.\" ובלי סרגל הייבוא",
-   "titleEn": "Import from Claude with nothing found: \"Nothing to import was found.\" and no import bar",
-   "route": "#/claude-import",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1600
-   },
-   "mocks": [
-    {
-     "url": "**/api/claude-import",
-     "method": "GET",
-     "json": {
-      "items": []
-     }
-    }
-   ],
-   "steps": [
-    {
-     "wait": ".claude-import-hooks"
-    },
-    {
-     "waitMs": 600
-    }
-   ]
-  },
-  {
-   "id": "ClaudeImportError",
-   "title": "ייבוא מ-Claude כשהסריקה נכשלה (500): ההודעה באדום בתחתית, בלי רשימה ובלי \"לא נמצא כלום\"",
-   "titleEn": "Import from Claude when the scan fails (500): the message in red at the bottom, no list and no \"nothing found\"",
-   "route": "#/claude-import",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1600
-   },
-   "mocks": [
-    {
-     "url": "**/api/claude-import",
-     "method": "GET",
-     "status": 500,
-     "json": {
-      "error": "לא הצלחתי לקרוא את ‎%APPDATA%\\Claude\\claude_desktop_config.json: הקובץ נעול על ידי Claude Desktop."
-     }
-    }
-   ],
-   "steps": [
-    {
-     "wait": ".claude-import [role=alert]"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  },
-  {
-   "id": "ClaudeImportImporting",
-   "title": "ייבוא מ-Claude בזמן ייבוא: \"מייבא…\" והכפתורים אפורים עד שהמחשב מסיים",
-   "titleEn": "Import from Claude while importing: \"Importing…\" and the buttons greyed out until the PC finishes",
-   "route": "#/claude-import",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1250,
-    "phone": 2300
-   },
-   "mocks": [
-    {
-     "url": "**/api/claude-import",
-     "method": "GET",
-     "json": {
-      "items": [
-       {
-        "id": "connector:linear",
-        "kind": "connector",
-        "name": "linear",
-        "detail": "mcp.linear.app",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "connector:notes",
-        "kind": "connector",
-        "name": "notes",
-        "detail": "node",
-        "have": false,
-        "expect": "partly",
-        "why": "Keys are not copied: add them in the connector's settings."
-       },
-       {
-        "id": "extension:ext1",
-        "kind": "extension",
-        "name": "Notes",
-        "detail": "0.3.0",
-        "have": false,
-        "expect": "partly",
-        "why": "Its secret settings are in the system keychain: enter them again."
-       },
-       {
-        "id": "extension:ext2",
-        "kind": "extension",
-        "name": "Filesystem",
-        "detail": "1.1.0",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "marketplace:market",
-        "kind": "marketplace",
-        "name": "market",
-        "detail": "github.com/acme/market.git",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:acme",
-        "kind": "plugin",
-        "name": "acme",
-        "detail": "1.0.0 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:review-tools",
-        "kind": "plugin",
-        "name": "review-tools",
-        "detail": "0.4.2 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "skill:pdf-fill",
-        "kind": "skill",
-        "name": "pdf-fill",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "skill:broken",
-        "kind": "skill",
-        "name": "broken",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "command:review",
-        "kind": "command",
-        "name": "/review",
-        "have": false,
-        "expect": "works"
-       }
-      ]
-     }
-    },
-    {
-     "url": "**/api/claude-import",
-     "method": "POST",
-     "json": {
-      "results": []
-     },
-     "delayMs": 30000
-    }
-   ],
-   "steps": [
-    {
-     "wait": ".claude-import-row"
-    },
-    {
-     "click": ".claude-import > .claude-import-bar .primary"
-    },
-    {
-     "waitMs": 500
-    },
-    {
-     "scroll": ".claude-import > .claude-import-bar"
-    }
-   ]
-  },
-  {
-   "id": "ClaudeImportImportError",
-   "title": "ייבוא שנכשל (500): ההודעה באדום מעל הסרגל, הסימונים נשארים",
-   "titleEn": "A failed import (500): the message in red above the bar, the ticks stay",
-   "route": "#/claude-import",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1250,
-    "phone": 2300
-   },
-   "mocks": [
-    {
-     "url": "**/api/claude-import",
-     "method": "GET",
-     "json": {
-      "items": [
-       {
-        "id": "connector:linear",
-        "kind": "connector",
-        "name": "linear",
-        "detail": "mcp.linear.app",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "connector:notes",
-        "kind": "connector",
-        "name": "notes",
-        "detail": "node",
-        "have": false,
-        "expect": "partly",
-        "why": "Keys are not copied: add them in the connector's settings."
-       },
-       {
-        "id": "extension:ext1",
-        "kind": "extension",
-        "name": "Notes",
-        "detail": "0.3.0",
-        "have": false,
-        "expect": "partly",
-        "why": "Its secret settings are in the system keychain: enter them again."
-       },
-       {
-        "id": "extension:ext2",
-        "kind": "extension",
-        "name": "Filesystem",
-        "detail": "1.1.0",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "marketplace:market",
-        "kind": "marketplace",
-        "name": "market",
-        "detail": "github.com/acme/market.git",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:acme",
-        "kind": "plugin",
-        "name": "acme",
-        "detail": "1.0.0 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:review-tools",
-        "kind": "plugin",
-        "name": "review-tools",
-        "detail": "0.4.2 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "skill:pdf-fill",
-        "kind": "skill",
-        "name": "pdf-fill",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "skill:broken",
-        "kind": "skill",
-        "name": "broken",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "command:review",
-        "kind": "command",
-        "name": "/review",
-        "have": false,
-        "expect": "works"
-       }
-      ]
-     }
-    },
-    {
-     "url": "**/api/claude-import",
-     "method": "POST",
-     "status": 500,
-     "json": {
-      "error": "הייבוא נעצר: אין מקום פנוי בכונן C (נשארו 120 MB)."
-     }
-    }
-   ],
-   "steps": [
-    {
-     "wait": ".claude-import-row"
-    },
-    {
-     "click": ".claude-import > .claude-import-bar .primary"
-    },
-    {
-     "wait": ".claude-import > [role=alert]"
-    },
-    {
-     "scroll": ".claude-import > [role=alert]"
-    },
-    {
-     "waitMs": 300
-    }
-   ]
-  },
-  {
-   "id": "ClaudeImportHooks",
-   "title": "ייבוא מ-Claude › הוקים בהגדרות: חמישה הוקים, \"כבר ב-KesherAI\", שאלה למודל המקומי, סוד מוסתר ולא יובא, אירוע לא נתמך",
-   "titleEn": "Import from Claude › settings hooks: five hooks, Already in KesherAI, a question for the local model, a hidden secret, an unsupported event",
-   "route": "#/claude-import",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1700,
-    "phone": 3000
-   },
-   "mocks": [
-    {
-     "url": "**/api/claude-import",
-     "method": "GET",
-     "json": {
-      "items": [
-       {
-        "id": "connector:linear",
-        "kind": "connector",
-        "name": "linear",
-        "detail": "mcp.linear.app",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "connector:notes",
-        "kind": "connector",
-        "name": "notes",
-        "detail": "node",
-        "have": false,
-        "expect": "partly",
-        "why": "Keys are not copied: add them in the connector's settings."
-       },
-       {
-        "id": "extension:ext1",
-        "kind": "extension",
-        "name": "Notes",
-        "detail": "0.3.0",
-        "have": false,
-        "expect": "partly",
-        "why": "Its secret settings are in the system keychain: enter them again."
-       },
-       {
-        "id": "extension:ext2",
-        "kind": "extension",
-        "name": "Filesystem",
-        "detail": "1.1.0",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "marketplace:market",
-        "kind": "marketplace",
-        "name": "market",
-        "detail": "github.com/acme/market.git",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:acme",
-        "kind": "plugin",
-        "name": "acme",
-        "detail": "1.0.0 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:review-tools",
-        "kind": "plugin",
-        "name": "review-tools",
-        "detail": "0.4.2 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "skill:pdf-fill",
-        "kind": "skill",
-        "name": "pdf-fill",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "skill:broken",
-        "kind": "skill",
-        "name": "broken",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "command:review",
-        "kind": "command",
-        "name": "/review",
-        "have": false,
-        "expect": "works"
-       }
-      ]
-     }
-    },
-    {
-     "url": "**/api/claude-import/hooks",
-     "method": "GET",
-     "json": {
-      "hooks": [
-       {
-        "id": "h1",
-        "event": "PreToolUse",
-        "matcher": "Bash",
-        "preview": "~/.claude/hooks/check-command.sh",
-        "timeoutSec": 10,
-        "supported": true,
-        "secret": false,
-        "have": false
-       },
-       {
-        "id": "h2",
-        "event": "PostToolUse",
-        "matcher": "Edit|Write",
-        "preview": "prettier --write \"$CLAUDE_FILE\"",
-        "timeoutSec": 30,
-        "supported": true,
-        "secret": false,
-        "have": true
-       },
-       {
-        "id": "h3",
-        "event": "UserPromptSubmit",
-        "preview": "Is this request safe to run without asking? Answer yes or no.",
-        "timeoutSec": 30,
-        "type": "prompt",
-        "supported": true,
-        "secret": false,
-        "have": false
-       },
-       {
-        "id": "h4",
-        "event": "Notification",
-        "preview": "curl -H 'Authorization: Bearer ••••••' https://ntfy.sh/roee",
-        "timeoutSec": 10,
-        "supported": true,
-        "secret": true,
-        "have": false
-       },
-       {
-        "id": "h5",
-        "event": "PreCompact",
-        "preview": "echo compacting",
-        "timeoutSec": 5,
-        "supported": false,
-        "secret": false,
-        "have": false
-       }
-      ]
-     }
-    }
-   ],
-   "steps": [
-    {
-     "wait": ".claude-import-hooks"
-    },
-    {
-     "click": ".claude-import-hooks .row button"
-    },
-    {
-     "wait": ".claude-import-hooks .claude-import-row"
-    },
-    {
-     "scroll": ".claude-import-hooks"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  },
-  {
-   "id": "ClaudeImportHooksConfirm",
-   "title": "הוקים בהגדרות › סקירה ושמירה: \"לשמור 2 הוקים כתוסף claude-settings-hooks?\", הרשימה, ואישור ושמירה / ביטול",
-   "titleEn": "Settings hooks › Review and save: \"Save 2 hooks as the plugin claude-settings-hooks?\", the list, Confirm and save / Cancel",
-   "route": "#/claude-import",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1700,
-    "phone": 3000
-   },
-   "mocks": [
-    {
-     "url": "**/api/claude-import",
-     "method": "GET",
-     "json": {
-      "items": [
-       {
-        "id": "connector:linear",
-        "kind": "connector",
-        "name": "linear",
-        "detail": "mcp.linear.app",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "connector:notes",
-        "kind": "connector",
-        "name": "notes",
-        "detail": "node",
-        "have": false,
-        "expect": "partly",
-        "why": "Keys are not copied: add them in the connector's settings."
-       },
-       {
-        "id": "extension:ext1",
-        "kind": "extension",
-        "name": "Notes",
-        "detail": "0.3.0",
-        "have": false,
-        "expect": "partly",
-        "why": "Its secret settings are in the system keychain: enter them again."
-       },
-       {
-        "id": "extension:ext2",
-        "kind": "extension",
-        "name": "Filesystem",
-        "detail": "1.1.0",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "marketplace:market",
-        "kind": "marketplace",
-        "name": "market",
-        "detail": "github.com/acme/market.git",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:acme",
-        "kind": "plugin",
-        "name": "acme",
-        "detail": "1.0.0 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:review-tools",
-        "kind": "plugin",
-        "name": "review-tools",
-        "detail": "0.4.2 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "skill:pdf-fill",
-        "kind": "skill",
-        "name": "pdf-fill",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "skill:broken",
-        "kind": "skill",
-        "name": "broken",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "command:review",
-        "kind": "command",
-        "name": "/review",
-        "have": false,
-        "expect": "works"
-       }
-      ]
-     }
-    },
-    {
-     "url": "**/api/claude-import/hooks",
-     "method": "GET",
-     "json": {
-      "hooks": [
-       {
-        "id": "h1",
-        "event": "PreToolUse",
-        "matcher": "Bash",
-        "preview": "~/.claude/hooks/check-command.sh",
-        "timeoutSec": 10,
-        "supported": true,
-        "secret": false,
-        "have": false
-       },
-       {
-        "id": "h2",
-        "event": "PostToolUse",
-        "matcher": "Edit|Write",
-        "preview": "prettier --write \"$CLAUDE_FILE\"",
-        "timeoutSec": 30,
-        "supported": true,
-        "secret": false,
-        "have": true
-       },
-       {
-        "id": "h3",
-        "event": "UserPromptSubmit",
-        "preview": "Is this request safe to run without asking? Answer yes or no.",
-        "timeoutSec": 30,
-        "type": "prompt",
-        "supported": true,
-        "secret": false,
-        "have": false
-       },
-       {
-        "id": "h4",
-        "event": "Notification",
-        "preview": "curl -H 'Authorization: Bearer ••••••' https://ntfy.sh/roee",
-        "timeoutSec": 10,
-        "supported": true,
-        "secret": true,
-        "have": false
-       },
-       {
-        "id": "h5",
-        "event": "PreCompact",
-        "preview": "echo compacting",
-        "timeoutSec": 5,
-        "supported": false,
-        "secret": false,
-        "have": false
-       }
-      ]
-     }
-    }
-   ],
-   "steps": [
-    {
-     "wait": ".claude-import-hooks"
-    },
-    {
-     "click": ".claude-import-hooks .row button"
-    },
-    {
-     "wait": ".claude-import-hooks .claude-import-bar"
-    },
-    {
-     "click": ".claude-import-hooks .claude-import-bar .primary"
-    },
-    {
-     "wait": ".claude-import-hooks [role=group]"
-    },
-    {
-     "scroll": ".claude-import-hooks [role=group]"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  },
-  {
-   "id": "ClaudeImportHooksError",
-   "title": "הוקים בהגדרות כשהקובץ לא נקרא (404): ההודעה באדום בתוך כרטיס ההוקים",
-   "titleEn": "Settings hooks when the file cannot be read (404): the message in red inside the hooks card",
-   "route": "#/claude-import",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1400,
-    "phone": 2400
-   },
-   "mocks": [
-    {
-     "url": "**/api/claude-import",
-     "method": "GET",
-     "json": {
-      "items": [
-       {
-        "id": "connector:linear",
-        "kind": "connector",
-        "name": "linear",
-        "detail": "mcp.linear.app",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "connector:notes",
-        "kind": "connector",
-        "name": "notes",
-        "detail": "node",
-        "have": false,
-        "expect": "partly",
-        "why": "Keys are not copied: add them in the connector's settings."
-       },
-       {
-        "id": "extension:ext1",
-        "kind": "extension",
-        "name": "Notes",
-        "detail": "0.3.0",
-        "have": false,
-        "expect": "partly",
-        "why": "Its secret settings are in the system keychain: enter them again."
-       },
-       {
-        "id": "extension:ext2",
-        "kind": "extension",
-        "name": "Filesystem",
-        "detail": "1.1.0",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "marketplace:market",
-        "kind": "marketplace",
-        "name": "market",
-        "detail": "github.com/acme/market.git",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:acme",
-        "kind": "plugin",
-        "name": "acme",
-        "detail": "1.0.0 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:review-tools",
-        "kind": "plugin",
-        "name": "review-tools",
-        "detail": "0.4.2 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "skill:pdf-fill",
-        "kind": "skill",
-        "name": "pdf-fill",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "skill:broken",
-        "kind": "skill",
-        "name": "broken",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "command:review",
-        "kind": "command",
-        "name": "/review",
-        "have": false,
-        "expect": "works"
-       }
-      ]
-     }
-    },
-    {
-     "url": "**/api/claude-import/hooks",
-     "method": "GET",
-     "status": 404,
-     "json": {
-      "error": "הקובץ ‎~/.claude/settings.json לא נמצא במחשב הזה."
-     }
-    }
-   ],
-   "steps": [
-    {
-     "wait": ".claude-import-hooks"
-    },
-    {
-     "click": ".claude-import-hooks .row button"
-    },
-    {
-     "wait": ".claude-import-hooks [role=alert]"
-    },
-    {
-     "scroll": ".claude-import-hooks"
-    },
-    {
-     "waitMs": 300
-    }
-   ]
-  },
-  {
-   "id": "ClaudeImportLongHe",
-   "title": "ייבוא מ-Claude עם שמות ארוכים בעברית: מחבר, כישור וסוכן; השמות נשברים, הכתובות נשארות LTR, הסיבה מתחת",
-   "titleEn": "Import from Claude with long Hebrew names: a connector, a skill and an agent; names wrap, addresses stay LTR, the reason below",
-   "route": "#/claude-import",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1400,
-    "phone": 2600
-   },
-   "mocks": [
-    {
-     "url": "**/api/claude-import",
-     "method": "GET",
-     "json": {
-      "items": [
-       {
-        "id": "connector:ms365",
-        "kind": "connector",
-        "name": "Microsoft 365 של הצוות (מיילים, יומן ותיקיות משותפות של המשרד)",
-        "detail": "https://mcp.example-tenant.sharepoint.com/sse",
-        "have": false,
-        "expect": "partly",
-        "why": "המפתחות לא מועתקים: הוסיפו אותם בהגדרות המחבר, ואז הפעילו אותו. חיבור דרך OAuth יבקש התחברות מחדש בפעם הראשונה."
-       },
-       {
-        "id": "skill:hebrew-proofread",
-        "kind": "skill",
-        "name": "הגהה בעברית למסמכים ארוכים עם ניקוד, פיסוק ובדיקת מגדר",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "agent:researcher",
-        "kind": "agent",
-        "name": "חוקר מקורות שמסכם מאמרים ומצטט רק ממקורות שנבדקו",
-        "have": false,
-        "expect": "partly",
-        "why": "נשמר כפרסונה: כלים שהסוכן ביקש ואין ב-KesherAI לא יהיו זמינים לו."
-       },
-       {
-        "id": "connector:linear",
-        "kind": "connector",
-        "name": "linear",
-        "detail": "mcp.linear.app",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "connector:notes",
-        "kind": "connector",
-        "name": "notes",
-        "detail": "node",
-        "have": false,
-        "expect": "partly",
-        "why": "Keys are not copied: add them in the connector's settings."
-       },
-       {
-        "id": "extension:ext1",
-        "kind": "extension",
-        "name": "Notes",
-        "detail": "0.3.0",
-        "have": false,
-        "expect": "partly",
-        "why": "Its secret settings are in the system keychain: enter them again."
-       }
-      ]
-     }
-    }
-   ],
-   "steps": [
-    {
-     "wait": ".claude-import-row"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  },
-  {
-   "id": "ClaudeImportEn",
-   "title": "ייבוא מ-Claude באנגלית: Connectors and MCP servers, Already in KesherAI, Expected: partly, Import 8",
-   "titleEn": "Import from Claude in English: Connectors and MCP servers, Already in KesherAI, Expected: partly, Import 8",
-   "route": "#/claude-import",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 1250,
-    "phone": 2300
-   },
-   "mocks": [
-    {
-     "url": "**/api/claude-import",
-     "method": "GET",
-     "json": {
-      "items": [
-       {
-        "id": "connector:linear",
-        "kind": "connector",
-        "name": "linear",
-        "detail": "mcp.linear.app",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "connector:notes",
-        "kind": "connector",
-        "name": "notes",
-        "detail": "node",
-        "have": false,
-        "expect": "partly",
-        "why": "Keys are not copied: add them in the connector's settings."
-       },
-       {
-        "id": "extension:ext1",
-        "kind": "extension",
-        "name": "Notes",
-        "detail": "0.3.0",
-        "have": false,
-        "expect": "partly",
-        "why": "Its secret settings are in the system keychain: enter them again."
-       },
-       {
-        "id": "extension:ext2",
-        "kind": "extension",
-        "name": "Filesystem",
-        "detail": "1.1.0",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "marketplace:market",
-        "kind": "marketplace",
-        "name": "market",
-        "detail": "github.com/acme/market.git",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:acme",
-        "kind": "plugin",
-        "name": "acme",
-        "detail": "1.0.0 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:review-tools",
-        "kind": "plugin",
-        "name": "review-tools",
-        "detail": "0.4.2 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "skill:pdf-fill",
-        "kind": "skill",
-        "name": "pdf-fill",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "skill:broken",
-        "kind": "skill",
-        "name": "broken",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "command:review",
-        "kind": "command",
-        "name": "/review",
-        "have": false,
-        "expect": "works"
-       }
-      ]
-     }
-    }
-   ],
-   "steps": [
-    {
-     "wait": ".claude-import-row"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  },
-  {
-   "id": "ClaudeImportInChat",
-   "title": "ייבוא מ-Claude בתוך צ'אט: open_in_chat מראה את #/claude-import ככרטיס, והקשה פותחת את הדף בצד (גיליון בטלפון)",
-   "titleEn": "Import from Claude inside a chat: open_in_chat shows #/claude-import as a card, a tap opens the page at the side (a sheet on the phone)",
-   "route": "#/c/c61",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 900,
-    "phone": 1300
-   },
-   "mocks": [
-    {
-     "url": "**/api/conversations/c61",
-     "method": "GET",
-     "json": {
-      "id": "c61",
-      "projectId": null,
-      "title": "ייבוא מ-Claude",
-      "kind": "chat",
-      "modelId": "llamacpp/Qwen3.8-27B-Q4",
-      "mode": "ask",
-      "createdAt": {
-       "$ago": "20m"
-      },
-      "updatedAt": {
-       "$ago": "1m"
-      },
-      "messageCount": 4,
-      "session": {
-       "id": "c61",
-       "status": "idle",
-       "modelId": "llamacpp/Qwen3.8-27B-Q4",
-       "mode": "ask",
-       "pendingApprovals": [],
-       "pendingQuestions": [],
-       "canUndo": false,
-       "grants": [],
-       "queued": [],
-       "contextTokens": 32768
-      },
-      "events": [
-       {
-        "seq": 1,
-        "at": {
-         "$ago": "3m"
-        },
-        "type": "user",
-        "text": "תייבא לי את מה שיש לי ב-Claude"
-       },
-       {
-        "seq": 2,
-        "at": {
-         "$ago": "2m"
-        },
-        "type": "tool_call",
-        "callId": "c61k0",
-        "name": "open_in_chat",
-        "input": {
-         "item": "#/claude-import"
-        }
-       },
-       {
-        "seq": 3,
-        "at": {
-         "$ago": "2m"
-        },
-        "type": "tool_result",
-        "callId": "c61k0",
-        "name": "open_in_chat",
-        "ok": true,
-        "output": "Opened in the chat: #/claude-import\nThe user sees it in the side panel."
-       },
-       {
-        "seq": 4,
-        "at": {
-         "$ago": "2m"
-        },
-        "type": "assistant",
-        "turn": 1,
-        "text": "פתחתי בצד את רשימת הייבוא."
-       }
-      ]
-     }
-    },
-    {
-     "url": "**/api/conversations/c61/helpers",
-     "json": {
-      "runs": [],
-      "agents": []
-     }
-    },
-    {
-     "url": "**/api/conversations/c61/events*",
-     "body": ": hi\n\n",
-     "contentType": "text/event-stream"
-    },
-    {
-     "url": "**/api/comfy/live",
-     "json": {
-      "installed": false,
-      "up": false,
-      "managed": false,
-      "running": 0,
-      "pending": 0
-     }
-    },
-    {
-     "url": "**/api/models",
-     "json": {
-      "models": [
-       {
-        "id": "llamacpp/Qwen3.8-27B-Q4",
-        "name": "Qwen3.8 27B",
-        "providerId": "llamacpp",
-        "providerModelId": "Qwen3.8-27B-Q4",
-        "category": "chat",
-        "location": "local"
-       }
+      "id": "ClaudeImportLoading",
+      "title": "ייבוא מ-Claude בזמן שהמחשב סורק: הכותרת וההסבר, פס טעינה במקום הרשימה, וכרטיס ההוקים כבר במקום",
+      "titleEn": "Import from Claude while the PC scans: the heading and note, a loading bar in place of the list, the hooks card already there",
+      "route": "#/claude-import",
+      "viewports": [
+        "desktop",
+        "phone"
       ],
-      "errors": []
-     }
-    },
-    {
-     "url": "**/api/parts",
-     "json": {
-      "simple": false,
-      "parts": []
-     }
-    },
-    {
-     "url": "**/api/plugins/ui",
-     "json": {
-      "pages": [],
-      "panels": [],
-      "surfaces": [],
-      "styles": [],
-      "composerActions": []
-     }
-    },
-    {
-     "url": "**/api/claude-import",
-     "method": "GET",
-     "json": {
-      "items": [
-       {
-        "id": "connector:linear",
-        "kind": "connector",
-        "name": "linear",
-        "detail": "mcp.linear.app",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "connector:notes",
-        "kind": "connector",
-        "name": "notes",
-        "detail": "node",
-        "have": false,
-        "expect": "partly",
-        "why": "Keys are not copied: add them in the connector's settings."
-       },
-       {
-        "id": "extension:ext1",
-        "kind": "extension",
-        "name": "Notes",
-        "detail": "0.3.0",
-        "have": false,
-        "expect": "partly",
-        "why": "Its secret settings are in the system keychain: enter them again."
-       },
-       {
-        "id": "extension:ext2",
-        "kind": "extension",
-        "name": "Filesystem",
-        "detail": "1.1.0",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "marketplace:market",
-        "kind": "marketplace",
-        "name": "market",
-        "detail": "github.com/acme/market.git",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:acme",
-        "kind": "plugin",
-        "name": "acme",
-        "detail": "1.0.0 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "plugin:review-tools",
-        "kind": "plugin",
-        "name": "review-tools",
-        "detail": "0.4.2 · market",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "skill:pdf-fill",
-        "kind": "skill",
-        "name": "pdf-fill",
-        "have": true,
-        "expect": "works"
-       },
-       {
-        "id": "skill:broken",
-        "kind": "skill",
-        "name": "broken",
-        "have": false,
-        "expect": "works"
-       },
-       {
-        "id": "command:review",
-        "kind": "command",
-        "name": "/review",
-        "have": false,
-        "expect": "works"
-       }
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1600
+      },
+      "mocks": [
+        {
+          "url": "**/api/claude-import",
+          "method": "GET",
+          "json": {
+            "items": [
+              {
+                "id": "connector:linear",
+                "kind": "connector",
+                "name": "linear",
+                "detail": "mcp.linear.app",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "connector:notes",
+                "kind": "connector",
+                "name": "notes",
+                "detail": "node",
+                "have": false,
+                "expect": "partly",
+                "why": "Keys are not copied: add them in the connector's settings."
+              },
+              {
+                "id": "extension:ext1",
+                "kind": "extension",
+                "name": "Notes",
+                "detail": "0.3.0",
+                "have": false,
+                "expect": "partly",
+                "why": "Its secret settings are in the system keychain: enter them again."
+              },
+              {
+                "id": "extension:ext2",
+                "kind": "extension",
+                "name": "Filesystem",
+                "detail": "1.1.0",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "marketplace:market",
+                "kind": "marketplace",
+                "name": "market",
+                "detail": "github.com/acme/market.git",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:acme",
+                "kind": "plugin",
+                "name": "acme",
+                "detail": "1.0.0 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:review-tools",
+                "kind": "plugin",
+                "name": "review-tools",
+                "detail": "0.4.2 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "skill:pdf-fill",
+                "kind": "skill",
+                "name": "pdf-fill",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "skill:broken",
+                "kind": "skill",
+                "name": "broken",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "command:review",
+                "kind": "command",
+                "name": "/review",
+                "have": false,
+                "expect": "works"
+              }
+            ]
+          },
+          "delayMs": 30000
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".claude-import .page-loading"
+        },
+        {
+          "waitMs": 600
+        }
       ]
-     }
+    },
+    {
+      "id": "ClaudeImportEmpty",
+      "title": "ייבוא מ-Claude כשלא נמצא כלום: \"לא נמצא כלום לייבוא.\" ובלי סרגל הייבוא",
+      "titleEn": "Import from Claude with nothing found: \"Nothing to import was found.\" and no import bar",
+      "route": "#/claude-import",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1600
+      },
+      "mocks": [
+        {
+          "url": "**/api/claude-import",
+          "method": "GET",
+          "json": {
+            "items": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".claude-import-hooks"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "id": "ClaudeImportError",
+      "title": "ייבוא מ-Claude כשהסריקה נכשלה (500): ההודעה באדום בתחתית, בלי רשימה ובלי \"לא נמצא כלום\"",
+      "titleEn": "Import from Claude when the scan fails (500): the message in red at the bottom, no list and no \"nothing found\"",
+      "route": "#/claude-import",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1600
+      },
+      "mocks": [
+        {
+          "url": "**/api/claude-import",
+          "method": "GET",
+          "status": 500,
+          "json": {
+            "error": "לא הצלחתי לקרוא את ‎%APPDATA%\\Claude\\claude_desktop_config.json: הקובץ נעול על ידי Claude Desktop."
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".claude-import [role=alert]"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ClaudeImportImporting",
+      "title": "ייבוא מ-Claude בזמן ייבוא: \"מייבא…\" והכפתורים אפורים עד שהמחשב מסיים",
+      "titleEn": "Import from Claude while importing: \"Importing…\" and the buttons greyed out until the PC finishes",
+      "route": "#/claude-import",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1250,
+        "phone": 2300
+      },
+      "mocks": [
+        {
+          "url": "**/api/claude-import",
+          "method": "GET",
+          "json": {
+            "items": [
+              {
+                "id": "connector:linear",
+                "kind": "connector",
+                "name": "linear",
+                "detail": "mcp.linear.app",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "connector:notes",
+                "kind": "connector",
+                "name": "notes",
+                "detail": "node",
+                "have": false,
+                "expect": "partly",
+                "why": "Keys are not copied: add them in the connector's settings."
+              },
+              {
+                "id": "extension:ext1",
+                "kind": "extension",
+                "name": "Notes",
+                "detail": "0.3.0",
+                "have": false,
+                "expect": "partly",
+                "why": "Its secret settings are in the system keychain: enter them again."
+              },
+              {
+                "id": "extension:ext2",
+                "kind": "extension",
+                "name": "Filesystem",
+                "detail": "1.1.0",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "marketplace:market",
+                "kind": "marketplace",
+                "name": "market",
+                "detail": "github.com/acme/market.git",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:acme",
+                "kind": "plugin",
+                "name": "acme",
+                "detail": "1.0.0 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:review-tools",
+                "kind": "plugin",
+                "name": "review-tools",
+                "detail": "0.4.2 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "skill:pdf-fill",
+                "kind": "skill",
+                "name": "pdf-fill",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "skill:broken",
+                "kind": "skill",
+                "name": "broken",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "command:review",
+                "kind": "command",
+                "name": "/review",
+                "have": false,
+                "expect": "works"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/claude-import",
+          "method": "POST",
+          "json": {
+            "results": []
+          },
+          "delayMs": 30000
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".claude-import-row"
+        },
+        {
+          "click": ".claude-import > .claude-import-bar .primary"
+        },
+        {
+          "waitMs": 500
+        },
+        {
+          "scroll": ".claude-import > .claude-import-bar"
+        }
+      ]
+    },
+    {
+      "id": "ClaudeImportImportError",
+      "title": "ייבוא שנכשל (500): ההודעה באדום מעל הסרגל, הסימונים נשארים",
+      "titleEn": "A failed import (500): the message in red above the bar, the ticks stay",
+      "route": "#/claude-import",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1250,
+        "phone": 2300
+      },
+      "mocks": [
+        {
+          "url": "**/api/claude-import",
+          "method": "GET",
+          "json": {
+            "items": [
+              {
+                "id": "connector:linear",
+                "kind": "connector",
+                "name": "linear",
+                "detail": "mcp.linear.app",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "connector:notes",
+                "kind": "connector",
+                "name": "notes",
+                "detail": "node",
+                "have": false,
+                "expect": "partly",
+                "why": "Keys are not copied: add them in the connector's settings."
+              },
+              {
+                "id": "extension:ext1",
+                "kind": "extension",
+                "name": "Notes",
+                "detail": "0.3.0",
+                "have": false,
+                "expect": "partly",
+                "why": "Its secret settings are in the system keychain: enter them again."
+              },
+              {
+                "id": "extension:ext2",
+                "kind": "extension",
+                "name": "Filesystem",
+                "detail": "1.1.0",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "marketplace:market",
+                "kind": "marketplace",
+                "name": "market",
+                "detail": "github.com/acme/market.git",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:acme",
+                "kind": "plugin",
+                "name": "acme",
+                "detail": "1.0.0 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:review-tools",
+                "kind": "plugin",
+                "name": "review-tools",
+                "detail": "0.4.2 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "skill:pdf-fill",
+                "kind": "skill",
+                "name": "pdf-fill",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "skill:broken",
+                "kind": "skill",
+                "name": "broken",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "command:review",
+                "kind": "command",
+                "name": "/review",
+                "have": false,
+                "expect": "works"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/claude-import",
+          "method": "POST",
+          "status": 500,
+          "json": {
+            "error": "הייבוא נעצר: אין מקום פנוי בכונן C (נשארו 120 MB)."
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".claude-import-row"
+        },
+        {
+          "click": ".claude-import > .claude-import-bar .primary"
+        },
+        {
+          "wait": ".claude-import > [role=alert]"
+        },
+        {
+          "scroll": ".claude-import > [role=alert]"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "ClaudeImportHooksStates",
+      "title": "ייבוא מ-Claude › הוקים בהגדרות: חמישה הוקים, \"כבר ב-KesherAI\", שאלה למודל המקומי, סוד מוסתר ולא יובא, אירוע לא נתמך",
+      "titleEn": "Import from Claude › settings hooks: five hooks, Already in KesherAI, a question for the local model, a hidden secret, an unsupported event",
+      "route": "#/claude-import",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1700,
+        "phone": 3000
+      },
+      "mocks": [
+        {
+          "url": "**/api/claude-import",
+          "method": "GET",
+          "json": {
+            "items": [
+              {
+                "id": "connector:linear",
+                "kind": "connector",
+                "name": "linear",
+                "detail": "mcp.linear.app",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "connector:notes",
+                "kind": "connector",
+                "name": "notes",
+                "detail": "node",
+                "have": false,
+                "expect": "partly",
+                "why": "Keys are not copied: add them in the connector's settings."
+              },
+              {
+                "id": "extension:ext1",
+                "kind": "extension",
+                "name": "Notes",
+                "detail": "0.3.0",
+                "have": false,
+                "expect": "partly",
+                "why": "Its secret settings are in the system keychain: enter them again."
+              },
+              {
+                "id": "extension:ext2",
+                "kind": "extension",
+                "name": "Filesystem",
+                "detail": "1.1.0",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "marketplace:market",
+                "kind": "marketplace",
+                "name": "market",
+                "detail": "github.com/acme/market.git",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:acme",
+                "kind": "plugin",
+                "name": "acme",
+                "detail": "1.0.0 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:review-tools",
+                "kind": "plugin",
+                "name": "review-tools",
+                "detail": "0.4.2 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "skill:pdf-fill",
+                "kind": "skill",
+                "name": "pdf-fill",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "skill:broken",
+                "kind": "skill",
+                "name": "broken",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "command:review",
+                "kind": "command",
+                "name": "/review",
+                "have": false,
+                "expect": "works"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/claude-import/hooks",
+          "method": "GET",
+          "json": {
+            "hooks": [
+              {
+                "id": "h1",
+                "event": "PreToolUse",
+                "matcher": "Bash",
+                "preview": "~/.claude/hooks/check-command.sh",
+                "timeoutSec": 10,
+                "supported": true,
+                "secret": false,
+                "have": false
+              },
+              {
+                "id": "h2",
+                "event": "PostToolUse",
+                "matcher": "Edit|Write",
+                "preview": "prettier --write \"$CLAUDE_FILE\"",
+                "timeoutSec": 30,
+                "supported": true,
+                "secret": false,
+                "have": true
+              },
+              {
+                "id": "h3",
+                "event": "UserPromptSubmit",
+                "preview": "Is this request safe to run without asking? Answer yes or no.",
+                "timeoutSec": 30,
+                "type": "prompt",
+                "supported": true,
+                "secret": false,
+                "have": false
+              },
+              {
+                "id": "h4",
+                "event": "Notification",
+                "preview": "curl -H 'Authorization: Bearer ••••••' https://ntfy.sh/roee",
+                "timeoutSec": 10,
+                "supported": true,
+                "secret": true,
+                "have": false
+              },
+              {
+                "id": "h5",
+                "event": "PreCompact",
+                "preview": "echo compacting",
+                "timeoutSec": 5,
+                "supported": false,
+                "secret": false,
+                "have": false
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".claude-import-hooks"
+        },
+        {
+          "click": ".claude-import-hooks .row button"
+        },
+        {
+          "wait": ".claude-import-hooks .claude-import-row"
+        },
+        {
+          "scroll": ".claude-import-hooks"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ClaudeImportHooksConfirm",
+      "title": "הוקים בהגדרות › סקירה ושמירה: \"לשמור 2 הוקים כתוסף claude-settings-hooks?\", הרשימה, ואישור ושמירה / ביטול",
+      "titleEn": "Settings hooks › Review and save: \"Save 2 hooks as the plugin claude-settings-hooks?\", the list, Confirm and save / Cancel",
+      "route": "#/claude-import",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1700,
+        "phone": 3000
+      },
+      "mocks": [
+        {
+          "url": "**/api/claude-import",
+          "method": "GET",
+          "json": {
+            "items": [
+              {
+                "id": "connector:linear",
+                "kind": "connector",
+                "name": "linear",
+                "detail": "mcp.linear.app",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "connector:notes",
+                "kind": "connector",
+                "name": "notes",
+                "detail": "node",
+                "have": false,
+                "expect": "partly",
+                "why": "Keys are not copied: add them in the connector's settings."
+              },
+              {
+                "id": "extension:ext1",
+                "kind": "extension",
+                "name": "Notes",
+                "detail": "0.3.0",
+                "have": false,
+                "expect": "partly",
+                "why": "Its secret settings are in the system keychain: enter them again."
+              },
+              {
+                "id": "extension:ext2",
+                "kind": "extension",
+                "name": "Filesystem",
+                "detail": "1.1.0",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "marketplace:market",
+                "kind": "marketplace",
+                "name": "market",
+                "detail": "github.com/acme/market.git",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:acme",
+                "kind": "plugin",
+                "name": "acme",
+                "detail": "1.0.0 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:review-tools",
+                "kind": "plugin",
+                "name": "review-tools",
+                "detail": "0.4.2 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "skill:pdf-fill",
+                "kind": "skill",
+                "name": "pdf-fill",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "skill:broken",
+                "kind": "skill",
+                "name": "broken",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "command:review",
+                "kind": "command",
+                "name": "/review",
+                "have": false,
+                "expect": "works"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/claude-import/hooks",
+          "method": "GET",
+          "json": {
+            "hooks": [
+              {
+                "id": "h1",
+                "event": "PreToolUse",
+                "matcher": "Bash",
+                "preview": "~/.claude/hooks/check-command.sh",
+                "timeoutSec": 10,
+                "supported": true,
+                "secret": false,
+                "have": false
+              },
+              {
+                "id": "h2",
+                "event": "PostToolUse",
+                "matcher": "Edit|Write",
+                "preview": "prettier --write \"$CLAUDE_FILE\"",
+                "timeoutSec": 30,
+                "supported": true,
+                "secret": false,
+                "have": true
+              },
+              {
+                "id": "h3",
+                "event": "UserPromptSubmit",
+                "preview": "Is this request safe to run without asking? Answer yes or no.",
+                "timeoutSec": 30,
+                "type": "prompt",
+                "supported": true,
+                "secret": false,
+                "have": false
+              },
+              {
+                "id": "h4",
+                "event": "Notification",
+                "preview": "curl -H 'Authorization: Bearer ••••••' https://ntfy.sh/roee",
+                "timeoutSec": 10,
+                "supported": true,
+                "secret": true,
+                "have": false
+              },
+              {
+                "id": "h5",
+                "event": "PreCompact",
+                "preview": "echo compacting",
+                "timeoutSec": 5,
+                "supported": false,
+                "secret": false,
+                "have": false
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".claude-import-hooks"
+        },
+        {
+          "click": ".claude-import-hooks .row button"
+        },
+        {
+          "wait": ".claude-import-hooks .claude-import-bar"
+        },
+        {
+          "click": ".claude-import-hooks .claude-import-bar .primary"
+        },
+        {
+          "wait": ".claude-import-hooks [role=group]"
+        },
+        {
+          "scroll": ".claude-import-hooks [role=group]"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ClaudeImportHooksErrorStates",
+      "title": "הוקים בהגדרות כשהקובץ לא נקרא (404): ההודעה באדום בתוך כרטיס ההוקים",
+      "titleEn": "Settings hooks when the file cannot be read (404): the message in red inside the hooks card",
+      "route": "#/claude-import",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1400,
+        "phone": 2400
+      },
+      "mocks": [
+        {
+          "url": "**/api/claude-import",
+          "method": "GET",
+          "json": {
+            "items": [
+              {
+                "id": "connector:linear",
+                "kind": "connector",
+                "name": "linear",
+                "detail": "mcp.linear.app",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "connector:notes",
+                "kind": "connector",
+                "name": "notes",
+                "detail": "node",
+                "have": false,
+                "expect": "partly",
+                "why": "Keys are not copied: add them in the connector's settings."
+              },
+              {
+                "id": "extension:ext1",
+                "kind": "extension",
+                "name": "Notes",
+                "detail": "0.3.0",
+                "have": false,
+                "expect": "partly",
+                "why": "Its secret settings are in the system keychain: enter them again."
+              },
+              {
+                "id": "extension:ext2",
+                "kind": "extension",
+                "name": "Filesystem",
+                "detail": "1.1.0",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "marketplace:market",
+                "kind": "marketplace",
+                "name": "market",
+                "detail": "github.com/acme/market.git",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:acme",
+                "kind": "plugin",
+                "name": "acme",
+                "detail": "1.0.0 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:review-tools",
+                "kind": "plugin",
+                "name": "review-tools",
+                "detail": "0.4.2 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "skill:pdf-fill",
+                "kind": "skill",
+                "name": "pdf-fill",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "skill:broken",
+                "kind": "skill",
+                "name": "broken",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "command:review",
+                "kind": "command",
+                "name": "/review",
+                "have": false,
+                "expect": "works"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/claude-import/hooks",
+          "method": "GET",
+          "status": 404,
+          "json": {
+            "error": "הקובץ ‎~/.claude/settings.json לא נמצא במחשב הזה."
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".claude-import-hooks"
+        },
+        {
+          "click": ".claude-import-hooks .row button"
+        },
+        {
+          "wait": ".claude-import-hooks [role=alert]"
+        },
+        {
+          "scroll": ".claude-import-hooks"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "ClaudeImportLongHe",
+      "title": "ייבוא מ-Claude עם שמות ארוכים בעברית: מחבר, כישור וסוכן; השמות נשברים, הכתובות נשארות LTR, הסיבה מתחת",
+      "titleEn": "Import from Claude with long Hebrew names: a connector, a skill and an agent; names wrap, addresses stay LTR, the reason below",
+      "route": "#/claude-import",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1400,
+        "phone": 2600
+      },
+      "mocks": [
+        {
+          "url": "**/api/claude-import",
+          "method": "GET",
+          "json": {
+            "items": [
+              {
+                "id": "connector:ms365",
+                "kind": "connector",
+                "name": "Microsoft 365 של הצוות (מיילים, יומן ותיקיות משותפות של המשרד)",
+                "detail": "https://mcp.example-tenant.sharepoint.com/sse",
+                "have": false,
+                "expect": "partly",
+                "why": "המפתחות לא מועתקים: הוסיפו אותם בהגדרות המחבר, ואז הפעילו אותו. חיבור דרך OAuth יבקש התחברות מחדש בפעם הראשונה."
+              },
+              {
+                "id": "skill:hebrew-proofread",
+                "kind": "skill",
+                "name": "הגהה בעברית למסמכים ארוכים עם ניקוד, פיסוק ובדיקת מגדר",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "agent:researcher",
+                "kind": "agent",
+                "name": "חוקר מקורות שמסכם מאמרים ומצטט רק ממקורות שנבדקו",
+                "have": false,
+                "expect": "partly",
+                "why": "נשמר כפרסונה: כלים שהסוכן ביקש ואין ב-KesherAI לא יהיו זמינים לו."
+              },
+              {
+                "id": "connector:linear",
+                "kind": "connector",
+                "name": "linear",
+                "detail": "mcp.linear.app",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "connector:notes",
+                "kind": "connector",
+                "name": "notes",
+                "detail": "node",
+                "have": false,
+                "expect": "partly",
+                "why": "Keys are not copied: add them in the connector's settings."
+              },
+              {
+                "id": "extension:ext1",
+                "kind": "extension",
+                "name": "Notes",
+                "detail": "0.3.0",
+                "have": false,
+                "expect": "partly",
+                "why": "Its secret settings are in the system keychain: enter them again."
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".claude-import-row"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ClaudeImportEn",
+      "title": "ייבוא מ-Claude באנגלית: Connectors and MCP servers, Already in KesherAI, Expected: partly, Import 8",
+      "titleEn": "Import from Claude in English: Connectors and MCP servers, Already in KesherAI, Expected: partly, Import 8",
+      "route": "#/claude-import",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1250,
+        "phone": 2300
+      },
+      "mocks": [
+        {
+          "url": "**/api/claude-import",
+          "method": "GET",
+          "json": {
+            "items": [
+              {
+                "id": "connector:linear",
+                "kind": "connector",
+                "name": "linear",
+                "detail": "mcp.linear.app",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "connector:notes",
+                "kind": "connector",
+                "name": "notes",
+                "detail": "node",
+                "have": false,
+                "expect": "partly",
+                "why": "Keys are not copied: add them in the connector's settings."
+              },
+              {
+                "id": "extension:ext1",
+                "kind": "extension",
+                "name": "Notes",
+                "detail": "0.3.0",
+                "have": false,
+                "expect": "partly",
+                "why": "Its secret settings are in the system keychain: enter them again."
+              },
+              {
+                "id": "extension:ext2",
+                "kind": "extension",
+                "name": "Filesystem",
+                "detail": "1.1.0",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "marketplace:market",
+                "kind": "marketplace",
+                "name": "market",
+                "detail": "github.com/acme/market.git",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:acme",
+                "kind": "plugin",
+                "name": "acme",
+                "detail": "1.0.0 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:review-tools",
+                "kind": "plugin",
+                "name": "review-tools",
+                "detail": "0.4.2 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "skill:pdf-fill",
+                "kind": "skill",
+                "name": "pdf-fill",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "skill:broken",
+                "kind": "skill",
+                "name": "broken",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "command:review",
+                "kind": "command",
+                "name": "/review",
+                "have": false,
+                "expect": "works"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".claude-import-row"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ClaudeImportInChat",
+      "title": "ייבוא מ-Claude בתוך צ'אט: open_in_chat מראה את #/claude-import ככרטיס, והקשה פותחת את הדף בצד (גיליון בטלפון)",
+      "titleEn": "Import from Claude inside a chat: open_in_chat shows #/claude-import as a card, a tap opens the page at the side (a sheet on the phone)",
+      "route": "#/c/c61",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1300
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c61",
+          "method": "GET",
+          "json": {
+            "id": "c61",
+            "projectId": null,
+            "title": "ייבוא מ-Claude",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.8-27B-Q4",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "20m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 4,
+            "session": {
+              "id": "c61",
+              "status": "idle",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": [],
+              "contextTokens": 32768
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "user",
+                "text": "תייבא לי את מה שיש לי ב-Claude"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "tool_call",
+                "callId": "c61k0",
+                "name": "open_in_chat",
+                "input": {
+                  "item": "#/claude-import"
+                }
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "tool_result",
+                "callId": "c61k0",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened in the chat: #/claude-import\nThe user sees it in the side panel."
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "פתחתי בצד את רשימת הייבוא."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c61/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/c61/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        },
+        {
+          "url": "**/api/comfy/live",
+          "json": {
+            "installed": false,
+            "up": false,
+            "managed": false,
+            "running": 0,
+            "pending": 0
+          }
+        },
+        {
+          "url": "**/api/models",
+          "json": {
+            "models": [
+              {
+                "id": "llamacpp/Qwen3.8-27B-Q4",
+                "name": "Qwen3.8 27B",
+                "providerId": "llamacpp",
+                "providerModelId": "Qwen3.8-27B-Q4",
+                "category": "chat",
+                "location": "local"
+              }
+            ],
+            "errors": []
+          }
+        },
+        {
+          "url": "**/api/parts",
+          "json": {
+            "simple": false,
+            "parts": []
+          }
+        },
+        {
+          "url": "**/api/plugins/ui",
+          "json": {
+            "pages": [],
+            "panels": [],
+            "surfaces": [],
+            "styles": [],
+            "composerActions": []
+          }
+        },
+        {
+          "url": "**/api/claude-import",
+          "method": "GET",
+          "json": {
+            "items": [
+              {
+                "id": "connector:linear",
+                "kind": "connector",
+                "name": "linear",
+                "detail": "mcp.linear.app",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "connector:notes",
+                "kind": "connector",
+                "name": "notes",
+                "detail": "node",
+                "have": false,
+                "expect": "partly",
+                "why": "Keys are not copied: add them in the connector's settings."
+              },
+              {
+                "id": "extension:ext1",
+                "kind": "extension",
+                "name": "Notes",
+                "detail": "0.3.0",
+                "have": false,
+                "expect": "partly",
+                "why": "Its secret settings are in the system keychain: enter them again."
+              },
+              {
+                "id": "extension:ext2",
+                "kind": "extension",
+                "name": "Filesystem",
+                "detail": "1.1.0",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "marketplace:market",
+                "kind": "marketplace",
+                "name": "market",
+                "detail": "github.com/acme/market.git",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:acme",
+                "kind": "plugin",
+                "name": "acme",
+                "detail": "1.0.0 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "plugin:review-tools",
+                "kind": "plugin",
+                "name": "review-tools",
+                "detail": "0.4.2 · market",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "skill:pdf-fill",
+                "kind": "skill",
+                "name": "pdf-fill",
+                "have": true,
+                "expect": "works"
+              },
+              {
+                "id": "skill:broken",
+                "kind": "skill",
+                "name": "broken",
+                "have": false,
+                "expect": "works"
+              },
+              {
+                "id": "command:review",
+                "kind": "command",
+                "name": "/review",
+                "have": false,
+                "expect": "works"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".item-card"
+        },
+        {
+          "click": ".item-card"
+        },
+        {
+          "wait": ".page-panel-body"
+        },
+        {
+          "wait": ".page-panel-body .claude-import-row"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
     }
-   ],
-   "steps": [
-    {
-     "wait": ".item-card"
-    },
-    {
-     "click": ".item-card"
-    },
-    {
-     "wait": ".page-panel-body"
-    },
-    {
-     "wait": ".page-panel-body .claude-import-row"
-    },
-    {
-     "waitMs": 500
-    }
-   ]
-  }
- ]
+  ]
 }

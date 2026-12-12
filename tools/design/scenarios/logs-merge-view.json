@@ -1,6 +1,6 @@
 {
   "group": "יומנים · Logs",
-  "now": "2026-12-11T19:25:00+02:00",
+  "now": "2026-12-11T17:25:00Z",
   "mocks": [
     {
       "url": "**/api/logs/sources",
@@ -13,7 +13,9 @@
             "nameHe": "היומן של KesherAI",
             "group": "kesher",
             "size": 812000,
-            "modified": { "$agoMs": "30s" }
+            "modified": {
+              "$agoMs": "30s"
+            }
           },
           {
             "id": "kesher-faults",
@@ -21,7 +23,9 @@
             "nameHe": "התקלות של KesherAI",
             "group": "kesher",
             "size": 41000,
-            "modified": { "$agoMs": "25m" }
+            "modified": {
+              "$agoMs": "25m"
+            }
           },
           {
             "id": "inbox-runs",
@@ -29,7 +33,9 @@
             "nameHe": "הרצות תיבת המשימות",
             "group": "agents",
             "size": 96000,
-            "modified": { "$agoMs": "12m" }
+            "modified": {
+              "$agoMs": "12m"
+            }
           },
           {
             "id": "engine-llama",
@@ -37,7 +43,9 @@
             "nameHe": "מנוע הצ'אט (llama.cpp)",
             "group": "engines",
             "size": 520000,
-            "modified": { "$agoMs": "3m" }
+            "modified": {
+              "$agoMs": "3m"
+            }
           },
           {
             "id": "unreal-3f9a1c2b7d",
@@ -45,7 +53,9 @@
             "nameHe": "Unreal · ForMigration",
             "group": "unreal",
             "size": 14200000,
-            "modified": { "$agoMs": "6m" }
+            "modified": {
+              "$agoMs": "6m"
+            }
           }
         ]
       }
@@ -60,7 +70,9 @@
         "events": [
           {
             "id": "e1",
-            "at": { "$agoMs": "12s" },
+            "at": {
+              "$agoMs": "12s"
+            },
             "level": "info",
             "sourceId": "kesher-main",
             "sourceNameHe": "היומן של KesherAI",
@@ -68,7 +80,9 @@
           },
           {
             "id": "e2",
-            "at": { "$agoMs": "48s" },
+            "at": {
+              "$agoMs": "48s"
+            },
             "level": "warning",
             "sourceId": "engine-llama",
             "sourceNameHe": "מנוע הצ'אט (llama.cpp)",
@@ -76,7 +90,9 @@
           },
           {
             "id": "e3",
-            "at": { "$agoMs": "1m" },
+            "at": {
+              "$agoMs": "1m"
+            },
             "level": "error",
             "sourceId": "kesher-faults",
             "sourceNameHe": "התקלות של KesherAI",
@@ -84,7 +100,9 @@
           },
           {
             "id": "e4",
-            "at": { "$agoMs": "3m" },
+            "at": {
+              "$agoMs": "3m"
+            },
             "level": "info",
             "sourceId": "inbox-runs",
             "sourceNameHe": "הרצות תיבת המשימות",
@@ -92,7 +110,9 @@
           },
           {
             "id": "e5",
-            "at": { "$agoMs": "6m" },
+            "at": {
+              "$agoMs": "6m"
+            },
             "level": "warning",
             "sourceId": "unreal-3f9a1c2b7d",
             "sourceNameHe": "Unreal · ForMigration",
@@ -100,7 +120,9 @@
           },
           {
             "id": "e6",
-            "at": { "$agoMs": "8m" },
+            "at": {
+              "$agoMs": "8m"
+            },
             "level": "info",
             "sourceId": "kesher-main",
             "sourceNameHe": "היומן של KesherAI",
@@ -108,7 +130,9 @@
           },
           {
             "id": "e7",
-            "at": { "$agoMs": "12m" },
+            "at": {
+              "$agoMs": "12m"
+            },
             "level": "error",
             "sourceId": "engine-llama",
             "sourceNameHe": "מנוע הצ'אט (llama.cpp)",
@@ -116,7 +140,9 @@
           },
           {
             "id": "e8",
-            "at": { "$agoMs": "18m" },
+            "at": {
+              "$agoMs": "18m"
+            },
             "level": "info",
             "sourceId": "inbox-runs",
             "sourceNameHe": "הרצות תיבת המשימות",
@@ -124,7 +150,9 @@
           },
           {
             "id": "e9",
-            "at": { "$agoMs": "25m" },
+            "at": {
+              "$agoMs": "25m"
+            },
             "level": "warning",
             "sourceId": "kesher-faults",
             "sourceNameHe": "התקלות של KesherAI",
@@ -175,11 +203,19 @@
       "title": "יומנים: ציר זמן מאוחד עם שבבי מקור, חיפוש וסינון (1280px, סרגל צד 264px)",
       "titleEn": "Logs: merged timeline with source chips, search and filters (1280px, 264px sidebar)",
       "route": "#/logs?view=merge",
-      "viewports": ["desktop"],
-      "height": { "desktop": 900 },
+      "viewports": [
+        "desktop"
+      ],
+      "height": {
+        "desktop": 900
+      },
       "steps": [
-        { "wait": ".logs-merge-row" },
-        { "waitMs": 200 }
+        {
+          "wait": ".logs-merge-row"
+        },
+        {
+          "waitMs": 200
+        }
       ]
     },
     {
@@ -187,11 +223,19 @@
       "title": "יומנים: ציר זמן מאוחד בטלפון (390px, RTL, יעדי מגע 44px)",
       "titleEn": "Logs: merged timeline on phone (390px, RTL, 44px touch targets)",
       "route": "#/logs?view=merge",
-      "viewports": ["phone"],
-      "height": { "phone": 844 },
+      "viewports": [
+        "phone"
+      ],
+      "height": {
+        "phone": 844
+      },
       "steps": [
-        { "wait": ".logs-merge-row" },
-        { "waitMs": 200 }
+        {
+          "wait": ".logs-merge-row"
+        },
+        {
+          "waitMs": 200
+        }
       ]
     },
     {
@@ -199,11 +243,21 @@
       "title": "יומנים: מצב טעינה בציר הזמן המאוחד",
       "titleEn": "Logs: merge view loading state",
       "route": "#/logs?view=merge&state=loading",
-      "viewports": ["desktop", "phone"],
-      "height": { "desktop": 900, "phone": 844 },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 844
+      },
       "steps": [
-        { "wait": ".logs-merge-loading" },
-        { "waitMs": 300 }
+        {
+          "wait": ".logs-merge-loading"
+        },
+        {
+          "waitMs": 300
+        }
       ]
     },
     {
@@ -211,11 +265,21 @@
       "title": "יומנים: מצב ריק בציר הזמן המאוחד",
       "titleEn": "Logs: merge view empty state",
       "route": "#/logs?view=merge&state=empty",
-      "viewports": ["desktop", "phone"],
-      "height": { "desktop": 900, "phone": 844 },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 844
+      },
       "steps": [
-        { "wait": ".logs-merge-empty" },
-        { "waitMs": 200 }
+        {
+          "wait": ".logs-merge-empty"
+        },
+        {
+          "waitMs": 200
+        }
       ]
     },
     {
@@ -223,11 +287,21 @@
       "title": "יומנים: מצב שגיאה בציר הזמן המאוחד",
       "titleEn": "Logs: merge view error state",
       "route": "#/logs?view=merge&state=error",
-      "viewports": ["desktop", "phone"],
-      "height": { "desktop": 900, "phone": 844 },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 844
+      },
       "steps": [
-        { "wait": ".logs-merge-error" },
-        { "waitMs": 200 }
+        {
+          "wait": ".logs-merge-error"
+        },
+        {
+          "waitMs": 200
+        }
       ]
     },
     {
@@ -235,7 +309,10 @@
       "title": "יומנים: כרטיס ציר זמן מאוחד בתוך הצ׳אט (עד 560px)",
       "titleEn": "Logs: merged timeline card inside chat (max 560px)",
       "route": "#/chat/c1",
-      "viewports": ["desktop", "phone"],
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
       "inChat": {
         "kind": "surface",
         "surface": "logs-merge",
@@ -247,8 +324,12 @@
         }
       },
       "steps": [
-        { "wait": ".logs-merge-card" },
-        { "waitMs": 200 }
+        {
+          "wait": ".logs-merge-card"
+        },
+        {
+          "waitMs": 200
+        }
       ]
     }
   ]

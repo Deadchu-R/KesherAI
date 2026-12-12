@@ -22,7 +22,9 @@
                 "author": "דנה כהן",
                 "avatarColor": "#e57373",
                 "text": "הכפתור הזה לא נגיש מספיק לקוראי מסך, צריך להוסיף aria-label מתאים.",
-                "createdAt": { "$ago": "2h" },
+                "createdAt": {
+                  "$ago": "2h"
+                },
                 "resolved": false,
                 "replies": [
                   {
@@ -30,7 +32,9 @@
                     "author": "רועי",
                     "avatarColor": "#98a3ff",
                     "text": "סידרתי, הוספתי תווית בעברית ובאנגלית.",
-                    "createdAt": { "$ago": "1h" }
+                    "createdAt": {
+                      "$ago": "1h"
+                    }
                   }
                 ]
               },
@@ -39,7 +43,9 @@
                 "author": "נועה לוי",
                 "avatarColor": "#81c784",
                 "text": "הצבע כאן לא תואם ל-design system שלנו, אפשר לעדכן ל-#98a3ff?",
-                "createdAt": { "$ago": "5h" },
+                "createdAt": {
+                  "$ago": "5h"
+                },
                 "resolved": true,
                 "replies": []
               },
@@ -48,7 +54,9 @@
                 "author": "מערכת",
                 "avatarColor": "#ffb74d",
                 "text": "ייצוא אוטומטי הסתיים בהצלחה.",
-                "createdAt": { "$ago": "1d" },
+                "createdAt": {
+                  "$ago": "1d"
+                },
                 "resolved": false,
                 "replies": []
               }
@@ -57,8 +65,12 @@
         }
       ],
       "steps": [
-        { "wait": ".figma-comment-item" },
-        { "click": ".figma-reply-toggle" }
+        {
+          "wait": ".figma-comment-item"
+        },
+        {
+          "click": ".figma-reply-toggle"
+        }
       ]
     },
     {
@@ -81,13 +93,23 @@
         {
           "url": "**/api/figma/comment",
           "method": "POST",
-          "json": { "ok": true, "id": "cmt-new" }
+          "json": {
+            "ok": true,
+            "id": "cmt-new"
+          }
         }
       ],
       "steps": [
-        { "wait": ".figma-compose-box" },
-        { "type": ".figma-compose-input", "text": "תגובה חדשה לבדיקה" },
-        { "click": ".figma-send-btn" }
+        {
+          "wait": ".figma-compose-box"
+        },
+        {
+          "fill": ".figma-compose-input",
+          "value": "תגובה חדשה לבדיקה"
+        },
+        {
+          "click": ".figma-send-btn"
+        }
       ]
     },
     {
@@ -102,12 +124,18 @@
         {
           "url": "**/api/figma/comments*",
           "status": 503,
-          "json": { "error": "Service Unavailable" }
+          "json": {
+            "error": "Service Unavailable"
+          }
         }
       ],
       "steps": [
-        { "wait": ".figma-error-state" },
-        { "click": ".figma-retry-btn" }
+        {
+          "wait": ".figma-error-state"
+        },
+        {
+          "click": ".figma-retry-btn"
+        }
       ]
     },
     {
@@ -128,7 +156,9 @@
             "events": [
               {
                 "seq": 1,
-                "at": { "$ago": "10m" },
+                "at": {
+                  "$ago": "10m"
+                },
                 "type": "assistant",
                 "surface": "figma-comments",
                 "data": {
@@ -136,8 +166,14 @@
                   "fileName": "Mobile App Redesign.fig",
                   "summary": "3 תגובות פתוחות, 1 נפתרה",
                   "previewComments": [
-                    { "author": "דנה", "text": "נגישות בכפתור הראשי..." },
-                    { "author": "נועה", "text": "צבע לא תואם..." }
+                    {
+                      "author": "דנה",
+                      "text": "נגישות בכפתור הראשי..."
+                    },
+                    {
+                      "author": "נועה",
+                      "text": "צבע לא תואם..."
+                    }
                   ]
                 }
               }
@@ -146,7 +182,9 @@
         }
       ],
       "steps": [
-        { "wait": ".surface-figma-comments" }
+        {
+          "wait": ".surface-figma-comments"
+        }
       ]
     }
   ]
