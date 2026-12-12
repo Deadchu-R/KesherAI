@@ -48,7 +48,6 @@
           "loop": true,
           "moveStaleHours": 12,
           "staleChain": [
-            "opencode",
             "ghostcli",
             "auto",
             "claude"
@@ -128,7 +127,6 @@
           "loop": true,
           "moveStaleHours": 12,
           "staleChain": [
-            "opencode",
             "ghostcli",
             "auto",
             "claude"
@@ -218,7 +216,7 @@
             "callId": "c302t",
             "name": "stale_move_status",
             "ok": true,
-            "output": "Move tasks waiting for Run: after 12 h. Backup chain: OpenCode Go → GhostCLI → another available agent → Claude (lead channel).",
+            "output": "Move tasks waiting for Run: after 12 h. Backup chain: GhostCLI → another available agent → Claude (lead channel).",
             "surface": {
               "kind": "stale-move",
               "data": {
@@ -235,7 +233,7 @@
             },
             "type": "assistant",
             "turn": 1,
-            "text": "אחרי 12 שעות בלי Run המשימה עוברת ל-OpenCode Go, ואם הוא לא יכול לקחת אותה ל-GhostCLI, ואז לסוכן זמין אחר, ובסוף ל-Claude. את הסדר אפשר לשנות בכרטיס בלי לכתוב לי."
+            "text": "אחרי 12 שעות בלי Run המשימה עוברת ל-GhostCLI, ואם הוא לא יכול לקחת אותה לסוכן זמין אחר, ובסוף ל-Claude. את הסדר אפשר לשנות בכרטיס בלי לכתוב לי."
           }
         ]
       }
@@ -301,7 +299,7 @@
             "callId": "c303t",
             "name": "stale_move_status",
             "ok": true,
-            "output": "Move tasks waiting for Run: after 12 h. Backup chain: OpenCode Go → GhostCLI → another available agent → Claude (lead channel).",
+            "output": "Move tasks waiting for Run: after 12 h. Backup chain: GhostCLI → another available agent → Claude (lead channel).",
             "surface": {
               "kind": "stale-move",
               "data": {
@@ -318,7 +316,7 @@
             },
             "type": "assistant",
             "turn": 1,
-            "text": "After 12 hours without Run the task goes to OpenCode Go, then GhostCLI, then another available agent, and last to Claude. You can reorder it in the card."
+            "text": "After 12 hours without Run the task goes to GhostCLI, then another available agent, and last to Claude. You can reorder it in the card."
           }
         ]
       }
@@ -332,8 +330,8 @@
   "boards": [
     {
       "id": "SettingsStaleChain",
-      "title": "הגדרות › תיבת משימות: שרשרת הגיבוי למשימה שמחכה ל-Run יותר מ-12 שעות — OpenCode Go, GhostCLI, סוכן זמין אחר, Claude, עם ▲▼ ושורת ההיסטוריה",
-      "titleEn": "Settings › Task inbox: the backup chain for a task waiting for Run over 12 h — OpenCode Go, GhostCLI, another agent, Claude, with ▲▼ and the history line",
+      "title": "הגדרות › תיבת משימות: שרשרת הגיבוי למשימה שמחכה ל-Run יותר מ-12 שעות — GhostCLI, סוכן זמין אחר, Claude, עם ▲▼ ושורת ההיסטוריה",
+      "titleEn": "Settings › Task inbox: the backup chain for a task waiting for Run over 12 h — GhostCLI, another agent, Claude, with ▲▼ and the history line",
       "route": "#/settings/inbox",
       "viewports": [
         "desktop",
@@ -417,7 +415,6 @@
               "loop": true,
               "moveStaleHours": 0,
               "staleChain": [
-                "opencode",
                 "ghostcli",
                 "auto",
                 "claude"
@@ -632,7 +629,6 @@
               "loop": true,
               "moveStaleHours": 12,
               "staleChain": [
-                "opencode",
                 "ghostcli",
                 "auto",
                 "claude"
@@ -738,7 +734,6 @@
               "loop": true,
               "moveStaleHours": 0,
               "staleChain": [
-                "opencode",
                 "ghostcli",
                 "auto",
                 "claude"
@@ -876,7 +871,6 @@
               "loop": true,
               "moveStaleHours": 12,
               "staleChain": [
-                "opencode",
                 "ghostcli",
                 "auto",
                 "claude"
@@ -988,7 +982,6 @@
               "loop": true,
               "moveStaleHours": 0,
               "staleChain": [
-                "opencode",
                 "ghostcli",
                 "auto",
                 "claude"
@@ -1138,7 +1131,6 @@
               "loop": true,
               "moveStaleHours": 0,
               "staleChain": [
-                "opencode",
                 "ghostcli",
                 "auto",
                 "claude"
