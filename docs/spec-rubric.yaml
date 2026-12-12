@@ -1,0 +1,185 @@
+# spec-rubric.yaml
+# Validates against the embedded $schema below.
+# Defines weighted rules across local API/IPC contracts, storage/offline sync,
+# hardware/VRAM budgets, safety/approval boundaries, error recovery, and acceptance tests.
+# Each rule uses a 6-state result model: pass, fail, warn, skip, not_applicable, unknown.
+
+$schema: "./spec-rubric.schema.json"
+version: "1.0"
+states:
+  - pass
+  - fail
+  - warn
+  - skip
+  - not_applicable
+  - unknown
+
+categories:
+  - id: local-api-ipc-contracts
+    name: Local API / IPC Contracts
+    weight: 1.0
+    rules:
+      - id: ipc-schema-version-match
+        description: "IPC message schema version matches the running core package version."
+        state: fail
+        when: "core.ipc.schemaVersion != packages.core.version"
+        not_applicable:
+          - "runtime.mode == 'browser-only'"
+          - "feature.flags.localIpc == false"
+        failureMessage: |
+          IPC schema mismatch detected.
+          Expected schema version {{expected}}, but runtime reports {{actual}}.
+          Action: rebuild packages/core or restart KesherAI so the bundled schema aligns with the running server.
+
+      - id: ipc-roundtrip-latency
+        description: "Local IPC round-trip stays under budget for agent tool calls."
+        state: warn
+        when: "metrics.ipc.p95Ms > thresholds.ipc.p95MsWarn"
+        not_applicable:
+          - "runtime.mode == 'headless-test'"
+        failureMessage: |
+          IPC latency exceeds warning threshold ({{actual}} ms > {{threshold}} ms p95).
+          Action: profile the offending route in packages/core/src/routes/, check payload size, and confirm no synchronous disk IO on the hot path.
+
+  - id: storage-offline-sync
+    name: Storage & Offline Sync
+    weight: 0.9
+    rules:
+      - id: offline-write-replay
+        description: "Offline writes replay without loss when connectivity returns."
+        state: fail
+        when: "sync.pendingWritesOnReconnect > 0 AND sync.replaySuccessRate < 1.0"
+        not_applicable:
+          - "storage.backend == 'memory'"
+          - "feature.flags.offlineSync == false"
+        failureMessage: |
+          {{count}} offline writes failed to replay after reconnect (success rate {{rate}}%).
+          Action: inspect sync queue in packages/core/src/sync/, verify conflict resolution, and add a regression test covering this sequence.
+
+      - id: storage-quota-headroom
+        description: "Storage usage leaves headroom for offline buffers and model caches."
+        state: warn
+        when: "storage.usedPercent > thresholds.storage.warnPercent"
+        not_applicable:
+          - "runtime.env == 'ci'"
+        failureMessage: |
+          Storage is at {{used}}% of quota (warning at {{threshold}}%).
+          Action: run disk_recommend, clear stale model caches, or raise the user-facing quota warning earlier.
+
+  - id: hardware-vram-budgets
+    name: Hardware & VRAM Budgets
+    weight: 1.1
+    rules:
+      - id: vram-model-fit
+        description: "Active models fit within measured VRAM budget for the current GPU."
+        state: fail
+        when: "models.activeVramMb > gpu.vramBudgetMb"
+        not_applicable:
+          - "gpu.type == 'cpu-only'"
+          - "device.target == 'cloud'"
+        failureMessage: |
+          Active models require {{required}} MB VRAM but only {{budget}} MB is available on {{gpuName}}.
+          Action: unload idle models via processor_status, switch to a smaller quantization, or enable CPU offload for non-critical layers.
+
+      - id: thermal-throttle-guard
+        description: "Long-running inference respects thermal throttle signals."
+        state: warn
+        when: "thermal.state == 'throttled' AND inference.continuesWithoutBackoff"
+        not_applicable:
+          - "runtime.env == 'ci'"
+          - "device.formFactor == 'desktop-plugged'"
+        failureMessage: |
+          Inference continued during thermal throttling without backoff.
+          Action: honor thermal events from companion_status, reduce batch size, and surface a user-visible notification before resuming full load.
+
+  - id: safety-approval-boundaries
+    name: Safety & Approval Boundaries
+    weight: 1.2
+    rules:
+      - id: sensitive-step-approval-required
+        description: "Sensitive steps never auto-run without explicit owner approval."
+        state: fail
+        when: "step.sensitive == true AND step.autoApproved == true"
+        not_applicable:
+          - "owner.override.sessionId == step.sessionId AND owner.override.expiresAt > now()"
+        failureMessage: |
+          Sensitive step '{{step.name}}' was auto-approved outside an active override session.
+          Action: audit task inbox permissions, revoke stale overrides, and ensure step_permissions_status lists this kind as Needs-approval.
+
+      - id: approval-timeout-fallback
+        description: "Approval requests time out to a safe fallback instead of hanging."
+        state: warn
+        when: "approval.pendingMs > thresholds.approval.timeoutMs AND approval.fallback == 'none'"
+        not_applicable:
+          - "runtime.mode == 'interactive-debug'"
+        failureMessage: |
+          Approval request for '{{step.name}}' has been pending for {{pending}} s with no fallback.
+          Action: set a fallback (queue, skip, or notify) in the task dispatcher and document the timeout in docs/AUTONOMY.md.
+
+  - id: error-recovery
+    name: Error Recovery
+    weight: 0.8
+    rules:
+      - id: retry-with-backoff
+        description: "Transient failures retry with bounded exponential backoff."
+        state: fail
+        when: "error.transient == true AND (retry.count > retry.max OR retry.backoffMs < retry.minBackoffMs)"
+        not_applicable:
+          - "error.class == 'permanent'"
+          - "feature.flags.autoRetry == false"
+        failureMessage: |
+          Transient error '{{error.code}}' retried {{count}} times (max {{max}}) with backoff {{backoff}} ms (min {{min}} ms).
+          Action: cap retries, enforce minimum backoff, and log the final failure reason for triage.
+
+      - id: recovery-telemetry-emitted
+        description: "Recovery attempts emit structured telemetry for dashboards."
+        state: warn
+        when: "recovery.attempted == true AND telemetry.emitted == false"
+        not_applicable:
+          - "runtime.env == 'test'"
+        failureMessage: |
+          Recovery ran for '{{component}}' but no telemetry event was emitted.
+          Action: add a telemetry span in the recovery path and verify it appears in logs_status output.
+
+  - id: acceptance-tests
+    name: Acceptance Tests
+    weight: 1.0
+    rules:
+      - id: acceptance-suite-green
+        description: "Acceptance suite passes on the target platform before release."
+        state: fail
+        when: "tests.acceptance.passRate < 1.0"
+        not_applicable:
+          - "release.channel == 'nightly' AND tests.acceptance.knownFlaky.contains(failedTest)"
+        failureMessage: |
+          Acceptance suite is at {{passRate}}% pass rate; failing tests: {{failedTests | join: ', '}}.
+          Action: reproduce locally, fix or quarantine flaky cases, and update docs/MODEL_TEST_PLAN.md with the root cause.
+
+      - id: acceptance-coverage-floor
+        description: "Acceptance coverage meets the minimum floor for critical paths."
+        state: warn
+        when: "coverage.acceptance.percent < thresholds.coverage.acceptanceFloor"
+        not_applicable:
+          - "module.experimental == true"
+        failureMessage: |
+          Acceptance coverage is {{actual}}% (floor {{floor}}%) for {{module}}.
+          Action: add scenarios covering missing branches and link them to the relevant spec section.
+
+thresholds:
+  ipc:
+    p95MsWarn: 120
+  storage:
+    warnPercent: 85
+  approval:
+    timeoutMs: 30000
+  coverage:
+    acceptanceFloor: 70
+
+metadata:
+  owner: kesherai-spec
+  lastReviewed: "2026-12-11"
+  reviewCadence: "monthly"
+  relatedDocs:
+    - docs/ARCHITECTURE.md
+    - docs/AUTONOMY.md
+    - docs/MODEL_TEST_PLAN.md
