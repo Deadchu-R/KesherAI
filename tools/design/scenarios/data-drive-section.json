@@ -510,90 +510,211 @@
    ]
   },
   {
-   "id": "DataDriveEn",
-   "title": "Bulky data drive in English, mid-move: \"Moving… 4.4 GB of 11.6 GB\", the sizes and the auto-clean line",
-   "titleEn": "Bulky data drive in English, mid-move: \"Moving… 4.4 GB of 11.6 GB\", the sizes and the auto-clean line",
-   "route": "#/settings/computer",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 700,
-    "phone": 1000
-   },
-   "mocks": [
-    {
-     "url": "**/api/storage/data-drive",
-     "method": "GET",
-     "json": {
-      "setting": "auto",
-      "next": "E:",
-      "active": "E:",
-      "onSystemDrive": false,
-      "folder": "E:\\KesherAI-data",
-      "drives": [
-       {
-        "id": "C:",
-        "freeBytes": 40802189312,
-        "totalBytes": 1073741824000,
-        "system": true,
-        "autoEligible": false
-       },
-       {
-        "id": "D:",
-        "label": "Games",
-        "freeBytes": 345744867328,
-        "totalBytes": 2147483648000,
-        "autoEligible": true
-       },
-       {
-        "id": "E:",
-        "label": "Work",
-        "freeBytes": 687194767360,
-        "totalBytes": 1073741824000,
-        "autoEligible": true
-       }
-      ],
-      "sizes": {
-       "tmp": 429496729,
-       "checkpoints": 2469606195,
-       "downloads": 5476083302,
-       "logs": 125829120
-      },
-      "movable": {
-       "folders": [
-        "checkpoints",
-        "cache"
+       "id": "DataDriveEn",
+       "title": "Bulky data drive in English, mid-move: \"Moving… 4.4 GB of 11.6 GB\", the sizes and the auto-clean line",
+       "titleEn": "Bulky data drive in English, mid-move: \"Moving… 4.4 GB of 11.6 GB\", the sizes and the auto-clean line",
+       "route": "#/settings/computer",
+       "viewports": [
+        "desktop",
+        "phone"
        ],
-       "bytes": 12455405158
+       "locale": "en",
+       "height": {
+        "desktop": 700,
+        "phone": 1000
+       },
+       "mocks": [
+        {
+         "url": "**/api/storage/data-drive",
+         "method": "GET",
+         "json": {
+          "setting": "auto",
+          "next": "E:",
+          "active": "E:",
+          "onSystemDrive": false,
+          "folder": "E:\\KesherAI-data",
+          "drives": [
+           {
+            "id": "C:",
+            "freeBytes": 40802189312,
+            "totalBytes": 1073741824000,
+            "system": true,
+            "autoEligible": false
+           },
+           {
+            "id": "D:",
+            "label": "Games",
+            "freeBytes": 345744867328,
+            "totalBytes": 2147483648000,
+            "autoEligible": true
+           },
+           {
+            "id": "E:",
+            "label": "Work",
+            "freeBytes": 687194767360,
+            "totalBytes": 1073741824000,
+            "autoEligible": true
+           }
+          ],
+          "sizes": {
+           "tmp": 429496729,
+           "checkpoints": 2469606195,
+           "downloads": 5476083302,
+           "logs": 125829120
+          },
+          "movable": {
+           "folders": [
+            "checkpoints",
+            "cache"
+           ],
+           "bytes": 12455405158
+          },
+          "move": {
+           "state": "running",
+           "doneBytes": 4724464025,
+           "totalBytes": 12455405158
+          },
+          "freed": {
+           "freed": {
+            "temp": 3435973836,
+            "logs": 52428800
+           }
+          }
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".data-drive-card"
+        },
+        {
+         "top": ".data-drive-card"
+        },
+        {
+         "waitMs": 300
+        }
+       ]
       },
-      "move": {
-       "state": "running",
-       "doneBytes": 4724464025,
-       "totalBytes": 12455405158
+      {
+       "id": "DataDrivePartialNullSafe",
+       "title": "תשובה חלקית/null-safe: drives חסר, movable לא מערך, freed ריק — הכרטיס נשאר עם הנתונים הקודמים ולא קורס",
+       "titleEn": "Partial/null-safe answer: drives missing, movable not an array, freed empty — the card keeps the previous data and does not crash",
+       "route": "#/settings/computer",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 700,
+        "phone": 1000
+       },
+       "mocks": [
+        {
+         "url": "**/api/storage/data-drive",
+         "method": "GET",
+         "json": {
+          "setting": "E:",
+          "next": "E:",
+          "active": "E:",
+          "onSystemDrive": false,
+          "folder": "E:\\KesherAI-data",
+          "sizes": null,
+          "movable": null,
+          "move": {
+           "state": "idle",
+           "doneBytes": 0,
+           "totalBytes": 0
+          },
+          "freed": {}
+         }
+        }
+       ],
+       "steps": [
+        {
+         "waitMs": 800
+        },
+        {
+         "wait": ".data-drive-card"
+        },
+        {
+         "top": ".data-drive-card"
+        },
+        {
+         "waitMs": 300
+        }
+       ]
       },
-      "freed": {
-       "freed": {
-        "temp": 3435973836,
-        "logs": 52428800
-       }
+      {
+       "id": "DataDriveLegacyShape",
+       "title": "צורה ישנה של התשובה: movable כמספר בלבד, freed בלי freed פנימי — withLists/listOf משמרים את הכרטיס",
+       "titleEn": "Legacy answer shape: movable as a bare number, freed without inner freed — withLists/listOf keep the card alive",
+       "route": "#/settings/computer",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 700,
+        "phone": 1000
+       },
+       "mocks": [
+        {
+         "url": "**/api/storage/data-drive",
+         "method": "GET",
+         "json": {
+          "setting": "D:",
+          "next": "D:",
+          "active": "D:",
+          "onSystemDrive": false,
+          "folder": "D:\\KesherAI-data",
+          "drives": [
+           {
+            "id": "C:",
+            "freeBytes": 40802189312,
+            "totalBytes": 1073741824000,
+            "system": true,
+            "autoEligible": false
+           },
+           {
+            "id": "D:",
+            "label": "Data",
+            "freeBytes": 345744867328,
+            "totalBytes": 2147483648000,
+            "autoEligible": true
+           }
+          ],
+          "sizes": {
+           "tmp": 429496729,
+           "checkpoints": 2469606195,
+           "downloads": 5476083302,
+           "logs": 125829120
+          },
+          "movable": 12455405158,
+          "move": {
+           "state": "idle",
+           "doneBytes": 0,
+           "totalBytes": 0
+          },
+          "freed": {
+           "temp": 3435973836,
+           "logs": 52428800
+          }
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".data-drive-card"
+        },
+        {
+         "top": ".data-drive-card"
+        },
+        {
+         "waitMs": 300
+        }
+       ]
       }
-     }
+     ]
     }
-   ],
-   "steps": [
-    {
-     "wait": ".data-drive-card"
-    },
-    {
-     "top": ".data-drive-card"
-    },
-    {
-     "waitMs": 300
-    }
-   ]
-  }
- ]
-}
