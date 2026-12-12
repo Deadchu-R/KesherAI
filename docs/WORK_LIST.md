@@ -209,7 +209,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     2. Prompt-to-response data flow (Mermaid sequence diagram): UI → IPC → CPU router → model/tool execution → back to UI/artifacts.
     3. Electron and codebase health: God files and tight coupling; Electron risks (anything blocking the main process, messy IPC channels, memory/VRAM bottlenecks); how cleanly heavy modules (game dev / visual scripting) can plug in without breaking the core.
     4. Prioritized refactoring plan: "Quick Wins" and "Structural Refactors", actionable so Roee can approve items one by one before any code is touched.
-    - ⬜ [L] Run the audit (an Opus helper agent; one section per helper is fine), then show Roee the report before any refactor.
+    - ✅ (08.12, ARCHITECTURE_AUDIT.md, audited 0.6.601; plans in docs/ARCHITECTURE_AUDIT_PLANS.md, Q4–Q8 built 11.12) Run the audit (an Opus helper agent; one section per helper is fine), then show Roee the report before any refactor.
 0b. **Remote control of the PC with several monitors** (was far future): pick a monitor, switch, the phone sees and drives it.
    - ✅ Step approval card "Edit" (agent/b1): a command step can be changed before allowing; the edit is checked by the same policy and tiers (hard rules and Blocked kinds refuse it), the agent is told to run it instead, it is allowed once, and the step log shows it (task page, phone, chat card). Design task: add the open Edit box to the step-approval board (390/1280).
    - ✅ Chat computer-control card "Edit" (agent/d5): approval card v2 (ControlApproval.tsx) offers Edit for the
