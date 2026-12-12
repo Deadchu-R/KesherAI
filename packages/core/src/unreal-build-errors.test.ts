@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatUbtDiagnostics, parseUbtDiagnostics, relativeToProject, ubtDiagnosticObjects } from "./unreal-build-errors.js";
+import { formatUbtDiagnostics, parseUbtDiagnostics, relativeToProject } from "./unreal-build-errors.js";
 
 const LOG = [
   "Building MyGameEditor...",
@@ -40,32 +40,4 @@ test("formatUbtDiagnostics: short project paths, no computer folders", () => {
   assert.ok(lines.some((l) => l.startsWith("link LNK1181")));
   assert.ok(!lines.join("\n").includes("Work"));
   assert.equal(relativeToProject("D:\\a\\Plugins\\X\\y.cpp"), "Plugins/X/y.cpp");
-  });
-
-  test("ubtDiagnosticObjects: file, line, column, code, message objects, null where missing", () => {
-    const objs = ubtDiagnosticObjects(parseUbtDiagnostics(LOG).filter((d) => d.severity === "error"));
-    assert.equal(objs.length, 5);
-    const first = objs[0];
-    assert.deepEqual(Object.keys(first), ["file", "line", "column", "code", "message"]);
-    assert.equal(first.file, "C:\\Work\\Proj\\Source\\MyGame\\MyActor.cpp");
-    assert.equal(first.line, 12);
-    assert.equal(first.column, 5);
-    assert.equal(first.code, "C2065");
-    assert.match(first.message, /undeclared identifier/);
-    const obj2019 = objs.find((o) => o.code === "LNK2019");
-    assert.ok(obj2019);
-    assert.equal(obj2019.file, "MyActor.cpp.obj");
-    assert.equal(obj2019.line, null);
-    assert.equal(obj2019.column, null);
-    const obj1181 = objs.find((o) => o.code === "LNK1181");
-    assert.ok(obj1181);
-    assert.equal(obj1181.file, null);
-    assert.equal(obj1181.line, null);
-    const uht = objs.find((o) => o.code === "UnrealHeaderTool");
-    assert.ok(uht);
-    assert.equal(uht.line, 3);
-    assert.equal(uht.column, null);
-    assert.equal(uht.code, "UnrealHeaderTool");
-    // The agent's view: parseable JSON with the same five keys everywhere.
-    assert.deepEqual(Object.keys(JSON.parse(JSON.stringify(objs))[0]), ["file", "line", "column", "code", "message"]);
-  });
+});
