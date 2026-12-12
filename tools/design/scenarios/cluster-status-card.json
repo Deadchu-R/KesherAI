@@ -1,0 +1,408 @@
+{
+ "group": "מודלים · Models",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "ClusterStatusCardSingle",
+   "title": "\"המחשבים שלי\" עם מחשב אחד: \"יש כאן רק המחשב הזה. חיבור מחשב שני יאפשר להריץ מודלים גדולים יותר ביחד.\"",
+   "titleEn": "\"My computers\" with one computer: \"Only this computer is here. Connecting a second computer will let bigger models run together.\"",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "multi": false,
+      "choice": "auto",
+      "placement": {
+       "kind": "single",
+       "node": "this",
+       "why": "fits"
+      },
+      "rows": [
+       {
+        "id": "this",
+        "state": "self",
+        "role": "runs",
+        "capacityGb": 22.4,
+        "light": false,
+        "busy": false
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cluster-status"
+    }
+   ]
+  },
+  {
+   "id": "ClusterStatusCardRefused",
+   "title": "\"המחשבים שלי\": בחירת הצ'אט נדחתה (משחק רץ בסטודיו), \"משחק פעיל\", ומחשב נייד לא מחובר",
+   "titleEn": "\"My computers\": the chat's choice was refused (a game runs on the studio PC), \"Game running\", and an offline laptop",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 1000
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "multi": true,
+      "choice": "studio",
+      "refused": "game-running",
+      "placement": {
+       "kind": "single",
+       "node": "this",
+       "why": "fits"
+      },
+      "rows": [
+       {
+        "id": "this",
+        "name": "המחשב בסלון",
+        "state": "self",
+        "role": "runs",
+        "capacityGb": 22.4,
+        "light": false,
+        "busy": false
+       },
+       {
+        "id": "studio",
+        "name": "סטודיו",
+        "state": "wired",
+        "role": "idle",
+        "capacityGb": 11.8,
+        "light": false,
+        "busy": true,
+        "rttMs": 1
+       },
+       {
+        "id": "laptop",
+        "name": "לפטופ",
+        "state": "offline",
+        "role": "idle",
+        "capacityGb": 0,
+        "light": true,
+        "busy": false
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cluster-status"
+    }
+   ]
+  },
+  {
+   "id": "ClusterStatusCardWifiOnly",
+   "title": "\"המחשבים שלי\": יש מקום בסך הכול אבל השני ב-Wi-Fi, \"פיצול דורש חיבור בכבל\"",
+   "titleEn": "\"My computers\": room in total but the second is on Wi-Fi, \"a split needs a cable\"",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "multi": true,
+      "choice": "auto",
+      "placement": {
+       "kind": "none",
+       "why": "split-needs-wired-link"
+      },
+      "rows": [
+       {
+        "id": "this",
+        "state": "self",
+        "role": "idle",
+        "capacityGb": 11.2,
+        "light": false,
+        "busy": false
+       },
+       {
+        "id": "den",
+        "name": "חדר עבודה",
+        "state": "wifi",
+        "role": "idle",
+        "capacityGb": 15.6,
+        "light": false,
+        "busy": false,
+        "rttMs": 22
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cluster-status"
+    }
+   ]
+  },
+  {
+   "id": "ClusterStatusCardLongHebrew",
+   "title": "\"המחשבים שלי\" בטלפון: שמות מחשבים ארוכים בעברית, ארבעה תגים בשורה, והכול נשבר בלי לחרוג מ-390",
+   "titleEn": "\"My computers\" on the phone: long Hebrew computer names, four badges in a row, all wrapping within 390",
+   "route": "#/settings/computer",
+   "viewports": [
+    "phone"
+   ],
+   "height": {
+    "phone": 1000
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "multi": true,
+      "choice": "auto",
+      "placement": {
+       "kind": "split",
+       "nodes": [
+        "this",
+        "b"
+       ],
+       "why": "pooled-wired"
+      },
+      "rows": [
+       {
+        "id": "this",
+        "name": "המחשב הגדול בחדר העבודה של רועי ליד החלון",
+        "state": "self",
+        "role": "part",
+        "capacityGb": 22.4,
+        "light": false,
+        "busy": false
+       },
+       {
+        "id": "b",
+        "name": "מחשב המשחקים החדש של הילדים בסלון",
+        "state": "wired",
+        "role": "part",
+        "capacityGb": 11.8,
+        "light": false,
+        "busy": false,
+        "rttMs": 1
+       },
+       {
+        "id": "c",
+        "name": "הלפטופ הישן של סבתא עם הסוללה החלשה",
+        "state": "wifi",
+        "role": "idle",
+        "capacityGb": 5.5,
+        "light": true,
+        "busy": true,
+        "rttMs": 31
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cluster-status"
+    }
+   ]
+  },
+  {
+   "id": "ClusterStatusCardLoading",
+   "title": "\"המחשבים שלי\", טוען: הכרטיס לא מוצג בכלל עד שהנתונים מגיעים (שאר המסך כרגיל)",
+   "titleEn": "\"My computers\", loading: the card does not show at all until the data arrives (the rest of the page as usual)",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "multi": false,
+      "choice": "auto",
+      "placement": {
+       "kind": "single",
+       "node": "this",
+       "why": "fits"
+      },
+      "rows": []
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "id": "ClusterStatusCardError",
+   "title": "\"המחשבים שלי\", שגיאה: כשהבקשה נכשלת הכרטיס לא מוצג (לא מוצג כלום עד שיש נתונים, בלי הודעה)",
+   "titleEn": "\"My computers\", error: when the request fails the card is hidden (nothing shows until data arrives, no message)",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "error": "cluster discovery failed"
+     },
+     "status": 500
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "id": "ClusterStatusCardEnglish",
+   "title": "\"המחשבים שלי\" באנגלית: \"My computers\", \"Cable\", \"Wi-Fi\", \"Light\" והשורה איפה המודל רץ",
+   "titleEn": "\"My computers\" in English: \"My computers\", \"Cable\", \"Wi-Fi\", \"Light\" and the line on where the model runs",
+   "route": "#/settings/computer",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "multi": true,
+      "choice": "auto",
+      "placement": {
+       "kind": "split",
+       "nodes": [
+        "this",
+        "studio"
+       ],
+       "why": "pooled-wired"
+      },
+      "rows": [
+       {
+        "id": "this",
+        "state": "self",
+        "role": "part",
+        "capacityGb": 22.4,
+        "light": false,
+        "busy": false
+       },
+       {
+        "id": "studio",
+        "name": "Studio",
+        "state": "wired",
+        "role": "part",
+        "capacityGb": 11.8,
+        "light": false,
+        "busy": false,
+        "rttMs": 1
+       },
+       {
+        "id": "laptop",
+        "name": "Laptop",
+        "state": "wifi",
+        "role": "idle",
+        "capacityGb": 9.5,
+        "light": true,
+        "busy": false,
+        "rttMs": 18
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cluster-status"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1391 @@
+{
+ "group": "בריאות המחשב · PC health",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "CpuModelsCardMeasured",
+   "title": "בריאות › \"מודלים על המעבד\": חמישה תפקידים, תוצאת \"למדוד\" אחרונה ושתי בדיקות עברית של המתרגם",
+   "titleEn": "Health › \"CPU models\": five roles, the last \"Measure\" result and two translator Hebrew checks",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1500,
+    "phone": 2100
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/pc-health?*",
+     "method": "GET",
+     "json": {
+      "reading": {
+       "at": "2026-12-12T00:59:00Z",
+       "platform": "win32",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 128849018880,
+         "totalBytes": 511101108224
+        }
+       ],
+       "kesher": [],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 22548578304,
+        "totalBytes": 34359738368
+       },
+       "cpu": {
+        "percent": 14,
+        "temp": 52
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA RTX 4070",
+         "temp": 61,
+         "memUsedBytes": 10093173145,
+         "memTotalBytes": 12884901888
+        }
+       ],
+       "uptimeHours": 30
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "engine": "router",
+      "pinnable": true,
+      "settings": {
+       "enabled": true,
+       "maxGenerating": 2,
+       "ramBudgetMb": 24576,
+       "idleWatchdog": 1,
+       "idleChat": 10,
+       "pinCcd": false,
+       "translatorDevice": "cpu"
+      },
+      "roles": [
+       {
+        "role": "gate",
+        "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 4,
+        "ramMb": 720,
+        "tps": 96.2,
+        "queued": 0
+       },
+       {
+        "role": "chat",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "watchdog",
+        "model": "Qwen3.5-2B-Q4_K_M.gguf",
+        "state": "running",
+        "threads": 7,
+        "ramMb": 1720,
+        "tps": 38.4,
+        "queued": 0
+       },
+       {
+        "role": "translator",
+        "model": "translategemma-4b-it-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 7,
+        "ramMb": 2960,
+        "tps": 21.7,
+        "queued": 1
+       },
+       {
+        "role": "embeddings",
+        "model": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+        "state": "unloaded",
+        "queued": 2
+       }
+      ],
+      "running": 1,
+      "maxGenerating": 2,
+      "ramUsedMb": 5400,
+      "ramBudgetMb": 24576,
+      "threadsBudget": 14,
+      "playing": false,
+      "throttle": "none"
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "method": "GET",
+     "json": {
+      "running": false,
+      "result": {
+       "at": 1797033600000,
+       "ms": 61200,
+       "roles": [
+        {
+         "role": "conductor",
+         "label": "Qwen3.5-0.8B",
+         "firstMs": 420,
+         "alone": 96,
+         "together": 71
+        },
+        {
+         "role": "translator",
+         "label": "translategemma-4b",
+         "firstMs": 1310,
+         "alone": 22,
+         "together": 15
+        },
+        {
+         "role": "task-watch",
+         "label": "Qwen3.5-2B",
+         "firstMs": 880,
+         "alone": 38,
+         "together": 27
+        }
+       ],
+       "gpu": {
+        "alone": 64,
+        "together": 59
+       },
+       "ram": {
+        "freeBeforeMb": 14200,
+        "freeLowestMb": 8900,
+        "usedMb": 5300,
+        "poolMb": 5400
+       }
+      }
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "GET",
+     "json": {
+      "reports": [
+       {
+        "model": "translategemma-4b-it-Q4_K_M.gguf",
+        "average": 88,
+        "failed": 0,
+        "avgMs": 1240,
+        "cases": [
+         {
+          "en": "Open the settings and choose the model",
+          "he": "פתח את ההגדרות ובחר במודל",
+          "score": 70,
+          "issues": [
+           "key word missing: model"
+          ]
+         }
+        ]
+       },
+       {
+        "model": "Qwen3.5-2B-Q4_K_M.gguf",
+        "average": 61,
+        "failed": 1,
+        "avgMs": 900,
+        "cases": []
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.cpu-models"
+    }
+   ]
+  },
+  {
+   "id": "CpuModelsCardGameMode",
+   "title": "מודלים על המעבד במצב משחק: \"כל המודלים כבויים\", \"משחק רץ\" וכל התפקידים \"לא טעון\"",
+   "titleEn": "CPU models in game mode: \"every model is off\", \"A game is running\" and every role \"Not loaded\"",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1500,
+    "phone": 2100
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/pc-health?*",
+     "method": "GET",
+     "json": {
+      "reading": {
+       "at": "2026-12-12T00:59:00Z",
+       "platform": "win32",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 128849018880,
+         "totalBytes": 511101108224
+        }
+       ],
+       "kesher": [],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 22548578304,
+        "totalBytes": 34359738368
+       },
+       "cpu": {
+        "percent": 14,
+        "temp": 52
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA RTX 4070",
+         "temp": 61,
+         "memUsedBytes": 10093173145,
+         "memTotalBytes": 12884901888
+        }
+       ],
+       "uptimeHours": 30
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "engine": "router",
+      "pinnable": true,
+      "settings": {
+       "enabled": true,
+       "maxGenerating": 2,
+       "ramBudgetMb": 24576,
+       "idleWatchdog": 1,
+       "idleChat": 10,
+       "pinCcd": false,
+       "translatorDevice": "cpu"
+      },
+      "roles": [
+       {
+        "role": "gate",
+        "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+        "state": "unloaded",
+        "threads": 4,
+        "ramMb": 720,
+        "tps": 96.2,
+        "queued": 0
+       },
+       {
+        "role": "chat",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "watchdog",
+        "model": "Qwen3.5-2B-Q4_K_M.gguf",
+        "state": "unloaded",
+        "threads": 7,
+        "ramMb": 1720,
+        "tps": 38.4,
+        "queued": 0
+       },
+       {
+        "role": "translator",
+        "model": "translategemma-4b-it-Q4_K_M.gguf",
+        "state": "unloaded",
+        "threads": 7,
+        "ramMb": 2960,
+        "tps": 21.7,
+        "queued": 1
+       },
+       {
+        "role": "embeddings",
+        "model": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+        "state": "unloaded",
+        "queued": 2
+       }
+      ],
+      "running": 0,
+      "maxGenerating": 2,
+      "ramUsedMb": 0,
+      "ramBudgetMb": 24576,
+      "threadsBudget": 14,
+      "playing": true,
+      "throttle": "none",
+      "stopped": true
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "method": "GET",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "GET",
+     "json": {
+      "reports": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.cpu-models"
+    }
+   ]
+  },
+  {
+   "id": "CpuModelsCardThrottled",
+   "title": "מודלים על המעבד בעומס: \"המעבד קרוב לגבול: חצי מהליבות\", שלושה ממתינים במתרגם",
+   "titleEn": "CPU models under load: \"near its limit: half the threads\", three waiting at the translator",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1500,
+    "phone": 2100
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/pc-health?*",
+     "method": "GET",
+     "json": {
+      "reading": {
+       "at": "2026-12-12T00:59:00Z",
+       "platform": "win32",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 128849018880,
+         "totalBytes": 511101108224
+        }
+       ],
+       "kesher": [],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 22548578304,
+        "totalBytes": 34359738368
+       },
+       "cpu": {
+        "percent": 14,
+        "temp": 52
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA RTX 4070",
+         "temp": 61,
+         "memUsedBytes": 10093173145,
+         "memTotalBytes": 12884901888
+        }
+       ],
+       "uptimeHours": 30
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "engine": "router",
+      "pinnable": true,
+      "settings": {
+       "enabled": true,
+       "maxGenerating": 2,
+       "ramBudgetMb": 24576,
+       "idleWatchdog": 1,
+       "idleChat": 10,
+       "pinCcd": false,
+       "translatorDevice": "cpu"
+      },
+      "roles": [
+       {
+        "role": "gate",
+        "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 4,
+        "ramMb": 720,
+        "tps": 96.2,
+        "queued": 0
+       },
+       {
+        "role": "chat",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "watchdog",
+        "model": "Qwen3.5-2B-Q4_K_M.gguf",
+        "state": "running",
+        "threads": 7,
+        "ramMb": 1720,
+        "tps": 38.4,
+        "queued": 0
+       },
+       {
+        "role": "translator",
+        "model": "translategemma-4b-it-Q4_K_M.gguf",
+        "state": "running",
+        "threads": 7,
+        "ramMb": 2960,
+        "tps": 21.7,
+        "queued": 3
+       },
+       {
+        "role": "embeddings",
+        "model": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+        "state": "unloaded",
+        "queued": 2
+       }
+      ],
+      "running": 2,
+      "maxGenerating": 2,
+      "ramUsedMb": 5400,
+      "ramBudgetMb": 24576,
+      "threadsBudget": 14,
+      "playing": false,
+      "throttle": "half"
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "method": "GET",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "GET",
+     "json": {
+      "reports": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.cpu-models"
+    }
+   ]
+  },
+  {
+   "id": "CpuModelsCardOff",
+   "title": "מודלים על המעבד, כבוי ובלי מודלים: \"כבוי: כל מודל קטן רץ בנפרד\" ו\"אין מודל במחשב\" בכל שורה",
+   "titleEn": "CPU models, off and with no models: \"Off: each small model runs on its own\" and \"No model on this computer\" on each row",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1500,
+    "phone": 2100
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/pc-health?*",
+     "method": "GET",
+     "json": {
+      "reading": {
+       "at": "2026-12-12T00:59:00Z",
+       "platform": "win32",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 128849018880,
+         "totalBytes": 511101108224
+        }
+       ],
+       "kesher": [],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 22548578304,
+        "totalBytes": 34359738368
+       },
+       "cpu": {
+        "percent": 14,
+        "temp": 52
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA RTX 4070",
+         "temp": 61,
+         "memUsedBytes": 10093173145,
+         "memTotalBytes": 12884901888
+        }
+       ],
+       "uptimeHours": 30
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "engine": "router",
+      "pinnable": true,
+      "settings": {
+       "enabled": false,
+       "maxGenerating": 2,
+       "ramBudgetMb": 24576,
+       "idleWatchdog": 1,
+       "idleChat": 10,
+       "pinCcd": false,
+       "translatorDevice": "cpu"
+      },
+      "roles": [
+       {
+        "role": "gate",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "watchdog",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "translator",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "embeddings",
+        "state": "unloaded",
+        "queued": 0
+       }
+      ],
+      "running": 0,
+      "maxGenerating": 2,
+      "ramUsedMb": 0,
+      "ramBudgetMb": 24576,
+      "threadsBudget": 14,
+      "playing": false,
+      "throttle": "none"
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "method": "GET",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "GET",
+     "json": {
+      "reports": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.cpu-models"
+    }
+   ]
+  },
+  {
+   "id": "CpuModelsCardSettings",
+   "title": "מודלים על המעבד, ההגדרות פתוחות: מאגר אחד, \"המתרגם רץ על\", \"כמה עונים בבת אחת\" וליבות X3D",
+   "titleEn": "CPU models, settings open: one pool, \"The translator runs on\", \"How many answer at once\" and the X3D cores",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1900,
+    "phone": 2600
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/pc-health?*",
+     "method": "GET",
+     "json": {
+      "reading": {
+       "at": "2026-12-12T00:59:00Z",
+       "platform": "win32",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 128849018880,
+         "totalBytes": 511101108224
+        }
+       ],
+       "kesher": [],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 22548578304,
+        "totalBytes": 34359738368
+       },
+       "cpu": {
+        "percent": 14,
+        "temp": 52
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA RTX 4070",
+         "temp": 61,
+         "memUsedBytes": 10093173145,
+         "memTotalBytes": 12884901888
+        }
+       ],
+       "uptimeHours": 30
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "engine": "router",
+      "pinnable": true,
+      "settings": {
+       "enabled": true,
+       "maxGenerating": 2,
+       "ramBudgetMb": 24576,
+       "idleWatchdog": 1,
+       "idleChat": 10,
+       "pinCcd": false,
+       "translatorDevice": "cpu"
+      },
+      "roles": [
+       {
+        "role": "gate",
+        "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 4,
+        "ramMb": 720,
+        "tps": 96.2,
+        "queued": 0
+       },
+       {
+        "role": "chat",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "watchdog",
+        "model": "Qwen3.5-2B-Q4_K_M.gguf",
+        "state": "running",
+        "threads": 7,
+        "ramMb": 1720,
+        "tps": 38.4,
+        "queued": 0
+       },
+       {
+        "role": "translator",
+        "model": "translategemma-4b-it-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 7,
+        "ramMb": 2960,
+        "tps": 21.7,
+        "queued": 1
+       },
+       {
+        "role": "embeddings",
+        "model": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+        "state": "unloaded",
+        "queued": 2
+       }
+      ],
+      "running": 1,
+      "maxGenerating": 2,
+      "ramUsedMb": 5400,
+      "ramBudgetMb": 24576,
+      "threadsBudget": 14,
+      "playing": false,
+      "throttle": "none"
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "method": "GET",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "GET",
+     "json": {
+      "reports": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.cpu-models"
+    },
+    {
+     "click": "section.cpu-models details summary"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "CpuModelsCardHebrewError",
+   "title": "מודלים על המעבד: \"בדוק עברית\" נכשל, ההודעה האדומה בעברית ארוכה נשברת בתוך הכרטיס בטלפון",
+   "titleEn": "CPU models: \"Check Hebrew\" failed, the long red Hebrew message wraps inside the card on the phone",
+   "route": "#/health",
+   "viewports": [
+    "phone"
+   ],
+   "height": {},
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/pc-health?*",
+     "method": "GET",
+     "json": {
+      "reading": {
+       "at": "2026-12-12T00:59:00Z",
+       "platform": "win32",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 128849018880,
+         "totalBytes": 511101108224
+        }
+       ],
+       "kesher": [],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 22548578304,
+        "totalBytes": 34359738368
+       },
+       "cpu": {
+        "percent": 14,
+        "temp": 52
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA RTX 4070",
+         "temp": 61,
+         "memUsedBytes": 10093173145,
+         "memTotalBytes": 12884901888
+        }
+       ],
+       "uptimeHours": 30
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "engine": "router",
+      "pinnable": true,
+      "settings": {
+       "enabled": true,
+       "maxGenerating": 2,
+       "ramBudgetMb": 24576,
+       "idleWatchdog": 1,
+       "idleChat": 10,
+       "pinCcd": false,
+       "translatorDevice": "cpu"
+      },
+      "roles": [
+       {
+        "role": "gate",
+        "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 4,
+        "ramMb": 720,
+        "tps": 96.2,
+        "queued": 0
+       },
+       {
+        "role": "chat",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "watchdog",
+        "model": "Qwen3.5-2B-Q4_K_M.gguf",
+        "state": "running",
+        "threads": 7,
+        "ramMb": 1720,
+        "tps": 38.4,
+        "queued": 0
+       },
+       {
+        "role": "translator",
+        "model": "translategemma-4b-it-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 7,
+        "ramMb": 2960,
+        "tps": 21.7,
+        "queued": 1
+       },
+       {
+        "role": "embeddings",
+        "model": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+        "state": "unloaded",
+        "queued": 2
+       }
+      ],
+      "running": 1,
+      "maxGenerating": 2,
+      "ramUsedMb": 5400,
+      "ramBudgetMb": 24576,
+      "threadsBudget": 14,
+      "playing": false,
+      "throttle": "none"
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "method": "GET",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "GET",
+     "json": {
+      "reports": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "POST",
+     "status": 500,
+     "json": {
+      "error": "המתרגם לא נטען: אין מספיק זיכרון פנוי במחשב כרגע. סגור תוכנות כבדות או הקטן את תקציב הזיכרון ונסה שוב."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.cpu-models"
+    },
+    {
+     "click": "section.cpu-models .cpu-bench >> nth=1 >> button"
+    },
+    {
+     "wait": "section.cpu-models .error"
+    }
+   ]
+  },
+  {
+   "id": "CpuModelsCardLoading",
+   "title": "מודלים על המעבד, טוען: הכרטיס לא מוצג בכלל עד שהנתונים מגיעים (שאר מסך הבריאות כרגיל)",
+   "titleEn": "CPU models, loading: the card does not show at all until the data arrives (the rest of Health as usual)",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/pc-health?*",
+     "method": "GET",
+     "json": {
+      "reading": {
+       "at": "2026-12-12T00:59:00Z",
+       "platform": "win32",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 128849018880,
+         "totalBytes": 511101108224
+        }
+       ],
+       "kesher": [],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 22548578304,
+        "totalBytes": 34359738368
+       },
+       "cpu": {
+        "percent": 14,
+        "temp": 52
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA RTX 4070",
+         "temp": 61,
+         "memUsedBytes": 10093173145,
+         "memTotalBytes": 12884901888
+        }
+       ],
+       "uptimeHours": 30
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "engine": "router",
+      "pinnable": true,
+      "settings": {
+       "enabled": true,
+       "maxGenerating": 2,
+       "ramBudgetMb": 24576,
+       "idleWatchdog": 1,
+       "idleChat": 10,
+       "pinCcd": false,
+       "translatorDevice": "cpu"
+      },
+      "roles": [
+       {
+        "role": "gate",
+        "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 4,
+        "ramMb": 720,
+        "tps": 96.2,
+        "queued": 0
+       },
+       {
+        "role": "chat",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "watchdog",
+        "model": "Qwen3.5-2B-Q4_K_M.gguf",
+        "state": "running",
+        "threads": 7,
+        "ramMb": 1720,
+        "tps": 38.4,
+        "queued": 0
+       },
+       {
+        "role": "translator",
+        "model": "translategemma-4b-it-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 7,
+        "ramMb": 2960,
+        "tps": 21.7,
+        "queued": 1
+       },
+       {
+        "role": "embeddings",
+        "model": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+        "state": "unloaded",
+        "queued": 2
+       }
+      ],
+      "running": 1,
+      "maxGenerating": 2,
+      "ramUsedMb": 5400,
+      "ramBudgetMb": 24576,
+      "threadsBudget": 14,
+      "playing": false,
+      "throttle": "none"
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "method": "GET",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "GET",
+     "json": {
+      "reports": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".health-score"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "CpuModelsCardError",
+   "title": "מודלים על המעבד, שגיאה או לא זמין: הכרטיס לא מוצג (לא מוצג כלום עד שיש נתונים, בלי הודעה)",
+   "titleEn": "CPU models, error or unavailable: the card is hidden (nothing shows until data arrives, no message)",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/pc-health?*",
+     "method": "GET",
+     "json": {
+      "reading": {
+       "at": "2026-12-12T00:59:00Z",
+       "platform": "win32",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 128849018880,
+         "totalBytes": 511101108224
+        }
+       ],
+       "kesher": [],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 22548578304,
+        "totalBytes": 34359738368
+       },
+       "cpu": {
+        "percent": 14,
+        "temp": 52
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA RTX 4070",
+         "temp": 61,
+         "memUsedBytes": 10093173145,
+         "memTotalBytes": 12884901888
+        }
+       ],
+       "uptimeHours": 30
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "method": "GET",
+     "json": {
+      "error": "cpu pool failed"
+     },
+     "status": 500
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "method": "GET",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "GET",
+     "json": {
+      "reports": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".health-score"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "CpuModelsCardEnglish",
+   "title": "מודלים על המעבד באנגלית: \"CPU models\", \"Answering\", \"Loaded\", \"Unload\" ו-\"Measure\"",
+   "titleEn": "CPU models in English: \"CPU models\", \"Answering\", \"Loaded\", \"Unload\" and \"Measure\"",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1500,
+    "phone": 2100
+   },
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/pc-health?*",
+     "method": "GET",
+     "json": {
+      "reading": {
+       "at": "2026-12-12T00:59:00Z",
+       "platform": "win32",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 128849018880,
+         "totalBytes": 511101108224
+        }
+       ],
+       "kesher": [],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 22548578304,
+        "totalBytes": 34359738368
+       },
+       "cpu": {
+        "percent": 14,
+        "temp": 52
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA RTX 4070",
+         "temp": 61,
+         "memUsedBytes": 10093173145,
+         "memTotalBytes": 12884901888
+        }
+       ],
+       "uptimeHours": 30
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "engine": "router",
+      "pinnable": true,
+      "settings": {
+       "enabled": true,
+       "maxGenerating": 2,
+       "ramBudgetMb": 24576,
+       "idleWatchdog": 1,
+       "idleChat": 10,
+       "pinCcd": false,
+       "translatorDevice": "cpu"
+      },
+      "roles": [
+       {
+        "role": "gate",
+        "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 4,
+        "ramMb": 720,
+        "tps": 96.2,
+        "queued": 0
+       },
+       {
+        "role": "chat",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "watchdog",
+        "model": "Qwen3.5-2B-Q4_K_M.gguf",
+        "state": "running",
+        "threads": 7,
+        "ramMb": 1720,
+        "tps": 38.4,
+        "queued": 0
+       },
+       {
+        "role": "translator",
+        "model": "translategemma-4b-it-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 7,
+        "ramMb": 2960,
+        "tps": 21.7,
+        "queued": 1
+       },
+       {
+        "role": "embeddings",
+        "model": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+        "state": "unloaded",
+        "queued": 2
+       }
+      ],
+      "running": 1,
+      "maxGenerating": 2,
+      "ramUsedMb": 5400,
+      "ramBudgetMb": 24576,
+      "threadsBudget": 14,
+      "playing": false,
+      "throttle": "none"
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "method": "GET",
+     "json": {
+      "running": false,
+      "result": {
+       "at": 1797033600000,
+       "ms": 61200,
+       "roles": [
+        {
+         "role": "conductor",
+         "label": "Qwen3.5-0.8B",
+         "firstMs": 420,
+         "alone": 96,
+         "together": 71
+        },
+        {
+         "role": "translator",
+         "label": "translategemma-4b",
+         "firstMs": 1310,
+         "alone": 22,
+         "together": 15
+        },
+        {
+         "role": "task-watch",
+         "label": "Qwen3.5-2B",
+         "firstMs": 880,
+         "alone": 38,
+         "together": 27
+        }
+       ],
+       "gpu": {
+        "alone": 64,
+        "together": 59
+       },
+       "ram": {
+        "freeBeforeMb": 14200,
+        "freeLowestMb": 8900,
+        "usedMb": 5300,
+        "poolMb": 5400
+       }
+      }
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "GET",
+     "json": {
+      "reports": [
+       {
+        "model": "translategemma-4b-it-Q4_K_M.gguf",
+        "average": 88,
+        "failed": 0,
+        "avgMs": 1240,
+        "cases": [
+         {
+          "en": "Open the settings and choose the model",
+          "he": "פתח את ההגדרות ובחר במודל",
+          "score": 70,
+          "issues": [
+           "key word missing: model"
+          ]
+         }
+        ]
+       },
+       {
+        "model": "Qwen3.5-2B-Q4_K_M.gguf",
+        "average": 61,
+        "failed": 1,
+        "avgMs": 900,
+        "cases": []
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.cpu-models"
+    }
+   ]
+  }
+ ]
+}
