@@ -9,7 +9,8 @@ import type { AgentTool } from "@kesher/agent";
  * name and description and load one with `use_skill` when it fits.
  *
  * They live in KesherAI's skills folder; a code session also sees the
- * project's own `.claude/skills` and `.kesher/skills`. They can be written
+ * project's own `.kesher/skills`, `.claude/skills` and `docs/skills` (a repo's
+ * how-tos, loaded only when needed). They can be written
  * here or installed from GitHub (only their files are copied; nothing runs).
  */
 
@@ -55,7 +56,7 @@ export class SkillStore {
   }
 
   private roots(workspace?: string): string[] {
-    return [this.dir, ...(workspace ? [join(workspace, ".kesher", "skills"), join(workspace, ".claude", "skills")] : []), ...this.extra()];
+    return [this.dir, ...(workspace ? [join(workspace, ".kesher", "skills"), join(workspace, ".claude", "skills"), join(workspace, "docs", "skills")] : []), ...this.extra()];
   }
 
   /**

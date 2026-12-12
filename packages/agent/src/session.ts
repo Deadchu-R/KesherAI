@@ -95,6 +95,7 @@ import { stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
 import { displayPath, resolveForTool } from "./workspace.js";
 import { OUTLINE_MIN_LINES, ReadMemo, fileOutline } from "./read-memo.js";
+import { PathRules } from "./path-rules.js";
 import { neutralizeLinks } from "./answer-links.js";
 
 /**
@@ -579,6 +580,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private nudgedCommands = new Set<string>();
   /** What read_file returned in this session (a repeated identical read of an unchanged file gets a note; read-memo.ts). */
   private readMemo = new ReadMemo();
+  /** The project's path-scoped rules (path-rules.ts), told once each when a file tool first touches their paths. */
+  private pathRules?: PathRules;
   /** The tool results sent to the model in full on its last call (see fitContext). */
   private sentInFull = new Set<string>();
   /**
@@ -2687,7 +2690,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         ...(out.surface ? { surface: out.surface } : {}),
       });
       const feedback = await this.hooks?.postTool?.({ name: call.name, input: runInput }, { ok: true, output }).catch(() => undefined);
-      const told = editNote ? `${editNote}\n${output}` : output;
+      const rules = this.workspace && typeof runInput.path === "string" ? await (this.pathRules ??= new PathRules(this.workspace)).noteFor(runInput.path).catch(() => "") : "";
+      const told = `${editNote ? `${editNote}\n${output}` : output}${rules ? `\n\n${rules}` : ""}`;
       if (feedback) {
         this.push({ type: "note", text: "A plugin's PostToolUse hook gave the agent feedback on this result." });
         return `${told}\n\n[A plugin hook says about this result] ${feedback}`;
