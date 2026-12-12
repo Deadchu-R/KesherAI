@@ -10,8 +10,8 @@
    ],
    "locale": "he",
    "id": "AppMenuDefault",
-   "title": "תפריט ☰: שלושה חלקים כמו בתפריט הצדדי — פעולות ראשיות, חמישה כלים מוצמדים בצבעי הקבוצה, וקיצורי דרך (Gmail ↗, יומן ↗); אחריהם עריכה, הגדרות ומחשבים",
-   "titleEn": "☰ menu: as in the sidebar — main actions, five pinned tools in group colours, shortcuts (Gmail ↗, Calendar ↗); then Edit, Settings, Computers",
+   "title": "תפריט ☰: שלושה חלקים — פעולות ראשיות, חמישה כלים מוצמדים בצבעי קבוצת העמוד שלהם (create/work/assistant/system), וקיצורי דרך; אחריהם עריכה, הגדרות ומחשבים",
+       "titleEn": "☰ menu: three parts — main actions, five pinned tools coloured by their page group (create/work/assistant/system), and shortcuts; then Edit, Settings, Computers",
    "route": "#/",
    "height": {
     "desktop": 1000,
