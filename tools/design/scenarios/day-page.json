@@ -10,8 +10,8 @@
    ],
    "locale": "he",
    "id": "DayDefault",
-   "title": "היום שלי: \"מתעד את היום\", ‹ תאריך ›, לשוניות, \"מה עשית\" עם שעות, פגישות, \"משימות שעלו\", אנשים ופרויקטים וציר זמן",
-   "titleEn": "My day: \"Recording your day\", ‹ date ›, tabs, \"What you did\" with times, meetings, \"Things to do\", people & projects and a timeline",
+       "title": "היום שלי: מתעד, ‹תאריך›, לשוניות, מה עשית עם שעות, פגישות, משימות, אנשים ופרויקטים, ציר זמן; רנדר קליל: פולרים מושהים, רשימות בחלקים, Markdown בזיכרון",
+       "titleEn": "My day: recording, ‹date›, tabs, what you did with times, meetings, actions, people & projects, timeline; lighter renderer: pollers pause, chunked lists, memoised Markdown",
    "route": "#/day",
    "height": {
     "desktop": 1100,
