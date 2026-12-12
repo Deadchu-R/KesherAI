@@ -447,33 +447,259 @@
    ]
   },
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "ComposerBarModelsError",
-   "title": "שורת הכתיבה כשהמחשב לא עונה על רשימת המודלים: השורה נשארת שלמה, בלי שגיאה בתוכה (פס \"מתחבר מחדש\" למעלה)",
-   "titleEn": "The composer row when the PC does not answer the model list: the row stays whole, no error inside it (the reconnecting strip above)",
-   "route": "#/",
-   "height": {
-    "desktop": 800,
-    "phone": 900
-   },
-   "mocks": [
-    {
-     "url": "**/api/models",
-     "abort": true
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ComposerBarModelsError",
+       "title": "שורת הכתיבה כשהמחשב לא עונה על רשימת המודלים: השורה נשארת שלמה, בלי שגיאה בתוכה (פס \"מתחבר מחדש\" למעלה)",
+       "titleEn": "The composer row when the PC does not answer the model list: the row stays whole, no error inside it (the reconnecting strip above)",
+       "route": "#/",
+       "height": {
+        "desktop": 800,
+        "phone": 900
+       },
+       "mocks": [
+        {
+         "url": "**/api/models",
+         "abort": true
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".home-composer .box-bar"
+        },
+        {
+         "waitMs": 500
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ComposerBarTeamCheck",
+       "title": "תפריט המודל עם בדיקת צוות לצ'אט: השורה 'בדיקת צוות' והכפתורים לפי הגדרות / פעיל / כבוי, מתחת לבחירת המודלים",
+       "titleEn": "The model menu with team check for this chat: the Team check row and the Settings / On / Off buttons, under the model picker",
+       "route": "#/c/c2",
+       "height": {
+        "desktop": 800,
+        "phone": 1000
+       },
+       "mocks": [
+        {
+         "url": "**/api/conversations/c2",
+         "method": "GET",
+         "json": {
+          "id": "c2",
+          "projectId": null,
+          "title": "תיקון בדיקות",
+          "kind": "code",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": {
+           "$ago": "30m"
+          },
+          "updatedAt": {
+           "$ago": "2m"
+          },
+          "messageCount": 2,
+          "session": {
+           "id": "c2",
+           "status": "idle",
+           "modelId": "llamacpp/Qwen3.8-27B-Q4",
+           "mode": "auto-edit",
+           "pendingApprovals": [],
+           "pendingQuestions": [],
+           "canUndo": false,
+           "grants": [],
+           "queued": [],
+           "contextTokens": 32768
+          },
+          "events": [
+           {
+            "seq": 1,
+            "at": {
+             "$ago": "6m"
+            },
+            "type": "user",
+            "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity"
+           },
+           {
+            "seq": 2,
+            "at": {
+             "$ago": "5m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "הנה סקריפט קצר."
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/conversations/c2/helpers",
+         "json": {
+          "runs": [],
+          "agents": []
+         }
+        },
+        {
+         "url": "**/api/comfy/live",
+         "json": {
+          "installed": false,
+          "up": false,
+          "managed": false,
+          "running": 0,
+          "pending": 0
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".box .box-bar"
+        },
+        {
+         "waitMs": 400
+        },
+        {
+         "click": ".model-chip"
+        },
+        {
+         "wait": ".model-pop"
+        },
+        {
+         "waitMs": 300
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ComposerBarRunOn",
+       "title": "תפריט המודל עם בחירת מחשב לצ'אט: השורה 'עבודה כבדה' והכפתורים אוטומטי / המחשב הזה / מחשב אחר, כשיש התקנים מחוברים",
+       "titleEn": "The model menu with per-chat computer choice: the Heavy work row and Auto / This computer / another device buttons, when devices are connected",
+       "route": "#/c/c2",
+       "height": {
+        "desktop": 800,
+        "phone": 1100
+       },
+       "mocks": [
+        {
+         "url": "**/api/models",
+         "json": {
+          "models": [
+           {
+            "id": "llamacpp/Qwen3.8-27B-Q4",
+            "name": "Qwen3.8 27B",
+            "providerId": "llamacpp",
+            "providerModelId": "Qwen3.8-27B-Q4",
+            "category": "chat",
+            "location": "local"
+           },
+           {
+            "id": "device-strong-pc/llamacpp/Qwen3.8-27B-Q4",
+            "name": "Qwen3.8 27B",
+            "providerId": "device-strong-pc",
+            "providerModelId": "llamacpp/Qwen3.8-27B-Q4",
+            "category": "chat",
+            "location": "server"
+           }
+          ],
+          "errors": []
+         }
+        },
+        {
+         "url": "**/api/conversations/c2",
+         "method": "GET",
+         "json": {
+          "id": "c2",
+          "projectId": null,
+          "title": "תיקון בדיקות",
+          "kind": "code",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": {
+           "$ago": "30m"
+          },
+          "updatedAt": {
+           "$ago": "2m"
+          },
+          "messageCount": 2,
+          "session": {
+           "id": "c2",
+           "status": "idle",
+           "modelId": "llamacpp/Qwen3.8-27B-Q4",
+           "mode": "auto-edit",
+           "pendingApprovals": [],
+           "pendingQuestions": [],
+           "canUndo": false,
+           "grants": [],
+           "queued": [],
+           "contextTokens": 32768
+          },
+          "events": [
+           {
+            "seq": 1,
+            "at": {
+             "$ago": "6m"
+            },
+            "type": "user",
+            "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity"
+           },
+           {
+            "seq": 2,
+            "at": {
+             "$ago": "5m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "הנה סקריפט קצר."
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/conversations/c2/helpers",
+         "json": {
+          "runs": [],
+          "agents": []
+         }
+        },
+        {
+         "url": "**/api/comfy/live",
+         "json": {
+          "installed": false,
+          "up": false,
+          "managed": false,
+          "running": 0,
+          "pending": 0
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".box .box-bar"
+        },
+        {
+         "waitMs": 400
+        },
+        {
+         "click": ".model-chip"
+        },
+        {
+         "wait": ".model-pop"
+        },
+        {
+         "waitMs": 300
+        }
+       ]
+      }
+     ]
     }
-   ],
-   "steps": [
-    {
-     "wait": ".home-composer .box-bar"
-    },
-    {
-     "waitMs": 500
-    }
-   ]
-  }
- ]
-}
