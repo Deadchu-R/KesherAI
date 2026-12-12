@@ -123,183 +123,308 @@
       ]
     },
     {
-      "id": "ChatTuneModel",
-      "title": "צ'אט: \"כוונן את המודל למחשב הזה\" — כלי tune_model: שורת תוצאה (כמה שכבות מומחים על המעבד), וסירוב רגוע עם הטקסט של מצב משחק",
-      "titleEn": "Chat: \"tune this model for this PC\" — the tune_model tool: a result line (expert layers on the processor) and a calm refusal with the game-mode text",
-      "route": "#/c/c1",
-      "height": {
-        "desktop": 700,
-        "phone": 800
-      },
-      "viewports": [
-        "desktop",
-        "phone"
-      ],
-      "mocks": [
-        {
-          "url": "**/api/conversations/c1",
-          "json": {
-            "id": "c1",
-            "projectId": null,
-            "title": "כוונון מודל",
-            "kind": "chat",
-            "modelId": "llamacpp/Qwen4-35B-A3B-Q4",
-            "mode": "ask",
-            "createdAt": {
-              "$ago": "4m"
+            "id": "ChatTuneModel",
+            "title": "צ'אט: \"כוונן את המודל למחשב הזה\" — כלי tune_model: שורת תוצאה (כמה שכבות מומחים על המעבד), וסירוב רגוע עם הטקסט של מצב משחק",
+            "titleEn": "Chat: \"tune this model for this PC\" — the tune_model tool: a result line (expert layers on the processor) and a calm refusal with the game-mode text",
+            "route": "#/c/c1",
+            "height": {
+              "desktop": 700,
+              "phone": 800
             },
-            "updatedAt": {
-              "$ago": "1m"
-            },
-            "messageCount": 2,
-            "session": {
-              "id": "c1",
-              "status": "idle",
-              "modelId": "llamacpp/Qwen4-35B-A3B-Q4",
-              "mode": "ask",
-              "pendingApprovals": [],
-              "pendingQuestions": [],
-              "canUndo": false,
-              "grants": [],
-              "queued": [],
-              "contextTokens": 32768
-            },
-            "events": [
+            "viewports": [
+              "desktop",
+              "phone"
+            ],
+            "mocks": [
               {
-                "seq": 1,
-                "at": {
-                  "$ago": "3m"
-                },
-                "type": "user",
-                "text": "תכוונן את Qwen4-35B-A3B למחשב הזה"
-              },
-              {
-                "seq": 2,
-                "at": {
-                  "$ago": "3m"
-                },
-                "type": "tool_call",
-                "callId": "t1",
-                "name": "tune_model",
-                "input": {
-                  "model": "Qwen4-35B-A3B-Q4",
-                  "measure": false
+                "url": "**/api/conversations/c1",
+                "json": {
+                  "id": "c1",
+                  "projectId": null,
+                  "title": "כוונון מודל",
+                  "kind": "chat",
+                  "modelId": "llamacpp/Qwen4-35B-A3B-Q4",
+                  "mode": "ask",
+                  "createdAt": {
+                    "$ago": "4m"
+                  },
+                  "updatedAt": {
+                    "$ago": "1m"
+                  },
+                  "messageCount": 2,
+                  "session": {
+                    "id": "c1",
+                    "status": "idle",
+                    "modelId": "llamacpp/Qwen4-35B-A3B-Q4",
+                    "mode": "ask",
+                    "pendingApprovals": [],
+                    "pendingQuestions": [],
+                    "canUndo": false,
+                    "grants": [],
+                    "queued": [],
+                    "contextTokens": 32768
+                  },
+                  "events": [
+                    {
+                      "seq": 1,
+                      "at": {
+                        "$ago": "3m"
+                      },
+                      "type": "user",
+                      "text": "תכוונן את Qwen4-35B-A3B למחשב הזה"
+                    },
+                    {
+                      "seq": 2,
+                      "at": {
+                        "$ago": "3m"
+                      },
+                      "type": "tool_call",
+                      "callId": "t1",
+                      "name": "tune_model",
+                      "input": {
+                        "model": "Qwen4-35B-A3B-Q4",
+                        "measure": false
+                      }
+                    },
+                    {
+                      "seq": 3,
+                      "at": {
+                        "$ago": "3m"
+                      },
+                      "type": "tool_result",
+                      "callId": "t1",
+                      "name": "tune_model",
+                      "ok": true,
+                      "output": "Tuned Qwen4-35B-A3B-Q4_K_M.gguf: 22 expert layers on the processor. 22 of 48 expert layers stay on the processor, the rest on the graphics card (24 GB). Not measured."
+                    },
+                    {
+                      "seq": 4,
+                      "at": {
+                        "$ago": "2m"
+                      },
+                      "type": "assistant",
+                      "turn": 1,
+                      "text": "כוונתי: 22 מתוך 48 שכבות המומחים נשארות על המעבד והשאר על כרטיס המסך. לא מדדתי, זו תוכנית מהכותרת של הקובץ. אפשר לבקש \"תמדוד גם\" (כמה דקות, לא בזמן משחק)."
+                    },
+                    {
+                      "seq": 5,
+                      "at": {
+                        "$ago": "1m"
+                      },
+                      "type": "user",
+                      "text": "תמדוד גם, אני משחק עכשיו"
+                    },
+                    {
+                      "seq": 6,
+                      "at": {
+                        "$ago": "1m"
+                      },
+                      "type": "tool_call",
+                      "callId": "t2",
+                      "name": "tune_model",
+                      "input": {
+                        "model": "Qwen4-35B-A3B-Q4",
+                        "measure": true
+                      }
+                    },
+                    {
+                      "seq": 7,
+                      "at": {
+                        "$ago": "1m"
+                      },
+                      "type": "tool_result",
+                      "callId": "t2",
+                      "name": "tune_model",
+                      "ok": true,
+                      "output": "Not now: A game is running (Game.exe): the tuning waits until it closes. / משחק פועל: הכוונון מחכה עד שהוא נסגר."
+                    },
+                    {
+                      "seq": 8,
+                      "at": {
+                        "$ago": "30s"
+                      },
+                      "type": "assistant",
+                      "turn": 2,
+                      "text": "משחק פועל, אז המדידה לא התחילה והמודלים נשארים סגורים. הכוונון שנשמר לא השתנה. אגיד לך כשהמשחק ייסגר."
+                    }
+                  ]
                 }
               },
               {
-                "seq": 3,
-                "at": {
-                  "$ago": "3m"
-                },
-                "type": "tool_result",
-                "callId": "t1",
-                "name": "tune_model",
-                "ok": true,
-                "output": "Tuned Qwen4-35B-A3B-Q4_K_M.gguf: 22 expert layers on the processor. 22 of 48 expert layers stay on the processor, the rest on the graphics card (24 GB). Not measured."
-              },
-              {
-                "seq": 4,
-                "at": {
-                  "$ago": "2m"
-                },
-                "type": "assistant",
-                "turn": 1,
-                "text": "כוונתי: 22 מתוך 48 שכבות המומחים נשארות על המעבד והשאר על כרטיס המסך. לא מדדתי, זו תוכנית מהכותרת של הקובץ. אפשר לבקש \"תמדוד גם\" (כמה דקות, לא בזמן משחק)."
-              },
-              {
-                "seq": 5,
-                "at": {
-                  "$ago": "1m"
-                },
-                "type": "user",
-                "text": "תמדוד גם, אני משחק עכשיו"
-              },
-              {
-                "seq": 6,
-                "at": {
-                  "$ago": "1m"
-                },
-                "type": "tool_call",
-                "callId": "t2",
-                "name": "tune_model",
-                "input": {
-                  "model": "Qwen4-35B-A3B-Q4",
-                  "measure": true
+                "url": "**/api/timers*",
+                "json": {
+                  "timers": []
                 }
               },
               {
-                "seq": 7,
-                "at": {
-                  "$ago": "1m"
-                },
-                "type": "tool_result",
-                "callId": "t2",
-                "name": "tune_model",
-                "ok": true,
-                "output": "Not now: A game is running (Game.exe): the tuning waits until it closes. / משחק פועל: הכוונון מחכה עד שהוא נסגר."
+                "url": "**/api/conversations/c1/helpers",
+                "json": {
+                  "runs": [],
+                  "agents": []
+                }
               },
               {
-                "seq": 8,
-                "at": {
-                  "$ago": "30s"
-                },
-                "type": "assistant",
-                "turn": 2,
-                "text": "משחק פועל, אז המדידה לא התחילה והמודלים נשארים סגורים. הכוונון שנשמר לא השתנה. אגיד לך כשהמשחק ייסגר."
+                "url": "**/api/conversations/c1/events*",
+                "json": null
+              },
+              {
+                "url": "**/api/light-profile",
+                "json": {
+                  "on": false,
+                  "enabled": true,
+                  "apps": [],
+                  "unloaded": [],
+                  "freed": [],
+                  "waits": [],
+                  "settings": {
+                    "enabled": true,
+                    "unloadGpu": true,
+                    "keepCpuPool": false,
+                    "pauseInbox": true,
+                    "reloadWhenDone": true,
+                    "programs": {}
+                  }
+                }
+              }
+            ],
+            "steps": [
+              {
+                "wait": ".chat-events, .events, main"
+              },
+              {
+                "waitMs": 400
+              }
+            ],
+            "phoneSteps": [
+              {
+                "wait": ".models-back-line"
               }
             ]
+          },
+          {
+            "id": "MoeTuneInChatSurface",
+            "title": "משטח בתוך הצ'אט: כפתור \"כוונון למחשב הזה\", תיבת \"למדוד גם\", ההסבר ושורת התוצאה בכרטיס הודעה, בלי ניווט לדף המודלים",
+            "titleEn": "In-chat surface: \"Tune for this PC\" button, \"Also measure\" checkbox, explanation and result line inside a message card, no navigation to Models",
+            "route": "#/c/c2",
+            "height": {
+              "desktop": 720,
+              "phone": 900
+            },
+            "viewports": [
+              "desktop",
+              "phone"
+            ],
+            "mocks": [
+              {
+                "url": "**/api/conversations/c2",
+                "json": {
+                  "id": "c2",
+                  "projectId": null,
+                  "title": "כוונון MoE בצ'אט",
+                  "kind": "chat",
+                  "modelId": "llamacpp/Qwen4-35B-A3B-Q4",
+                  "mode": "ask",
+                  "createdAt": { "$ago": "6m" },
+                  "updatedAt": { "$ago": "30s" },
+                  "messageCount": 2,
+                  "session": {
+                    "id": "c2",
+                    "status": "idle",
+                    "modelId": "llamacpp/Qwen4-35B-A3B-Q4",
+                    "mode": "ask",
+                    "pendingApprovals": [],
+                    "pendingQuestions": [],
+                    "canUndo": false,
+                    "grants": [],
+                    "queued": [],
+                    "contextTokens": 32768
+                  },
+                  "events": [
+                    {
+                      "seq": 1,
+                      "at": { "$ago": "5m" },
+                      "type": "user",
+                      "text": "תן לי לכוונן את Qwen4-35B-A3B ישירות כאן"
+                    },
+                    {
+                      "seq": 2,
+                      "at": { "$ago": "4m" },
+                      "type": "assistant",
+                      "turn": 1,
+                      "text": "הנה המשטח שמאפשר לכוונן בלי לעבור לדף המודלים:",
+                      "surface": {
+                        "kind": "moe-tune",
+                        "props": {
+                          "path": "D:/Models/chat/Qwen4-35B-A3B-Q4_K_M.gguf",
+                          "name": "Qwen4-35B-A3B-Q4_K_M.gguf"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "url": "**/api/models/moe-tune",
+                "method": "GET",
+                "json": {
+                  "saved": {
+                    "Qwen4-35B-A3B-Q4_K_M.gguf": {
+                      "at": { "$ago": "2m" },
+                      "build": "b9999",
+                      "nCpuMoe": 22,
+                      "source": "sweep",
+                      "tg": 74,
+                      "pp": 610,
+                      "fits": true,
+                      "rows": [],
+                      "reason": { "he": "", "en": "" }
+                    }
+                  },
+                  "build": "b9999",
+                  "run": null
+                }
+              },
+              {
+                "url": "**/api/timers*",
+                "json": { "timers": [] }
+              },
+              {
+                "url": "**/api/conversations/c2/helpers",
+                "json": { "runs": [], "agents": [] }
+              },
+              {
+                "url": "**/api/conversations/c2/events*",
+                "json": null
+              },
+              {
+                "url": "**/api/light-profile",
+                "json": {
+                  "on": false,
+                  "enabled": true,
+                  "apps": [],
+                  "unloaded": [],
+                  "freed": [],
+                  "waits": [],
+                  "settings": {
+                    "enabled": true,
+                    "unloadGpu": true,
+                    "keepCpuPool": false,
+                    "pauseInbox": true,
+                    "reloadWhenDone": true,
+                    "programs": {}
+                  }
+                }
+              }
+            ],
+            "steps": [
+              { "wait": ".chat-events, .events, main" },
+              { "wait": "[data-testid=moe-tune]" },
+              { "waitMs": 400 }
+            ],
+            "phoneSteps": [
+              { "wait": "[data-testid=moe-tune]" },
+              { "waitMs": 400 }
+            ]
           }
-        },
-        {
-          "url": "**/api/timers*",
-          "json": {
-            "timers": []
-          }
-        },
-        {
-          "url": "**/api/conversations/c1/helpers",
-          "json": {
-            "runs": [],
-            "agents": []
-          }
-        },
-        {
-          "url": "**/api/conversations/c1/events*",
-          "json": null
-        },
-        {
-          "url": "**/api/light-profile",
-          "json": {
-            "on": false,
-            "enabled": true,
-            "apps": [],
-            "unloaded": [],
-            "freed": [],
-            "waits": [],
-            "settings": {
-              "enabled": true,
-              "unloadGpu": true,
-              "keepCpuPool": false,
-              "pauseInbox": true,
-              "reloadWhenDone": true,
-              "programs": {}
-            }
-          }
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".chat-events, .events, main"
-        },
-        {
-          "waitMs": 400
-        }
-      ],
-      "phoneSteps": [
-        {
-          "wait": ".models-back-line"
-        }
-      ]
-    }
-  ]
-}
+        ]
+      }
