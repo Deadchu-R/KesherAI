@@ -1,0 +1,48 @@
+{
+  "group": "משטחים · Surfaces",
+  "target": "app",
+  "boards": [
+    {
+      "id": "SurfaceContextHebrew",
+      "title": "SurfaceContext: כיוון עברית עם dir=rtl ו-lang=he על ה-root, תוכן מיושר לימין",
+      "titleEn": "SurfaceContext: Hebrew direction with dir=rtl and lang=he on root, content right-aligned",
+      "route": "#/chat",
+      "height": {
+        "desktop": 320,
+        "phone": 360
+      },
+      "mocks": [],
+      "steps": [
+        { "wait": "[dir='rtl']" }
+      ]
+    },
+    {
+      "id": "SurfaceContextEnglish",
+      "title": "SurfaceContext: כיוון אנגלית עם dir=ltr ו-lang=en על ה-root, תוכן מיושר לשמאל",
+      "titleEn": "SurfaceContext: English direction with dir=ltr and lang=en on root, content left-aligned",
+      "route": "#/chat?lang=en",
+      "height": {
+        "desktop": 320,
+        "phone": 360
+      },
+      "mocks": [],
+      "steps": [
+        { "wait": "[dir='ltr']" }
+      ]
+    },
+    {
+      "id": "SurfaceContextMixed",
+      "title": "SurfaceContext: בלוק בעברית בתוך שיחה באנגלית שומר על dir=rtl מקומי",
+      "titleEn": "SurfaceContext: Hebrew block inside an English chat keeps its own dir=rtl",
+      "route": "#/chat?lang=en",
+      "height": {
+        "desktop": 400,
+        "phone": 440
+      },
+      "mocks": [],
+      "steps": [
+        { "wait": ".message[dir='rtl']" }
+      ]
+    }
+  ]
+}
