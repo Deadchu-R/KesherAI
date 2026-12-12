@@ -1,0 +1,169 @@
+{
+  "group": "צ'אט · Chat",
+  "target": "app",
+  "boards": [
+    {
+      "id": "StatusSurfaceShell_CardStates",
+      "title": "StatusSurfaceShell: כרטיס סטטוס בצ'אט — טעינה, שגיאה עם נסה שוב, מצב ריק, וכרטיס מלא עם פעולה ראשית ופתיחה",
+      "titleEn": "StatusSurfaceShell: status card in chat — loading, error with retry, empty state, and full card with primary action and open",
+      "route": "#/chat/c341",
+      "height": {
+        "desktop": 600,
+        "phone": 800
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c341",
+          "method": "GET",
+          "json": {
+            "id": "c341",
+            "projectId": null,
+            "title": "סטטוס מערכת",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "10m" },
+            "updatedAt": { "$ago": "1m" },
+            "messageCount": 2,
+            "session": {
+              "id": "c341",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "5m" },
+                "type": "user",
+                "text": "הראה לי את כל מצבי הכרטיס של StatusSurfaceShell"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "4m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "הנה ארבעת המצבים: טעינה, שגיאה, ריק, ומלא.",
+                "surfaces": [
+                  {
+                    "kind": "demo-loading",
+                    "data": {}
+                  },
+                  {
+                    "kind": "demo-error",
+                    "data": { "error": "Network timeout" }
+                  },
+                  {
+                    "kind": "demo-empty",
+                    "data": {}
+                  },
+                  {
+                    "kind": "demo-done",
+                    "data": {
+                      "stateWord": "פעיל",
+                      "tone": "good",
+                      "facts": ["3 משימות", "2 מחכות"],
+                      "actionLabel": "התקן כעת"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c341/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        }
+      ],
+      "steps": [
+        { "wait": ".status-card.status-loading" },
+        { "waitMs": 300 },
+        { "wait": ".status-card.status-error" },
+        { "waitMs": 300 },
+        { "wait": ".status-card.status-empty" },
+        { "waitMs": 300 },
+        { "wait": ".status-card.status-done .primary" }
+      ]
+    },
+    {
+      "id": "StatusSurfaceShell_PanelFrame",
+      "title": "StatusSurfaceShell: מסגרת הפאנל הצדדי — חזרה לצ'אט, כותרת עם אייקון, מסך מלא וסגירה",
+      "titleEn": "StatusSurfaceShell: side panel frame — back to chat, title with icon, full screen and close",
+      "route": "#/chat/c341",
+      "height": {
+        "desktop": 700,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c341",
+          "method": "GET",
+          "json": {
+            "id": "c341",
+            "projectId": null,
+            "title": "סטטוס מערכת",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "10m" },
+            "updatedAt": { "$ago": "1m" },
+            "messageCount": 2,
+            "session": {
+              "id": "c341",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "5m" },
+                "type": "user",
+                "text": "פתח את הפאנל"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "4m" },
+                "type": "tool_result",
+                "callId": "demo-panel",
+                "name": "demo_panel",
+                "ok": true,
+                "output": "Panel opened",
+                "surface": {
+                  "kind": "demo-panel",
+                  "data": {
+                    "title": "סטטוס מערכת",
+                    "icon": "⚙️",
+                    "full": false
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c341/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        }
+      ],
+      "steps": [
+        { "click": ".status-card .item-card-open" },
+        { "wait": ".status-panel .artifact-bar" },
+        { "waitMs": 400 }
+      ]
+    }
+  ]
+}
