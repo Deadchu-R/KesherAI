@@ -187,43 +187,6 @@ export class CdpPage {
   /** Scale of the last screenshot (picture pixels per CSS pixel), so `clickAt` can map back. */
   private shotScale = 1;
   private shotOrigin = { x: 0, y: 0 };
-  /** Last snapshot tree text, for diff-only updates (avoids resending unchanged trees). */
-  private lastSnapshotTree = "";
-  /** Cap on snapshot history entries kept per tab (Stagehand-style replay needs recent states). */
-  private static readonly SNAPSHOT_HISTORY_CAP = 20;
-  /** Recent snapshot hashes for history cap enforcement (oldest first). */
-  private snapshotHistory: string[] = [];
-  /**
-   * Stagehand-style action cache: keyed by a stable intent (e.g. `click:button "Send"`), stores the last successful
-   * ref and the template variables that produced it. Replay at 0 tokens when the snapshot still matches; on miss,
-   * the caller can re-run browser_find (self-healing) without paying for a full model turn.
-   */
-  private actionCache = new Map<string, { ref: string; vars: Record<string, string>; treeHash: string }>();
-  private static readonly ACTION_CACHE_CAP = 64;
-
-  /** Records a successful action so it can be replayed at 0 tokens on stable flows. */
-  recordAction(intent: string, ref: string, vars: Record<string, string> = {}): void {
-    const treeHash = this.lastSnapshotTree.slice(0, 256);
-    this.actionCache.set(intent, { ref, vars, treeHash });
-    if (this.actionCache.size > CdpPage.ACTION_CACHE_CAP) {
-      const first = this.actionCache.keys().next().value;
-      if (first !== undefined) this.actionCache.delete(first);
-    }
-  }
-
-  /**
-   * Replays a cached action when the snapshot hash still matches. Returns the cached ref on hit, or undefined on miss
-   * (caller should re-run browser_find as self-healing). Template variables are stored for debugging / future diffs.
-   */
-  replayAction(intent: string): { ref: string; vars: Record<string, string> } | undefined {
-    const entry = this.actionCache.get(intent);
-    if (!entry) return undefined;
-    const currentHash = this.lastSnapshotTree.slice(0, 256);
-    if (entry.treeHash !== currentHash) return undefined;
-    // Verify the ref still exists in the current snapshot's refs map.
-    if (!this.refs.has(entry.ref)) return undefined;
-    return { ref: entry.ref, vars: entry.vars };
-  }
 
   /**
    * @param t - The connection to the tab.
@@ -404,11 +367,9 @@ export class CdpPage {
     let cut = 0;
     let n = 0;
     const visit = (node: AxNode, depth: number) => {
-            // Strip ignored nodes and their entire subtree: they are invisible to assistive tech and waste tokens.
-            if (node.ignored) return;
-            const role = str(node.role?.value);
-            const name = str(node.name?.value).replace(/\s+/g, " ").trim();
-            const print = !SKIP.has(role) && !(role === "StaticText" && !name) && !(role === "image" && !name);
+      const role = str(node.role?.value);
+      const name = str(node.name?.value).replace(/\s+/g, " ").trim();
+      const print = !node.ignored && !SKIP.has(role) && !(role === "StaticText" && !name) && !(role === "image" && !name);
       if (print) {
         let line: string;
         if (role === "StaticText") line = `- text: ${name.slice(0, 300)}`;
@@ -439,20 +400,10 @@ export class CdpPage {
       }
     };
     if (root) visit(root, 0);
-          if (o.forUser) this.userRefs = refs;
-          if (cut) lines.push(`(${cut} more elements not shown: scroll or use browser_wait / browser_snapshot after narrowing down)`);
-          const tree = lines.join("\n") || "(the page has no readable content)";
-          // Diff-only: when the cleaned tree is identical to the last one, tell the caller nothing changed (0 tokens on stable flows).
-          if (!o.forUser && tree === this.lastSnapshotTree) return { tree: "(no change since last snapshot)", refs: n, unchanged: true };
-          if (!o.forUser) {
-            this.lastSnapshotTree = tree;
-            // Cap snapshot history per tab (Stagehand-style replay keeps only recent states).
-            const hash = tree.slice(0, 256);
-            this.snapshotHistory.push(hash);
-            if (this.snapshotHistory.length > CdpPage.SNAPSHOT_HISTORY_CAP) this.snapshotHistory.shift();
-          }
-          return { tree, refs: n };
-        }
+    if (o.forUser) this.userRefs = refs;
+    if (cut) lines.push(`(${cut} more elements not shown: scroll or use browser_wait / browser_snapshot after narrowing down)`);
+    return { tree: lines.join("\n") || "(the page has no readable content)", refs: n };
+  }
 
   /** Clicks the middle of a ref's element, like a mouse. */
   async click(ref: string, opts: { double?: boolean; button?: "left" | "right" | "middle" } = {}): Promise<void> {
