@@ -1,6 +1,6 @@
 {
  "group": "ידע · Knowledge",
- "now": "2026-12-08T20:00:00Z",
+ "now": "2026-12-12T12:34:00Z",
  "mocks": [],
  "boards": [
   {
@@ -9,14 +9,15 @@
     "phone"
    ],
    "locale": "he",
-   "id": "KnowledgeDefault",
-   "title": "ידע: \"חיפוש לפי משמעות\" פעיל, שלוש קבוצות (תיקיות, דפי אינטרנט, שניהם), 214 קבצים · 5120 קטעים, מאגר אחד \"מאנדקס…\" ושדה חיפוש",
-   "titleEn": "Knowledge: \"Search by meaning\" on, three groups (folders, web pages, both), 214 files · 5120 passages, one base \"Indexing…\" and the search box",
+   "id": "KnowledgeLegacyFlat",
+   "title": "ישן: רשימת מאגרים שטוחה בלי קבוצות וצבעים, רק שדה חיפוש וכרטיס מודל Embeddings",
+   "titleEn": "Old: flat list of bases without groups or colours, only the search box and the embedding model card",
    "route": "#/knowledge",
    "height": {
     "desktop": 1100,
     "phone": 1900
    },
+   "legacy": true,
    "mocks": [
     {
      "url": "**/api/knowledge",
@@ -53,6 +54,118 @@
         "indexedAt": "2026-12-08T06:00:00Z",
         "error": null,
         "size": 9800000
+       }
+      ],
+      "semantic": {
+       "active": "llamacpp/embeddinggemma-300m",
+       "usable": true,
+       "builtIn": true,
+       "model": {
+        "name": "embeddinggemma-300m",
+        "sizeGb": 0.3
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.knowledge"
+    },
+    {
+     "wait": ".kb-base"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "KnowledgeGroupedColourCoded",
+   "title": "חדש: מאגרים מקובצים לפי מקור (תיקיות / אינטרנט / מעורב) עם צבע לכל קבוצה ו-Segmented משותף לסינון",
+   "titleEn": "New: bases grouped by source (folders / web / mixed) with a colour per group and a shared Segmented filter",
+   "route": "#/knowledge",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/knowledge",
+     "method": "GET",
+     "json": {
+      "bases": [
+       {
+        "id": "kb1",
+        "name": "מסמכי העבודה",
+        "description": "נהלים, חוזים ומדיניות ההחזרים של החברה",
+        "folders": [
+         "C:\\Users\\me\\Documents\\Work"
+        ],
+        "urls": [],
+        "files": 214,
+        "passages": 5120,
+        "embedded": 5120,
+        "indexing": false,
+        "indexedAt": "2026-12-12T12:20:00Z",
+        "error": null,
+        "size": 412000000
+       },
+       {
+        "id": "kb4",
+        "name": "תיעוד פנימי",
+        "description": "Onboarding ומדריכים לצוות",
+        "folders": [
+         "C:\\Users\\me\\Documents\\Internal"
+        ],
+        "urls": [],
+        "files": 38,
+        "passages": 920,
+        "embedded": 920,
+        "indexing": false,
+        "indexedAt": "2026-12-12T11:55:00Z",
+        "error": null,
+        "size": 64000000
+       },
+       {
+        "id": "kb2",
+        "name": "מדריך Unity",
+        "description": "התיעוד הרשמי של Unity",
+        "folders": [],
+        "urls": [
+         "https://docs.unity3d.com/Manual/index.html"
+        ],
+        "files": 1,
+        "passages": 860,
+        "embedded": 860,
+        "indexing": false,
+        "indexedAt": "2026-12-12T06:00:00Z",
+        "error": null,
+        "size": 9800000
+       },
+       {
+        "id": "kb5",
+        "name": "Godot Docs",
+        "description": "Class reference and tutorials",
+        "folders": [],
+        "urls": [
+         "https://docs.godotengine.org/en/stable/"
+        ],
+        "files": 1,
+        "passages": 740,
+        "embedded": 740,
+        "indexing": false,
+        "indexedAt": "2026-12-12T05:10:00Z",
+        "error": null,
+        "size": 8200000
        },
        {
         "id": "kb3",
@@ -93,7 +206,112 @@
      "wait": ".page.knowledge"
     },
     {
-     "wait": ".kb-base"
+     "wait": ".kb-group.cat-coded"
+    },
+    {
+     "wait": ".segmented"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "KnowledgeGroupedFilteredWeb",
+   "title": "סינון פעיל: Segmented על \"אינטרנט\" מציג רק את קבוצת דפי האינטרנט בצבע שלה, שאר הקבוצות מוסתרות",
+   "titleEn": "Active filter: Segmented set to \"Web\" shows only the web pages group in its colour, other groups hidden",
+   "route": "#/knowledge",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/knowledge",
+     "method": "GET",
+     "json": {
+      "bases": [
+       {
+        "id": "kb1",
+        "name": "מסמכי העבודה",
+        "description": "נהלים, חוזים ומדיניות ההחזרים של החברה",
+        "folders": [
+         "C:\\Users\\me\\Documents\\Work"
+        ],
+        "urls": [],
+        "files": 214,
+        "passages": 5120,
+        "embedded": 5120,
+        "indexing": false,
+        "indexedAt": "2026-12-12T12:20:00Z",
+        "error": null,
+        "size": 412000000
+       },
+       {
+        "id": "kb2",
+        "name": "מדריך Unity",
+        "description": "התיעוד הרשמי של Unity",
+        "folders": [],
+        "urls": [
+         "https://docs.unity3d.com/Manual/index.html"
+        ],
+        "files": 1,
+        "passages": 860,
+        "embedded": 860,
+        "indexing": false,
+        "indexedAt": "2026-12-12T06:00:00Z",
+        "error": null,
+        "size": 9800000
+       },
+       {
+        "id": "kb5",
+        "name": "Godot Docs",
+        "description": "Class reference and tutorials",
+        "folders": [],
+        "urls": [
+         "https://docs.godotengine.org/en/stable/"
+        ],
+        "files": 1,
+        "passages": 740,
+        "embedded": 740,
+        "indexing": false,
+        "indexedAt": "2026-12-12T05:10:00Z",
+        "error": null,
+        "size": 8200000
+       }
+      ],
+      "semantic": {
+       "active": "llamacpp/embeddinggemma-300m",
+       "usable": true,
+       "builtIn": true,
+       "model": {
+        "name": "embeddinggemma-300m",
+        "sizeGb": 0.3
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.knowledge"
+    },
+    {
+     "wait": ".segmented"
+    },
+    {
+     "click": ".segmented button[data-id=\"web\"]"
+    },
+    {
+     "wait": ".kb-group.cat-coded"
     }
    ]
   },
