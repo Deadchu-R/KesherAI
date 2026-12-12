@@ -3287,6 +3287,1368 @@
      "wait": ".page-panel-body .fl-body"
     }
    ]
+  },
+  {
+   "id": "ChatStaysListHe",
+   "title": "צ'אט: פאנל הלינה — ✈↗ לעמוד הטיולים, צ'יפים לסינון (מחיר, דירוג, חדר, ביטול, קרוב, מפה), כרטיסי לינה וחמשת האתרים",
+   "titleEn": "Chat: the stays panel — ✈↗ to the Travel page, filter chips (price, rating, room, cancel, near, map), stay cards and the five sites",
+   "route": "#/c/c1261",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 2300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1261",
+     "method": "GET",
+     "json": {
+      "id": "c1261",
+      "projectId": null,
+      "title": "לינה ברומא",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1261",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "50s"
+        },
+        "type": "user",
+        "text": "תמצא לי לינה ברומא ליד הקולוסיאום, 10-13 במרץ, שניים, עד 120 דולר ללילה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "46s"
+        },
+        "type": "tool_call",
+        "turn": 1,
+        "callId": "c1261t",
+        "name": "stay_search",
+        "input": {
+         "city": "Rome",
+         "near": "Colosseum",
+         "checkin": "2027-03-10",
+         "checkout": "2027-03-13",
+         "guests": 2,
+         "max_price": 120
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "tool_result",
+        "callId": "c1261t",
+        "name": "stay_search",
+        "ok": true,
+        "output": "Stays in Rome near Colosseum (the user sees the card)",
+        "surface": {
+         "kind": "stays",
+         "data": {
+          "query": {
+           "city": "Rome",
+           "near": "Colosseum",
+           "checkin": "2027-03-10",
+           "checkout": "2027-03-13",
+           "nights": 3,
+           "guests": 2,
+           "type": "any",
+           "maxPrice": 120
+          },
+          "links": [
+           {
+            "site": "booking",
+            "url": "https://www.booking.com/searchresults.html?ss=Rome&checkin=2027-03-10&checkout=2027-03-13&group_adults=2"
+           },
+           {
+            "site": "hostelworld",
+            "url": "https://www.hostelworld.com/s?q=Rome&from=2027-03-10&to=2027-03-13&guests=2"
+           },
+           {
+            "site": "airbnb",
+            "url": "https://www.airbnb.com/s/Rome/homes?checkin=2027-03-10&checkout=2027-03-13&adults=2"
+           },
+           {
+            "site": "agoda",
+            "url": "https://www.agoda.com/search?city=Rome&checkIn=2027-03-10&los=3&adults=2"
+           },
+           {
+            "site": "hotels",
+            "url": "https://www.hotels.com/Hotel-Search?destination=Rome&startDate=2027-03-10&endDate=2027-03-13&adults=2"
+           }
+          ],
+          "stays": [
+           {
+            "id": "s1",
+            "site": "booking",
+            "name": "Hotel Palatino",
+            "kind": "hotel",
+            "room": "private",
+            "perNight": 96,
+            "total": 288,
+            "rating": 8.6,
+            "reviews": 340,
+            "distanceM": 350,
+            "distanceText": "0.3 km",
+            "freeCancel": true,
+            "url": "https://www.booking.com/hotel/it/x1.html"
+           },
+           {
+            "id": "s2",
+            "site": "hostelworld",
+            "name": "Generator Rome",
+            "kind": "hostel",
+            "room": "dorm",
+            "perNight": 31,
+            "total": 93,
+            "rating": 8.1,
+            "reviews": 380,
+            "distanceM": 2100,
+            "distanceText": "2.1 km",
+            "freeCancel": true,
+            "url": "https://www.hostelworld.com/hosteldetails.php/x2"
+           },
+           {
+            "id": "s3",
+            "site": "booking",
+            "name": "Monti Loft",
+            "kind": "apartment",
+            "room": "private",
+            "perNight": 78,
+            "total": 234,
+            "rating": 9,
+            "reviews": 420,
+            "distanceM": 900,
+            "distanceText": "0.9 km",
+            "freeCancel": false,
+            "url": "https://www.booking.com/hotel/it/x3.html"
+           },
+           {
+            "id": "s4",
+            "site": "booking",
+            "name": "Hotel Aventino",
+            "kind": "hotel",
+            "room": "private",
+            "perNight": 64,
+            "total": 192,
+            "rating": 7.8,
+            "reviews": 460,
+            "distanceM": 1700,
+            "distanceText": "1.7 km",
+            "freeCancel": true,
+            "url": "https://www.booking.com/hotel/it/x4.html"
+           }
+          ],
+          "picks": {
+           "near": 0,
+           "cheap": 1,
+           "balanced": 2
+          },
+          "read": true,
+          "readNote": "",
+          "second": {
+           "currency": "ILS",
+           "rate": 3.62,
+           "date": "2026-11-27",
+           "stale": false
+          },
+          "fetchedAt": 1795965900000
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "38s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "מצאתי 4 אפשרויות. הכי קרוב: Hotel Palatino (0.3 ק\"מ). הכי זול: Generator Rome. במפה רואים מחיר מול מרחק."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1261/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1261/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".fl-sf .artifact-bar"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "replaces": "TravelStays"
+  },
+  {
+   "id": "ChatStaysMapHe",
+   "title": "צ'אט: פאנל הלינה במצב 🗺 מפה — מחיר מול מרחק מהקולוסיאום, הנקודה שנבחרה מודגשת, \"קרוב וזול: בפינה השמאלית התחתונה\"",
+   "titleEn": "Chat: the stays panel as a 🗺 map — price against distance from the Colosseum, the picked dot marked, \"Near and cheap: bottom-left\"",
+   "route": "#/c/c1261",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1261",
+     "method": "GET",
+     "json": {
+      "id": "c1261",
+      "projectId": null,
+      "title": "לינה ברומא",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1261",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "50s"
+        },
+        "type": "user",
+        "text": "תמצא לי לינה ברומא ליד הקולוסיאום, 10-13 במרץ, שניים, עד 120 דולר ללילה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "46s"
+        },
+        "type": "tool_call",
+        "turn": 1,
+        "callId": "c1261t",
+        "name": "stay_search",
+        "input": {
+         "city": "Rome",
+         "near": "Colosseum",
+         "checkin": "2027-03-10",
+         "checkout": "2027-03-13",
+         "guests": 2,
+         "max_price": 120
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "tool_result",
+        "callId": "c1261t",
+        "name": "stay_search",
+        "ok": true,
+        "output": "Stays in Rome near Colosseum (the user sees the card)",
+        "surface": {
+         "kind": "stays",
+         "data": {
+          "query": {
+           "city": "Rome",
+           "near": "Colosseum",
+           "checkin": "2027-03-10",
+           "checkout": "2027-03-13",
+           "nights": 3,
+           "guests": 2,
+           "type": "any",
+           "maxPrice": 120
+          },
+          "links": [
+           {
+            "site": "booking",
+            "url": "https://www.booking.com/searchresults.html?ss=Rome&checkin=2027-03-10&checkout=2027-03-13&group_adults=2"
+           },
+           {
+            "site": "hostelworld",
+            "url": "https://www.hostelworld.com/s?q=Rome&from=2027-03-10&to=2027-03-13&guests=2"
+           },
+           {
+            "site": "airbnb",
+            "url": "https://www.airbnb.com/s/Rome/homes?checkin=2027-03-10&checkout=2027-03-13&adults=2"
+           },
+           {
+            "site": "agoda",
+            "url": "https://www.agoda.com/search?city=Rome&checkIn=2027-03-10&los=3&adults=2"
+           },
+           {
+            "site": "hotels",
+            "url": "https://www.hotels.com/Hotel-Search?destination=Rome&startDate=2027-03-10&endDate=2027-03-13&adults=2"
+           }
+          ],
+          "stays": [
+           {
+            "id": "s1",
+            "site": "booking",
+            "name": "Hotel Palatino",
+            "kind": "hotel",
+            "room": "private",
+            "perNight": 96,
+            "total": 288,
+            "rating": 8.6,
+            "reviews": 340,
+            "distanceM": 350,
+            "distanceText": "0.3 km",
+            "freeCancel": true,
+            "url": "https://www.booking.com/hotel/it/x1.html"
+           },
+           {
+            "id": "s2",
+            "site": "hostelworld",
+            "name": "Generator Rome",
+            "kind": "hostel",
+            "room": "dorm",
+            "perNight": 31,
+            "total": 93,
+            "rating": 8.1,
+            "reviews": 380,
+            "distanceM": 2100,
+            "distanceText": "2.1 km",
+            "freeCancel": true,
+            "url": "https://www.hostelworld.com/hosteldetails.php/x2"
+           },
+           {
+            "id": "s3",
+            "site": "booking",
+            "name": "Monti Loft",
+            "kind": "apartment",
+            "room": "private",
+            "perNight": 78,
+            "total": 234,
+            "rating": 9,
+            "reviews": 420,
+            "distanceM": 900,
+            "distanceText": "0.9 km",
+            "freeCancel": false,
+            "url": "https://www.booking.com/hotel/it/x3.html"
+           },
+           {
+            "id": "s4",
+            "site": "booking",
+            "name": "Hotel Aventino",
+            "kind": "hotel",
+            "room": "private",
+            "perNight": 64,
+            "total": 192,
+            "rating": 7.8,
+            "reviews": 460,
+            "distanceM": 1700,
+            "distanceText": "1.7 km",
+            "freeCancel": true,
+            "url": "https://www.booking.com/hotel/it/x4.html"
+           }
+          ],
+          "picks": {
+           "near": 0,
+           "cheap": 1,
+           "balanced": 2
+          },
+          "read": true,
+          "readNote": "",
+          "second": {
+           "currency": "ILS",
+           "rate": 3.62,
+           "date": "2026-11-27",
+           "stale": false
+          },
+          "fetchedAt": 1795965900000
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "38s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "מצאתי 4 אפשרויות. הכי קרוב: Hotel Palatino (0.3 ק\"מ). הכי זול: Generator Rome. במפה רואים מחיר מול מרחק."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1261/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1261/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".fl-sf .artifact-bar"
+    },
+    {
+     "click": ".fl-sf .fl-chip:has-text('🗺')"
+    },
+    {
+     "wait": ".ts-map-svg"
+    },
+    {
+     "click": ".ts-map-dot >> nth=0"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ChatToursHe",
+   "title": "צ'אט: פאנל הסיורים — ✈↗ לעמוד הטיולים, סינון מחיר, כרטיסי סיור (משך, נקודת מפגש, ביטול, מחיר לאדם) ומקומות חינם",
+   "titleEn": "Chat: the tours panel — ✈↗ to the Travel page, price filter, tour cards (length, meeting point, cancellation, per person) and free places",
+   "route": "#/c/c1263",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 2300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1263",
+     "method": "GET",
+     "json": {
+      "id": "c1263",
+      "projectId": null,
+      "title": "סיורים ברומא",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1263",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "50s"
+        },
+        "type": "user",
+        "text": "מה כדאי לעשות ברומא ב-11 במרץ? אוכל והיסטוריה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "46s"
+        },
+        "type": "tool_call",
+        "turn": 1,
+        "callId": "c1263t",
+        "name": "tour_search",
+        "input": {
+         "city": "Rome",
+         "date": "2027-03-11",
+         "interests": "food, history"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "tool_result",
+        "callId": "c1263t",
+        "name": "tour_search",
+        "ok": true,
+        "output": "Tours in Rome (the user sees the card)",
+        "surface": {
+         "kind": "tours",
+         "data": {
+          "query": {
+           "city": "Rome",
+           "date": "2027-03-11",
+           "interests": [
+            "food",
+            "history"
+           ]
+          },
+          "links": [
+           {
+            "site": "getyourguide",
+            "url": "https://www.getyourguide.com/s/?q=Rome"
+           },
+           {
+            "site": "viator",
+            "url": "https://www.viator.com/searchResults/all?text=Rome"
+           }
+          ],
+          "tours": [
+           {
+            "id": "t1",
+            "site": "getyourguide",
+            "name": "Colosseum and Roman Forum skip-the-line",
+            "price": 58,
+            "durationH": 3,
+            "rating": 4.7,
+            "reviews": 970,
+            "meeting": "Via Sacra 1",
+            "freeCancel": true,
+            "url": "https://www.getyourguide.com/rome-l33/t1"
+           },
+           {
+            "id": "t2",
+            "site": "viator",
+            "name": "Trastevere food walk",
+            "price": 72,
+            "durationH": 3.5,
+            "rating": 4.8,
+            "reviews": 1040,
+            "meeting": "Piazza di Santa Maria",
+            "freeCancel": true,
+            "url": "https://www.viator.com/tours/Rome/t2"
+           },
+           {
+            "id": "t3",
+            "site": "getyourguide",
+            "name": "Vatican Museums early entry",
+            "price": 64,
+            "durationH": 3,
+            "rating": 4.6,
+            "reviews": 1110,
+            "meeting": "Viale Vaticano",
+            "freeCancel": true,
+            "url": "https://www.getyourguide.com/rome-l33/t3"
+           }
+          ],
+          "places": [
+           {
+            "name": "Pantheon",
+            "note": "free entry on the first Sunday",
+            "free": true
+           },
+           {
+            "name": "Trevi Fountain",
+            "free": true
+           },
+           {
+            "name": "Aventine Keyhole",
+            "free": true
+           }
+          ],
+          "read": true,
+          "readNote": "",
+          "second": {
+           "currency": "ILS",
+           "rate": 3.62,
+           "date": "2026-11-27",
+           "stale": false
+          },
+          "fetchedAt": 1795965900000
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "38s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "יש סיורי אוכל והיסטוריה עם ביטול חינם, ועוד כמה מקומות בחינם. הכל בפאנל."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1263/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1263/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".fl-sf .artifact-bar"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "replaces": "TravelTours"
+  },
+  {
+   "id": "ChatStaysListEn",
+   "title": "צ'אט באנגלית: פאנל הלינה — ✈↗, צ'יפים לסינון, כרטיסי לינה וחמשת האתרים",
+   "titleEn": "Chat in English: the stays panel — ✈↗, filter chips, stay cards and the five sites",
+   "route": "#/c/c1262",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 2300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1262",
+     "method": "GET",
+     "json": {
+      "id": "c1262",
+      "projectId": null,
+      "title": "A stay in Rome",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1262",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "50s"
+        },
+        "type": "user",
+        "text": "Find me a stay in Rome near the Colosseum, 10-13 March, two of us, under $120 a night"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "46s"
+        },
+        "type": "tool_call",
+        "turn": 1,
+        "callId": "c1262t",
+        "name": "stay_search",
+        "input": {
+         "city": "Rome",
+         "near": "Colosseum",
+         "checkin": "2027-03-10",
+         "checkout": "2027-03-13",
+         "guests": 2,
+         "max_price": 120
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "tool_result",
+        "callId": "c1262t",
+        "name": "stay_search",
+        "ok": true,
+        "output": "Stays in Rome near Colosseum (the user sees the card)",
+        "surface": {
+         "kind": "stays",
+         "data": {
+          "query": {
+           "city": "Rome",
+           "near": "Colosseum",
+           "checkin": "2027-03-10",
+           "checkout": "2027-03-13",
+           "nights": 3,
+           "guests": 2,
+           "type": "any",
+           "maxPrice": 120
+          },
+          "links": [
+           {
+            "site": "booking",
+            "url": "https://www.booking.com/searchresults.html?ss=Rome&checkin=2027-03-10&checkout=2027-03-13&group_adults=2"
+           },
+           {
+            "site": "hostelworld",
+            "url": "https://www.hostelworld.com/s?q=Rome&from=2027-03-10&to=2027-03-13&guests=2"
+           },
+           {
+            "site": "airbnb",
+            "url": "https://www.airbnb.com/s/Rome/homes?checkin=2027-03-10&checkout=2027-03-13&adults=2"
+           },
+           {
+            "site": "agoda",
+            "url": "https://www.agoda.com/search?city=Rome&checkIn=2027-03-10&los=3&adults=2"
+           },
+           {
+            "site": "hotels",
+            "url": "https://www.hotels.com/Hotel-Search?destination=Rome&startDate=2027-03-10&endDate=2027-03-13&adults=2"
+           }
+          ],
+          "stays": [
+           {
+            "id": "s1",
+            "site": "booking",
+            "name": "Hotel Palatino",
+            "kind": "hotel",
+            "room": "private",
+            "perNight": 96,
+            "total": 288,
+            "rating": 8.6,
+            "reviews": 340,
+            "distanceM": 350,
+            "distanceText": "0.3 km",
+            "freeCancel": true,
+            "url": "https://www.booking.com/hotel/it/x1.html"
+           },
+           {
+            "id": "s2",
+            "site": "hostelworld",
+            "name": "Generator Rome",
+            "kind": "hostel",
+            "room": "dorm",
+            "perNight": 31,
+            "total": 93,
+            "rating": 8.1,
+            "reviews": 380,
+            "distanceM": 2100,
+            "distanceText": "2.1 km",
+            "freeCancel": true,
+            "url": "https://www.hostelworld.com/hosteldetails.php/x2"
+           },
+           {
+            "id": "s3",
+            "site": "booking",
+            "name": "Monti Loft",
+            "kind": "apartment",
+            "room": "private",
+            "perNight": 78,
+            "total": 234,
+            "rating": 9,
+            "reviews": 420,
+            "distanceM": 900,
+            "distanceText": "0.9 km",
+            "freeCancel": false,
+            "url": "https://www.booking.com/hotel/it/x3.html"
+           },
+           {
+            "id": "s4",
+            "site": "booking",
+            "name": "Hotel Aventino",
+            "kind": "hotel",
+            "room": "private",
+            "perNight": 64,
+            "total": 192,
+            "rating": 7.8,
+            "reviews": 460,
+            "distanceM": 1700,
+            "distanceText": "1.7 km",
+            "freeCancel": true,
+            "url": "https://www.booking.com/hotel/it/x4.html"
+           }
+          ],
+          "picks": {
+           "near": 0,
+           "cheap": 1,
+           "balanced": 2
+          },
+          "read": true,
+          "readNote": "",
+          "second": {
+           "currency": "ILS",
+           "rate": 3.62,
+           "date": "2026-11-27",
+           "stale": false
+          },
+          "fetchedAt": 1795965900000
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "38s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "I found 4 options. Nearest: Hotel Palatino (0.3 km). Cheapest: Generator Rome. The map shows price against distance."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1262/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1262/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".fl-sf .artifact-bar"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ChatStaysMapEn",
+   "title": "צ'אט באנגלית: פאנל הלינה במצב מפה — מחיר מול מרחק, נקודה מודגשת ו-Near and cheap",
+   "titleEn": "Chat in English: the stays panel as a map — price against distance, a picked dot and Near and cheap",
+   "route": "#/c/c1262",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1262",
+     "method": "GET",
+     "json": {
+      "id": "c1262",
+      "projectId": null,
+      "title": "A stay in Rome",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1262",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "50s"
+        },
+        "type": "user",
+        "text": "Find me a stay in Rome near the Colosseum, 10-13 March, two of us, under $120 a night"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "46s"
+        },
+        "type": "tool_call",
+        "turn": 1,
+        "callId": "c1262t",
+        "name": "stay_search",
+        "input": {
+         "city": "Rome",
+         "near": "Colosseum",
+         "checkin": "2027-03-10",
+         "checkout": "2027-03-13",
+         "guests": 2,
+         "max_price": 120
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "tool_result",
+        "callId": "c1262t",
+        "name": "stay_search",
+        "ok": true,
+        "output": "Stays in Rome near Colosseum (the user sees the card)",
+        "surface": {
+         "kind": "stays",
+         "data": {
+          "query": {
+           "city": "Rome",
+           "near": "Colosseum",
+           "checkin": "2027-03-10",
+           "checkout": "2027-03-13",
+           "nights": 3,
+           "guests": 2,
+           "type": "any",
+           "maxPrice": 120
+          },
+          "links": [
+           {
+            "site": "booking",
+            "url": "https://www.booking.com/searchresults.html?ss=Rome&checkin=2027-03-10&checkout=2027-03-13&group_adults=2"
+           },
+           {
+            "site": "hostelworld",
+            "url": "https://www.hostelworld.com/s?q=Rome&from=2027-03-10&to=2027-03-13&guests=2"
+           },
+           {
+            "site": "airbnb",
+            "url": "https://www.airbnb.com/s/Rome/homes?checkin=2027-03-10&checkout=2027-03-13&adults=2"
+           },
+           {
+            "site": "agoda",
+            "url": "https://www.agoda.com/search?city=Rome&checkIn=2027-03-10&los=3&adults=2"
+           },
+           {
+            "site": "hotels",
+            "url": "https://www.hotels.com/Hotel-Search?destination=Rome&startDate=2027-03-10&endDate=2027-03-13&adults=2"
+           }
+          ],
+          "stays": [
+           {
+            "id": "s1",
+            "site": "booking",
+            "name": "Hotel Palatino",
+            "kind": "hotel",
+            "room": "private",
+            "perNight": 96,
+            "total": 288,
+            "rating": 8.6,
+            "reviews": 340,
+            "distanceM": 350,
+            "distanceText": "0.3 km",
+            "freeCancel": true,
+            "url": "https://www.booking.com/hotel/it/x1.html"
+           },
+           {
+            "id": "s2",
+            "site": "hostelworld",
+            "name": "Generator Rome",
+            "kind": "hostel",
+            "room": "dorm",
+            "perNight": 31,
+            "total": 93,
+            "rating": 8.1,
+            "reviews": 380,
+            "distanceM": 2100,
+            "distanceText": "2.1 km",
+            "freeCancel": true,
+            "url": "https://www.hostelworld.com/hosteldetails.php/x2"
+           },
+           {
+            "id": "s3",
+            "site": "booking",
+            "name": "Monti Loft",
+            "kind": "apartment",
+            "room": "private",
+            "perNight": 78,
+            "total": 234,
+            "rating": 9,
+            "reviews": 420,
+            "distanceM": 900,
+            "distanceText": "0.9 km",
+            "freeCancel": false,
+            "url": "https://www.booking.com/hotel/it/x3.html"
+           },
+           {
+            "id": "s4",
+            "site": "booking",
+            "name": "Hotel Aventino",
+            "kind": "hotel",
+            "room": "private",
+            "perNight": 64,
+            "total": 192,
+            "rating": 7.8,
+            "reviews": 460,
+            "distanceM": 1700,
+            "distanceText": "1.7 km",
+            "freeCancel": true,
+            "url": "https://www.booking.com/hotel/it/x4.html"
+           }
+          ],
+          "picks": {
+           "near": 0,
+           "cheap": 1,
+           "balanced": 2
+          },
+          "read": true,
+          "readNote": "",
+          "second": {
+           "currency": "ILS",
+           "rate": 3.62,
+           "date": "2026-11-27",
+           "stale": false
+          },
+          "fetchedAt": 1795965900000
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "38s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "I found 4 options. Nearest: Hotel Palatino (0.3 km). Cheapest: Generator Rome. The map shows price against distance."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1262/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1262/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".fl-sf .artifact-bar"
+    },
+    {
+     "click": ".fl-sf .fl-chip:has-text('🗺')"
+    },
+    {
+     "wait": ".ts-map-svg"
+    },
+    {
+     "click": ".ts-map-dot >> nth=0"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ChatToursEn",
+   "title": "צ'אט באנגלית: פאנל הסיורים — ✈↗, סינון מחיר, כרטיסי סיור ומקומות חינם",
+   "titleEn": "Chat in English: the tours panel — ✈↗, price filter, tour cards and free places",
+   "route": "#/c/c1264",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 2300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1264",
+     "method": "GET",
+     "json": {
+      "id": "c1264",
+      "projectId": null,
+      "title": "Tours in Rome",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1264",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "50s"
+        },
+        "type": "user",
+        "text": "What is worth doing in Rome on 11 March? Food and history"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "46s"
+        },
+        "type": "tool_call",
+        "turn": 1,
+        "callId": "c1264t",
+        "name": "tour_search",
+        "input": {
+         "city": "Rome",
+         "date": "2027-03-11",
+         "interests": "food, history"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "tool_result",
+        "callId": "c1264t",
+        "name": "tour_search",
+        "ok": true,
+        "output": "Tours in Rome (the user sees the card)",
+        "surface": {
+         "kind": "tours",
+         "data": {
+          "query": {
+           "city": "Rome",
+           "date": "2027-03-11",
+           "interests": [
+            "food",
+            "history"
+           ]
+          },
+          "links": [
+           {
+            "site": "getyourguide",
+            "url": "https://www.getyourguide.com/s/?q=Rome"
+           },
+           {
+            "site": "viator",
+            "url": "https://www.viator.com/searchResults/all?text=Rome"
+           }
+          ],
+          "tours": [
+           {
+            "id": "t1",
+            "site": "getyourguide",
+            "name": "Colosseum and Roman Forum skip-the-line",
+            "price": 58,
+            "durationH": 3,
+            "rating": 4.7,
+            "reviews": 970,
+            "meeting": "Via Sacra 1",
+            "freeCancel": true,
+            "url": "https://www.getyourguide.com/rome-l33/t1"
+           },
+           {
+            "id": "t2",
+            "site": "viator",
+            "name": "Trastevere food walk",
+            "price": 72,
+            "durationH": 3.5,
+            "rating": 4.8,
+            "reviews": 1040,
+            "meeting": "Piazza di Santa Maria",
+            "freeCancel": true,
+            "url": "https://www.viator.com/tours/Rome/t2"
+           },
+           {
+            "id": "t3",
+            "site": "getyourguide",
+            "name": "Vatican Museums early entry",
+            "price": 64,
+            "durationH": 3,
+            "rating": 4.6,
+            "reviews": 1110,
+            "meeting": "Viale Vaticano",
+            "freeCancel": true,
+            "url": "https://www.getyourguide.com/rome-l33/t3"
+           }
+          ],
+          "places": [
+           {
+            "name": "Pantheon",
+            "note": "free entry on the first Sunday",
+            "free": true
+           },
+           {
+            "name": "Trevi Fountain",
+            "free": true
+           },
+           {
+            "name": "Aventine Keyhole",
+            "free": true
+           }
+          ],
+          "read": true,
+          "readNote": "",
+          "second": {
+           "currency": "ILS",
+           "rate": 3.62,
+           "date": "2026-11-27",
+           "stale": false
+          },
+          "fetchedAt": 1795965900000
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "38s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "There are food and history tours with free cancellation, and a few free places. It is all in the panel."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1264/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1264/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".fl-sf .artifact-bar"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
   }
  ]
 }
