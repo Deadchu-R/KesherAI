@@ -97,3 +97,17 @@ test("a site the user named is opened without asking; clicking there still follo
   assert.notEqual(decideControl({ ...call, tool: "browser_click", action: "act", site: "ably.com" }, s).action, "allow");
   assert.equal(decideControl({ ...call, tool: "browser_open", action: "navigate", site: "ably.com", helper: "Helper 1" }, s).action === "allow", false, "helpers still ask");
 });
+
+test("autonomy buckets: automatic reading never lets a click, typing or a form through without approval", () => {
+  const readOn: PolicySettings = { ...base, mode: "skip", skipAllowed: true, skipActs: false };
+  assert.equal(decideControl(call({ tool: "browser_snapshot", action: "read" }), readOn).action, "allow");
+  assert.equal(decideControl(call({ tool: "browser_navigate", action: "navigate" }), readOn).action, "allow");
+  for (const tool of ["browser_click", "browser_type", "browser_fill_form", "browser_press_key"]) {
+    const d = decideControl(call({ tool, action: actionClassOf(tool) }), readOn);
+    assert.equal(d.action, "ask", tool);
+    assert.deepEqual(d.why, ["skip-acts"]);
+  }
+  // Computer control never runs on Skip: clicks and typing go to the reviewer, which asks what it is unsure of.
+  assert.notEqual(decideControl(call({ kind: "computer", tool: "computer_click", site: undefined, app: "notepad" }), readOn).action, "allow");
+  assert.notEqual(decideControl(call({ kind: "computer", tool: "computer_type", site: undefined, app: "notepad" }), readOn).action, "allow");
+});
