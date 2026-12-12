@@ -5935,3 +5935,76 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+
+## c-20261212-01 — 2026-12-12 Unreal Canvas (UE 5.9): UI/UX and usability lessons from three Epic videos, and a canvas for KesherAI (Roee's links)
+Roee sent three Epic videos (all posted 10.12) to learn how the UI/UX and usability of this kind of app should be, asked
+that KesherAI support it, and then recommended adding a canvas like this one to KesherAI.
+- **Sources.** (1) "What Is Unreal Canvas?" (2:33), (2) "Generating Videos Using Unreal Canvas in UE 5.9" (5:39, chapters:
+  source image, animation story, agents, toolbar, review), (3) "Restyling the viewport Using Unreal Canvas in UE 5.9" (9:51,
+  chapters: intro, viewport passes, environment prompt, environment graph, adding a character). Read: title, description and
+  the **full transcript** of each (YouTube's transcript panel, in the cloud browser). Not seen: the picture itself (the player
+  refuses to play for a bot browser), so screen layout comes from Epic's doc "Getting started with Unreal Canvas" and the
+  transcripts, not from frames. Next time: KesherAI's own yt-dlp + frames on the PC would also see the screen (task VL2 below).
+- **What Unreal Canvas is.** An experimental 5.9 workspace (inside the editor or beside it) where people and agents make
+  content together: one infinite canvas of **cards** (image, video, text, 3D mesh, splat, render passes, notes and drawings),
+  grouped into decks or frames. Around it: an app bar with a tab per canvas and a dot on Save for unsaved changes; a palette
+  (select, insert, pen/annotation, frame); view controls (filter by rating, votes, status, age; zoom; a map); a panel dock
+  (Agents, Library incl. archived cards, Toolbox of graphs/scripts/skills, Inspector with history, metadata and provenance,
+  Operations = running and recent generations); and a **toolshelf**: a status line that says why Generate is blocked, the
+  prompt (expand, mic, + inputs), output type, model picker ("No models available" until a provider is added), per-model
+  settings, an agent picker and where the result goes (new card, new deck, add to deck, "agent chooses"). Bring-your-own keys
+  (fal, Scenario, Luma, World Labs) plus local GPU models (segmentation, depth, edges); each model carries an approval badge
+  (Approved / Limited use / Unreviewed). Pitch from video 1: "your creative decisions live in one workspace… nothing is
+  scattered and nothing gets lost", "everything on the canvas can be read by people and by agents", "notes left directly
+  on the content and updates launched in place", "every result links back to the request and the process that made it".
+- **How the flows go.** Video 2: an image card (start + style frame) and a **text card holding the shot's story with
+  timings** (1 s looks at the camera, 3 s sees prey, 4 s takes off, one shot, fixed camera, no music). Path A: open the
+  agent chat, select both cards, **pin them to the request**, "execute the prompt in the text card… Seedance 2.5, 480p,
+  7 s"; the agent **draws a box around the cards it is reading**. Path B: the same toolbar, but with an agent picked (the
+  one that is not busy) the Generate button becomes **"Send to agent"**; the image is alt-dragged into the image slot and
+  the text card alt-dragged into the prompt, which **links** it, so later takes only need the card edited. While both run,
+  the agent's thinking is visible. Review: **Space opens the viewer**; selecting two results and Space plays them **side by
+  side, in sync**; results are treated as "takes on set". Video 3: Toolbox › image scripts › "viewport render" makes a quick
+  render plus Beauty / Depth / Normal / Edges / annotation passes as cards (free, local); the presenter explains which pass
+  to restyle from (beauty keeps colour, depth is freer, add normal/edges for detail). He pins depth + edges and asks the
+  agent to **write the prompt to a text card** ("so I can see and edit everything that goes into it, and reuse it"),
+  corrects one detail in the card (35 mm → 28 mm), pins the card and says "run the pinned prompt…". The agent **drops a
+  graph on the canvas** (passes + its rewritten prompt + the generator node) that can be opened while it runs. For the
+  character he draws a **red box annotation** where it should go, commits it, selects image + annotation and asks for the
+  bartender "in the area of the red box"; the agent tells the model the second image is a placement guide only. He works in
+  **passes** (environment first, character later), and a new agent per sub-job "to start clean".
+- **Lessons (UI/UX rules worth taking).** L1 everything the work uses is a visible object on one surface (inputs, prompts,
+  results, notes) instead of being buried in chat history. L2 context is chosen by **selection + pin**, and the agent shows
+  what it is reading (outline on the cards). L3 prompts are **editable, reusable objects**; a linked prompt changes once
+  and every new take uses it. L4 the agent and the manual toolbar are one control: same fields, one button that says
+  "Generate" or "Send to agent". L5 the agent's work is legible: its thinking stream, and a graph of what it built that
+  can be opened mid-run. L6 every result keeps its **provenance** (inputs, prompt as sent, model, settings, who ran it) and
+  an Operations list shows what runs now. L7 review is fast and keyboard-first: Space = quick look, multi-select + Space =
+  synced side-by-side; results are takes, kept and rated, not overwritten. L8 a disabled action always says **why** in one
+  line next to it. L9 spatial intent is drawn, not described (annotation box = placement guide). L10 work in passes, each
+  pass its own clean agent. L11 models carry a trust badge and providers are the user's own keys, local first where it can.
+  L12 feedback lives on the content (notes on a card) and a fix is launched from there, in place.
+- **KesherAI today (checked in code, 12.12).** Has: an Excalidraw canvas page with the model's shapes streaming in
+  (pages/CanvasPage.tsx); the chat's side canvas with zoom/pan and a Compare slider for pictures, PBR grid, diffs
+  (CanvasPanel.tsx); job progress with device, step and preview frame (pages/Images.tsx `ImagesDeviceProgress`); the
+  agents overlay with Stop / Pause all (AgentOverlayBar.tsx) and the Runs page; ComfyUI nodes with edit-in-words
+  (NodesPage.tsx) and Pipelines; model Compare for chat answers (ComparePage.tsx); Annotator.tsx; the design canvas engine
+  with pan, zoom and culling (design canvas, canvas-math.js); Unreal bridge, level tools and frame capture
+  (packages/core/src/unreal-*.ts); YouTube captions through yt-dlp, downloaded on first use, for Study lectures
+  (core/youtube-lecture.ts) and a timed-text reader for Travel's trip-from-link (core/travel/trip-from-link.ts). Missing:
+  a generation canvas of typed cards (image/video/text/mesh) that the agent reads and writes; pin-to-request with the
+  "agent is reading these" outline; linked prompt cards; a "Send to agent" mode on the image/video toolbars; a provenance
+  view per result (no `provenance` anywhere in apps/web); synced side-by-side video takes and Space quick look outside
+  the Blueprint/Study screens; a "why it can't run" line on the generate buttons; annotation-as-placement-guide sent with a
+  picture; Unreal viewport passes (depth/normal/edges) into a canvas; a general "learn from this video link" chat tool
+  (only Study and Travel read YouTube today).
+- **Language / runtime per part.** Canvas UI: React + DOM/CSS transforms with culling, reusing the design canvas's
+  canvas-math.js (already measured at 600 boards; no WebGL needed for cards); heavy viewers (three.js mesh, video) load
+  lazily per card. Card store + provenance: TypeScript in core with SQLite like the other stores; files stay in the asset
+  store (no copies). Synced compare: plain `<video>` elements on one clock (requestVideoFrameCallback) — no library.
+  Passes from Unreal: the existing bridge plugin (C++/Python in the editor) writes the render targets, core only moves files.
+  Video learning: yt-dlp (optional, first-use download, already in place) + whisper only when there are no captions +
+  ffmpeg frames only when the user asks to look at the screen. No new dependency in the core.
+- **Tasks** → WORK_LIST "Backlog: Editors and media" › "Creative canvas like Unreal Canvas" (CV1–CV12), "Backlog: Chat and UI"
+  › "Learn from a video link" (VL1–VL3), "Design alignment" › C (C15–C18).
+- **Stopped at:** research written and broken into tasks; nothing built. Next: CV1 (boards for the canvas) and VL1.
