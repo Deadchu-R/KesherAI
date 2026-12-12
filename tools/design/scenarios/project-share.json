@@ -1,0 +1,748 @@
+{
+ "group": "שיתוף · Sharing",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "ProjectShareDefault",
+   "title": "שיתוף פרויקט: קישור חד-פעמי (צפייה / יום), הזמנה לפי אימייל, שני אורחים עם הסר וחסום, הזמנות פתוחות וחסום אחד",
+   "titleEn": "Sharing a project: one-time link (read / 1 day), invite by email, two guests with Remove and Ban, open invites and one banned",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1400,
+    "phone": 1900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "Platformer"
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/remote/links",
+     "json": {
+      "links": [
+       {
+        "url": "https://kesher.example.net",
+        "kind": "anywhere"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/projects/p1/guests",
+     "json": {
+      "people": [
+       {
+        "id": "g1",
+        "name": "דנה (guest)",
+        "role": "edit",
+        "joinedAt": "2026-12-09T18:00:00Z",
+        "lastSeen": "2026-12-12T00:48:00Z",
+        "left": 17,
+        "email": "dana@example.com"
+       },
+       {
+        "id": "g2",
+        "name": "יואב",
+        "role": "read",
+        "joinedAt": "2026-12-11T20:00:00Z",
+        "lastSeen": null,
+        "left": 20
+       }
+      ],
+      "invites": [
+       {
+        "id": "i1",
+        "role": "read",
+        "createdAt": "2026-12-11T22:00:00Z",
+        "expiresAt": "2026-12-12T22:00:00Z"
+       },
+       {
+        "id": "i2",
+        "role": "edit",
+        "createdAt": "2026-12-11T22:00:00Z",
+        "expiresAt": "2027-01-10T22:00:00Z",
+        "email": "noa@example.com"
+       }
+      ],
+      "google": true,
+      "banned": [
+       "spam@example.com"
+      ],
+      "dailyLimit": 20,
+      "nightAlert": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": "button[data-slide-menu]"
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    }
+   ]
+  },
+  {
+   "id": "ProjectShareEmpty",
+   "title": "שיתוף פרויקט, ריק: \"עוד אף אחד.\", הגדרת כניסה עם Google, והערה שבלי \"גישה מכל מקום\" הקישור עובד רק בבית",
+   "titleEn": "Sharing a project, empty: \"No one yet.\", set up Google sign-in, and a note that without \"Access from anywhere\" the link works only at home",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1400,
+    "phone": 1900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "Platformer"
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/remote/links",
+     "json": {
+      "links": []
+     }
+    },
+    {
+     "url": "**/api/projects/p1/guests",
+     "json": {
+      "people": [],
+      "invites": [],
+      "google": false,
+      "banned": [],
+      "dailyLimit": 20,
+      "nightAlert": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": "button[data-slide-menu]"
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    }
+   ]
+  },
+  {
+   "id": "ProjectShareLoading",
+   "title": "שיתוף פרויקט, טוען: הקישור והבוררים מוצגים, ורשימת מי שיש לו גישה לא מוצגת עד שהנתונים מגיעים",
+   "titleEn": "Sharing a project, loading: the link and selectors show; who has access does not show until the data arrives",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "Platformer"
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/remote/links",
+     "json": {
+      "links": [
+       {
+        "url": "https://kesher.example.net",
+        "kind": "anywhere"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/projects/p1/guests",
+     "json": {
+      "people": [
+       {
+        "id": "g1",
+        "name": "דנה (guest)",
+        "role": "edit",
+        "joinedAt": "2026-12-09T18:00:00Z",
+        "lastSeen": "2026-12-12T00:48:00Z",
+        "left": 17,
+        "email": "dana@example.com"
+       },
+       {
+        "id": "g2",
+        "name": "יואב",
+        "role": "read",
+        "joinedAt": "2026-12-11T20:00:00Z",
+        "lastSeen": null,
+        "left": 20
+       }
+      ],
+      "invites": [
+       {
+        "id": "i1",
+        "role": "read",
+        "createdAt": "2026-12-11T22:00:00Z",
+        "expiresAt": "2026-12-12T22:00:00Z"
+       },
+       {
+        "id": "i2",
+        "role": "edit",
+        "createdAt": "2026-12-11T22:00:00Z",
+        "expiresAt": "2027-01-10T22:00:00Z",
+        "email": "noa@example.com"
+       }
+      ],
+      "google": true,
+      "banned": [
+       "spam@example.com"
+      ],
+      "dailyLimit": 20,
+      "nightAlert": true
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": "button[data-slide-menu]"
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    }
+   ]
+  },
+  {
+   "id": "ProjectShareError",
+   "title": "שיתוף פרויקט, שגיאה: קריאת האורחים נכשלה, הודעה קופצת, ורשימת הגישה לא מוצגת (כלום עד שיש נתונים)",
+   "titleEn": "Sharing a project, error: reading the guests failed, a toast, and no access list (nothing until data arrives)",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "Platformer"
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/remote/links",
+     "json": {
+      "links": [
+       {
+        "url": "https://kesher.example.net",
+        "kind": "anywhere"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/projects/p1/guests",
+     "status": 500,
+     "json": {
+      "error": "לא הצלחתי לקרוא את רשימת האורחים."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": "button[data-slide-menu]"
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    }
+   ]
+  },
+  {
+   "id": "ProjectShareLinkMade",
+   "title": "שיתוף פרויקט: \"צפייה וכתיבה\" ו\"7 ימים\" נבחרו, \"צור קישור והעתק\" והקישור מופיע בשדה",
+   "titleEn": "Sharing a project: \"Read and write\" and \"7 days\" chosen, \"Make a link and copy it\" and the link appears in the field",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1400,
+    "phone": 1900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "Platformer"
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/remote/links",
+     "json": {
+      "links": [
+       {
+        "url": "https://kesher.example.net",
+        "kind": "anywhere"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/projects/p1/guests",
+     "json": {
+      "people": [],
+      "invites": [],
+      "google": false,
+      "banned": [],
+      "dailyLimit": 20,
+      "nightAlert": false
+     }
+    },
+    {
+     "url": "**/api/projects/p1/invites",
+     "method": "POST",
+     "json": {
+      "token": "dsgnInviteTokenPlaceholder0123456789abcdef"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    },
+    {
+     "click": ".project-share .seg-pills >> nth=0 >> button >> nth=1"
+    },
+    {
+     "click": ".project-share .seg-pills >> nth=1 >> button >> nth=2"
+    },
+    {
+     "click": ".project-share button.primary"
+    },
+    {
+     "wait": ".project-share input[readonly]"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": "button[data-slide-menu]"
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    },
+    {
+     "click": ".project-share .seg-pills >> nth=0 >> button >> nth=1"
+    },
+    {
+     "click": ".project-share .seg-pills >> nth=1 >> button >> nth=2"
+    },
+    {
+     "click": ".project-share button.primary"
+    },
+    {
+     "wait": ".project-share input[readonly]"
+    }
+   ]
+  },
+  {
+   "id": "ProjectShareLongHebrew",
+   "title": "שיתוף פרויקט בטלפון: שם פרויקט ארוך, שם אורח ארוך ואימייל ארוך, הכול נשבר בתוך החלון בלי לחרוג מ-390",
+   "titleEn": "Sharing a project on the phone: a long project name, a long guest name and a long email, all wrapping inside the dialog within 390",
+   "route": "#/",
+   "viewports": [
+    "phone"
+   ],
+   "height": {},
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "המשחק של הכיתה: הרפתקה במדבר עם חידות ודמויות מדברות"
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/remote/links",
+     "json": {
+      "links": [
+       {
+        "url": "https://kesher.example.net",
+        "kind": "anywhere"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/projects/p1/guests",
+     "json": {
+      "people": [
+       {
+        "id": "g1",
+        "name": "אביגיל בת-שבע רוזנבלום-כהן מהקבוצה של יום שלישי",
+        "role": "edit",
+        "joinedAt": "2026-12-09T18:00:00Z",
+        "lastSeen": "2026-12-11T09:00:00Z",
+        "left": 3,
+        "email": "avigail.batsheva.rosenblum.cohen@example.com"
+       }
+      ],
+      "invites": [
+       {
+        "id": "i1",
+        "role": "read",
+        "createdAt": "2026-12-11T22:00:00Z",
+        "expiresAt": "2026-12-12T22:00:00Z"
+       },
+       {
+        "id": "i2",
+        "role": "edit",
+        "createdAt": "2026-12-11T22:00:00Z",
+        "expiresAt": "2027-01-10T22:00:00Z",
+        "email": "noa@example.com"
+       }
+      ],
+      "google": true,
+      "banned": [
+       "spam@example.com"
+      ],
+      "dailyLimit": 20,
+      "nightAlert": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": "button[data-slide-menu]"
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    }
+   ]
+  },
+  {
+   "id": "ProjectShareEnglish",
+   "title": "שיתוף פרויקט באנגלית: \"Share the project\", \"Read / Read and write\", \"1 hour / 1 day / 7 days\", Remove ו-Ban",
+   "titleEn": "Sharing a project in English: \"Share the project\", \"Read / Read and write\", \"1 hour / 1 day / 7 days\", Remove and Ban",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1400,
+    "phone": 1900
+   },
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "Platformer"
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/remote/links",
+     "json": {
+      "links": [
+       {
+        "url": "https://kesher.example.net",
+        "kind": "anywhere"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/projects/p1/guests",
+     "json": {
+      "people": [
+       {
+        "id": "g1",
+        "name": "Dana (guest)",
+        "role": "edit",
+        "joinedAt": "2026-12-09T18:00:00Z",
+        "lastSeen": "2026-12-12T00:48:00Z",
+        "left": 17,
+        "email": "dana@example.com"
+       },
+       {
+        "id": "g2",
+        "name": "Yoav",
+        "role": "read",
+        "joinedAt": "2026-12-11T20:00:00Z",
+        "lastSeen": null,
+        "left": 20
+       }
+      ],
+      "invites": [
+       {
+        "id": "i1",
+        "role": "read",
+        "createdAt": "2026-12-11T22:00:00Z",
+        "expiresAt": "2026-12-12T22:00:00Z"
+       },
+       {
+        "id": "i2",
+        "role": "edit",
+        "createdAt": "2026-12-11T22:00:00Z",
+        "expiresAt": "2027-01-10T22:00:00Z",
+        "email": "noa@example.com"
+       }
+      ],
+      "google": true,
+      "banned": [
+       "spam@example.com"
+      ],
+      "dailyLimit": 20,
+      "nightAlert": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": "button[data-slide-menu]"
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    }
+   ]
+  }
+ ]
+}

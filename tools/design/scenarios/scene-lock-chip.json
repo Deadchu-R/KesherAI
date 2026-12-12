@@ -1,0 +1,844 @@
+{
+ "group": "שיתוף · Sharing",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "SceneLockChipStates",
+   "title": "נעילת סצנה אצל אורח: \"נעול על ידך · 240s\" ושחרר, \"🔒 רועי\" בלי כפתור, ו\"פנויה\" עם \"נעל לעריכה\"",
+   "titleEn": "Scene lock for a guest: \"Locked by you · 240s\" and Release, \"🔒 Roee\" with no button, and \"Free\" with \"Lock to edit\"",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "דנה",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Level1.unity",
+        "open": true
+       },
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Level2.unity",
+        "open": true
+       },
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Menu.unity",
+        "open": false
+       }
+      ],
+      "editor": {
+       "pluginId": "model-editor",
+       "file": "editor/index.html",
+       "title": "עורך תלת ממד",
+       "uses": [
+        "guest"
+       ],
+       "filesKey": "files-key-placeholder"
+      }
+     }
+    },
+    {
+     "url": "**/api/guest/locks",
+     "json": {
+      "locks": [
+       {
+        "key": "Assets/Scenes/Level1.unity",
+        "owner": "דנה",
+        "color": 3,
+        "takenAt": 1797037140000,
+        "expiresAt": 1797037440000
+       },
+       {
+        "key": "Assets/Scenes/Level2.unity",
+        "owner": "רועי",
+        "color": 5,
+        "takenAt": 1797037140000,
+        "expiresAt": 1797037380000
+       }
+      ],
+      "you": "דנה",
+      "canEdit": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "wait": ".guest-tabs"
+    },
+    {
+     "click": ".guest-tabs button >> nth=1"
+    },
+    {
+     "wait": ".scene-lock"
+    }
+   ]
+  },
+  {
+   "id": "SceneLockChipReadOnly",
+   "title": "נעילת סצנה לאורח בצפייה בלבד: רואים מי נעל, \"פנויה\" בלי כפתור נעילה",
+   "titleEn": "Scene lock for a read-only guest: who holds a lock shows, \"Free\" with no lock button",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "יואב",
+      "project": "Platformer",
+      "role": "read",
+      "left": 20,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Level1.unity",
+        "open": true
+       },
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Level2.unity",
+        "open": true
+       },
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Menu.unity",
+        "open": false
+       }
+      ],
+      "editor": {
+       "pluginId": "model-editor",
+       "file": "editor/index.html",
+       "title": "עורך תלת ממד",
+       "uses": [
+        "guest"
+       ],
+       "filesKey": "files-key-placeholder"
+      }
+     }
+    },
+    {
+     "url": "**/api/guest/locks",
+     "json": {
+      "locks": [
+       {
+        "key": "Assets/Scenes/Level2.unity",
+        "owner": "רועי",
+        "color": 5,
+        "takenAt": 1797037140000,
+        "expiresAt": 1797037380000
+       }
+      ],
+      "you": "יואב",
+      "canEdit": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "wait": ".guest-tabs"
+    },
+    {
+     "click": ".guest-tabs button >> nth=1"
+    },
+    {
+     "wait": ".scene-lock"
+    }
+   ]
+  },
+  {
+   "id": "SceneLockChipLoading",
+   "title": "נעילת סצנה, טוען: עד שהנעילות מגיעות כל סצנה מוצגת \"פנויה\" (אין מצב טעינה נפרד)",
+   "titleEn": "Scene lock, loading: until the locks arrive every scene shows \"Free\" (no separate loading state)",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "דנה",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Level1.unity",
+        "open": true
+       },
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Level2.unity",
+        "open": true
+       },
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Menu.unity",
+        "open": false
+       }
+      ],
+      "editor": {
+       "pluginId": "model-editor",
+       "file": "editor/index.html",
+       "title": "עורך תלת ממד",
+       "uses": [
+        "guest"
+       ],
+       "filesKey": "files-key-placeholder"
+      }
+     }
+    },
+    {
+     "url": "**/api/guest/locks",
+     "json": {
+      "locks": [
+       {
+        "key": "Assets/Scenes/Level1.unity",
+        "owner": "דנה",
+        "color": 3,
+        "takenAt": 1797037140000,
+        "expiresAt": 1797037440000
+       },
+       {
+        "key": "Assets/Scenes/Level2.unity",
+        "owner": "רועי",
+        "color": 5,
+        "takenAt": 1797037140000,
+        "expiresAt": 1797037380000
+       }
+      ],
+      "you": "דנה",
+      "canEdit": true
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "wait": ".guest-tabs"
+    },
+    {
+     "click": ".guest-tabs button >> nth=1"
+    },
+    {
+     "wait": ".scene-lock"
+    }
+   ]
+  },
+  {
+   "id": "SceneLockChipError",
+   "title": "נעילת סצנה, שגיאה: כשהבקשה נכשלת הצ'יפים נשארים \"פנויה\" בשקט, בלי הודעה",
+   "titleEn": "Scene lock, error: when the request fails the chips quietly stay \"Free\", with no message",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "דנה",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Level1.unity",
+        "open": true
+       },
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Level2.unity",
+        "open": true
+       },
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Menu.unity",
+        "open": false
+       }
+      ],
+      "editor": {
+       "pluginId": "model-editor",
+       "file": "editor/index.html",
+       "title": "עורך תלת ממד",
+       "uses": [
+        "guest"
+       ],
+       "filesKey": "files-key-placeholder"
+      }
+     }
+    },
+    {
+     "url": "**/api/guest/locks",
+     "json": {
+      "error": "server error"
+     },
+     "status": 500
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "wait": ".guest-tabs"
+    },
+    {
+     "click": ".guest-tabs button >> nth=1"
+    },
+    {
+     "wait": ".scene-lock"
+    }
+   ]
+  },
+  {
+   "id": "SceneLockChipLongHebrew",
+   "title": "נעילת סצנה בטלפון: שם נועל ארוך בעברית ושם קובץ סצנה ארוך, הצ'יפ נשבר לשורה בלי לחרוג",
+   "titleEn": "Scene lock on the phone: a long Hebrew holder name and a long scene file name, the chip wraps without overflowing",
+   "route": "#/",
+   "viewports": [
+    "phone"
+   ],
+   "height": {
+    "phone": 800
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "דנה",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [
+       {
+        "engine": "godot",
+        "project": ".",
+        "scene": "res://levels/hebrew_story/chapter_three_the_long_road_home_final_v2.tscn",
+        "open": true
+       }
+      ],
+      "editor": {
+       "pluginId": "model-editor",
+       "file": "editor/index.html",
+       "title": "עורך תלת ממד",
+       "uses": [
+        "guest"
+       ],
+       "filesKey": "files-key-placeholder"
+      }
+     }
+    },
+    {
+     "url": "**/api/guest/locks",
+     "json": {
+      "locks": [
+       {
+        "key": "levels/hebrew_story/chapter_three_the_long_road_home_final_v2.tscn",
+        "owner": "אביגיל בת-שבע רוזנבלום-כהן",
+        "color": 2,
+        "takenAt": 1797037140000,
+        "expiresAt": 1797037400000
+       }
+      ],
+      "you": "דנה",
+      "canEdit": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "wait": ".guest-tabs"
+    },
+    {
+     "click": ".guest-tabs button >> nth=1"
+    },
+    {
+     "wait": ".scene-lock"
+    }
+   ]
+  },
+  {
+   "id": "SceneLockChipEnglish",
+   "title": "נעילת סצנה באנגלית: \"Locked by you · 240s\", \"Release\", \"Free\" ו-\"Lock to edit\"",
+   "titleEn": "Scene lock in English: \"Locked by you · 240s\", \"Release\", \"Free\" and \"Lock to edit\"",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "Dana",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Level1.unity",
+        "open": true
+       },
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Level2.unity",
+        "open": true
+       },
+       {
+        "engine": "unity",
+        "project": ".",
+        "scene": "Assets/Scenes/Menu.unity",
+        "open": false
+       }
+      ],
+      "editor": {
+       "pluginId": "model-editor",
+       "file": "editor/index.html",
+       "title": "עורך תלת ממד",
+       "uses": [
+        "guest"
+       ],
+       "filesKey": "files-key-placeholder"
+      }
+     }
+    },
+    {
+     "url": "**/api/guest/locks",
+     "json": {
+      "locks": [
+       {
+        "key": "Assets/Scenes/Level1.unity",
+        "owner": "Dana",
+        "color": 3,
+        "takenAt": 1797037140000,
+        "expiresAt": 1797037440000
+       },
+       {
+        "key": "Assets/Scenes/Level2.unity",
+        "owner": "Roee",
+        "color": 5,
+        "takenAt": 1797037140000,
+        "expiresAt": 1797037380000
+       }
+      ],
+      "you": "Dana",
+      "canEdit": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "wait": ".guest-tabs"
+    },
+    {
+     "click": ".guest-tabs button >> nth=1"
+    },
+    {
+     "wait": ".scene-lock"
+    }
+   ]
+  },
+  {
+   "id": "SceneLockChipOwner",
+   "title": "נעילת סצנה אצל הבעלים (Godot › סצנה בלי Godot): \"🔒 דנה\" עם \"קח שליטה\" ו\"שחרר\"",
+   "titleEn": "Scene lock for the owner (Godot › A scene without Godot): \"🔒 Dana\" with \"Take over\" and \"Release\"",
+   "route": "#/godot",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/godot",
+     "json": {
+      "connected": false,
+      "editors": []
+     }
+    },
+    {
+     "url": "**/api/game-projects",
+     "json": {
+      "projects": [
+       {
+        "kind": "godot",
+        "name": "Platformer",
+        "path": "C:\\Games\\Platformer"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/godot/scenes?*",
+     "json": {
+      "scenes": [
+       "res://levels/level1.tscn",
+       "res://levels/level2.tscn"
+      ],
+      "sizes": {
+       "res://levels/level1.tscn": 184320,
+       "res://levels/level2.tscn": 92160
+      }
+     }
+    },
+    {
+     "url": "**/api/projects",
+     "json": [
+      {
+       "id": "p1",
+       "workspace": "C:\\Games\\Platformer"
+      }
+     ]
+    },
+    {
+     "url": "**/api/projects/p1/locks",
+     "json": {
+      "locks": [
+       {
+        "key": "levels/level1.tscn",
+        "owner": "דנה",
+        "color": 3,
+        "takenAt": 1797037140000,
+        "expiresAt": 1797037440000
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".standin-projects button"
+    },
+    {
+     "click": ".standin-projects button >> nth=0"
+    },
+    {
+     "wait": ".scene-lock"
+    }
+   ]
+  }
+ ]
+}

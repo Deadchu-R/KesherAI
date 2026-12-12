@@ -1,0 +1,563 @@
+{
+ "group": "בסיס משותף · Shared base",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "SegmentedShareDialog",
+   "title": "בורר (Segmented) בחלון שיתוף: שני בוררים, \"צפייה וכתיבה\" ו\"7 ימים\" מסומנים, במחשב ובטלפון",
+   "titleEn": "Segmented control in the share dialog: two selectors, \"Read and write\" and \"7 days\" on, on the computer and the phone",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "Platformer"
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/remote/links",
+     "json": {
+      "links": [
+       {
+        "url": "https://kesher.example.net",
+        "kind": "anywhere"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/projects/p1/guests",
+     "json": {
+      "people": [],
+      "invites": [],
+      "google": false,
+      "banned": [],
+      "dailyLimit": 20,
+      "nightAlert": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    },
+    {
+     "click": ".project-share .seg-pills >> nth=0 >> button >> nth=1"
+    },
+    {
+     "click": ".project-share .seg-pills >> nth=1 >> button >> nth=2"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": "button[data-slide-menu]"
+    },
+    {
+     "click": ".project-share-btn"
+    },
+    {
+     "wait": ".project-share"
+    },
+    {
+     "click": ".project-share .seg-pills >> nth=0 >> button >> nth=1"
+    },
+    {
+     "click": ".project-share .seg-pills >> nth=1 >> button >> nth=2"
+    }
+   ],
+   "shot": {
+    "desktop": ".project-share"
+   }
+  },
+  {
+   "id": "SegmentedCpuSettings",
+   "title": "בורר (Segmented) בהגדרות מודלים על המעבד: שלוש אפשרויות בעברית ובורר מספרים 1–4 בשורה אחת בטלפון",
+   "titleEn": "Segmented control in CPU-model settings: three Hebrew options and a 1–4 number selector on one row on the phone",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1900,
+    "phone": 2600
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/pc-health?*",
+     "method": "GET",
+     "json": {
+      "reading": {
+       "at": "2026-12-12T00:59:00Z",
+       "platform": "win32",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 128849018880,
+         "totalBytes": 511101108224
+        }
+       ],
+       "kesher": [],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 22548578304,
+        "totalBytes": 34359738368
+       },
+       "cpu": {
+        "percent": 14,
+        "temp": 52
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA RTX 4070",
+         "temp": 61,
+         "memUsedBytes": 10093173145,
+         "memTotalBytes": 12884901888
+        }
+       ],
+       "uptimeHours": 30
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "engine": "router",
+      "pinnable": true,
+      "settings": {
+       "enabled": true,
+       "maxGenerating": 2,
+       "ramBudgetMb": 24576,
+       "idleWatchdog": 1,
+       "idleChat": 10,
+       "pinCcd": false,
+       "translatorDevice": "cpu"
+      },
+      "roles": [
+       {
+        "role": "gate",
+        "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 4,
+        "ramMb": 720,
+        "tps": 96.2,
+        "queued": 0
+       },
+       {
+        "role": "chat",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "watchdog",
+        "model": "Qwen3.5-2B-Q4_K_M.gguf",
+        "state": "running",
+        "threads": 7,
+        "ramMb": 1720,
+        "tps": 38.4,
+        "queued": 0
+       },
+       {
+        "role": "translator",
+        "model": "translategemma-4b-it-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 7,
+        "ramMb": 2960,
+        "tps": 21.7,
+        "queued": 1
+       },
+       {
+        "role": "embeddings",
+        "model": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+        "state": "unloaded",
+        "queued": 2
+       }
+      ],
+      "running": 1,
+      "maxGenerating": 2,
+      "ramUsedMb": 5400,
+      "ramBudgetMb": 24576,
+      "threadsBudget": 14,
+      "playing": false,
+      "throttle": "none"
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "method": "GET",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "GET",
+     "json": {
+      "reports": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.cpu-models"
+    },
+    {
+     "click": "section.cpu-models details summary"
+    },
+    {
+     "scroll": ".cpu-settings .seg-pills"
+    }
+   ]
+  },
+  {
+   "id": "SegmentedEnglish",
+   "title": "בורר (Segmented) באנגלית: \"Processor / Graphics card / Automatic\" ו-\"Read / Read and write\"",
+   "titleEn": "Segmented control in English: \"Processor / Graphics card / Automatic\" and \"Read / Read and write\"",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1900,
+    "phone": 2600
+   },
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/pc-health?*",
+     "method": "GET",
+     "json": {
+      "reading": {
+       "at": "2026-12-12T00:59:00Z",
+       "platform": "win32",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 128849018880,
+         "totalBytes": 511101108224
+        }
+       ],
+       "kesher": [],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 22548578304,
+        "totalBytes": 34359738368
+       },
+       "cpu": {
+        "percent": 14,
+        "temp": 52
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA RTX 4070",
+         "temp": 61,
+         "memUsedBytes": 10093173145,
+         "memTotalBytes": 12884901888
+        }
+       ],
+       "uptimeHours": 30
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "engine": "router",
+      "pinnable": true,
+      "settings": {
+       "enabled": true,
+       "maxGenerating": 2,
+       "ramBudgetMb": 24576,
+       "idleWatchdog": 1,
+       "idleChat": 10,
+       "pinCcd": false,
+       "translatorDevice": "cpu"
+      },
+      "roles": [
+       {
+        "role": "gate",
+        "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 4,
+        "ramMb": 720,
+        "tps": 96.2,
+        "queued": 0
+       },
+       {
+        "role": "chat",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "watchdog",
+        "model": "Qwen3.5-2B-Q4_K_M.gguf",
+        "state": "running",
+        "threads": 7,
+        "ramMb": 1720,
+        "tps": 38.4,
+        "queued": 0
+       },
+       {
+        "role": "translator",
+        "model": "translategemma-4b-it-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 7,
+        "ramMb": 2960,
+        "tps": 21.7,
+        "queued": 1
+       },
+       {
+        "role": "embeddings",
+        "model": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+        "state": "unloaded",
+        "queued": 2
+       }
+      ],
+      "running": 1,
+      "maxGenerating": 2,
+      "ramUsedMb": 5400,
+      "ramBudgetMb": 24576,
+      "threadsBudget": 14,
+      "playing": false,
+      "throttle": "none"
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "method": "GET",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "GET",
+     "json": {
+      "reports": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.cpu-models"
+    },
+    {
+     "click": "section.cpu-models details summary"
+    },
+    {
+     "scroll": ".cpu-settings .seg-pills"
+    }
+   ]
+  },
+  {
+   "id": "SegmentedHover",
+   "title": "בורר (Segmented) במעבר עכבר: \"כרטיס המסך\" מודגש לפני הבחירה, \"המעבד\" עדיין מסומן",
+   "titleEn": "Segmented control on hover: \"Graphics card\" highlighted before choosing, \"Processor\" still on",
+   "route": "#/health",
+   "viewports": [
+    "desktop"
+   ],
+   "height": {
+    "desktop": 1900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/pc-health?*",
+     "method": "GET",
+     "json": {
+      "reading": {
+       "at": "2026-12-12T00:59:00Z",
+       "platform": "win32",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 128849018880,
+         "totalBytes": 511101108224
+        }
+       ],
+       "kesher": [],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 22548578304,
+        "totalBytes": 34359738368
+       },
+       "cpu": {
+        "percent": 14,
+        "temp": 52
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA RTX 4070",
+         "temp": 61,
+         "memUsedBytes": 10093173145,
+         "memTotalBytes": 12884901888
+        }
+       ],
+       "uptimeHours": 30
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "engine": "router",
+      "pinnable": true,
+      "settings": {
+       "enabled": true,
+       "maxGenerating": 2,
+       "ramBudgetMb": 24576,
+       "idleWatchdog": 1,
+       "idleChat": 10,
+       "pinCcd": false,
+       "translatorDevice": "cpu"
+      },
+      "roles": [
+       {
+        "role": "gate",
+        "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 4,
+        "ramMb": 720,
+        "tps": 96.2,
+        "queued": 0
+       },
+       {
+        "role": "chat",
+        "state": "unloaded",
+        "queued": 0
+       },
+       {
+        "role": "watchdog",
+        "model": "Qwen3.5-2B-Q4_K_M.gguf",
+        "state": "running",
+        "threads": 7,
+        "ramMb": 1720,
+        "tps": 38.4,
+        "queued": 0
+       },
+       {
+        "role": "translator",
+        "model": "translategemma-4b-it-Q4_K_M.gguf",
+        "state": "loaded",
+        "threads": 7,
+        "ramMb": 2960,
+        "tps": 21.7,
+        "queued": 1
+       },
+       {
+        "role": "embeddings",
+        "model": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+        "state": "unloaded",
+        "queued": 2
+       }
+      ],
+      "running": 1,
+      "maxGenerating": 2,
+      "ramUsedMb": 5400,
+      "ramBudgetMb": 24576,
+      "threadsBudget": 14,
+      "playing": false,
+      "throttle": "none"
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "method": "GET",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/cpu-pool/hebrew-check",
+     "method": "GET",
+     "json": {
+      "reports": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.cpu-models"
+    },
+    {
+     "click": "section.cpu-models details summary"
+    },
+    {
+     "hover": ".cpu-settings .seg-pills >> nth=0 >> button >> nth=1"
+    },
+    {
+     "scroll": ".cpu-settings .seg-pills"
+    }
+   ]
+  }
+ ]
+}
