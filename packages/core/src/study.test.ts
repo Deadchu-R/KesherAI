@@ -243,6 +243,9 @@ test("the daily goal: off by default, counts lectures and quizzes, and reminds o
 
 test("the minute reminder reads the courses only when a reminder can be due, and pauses after the goal is reached", async () => {
   const dir = await mkdtemp(join(tmpdir(), "study-"));
+  // Today's date: the lecture is added now, so a fixed day stops counting it after midnight.
+  const now = new Date();
+  const day = (h: number, min: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, min);
   try {
     const st = new Study(dir, fake);
     let reads = 0;
@@ -253,12 +256,12 @@ test("the minute reminder reads the courses only when a reminder can be due, and
     const c = await st.addCourse("Pharmacology");
     await st.setGoal({ on: true, targets: { lectures: 1, minutes: 0 }, remind: "20:00" });
     // Before the reminder time: 600 minute ticks read no course.
-    for (let m = 0; m < 600; m++) assert.equal(await st.remindIfDue(send, new Date(2026, 11, 11, 8, m)), false);
+    for (let m = 0; m < 600; m++) assert.equal(await st.remindIfDue(send, day(8, m)), false);
     assert.equal(reads, 0);
     // Goal reached: one full read finds it, then none for the next 10 minutes, then one again.
     await st.addLecture(c.id, { title: "x", text: "y" });
     await new Promise((r) => setTimeout(r, 50));
-    const at = (min: number) => new Date(2026, 11, 11, 20, min);
+    const at = (min: number) => day(20, min);
     assert.equal(await st.remindIfDue(send, at(0)), false);
     assert.equal(reads, 1);
     for (let m = 1; m < 10; m++) await st.remindIfDue(send, at(m));
