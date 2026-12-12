@@ -912,9 +912,597 @@
       ]
     },
     {
-      "id": "LeadLiveNothing",
-      "title": "החלק החי ריק: 'אין כלום בתור', שום דבר לא הסתיים ב-24 שעות ואין כלום שמחכה לך",
-      "titleEn": "Live part empty: 'Nothing in line', nothing finished in 24 hours and nothing waits for you",
+            "id": "LeadLiveDailyCard",
+            "title": "כרטיס סיכום יומי: מה הסתיים ב-24 שעות ומה מחכה לך, עם קישורים למשימות",
+            "titleEn": "Daily summary card: what finished in 24 hours and what waits for you, with links to tasks",
+            "route": "#/lead",
+            "viewports": [
+              "desktop",
+              "phone"
+            ],
+            "locale": "he",
+            "height": {
+              "desktop": 900,
+              "phone": 1100
+            },
+            "mocks": [
+              {
+                "url": "**/api/task-inbox",
+                "json": {
+                  "settings": {
+                    "enabled": true,
+                    "paused": false,
+                    "repo": "D:/Projects/KesherAI",
+                    "branch": "kesher-inbox",
+                    "fetchMinutes": 5,
+                    "dailyCap": 10,
+                    "maxMinutes": 120,
+                    "model": "",
+                    "allowedPaths": [
+                      "apps/**",
+                      "packages/**"
+                    ],
+                    "forbiddenPaths": [],
+                    "commands": [
+                      "pnpm -s typecheck",
+                      "pnpm -s lint"
+                    ],
+                    "notWhileGame": true,
+                    "notWhileEditor": false,
+                    "gpuBusyPercent": 0,
+                    "askBeforeNext": {
+                      "antigravity": true,
+                      "local": false
+                    },
+                    "opencode": {
+                      "enabled": true,
+                      "small": "opencode-go/mimo-v2.6-flash",
+                      "strong": "opencode-go/mimo-v2.6-pro",
+                      "dailyCap": 15
+                    },
+                    "claude": {
+                      "enabled": true,
+                      "askRun": true,
+                      "dailyCap": 5,
+                      "fiveHourMax": 80,
+                      "weekMax": 85,
+                      "model": ""
+                    },
+                    "loop": true
+                  },
+                  "today": {
+                    "date": "2026-11-24",
+                    "used": 1
+                  },
+                  "busy": {
+                    "free": true,
+                    "reasons": []
+                  },
+                  "runHere": true,
+                  "project": "KesherAI",
+                  "lastFetch": {
+                    "$agoMs": "2m"
+                  },
+                  "models": [],
+                  "opencode": {
+                    "ready": true,
+                    "used": 3,
+                    "models": [
+                      "opencode-go/mimo-v2.6-flash",
+                      "opencode-go/mimo-v2.6-pro"
+                    ]
+                  },
+                  "claude": {
+                    "installed": true,
+                    "loggedIn": true,
+                    "account": "subscription",
+                    "used": 1
+                  },
+                  "loop": {
+                    "state": "idle"
+                  },
+                  "tasks": [
+                    {
+                      "id": "r-20261204-02",
+                      "title": "טלמטריה ב-Electron על Node 20",
+                      "executor": "opencode",
+                      "runBy": "opencode",
+                      "status": "done",
+                      "base": "origin/main",
+                      "risk": "low",
+                      "from": "claude",
+                      "endedAt": {
+                        "$agoMs": "40m"
+                      }
+                    },
+                    {
+                      "id": "r-20261204-14",
+                      "title": "מחקר 14: סיכום מתחרים למנהל משימות",
+                      "executor": "gemini",
+                      "runBy": "gemini",
+                      "status": "done",
+                      "base": "origin/main",
+                      "risk": "low",
+                      "from": "claude",
+                      "endedAt": {
+                        "$agoMs": "3h"
+                      }
+                    },
+                    {
+                      "id": "r-20261204-11",
+                      "title": "תרגום מסך הבריאות לאנגלית",
+                      "executor": "ghostcli",
+                      "runBy": "ghostcli",
+                      "status": "partial",
+                      "base": "origin/main",
+                      "risk": "low",
+                      "from": "claude",
+                      "endedAt": {
+                        "$agoMs": "5h"
+                      }
+                    },
+                    {
+                      "id": "r-20261203-72",
+                      "title": "פיצול בדיקות inbox-runner לקבצים קטנים",
+                      "executor": "opencode",
+                      "runBy": "opencode",
+                      "status": "failed",
+                      "base": "origin/main",
+                      "risk": "low",
+                      "from": "claude",
+                      "endedAt": {
+                        "$agoMs": "2h"
+                      },
+                      "note": "No output"
+                    },
+                    {
+                      "id": "r-20261204-05",
+                      "title": "מנהל דיסק: סורק MFT ב-Rust",
+                      "executor": "claude",
+                      "runBy": "claude",
+                      "status": "waiting",
+                      "base": "origin/main",
+                      "risk": "low",
+                      "from": "claude",
+                      "size": "L"
+                    }
+                  ]
+                }
+              },
+              {
+                "url": "**/api/task-inbox?*",
+                "json": {
+                  "settings": {
+                    "enabled": true,
+                    "paused": false,
+                    "repo": "D:/Projects/KesherAI",
+                    "branch": "kesher-inbox",
+                    "fetchMinutes": 5,
+                    "dailyCap": 10,
+                    "maxMinutes": 120,
+                    "model": "",
+                    "allowedPaths": [
+                      "apps/**",
+                      "packages/**"
+                    ],
+                    "forbiddenPaths": [],
+                    "commands": [
+                      "pnpm -s typecheck",
+                      "pnpm -s lint"
+                    ],
+                    "notWhileGame": true,
+                    "notWhileEditor": false,
+                    "gpuBusyPercent": 0,
+                    "askBeforeNext": {
+                      "antigravity": true,
+                      "local": false
+                    },
+                    "opencode": {
+                      "enabled": true,
+                      "small": "opencode-go/mimo-v2.6-flash",
+                      "strong": "opencode-go/mimo-v2.6-pro",
+                      "dailyCap": 15
+                    },
+                    "claude": {
+                      "enabled": true,
+                      "askRun": true,
+                      "dailyCap": 5,
+                      "fiveHourMax": 80,
+                      "weekMax": 85,
+                      "model": ""
+                    },
+                    "loop": true
+                  },
+                  "today": {
+                    "date": "2026-11-24",
+                    "used": 1
+                  },
+                  "busy": {
+                    "free": true,
+                    "reasons": []
+                  },
+                  "runHere": true,
+                  "project": "KesherAI",
+                  "lastFetch": {
+                    "$agoMs": "2m"
+                  },
+                  "models": [],
+                  "opencode": {
+                    "ready": true,
+                    "used": 3,
+                    "models": [
+                      "opencode-go/mimo-v2.6-flash",
+                      "opencode-go/mimo-v2.6-pro"
+                    ]
+                  },
+                  "claude": {
+                    "installed": true,
+                    "loggedIn": true,
+                    "account": "subscription",
+                    "used": 1
+                  },
+                  "loop": {
+                    "state": "idle"
+                  },
+                  "tasks": []
+                }
+              },
+              {
+                "url": "**/api/task-inbox/work-list",
+                "json": {
+                  "items": []
+                }
+              },
+              {
+                "url": "**/api/approvals",
+                "json": [
+                  {
+                    "kind": "run",
+                    "conversationId": "c1",
+                    "requestId": "a1",
+                    "title": "בדיקת פרטיות לקבצי המחקר"
+                  }
+                ]
+              },
+              {
+                "url": "**/api/lead-chat/channel",
+                "json": []
+              },
+              {
+                "url": "**/api/lead-chat/morning",
+                "method": "GET",
+                "json": {
+                  "proposals": [],
+                  "remembered": 0
+                }
+              },
+              {
+                "url": "**/api/lead-chat/live*",
+                "body": ": hi\n\n",
+                "contentType": "text/event-stream"
+              },
+              {
+                "url": "**/api/updates/ready",
+                "json": {
+                  "chats": 0,
+                  "selfWork": false,
+                  "downloads": 0,
+                  "updating": false,
+                  "whenFree": false,
+                  "guard": null
+                }
+              }
+            ],
+            "steps": [
+              {
+                "wait": ".lead-live .lead-daily"
+              },
+              {
+                "top": ".lead-live .lead-daily"
+              },
+              {
+                "waitMs": 400
+              }
+            ]
+          },
+          {
+                  "id": "LeadLiveDailyCardEn",
+                  "title": "כרטיס סיכום יומי באנגלית: מה הסתיים ב-24 שעות ומה מחכה לך, עם קישורים למשימות",
+                  "titleEn": "Daily summary card in English: what finished in 24 hours and what waits for you, with links to tasks",
+                  "route": "#/lead",
+                  "viewports": [
+                    "desktop",
+                    "phone"
+                  ],
+                  "locale": "en",
+                  "height": {
+                    "desktop": 900,
+                    "phone": 1100
+                  },
+                  "mocks": [
+                    {
+                      "url": "**/api/task-inbox",
+                      "json": {
+                        "settings": {
+                          "enabled": true,
+                          "paused": false,
+                          "repo": "D:/Projects/KesherAI",
+                          "branch": "kesher-inbox",
+                          "fetchMinutes": 5,
+                          "dailyCap": 10,
+                          "maxMinutes": 120,
+                          "model": "",
+                          "allowedPaths": [
+                            "apps/**",
+                            "packages/**"
+                          ],
+                          "forbiddenPaths": [],
+                          "commands": [
+                            "pnpm -s typecheck",
+                            "pnpm -s lint"
+                          ],
+                          "notWhileGame": true,
+                          "notWhileEditor": false,
+                          "gpuBusyPercent": 0,
+                          "askBeforeNext": {
+                            "antigravity": true,
+                            "local": false
+                          },
+                          "opencode": {
+                            "enabled": true,
+                            "small": "opencode-go/mimo-v2.6-flash",
+                            "strong": "opencode-go/mimo-v2.6-pro",
+                            "dailyCap": 15
+                          },
+                          "claude": {
+                            "enabled": true,
+                            "askRun": true,
+                            "dailyCap": 5,
+                            "fiveHourMax": 80,
+                            "weekMax": 85,
+                            "model": ""
+                          },
+                          "loop": true
+                        },
+                        "today": {
+                          "date": "2026-11-24",
+                          "used": 1
+                        },
+                        "busy": {
+                          "free": true,
+                          "reasons": []
+                        },
+                        "runHere": true,
+                        "project": "KesherAI",
+                        "lastFetch": {
+                          "$agoMs": "2m"
+                        },
+                        "models": [],
+                        "opencode": {
+                          "ready": true,
+                          "used": 3,
+                          "models": [
+                            "opencode-go/mimo-v2.6-flash",
+                            "opencode-go/mimo-v2.6-pro"
+                          ]
+                        },
+                        "claude": {
+                          "installed": true,
+                          "loggedIn": true,
+                          "account": "subscription",
+                          "used": 1
+                        },
+                        "loop": {
+                          "state": "idle"
+                        },
+                        "tasks": [
+                          {
+                            "id": "r-20261204-02",
+                            "title": "Telemetry in Electron on Node 20",
+                            "executor": "opencode",
+                            "runBy": "opencode",
+                            "status": "done",
+                            "base": "origin/main",
+                            "risk": "low",
+                            "from": "claude",
+                            "endedAt": {
+                              "$agoMs": "40m"
+                            }
+                          },
+                          {
+                            "id": "r-20261204-14",
+                            "title": "Research 14: competitor summary for task manager",
+                            "executor": "gemini",
+                            "runBy": "gemini",
+                            "status": "done",
+                            "base": "origin/main",
+                            "risk": "low",
+                            "from": "claude",
+                            "endedAt": {
+                              "$agoMs": "3h"
+                            }
+                          },
+                          {
+                            "id": "r-20261204-11",
+                            "title": "Translate health screen to English",
+                            "executor": "ghostcli",
+                            "runBy": "ghostcli",
+                            "status": "partial",
+                            "base": "origin/main",
+                            "risk": "low",
+                            "from": "claude",
+                            "endedAt": {
+                              "$agoMs": "5h"
+                            }
+                          },
+                          {
+                            "id": "r-20261203-72",
+                            "title": "Split inbox-runner tests into smaller files",
+                            "executor": "opencode",
+                            "runBy": "opencode",
+                            "status": "failed",
+                            "base": "origin/main",
+                            "risk": "low",
+                            "from": "claude",
+                            "endedAt": {
+                              "$agoMs": "2h"
+                            },
+                            "note": "No output"
+                          },
+                          {
+                            "id": "r-20261204-05",
+                            "title": "Disk manager: MFT scanner in Rust",
+                            "executor": "claude",
+                            "runBy": "claude",
+                            "status": "waiting",
+                            "base": "origin/main",
+                            "risk": "low",
+                            "from": "claude",
+                            "size": "L"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "url": "**/api/task-inbox?*",
+                      "json": {
+                        "settings": {
+                          "enabled": true,
+                          "paused": false,
+                          "repo": "D:/Projects/KesherAI",
+                          "branch": "kesher-inbox",
+                          "fetchMinutes": 5,
+                          "dailyCap": 10,
+                          "maxMinutes": 120,
+                          "model": "",
+                          "allowedPaths": [
+                            "apps/**",
+                            "packages/**"
+                          ],
+                          "forbiddenPaths": [],
+                          "commands": [
+                            "pnpm -s typecheck",
+                            "pnpm -s lint"
+                          ],
+                          "notWhileGame": true,
+                          "notWhileEditor": false,
+                          "gpuBusyPercent": 0,
+                          "askBeforeNext": {
+                            "antigravity": true,
+                            "local": false
+                          },
+                          "opencode": {
+                            "enabled": true,
+                            "small": "opencode-go/mimo-v2.6-flash",
+                            "strong": "opencode-go/mimo-v2.6-pro",
+                            "dailyCap": 15
+                          },
+                          "claude": {
+                            "enabled": true,
+                            "askRun": true,
+                            "dailyCap": 5,
+                            "fiveHourMax": 80,
+                            "weekMax": 85,
+                            "model": ""
+                          },
+                          "loop": true
+                        },
+                        "today": {
+                          "date": "2026-11-24",
+                          "used": 1
+                        },
+                        "busy": {
+                          "free": true,
+                          "reasons": []
+                        },
+                        "runHere": true,
+                        "project": "KesherAI",
+                        "lastFetch": {
+                          "$agoMs": "2m"
+                        },
+                        "models": [],
+                        "opencode": {
+                          "ready": true,
+                          "used": 3,
+                          "models": [
+                            "opencode-go/mimo-v2.6-flash",
+                            "opencode-go/mimo-v2.6-pro"
+                          ]
+                        },
+                        "claude": {
+                          "installed": true,
+                          "loggedIn": true,
+                          "account": "subscription",
+                          "used": 1
+                        },
+                        "loop": {
+                          "state": "idle"
+                        },
+                        "tasks": []
+                      }
+                    },
+                    {
+                      "url": "**/api/task-inbox/work-list",
+                      "json": {
+                        "items": []
+                      }
+                    },
+                    {
+                      "url": "**/api/approvals",
+                      "json": [
+                        {
+                          "kind": "run",
+                          "conversationId": "c1",
+                          "requestId": "a1",
+                          "title": "Privacy check for research files"
+                        }
+                      ]
+                    },
+                    {
+                      "url": "**/api/lead-chat/channel",
+                      "json": []
+                    },
+                    {
+                      "url": "**/api/lead-chat/morning",
+                      "method": "GET",
+                      "json": {
+                        "proposals": [],
+                        "remembered": 0
+                      }
+                    },
+                    {
+                      "url": "**/api/lead-chat/live*",
+                      "body": ": hi\n\n",
+                      "contentType": "text/event-stream"
+                    },
+                    {
+                      "url": "**/api/updates/ready",
+                      "json": {
+                        "chats": 0,
+                        "selfWork": false,
+                        "downloads": 0,
+                        "updating": false,
+                        "whenFree": false,
+                        "guard": null
+                      }
+                    }
+                  ],
+                  "steps": [
+                    {
+                      "wait": ".lead-live .lead-daily"
+                    },
+                    {
+                      "top": ".lead-live .lead-daily"
+                    },
+                    {
+                      "waitMs": 400
+                    }
+                  ]
+                },
+                {
+                  "id": "LeadLiveNothing",
+                  "title": "החלק החי ריק: 'אין כלום בתור', שום דבר לא הסתיים ב-24 שעות ואין כלום שמחכה לך",
+                  "titleEn": "Live part empty: 'Nothing in line', nothing finished in 24 hours and nothing waits for you",
       "route": "#/lead",
       "viewports": [
         "desktop",
