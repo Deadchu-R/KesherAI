@@ -5,11 +5,11 @@ import { buildExtensionSnapshot, parseExtensionSnapshot, PATH_PLACEHOLDER, share
 const P = PATH_PLACEHOLDER;
 
 test("stripMachinePaths removes drive, UNC, file://, home and ~ paths and keeps portable ones", () => {
-  assert.equal(stripMachinePaths("Read C:\\Users\\roee\\notes.md now"), `Read ${P} now`);
+  assert.equal(stripMachinePaths("Read C:\\Users\\me\\notes.md now"), `Read ${P} now`);
   assert.equal(stripMachinePaths("open D:/Games/proj/a.uproject"), `open ${P}`);
   assert.equal(stripMachinePaths("share \\\\nas\\media\\x.mp4"), `share ${P}`);
   assert.equal(stripMachinePaths("see file:///home/me/a.txt"), `see ${P}`);
-  assert.equal(stripMachinePaths("cat /Users/roee/.ssh/config and /home/me/x"), `cat ${P} and ${P}`);
+  assert.equal(stripMachinePaths("cat /Users/me/.ssh/config and /home/me/x"), `cat ${P} and ${P}`);
   assert.equal(stripMachinePaths("edit ~/dev/app.ts"), `edit ${P}`);
   assert.equal(stripMachinePaths('cfg="/tmp/kesher/a.json"'), `cfg="${P}"`);
   const keep = "Run ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh on src/index.ts, see https://example.com/docs/a and a/b ratio 3/4.";
@@ -31,7 +31,7 @@ const input: ExtensionSyncInput = {
       name: "files",
       displayName: "Files",
       version: "1.0.0",
-      description: "Reads C:\\Users\\roee\\Documents",
+      description: "Reads C:\\Users\\me\\Documents",
       tools: [{ name: "read", description: "Read a file" }],
       fields: [{ key: "root", title: "Folder", has: true }],
       approved: true,
@@ -47,7 +47,7 @@ const input: ExtensionSyncInput = {
   ],
   commands: [
     { command: "summary", title: "Summary", text: "Summarise {{input}}" },
-    { command: "local-one:go", title: "Go", text: "Open /home/roee/work/x.md and $ARGUMENTS", plugin: "local-one", hint: "[file]" },
+    { command: "local-one:go", title: "Go", text: "Open /home/me/work/x.md and $ARGUMENTS", plugin: "local-one", hint: "[file]" },
     { command: "summary", title: "dupe", text: "x" },
   ],
 };
@@ -55,7 +55,7 @@ const input: ExtensionSyncInput = {
 test("the snapshot keeps manifests and commands and leaves out every machine-specific part", () => {
   const snap = buildExtensionSnapshot(input, 1234);
   const json = JSON.stringify(snap);
-  for (const bad of ["C:\\\\", "Program Files", "server.js", "tok:x", "/home/roee", "my-plugin", "javascript:"]) assert.ok(!json.includes(bad), `leaked ${bad}`);
+  for (const bad of ["C:\\\\", "Program Files", "server.js", "tok:x", "/home/me", "my-plugin", "javascript:"]) assert.ok(!json.includes(bad), `leaked ${bad}`);
   assert.equal(snap.at, 1234);
   assert.deepEqual(snap.extensions[0], { id: "files", name: "Files", version: "1.0.0", description: `Reads ${P}`, tools: [{ name: "read", description: "Read a file" }], settings: [{ key: "root", title: "Folder", has: true }], approved: true });
   assert.deepEqual(snap.plugins[0]!.source, { kind: "folder" });
