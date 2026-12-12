@@ -4,19 +4,19 @@
  "mocks": [],
  "boards": [
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "FanoutTraceCard",
-   "title": "תשובת צוות בצ'אט: \"3 מתוך 3 עובדים דיווחו\", 26 שניות, השאלה, כל עובד עם ✓ והשאלה הקטנה שלו, ו\"פרטים ›\"",
-   "titleEn": "A team answer in a chat: \"3 of 3 workers reported\", 26 s, the question, each worker with ✓ and its small question, and Details ›",
-   "route": "#/c/c911",
-   "height": {
-    "desktop": 800,
-    "phone": 1000
-   },
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "FanoutTraceCard",
+       "title": "תשובת צוות בצ'אט: \"3 מתוך 3 עובדים דיווחו\", 26 שניות, השאלה, כל עובד עם ✓ והשאלה הקטנה שלו, ו\"פרטים ›\"",
+       "titleEn": "A team answer in a chat: \"3 of 3 workers reported\", 26 s, the question, each worker with ✓ and its small question, and Details ›",
+       "route": "#/c/c911",
+       "height": {
+        "desktop": 800,
+        "phone": 1000
+       },
    "mocks": [
     {
      "url": "**/api/conversations/c911",
