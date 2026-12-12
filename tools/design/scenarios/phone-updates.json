@@ -1,0 +1,124 @@
+{
+  "group": "עדכונים ואוטונומיה · Updates and Autonomy",
+  "target": "app",
+  "boards": [
+    {
+      "id": "PhoneAppUpdatesCardHe",
+      "title": "עדכוני אפליקציית הטלפון: גרסה נוכחית, כפתור בדיקה, כפתור התקנה כשזמין, ומד התקדמות בהתקנה",
+      "titleEn": "Phone app updates card: current version, check button, install button when available, and progress bar during install",
+      "route": "#/updates",
+      "viewports": ["phone"],
+      "locale": "he",
+      "height": {
+        "phone": 320
+      },
+      "mocks": [
+        {
+          "url": "**/api/capacitor/plugins/KesherUpdater/check",
+          "json": {
+            "available": true,
+            "currentName": "0.6.607",
+            "latestName": "0.6.608",
+            "apkUrl": "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/KesherAI-0.6.608.apk",
+            "changes": [
+              { "subject": "Performance scan after 0.6.608: job logs, design list cache, lighter first paint", "he": "סריקת ביצועים אחרי 0.6.608: יומני משימות, מטמון רשימת עיצובים, טעינה ראשונית קלה יותר" }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".card.stack h2"
+        }
+      ]
+    },
+    {
+      "id": "PhoneAppUpdatesCardEn",
+      "title": "Phone app updates card: current version, check button, install button when available, and up-to-date pill",
+      "titleEn": "Phone app updates card: current version, check button, install button when available, and up-to-date pill",
+      "route": "#/updates",
+      "viewports": ["phone"],
+      "locale": "en",
+      "height": {
+        "phone": 320
+      },
+      "mocks": [
+        {
+          "url": "**/api/capacitor/plugins/KesherUpdater/check",
+          "json": {
+            "available": false,
+            "currentName": "0.6.608",
+            "latestName": "0.6.608",
+            "apkUrl": null,
+            "changes": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".pill.good"
+        }
+      ]
+    },
+    {
+      "id": "PhoneUpdateBannerHe",
+      "title": "באנר עדכון אפליקציית הטלפון: שורת גרסה חדשה עם כפתורי עדכן עכשיו ואחר כך, ומד התקדמות בזמן התקנה",
+      "titleEn": "Phone update banner: new version line with Update now and Later buttons, and progress bar during install",
+      "route": "#/chat",
+      "viewports": ["phone"],
+      "locale": "he",
+      "height": {
+        "phone": 140
+      },
+      "mocks": [
+        {
+          "url": "**/api/capacitor/plugins/KesherUpdater/check",
+          "json": {
+            "available": true,
+            "currentName": "0.6.607",
+            "latestName": "0.6.608",
+            "apkUrl": "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/KesherAI-0.6.608.apk",
+            "changes": [
+              { "subject": "Performance scan after 0.6.608: job logs, design list cache, lighter first paint", "he": "סריקת ביצועים אחרי 0.6.608: יומני משימות, מטמון רשימת עיצובים, טעינה ראשונית קלה יותר" }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".phone-update"
+        }
+      ]
+    },
+    {
+      "id": "PhoneUpdateBannerEn",
+      "title": "Phone update banner: new version line with Update now and Later buttons, and progress percentage during install",
+      "titleEn": "Phone update banner: new version line with Update now and Later buttons, and progress percentage during install",
+      "route": "#/chat",
+      "viewports": ["phone"],
+      "locale": "en",
+      "height": {
+        "phone": 140
+      },
+      "mocks": [
+        {
+          "url": "**/api/capacitor/plugins/KesherUpdater/check",
+          "json": {
+            "available": true,
+            "currentName": "0.6.607",
+            "latestName": "0.6.608",
+            "apkUrl": "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/KesherAI-0.6.608.apk",
+            "changes": [
+              { "subject": "Performance scan after 0.6.608: job logs, design list cache, lighter first paint" }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".phone-update"
+        }
+      ]
+    }
+  ]
+}
