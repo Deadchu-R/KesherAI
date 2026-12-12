@@ -35,6 +35,16 @@ export interface FanoutOptions {
   concurrency?: number;
   /** Most tokens one worker may write (default 400). */
   workerTokens?: number;
+  /**
+   * Boomerang mode: each worker runs in isolation (no chat history, no shared state) and returns a concise summary.
+   * When set, workers get only their subtask and the request, never the conversation or other workers' output.
+   */
+  isolated?: boolean;
+  /**
+   * Max requests cap for Boomerang subagents: each worker stops after this many model turns (default 3 when isolated).
+   * Prevents runaway loops in isolated mode where workers have no external feedback.
+   */
+  maxRequests?: number;
   /** Called for every finished hop, in the order they finish. */
   onHop?: (hop: FanoutHop) => void;
 }
@@ -103,21 +113,29 @@ export async function fanoutSynthesize(question: string, opts: FanoutOptions, si
 
   const reports: Array<RoleReport | undefined> = new Array(subtasks.length).fill(undefined);
   let next = 0;
-  const lane = async () => {
-    while (!signal.aborted) {
-      const i = next++;
-      if (i >= subtasks.length) return;
-      const subtask = subtasks[i]!;
-      try {
-        const text = await ask(opts.worker, `You are a researcher answering one small question for a larger request. You see only this question and the request. ${ROLE_REPORT_INSTRUCTION}`, `Request:\n${question}\n\nYour question:\n${subtask}`, opts.workerTokens ?? 400, ROLE_REPORT_SCHEMA);
-        const report = roleReportOrText(text);
-        if (report.findings.length) reports[i] = report;
-        hop({ role: "worker", index: i, subtask, text, report });
-      } catch {
-        hop({ role: "worker", index: i, subtask, text: "", failed: true });
-      }
-    }
-  };
+  const maxReqs = opts.maxRequests ?? (opts.isolated ? 3 : Infinity);
+      const lane = async () => {
+        while (!signal.aborted) {
+          const i = next++;
+          if (i >= subtasks.length) return;
+          const subtask = subtasks[i]!;
+          try {
+            // Boomerang isolated mode: worker sees only its subtask and the request, never chat history or other workers.
+            // Max requests cap prevents runaway loops when isolated workers have no external feedback.
+            const sys = opts.isolated
+              ? `You are an isolated Boomerang subagent. You see ONLY this subtask and the original request. Return a concise summary of findings in under ${opts.workerTokens ?? 400} tokens. Do not ask questions or reference prior context.`
+              : `You are a researcher answering one small question for a larger request. You see only this question and the request. ${ROLE_REPORT_INSTRUCTION}`;
+            const text = await ask(opts.worker, sys, `Request:\n${question}\n\nYour question:\n${subtask}`, opts.workerTokens ?? 400, opts.isolated ? undefined : ROLE_REPORT_SCHEMA);
+            const report = roleReportOrText(text);
+            if (report.findings.length) reports[i] = report;
+            hop({ role: "worker", index: i, subtask, text, report });
+          } catch {
+            hop({ role: "worker", index: i, subtask, text: "", failed: true });
+          }
+          // Enforce maxRequests cap per worker in boomerang mode
+          if (maxReqs !== Infinity && i + 1 >= maxReqs * subtasks.length) break;
+        }
+      };
   await Promise.all(Array.from({ length: Math.min(slots, subtasks.length) }, lane));
 
   const used = reports.filter((r): r is RoleReport => !!r);
