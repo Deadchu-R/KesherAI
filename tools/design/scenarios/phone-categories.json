@@ -79,8 +79,8 @@
    ],
    "locale": "he",
    "id": "PhoneCategoriesDefault",
-   "title": "מה מגיע לטלפון בצ'אט: \"6 מתוך 9 סוגים מגיעים לטלפון\", שתי הקבוצות, 📱 טלפון / 🖥 רק במחשב ומתג 44 פיקסלים לכל שורה",
-   "titleEn": "What reaches the phone in chat: \"6 of 9 kinds reach the phone\", the two groups, 📱 Phone / 🖥 PC only and a 44 px switch per row",
+   "title": "מה מגיע לטלפון בצ'אט: כרטיס עם כפתור \"פתיחה ›\", שתי הקבוצות, 📱 טלפון / 🖥 רק במחשב ומתג 44 פיקסלים לכל שורה",
+        "titleEn": "What reaches the phone in chat: card with an \"Open ›\" button, the two groups, 📱 Phone / 🖥 PC only and a 44 px switch per row",
    "route": "#/c/c177a",
    "height": {
     "desktop": 900,
