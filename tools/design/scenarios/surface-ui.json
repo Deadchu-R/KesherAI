@@ -1,0 +1,142 @@
+{
+  "group": "צ'אט · Chat",
+  "mocks": [
+    {
+      "url": "**/api/conversations/su1",
+      "method": "GET",
+      "json": {
+        "id": "su1",
+        "projectId": null,
+        "title": "פתיחת קבצים בצ'אט",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "20m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 4,
+        "session": {
+          "id": "su1",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": { "$ago": "5m" },
+            "type": "user",
+            "text": "תפתח לי את הדוח ואת המודל"
+          },
+          {
+            "seq": 2,
+            "at": { "$ago": "4m" },
+            "type": "tool_call",
+            "callId": "o1",
+            "name": "open_in_chat",
+            "input": { "path": "shared/report.pdf" }
+          },
+          {
+            "seq": 3,
+            "at": { "$ago": "4m" },
+            "type": "tool_result",
+            "callId": "o1",
+            "name": "open_in_chat",
+            "ok": true,
+            "output": "Opened in the chat: shared/report.pdf"
+          },
+          {
+            "seq": 4,
+            "at": { "$ago": "3m" },
+            "type": "assistant",
+            "turn": 1,
+            "text": "הדוח נפתח בפאנל. המודל ייפתח אחרי התקנת העורך."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/su1/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/parts",
+      "json": {
+        "simple": false,
+        "parts": [
+          {
+            "id": "model-editor",
+            "pages": [],
+            "icon": "🧊",
+            "downloadGb": 0,
+            "plugin": "model-editor",
+            "title": { "en": "3D editor", "he": "עורך תלת ממד" },
+            "description": { "en": "", "he": "" },
+            "on": false
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/plugins/ui",
+      "json": { "pages": [], "surfaces": [] }
+    },
+    {
+      "url": "**/api/installables/model-editor",
+      "json": {
+        "id": "model-editor",
+        "he": "עורך תלת ממד",
+        "en": "3D editor",
+        "aboutHe": "חלקים, חומרים ומידות של מודל תלת ממד.",
+        "aboutEn": "Parts, materials and measurements of a 3D model.",
+        "sizeGb": 0,
+        "where": "KesherAI/plugins",
+        "changeHref": "#/settings/parts",
+        "ready": false,
+        "busy": false
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "SurfaceUiPlainCard",
+      "title": "כרטיס פריט בצ'אט: שם, סוג ו\"פתיחה ›\"; useSurfaces מחושב פעם אחת עד שינוי",
+      "titleEn": "Item card in chat: name, kind and \"Open ›\"; useSurfaces is memoised until something changes",
+      "route": "#/c/su1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "steps": [{ "wait": ".item-card" }]
+    },
+    {
+      "id": "SurfaceUiOpenInChat",
+      "title": "\"פתיחה בצ'אט\": לחיצה פותחת את הפאנל; בטלפון במסך מלא",
+      "titleEn": "\"Open in chat\": tap opens the side panel; on the phone it is full screen",
+      "route": "#/c/su1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "steps": [
+        { "wait": ".surface-open-card button.chip-text" },
+        { "click": ".surface-open-card button.chip-text" },
+        { "wait": ".artifact-panel" }
+      ]
+    },
+    {
+      "id": "SurfaceUiInstallOffer",
+      "title": "התקנה ופתיחה: כשהכלי כבוי הכפתור מציע התקנה ואז פותח",
+      "titleEn": "Install and open: when the tool is off the button offers to install, then opens",
+      "route": "#/c/su1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "steps": [
+        { "wait": "button.chip-text:has-text(\"התקנה\")" },
+        { "click": "button.chip-text:has-text(\"התקנה\")" },
+        { "wait": ".install-dialog" }
+      ]
+    }
+  ]
+}
