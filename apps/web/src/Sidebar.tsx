@@ -198,7 +198,7 @@ function ConversationLink({ c, active }: { c: ConversationSummary; active: boole
   const patch = (body: { test?: boolean; pinned?: boolean }) =>
     void api(`/api/conversations/${c.id}`, { method: "PATCH", body }).then(() => refreshLibrary(), (e: Error) => toast(e.message));
   return (
-    <div className="conv-row" {...peek.props}>
+    <div className={`conv-row${active ? " on" : ""}`} {...peek.props}>
       <a href={`#/c/${c.id}`} className="nav-link conv-link" aria-current={active ? "page" : undefined} title={c.title}>
         <span className="conv-kind" aria-hidden="true">
           {c.kind === "code" ? "</>" : "•"}

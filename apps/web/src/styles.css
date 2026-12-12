@@ -51,6 +51,21 @@ body { margin: 0; min-height: 100vh; background: var(--bg); }
 ::selection { background: var(--accent-soft); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
 
+/* Density follows the container, not the window (r-20261202-78): the same app is 390px wide inside a chat
+   embed and 1280px on the desktop, and a side panel is narrow on a wide screen too. #root is the query
+   container — inline-size only, so fixed overlays and heights are untouched — and .app reads the token set its
+   own width asks for. The comfortable set restates :root, so a wide container is exactly the default. */
+#root { container-type: inline-size; container-name: app; }
+@container app (min-width: 761px) {
+  .app {
+    --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  }
+}
+@container app (max-width: 760px) {
+  .app {
+    --sp-1: 3px; --sp-2: 6px; --sp-3: 10px; --sp-4: 13px; --sp-5: 19px; --sp-6: 26px;
+  }
+}
 .app { display: flex; min-height: 100vh; }
 .sidebar {
   flex: 0 0 220px; padding: 20px var(--sp-3); background: var(--panel);
@@ -164,6 +179,16 @@ label { font-size: var(--fs-2); color: var(--muted); display: flex; flex-directi
 .sidebar-scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
 .sidebar-nav { border-top: 1px solid var(--border); padding-top: var(--sp-2); display: flex; flex-direction: column; gap: 2px; }
 .section-head { display: flex; align-items: center; justify-content: space-between; padding: 14px var(--sp-3) var(--sp-1); font-size: 13px; color: var(--muted); font-weight: 500; }
+/* The thread list scrolls inside .sidebar-scroll (r-20261202-78): its section header and the open thread's own
+   row stay pinned to the top of the panel, so the list never loses the header it is under or the thread in use.
+   The header wins the overlap (z-index), the active row slides under it. */
+.sidebar-scroll .section-head { position: sticky; top: 0; z-index: 3; background: var(--panel); }
+.sidebar-scroll .conv-row.on { position: sticky; top: 0; z-index: 2; background: var(--panel); }
+/* Narrow lists in a narrow container (390px phone, chat embed): the label carries the row, so the secondary
+   decoration goes — the leading kind glyph, the trailing pin, and any aria-hidden marker beside the text. */
+@container app (max-width: 760px) {
+  .sidebar-scroll .conv-kind, .sidebar-scroll .conv-pin, .sidebar-scroll .nav-link [aria-hidden="true"] { display: none; }
+}
 .icon-btn { height: 30px; width: 30px; padding: 0; font-size: 16px; line-height: 1; display: inline-grid; place-items: center; background: transparent; border-color: transparent; color: var(--text-2); }
 .icon-btn:hover { background: var(--raised); border-color: transparent; color: var(--text); }
 .project-btn { width: 100%; text-align: start; background: none; border: none; height: 36px; color: var(--text); padding: 0 10px; }
