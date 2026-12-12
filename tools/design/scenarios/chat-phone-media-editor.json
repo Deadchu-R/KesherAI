@@ -790,15 +790,16 @@
   },
   {
        "id": "PhoneMediaExport",
-       "title": "ייצוא בטלפון: גודל, קצב פריימים, איכות וגודל משוער; עריכה נשמרת מקומית ונשלחת שוב אחרי ניתוק; התקדמות ותוצאה כגרסה חדשה",
-       "titleEn": "Phone export: size, frame rate, quality and estimated size; edit kept locally and resent after a drop; progress, result as a new version",
-   "route": "#/c/c9",
-   "viewports": [
-    "phone"
-   ],
-   "height": {
-    "phone": 844
-   },
+       "title": "ייצוא בטלפון: גודל, קצב פריימים, איכות וגודל משוער; עריכה נשמרת ונשלחת שוב אחרי נתק; התקדמות עם הודעת חיבור אבוד",
+       "titleEn": "Phone export: size, frame rate, quality and estimate; edit kept and resent after a drop; progress shows lost connection",
+       "replaces": "PhoneMediaExport@before-resend",
+       "route": "#/c/c9",
+       "viewports": [
+        "phone"
+       ],
+       "height": {
+        "phone": 844
+       },
    "mocks": [
     {
      "url": "**/api/conversations/c9",
