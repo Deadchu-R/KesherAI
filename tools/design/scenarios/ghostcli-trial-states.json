@@ -10,8 +10,8 @@
    ],
    "locale": "he",
    "id": "GhostCliTrialWorking",
-   "title": "ניסיון GhostCLI: \"עובד כרגע\", המספרים, לפי משימה 8 מתוך 12, 5 הרצות אחרונות ו-8 משבצות של 3 שעות עם הטובה והחלשה",
-   "titleEn": "GhostCLI trial: \"Working now\", the counts, per task 8 of 12, the last 5 runs and 8 three-hour cells with the best and weakest",
+        "title": "כרטיס ניסיון GhostCLI: הצלחה לפי משימה (8/12), עד 3 במקביל, סטטוס נוכחי ו-5 הרצות אחרונות",
+        "titleEn": "GhostCLI trial card: per-task success (8/12), up to 3 concurrent, current status and last 5 runs",
    "route": "#/settings/inbox",
    "height": {
     "desktop": 1100,
@@ -2577,5 +2577,63 @@
     }
    ]
   }
+ ,
+ {
+  "viewports": [
+   "desktop",
+   "phone"
+  ],
+  "locale": "he",
+  "id": "GhostCliTrialCardChat",
+  "title": "כרטיס ניסיון GhostCLI בצ'אט: הצלחה לפי משימה וסטטוס נוכחי",
+  "titleEn": "GhostCLI trial card in chat: per-task success and current status",
+  "route": "#/chat",
+  "height": {
+   "desktop": 480,
+   "phone": 640
+  },
+  "mocks": [
+   {
+    "url": "**/api/task-inbox",
+    "method": "GET",
+    "json": {
+     "relay": {
+      "health": {
+       "at": { "$agoMs": "4m" },
+       "ok": true,
+       "ms": 1800,
+       "model": "ghostcli/claude-opus-5-5",
+       "note": "OK",
+       "answered": ["ghostcli/claude-opus-5-5", "ghostcli/gpt-5-codex"]
+      },
+      "probes": 18,
+      "probesOk": 17,
+      "runs": 14,
+      "done": 9,
+      "partial": 2,
+      "failed": 1,
+      "handedOff": 1,
+      "rateLimited": 1,
+      "lastRateLimitAt": { "$agoMs": "26h" },
+      "avgMinutes": 6.4,
+      "since": { "$agoMs": "3d" },
+      "recent": [
+       { "at": { "$agoMs": "19m" }, "id": "r-0531", "model": "ghostcli/claude-opus-5-5", "status": "done", "ms": 312000 },
+       { "at": { "$agoMs": "1h" }, "id": "r-0529", "model": "ghostcli/gpt-5-codex", "status": "partial", "ms": 540000 },
+       { "at": { "$agoMs": "3h" }, "id": "r-0527", "model": "ghostcli/claude-opus-5-5", "status": "done", "ms": 228000 },
+       { "at": { "$agoMs": "5h" }, "id": "r-0525", "model": "ghostcli/claude-opus-5-5", "status": "handed-off", "ms": 900000 },
+       { "at": { "$agoMs": "26h" }, "id": "r-0518", "model": "ghostcli/gpt-5-codex", "status": "rate-limited", "ms": 4000 }
+      ],
+      "byTask": { "tasks": 12, "done": 8, "failed": 1, "stopped": 1, "server": 1, "limited": 1 },
+      "taskSuccessPct": 80,
+      "taskSuccessPctAll": 67
+     }
+    }
+   }
+  ],
+  "steps": [
+   { "wait": ".tinbox-trial" }
+  ]
+ }
  ]
 }

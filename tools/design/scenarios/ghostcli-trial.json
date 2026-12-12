@@ -286,22 +286,37 @@
  ],
  "boards": [
   {
-   "id": "GhostCliTrialCard",
-   "title": "תיבת משימות: הגדרות › כרטיס ניסיון GhostCLI — עובד כרגע? כמה הצליחו, מתי היה \"יותר מדי בקשות\", המודלים שענו ו-5 ההרצות האחרונות",
-   "titleEn": "Settings › Task inbox: GhostCLI trial card — is it answering, how many succeeded, when \"too many requests\" last came, 5 last runs",
-   "route": "#/settings/inbox",
-   "height": {
-    "desktop": 900,
-    "phone": 1500
-   },
-   "steps": [
-    {
-     "wait": ".tinbox-trial"
-    },
-    {
-     "scroll": ".tinbox-trial"
-    }
-   ]
-  }
+       "id": "GhostCliTrialCard",
+       "title": "כרטיס ניסיון GhostCLI: הצלחה לפי משימה (8/12), עד 3 במקביל, סטטוס נוכחי ו-5 הרצות אחרונות",
+       "titleEn": "GhostCLI trial card: per-task success (8/12), up to 3 concurrent, current status and last 5 runs",
+       "route": "#/settings/inbox",
+       "height": {
+        "desktop": 900,
+        "phone": 1500
+       },
+       "steps": [
+        {
+         "wait": ".tinbox-trial"
+        },
+        {
+         "scroll": ".tinbox-trial"
+        }
+       ]
+      },
+      {
+       "id": "GhostCliTrialCardChat",
+       "title": "כרטיס ניסיון GhostCLI בצ'אט: הצלחה לפי משימה וסטטוס נוכחי",
+       "titleEn": "GhostCLI trial card in chat: per-task success and current status",
+       "route": "#/chat",
+       "height": {
+        "desktop": 480,
+        "phone": 640
+       },
+       "steps": [
+        {
+         "wait": ".tinbox-trial"
+        }
+       ]
+      }
  ]
 }
