@@ -1,0 +1,69 @@
+{
+  "group": "נגישות וקלט במובייל · Accessibility & Mobile Input",
+  "now": "2026-12-12T13:13:00Z",
+  "boards": [
+    {
+      "id": "A11yInputFontSizePhone",
+      "title": "a11y.css: font-size 16px בכל שדות הקלט במובייל 390px וברוחב מלא",
+      "route": "#/settings/appearance",
+      "height": {
+        "desktop": 720,
+        "phone": 840
+      },
+      "notes": "r-20261205-151 / commit 146adc8: כל input/textarea/select מקבל font-size:16px גם ב-pointer:coarse וגם במסך צר, כדי למנוע זום אוטומטי ב-iOS Safari ולשמור על קריאות ב-390px desktop window. border-control חזק מספיק ל-WCAG 1.4.11."
+    },
+    {
+      "id": "A11yInputFontSizeChat",
+      "title": "a11y.css: שדות קלט בצ׳אט עם font-size 16px וגודל מגע 44px",
+      "route": "#/c/c-a11y",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "notes": "השכבה a11y.css נטענת אחרי styles.css ומגדירה touch-action:manipulation, scroll-padding-block לשמירה על פוקוס מתחת לסרגלים דביקים, ו-min-height 44px לכפתורים בטאץ׳. הטופס כאן מדגים את הכללים בתוך משטח צ׳אט.",
+      "mocks": [
+        {
+          "url": "**/api/conversations/c-a11y",
+          "method": "GET",
+          "json": {
+            "id": "c-a11y",
+            "projectId": null,
+            "title": "בדיקת נגישות קלט",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "12m" },
+            "updatedAt": { "$ago": "1m" },
+            "messageCount": 2,
+            "session": {
+              "id": "c-a11y",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "12m" },
+                "type": "user",
+                "text": "אני רוצה לבדוק שכל שדות הקלט נגישים במובייל ובצ׳אט."
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "11m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "הנה טופס לדוגמה שמשקף את כללי a11y.css: font-size 16px בשדות, גבולות בעלי ניגודיות 3:1 לפחות, וגודל מגע 44px בכפתורים."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
