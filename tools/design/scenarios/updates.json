@@ -1,58 +1,356 @@
 {
- "group": "עדכונים · Updates",
- "target": "app",
- "boards": [
-  {
-   "id": "UpdateInstallFailed",
-   "title": "עדכונים: ההתקנה לא הסתיימה — הנעילה משתחררת, כפתור נסה שוב, ושורה עם הסיבה של הניסיון האחרון שנכשל",
-   "titleEn": "Updates: the installation did not finish — the lock is lifted, Retry, and a line with the reason the last attempt failed",
-   "route": "#/updates",
-   "height": {
-    "desktop": 760,
-    "phone": 900
-   },
-   "mocks": [
+  "group": "עדכונים · Updates",
+  "target": "app",
+  "boards": [
     {
-     "url": "**/api/updates/progress",
-     "json": {
-      "running": false,
-      "step": "Failed",
-      "error": "ההתקנה לא הסתיימה — נסה שוב",
-      "installFailed": true,
-      "log": [
-       "[0.2 s] Updating to KesherAI-Setup-0.6.250.exe (96 MB) from GitHub",
-       "[41.0 s] Downloaded; starting the installer",
-       "[41.3 s] The installer started; the app restarts when it finishes",
-       "[96.5 s] The installer ended (exit code 1); waiting for the app to restart",
-       "[216.5 s] The app did not restart after the installer ended (exit code 1): the install did not finish"
-      ]
-     }
+      "id": "UpdateInstallFailed",
+      "title": "עדכונים: ההתקנה לא הסתיימה — הנעילה משתחררת, כפתור נסה שוב, ושורה עם הסיבה של הניסיון האחרון שנכשל",
+      "titleEn": "Updates: the installation did not finish — the lock is lifted, Retry, and a line with the reason the last attempt failed",
+      "route": "#/updates",
+      "height": { "desktop": 760, "phone": 900 },
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/updates/progress",
+          "json": {
+            "running": false,
+            "step": "Failed",
+            "error": "ההתקנה לא הסתיימה — נסה שוב",
+            "installFailed": true,
+            "log": [
+              "[0.2 s] Updating to KesherAI-Setup-0.6.250.exe (96 MB) from GitHub",
+              "[41.0 s] Downloaded; starting the installer",
+              "[41.3 s] The installer started; the app restarts when it finishes",
+              "[96.5 s] The installer ended (exit code 1); waiting for the app to restart",
+              "[216.5 s] The app did not restart after the installer ended (exit code 1): the install did not finish"
+            ]
+          }
+        },
+        {
+          "url": "**/api/updates",
+          "json": {
+            "version": "0.6.443",
+            "install": "packaged",
+            "newCommits": [],
+            "localChanges": [],
+            "lastAttempts": [
+              { "at": "2026-12-12T02:30:00Z", "from": "0.6.443", "to": "0.6.444", "exitCode": 1, "ok": false, "reason": "the installer ended with exit code 1" }
+            ]
+          }
+        },
+        { "url": "**/api/version", "json": { "version": "0.6.443" } },
+        { "url": "**/api/updates/ready", "json": { "chats": 0, "selfWork": false, "downloads": 0, "updating": false, "whenFree": false, "guard": null } },
+        { "url": "**/api/updates/components", "json": { "app": "0.6.443", "plugins": [] } },
+        { "url": "**/api/updates/history", "json": { "releases": [] } },
+        { "url": "**/api/updates/feed-status", "json": { "serving": null, "buildFolder": null } },
+        { "url": "**/api/jobs", "json": { "running": [] } },
+        { "url": "**/api/devices", "json": { "devices": [{ "me": true }] } }
+      ],
+      "steps": [{ "wait": ".update-ready" }, { "waitMs": 300 }]
     },
     {
-     "url": "**/api/updates",
-     "json": {
-      "version": "0.6.443",
-      "install": "packaged",
-      "newCommits": [],
-      "localChanges": [],
-      "lastAttempts": [
-       {
-        "at": "2026-11-27T06:30:00Z",
-        "from": "0.6.443",
-        "to": "0.6.444",
-        "exitCode": 1,
-        "ok": false,
-        "reason": "the installer ended with exit code 1"
-       }
-      ]
-     }
-    }
-   ],
-   "steps": [
+      "id": "UpdateWaitsFor",
+      "title": "עדכונים: ממתין לרגע פנוי — רשימת עומסים (צ׳אטים, הורדות, משימת סוכן), כפתור בטל המתנה, והודעה מחוץ לשעות",
+      "titleEn": "Updates: waiting for a free moment — busy list (chats, downloads, agent task), Stop waiting button, and outside-hours notice",
+      "route": "#/updates",
+      "height": { "desktop": 760, "phone": 900 },
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/updates/progress", "json": { "running": false, "log": [] } },
+        {
+          "url": "**/api/updates/ready",
+          "json": {
+            "chats": 2,
+            "selfWork": false,
+            "downloads": 1,
+            "updating": false,
+            "study": 0,
+            "agentTask": "t42: design board",
+            "engineBusy": 0,
+            "whenFree": true,
+            "wait": { "waitingSince": 1765483200000, "blockedBy": ["chats", "downloads"], "outsideHours": true },
+            "waits": {
+              "items": [
+                { "kind": "chats", "label": "2 צ׳אטים עובדים", "labelEn": "2 chats working" },
+                { "kind": "downloads", "label": "הורדה אחת", "labelEn": "1 download" },
+                { "kind": "agent", "label": "משימת סוכן: t42", "labelEn": "Agent task: t42" }
+              ]
+            },
+            "guard": null
+          }
+        },
+        {
+          "url": "**/api/updates",
+          "json": {
+            "version": "0.6.450",
+            "install": "packaged",
+            "newCommits": [{ "hash": "a1b2c3d", "subject": "Installer watchdog records silent failures" }],
+            "latestVersion": "0.6.451",
+            "localChanges": []
+          }
+        },
+        { "url": "**/api/version", "json": { "version": "0.6.450" } },
+        { "url": "**/api/updates/components", "json": { "app": "0.6.450", "plugins": [] } },
+        { "url": "**/api/updates/history", "json": { "releases": [] } },
+        { "url": "**/api/updates/feed-status", "json": { "serving": null, "buildFolder": null } },
+        { "url": "**/api/jobs", "json": { "running": [] } },
+        { "url": "**/api/devices", "json": { "devices": [{ "me": true }] } }
+      ],
+      "steps": [{ "wait": ".update-wait-list" }, { "waitMs": 300 }]
+    },
     {
-     "wait": ".error"
+      "id": "UpdateWaitChoice",
+      "title": "עדכונים: בחירה כשנמצאה עבודה — המתן / עדכן בכל זאת, עם רשימת מה שממתין",
+      "titleEn": "Updates: choice when work is found — Wait / Update now anyway, with the waiting list",
+      "route": "#/updates",
+      "height": { "desktop": 760, "phone": 900 },
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/updates/progress", "json": { "running": false, "log": [] } },
+        {
+          "url": "**/api/updates/ready",
+          "json": {
+            "chats": 1,
+            "selfWork": true,
+            "downloads": 0,
+            "updating": false,
+            "whenFree": false,
+            "wait": null,
+            "waits": {
+              "items": [
+                { "kind": "chats", "label": "צ׳אט אחד עובד", "labelEn": "1 chat working" },
+                { "kind": "self-work", "label": "עבודה עצמית רצה", "labelEn": "Self-work running" }
+              ]
+            },
+            "guard": null
+          }
+        },
+        {
+          "url": "**/api/updates",
+          "json": {
+            "version": "0.6.450",
+            "install": "packaged",
+            "newCommits": [{ "hash": "e4f5g6h", "subject": "Update in parts: page, phone and chat card show it" }],
+            "latestVersion": "0.6.451",
+            "localChanges": []
+          }
+        },
+        { "url": "**/api/version", "json": { "version": "0.6.450" } },
+        { "url": "**/api/updates/components", "json": { "app": "0.6.450", "plugins": [] } },
+        { "url": "**/api/updates/history", "json": { "releases": [] } },
+        { "url": "**/api/updates/feed-status", "json": { "serving": null, "buildFolder": null } },
+        { "url": "**/api/jobs", "json": { "running": [] } },
+        { "url": "**/api/devices", "json": { "devices": [{ "me": true }] } }
+      ],
+      "steps": [{ "wait": ".update-wait-choice" }, { "waitMs": 300 }]
+    },
+    {
+      "id": "UpdateRollbackGuard",
+      "title": "עדכונים: ביטול גרסה — הודעה אדומה עם הסיבה, פרטים טכניים מקופלים, וגרסאות שמדלגים עליהן",
+      "titleEn": "Updates: version rolled back — red warning with the reason, folded technical details, and skipped versions",
+      "route": "#/updates",
+      "height": { "desktop": 760, "phone": 900 },
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/updates/progress", "json": { "running": false, "log": [] } },
+        {
+          "url": "**/api/updates/ready",
+          "json": {
+            "chats": 0,
+            "selfWork": false,
+            "downloads": 0,
+            "updating": false,
+            "whenFree": false,
+            "wait": null,
+            "guard": {
+              "bad": ["0.6.449"],
+              "lastRollback": {
+                "from": "0.6.449",
+                "to": "0.6.448",
+                "at": 1765479600000,
+                "reason": "the app did not start within 30 seconds",
+                "reinstalled": true
+              },
+              "checking": "idle"
+            }
+          }
+        },
+        {
+          "url": "**/api/updates",
+          "json": {
+            "version": "0.6.448",
+            "install": "packaged",
+            "newCommits": [],
+            "localChanges": []
+          }
+        },
+        { "url": "**/api/version", "json": { "version": "0.6.448" } },
+        { "url": "**/api/updates/components", "json": { "app": "0.6.448", "plugins": [] } },
+        { "url": "**/api/updates/history", "json": { "releases": [] } },
+        { "url": "**/api/updates/feed-status", "json": { "serving": null, "buildFolder": null } },
+        { "url": "**/api/jobs", "json": { "running": [] } },
+        { "url": "**/api/devices", "json": { "devices": [{ "me": true }] } }
+      ],
+      "steps": [{ "wait": ".update-rollback" }, { "waitMs": 300 }]
+    },
+    {
+      "id": "UpdateNotInstalledGuard",
+      "title": "עדכונים: התקנה שלא החליפה גרסה — הודעה אדומה עם הגרסה שנשארה וכפתור נסה שוב",
+      "titleEn": "Updates: installer ended without replacing the version — red warning with the version that stayed and Retry",
+      "route": "#/updates",
+      "height": { "desktop": 760, "phone": 900 },
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/updates/progress", "json": { "running": false, "log": [] } },
+        {
+          "url": "**/api/updates/ready",
+          "json": {
+            "chats": 0,
+            "selfWork": false,
+            "downloads": 0,
+            "updating": false,
+            "whenFree": false,
+            "wait": null,
+            "guard": {
+              "bad": [],
+              "lastNotInstalled": {
+                "from": "0.6.450",
+                "to": "0.6.451",
+                "startedAt": 1765476000000,
+                "at": 1765479600000
+              },
+              "checking": "idle"
+            }
+          }
+        },
+        {
+          "url": "**/api/updates",
+          "json": {
+            "version": "0.6.450",
+            "install": "packaged",
+            "newCommits": [{ "hash": "i7j8k9l", "subject": "Stricter installer guard with the real reason" }],
+            "latestVersion": "0.6.451",
+            "localChanges": []
+          }
+        },
+        { "url": "**/api/version", "json": { "version": "0.6.450" } },
+        { "url": "**/api/updates/components", "json": { "app": "0.6.450", "plugins": [] } },
+        { "url": "**/api/updates/history", "json": { "releases": [] } },
+        { "url": "**/api/updates/feed-status", "json": { "serving": null, "buildFolder": null } },
+        { "url": "**/api/jobs", "json": { "running": [] } },
+        { "url": "**/api/devices", "json": { "devices": [{ "me": true }] } }
+      ],
+      "steps": [{ "wait": ".card" }, { "waitMs": 300 }]
+    },
+    {
+      "id": "UpdateComponents",
+      "title": "עדכונים: רכיבים — גרסת KesherAI ותוספי מנועים (Unity, Unreal, Godot) עם מצב עדכון לכל אחד",
+      "titleEn": "Updates: components — KesherAI version and engine plugins (Unity, Unreal, Godot) with each one's update state",
+      "route": "#/updates",
+      "height": { "desktop": 760, "phone": 900 },
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/updates/progress", "json": { "running": false, "log": [] } },
+        {
+          "url": "**/api/updates/ready",
+          "json": {
+            "chats": 0,
+            "selfWork": false,
+            "downloads": 0,
+            "updating": false,
+            "whenFree": false,
+            "wait": null,
+            "guard": null
+          }
+        },
+        {
+          "url": "**/api/updates",
+          "json": {
+            "version": "0.6.450",
+            "install": "packaged",
+            "newCommits": [],
+            "localChanges": []
+          }
+        },
+        { "url": "**/api/version", "json": { "version": "0.6.450" } },
+        {
+          "url": "**/api/updates/components",
+          "json": {
+            "app": "0.6.450",
+            "plugins": [
+              { "engine": "unity", "name": "KesherEngineTest2", "have": "0.6.449", "latest": "0.6.450", "state": "older" },
+              { "engine": "unreal", "name": "AutoShooter", "have": "0.6.450", "latest": "0.6.450", "state": "current" },
+              { "engine": "godot", "name": "Platformer", "have": null, "latest": "0.6.450", "state": "waiting-editor" }
+            ],
+            "last": { "at": 1765476000000, "updated": ["unity:KesherEngineTest2"], "waiting": ["godot:Platformer"], "failed": [] }
+          }
+        },
+        { "url": "**/api/updates/history", "json": { "releases": [] } },
+        { "url": "**/api/updates/feed-status", "json": { "serving": null, "buildFolder": null } },
+        { "url": "**/api/jobs", "json": { "running": [] } },
+        { "url": "**/api/devices", "json": { "devices": [{ "me": true }] } }
+      ],
+      "steps": [{ "wait": ".card h2" }, { "waitMs": 300 }]
+    },
+    {
+      "id": "UpdateSchedule",
+      "title": "עדכונים: שעות עדכון ושעות שקטות בלוח שבועי משותף, בתוך כרטיסיית העדכונים",
+      "titleEn": "Updates: update hours and quiet hours on the shared weekly schedule, inside the Updates tab",
+      "route": "#/updates",
+      "height": { "desktop": 760, "phone": 900 },
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/updates/progress", "json": { "running": false, "log": [] } },
+        {
+          "url": "**/api/updates/ready",
+          "json": {
+            "chats": 0,
+            "selfWork": false,
+            "downloads": 0,
+            "updating": false,
+            "whenFree": false,
+            "wait": null,
+            "guard": null
+          }
+        },
+        {
+          "url": "**/api/updates",
+          "json": {
+            "version": "0.6.450",
+            "install": "packaged",
+            "newCommits": [],
+            "localChanges": []
+          }
+        },
+        { "url": "**/api/version", "json": { "version": "0.6.450" } },
+        { "url": "**/api/updates/components", "json": { "app": "0.6.450", "plugins": [] } },
+        { "url": "**/api/updates/history", "json": { "releases": [] } },
+        { "url": "**/api/updates/feed-status", "json": { "serving": null, "buildFolder": null } },
+        { "url": "**/api/jobs", "json": { "running": [] } },
+        { "url": "**/api/devices", "json": { "devices": [{ "me": true }] } },
+        {
+          "url": "**/api/schedule/updates",
+          "json": {
+            "rows": [
+              { "day": "sun", "start": "09:00", "end": "18:00", "on": true },
+              { "day": "mon", "start": "09:00", "end": "18:00", "on": true },
+              { "day": "tue", "start": "09:00", "end": "18:00", "on": true },
+              { "day": "wed", "start": "09:00", "end": "18:00", "on": true },
+              { "day": "thu", "start": "09:00", "end": "18:00", "on": true },
+              { "day": "fri", "start": "09:00", "end": "14:00", "on": true },
+              { "day": "sat", "start": "00:00", "end": "00:00", "on": false }
+            ]
+          }
+        }
+      ],
+      "steps": [{ "wait": ".schedule-setting" }, { "waitMs": 300 }]
     }
-   ]
-  }
- ]
+  ]
 }
