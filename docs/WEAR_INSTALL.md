@@ -22,6 +22,18 @@ Phone app > Settings > Watch > "Install on watch" / בטלפון: הגדרות >
    After sending, the phone reads the installed version back from the watch (`dumpsys package`, else
    `pm list packages --show-versioncode`) and shows it; a different version is an error to retry, not "done".
 7. Done: turn "Wireless debugging" and "ADB debugging" off again (battery, and no open door on the Wi-Fi).
+   The Done screen shows this as a highlighted reminder; a saved-watch update ends with the same line.
+
+Wear OS 4 / 5: "Wireless debugging" appears only after "ADB debugging" is on. Galaxy Watch (One UI Watch): developer
+options come from Settings > About watch > Software information > "Software version" (7 taps).
+
+Version check and errors (12.12): the install step compares the APK inside the phone with the version on the watch and
+offers Install, Update, "Up to date" (with "Install again anyway") or nothing when the watch has a newer build. Each
+known failure shows its cause, an extra hint where useful (connection refused: wireless debugging off or the port
+changed; the phone's VPN / other-network hint; a repeated VERSION_MISMATCH: uninstall on the watch) and recovery
+buttons: Type a new code, Pair again, Check Wi-Fi again, Fix the address, Try again, Start over.
+Logic: `apps/web/src/settings/wear-diagnose.ts` (tests `wear-diagnose.test.ts`); no native change.
+גרסה ושגיאות: מסך ההתקנה משווה את הגרסה שבטלפון לזו שבשעון ומציע התקנה, עדכון או "מעודכן". לכל תקלה מוכרת יש הסבר וכפתור לתיקון, ובסוף תזכורת לכבות ניפוי באגים.
 
 Remembered watches (09.12): after a successful install the phone keeps the watch's name, its last address and port and
 when it was last reached, in the app's own storage (the WebView's localStorage inside the app; never synced, never in
