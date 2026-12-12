@@ -14,12 +14,16 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.wear.remote.interactions.RemoteActivityHelper
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.flow.MutableSharedFlow
 
-/** The one screen: the open approval cards (ApprovalScreen). Answers go to the phone over the Data Layer. */
+/** The open approval cards (ApprovalScreen; answers go to the phone over the Data Layer) and direct pairing (PairScreen). */
 class MainActivity : ComponentActivity() {
     /** Wear OS 4+ shows no notification of an app that was never allowed to: ask once, then tell the phone the answer. */
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { Notices.report(this, it) }
@@ -31,11 +35,15 @@ class MainActivity : ComponentActivity() {
         else Notices.report(this, Notices.allowed(this, "approvals"))
         val keyguard = getSystemService(KeyguardManager::class.java)
         setContent {
-            ApprovalScreen(
+            // The cards, or direct pairing with the computer (opened from the button under the cards).
+            var pairing by remember { mutableStateOf(false) }
+            if (pairing) PairScreen(askPhone = { askPhone() }, onBack = { pairing = false })
+            else ApprovalScreen(
                 gate = { Gate.check(offBody, keyguard.isDeviceLocked, keyguard.isDeviceSecure) },
                 gestures = gestures,
                 send = { card, button -> send(card, button) },
                 openOnPhone = { card -> openOnPhone(card) },
+                pair = { pairing = true },
             )
         }
     }
@@ -87,6 +95,13 @@ class MainActivity : ComponentActivity() {
                 CardStore.note.value = R.string.opened
             }
             .addOnFailureListener { CardStore.note.value = R.string.failed }
+    }
+
+    /** Asks the phone which computer to pair with; it answers on `/kesher/pc/address` (CardService keeps it). */
+    private fun askPhone() {
+        val messages = Wearable.getMessageClient(this)
+        Wearable.getCapabilityClient(this).getCapability(CardService.CAPABILITY_PHONE, CapabilityClient.FILTER_REACHABLE)
+            .addOnSuccessListener { info -> info.nodes.forEach { messages.sendMessage(it.id, WatchPairing.PC_ASK, ByteArray(0)) } }
     }
 
     /** Sends the answer to the phone (the node with the phone capability, else every connected node). */

@@ -11,6 +11,8 @@ import android.service.notification.StatusBarNotification;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
+import dev.kesherai.notify.core.WearRelay;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -162,7 +164,13 @@ public final class Notes {
         // gemini-2026-11-30-approvals-from-a-wear-os-watch.md): one tap inline, except an Approve the computer kept
         // off the watch (a high-risk ask: "watch": false), which becomes "Open on phone".
         // Wear OS stops bridging an app's notes once the same app is installed on the watch; a bridge tag opts a note back in.
-        NotificationCompat.WearableExtender wear = new NotificationCompat.WearableExtender().setBridgeTag("kesher:" + channel);
+        // A note whose ask also goes to the watch app as a card gets the card tag instead: the watch app leaves it out
+        // of bridging (BridgingManager, Notices.bridging in apps/android/wear) while it can show cards, so the ask shows
+        // there once. The dismissal id makes a swipe on either side take the bridged copy away on the other.
+        boolean hasCard = m.optJSONObject("wear") != null;
+        NotificationCompat.WearableExtender wear = new NotificationCompat.WearableExtender()
+            .setBridgeTag(hasCard ? WearRelay.CARD_BRIDGE_TAG : "kesher:" + channel)
+            .setDismissalId("kesher:" + id);
         boolean phoneOnly = false;
         if (actions != null) {
             for (int k = 0; k < actions.length() && k < 3; k++) {
@@ -196,7 +204,7 @@ public final class Notes {
         }
         // Bridged to the watch, unless the watch app showed a card in the last 24 h: then its card replaces this
         // note there (for this ask only). Every other note (finished, research, code) always bridges.
-        boolean cardRoute = WearBridge.cardReplacesBridge(c, m.optJSONObject("wear") != null);
+        boolean cardRoute = WearBridge.cardReplacesBridge(c, hasCard);
         if (cardRoute) b.setLocalOnly(true);
         else b.extend(wear);
         NotificationManagerCompat nm = NotificationManagerCompat.from(c);

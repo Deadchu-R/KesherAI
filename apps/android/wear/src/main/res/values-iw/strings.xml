@@ -31,4 +31,20 @@
     <string name="running_label">משימות KesherAI שרצות</string>
     <string name="running_title">משימות</string>
     <string name="running_desc">%1$s משימות רצות</string>
+    <string name="pair_entry">צימוד למחשב</string>
+    <string name="pair_title">מפתח למחשב</string>
+    <string name="pair_hint">במחשב: הגדרות ← טלפון ← שעונים מציג קוד בן 8 ספרות</string>
+    <string name="pair_button">צמד</string>
+    <string name="pair_done">צומד</string>
+    <string name="paired_with">מצומד ל-%1$s</string>
+    <string name="pair_waiting">%1$d ממתינים במחשב</string>
+    <string name="pair_forget">שכח את המחשב</string>
+    <string name="pair_back">חזרה</string>
+    <string name="pair_no_computer">פתח קודם את KesherAI בטלפון, כדי שהשעון יכיר את המחשב</string>
+    <string name="pair_again">המפתח בוטל או שפג תוקפו. צמד שוב.</string>
+    <string name="pair_wrong_code">קוד שגוי או שפג תוקפו</string>
+    <string name="pair_same_network">צמד באותה רשת של המחשב</string>
+    <string name="pair_remote_off">הגישה מרחוק כבויה במחשב</string>
+    <string name="pair_unreachable">לא הצלחתי להגיע למחשב</string>
+    <string name="pair_failed">הצימוד נכשל</string>
 </resources>
