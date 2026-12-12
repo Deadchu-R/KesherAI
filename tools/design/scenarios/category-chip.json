@@ -2370,13 +2370,49 @@
     }
    ],
    "steps": [
-    {
-     "wait": ".tinbox-row .tinbox-cat"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  }
- ]
-}
+         {
+           "wait": ".tinbox-row .tinbox-cat"
+         },
+         {
+           "waitMs": 400
+         }
+        ]
+       },
+       {
+        "id": "CategoryChipUnknown",
+        "title": "שבב קטגוריה עם ערך לא מוכר (ממחשב חדש יותר): השבב לא מופיע והדף לא קורס",
+        "titleEn": "Category chip with an unknown value (from a newer PC): the chip is hidden and the page does not crash",
+        "route": "#/task-inbox",
+        "viewports": [
+         "desktop",
+         "phone"
+        ],
+        "locale": "he",
+        "mocks": [
+         {
+          "url": "**/api/task-inbox/tasks",
+          "method": "GET",
+          "json": [
+           {
+            "id": "t-unknown",
+            "title": "משימה עם קטגוריה עתידית",
+            "status": "waiting",
+            "category": "future-category-v9",
+            "executor": "auto",
+            "risk": "low",
+            "base": "main"
+           }
+          ]
+         }
+        ],
+        "steps": [
+         {
+          "wait": ".tinbox-row"
+         },
+         {
+          "waitMs": 400
+         }
+        ]
+       }
+      ]
+     }

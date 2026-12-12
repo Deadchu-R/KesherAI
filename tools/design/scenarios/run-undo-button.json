@@ -1,0 +1,59 @@
+{
+ "group": "תיבת משימות · Task inbox",
+ "now": "2026-12-12T21:43:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "RunUndoButtonIdle",
+   "title": "כפתור הרצה עם ביטול: מצב רגיל — הכפתור אומר '▶ הרץ' ובלחיצה הוא הופך לספירה לאחור",
+   "titleEn": "Run button with undo: idle state — the button says '▶ Run' and on tap it turns into a countdown",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 400,
+    "phone": 600
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-runbtn"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "RunUndoButtonCounting",
+   "title": "כפתור הרצה עם ביטול: ספירה לאחור 'מתחיל בעוד 4…' וכפתור 'בטל' — הביטול מחזיר למצב רגיל",
+   "titleEn": "Run button with undo: counting down 'Starting in 4…' with an 'Undo' button — cancel returns to idle",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 400,
+    "phone": 600
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-runbtn"
+    },
+    {
+     "click": ".tinbox-runbtn"
+    },
+    {
+     "wait": ".tinbox-runcount"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
