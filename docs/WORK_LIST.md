@@ -413,7 +413,7 @@ Today: stdio + HTTP MCP transports (`mcp-transports.ts`, `McpNeedsSignIn`), impo
 (`mcp-import.ts`). First real test: KesherAI's own Claude connector (the hub's `/mcp`, OAuth, docs/CLAUDE_CONNECTOR.md)
 connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
 - 🔨 Research first: inbox r-20261128-07 (what Claude supports exactly; the gaps here; language and weight).
-- ⬜ Then: remote MCP with full OAuth (discovery, dynamic client registration, PKCE, refresh) and the sign-in card in
+- ✅ (built as T1–T11 below; checks with real servers and plugins stay open there) Then: remote MCP with full OAuth (discovery, dynamic client registration, PKCE, refresh) and the sign-in card in
   the chat; the KesherAI connector test end to end (desktop + phone); `.mcpb` install; Claude Code plugin loader
   (skills → our skills, commands → slash commands, agents → sub-agents, hooks → our tool hooks, plugin MCP servers);
   a "from Claude" import page; checks per connector/plugin (works / partly / not, why).
