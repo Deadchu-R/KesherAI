@@ -1,0 +1,212 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-12T10:30:00Z",
+ "mocks": [
+ {
+ "url": "**/api/task-inbox/settings",
+ "method": "PUT",
+ "json": {
+ "settings": {
+ "enabled": true,
+ "paused": false,
+ "repo": "D:/Projects/KesherAI",
+ "branch": "kesher-inbox",
+ "fetchMinutes": 5,
+ "dailyCap": 10,
+ "maxMinutes": 120,
+ "model": "",
+ "allowedPaths": ["apps/**", "packages/**"],
+ "forbiddenPaths": [],
+ "commands": ["pnpm -s typecheck", "pnpm -s lint"],
+ "notWhileGame": true,
+ "notWhileEditor": false,
+ "gpuBusyPercent": 0,
+ "askBeforeNext": { "antigravity": true, "local": false },
+ "opencode": {
+ "enabled": true,
+ "small": "opencode-go/mimo-v2.6-flash",
+ "strong": "opencode-go/mimo-v2.6-pro",
+ "dailyCap": 15
+ },
+ "ghostcli": {
+ "enabled": true,
+ "dailyCap": 300,
+ "parallel": 2,
+ "models": [],
+ "takeHeavy": true
+ },
+ "claude": {
+ "enabled": true,
+ "askRun": true,
+ "dailyCap": 5,
+ "fiveHourMax": 80,
+ "weekMax": 85,
+ "model": ""
+ },
+ "leadAlerts": { "on": true, "count": 3, "windowMin": 60 },
+ "leadMorning": { "on": true, "time": "08:30" },
+ "loop": true,
+ "moveStaleHours": 12,
+ "staleChain": ["opencode", "ghostcli", "auto", "claude"],
+ "failover": {
+ "enabled": true,
+ "code": ["gemini", "opencode", "ghostcli", "auto", "claude"]
+ }
+ },
+ "today": { "date": "2026-12-12", "used": 4 },
+ "busy": { "free": true, "reasons": [] },
+ "runHere": true,
+ "project": "KesherAI",
+ "lastFetch": { "$agoMs": "1m" },
+ "models": [],
+ "ghostcli": {
+ "ready": true,
+ "answering": true,
+ "used": 87,
+ "models": ["ghostcli/gpt-5-mini", "ghostcli/claude-haiku", "ghostcli/gemini-flash"],
+ "cooldowns": {}
+ },
+ "opencode": {
+ "ready": true,
+ "used": 4,
+ "models": ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"]
+ },
+ "loop": { "state": "running" },
+ "limits": [],
+ "tasks": []
+ }
+ },
+ {
+ "url": "**/api/task-inbox?*",
+ "method": "GET",
+ "json": {
+ "settings": {
+ "enabled": true,
+ "paused": false,
+ "repo": "D:/Projects/KesherAI",
+ "branch": "kesher-inbox",
+ "fetchMinutes": 5,
+ "dailyCap": 10,
+ "maxMinutes": 120,
+ "model": "",
+ "allowedPaths": ["apps/**", "packages/**"],
+ "forbiddenPaths": [],
+ "commands": ["pnpm -s typecheck", "pnpm -s lint"],
+ "notWhileGame": true,
+ "notWhileEditor": false,
+ "gpuBusyPercent": 0,
+ "askBeforeNext": { "antigravity": true, "local": false },
+ "opencode": {
+ "enabled": true,
+ "small": "opencode-go/mimo-v2.6-flash",
+ "strong": "opencode-go/mimo-v2.6-pro",
+ "dailyCap": 15
+ },
+ "ghostcli": {
+ "enabled": true,
+ "dailyCap": 300,
+ "parallel": 2,
+ "models": [],
+ "takeHeavy": true
+ },
+ "claude": {
+ "enabled": true,
+ "askRun": true,
+ "dailyCap": 5,
+ "fiveHourMax": 80,
+ "weekMax": 85,
+ "model": ""
+ },
+ "leadAlerts": { "on": true, "count": 3, "windowMin": 60 },
+ "leadMorning": { "on": true, "time": "08:30" },
+ "loop": true,
+ "moveStaleHours": 12,
+ "staleChain": ["opencode", "ghostcli", "auto", "claude"],
+ "failover": {
+ "enabled": true,
+ "code": ["gemini", "opencode", "ghostcli", "auto", "claude"]
+ }
+ },
+ "today": { "date": "2026-12-12", "used": 4 },
+ "busy": { "free": true, "reasons": [] },
+ "runHere": true,
+ "project": "KesherAI",
+ "lastFetch": { "$agoMs": "1m" },
+ "models": [],
+ "ghostcli": {
+ "ready": true,
+ "answering": true,
+ "used": 87,
+ "models": ["ghostcli/gpt-5-mini", "ghostcli/claude-haiku", "ghostcli/gemini-flash"],
+ "cooldowns": {}
+ },
+ "opencode": {
+ "ready": true,
+ "used": 4,
+ "models": ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"]
+ },
+ "loop": { "state": "running" },
+ "limits": [],
+ "tasks": []
+ }
+ }
+ ],
+ "boards": [
+ {
+ "id": "TaskInboxSectionLeadMorning",
+ "title": "הגדרות › תיבת משימות: סבב בוקר של המנהל — הצעות לסידור, פיצול וסגירה בכרטיסי אישור, שעה יומית, זיכרון מקומי של תשובות",
+ "titleEn": "Settings › Task inbox: Morning pass — reorder, split and close proposals as approval cards, daily time, local memory of answers",
+ "route": "#/settings/task-inbox",
+ "viewports": ["desktop", "phone"],
+ "locale": "he",
+ "height": { "desktop": 980, "phone": 1180 },
+ "focus": "LeadMorningCard",
+ "notes": "Commit 26069c2 added LeadMorningCard under LeadAlertsCard. Toggle on/off, time picker (HH:MM), muted explanation that proposals are approval cards in the lead chat and answers stay on this PC. Rendered after LeadAlertsCard and before 'Who does each kind of task'. Phone: full-width stack, time input stays LTR."
+ },
+ {
+ "id": "TaskInboxSectionLeadMorningEn",
+ "title": "הגדרות › תיבת משימות באנגלית: סבב בוקר של המנהל",
+ "titleEn": "Settings › Task inbox in English: Morning pass — reorder, split and close proposals as approval cards, daily time, local memory",
+ "route": "#/settings/task-inbox",
+ "viewports": ["desktop", "phone"],
+ "locale": "en",
+ "height": { "desktop": 980, "phone": 1180 },
+ "focus": "LeadMorningCard",
+ "notes": "English locale variant of the LeadMorning board. Same controls and layout; all labels rendered via L(he, en) with getLocale() === 'en'."
+ },
+ {
+ "id": "TaskInboxSectionGhostcliCap1000",
+ "title": "הגדרות › תיבת משימות: GhostCLI — סף יומי עד 1000 (ברירת מחדל 300), משימות במקביל, סדר מודלים עם הקשה להעברה",
+ "titleEn": "Settings › Task inbox: GhostCLI — daily cap up to 1000 (default 300), parallel tasks, model order with tap-to-move",
+ "route": "#/settings/task-inbox",
+ "viewports": ["desktop", "phone"],
+ "locale": "he",
+ "height": { "desktop": 1020, "phone": 1240 },
+ "focus": "GhostcliSettings",
+ "notes": "Commit 7a415e6 raised GhostCLI dailyCap options to include 500 and 1000 (default 300). The select now offers [10, 30, 80, 120, 200, 300, 500, 1000]. Rest of GhostcliSettings unchanged: heavy-toggle, parallel select (1-3), model order list with tap-to-front, cooldown chips, back-to-default button. Phone: same stack, all controls reachable without horizontal scroll."
+ },
+ {
+ "id": "TaskInboxSectionGhostcliCap1000En",
+ "title": "הגדרות › תיבת משימות באנגלית: GhostCLI עם סף 1000",
+ "titleEn": "Settings › Task inbox in English: GhostCLI — daily cap up to 1000 (default 300), parallel tasks, model order with tap-to-move",
+ "route": "#/settings/task-inbox",
+ "viewports": ["desktop", "phone"],
+ "locale": "en",
+ "height": { "desktop": 1020, "phone": 1240 },
+ "focus": "GhostcliSettings",
+ "notes": "English locale variant of the GhostCLI cap board. Same controls; dailyCap select shows 1000 option, parallel and model order identical."
+ },
+ {
+ "id": "TaskInboxSectionInChat",
+ "title": "תיבת משימות בתוך הצ'אט: כרטיס הגדרות מלא בעמודה הימנית, סבב בוקר ו-GhostCLI 1000 נראים בלי גלילה",
+ "titleEn": "Task inbox inside the chat: full settings card in the side panel, morning pass and GhostCLI 1000 visible without scrolling",
+ "route": "#/settings/task-inbox",
+ "surface": "settings/task-inbox",
+ "viewports": ["desktop", "phone"],
+ "locale": "he",
+ "height": { "desktop": 900, "phone": 1280 },
+ "focus": "TaskInboxSection",
+ "notes": "The section is registered as a chat surface (apps/web/src/surfaces.ts). In the side panel it renders the same <section class='card stack tinbox tinbox-settings'> as the settings page. Both new pieces (LeadMorningCard and the updated GhostCLI cap) appear in the same order. On phone the surface goes full-screen; the time input and the GhostCLI cap select stay tappable at 390 px."
+ }
+ ]
+}
