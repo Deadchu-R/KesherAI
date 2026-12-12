@@ -1,6 +1,6 @@
 {
  "group": "צ'אט · Install offer",
- "now": "2026-12-10T10:00:00Z",
+ "now": "2026-12-12T14:44:00Z",
  "mocks": [],
  "boards": [
   {
@@ -1046,12 +1046,107 @@
      }
     },
     {
-     "wait": ".dep-card.idle"
-    },
-    {
-     "top": ".dep-card"
-    }
-   ]
-  }
- ]
-}
+           "wait": ".dep-card.idle"
+          },
+          {
+           "top": ".dep-card"
+          }
+         ]
+        },
+        {
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "id": "DepCardHostIdle",
+         "title": "מחוץ לצ'אט: הכרטיס עם כפתור סגירה, \"ייצוא Word צריך הורדה קטנה אחת\", הגודל וכפתור התקנה",
+         "titleEn": "Outside chat: the card with a Close button, \"Word export needs one small download\", the size and Install",
+         "route": "#/settings/parts",
+         "height": {
+          "desktop": 800,
+          "phone": 900
+         },
+         "mocks": [
+          {
+           "url": "**/api/installables/dep-docx",
+           "method": "GET",
+           "json": {
+            "id": "dep-docx",
+            "he": "ייצוא Word",
+            "en": "Word export",
+            "aboutHe": "שומר מסמכים וטבלאות כקובץ Word.",
+            "aboutEn": "Saves documents and tables as a Word file.",
+            "sizeMb": 2.1,
+            "where": "C:/Users/me/AppData/Local/KesherAI/deps",
+            "changeHref": "#/parts",
+            "ready": false,
+            "busy": false
+           }
+          }
+         ],
+         "steps": [
+          {
+           "local": {
+            "key": "kesher-token",
+            "value": "design"
+           }
+          },
+          {
+           "wait": ".dep-card.idle"
+          },
+          {
+           "top": ".dep-card"
+          }
+         ]
+        },
+        {
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "id": "DepCardHostReady",
+         "title": "מחוץ לצ'אט אחרי התקנה: \"ייצוא Word מותקן\" ו\"אפשר לנסות שוב עכשיו.\" עם כפתור סגירה",
+         "titleEn": "Outside chat after install: \"Word export is installed\" and \"You can try again now.\" with a Close button",
+         "route": "#/settings/parts",
+         "height": {
+          "desktop": 800,
+          "phone": 900
+         },
+         "mocks": [
+          {
+           "url": "**/api/installables/dep-docx",
+           "method": "GET",
+           "json": {
+            "id": "dep-docx",
+            "he": "ייצוא Word",
+            "en": "Word export",
+            "aboutHe": "שומר מסמכים וטבלאות כקובץ Word.",
+            "aboutEn": "Saves documents and tables as a Word file.",
+            "sizeMb": 2.1,
+            "where": "C:/Users/me/AppData/Local/KesherAI/deps",
+            "changeHref": "#/parts",
+            "ready": true,
+            "busy": false,
+            "progress": 1
+           }
+          }
+         ],
+         "steps": [
+          {
+           "local": {
+            "key": "kesher-token",
+            "value": "design"
+           }
+          },
+          {
+           "wait": ".dep-card.ready"
+          },
+          {
+           "top": ".dep-card"
+          }
+         ]
+        }
+       ]
+      }
