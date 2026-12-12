@@ -1,0 +1,198 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-12T13:00:00Z",
+  "boards": [
+    {
+      "id": "MainContainerResponsiveDesktop",
+      "title": "ראשי: כללי @container מונעים גלישת כרטיסי צ'אט משובצים בחלונית שולחן עבודה צרה",
+      "titleEn": "Main: @container rules prevent embedded chat cards from overflowing in a narrow desktop pane",
+      "route": "#/c/c1",
+      "viewports": ["desktop"],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/conversations/c1",
+          "json": {
+            "id": "c1",
+            "projectId": null,
+            "title": "בדיקת רספונסיביות בכרטיס משובץ",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.8-27B-Q4",
+            "mode": "ask",
+            "workspace": null,
+            "createdAt": { "$ago": "10m" },
+            "updatedAt": { "$ago": "1m" },
+            "messageCount": 2,
+            "session": {
+              "id": "c1",
+              "status": "idle",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "ask",
+              "workspace": null,
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "10m" },
+                "type": "user",
+                "text": "הראה לי איך כרטיס הצ'אט המשובץ מתנהג כשהחלונית צרה."
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "9m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "הכרטיס נשאר בתוך הגבולות בזכות כללי @container; אין גלילה אופקית או חיתוך בטקסט."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c1/helpers",
+          "json": { "runs": [], "agents": [] }
+        },
+        {
+          "url": "**/api/conversations/c1/events*",
+          "json": null
+        }
+      ],
+      "steps": [
+        { "wait": ".chat-surface" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "MainContainerResponsivePhone",
+      "title": "ראשי: כרטיס צ'אט משובץ ברוחב 390px בטלפון, ללא גלישה וללא חיתוך",
+      "titleEn": "Main: embedded chat card at 390px on the phone, no overflow and no clipping",
+      "route": "#/c/c1",
+      "viewports": ["phone"],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/conversations/c1",
+          "json": {
+            "id": "c1",
+            "projectId": null,
+            "title": "בדיקת רספונסיביות בטלפון",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.8-27B-Q4",
+            "mode": "ask",
+            "workspace": null,
+            "createdAt": { "$ago": "12m" },
+            "updatedAt": { "$ago": "2m" },
+            "messageCount": 2,
+            "session": {
+              "id": "c1",
+              "status": "idle",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "ask",
+              "workspace": null,
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "12m" },
+                "type": "user",
+                "text": "איך זה נראה על הטלפון?"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "11m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "ב-390px הכרטיס נפרס לעמודה אחת, הטקסט עוטף והכפתורים נשארים נגישים."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c1/helpers",
+          "json": { "runs": [], "agents": [] }
+        },
+        {
+          "url": "**/api/conversations/c1/events*",
+          "json": null
+        }
+      ],
+      "steps": [
+        { "wait": ".chat-surface" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "MainContainerResponsiveInChat",
+      "title": "ראשי: תצוגה בתוך הצ'אט של כרטיס משובץ עם כללי @container פעילים",
+      "titleEn": "Main: in-chat view of an embedded card with @container rules active",
+      "route": "#/c/c1",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/conversations/c1",
+          "json": {
+            "id": "c1",
+            "projectId": null,
+            "title": "כרטיס משובץ בתוך הצ'אט",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.8-27B-Q4",
+            "mode": "ask",
+            "workspace": null,
+            "createdAt": { "$ago": "8m" },
+            "updatedAt": { "$ago": "30s" },
+            "messageCount": 2,
+            "session": {
+              "id": "c1",
+              "status": "idle",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "ask",
+              "workspace": null,
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "8m" },
+                "type": "user",
+                "text": "פתח את הכרטיס בתוך הצ'אט עצמו."
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "7m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "הכרטיס מוצג כמשטח בצ'אט; כללי ה-container מגיבים גם לחלונית הצד וגם למסך הטלפון."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c1/helpers",
+          "json": { "runs": [], "agents": [] }
+        },
+        {
+          "url": "**/api/conversations/c1/events*",
+          "json": null
+        }
+      ],
+      "steps": [
+        { "wait": ".chat-surface" },
+        { "waitMs": 500 }
+      ]
+    }
+  ]
+}
