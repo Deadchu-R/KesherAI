@@ -248,40 +248,235 @@
  ],
  "boards": [
   {
-   "id": "TaskInboxGeminiBatch",
-   "title": "משימות › העתקה מרוכזת ל-Gemini: בחירה אחת על פני כל הסוגים עם מגבלה, ממתינות בנפרד מ\"בתהליך ב-Gemini\", הנחיה מחולקת להעתקות",
-   "route": "#/task-inbox?design",
-   "height": {
-    "desktop": 1500,
-    "phone": 2500
-   },
-   "steps": [
-    {
-     "wait": ".gbatch-head"
-    },
-    {
-     "click": ".gbatch-head"
-    },
-    {
-     "wait": ".gbatch-row"
-    },
-    {
-     "click": ".gbatch-tools:nth-of-type(2) button:nth-of-type(2)"
-    },
-    {
-     "click": ".gbatch-copies button.primary"
-    },
-    {
-     "wait": ".gbatch-copies button:nth-of-type(2)"
-    },
-    {
-     "top": ".gbatch-card"
-    },
-    {
-     "waitMs": 500
-    }
-   ]
-  },
+       "id": "TaskInboxGeminiBatch",
+       "title": "משימות › העתקה מרוכזת ל-Gemini: בחירה, תקציב 7,000 תווים שמפצל העתקות, Gem להנחיות, וממתינות בנפרד מ״בתהליך״",
+       "titleEn": "Tasks › Copy many for Gemini: selection, 7,000-char budget splits copies, Gem for rules, waiting separate from in-flight",
+       "route": "#/task-inbox?design",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1600,
+        "phone": 2800
+       },
+       "steps": [
+        {
+         "wait": ".gbatch-head"
+        },
+        {
+         "click": ".gbatch-head"
+        },
+        {
+         "wait": ".gbatch-row"
+        },
+        {
+         "click": ".gbatch-tools:nth-of-type(2) button:nth-of-type(2)"
+        },
+        {
+         "click": ".gbatch-copies button.primary"
+        },
+        {
+         "wait": ".gbatch-copies button:nth-of-type(2)"
+        },
+        {
+         "top": ".gbatch-card"
+        },
+        {
+         "waitMs": 500
+        }
+       ]
+      },
+      {
+       "id": "ResearchTabCopyNext",
+       "title": "משימות › מחקר: כפתור ״העתק את הבאים לגמיני״ מעתיק לפי סדר ↑/↓, מפצל לתקציב ומסמן מיד בתהליך",
+       "titleEn": "Tasks › Research: \"Copy next for Gemini\" follows ↑/↓ order, splits by budget and marks in-flight at once",
+       "route": "#/task-inbox?research",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1200,
+        "phone": 1800
+       },
+       "mocks": [
+        {
+         "url": "**/api/gemini-batch",
+         "method": "GET",
+         "json": {
+          "rows": [
+           {
+            "key": "research:20",
+            "kind": "research",
+            "id": "20",
+            "title": "סקירת ספרות: עיצוב ממשקי AI",
+            "category": "8",
+            "state": "waiting",
+            "chars": 3200
+           },
+           {
+            "key": "research:21",
+            "kind": "research",
+            "id": "21",
+            "title": "ניתוח מתחרים: כלים אוטומטיים",
+            "category": "8",
+            "state": "waiting",
+            "chars": 3400
+           },
+           {
+            "key": "research:22",
+            "kind": "research",
+            "id": "22",
+            "title": "מגמות בשוק הענן 2026",
+            "category": "10",
+            "state": "sent",
+            "chars": 2900,
+            "sentAt": {
+             "$ago": "15m"
+            }
+           }
+          ],
+          "categories": [
+           {
+            "id": "8",
+            "count": 2
+           },
+           {
+            "id": "10",
+            "count": 1
+           }
+          ],
+          "kinds": {
+           "design": 0,
+           "research": 2,
+           "deep": 0,
+           "code": 0
+          },
+          "limits": {
+           "maxInFlight": 10,
+           "perCopy": 4
+          },
+          "used": 1,
+          "order": [
+           "research:21",
+           "research:20"
+          ]
+         }
+        },
+        {
+         "url": "**/api/gemini-batch",
+         "method": "POST",
+         "json": {
+          "copies": [
+           {
+            "index": 1,
+            "total": 1,
+            "text": "KesherAI batch …",
+            "ids": [
+             "research:21",
+             "research:20"
+            ],
+            "chars": 6600
+           }
+          ],
+          "held": [],
+          "matched": 2
+         }
+        },
+        {
+         "url": "**/api/gemini-batch/state",
+         "method": "POST",
+         "json": {
+          "changed": 2,
+          "list": {
+           "rows": [
+            {
+             "key": "research:20",
+             "kind": "research",
+             "id": "20",
+             "title": "סקירת ספרות: עיצוב ממשקי AI",
+             "category": "8",
+             "state": "sent",
+             "chars": 3200,
+             "sentAt": {
+              "$ago": "0s"
+             }
+            },
+            {
+             "key": "research:21",
+             "kind": "research",
+             "id": "21",
+             "title": "ניתוח מתחרים: כלים אוטומטיים",
+             "category": "8",
+             "state": "sent",
+             "chars": 3400,
+             "sentAt": {
+              "$ago": "0s"
+             }
+            },
+            {
+             "key": "research:22",
+             "kind": "research",
+             "id": "22",
+             "title": "מגמות בשוק הענן 2026",
+             "category": "10",
+             "state": "sent",
+             "chars": 2900,
+             "sentAt": {
+              "$ago": "15m"
+             }
+            }
+           ],
+           "categories": [
+            {
+             "id": "8",
+             "count": 2
+            },
+            {
+             "id": "10",
+             "count": 1
+            }
+           ],
+           "kinds": {
+            "design": 0,
+            "research": 2,
+            "deep": 0,
+            "code": 0
+           },
+           "limits": {
+            "maxInFlight": 10,
+            "perCopy": 4
+           },
+           "used": 3,
+           "order": [
+            "research:21",
+            "research:20"
+           ]
+          }
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".gbatch-next button.primary"
+        },
+        {
+         "top": ".gbatch-next"
+        },
+        {
+         "click": ".gbatch-next button.primary"
+        },
+        {
+         "wait": ".gbatch-next span[role=\"status\"]"
+        },
+        {
+         "waitMs": 600
+        }
+       ]
+      },
   {
    "id": "GeminiBatchStateLoading",
    "title": "משימות › העתקה מרוכזת ל-Gemini בטעינה: שלד של שורות ו״טוען את המשימות ל-Gemini…״ בתוך הכרטיס הפתוח",
