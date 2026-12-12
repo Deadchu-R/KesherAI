@@ -1,0 +1,141 @@
+{
+  "group": "לימודים · Study",
+  "mocks": [
+    {
+      "url": "**/api/study/courses/c1",
+      "method": "GET",
+      "json": {
+        "course": {
+          "id": "c1",
+          "name": "אנטומיה",
+          "createdAt": 1,
+          "field": "medicine",
+          "fieldChosen": true
+        },
+        "lectures": [
+          { "id": "l1", "title": "מערכת השלד" },
+          { "id": "l2", "title": "מערכת השרירים" },
+          { "id": "l3", "title": "מערכת העצבים" }
+        ],
+        "cards": 24,
+        "due": 6,
+        "drugs": [],
+        "quizzes": [],
+        "plan": null,
+        "pastExams": 2,
+        "clinical": true,
+        "history": [
+          { "t": 1700000000, "grade": 78 },
+          { "t": 1701000000, "grade": 85 }
+        ]
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/quiz",
+      "method": "POST",
+      "json": {
+        "id": "q-mock-1",
+        "questions": [
+          { "q": "איזו עצם היא הארוכה ביותר בגוף?", "options": ["ירך", "שוקה", "זרוע", "אמה"], "answer": 0, "explain": "עצם הירך (Femur) היא הארוכה והחזקה ביותר." },
+          { "q": "כמה צלעות יש לאדם בוגר?", "options": ["20", "22", "24", "26"], "answer": 2, "explain": "12 זוגות צלעות, סה״כ 24." }
+        ],
+        "answers": [],
+        "kind": null
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/quiz",
+      "method": "POST",
+      "json": {
+        "id": "q-mock-open",
+        "questions": [
+          { "q": "תאר את מבנה המפרק הכדורי ותנועתו.", "explain": "מפרק כדורי מאפשר תנועה בכל המישורים: כפיפה, פשיטה, הרחקה, קירוב וסיבוב." }
+        ],
+        "texts": [],
+        "grades": [
+          {
+            "score": 80,
+            "source": "rules",
+            "covered": ["מאפשר תנועה רב-כיוונית", "כולל סיבוב"],
+            "missing": ["לא צוינו דוגמאות אנטומיות"],
+            "feedback": "תיאור טוב של התנועה, חסרה דוגמה קונקרטית."
+          }
+        ],
+        "marks": [1],
+        "kind": "open"
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/quiz/q-mock-1/answers",
+      "method": "POST",
+      "json": {
+        "id": "q-mock-1",
+        "questions": [
+          { "q": "איזו עצם היא הארוכה ביותר בגוף?", "options": ["ירך", "שוקה", "זרוע", "אמה"], "answer": 0, "explain": "עצם הירך (Femur) היא הארוכה והחזקה ביותר." },
+          { "q": "כמה צלעות יש לאדם בוגר?", "options": ["20", "22", "24", "26"], "answer": 2, "explain": "12 זוגות צלעות, סה״כ 24." }
+        ],
+        "answers": [0, 2]
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/quiz/q-mock-open/open-answers",
+      "method": "POST",
+      "json": {
+        "id": "q-mock-open",
+        "questions": [
+          { "q": "תאר את מבנה המפרק הכדורי ותנועתו.", "explain": "מפרק כדורי מאפשר תנועה בכל המישורים: כפיפה, פשיטה, הרחקה, קירוב וסיבוב." }
+        ],
+        "texts": ["מפרק כדורי מאפשר תנועה סיבובית ורב-כיוונית."],
+        "grades": [
+          {
+            "score": 80,
+            "source": "rules",
+            "covered": ["מאפשר תנועה רב-כיוונית", "כולל סיבוב"],
+            "missing": ["לא צוינו דוגמאות אנטומיות"],
+            "feedback": "תיאור טוב של התנועה, חסרה דוגמה קונקרטית."
+          }
+        ],
+        "marks": [1],
+        "kind": "open"
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "StudyMockSetup",
+      "title": "מבחן דמה: הגדרת מספר שאלות, סגנון (רגיל/עבר/רישוי), זמן והארכה; היסטוריית ציונים למטה",
+      "titleEn": "Mock exam setup: choose question count, style (plain/past/licensing), time and extra time; grade history below",
+      "route": "#/study/c1/mock",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 }
+    },
+    {
+      "id": "StudyMockActive",
+      "title": "מבחן דמה פעיל: שעון, מפת שאלות עם דגלים, שאלה אמריקאית או פתוחה, ניווט בין שאלות והגשה",
+      "titleEn": "Active mock exam: countdown, question map with flags, multiple-choice or open question, navigation and hand-in",
+      "route": "#/study/c1/mock",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 844 },
+      "steps": [
+        { "wait": ".study-actions .primary" },
+        { "click": ".study-actions .primary" },
+        { "wait": ".study-mock-map" }
+      ]
+    },
+    {
+      "id": "StudyMockResultsRubric",
+      "title": "תוצאות מבחן דמה: ציון, נושאים לחזרה, ושאלות פתוחות עם רובריקה (נקודות שכוסו/חסרות, בדיקת מילות מפתח)",
+      "titleEn": "Mock exam results: grade, topics to review, and open questions with rubric (covered/missing points, key-term check)",
+      "route": "#/study/c1/mock",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "steps": [
+        { "wait": ".study-actions .primary" },
+        { "click": ".study-actions .primary" },
+        { "wait": ".study-mock-map" },
+        { "click": ".study-actions .primary:last-child" },
+        { "wait": ".study-grade" }
+      ]
+    }
+  ]
+}
