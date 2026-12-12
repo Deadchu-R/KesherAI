@@ -31,6 +31,8 @@ public enum Problem {
     DOWNGRADE,
     /** The watch runs Wear OS older than 3. */
     OLD_WATCH,
+    /** The installer said "Success" but the watch reports another version (or none) afterwards. */
+    VERSION_MISMATCH,
     /** Anything else; the detail text holds the watch's own message. */
     OTHER;
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "../i18n";
-import { STEP_COPY, WEAR_STEPS, cleanAddress, cleanCode, typingAddress, isLocalAddress, pick, problemText, versionLine, type WearState } from "./wear-install";
+import { STEP_COPY, WEAR_STEPS, cleanAddress, cleanCode, typingAddress, installStatusLine, isLocalAddress, pick, problemText, versionLine, type WearState } from "./wear-install";
 import { SavedWatches } from "./SavedWatches";
 import { loadWatches, rememberWatch, type SavedWatch } from "./wear-saved";
 import "./wear-install.css";
@@ -174,9 +174,9 @@ export function WearInstallSection() {
               <span style={{ width: `${s.percent}%` }} />
             </div>
           )}
-          {working && <p className="muted small" dir="auto">{s.percent > 0 ? L(`שולח… ${s.percent}%`, `Sending… ${s.percent}%`) : L("מתחבר לשעון…", "Connecting to the watch…")}</p>}
+          {working && <p className="muted small" dir="auto" aria-live="polite">{installStatusLine(s, he)}</p>}
           {s.askOnWatch && <p className="wear-check ask" role="alert" dir="auto">{L("בשעון: להקיש \"Allow\" (ולסמן \"Always allow\").", "On the watch: tap \"Allow\" (and tick \"Always allow\").")}</p>}
-          {done && <p className="wear-check ok" dir="auto">{L("הותקן בשעון.", "Installed on the watch.")}</p>}
+          {done && <p className="wear-check ok" dir="auto">{installStatusLine({ ...s, installed: true }, he)}</p>}
           {!done && (
             <button className="primary wear-big" disabled={working || !isLocalAddress(connectAt) || !s.bundled.available}
               onClick={() => { usedAt.current = cleanAddress(connectAt); run(() => p.install({ address: cleanAddress(connectAt) })); }}>

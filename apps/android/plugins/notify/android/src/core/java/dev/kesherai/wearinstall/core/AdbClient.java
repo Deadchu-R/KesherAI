@@ -153,6 +153,41 @@ public final class AdbClient {
     }
 
     /**
+     * Asks the watch which version of a package it has: {@code dumpsys package <pkg>} (only the version lines, via
+     * grep, so a large dump is not sent), then {@code pm list packages --show-versioncode <pkg>} when that names none.
+     *
+     * @param pkg the package name, e.g. {@code dev.kesherai.app}
+     * @param expectedCode the versionCode that was just sent; -1 when unknown
+     * @param expectedName the versionName that was just sent; may be empty
+     * @return the version on the watch (versionCode -1 when none) and the verdict against what was sent
+     */
+    public Verified verifyInstalled(String pkg, long expectedCode, String expectedName) throws IOException {
+        if (!pkg.matches("[A-Za-z0-9_.]+")) throw new IllegalArgumentException("bad package name");
+        String dump = exec("dumpsys package " + pkg + " | grep -E 'versionCode=|versionName=|Unable to find'");
+        InstalledVersion v = InstalledVersion.fromDumpsys(dump);
+        boolean notFound = InstalledVersion.saysNotFound(dump);
+        if (v.versionCode < 0) {
+            String list = exec("pm list packages --show-versioncode " + pkg);
+            InstalledVersion fromPm = InstalledVersion.fromPmList(list, pkg);
+            if (fromPm.versionCode >= 0) v = fromPm;
+            else notFound = notFound || list.trim().isEmpty() || list.contains("package:");
+        }
+        return new Verified(v, v.check(expectedCode, expectedName, notFound));
+    }
+
+    /** The result of {@link #verifyInstalled}: the version on the watch and how it compares. */
+    public static final class Verified {
+        public final InstalledVersion version;
+        public final InstalledVersion.Verdict verdict;
+
+        /** Pairs a version read from the watch with its verdict. */
+        public Verified(InstalledVersion version, InstalledVersion.Verdict verdict) {
+            this.version = version;
+            this.verdict = verdict;
+        }
+    }
+
+    /**
      * The versionCode of an installed package in {@code dumpsys package} output.
      *
      * @return -1 when the package is not installed
