@@ -1,9 +1,12 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { deleteSecret, saveSecret } from "./credential-store.js";
 
 /**
  * A key of its own for each device that pairs (the phone app, a browser on
  * another computer): only its hash is kept here, it can be removed alone,
- * and the request log shows which device came in.
+ * and the request log shows which device came in. The issued key itself is
+ * saved sealed through the credential store (credential-store.ts), under the
+ * system's own protection — never as plaintext in a file.
  */
 
 /** One paired device, as kept in config.json. */
@@ -34,10 +37,12 @@ export class DeviceKeys {
   /**
    * @param list - config.remote.devices (changed in place).
    * @param save - Persists the config.
+   * @param credentials - Where sealed device keys are kept (credential-store.ts); none: only hashes.
    */
   constructor(
     private readonly list: () => DeviceKey[],
     private readonly save: () => Promise<void>,
+    private readonly credentials?: string,
   ) {}
 
   /**
@@ -46,12 +51,17 @@ export class DeviceKeys {
    * @param name - What the device called itself.
    * @param scope - What the key may open (see DeviceKey.scope); none: everything.
    * @param email - A guest's verified email (Google sign-in).
-   * @returns The key (given to the device once; only its hash is kept).
+   * @returns The key (given to the device once; only its hash is kept in config — the sealed copy lives in the credential store).
+   *
+   * A device key authenticates only its own device: never paste it into a chat message,
+   * a log line or anything sent to a model (docs/SECURITY_REVIEW.md §6).
    */
   async issue(name: string, scope?: DeviceKey["scope"], email?: string): Promise<string> {
     const key = `kd_${randomBytes(32).toString("base64url")}`;
-    this.list().push({ id: randomUUID(), name: name.replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 40) || "Device", hash: hashOf(key), createdAt: new Date().toISOString(), ...(scope ? { scope } : {}), ...(email ? { email } : {}) });
+    const id = randomUUID();
+    this.list().push({ id, name: name.replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 40) || "Device", hash: hashOf(key), createdAt: new Date().toISOString(), ...(scope ? { scope } : {}), ...(email ? { email } : {}) });
     await this.save();
+    if (this.credentials) await saveSecret(this.credentials, id, key).catch(() => undefined);
     return key;
   }
 
@@ -89,6 +99,7 @@ export class DeviceKeys {
     if (i < 0) return false;
     l.splice(i, 1);
     await this.save();
+    if (this.credentials) await deleteSecret(this.credentials, id);
     return true;
   }
 }

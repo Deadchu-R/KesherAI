@@ -86,7 +86,7 @@ export function watchDisk(paths: DataPaths, notifier: Notifier): void {
 export function setupRemoteAccess(app: FastifyInstance, p: { paths: DataPaths; config: KesherConfig; persist: () => Promise<void>; notifier: Notifier; apiKeys: ApiKeys }): { accessLog: AccessLog; deviceKeys: DeviceKeys; watchTokens: WatchTokens } {
   const { paths, config, persist, notifier, apiKeys } = p;
   const accessLog = new AccessLog(join(paths.root, "access-log.json"), (title, body) => void notifier.send({ title, body, path: "#/settings/phone", tags: ["rotating_light"], priority: 4 }).catch(() => undefined));
-  const deviceKeys = new DeviceKeys(() => config.remote.devices, persist);
+  const deviceKeys = new DeviceKeys(() => config.remote.devices, persist, join(paths.root, "credentials.json"));
   // Watches' keys: hashed, the list sealed with the system's protection (watch-tokens.ts), read in watchPairingRoutes.
   const watchTokens = new WatchTokens(join(paths.root, "watch-tokens.json"));
   if (features.remote) {
