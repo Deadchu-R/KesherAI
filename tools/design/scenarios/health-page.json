@@ -1,0 +1,114 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-12T05:20:00Z",
+  "boards": [
+    {
+      "id": "HealthPageDesktop",
+      "title": "בריאות המחשב: Segmented למחשב/טלפון, קישור Companion, כרטיס מנועים וכלים, זיכרון לפי תהליך, ותיקון בלחיצה",
+      "titleEn": "PC Health: Segmented for PC/phone, Companion link, engines and tools card, memory by process, and one-click fix",
+      "route": "#/health",
+      "viewports": ["desktop"],
+      "height": { "desktop": 1400 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-12-12T05:18:00Z",
+              "drives": [
+                { "name": "C:", "freeBytes": 161061273600, "totalBytes": 1099511627776 },
+                { "name": "D:", "freeBytes": 53687091200, "totalBytes": 2199023255552 }
+              ],
+              "kesher": [{ "name": "models", "bytes": 42949672960 }, { "name": "cache", "bytes": 8589934592 }],
+              "windowsOld": false,
+              "restartPending": true,
+              "startup": ["KesherAI Companion", "Steam"],
+              "ram": { "usedBytes": 34359738368, "totalBytes": 68719476736 },
+              "cpu": { "percent": 28, "temp": 64 },
+              "gpus": [{ "name": "NVIDIA GeForce RTX 4090", "temp": 72, "memUsedBytes": 17179869184, "memTotalBytes": 25769803776 }],
+              "uptimeHours": 36
+            },
+            "items": [
+              { "level": "warn", "title": "עדכון מחכה להפעלה מחדש", "fix": "הפעל מחדש כדי לסיים התקנה." },
+              { "level": "ok", "title": "הדיסקים תקינים", "fix": "אין פעולה נדרשת." }
+            ],
+            "live": {
+              "model": "qwen3-14b-q4.gguf",
+              "gpuApps": [
+                { "pid": 4120, "name": "llama-server.exe", "bytes": 9663676416, "own": true },
+                { "pid": 880, "name": "chrome.exe", "bytes": 1073741824, "own": false }
+              ]
+            },
+            "heavy": { "running": { "he": "בניית סרטון", "en": "Building a video", "since": 0 }, "waiting": [] },
+            "running": { "downloads": 0, "tasks": [], "selfWork": false }
+          }
+        },
+        {
+          "url": "**/api/faults",
+          "json": []
+        },
+        {
+          "url": "**/api/engine-diagnostics",
+          "json": {
+            "engines": [
+              { "name": "Unity", "status": "ok", "version": "6000.3.1f1", "note": "Editor open" },
+              { "name": "Unreal", "status": "warn", "version": "5.8.2", "note": "MCP not responding" }
+            ],
+            "tools": [
+              { "name": "ffmpeg", "status": "ok", "version": "7.1" },
+              { "name": "git", "status": "ok", "version": "2.47" }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": ".health-page" }
+      ]
+    },
+    {
+      "id": "HealthPagePhone",
+      "title": "בריאות בטלפון: Segmented למעבר, התראת דיסק מלא פותחת את מפת הכוננים, ונתוני הטלפון עצמו",
+      "titleEn": "Health on the phone: Segmented switch, drive-full alert opens the disk map, and the phone's own readings",
+      "route": "#/health",
+      "viewports": ["phone"],
+      "height": { "phone": 1200 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-12-12T05:18:00Z",
+              "drives": [
+                { "name": "C:", "freeBytes": 161061273600, "totalBytes": 1099511627776 },
+                { "name": "D:", "freeBytes": 53687091200, "totalBytes": 2199023255552 }
+              ],
+              "kesher": [],
+              "windowsOld": false,
+              "restartPending": false,
+              "startup": [],
+              "ram": { "usedBytes": 34359738368, "totalBytes": 68719476736 },
+              "cpu": { "percent": 28, "temp": 64 },
+              "gpus": [],
+              "uptimeHours": 36
+            },
+            "items": [],
+            "live": { "model": "", "gpuApps": [] },
+            "heavy": { "waiting": [] },
+            "running": { "downloads": 0, "tasks": [], "selfWork": false }
+          }
+        },
+        {
+          "url": "**/api/faults",
+          "json": []
+        }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": ".health-page" }
+      ]
+    }
+  ]
+}
