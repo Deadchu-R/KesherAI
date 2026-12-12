@@ -1,14 +1,14 @@
 {
  "group": "סוכנים · Agents",
- "now": "2026-12-07T10:00:00Z",
+ "now": "2026-12-12T10:00:00Z",
  "mocks": [
   {
    "url": "**/api/appearance",
    "method": "GET",
    "json": {
     "appearance": {
-     "agentBar": true
-    },
+           "agentBar": false
+          },
     "canUndo": false
    }
   },
@@ -54,21 +54,53 @@
   }
  ],
  "boards": [
-  {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "AgentOverlayBarRow",
-   "title": "הפס הירוק כשורה דקה (ברירת המחדל): נקודה ירוקה, \"2 סוכנים פועלים על המחשב\", ▴ ו-\"–\" להקטנה לנקודה",
-   "titleEn": "The green bar as a thin row (the default): green dot, \"2 agents are working on this PC\", ▴ and \"–\" to shrink to a dot",
-   "route": "#/settings",
-   "height": {
-    "desktop": 700,
-    "phone": 844
-   },
-   "steps": [
+     {
+      "viewports": [
+       "desktop",
+       "phone"
+      ],
+      "locale": "he",
+      "id": "AgentOverlayBarOffDefault",
+      "title": "הפס הירוק כבוי כברירת מחדל: אין פס ואין מקום שמור בתחתית; רק סוכנים שפועלים על המחשב עצמו יופיעו כשיופעל",
+      "titleEn": "The green bar off by default: no bar and no reserved space at the bottom; only agents working on the PC itself will show when turned on",
+      "route": "#/settings",
+      "height": {
+       "desktop": 700,
+       "phone": 844
+      },
+      "steps": [
+       {
+        "waitMs": 600
+       }
+      ]
+     },
+     {
+      "viewports": [
+       "desktop",
+       "phone"
+      ],
+      "locale": "he",
+      "id": "AgentOverlayBarRow",
+           "title": "הפס הירוק כשורה דקה (ברירת המחדל): נקודה ירוקה, \"2 סוכנים פועלים על המחשב\", ▴ ו-\"–\" להקטנה לנקודה",
+           "titleEn": "The green bar as a thin row (the default): green dot, \"2 agents are working on this PC\", ▴ and \"–\" to shrink to a dot",
+           "route": "#/settings",
+           "height": {
+            "desktop": 700,
+            "phone": 844
+           },
+           "mocks": [
+            {
+             "url": "**/api/appearance",
+             "method": "GET",
+             "json": {
+              "appearance": {
+               "agentBar": true
+              },
+              "canUndo": false
+             }
+            }
+           ],
+           "steps": [
     {
      "wait": ".ao-bar.ao-min"
     },
@@ -84,14 +116,26 @@
    ],
    "locale": "he",
    "id": "AgentOverlayBarCard",
-   "title": "הפס הירוק פתוח ככרטיס: שורה לכל ריצה (כותרת, מי מריץ, זמן, ■ עצור) ו\"⏸ השהה הכול\"",
-   "titleEn": "The green bar open as a card: a row per run (title, who runs it, time, ■ Stop) and \"⏸ Pause all\"",
-   "route": "#/settings",
-   "height": {
-    "desktop": 700,
-    "phone": 844
-   },
-   "steps": [
+        "title": "הפס הירוק פתוח ככרטיס: שורה לכל ריצה (כותרת, מי מריץ, זמן, ■ עצור) ו\"⏸ השהה הכול\"",
+        "titleEn": "The green bar open as a card: a row per run (title, who runs it, time, ■ Stop) and \"⏸ Pause all\"",
+        "route": "#/settings",
+        "height": {
+         "desktop": 700,
+         "phone": 844
+        },
+        "mocks": [
+         {
+          "url": "**/api/appearance",
+          "method": "GET",
+          "json": {
+           "appearance": {
+            "agentBar": true
+           },
+           "canUndo": false
+          }
+         }
+        ],
+        "steps": [
     {
      "local": {
       "key": "kesher.agentBar.min",
@@ -113,14 +157,26 @@
    ],
    "locale": "he",
    "id": "AgentOverlayBarDot",
-   "title": "הפס הירוק מוקטן לנקודה בפינה: המספר בלבד; לחיצה פותחת את השורה הדקה",
-   "titleEn": "The green bar shrunk to a corner dot: the count only; a tap opens the thin row",
-   "route": "#/settings",
-   "height": {
+    "title": "הפס הירוק מוקטן לנקודה בפינה: המספר בלבד; לחיצה פותחת את השורה הדקה",
+    "titleEn": "The green bar shrunk to a corner dot: the count only; a tap opens the thin row",
+    "route": "#/settings",
+    "height": {
     "desktop": 700,
     "phone": 844
-   },
-   "steps": [
+    },
+    "mocks": [
+    {
+    "url": "**/api/appearance",
+    "method": "GET",
+    "json": {
+    "appearance": {
+    "agentBar": true
+    },
+    "canUndo": false
+    }
+    }
+    ],
+    "steps": [
     {
      "local": {
       "key": "kesher.agentBar.min",
@@ -142,14 +198,24 @@
    ],
    "locale": "he",
    "id": "AgentOverlayBarWaiting",
-   "title": "ריצה שמחכה לך פותחת את הכרטיס לבד, גם כשהפס נשמר כשורה דקה: \"שליטה במחשב: לפתוח את ההגדרות\"",
-   "titleEn": "A run that waits for you opens the card by itself, even when the bar was left as a thin row: \"Computer control: open Settings\"",
-   "route": "#/settings",
-   "height": {
+    "title": "ריצה שמחכה לך פותחת את הכרטיס לבד, גם כשהפס נשמר כשורה דקה: \"שליטה במחשב: לפתוח את ההגדרות\"",
+    "titleEn": "A run that waits for you opens the card by itself, even when the bar was left as a thin row: \"Computer control: open Settings\"",
+    "route": "#/settings",
+    "height": {
     "desktop": 700,
     "phone": 900
-   },
-   "mocks": [
+    },
+    "mocks": [
+    {
+    "url": "**/api/appearance",
+    "method": "GET",
+    "json": {
+    "appearance": {
+    "agentBar": true
+    },
+    "canUndo": false
+    }
+    },
     {
      "url": "**/api/agent-overlay",
      "method": "GET",
@@ -207,14 +273,24 @@
    ],
    "locale": "he",
    "id": "AgentOverlayBarLongHe",
-   "title": "הפס הירוק עם 5 ריצות וכותרות ארוכות בעברית: 3 שורות, כל כותרת נחתכת עם …, \"+2\" ליד \"השהה הכול\", והכרטיס גולל בעצמו",
-   "titleEn": "The green bar with 5 runs and long Hebrew titles: 3 rows, each title cut with …, \"+2\" beside Pause all, and the card scrolls on its own",
-   "route": "#/settings",
-   "height": {
+    "title": "הפס הירוק עם 5 ריצות וכותרות ארוכות בעברית: 3 שורות, כל כותרת נחתכת עם …, \"+2\" ליד \"השהה הכול\", והכרטיס גולל בעצמו",
+    "titleEn": "The green bar with 5 runs and long Hebrew titles: 3 rows, each title cut with …, \"+2\" beside Pause all, and the card scrolls on its own",
+    "route": "#/settings",
+    "height": {
     "desktop": 700,
     "phone": 900
-   },
-   "mocks": [
+    },
+    "mocks": [
+    {
+    "url": "**/api/appearance",
+    "method": "GET",
+    "json": {
+    "appearance": {
+    "agentBar": true
+    },
+    "canUndo": false
+    }
+    },
     {
      "url": "**/api/agent-overlay",
      "method": "GET",
@@ -295,14 +371,26 @@
    ],
    "locale": "en",
    "id": "AgentOverlayBarEn",
-   "title": "The green bar in English (LTR), open: \"2 agents are working on this PC\", Stop and Pause all",
-   "titleEn": "The green bar in English (LTR), open: \"2 agents are working on this PC\", Stop and Pause all",
-   "route": "#/settings",
-   "height": {
+    "title": "The green bar in English (LTR), open: \"2 agents are working on this PC\", Stop and Pause all",
+    "titleEn": "The green bar in English (LTR), open: \"2 agents are working on this PC\", Stop and Pause all",
+    "route": "#/settings",
+    "height": {
     "desktop": 700,
     "phone": 844
-   },
-   "steps": [
+    },
+    "mocks": [
+    {
+    "url": "**/api/appearance",
+    "method": "GET",
+    "json": {
+    "appearance": {
+    "agentBar": true
+    },
+    "canUndo": false
+    }
+    }
+    ],
+    "steps": [
     {
      "local": {
       "key": "kesher.agentBar.min",
@@ -324,14 +412,24 @@
    ],
    "locale": "he",
    "id": "AgentOverlayBarLoading",
-   "title": "הפס הירוק לפני התשובה הראשונה מהמחשב: לא מופיע כלום ואין מקום שמור בתחתית (בלי שלד)",
-   "titleEn": "The green bar before the PC's first answer: nothing shows and no room is kept at the bottom (no skeleton)",
-   "route": "#/settings",
-   "height": {
+    "title": "הפס הירוק לפני התשובה הראשונה מהמחשב: לא מופיע כלום ואין מקום שמור בתחתית (בלי שלד)",
+    "titleEn": "The green bar before the PC's first answer: nothing shows and no room is kept at the bottom (no skeleton)",
+    "route": "#/settings",
+    "height": {
     "desktop": 700,
     "phone": 844
-   },
-   "mocks": [
+    },
+    "mocks": [
+    {
+    "url": "**/api/appearance",
+    "method": "GET",
+    "json": {
+    "appearance": {
+    "agentBar": true
+    },
+    "canUndo": false
+    }
+    },
     {
      "url": "**/api/agent-overlay",
      "method": "GET",
@@ -377,14 +475,24 @@
    ],
    "locale": "he",
    "id": "AgentOverlayBarError",
-   "title": "הפס הירוק כשהמחשב לא עונה: הפס נעלם (לא \"0 סוכנים\" ולא שגיאה), ומופיע שוב כשהחיבור חוזר",
-   "titleEn": "The green bar when the PC does not answer: the bar goes (no \"0 agents\" and no error), and comes back when the connection does",
-   "route": "#/settings",
-   "height": {
+    "title": "הפס הירוק כשהמחשב לא עונה: הפס נעלם (לא \"0 סוכנים\" ולא שגיאה), ומופיע שוב כשהחיבור חוזר",
+    "titleEn": "The green bar when the PC does not answer: the bar goes (no \"0 agents\" and no error), and comes back when the connection does",
+    "route": "#/settings",
+    "height": {
     "desktop": 700,
     "phone": 844
-   },
-   "mocks": [
+    },
+    "mocks": [
+    {
+    "url": "**/api/appearance",
+    "method": "GET",
+    "json": {
+    "appearance": {
+    "agentBar": true
+    },
+    "canUndo": false
+    }
+    },
     {
      "url": "**/api/agent-overlay",
      "abort": true
@@ -403,15 +511,25 @@
    ],
    "locale": "he",
    "id": "AgentOverlayBarInChat",
-   "title": "הפס הירוק בצ'אט, פתוח ככרטיס: יושב מעל שורת הכתיבה ולא מכסה אותה; גולל בתוכו כשהוא ארוך",
-   "titleEn": "The green bar in a chat, open as a card: it sits above the message box without covering it; it scrolls inside when long",
-   "route": "#/c/c1",
-   "height": {
-    "desktop": 800,
-    "phone": 900
-   },
-   "mocks": [
-    {
+        "title": "הפס הירוק בצ'אט, פתוח ככרטיס: יושב מעל שורת הכתיבה ולא מכסה אותה; גולל בתוכו כשהוא ארוך",
+        "titleEn": "The green bar in a chat, open as a card: it sits above the message box without covering it; it scrolls inside when long",
+        "route": "#/c/c1",
+        "height": {
+         "desktop": 800,
+         "phone": 900
+        },
+        "mocks": [
+         {
+          "url": "**/api/appearance",
+          "method": "GET",
+          "json": {
+           "appearance": {
+            "agentBar": true
+           },
+           "canUndo": false
+          }
+         },
+         {
      "url": "**/api/conversations/c1",
      "method": "GET",
      "json": {
