@@ -443,8 +443,8 @@
  "boards": [
   {
    "id": "EngineWorkspaceCardMessage",
-   "title": "סביבת עבודה בצ'אט: הכרטיס 🧰 ״סביבת עבודה · DungeonKeep״ (Unity, שבע הלשוניות) ו״פתיחה ›״ אחרי game_workspace",
-   "titleEn": "Workspace in a chat: the 🧰 card \"Workspace · DungeonKeep\" (Unity, the seven tabs) and Open › after game_workspace",
+        "title": "סביבת עבודה בצ'אט: הכרטיס 🧰 ״סביבת עבודה · DungeonKeep״ (Unity, סצנה תצוגה קונסולה חומרים אנימציה גרפים וקוד) אחרי game_workspace",
+        "titleEn": "Workspace in a chat: the 🧰 card \"Workspace · DungeonKeep\" (Unity, scene view console materials animation graphs and code) after game_workspace",
    "route": "#/c/ews61",
    "viewports": [
     "desktop",
@@ -553,8 +553,8 @@
   },
   {
    "id": "EngineWorkspaceCardPanel",
-   "title": "סביבת עבודה בצ'אט: הלוח שנפתח — ״‹ חזרה לצ'אט״, מסך מלא, והסצנה של DungeonKeep (מלא בטלפון)",
-   "titleEn": "Workspace in a chat: the open panel: Back to chat, full screen, and DungeonKeep's scene (full screen on the phone)",
+        "title": "סביבת עבודה בצ'אט: הלוח שנפתח — ״‹ חזרה לצ'אט״, מסך מלא, והסצנה של DungeonKeep (מלא בטלפון)",
+        "titleEn": "Workspace in a chat: the open panel — Back to chat, full screen, and DungeonKeep's scene (full on phone)",
    "route": "#/c/ews61",
    "viewports": [
     "desktop",
@@ -672,8 +672,8 @@
   },
   {
    "id": "EngineWorkspaceCardPanelConsole",
-   "title": "סביבת עבודה בצ'אט › קונסולה: שגיאות ואזהרות מהעורך בתוך הלוח, בלי תור למודל",
-   "titleEn": "Workspace in a chat › Console: the editor's errors and warnings inside the panel, no model turn",
+        "title": "סביבת עבודה בצ'אט › קונסולה: שגיאות ואזהרות מהעורך בתוך הלוח, בלי תור למודל",
+        "titleEn": "Workspace in a chat › Console: the editor's errors and warnings inside the panel, no model turn",
    "route": "#/c/ews61",
    "viewports": [
     "desktop",
