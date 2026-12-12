@@ -237,7 +237,7 @@
       },
       "preview": "curl -s https://api.example-flights.test/eilat?date=2026-12-17",
       "reason": "Running a command needs your approval in this mode.",
-      "folder": "C:/Users/roee/KesherAI/scratch",
+      "folder": "C:/Users/you/KesherAI/scratch",
       "helper": {
        "id": "h1",
        "title": "מחירי טיסות",

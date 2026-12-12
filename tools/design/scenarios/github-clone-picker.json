@@ -142,7 +142,7 @@
         "pushedAt": "2026-11-21T09:00:00Z"
        }
       ],
-      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+      "defaultParent": "C:\\Users\\you\\source\\repos"
      }
     }
    ],
@@ -245,7 +245,7 @@
         "pushedAt": "2026-11-21T09:00:00Z"
        }
       ],
-      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+      "defaultParent": "C:\\Users\\you\\source\\repos"
      }
     }
    ],
@@ -352,7 +352,7 @@
         "pushedAt": "2026-11-21T09:00:00Z"
        }
       ],
-      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+      "defaultParent": "C:\\Users\\you\\source\\repos"
      }
     }
    ],
@@ -428,7 +428,7 @@
      "method": "GET",
      "json": {
       "repos": [],
-      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+      "defaultParent": "C:\\Users\\you\\source\\repos"
      }
     }
    ],
@@ -534,7 +534,7 @@
         "pushedAt": "2026-11-21T09:00:00Z"
        }
       ],
-      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+      "defaultParent": "C:\\Users\\you\\source\\repos"
      },
      "delayMs": 30000
     }
@@ -710,7 +710,7 @@
         "pushedAt": "2026-11-21T09:00:00Z"
        }
       ],
-      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+      "defaultParent": "C:\\Users\\you\\source\\repos"
      }
     },
     {
@@ -827,7 +827,7 @@
         "pushedAt": "2026-11-21T09:00:00Z"
        }
       ],
-      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+      "defaultParent": "C:\\Users\\you\\source\\repos"
      }
     },
     {
@@ -835,7 +835,7 @@
      "method": "POST",
      "status": 409,
      "json": {
-      "error": "התיקייה C:\\Users\\roeet\\source\\repos\\KesherAI כבר קיימת ואינה ריקה. בחרו תיקייה אחרת לשכפול או מחקו אותה קודם במחשב."
+      "error": "התיקייה C:\\Users\\you\\source\\repos\\KesherAI כבר קיימת ואינה ריקה. בחרו תיקייה אחרת לשכפול או מחקו אותה קודם במחשב."
      }
     }
    ],
@@ -944,7 +944,7 @@
         "pushedAt": "2026-11-21T09:00:00Z"
        }
       ],
-      "defaultParent": "C:\\Users\\roeet\\source\\repos"
+      "defaultParent": "C:\\Users\\you\\source\\repos"
      }
     }
    ],

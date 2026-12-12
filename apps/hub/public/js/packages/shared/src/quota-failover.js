@@ -51,6 +51,10 @@ export function failoverBlock(t, to, room) {
         return `${to} takes only ${room.maxSize === "S" ? "small" : "small and medium"} tasks`;
     if (to === "local" && (t.size !== "S" || t.risk !== "low"))
         return "the local model takes only small low-risk tasks";
+    // Gemini code runs only low-risk tasks (safeForTrainingProvider); a moved task it refuses ended "failed" (12.12:
+    // r-20261212-10, a normal-risk task, moved there twice while GhostCLI was at its daily cap).
+    if (to === "gemini-code" && t.risk !== "low")
+        return "Gemini code takes only low-risk tasks";
     // Big work stays off OpenCode Go (Roee, 21.11: L tasks go to Antigravity, or to GhostCLI when safe).
     if (to === "opencode" && t.size === "L")
         return "L tasks stay off OpenCode Go";
