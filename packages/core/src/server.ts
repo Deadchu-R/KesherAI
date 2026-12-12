@@ -185,6 +185,7 @@ import { WhisperEngine } from "./whisper.js";
 import { trainingRoutes } from "./routes/training.js";
 import { resetRoutes } from "./routes/reset.js";
 import { remoteDeviceRoutes } from "./routes/remote-devices.js";
+import { watchPairingRoutes } from "./routes/watch-pairing.js";
 import { guestRoutes } from "./routes/guests.js";
 import { CanvasStore } from "./canvas.js";
 import { GitHubAuth } from "./github.js";
@@ -1723,10 +1724,19 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.get("/api/provider-quotas", async () => ({ items: await providerQuotas() }));
   await companionRoutes(app, paths.root);
   await resetRoutes(app, { root: paths.root, justReset: resetBackup, restartApp: options.restartApp, canReinstall: !!options.updates, reinstall: () => updater.reinstall() });
-  const { accessLog, deviceKeys } = setupRemoteAccess(app, { paths, config, persist, notifier, apiKeys });
+  const { accessLog, deviceKeys, watchTokens } = setupRemoteAccess(app, { paths, config, persist, notifier, apiKeys });
   services.deviceKeys = deviceKeys;
   // Paired devices (their own keys) and how the internet link lets them in: Settings → Phone.
   await remoteDeviceRoutes(app, services, deviceKeys, accessLog);
+  // Paired watches: scoped keys for approvals only, and "Revoke watch" (Settings → Phone → Watches).
+  await watchPairingRoutes(app, {
+    tokens: watchTokens,
+    remoteEnabled: () => config.remote.enabled,
+    port: () => config.port,
+    approvals: () => services.conversations.pendingApprovals(),
+    controlIds: () => new Set(services.conversations.pendingControl().map((c) => c.ev.requestId)),
+    answer: async (conversationId, requestId, decision) => !!(await services.conversations.open(conversationId))?.session.approve(requestId, decision),
+  });
   await guestRoutes(app, services);
 
   // Every area's routes, in their order (after the key check for remote access, above).

@@ -1,4 +1,5 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { watchScopeAllows } from "./watch-tokens.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { ANDROID_APP_ORIGIN } from "@kesher/shared";
 import { isLocalRequest, isLoopback, markPairedDevice } from "./request-origin.js";
@@ -99,6 +100,9 @@ function safeEqual(a: string, b: string): boolean {
  * @param keys - Checks app access keys, and whether this computer needs one too.
  * @param keys.verify - Returns something for a valid key.
  * @param keys.requireLocally - Whether apps on this computer need a key.
+ * @param log - Notes outside requests for the access log (never tokens or query strings).
+ * @param devices - Paired devices' own keys.
+ * @param watch - Paired watches' keys (watch-tokens.ts): each opens only the watch's approvals.
  */
 export function registerRemoteAuth(
   app: FastifyInstance,
@@ -106,6 +110,7 @@ export function registerRemoteAuth(
   keys: { verify?: (key: string | undefined) => unknown; requireLocally?: () => boolean } = {},
   log?: (r: { address: string; method: string; path: string; status: number; via: "tunnel" | "network"; agent?: string; device?: string; kind?: KeyKind; ms?: number }) => void,
   devices?: DeviceAuth,
+  watch?: WatchAuth,
 ): void {
   const deviceOf = new WeakMap<object, string>();
   // The kind of key on requests refused in onRequest (a 429 lockout has no device name).
@@ -190,9 +195,24 @@ export function registerRemoteAuth(
     if (request.method === "POST" && /^\/api\/remote-desktop\/decide\/[0-9a-f]{32}$/.test(path)) return;
     // A guest opening an invite link (guests.ts): the one-time token is the key; only this route takes it.
     if (/^\/api\/join\/[A-Za-z0-9_-]{32,64}(\/google)?$/.test(path) && (request.method === "GET" || request.method === "POST")) return;
+    // A watch trading its one-time pairing code for its own key (routes/watch-pairing.ts): the code is the key.
+    if (request.method === "POST" && path === "/api/watch/redeem") return;
     if (path === "/api/pair" || /^\/api\/pair\/[0-9a-f-]{36}$/.test(path)) {
       if (request.method === "POST" && path === "/api/pair") return;
       if (request.method === "GET" && path !== "/api/pair") return;
+    }
+    // A paired watch's key (watch-tokens.ts): its approvals list and answers, nothing else. A revoked or unknown watch
+    // key falls through and counts as a wrong token.
+    if (given?.startsWith("kw_") && watch) {
+      const w = watch.find(given);
+      if (w) {
+        deviceOf.set(request.raw, `${w.name} (watch)`);
+        if (!watchScopeAllows(request.method, path)) {
+          await reply.code(403).send({ error: "A watch key opens only the watch's approvals." });
+          return;
+        }
+        return;
+      }
     }
     if (apiPath && keys.verify?.(header)) return;
     const who = clientAddress(request);
@@ -252,4 +272,10 @@ export interface DeviceAuth {
   devicesOnly(): boolean;
   /** Through the internet link, a device key unused this many days stops working (0 = never). */
   idleDays(): number;
+}
+
+/** Paired watches' keys, for registerRemoteAuth (see watch-tokens.ts). */
+export interface WatchAuth {
+  /** The watch a key belongs to, or undefined (unknown, revoked or expired). */
+  find(key: string | undefined): { id: string; name: string } | undefined;
 }
