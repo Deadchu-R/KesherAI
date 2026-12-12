@@ -312,29 +312,65 @@
       ]
     },
     {
-      "id": "AppShellNoConnection",
-      "title": "אין חיבור בכלל (גם בטלפון מרחוק): פס 'מתחבר מחדש לבד…' למעלה, שורת 'השרת לא זמין', סרגל צד ומסך בית ריקים",
-      "titleEn": "No connection at all (also the phone in remote): the 'reconnecting by itself…' strip, the 'server offline' line, empty sidebar and Home",
-      "route": "#/",
-      "viewports": [
-        "desktop",
-        "phone"
-      ],
-      "locale": "he",
-      "mocks": [
-        {
-          "url": "**/api/**",
-          "abort": true
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".server-busy"
-        },
-        {
-          "wait": "main > p.error"
-        }
-      ]
-    }
-  ]
-}
+            "id": "AppShellNoConnection",
+            "title": "אין חיבור בכלל (גם בטלפון מרחוק): פס 'מתחבר מחדש לבד…' למעלה, שורת 'השרת לא זמין', סרגל צד ומסך בית ריקים",
+            "titleEn": "No connection at all (also the phone in remote): the 'reconnecting by itself…' strip, the 'server offline' line, empty sidebar and Home",
+            "route": "#/",
+            "viewports": [
+              "desktop",
+              "phone"
+            ],
+            "locale": "he",
+            "mocks": [
+              {
+                "url": "**/api/**",
+                "abort": true
+              }
+            ],
+            "steps": [
+              {
+                "wait": ".server-busy"
+              },
+              {
+                "wait": "main > p.error"
+              }
+            ]
+          },
+          {
+            "id": "AppShellDriveFullAlert",
+            "title": "התראת כונן כמעט מלא בטלפון: לחיצה פותחת את מנהל הדיסק עם מיקוד במפת הכוננים (#/health/disk)",
+            "titleEn": "Drive almost full alert on the phone: tapping opens the disk manager focused on the drive map (#/health/disk)",
+            "route": "#/health/disk",
+            "viewports": [
+              "phone"
+            ],
+            "locale": "he",
+            "steps": [
+              {
+                "wait": "[data-disk-map]"
+              },
+              {
+                "waitMs": 400
+              }
+            ]
+          },
+          {
+            "id": "AppShellDriveFullAlertEn",
+            "title": "התראת כונן כמעט מלא בטלפון, באנגלית: אותה נחיתה למפת הכוננים",
+            "titleEn": "Drive almost full alert on the phone, in English: same landing on the drive map",
+            "route": "#/health/disk",
+            "viewports": [
+              "phone"
+            ],
+            "locale": "en",
+            "steps": [
+              {
+                "wait": "[data-disk-map]"
+              },
+              {
+                "waitMs": 400
+              }
+            ]
+          }
+        ]
+      }
