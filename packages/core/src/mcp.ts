@@ -8,6 +8,7 @@ import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, ty
 import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocumentClient, pickAuthMethod, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type ClientAuthMethod, type OAuthClient } from "./mcp-oauth.js";
 import { sealText, unsealText } from "./config.js";
 import { remoteBridge } from "./mcp-import.js";
+import { checkPin, cleanSchema, makePin, stripInvisible, type McpPin } from "./mcp-pin.js";
 
 export { McpNeedsSignIn, missingTool, presetHelp, rpcFromSse } from "./mcp-transports.js";
 
@@ -73,6 +74,9 @@ export interface McpTool {
   _meta?: { ui?: { resourceUri?: string; visibility?: string[] } };
 }
 
+/** Why a call to a server whose tool list changed is refused (mcp-pin.ts). */
+export const PIN_CHANGED_TEXT = "This connector's tools changed since you approved them. Review and approve them again in Settings › Connectors before they can run.";
+
 /** The view type MCP Apps use (the "io.modelcontextprotocol/ui" extension). */
 export const MCP_APP_MIME = "text/html;profile=mcp-app";
 
@@ -119,6 +123,11 @@ export interface McpServerStatus {
    * (state stays "ready" so its tools stay offered).
    */
   asleep?: boolean;
+  /**
+   * The tool list differs from the one the user approved (its SHA-256 pin, mcp-pin.ts): its tools are not offered and
+   * calls are refused until the user approves the new list ({@link McpManager.approveTools}).
+   */
+  pinChanged?: { added: string[]; removed: string[]; approvedAt: number };
 }
 
 /** Saved sign-in for one online server (sealed on disk, never sent to a screen). */
@@ -256,6 +265,8 @@ export class McpManager {
   private idle = new Map<string, { timer?: NodeJS.Timeout; busy: number }>();
   /** How long a packaged server may sit without a call before it is stopped (tests make it short). */
   idleStopMs = MCP_IDLE_STOP_MS;
+  /** Each server's approved tool list, by SHA-256 (`mcp-pins.json` beside `mcp.json`; mcp-pin.ts). */
+  private pins: Record<string, McpPin> = {};
 
   /**
    * @param file - Where the server list is saved (`mcp.json`).
@@ -311,11 +322,19 @@ export class McpManager {
       } catch {
         this.toolCache = {};
       }
+      try {
+        this.pins = (JSON.parse(await readFile(this.pinFile(), "utf8")) as Record<string, McpPin>) ?? {};
+      } catch {
+        this.pins = {};
+      }
       for (const s of this.servers) {
         if (!s.enabled) continue;
         // A packaged program whose tools are known waits for its first call (no process, no memory until then).
         const cached = isLazy(s) ? this.toolCache[s.id] : undefined;
-        if (cached?.key === configKey(s) && Array.isArray(cached.tools)) this.setStatus(s.id, { state: "ready", asleep: true, tools: cached.tools, ...(cached.server ? { server: cached.server } : {}) });
+        if (cached?.key === configKey(s) && Array.isArray(cached.tools)) {
+          const pinChanged = this.applyPin(s.id, cached.tools);
+          this.setStatus(s.id, { state: "ready", asleep: true, tools: cached.tools, ...(cached.server ? { server: cached.server } : {}), ...(pinChanged ? { pinChanged } : {}) });
+        }
         else void this.connect(s.id).catch(() => undefined);
       }
     })();
@@ -325,6 +344,54 @@ export class McpManager {
   /** Where the packaged servers' tool lists are kept. */
   private cacheFile(): string {
     return join(dirname(this.file), "mcp-tools-cache.json");
+  }
+
+  /** Where the approved tool lists' pins are kept. */
+  private pinFile(): string {
+    return join(dirname(this.file), "mcp-pins.json");
+  }
+
+  /** Saves the pins (best effort). */
+  private async savePins(): Promise<void> {
+    await mkdir(dirname(this.file), { recursive: true }).catch(() => undefined);
+    await writeFile(this.pinFile(), JSON.stringify(this.pins)).catch(() => undefined);
+  }
+
+  /**
+   * Checks a server's tool list against its pin: the first list is pinned (adding the server was the user's approval);
+   * a different one is reported (and its tools are blocked by {@link tools} and {@link call}).
+   *
+   * @param id - The server.
+   * @param tools - The list just read.
+   * @returns What changed, or undefined when the list is the approved one.
+   */
+  private applyPin(id: string, tools: readonly McpTool[]): McpServerStatus["pinChanged"] {
+    const c = checkPin(this.pins[id], tools);
+    if (c.state === "same") return undefined;
+    if (c.state === "new") {
+      this.pins[id] = makePin(tools, Date.now());
+      void this.savePins();
+      return undefined;
+    }
+    return { added: c.added, removed: c.removed, approvedAt: this.pins[id]!.at };
+  }
+
+  /**
+   * Approves a server's current tool list after it changed (Settings › Connectors): it becomes the new pin and its
+   * tools are offered again.
+   *
+   * @param id - The server.
+   * @returns The server's status.
+   */
+  async approveTools(id: string): Promise<McpServerStatus> {
+    await this.load();
+    const cur = this.live.get(id)?.status;
+    if (!cur || cur.state !== "ready") throw new Error("Connect the server first, then approve its tools.");
+    this.pins[id] = makePin(cur.tools, Date.now());
+    await this.savePins();
+    const { pinChanged: _old, ...rest } = cur;
+    this.setStatus(id, rest);
+    return this.statusOf(id);
   }
 
   /** Saves the packaged servers' tool lists (best effort: without the file they start once at the next launch). */
@@ -450,6 +517,12 @@ export class McpManager {
       ...(cfg.managed ? { managed: cfg.managed } : {}),
     };
     this.servers = old ? this.servers.map((s) => (s.id === cfg.id ? merged : s)) : [...this.servers, merged];
+    // The user changed what runs (program, address or package): saving it approves the list it offers next.
+    const what = (x: McpServerConfig) => JSON.stringify([x.command, x.args, x.url, x.managed, x.preset]);
+    if (!old || what(old) !== what(merged)) {
+      delete this.pins[cfg.id];
+      void this.savePins();
+    }
     // The client secret goes to the sealed file: not sent or "••••" keeps the saved one, "" removes it, and a server
     // without a client id keeps none.
     const secret = cfg.oauth?.clientSecret?.trim();
@@ -471,7 +544,8 @@ export class McpManager {
     delete this.auth[id];
     delete this.clientSecrets[id];
     delete this.clients[id];
-    await Promise.all([this.save(), this.saveAuth(), this.saveToolCache()]);
+    delete this.pins[id];
+    await Promise.all([this.save(), this.saveAuth(), this.saveToolCache(), this.savePins()]);
     // Removing a connector also cancels its sign-in at the service, when the service allows it (best effort).
     if (saved) void revokeSignIn(saved, this.fetcher);
   }
@@ -548,7 +622,8 @@ export class McpManager {
           cursor = page.nextCursor;
         } while (cursor && tools.length < 500);
         const server = [hello.serverInfo?.name, hello.serverInfo?.version].filter(Boolean).join(" ");
-        this.setStatus(id, { state: "ready", tools, ...(server ? { server } : {}) }, t);
+        const pinChanged = this.applyPin(id, tools);
+        this.setStatus(id, { state: "ready", tools, ...(server ? { server } : {}), ...(pinChanged ? { pinChanged } : {}) }, t);
         if (isLazy(stored)) {
           // Remember the tools so the next launch can offer them without starting the program; stop it when idle.
           this.toolCache[id] = { key: configKey(stored), tools, ...(server ? { server } : {}) };
@@ -575,7 +650,8 @@ export class McpManager {
     for (const s of this.servers) {
       if (!s.enabled) continue;
       const st = this.live.get(s.id)?.status;
-      if (st?.state !== "ready") continue;
+      // A tool list that changed since the user approved it is blocked until approved again (mcp-pin.ts).
+      if (st?.state !== "ready" || st.pinChanged) continue;
       for (const tool of st.tools) {
         if (s.disabledTools?.includes(tool.name) || !forModel(tool)) continue;
         const name = mcpToolName(s.id, tool.name);
@@ -583,7 +659,8 @@ export class McpManager {
           server: s,
           tool,
           name,
-          spec: { name, description: `[${s.name}] ${tool.description ?? tool.annotations?.title ?? tool.name}`.slice(0, 1024), inputSchema: (tool.inputSchema as ToolSpec["inputSchema"]) ?? { type: "object", properties: {} } },
+          // Unicode tag characters and other invisible text never reach the model (descriptions and the schema's).
+          spec: { name, description: stripInvisible(`[${s.name}] ${tool.description ?? tool.annotations?.title ?? tool.name}`).slice(0, 1024), inputSchema: tool.inputSchema ? cleanSchema(tool.inputSchema as ToolSpec["inputSchema"]) : { type: "object", properties: {} } },
         });
       }
     }
@@ -610,6 +687,7 @@ export class McpManager {
       await this.connect(serverId);
       entry = this.live.get(serverId);
     }
+    if (entry?.status.pinChanged) throw new Error(PIN_CHANGED_TEXT);
     try {
       return (await entry!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
     } catch (e) {
@@ -621,6 +699,7 @@ export class McpManager {
       } else if (e instanceof McpNeedsSignIn) this.setStatus(serverId, { state: "needs-sign-in", tools: [] });
       if (signal?.aborted || e instanceof McpNeedsSignIn) throw e;
       await this.connect(serverId);
+      if (this.live.get(serverId)?.status.pinChanged) throw new Error(PIN_CHANGED_TEXT);
       return (await this.live.get(serverId)!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
     }
   }
