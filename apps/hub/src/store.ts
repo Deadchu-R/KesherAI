@@ -167,8 +167,10 @@ export interface HubStore {
   /** Messages for one device, oldest first. */
   queued(to: string): QueuedRow[];
   /** Deletes one message (on ack); true when it was there. */
-  dequeue(to: string, id: string): boolean;
-  dropQueueFor(to: string): void;
+      dequeue(to: string, id: string): boolean;
+      /** Deletes older queued rows of the same kind and sender for a recipient (coalescing high-frequency updates). */
+      dequeueReplacing(to: string, from: string, kind: SealedKind): number;
+      dropQueueFor(to: string): void;
   dropQueue(): void;
   pruneQueue(now: number): number;
   queueCount(): number;
@@ -337,13 +339,19 @@ export class MemoryStore implements HubStore {
     return this.queue.filter((q) => q.to === to).sort((a, b) => a.createdAt - b.createdAt).map((q) => ({ ...q }));
   }
   /** @inheritdoc */
-  dequeue(to: string, id: string): boolean {
-    const n = this.queue.length;
-    this.queue = this.queue.filter((q) => !(q.to === to && q.id === id));
-    return this.queue.length < n;
-  }
-  /** @inheritdoc */
-  dropQueueFor(to: string): void {
+      dequeue(to: string, id: string): boolean {
+        const n = this.queue.length;
+        this.queue = this.queue.filter((q) => !(q.to === to && q.id === id));
+        return this.queue.length < n;
+      }
+      /** @inheritdoc */
+      dequeueReplacing(to: string, from: string, kind: SealedKind): number {
+        const n = this.queue.length;
+        this.queue = this.queue.filter((q) => !(q.to === to && q.from === from && q.kind === kind));
+        return n - this.queue.length;
+      }
+      /** @inheritdoc */
+      dropQueueFor(to: string): void {
     this.queue = this.queue.filter((q) => q.to !== to && q.from !== to);
   }
   /** @inheritdoc */
