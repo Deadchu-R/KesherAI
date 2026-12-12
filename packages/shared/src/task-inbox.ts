@@ -974,6 +974,8 @@ export interface InboxSettings {
   forbiddenPaths: string[];
   /** Commands the agent may run without asking, and the only ones KesherAI runs as a task's check. */
   commands: string[];
+  /** Checks KesherAI runs after every code task on top of its own check (`a && b`, each on `commands`; empty: none). */
+  baseCheck?: string;
   /**
    * Per executor: ask "Next in line: X - Start?" when a task ends and another is queued (true), or start the next
    * queued task by itself (false). Antigravity defaults to asking (Roee, 2026-11-22); the local model to starting by itself.

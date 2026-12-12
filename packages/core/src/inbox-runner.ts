@@ -49,7 +49,7 @@ import { capTasks, isClosedStatus, parseResultFile, rememberClosed } from "./inb
 import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, pushRef, resultFileText, routeTask, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, pushRef, resultFileText, routeTask, runCheckOf, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 
 /**
  * The task inbox on the PC (docs/RESEARCH_LOG.md, "A task inbox", plan steps 2, 4 and 6): fetches the `kesher-inbox`
@@ -1223,7 +1223,7 @@ export class TaskInbox {
   private failoverTask(t: InboxTaskView): FailoverTask {
     const size = taskSize(t);
     const safe = safeForRelay(t);
-    const sent = t.kind === "research" ? researchQuestion(t) : agentPrompt(t, t.branch);
+    const sent = t.kind === "research" ? researchQuestion(t) : agentPrompt(t, t.branch, this.s.baseCheck);
     const clean = !scanDiff(sent.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length;
     const relayOk = safe.ok && clean;
     // The intake mark (stored when the task was added, worked out again when its text changes) decides; no new text scan.
@@ -2941,7 +2941,7 @@ export class TaskInbox {
    */
   private async toGhostcli(t: InboxTaskView): Promise<boolean> {
     if (!this.gcTakesHeavy || taskSize(t) === "S" || !this.saved.relayHealth?.ok || this.ghostcliBlocked()) return false;
-    if (!safeForRelay(t).ok || scanDiff(agentPrompt(t, t.branch).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return false;
+    if (!safeForRelay(t).ok || scanDiff(agentPrompt(t, t.branch, this.s.baseCheck).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return false;
     t.runBy = "ghostcli";
     if (t.model && !this.offersModel("ghostcli", t.model)) delete t.model;
     t.branch = branchFor(t, "ghostcli");
@@ -3174,7 +3174,7 @@ export class TaskInbox {
     const lane = gh ? "GhostCLI" : gem ? "Gemini code" : "OpenCode Go";
     const icon = gh ? "👻" : gem ? "✧" : "◈";
     const cooldowns = (): Record<string, number> => (gh ? this.ghostcliCooldowns() : gem ? this.geminiCodeCooldowns() : this.opencodeCooldowns());
-    const prompt = agentPrompt(t, t.branch);
+    const prompt = agentPrompt(t, t.branch, this.s.baseCheck);
     const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     // Services that may train on prompts get a task only when the setting allows it, the task is low-risk and not about
     // security (safeForTrainingProvider), and the privacy scan finds nothing in the prompt.
@@ -3863,7 +3863,7 @@ export class TaskInbox {
     await this.save();
     this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks" });
     await this.installDeps(wt.path);
-    const prompt = agentPrompt(t, wt.branch);
+    const prompt = agentPrompt(t, wt.branch, this.s.baseCheck);
     const canTrain = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     let send: ((text: string) => Promise<void>) | undefined;
     const { guard, end } = this.startGuard(t, wt.path, {
@@ -4479,7 +4479,7 @@ export class TaskInbox {
     const ticker = progress ? new ProgressTicker(() => ({ t, past: this.saved.tasks }), progress, () => this.now()) : undefined;
     // The run guard (agent-watch.ts): stall, repeat, request budget and safety ceiling stop the run by cancelling the
     // turn; a rescue hint is sent as the next prompt (an ACP turn cannot take a message while it runs).
-    const prompt0 = agentPrompt(t, t.branch);
+    const prompt0 = agentPrompt(t, t.branch, this.s.baseCheck);
     const trainOk = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt0.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     const guardStop = new AbortController();
     const { guard, end: endGuard } = this.startGuard(t, worktree, {
@@ -4546,7 +4546,7 @@ export class TaskInbox {
       while (a.why !== "stop") {
         try {
           const before = text.length;
-          stop = await agent.prompt(agentPrompt(t, t.branch));
+          stop = await agent.prompt(agentPrompt(t, t.branch, this.s.baseCheck));
           // agy answers a spent quota as plain text ("⚠ Individual quota reached … Resets in 4h32m") and ends the turn,
           // not as an error: treat that answer like the quota error, so the next model of the chain gets the task.
           const said = text.slice(before);
@@ -5858,7 +5858,7 @@ export class TaskInbox {
     const blocked = !!paths.outside.length || paths.tooMany || !!found.length || version || !!touched.length;
     let tail = "";
     if (files.length && !blocked) {
-      const parts = checkParts(t.check, this.s.commands);
+      const parts = checkParts(runCheckOf(t, this.s.baseCheck), this.s.commands);
       for (const r of parts.refused) checks.push({ name: "check", command: r, ok: false, note: "not on the allowed command list, so KesherAI did not run it" });
       for (const argv of parts.run.slice(0, 6)) {
         const r = await this.d.run(worktree, argv, 10 * 60_000).catch((e) => ({ code: 1, out: (e as Error).message }));
