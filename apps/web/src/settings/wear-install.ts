@@ -28,6 +28,12 @@ export interface WearState {
   watchName?: string;
   watchChecked: boolean;
   phoneOnWifi: boolean;
+  /** True when a VPN is on (it can hide the home network from the watch search). Absent on older phone builds. */
+  phoneVpn?: boolean;
+  /** The same-network hint code (NetworkHint on the phone): OK, NO_WIFI, VPN_ON, NO_WIFI_VPN, OTHER_SUBNET. */
+  networkHint?: "OK" | "NO_WIFI" | "VPN_ON" | "NO_WIFI_VPN" | "OTHER_SUBNET";
+  /** The hint's words in Hebrew and English (empty when OK). */
+  networkHintText?: { he: string; en: string };
   paired: boolean;
   installed: boolean;
   pairAddress: string;
