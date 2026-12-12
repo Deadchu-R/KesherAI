@@ -1,0 +1,83 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-12T05:10:00Z",
+  "boards": [
+    {
+      "id": "EngineDiagnosticsDesktop",
+      "title": "כרטיס מנועים וכלים בבריאות המחשב: רשימת גרסאות Unity/Unreal/Godot, FFmpeg ו-Git עם חיווי מצב וכפתור בדיקה חוזרת",
+      "titleEn": "Engines and tools card in PC Health: Unity/Unreal/Godot versions list, FFmpeg and Git with status pills and a Check again button",
+      "route": "#/health",
+      "height": {
+        "desktop": 640
+      },
+      "viewports": ["desktop"],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/diagnostics/tools*",
+          "json": {
+            "rows": [
+              { "id": "unity", "kind": "engine", "name": "Unity", "found": true, "versions": ["6000.3.12f1", "2022.3.55f1"] },
+              { "id": "unreal", "kind": "engine", "name": "Unreal Engine", "found": true, "versions": ["5.8.2"] },
+              { "id": "godot", "kind": "engine", "name": "Godot", "found": true, "versions": ["4.5.1"] },
+              { "id": "ffmpeg", "kind": "tool", "name": "FFmpeg", "found": true, "versions": ["7.1.2"] },
+              { "id": "git", "kind": "tool", "name": "Git", "found": true, "versions": ["2.47.1"] }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "EngineDiagnosticsPhone",
+      "title": "כרטיס מנועים וכלים בטלפון: אותה רשימה ברוחב 390px עם גלילה אופקית לגרסאות ארוכות וחיווי ברור לכל שורה",
+      "titleEn": "Engines and tools card on the phone: same list at 390 px width with horizontal scroll for long versions and clear per-row status",
+      "route": "#/health",
+      "height": {
+        "phone": 720
+      },
+      "viewports": ["phone"],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/diagnostics/tools*",
+          "json": {
+            "rows": [
+              { "id": "unity", "kind": "engine", "name": "Unity", "found": true, "versions": ["6000.3.12f1", "2022.3.55f1"] },
+              { "id": "unreal", "kind": "engine", "name": "Unreal Engine", "found": true, "versions": ["5.8.2"] },
+              { "id": "godot", "kind": "engine", "name": "Godot", "found": false, "versions": [] },
+              { "id": "ffmpeg", "kind": "tool", "name": "FFmpeg", "found": true, "versions": ["7.1.2"] },
+              { "id": "git", "kind": "tool", "name": "Git", "found": false, "versions": [], "error": "not in PATH" }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "EngineDiagnosticsInChat",
+      "title": "כרטיס מנועים וכלים בתוך הצ׳אט: אותה רשימה מופיעה ככרטיס בהודעה, עם כפתור ״בדוק שוב״ ומצבי שגיאה וטעינה",
+      "titleEn": "Engines and tools card inside the chat: same list rendered as a message card, with Check again button plus error and loading states",
+      "route": "#/chat",
+      "inChat": true,
+      "height": {
+        "desktop": 560,
+        "phone": 680
+      },
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/diagnostics/tools*",
+          "json": {
+            "rows": [
+              { "id": "unity", "kind": "engine", "name": "Unity", "found": true, "versions": ["6000.3.12f1"] },
+              { "id": "unreal", "kind": "engine", "name": "Unreal Engine", "found": false, "versions": [] },
+              { "id": "godot", "kind": "engine", "name": "Godot", "found": true, "versions": ["4.5.1"] },
+              { "id": "ffmpeg", "kind": "tool", "name": "FFmpeg", "found": true, "versions": ["7.1.2"] },
+              { "id": "git", "kind": "tool", "name": "Git", "found": true, "versions": ["2.47.1"] }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
