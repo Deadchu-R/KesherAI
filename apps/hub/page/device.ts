@@ -1124,16 +1124,18 @@ export class HubDevice {
    * @param a - The approval.
    * @param decision - Allow or deny.
    * @param forMinutes - "Allow for a while", in minutes (allow only).
+   * @param edited - "Edit" on an editable step: the command to run instead (allow only; the PC checks it again).
    * @returns Whether it was sent.
    */
-  async answerApproval(pcId: string, a: HubApproval, decision: "allow" | "deny" | "clear", forMinutes?: number): Promise<boolean> {
+  async answerApproval(pcId: string, a: HubApproval, decision: "allow" | "deny" | "clear", forMinutes?: number, edited?: string): Promise<boolean> {
     const id = this.ident;
     const pc = this.presence.find((d) => d.id === pcId && d.kind === "pc");
     if (!id || !pc?.online || !this.connected) return false;
-    const mins = decision === "allow" && a.forWhile && forMinutes ? Math.min(forMinutes, HUB_LIMITS.approvalForMaxMin) : 0;
-    const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "approval_answer" }, { type: "approval_answer", requestId: a.requestId, conversationId: a.conversationId, decision, ...(mins ? { forMinutes: mins } : {}) }, id.privateKey, pc.publicKey);
+    const edit = decision === "allow" && a.editable && edited ? edited : undefined;
+    const mins = decision === "allow" && a.forWhile && forMinutes && !edit ? Math.min(forMinutes, HUB_LIMITS.approvalForMaxMin) : 0;
+    const env = await sealMessage({ from: id.deviceId, to: pc.id, kind: "approval_answer" }, { type: "approval_answer", requestId: a.requestId, conversationId: a.conversationId, decision, ...(mins ? { forMinutes: mins } : {}), ...(edit ? { edited: edit } : {}) }, id.privateKey, pc.publicKey);
     if (!(await this.sendEnv(env))) return false;
-    this.approvalActions.set(`${pc.id}/${a.requestId}`, mins ? "while" : decision);
+    this.approvalActions.set(`${pc.id}/${a.requestId}`, edit ? "edit" : mins ? "while" : decision);
     this.changed();
     return true;
   }

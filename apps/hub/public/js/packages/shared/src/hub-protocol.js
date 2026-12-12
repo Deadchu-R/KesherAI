@@ -17,6 +17,7 @@ import { cleanRelayKeys } from "./relay-keys.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseTaskChatAnswer, parseTaskChatAsk, parseTaskChatPartial } from "./hub-task-chat.js";
 import { RESEARCH_LIMITS } from "./research-submit.js";
+import { cleanStepEdit } from "./step-tiers.js";
 import { parseCompanionCmd, parseCompanionResult } from "./companion-remote.js";
 import { parseLeaseEvents } from "./research-agents.js";
 /** The most parts one research agents' outbox may take (research-agents.ts; 10 prompts fit in far fewer). */
@@ -141,6 +142,7 @@ export function cleanApproval(x) {
         kind,
         ...(kind === "run" && a.next === true ? { next: true } : {}),
         forWhile: kind === "tool" && a.forWhile === true,
+        ...(kind === "tool" && a.editable === true ? { editable: true } : {}),
         at: num(a.at),
     };
 }
@@ -408,7 +410,12 @@ export function parseSealedBody(x, kind) {
             // "clear" is only for the "Next in line" ask of the task queue; elsewhere it counts as "deny".
             const decision = b.decision === "allow" ? "allow" : b.decision === "clear" ? "clear" : "deny";
             const mins = decision === "allow" && typeof b.forMinutes === "number" && Number.isFinite(b.forMinutes) ? Math.floor(b.forMinutes) : 0;
-            return { type: "approval_answer", requestId: b.requestId, conversationId: b.conversationId, decision, ...(mins > 0 ? { forMinutes: Math.min(mins, HUB_LIMITS.approvalForMaxMin) } : {}) };
+            // An edit rides only an allow, and only as one clean line; a bad edit is dropped with its allow (a deny), never
+            // turned into an allow of the agent's own step.
+            const edited = decision === "allow" && b.edited !== undefined ? cleanStepEdit(b.edited) : undefined;
+            if (decision === "allow" && b.edited !== undefined && !edited)
+                return { type: "approval_answer", requestId: b.requestId, conversationId: b.conversationId, decision: "deny" };
+            return { type: "approval_answer", requestId: b.requestId, conversationId: b.conversationId, decision, ...(mins > 0 && !edited ? { forMinutes: Math.min(mins, HUB_LIMITS.approvalForMaxMin) } : {}), ...(edited ? { edited } : {}) };
         }
         case "command":
             if (!isHubId(b.commandId) || !isHubId(b.taskId) || !HUB_COMMAND_ACTIONS.includes(b.action))

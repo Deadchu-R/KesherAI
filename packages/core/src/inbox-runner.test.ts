@@ -491,6 +491,32 @@ test("inbox: Who does it — a task goes back in the queue for the new executor,
   }
 });
 
+test("0b approval cards: a step waiting at a Needs-approval gate is listed for the phone until it ends; a restart drops it", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kesher-inbox-"));
+  let clock = Date.now();
+  const make = () => new TaskInbox({ settings: () => ({ dailyCap: 2 }), file: join(root, "inbox.json"), git, run: git, startAgent: () => Promise.reject(new Error("no")), notify: () => undefined, busy: async () => ({ free: true, reasons: [] }), now: () => clock, approvalMs: 1000 });
+  const inbox = make();
+  try {
+    assert.deepEqual(inbox.openSteps(), [], "not loaded: nothing");
+    await inbox.fromHub({ taskId: "T-90", title: "Fix the tests", spec: "Make them pass" }, "t9");
+    const saved = (inbox as unknown as { saved: { tasks: InboxTaskView[] } }).saved;
+    const t = saved.tasks.find((x) => x.id === "h-t-90")!;
+    assert.deepEqual(inbox.openSteps(), [], "a waiting task has no step to approve");
+    t.status = "needs-approval";
+    t.pending = { requestId: "h-t-90-1", what: "pnpm test", where: t.branch, rule: "a command the policy is unsure about", until: clock + 1000, editable: true };
+    assert.deepEqual(inbox.openSteps().map((s) => [s.id, s.title, s.pending.requestId, s.pending.editable]), [["h-t-90", "Fix the tests", "h-t-90-1", true]]);
+    clock += 2000;
+    assert.deepEqual(inbox.openSteps(), [], "an ended ask is not shown");
+    clock -= 2000;
+    await (inbox as unknown as { save: () => Promise<void> }).save();
+    const again = make();
+    await again.state(true);
+    assert.deepEqual(again.openSteps(), [], "after a restart the step no longer waits, so the phone never answers it");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("inbox: a chat agent's message ask — one answer, one message, counted against the same daily limit", async () => {
   const root = mkdtempSync(join(tmpdir(), "kesher-inbox-"));
   let clock = Date.now();
