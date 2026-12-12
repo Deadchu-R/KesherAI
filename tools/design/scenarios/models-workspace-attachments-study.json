@@ -1,0 +1,39 @@
+{
+  "group": "מודלים · Models",
+  "now": "2026-12-12T23:28:00Z",
+  "boards": [
+    {
+      "id": "ModelsSegmentedTabs",
+      "title": "מודלים: בורר הקטגוריות עבר ל-Segmented המשותף (צ׳אט, קוד, תמונה, וידאו, מוזיקה, דיבור, עוד, אחסון)",
+      "titleEn": "Models: category picker moved to the shared Segmented control (Chat, Code, Image, Video, Music, Speech, More, Storage)",
+      "route": "#/models",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 980 },
+      "locale": "he",
+      "steps": [{ "wait": ".segmented" }],
+      "phoneSteps": [{ "wait": ".segmented" }]
+    },
+    {
+      "id": "WorkspaceSegmentedView",
+      "title": "סביבת עבודה: בורר התצוגה (תצוגה / טקסט) בקבצי CSV/HTML הוא Segmented משותף, בתוך ה-IDE בצד הצ׳אט",
+      "titleEn": "Workspace: the view toggle (Preview / Text) for CSV/HTML files is the shared Segmented, inside the IDE beside the chat",
+      "route": "#/chat/demo?workspace=1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 640, "phone": 860 },
+      "locale": "he",
+      "steps": [{ "wait": ".ws-view.segmented" }],
+      "phoneSteps": [{ "wait": ".ws-view.segmented" }]
+    },
+    {
+      "id": "StudyClinicalSegmentedCalc",
+      "title": "לימודים קליניים: בורר סוג החישוב (נפח, טבליות, משקל, קצב, טיפות, עירוי) הוא Segmented משותף",
+      "titleEn": "Study Clinical: the calculation-kind picker (volume, tablets, weight, rate, drops, infusion) is the shared Segmented",
+      "route": "#/study/clinical",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 680, "phone": 920 },
+      "locale": "he",
+      "steps": [{ "wait": ".study-calc .segmented" }],
+      "phoneSteps": [{ "wait": ".study-calc .segmented" }]
+    }
+  ]
+}
