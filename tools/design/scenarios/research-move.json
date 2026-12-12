@@ -1040,12 +1040,122 @@
    ]
   },
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "ResearchMoveListError",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ResearchMoveMode",
+       "title": "מצב מחקר: צ'יפ המצב לצד הכותרת, כפתור ההעברה עם סמן המתנה, ושורת ביטול מעל הרשימה ל-8 שניות",
+       "titleEn": "Research mode: the mode chip beside the title, the move button with a spinner, and an Undo line above the list for 8 seconds",
+       "route": "#/task-inbox?research",
+       "height": {
+        "desktop": 1000,
+        "phone": 1400
+       },
+       "mocks": [
+        {
+         "url": "**/api/gemini-reader/prompts",
+         "method": "GET",
+         "json": {
+          "prompts": [
+           {
+            "id": 41,
+            "kind": "research",
+            "title": "KesherAI#41 Voice cloning for local TTS",
+            "topic": "Voice cloning for local TTS",
+            "at": 1765342400000,
+            "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.",
+            "status": "not-sent"
+           },
+           {
+            "id": 40,
+            "kind": "research",
+            "title": "KesherAI#40 GitHub OAuth device flow",
+            "topic": "GitHub OAuth device flow",
+            "at": 1765346000000,
+            "prompt": "KesherAI#40 GitHub OAuth device flow\n\nResearch topic: GitHub OAuth device flow\n\nContext: KesherAI is an open-source, local-first AI app.",
+            "status": "scheduled"
+           },
+           {
+            "id": 38,
+            "kind": "research",
+            "title": "KesherAI#38 Image cost per provider",
+            "topic": "Image cost per provider",
+            "at": 1765353200000,
+            "prompt": "KesherAI#38 Image cost per provider\n\nResearch topic: Image cost per provider\n\nContext: KesherAI is an open-source, local-first AI app.",
+            "status": "done",
+            "file": "gemini-2026-11-29-image-cost.md"
+           }
+          ],
+          "next": 44
+         }
+        },
+        {
+         "url": "**/api/gemini-reader/prompts/*/deep",
+         "method": "POST",
+         "json": {
+          "ok": true
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".research-move-deep"
+        },
+        {
+         "top": ".research-move-wrap"
+        },
+        {
+         "waitMs": 400
+        },
+        {
+         "click": "#research-move-41 .research-move-deep"
+        },
+        {
+         "wait": ".research-move-undo"
+        },
+        {
+         "top": ".research-move-undo"
+        },
+        {
+         "waitMs": 300
+        }
+       ],
+       "phoneSteps": [
+        {
+         "wait": ".research-move-more"
+        },
+        {
+         "top": ".research-move-wrap"
+        },
+        {
+         "click": "[aria-controls='research-move-41']"
+        },
+        {
+         "waitMs": 400
+        },
+        {
+         "click": "#research-move-41 .research-move-deep"
+        },
+        {
+         "wait": ".research-move-undo"
+        },
+        {
+         "top": ".research-move-undo"
+        },
+        {
+         "waitMs": 300
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ResearchMoveListError",
    "title": "רשימת המחקרים לא נטענה (500): אין כרטיסים ולכן אין כפתור העברה — רק הודעת הרשימה",
    "titleEn": "The research list does not load (500): no cards, so no move button — only the list's own message",
    "route": "#/task-inbox?research",
