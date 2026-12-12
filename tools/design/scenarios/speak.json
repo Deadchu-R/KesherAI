@@ -1,0 +1,76 @@
+{
+  "group": "נגישות · Accessibility",
+  "now": "2026-12-12T14:30:00Z",
+  "mocks": [
+    {
+      "url": "**/api/speech/tts/hebrew",
+      "method": "GET",
+      "json": {
+        "engine": "f5",
+        "f5": {
+          "installed": true,
+          "loaded": true,
+          "sizeGb": 1.2,
+          "model": "F5-TTS-Hebrew-v1"
+        },
+        "zonos": {
+          "found": [],
+          "supported": false,
+          "note": {
+            "he": "לא נתמך עדיין ב-Windows",
+            "en": "Not supported on Windows yet"
+          }
+        }
+      }
+    },
+    {
+      "url": "**/api/speech/tts/local",
+      "method": "GET",
+      "json": {
+        "ready": true,
+        "busy": false,
+        "sizeMb": 85,
+        "voices": [
+          { "id": 16, "name": "Michael" },
+          { "id": 3, "name": "Heart" }
+        ]
+      }
+    },
+    {
+      "url": "**/api/speech/tts",
+      "method": "POST",
+      "status": 200,
+      "body": ""
+    }
+  ],
+  "boards": [
+    {
+      "id": "SpeakSettings",
+      "title": "הגדרות דיבור: בחירת קול (מערכת / מקומי / ענן), קול עברי F5-TTS עם התקנה, והקראה אוטומטית של תשובות",
+      "titleEn": "Speech settings: voice picker (system / local / cloud), F5-TTS Hebrew voice with setup, and automatic answer reading",
+      "route": "#/settings/accessibility",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 900 },
+      "locale": "he",
+      "steps": [
+        { "wait": ".hebrew-voice" },
+        { "wait": ".tts-auto" }
+      ]
+    },
+    {
+      "id": "SpeakButtonAndStop",
+      "title": "כפתור הקראה 🔊 מתחת לתשובה ופס עצירה ■ שמופיע בזמן הקראה בכל מסך",
+      "titleEn": "Speak button 🔊 under an answer and Stop bar ■ shown while reading aloud on every screen",
+      "route": "#/chat/c8",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 600, "phone": 800 },
+      "locale": "he",
+      "steps": [
+        { "wait": ".say-btn" },
+        { "click": ".say-btn" },
+        { "wait": ".stop-speaking" },
+        { "click": ".stop-speaking" }
+      ]
+    }
+  ]
+}
