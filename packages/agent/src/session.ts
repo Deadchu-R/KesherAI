@@ -28,6 +28,7 @@ import { SAY_ONLY_NUDGE, cleanSaid, SAY_FIRST_STEPS_NUDGE, STEPS_NOTE, TURN_SHAP
 import { DISTILLED_MARK, RESTORE_TOOL, distillOutput, openOriginal, type DistillAsk } from "./distill.js";
 import { DEFAULT_TOOL_CAP, OPEN_CHARS, PRUNED_MARK, SUPERSEDED_MARK, TOOL_OUTPUT_TOOL, capTools, isTurnStart, openToolOutput, pinnedBefore, pinnedOutputs, pruneToolOutputs } from "./budget.js";
 import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRESENT_PLAN_TOOL, REQUEST_ACCESS_TOOL, askUserSpec, presentPlanSpec, requestAccessSpec, truncate, type AgentTool, type GateResult, type ToolContext } from "./tools.js";
+import { minifyToolSpec } from "./schema-minifier.js";
 
 import { splitPrompt } from "./prompt.js";
 import { PrefixWatch, prefixTokens } from "./prefix-watch.js";
@@ -1770,20 +1771,23 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.lastCappedChars = over.length ? JSON.stringify(loaded.filter((t) => over.includes(t.name))).length : 0;
     const rest = all.filter((t) => !full.includes(t));
     const stable = [...always, ...full.filter((t) => core.includes(t.name))];
-    const loadedFull = full.filter((t) => !core.includes(t.name));
-    if (!rest.length) return [...stable, ...extra, ...loadedFull];
-    const short = (d: string) => (d.split(/(?<=\.)\s/)[0] ?? d).slice(0, 90);
-    // The catalogue lists every tool, loaded or not (a core tool the cap left out is loaded from it too), so it reads
-    // the same on every turn and in every chat, and it sits before what changes (the extras, then the tools loaded for
-    // messages): loading a tool then changes only the end of the list, and the engine keeps its cache of what comes
-    // before. It used to list only the unloaded tools, after the loaded ones, so every load rewrote it.
-    const catalogue = all;
-    const find: ToolSpec = {
-      name: FIND_TOOLS_TOOL,
-      description: `Load more tools before using them (their full instructions come with the next step; the ones already in your list are loaded). Available: ${catalogue.map((t) => `${t.name} (${short(t.description)})`).join("; ")}`,
-      inputSchema: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "Tool names from the list." } }, required: ["names"] },
-    };
-    return [...stable, find, ...extra, ...loadedFull];
+          const loadedFull = full.filter((t) => !core.includes(t.name));
+          if (!rest.length) return [...stable, ...extra, ...loadedFull];
+          const short = (d: string) => (d.split(/(?<=\.)\s/)[0] ?? d).slice(0, 90);
+          // The catalogue lists every tool, loaded or not (a core tool the cap left out is loaded from it too), so it reads
+          // the same on every turn and in every chat, and it sits before what changes (the extras, then the tools loaded for
+          // messages): loading a tool then changes only the end of the list, and the engine keeps its cache of what comes
+          // before. It used to list only the unloaded tools, after the loaded ones, so every load rewrote it.
+          // Unloaded tools are listed with a minified schema (schema-minifier.ts): only type, required and property names
+          // stay, so 50 MCP tools cost a few hundred tokens instead of thousands. The full schema returns when the model
+          // calls more_tools with the tool's name.
+          const catalogue = all.map((t) => (full.includes(t) ? t : minifyToolSpec(t)));
+          const find: ToolSpec = {
+            name: FIND_TOOLS_TOOL,
+            description: `Load more tools before using them (their full instructions come with the next step; the ones already in your list are loaded). Available: ${catalogue.map((t) => `${t.name} (${short(t.description)})`).join("; ")}`,
+            inputSchema: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "Tool names from the list." } }, required: ["names"] },
+          };
+          return [...stable, find, ...extra, ...loadedFull];
   }
 
   /** One turn of an outside agent: its text, steps and approval questions, shown like KesherAI's own. */
