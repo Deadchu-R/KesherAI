@@ -19,7 +19,8 @@ import java.nio.charset.StandardCharsets;
  * allowlisted watch -> phone paths: an answer ({id, path}) is posted once to the computer when it matches an open
  * card's button path (the same call the notification's button makes, with this phone's key, kept Tink-encrypted by
  * {@link SecureStore}), the phone's own note for it is taken away, and the watch is told how it went ({id, status});
- * "card shown" and the notification state are remembered; "which computer?" gets the home address (never a key).
+ * "card shown" and the notification state are remembered; "which computer?" gets the home address (never a key);
+ * a relayed call ({@code /kesher/rpc}) is made only inside the watch scope.
  */
 public class WearAnswerService extends WearableListenerService {
     @Override
@@ -44,6 +45,10 @@ public class WearAnswerService extends WearableListenerService {
             if (reply != null) reply(app, event.getSourceNodeId(), WearRelay.PC_ADDRESS, reply);
             return;
         }
+        if (WearRelay.RPC.equals(kind)) {
+            relay(app, event.getSourceNodeId(), data);
+            return;
+        }
         WearRelay.Answer a = WearRelay.parseAnswer(data);
         if (a == null) return;
         boolean open = WearBridge.take(a.id, a.path);
@@ -59,6 +64,24 @@ public class WearAnswerService extends WearableListenerService {
         } catch (Exception ignored) {
             // Not reachable: put() only fails on a bad number.
         }
+    }
+
+    /**
+     * A call the watch asks the phone to make for it ({id, method, path}). Only the watch scope passes
+     * ({@link WearRelay#rpcPath}); anything else answers 403 without reaching the computer. The answer goes back on
+     * {@code /kesher/rpc/result} as {id, status, body}; -1 means the computer could not be reached.
+     */
+    private static void relay(Context app, String node, byte[] data) {
+        WearRelay.Rpc rpc = WearRelay.parseRpc(data);
+        if (rpc == null) {
+            reply(app, node, WearRelay.RPC_RESULT, WearRelay.rpcResult(WearRelay.rpcId(data), 403, ""));
+            return;
+        }
+        String[] body = { "" };
+        boolean post = "POST".equals(rpc.method);
+        // Same source mark as a card's answer, for the computer's answers log.
+        int status = Http.fetch(app, rpc.method, post ? WearRelay.withVia(rpc.path) : rpc.path, post ? "{}" : null, body, WearRelay.MAX_RPC_BODY);
+        reply(app, node, WearRelay.RPC_RESULT, WearRelay.rpcResult(rpc.id, status, body[0]));
     }
 
     /** Sends one message back to the watch that asked; a watch that went away gets nothing. */

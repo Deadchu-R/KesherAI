@@ -15,6 +15,16 @@ is polled. The same paths live in `WearPaths.kt`, `WearBridge.java` and `WATCH_P
 | `/kesher/status` | phone -> watch | a status (below) | The status line for the Tile: counts and the next schedule change, words already written. Silent. |
 | `/kesher/pc/ask` | watch -> phone | empty | "Which computer do I pair with?" (direct watch keys, below). |
 | `/kesher/pc/address` | phone -> watch | `{base}` | The computer's home address only (an http(s) origin, never a key, never the internet link). |
+| `/kesher/rpc` | watch -> phone | `{id, method, path}` | A call the phone makes to the computer for the watch, with the phone's key. Only the watch scope passes (`WearRelay.rpcPath` in the notify plugin's core): `GET api/watch/approvals`, `GET api/watch/status`, `POST api/watch/approvals/<conv>/<request>/approve\|deny` (sent with `?via=watch`; the computer still refuses Approve on a high-risk ask). Anything else answers 403 on the phone and never reaches the computer. |
+| `/kesher/rpc/result` | phone -> watch | `{id, status, body}` | Its answer: the computer's status (-1 unreachable, 403 refused on the phone) and body (at most 64 KB). |
+
+The phone acts on no other watch -> phone path (`WearRelay.allowed`); the manifest filter lists the same ones.
+
+Showing an ask once: a phone note whose ask also went to the watch app as a card carries the bridge tag `kesher:card`
+(other notes keep `kesher:<channel>`), and every bridged note has the dismissal id `kesher:<id>`, so a swipe on one
+side takes the other's copy away. The watch app sets `BridgingManager` to leave `kesher:card` out of bridging while its
+notifications are on (`Notices.bridging`, on opening the app and on every card), and lets it bridge again when they are
+off. The phone's own 24 h hold (`/kesher/answer/seen`) still applies on top.
 
 The phone posts a watch's answer with `via=watch` added to the path (`?via=watch`, or `&via=watch` after `?d=`), so
 the computer's answers log (packages/core/src/ask-answers.ts) can say it came from the watch; the path the watch sends

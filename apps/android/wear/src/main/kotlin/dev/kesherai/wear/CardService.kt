@@ -45,6 +45,8 @@ class CardService : WearableListenerService() {
 
     /** Tells the phone whether this app may show notifications now ([Notices.allowed]); the phone keeps it for its checks. */
     private fun reportState(node: String, allowed: Boolean) {
+        // A card that could not be shown lets the phone's note bridge again (and one that could keeps it out).
+        Notices.bridging(this, allowed)
         Wearable.getMessageClient(this).sendMessage(node, PATH_STATE, JSONObject().put("notif", allowed).toString().toByteArray(Charsets.UTF_8))
     }
 

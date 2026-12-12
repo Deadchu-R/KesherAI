@@ -27,9 +27,20 @@ public final class WearRelay {
     public static final String PC_ASK = "/kesher/pc/ask";
     /** Phone -> watch: the computer's home address ({base}), for the watch's own pairing (never a key). */
     public static final String PC_ADDRESS = "/kesher/pc/address";
+    /** Watch -> phone: a call the phone makes to the computer for the watch ({id, method, path}); see {@link #rpcPath}. */
+    public static final String RPC = "/kesher/rpc";
+    /** Phone -> watch: its answer ({id, status, body}). */
+    public static final String RPC_RESULT = "/kesher/rpc/result";
+    /** The bridge tag of a phone note whose ask also went to the watch app as a card (the watch's BridgingManager leaves it out). */
+    public static final String CARD_BRIDGE_TAG = "kesher:card";
+    /** The largest computer answer relayed to the watch (a Data Layer message holds about 100 KB). */
+    public static final int MAX_RPC_BODY = 64 * 1024;
 
     /** The only watch -> phone paths the phone acts on; anything else is dropped. */
-    private static final Set<String> ALLOWED = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(ANSWER, SEEN, STATE, PC_ASK)));
+    private static final Set<String> ALLOWED = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(ANSWER, SEEN, STATE, PC_ASK, RPC)));
+
+    private static final String RPC_ID = "[A-Za-z0-9_-]{1,80}";
+    private static final java.util.regex.Pattern RPC_ANSWER = java.util.regex.Pattern.compile("^api/watch/approvals/" + RPC_ID + "/" + RPC_ID + "/(approve|deny)$");
 
     /** Longest ask id taken from a watch (the computer's ids are far shorter). */
     static final int MAX_ID = 128;
@@ -115,6 +126,87 @@ public final class WearRelay {
      */
     public static int answeredStatus(boolean open, int http) {
         return open ? http : 410;
+    }
+
+    /** A call the watch asks the phone to relay: its id (echoed in the result), method and path. */
+    public static final class Rpc {
+        /** The watch's own id for the call (echoed back; at most {@link #MAX_ID} characters). */
+        public final String id;
+        /** GET or POST. */
+        public final String method;
+        /** The allowlisted path to send ("api/…", no leading "/"). */
+        public final String path;
+
+        Rpc(String id, String method, String path) {
+            this.id = id;
+            this.method = method;
+            this.path = path;
+        }
+    }
+
+    /**
+     * Which calls the watch may have the phone relay. The phone sends them with its own key, which opens much more than
+     * a watch should, so only the watch scope passes: the calls a paired watch's own key opens
+     * (packages/core/src/watch-tokens.ts, {@code watchScopeAllows}) plus the Tile's status. The computer still refuses
+     * an Approve on a high-risk ask (routes/watch-pairing.ts), whoever sends it.
+     *
+     * @param method - The HTTP method the watch asked for.
+     * @param path - The path, without the computer's address (a leading "/" is allowed).
+     * @return The path to send ("api/…", no leading "/"), or null when the call is not allowed.
+     */
+    public static String rpcPath(String method, String path) {
+        if (method == null || path == null) return null;
+        String p = path.startsWith("/") ? path.substring(1) : path;
+        // No query, fragment, dot segments or escapes: the allowed paths need none, and they could hide another path.
+        if (p.isEmpty() || p.length() > 200 || p.matches(".*[?#%\\\\].*") || p.contains("..") || p.contains("//")) return null;
+        if ("GET".equals(method)) return "api/watch/approvals".equals(p) || "api/watch/status".equals(p) ? p : null;
+        if ("POST".equals(method)) return RPC_ANSWER.matcher(p).matches() ? p : null;
+        return null;
+    }
+
+    /**
+     * Reads a relay request ({id, method, path}, UTF-8 JSON) and checks it against {@link #rpcPath}.
+     *
+     * @param data - The message bytes.
+     * @return The call, or null when it is not JSON, the id is too long, or the call is not allowed.
+     */
+    public static Rpc parseRpc(byte[] data) {
+        JSONObject m = json(data);
+        if (m == null) return null;
+        String id = m.optString("id", "");
+        if (id.length() > MAX_ID) return null;
+        String method = m.optString("method", "GET");
+        String path = rpcPath(method, m.optString("path", ""));
+        return path == null ? null : new Rpc(id, method, path);
+    }
+
+    /**
+     * The id of a relay request, also when the call itself is refused (so the watch can match the 403).
+     *
+     * @param data - The message bytes.
+     * @return The id, or "" when there is none or it is too long.
+     */
+    public static String rpcId(byte[] data) {
+        JSONObject m = json(data);
+        String id = m == null ? "" : m.optString("id", "");
+        return id.length() > MAX_ID ? "" : id;
+    }
+
+    /**
+     * The body sent back to the watch for one relayed call.
+     *
+     * @param id - The watch's id for the call.
+     * @param status - The computer's status (-1 not reached, 403 refused on the phone).
+     * @param body - The computer's answer text (cut to {@link #MAX_RPC_BODY} characters); null for none.
+     * @return The JSON {id, status, body}.
+     */
+    public static String rpcResult(String id, int status, String body) {
+        String b = body == null ? "" : body.length() > MAX_RPC_BODY ? body.substring(0, MAX_RPC_BODY) : body;
+        try {
+            return new JSONObject().put("id", id == null ? "" : id).put("status", status).put("body", b).toString();
+        } catch (Exception e) {
+            return "{}";
+        }
     }
 
     /**
