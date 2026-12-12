@@ -6,19 +6,33 @@
       "json": {
         "on": true,
         "enabled": true,
-        "apps": [
-          "Slay the Spire 2"
-        ],
-        "unloaded": [
-          "chat model",
-          "ComfyUI"
-        ],
+        "apps": ["Slay the Spire 2"],
+        "why": ["gpu:85%", "vram:6.2GB"],
+        "unloaded": ["chat model", "ComfyUI"],
+        "freed": ["chat model (Qwen3-Coder-30B)", "ComfyUI"],
+        "waits": ["local-work", "cpu-models"],
+        "chatOnCpu": true,
+        "reloadAt": 1734000000000,
+        "back": { "state": "waiting", "minutes": 1 },
         "settings": {
           "enabled": true,
           "unloadGpu": true,
           "keepCpuPool": true,
-          "pauseInbox": false,
-          "reloadWhenDone": false,
+          "chatOnCpu": true,
+          "pauseInbox": true,
+          "stopRuns": false,
+          "reloadWhenDone": true,
+          "releaseMinutes": 3,
+          "thresholds": {
+            "gpuPct": 70,
+            "vramMb": 4096,
+            "gpuPctAlone": 90,
+            "cpuOn": true,
+            "cpuPct": 80,
+            "cpuSeconds": 60,
+            "ramOn": false,
+            "ramGb": 16
+          },
           "programs": {
             "blender": "light",
             "obs64": "ignore",
@@ -31,24 +45,14 @@
   "boards": [
     {
       "id": "SettingsLightProfile",
-      "title": "הגדרות › מחשב: פרופיל קל אוטומטי (\"פרופיל קל: פעיל (Slay the Spire 2)\"), מה הוא עושה, ורשימת תוכנות: תמיד קל / להתעלם; בטלפון מרוחק לקריאה בלבד",
-      "titleEn": "Settings › Computer: automatic light profile (\"Light profile: on (Slay the Spire 2)\"), what it does, program list (light / ignore); read-only on the phone",
+      "title": "הגדרות › מחשב: פרופיל קל אוטומטי עם מתגי CPU/עצירה, ספי משאבים והסבר \"למה זה משחק\"; בטלפון מרוחק לקריאה בלבד",
+      "titleEn": "Settings › Computer: automatic light profile with CPU/stop switches, resource thresholds and \"why this is a game\" line; read-only on the phone",
       "route": "#/settings/computer",
-      "viewports": [
-        "desktop",
-        "phone"
-      ],
-      "height": {
-        "desktop": 900,
-        "phone": 1300
-      },
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 1100, "phone": 1500 },
       "steps": [
-        {
-          "wait": ".light-profile"
-        },
-        {
-          "scroll": ".light-profile"
-        }
+        { "wait": ".light-profile" },
+        { "scroll": ".light-profile" }
       ]
     }
   ]
