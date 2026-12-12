@@ -18,7 +18,32 @@ export const GODOT_NOTE =
 
 const MAX = 9000;
 /** The ops godot_edit sends to the bridge (each is one undo step in the editor). */
-export const GODOT_EDIT_OPS = ["add", "set", "remove", "attach_script", "set_cells", "new_resource", "bake_navmesh"];
+/** What the bridge's `class_info` command answers (kesher_bridge.gd). */
+export interface GodotClassInfo {
+  class: string;
+  inherits: string[];
+  properties: Array<{ name: string; type: string }>;
+  methods: Array<{ name: string; args: Array<{ name: string; type: string }>; returns: string }>;
+  signals: string[];
+}
+
+/**
+ * A class's answer as short lines for the model: `name: Type` properties, `name(arg: Type) -> Type` methods, signals.
+ *
+ * @param r - The bridge's answer.
+ * @returns The text.
+ */
+export function classInfoText(r: GodotClassInfo): string {
+  const ret = (t: string) => (t && t !== "Nil" ? ` -> ${t}` : "");
+  const lines = [`${r.class}${r.inherits?.length ? ` < ${r.inherits.join(" < ")}` : ""}`];
+  if (r.properties?.length) lines.push(`Properties: ${r.properties.map((p) => `${p.name}: ${p.type}`).join(", ")}`);
+  if (r.methods?.length) lines.push(`Methods:\n${r.methods.map((m) => `${m.name}(${(m.args ?? []).map((a) => `${a.name}: ${a.type}`).join(", ")})${ret(m.returns)}`).join("\n")}`);
+  if (r.signals?.length) lines.push(`Signals: ${r.signals.join(", ")}`);
+  if (lines.length === 1) lines.push("No members match.");
+  return lines.join("\n");
+}
+
+export const GODOT_EDIT_OPS =["add", "set", "remove", "attach_script", "set_cells", "new_resource", "bake_navmesh"];
 
 const cut = (s: string) => (s.length > MAX ? `${s.slice(0, MAX)}\n…(${s.length - MAX} more characters)` : s);
 
@@ -104,6 +129,26 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
       risk: "read",
       spec: { name: "godot_get", description: "A node's editable properties and their values (path relative to the scene root; empty for the root).", inputSchema: { type: "object", properties: { path: { type: "string" } } } },
       run: async (input) => ({ output: cut(JSON.stringify(await req("get", { path: String(input.path ?? "") }))) }),
+    },
+    {
+      risk: "read",
+      spec: {
+        name: "godot_class_info",
+        description: "Look up one Godot class before using it (from the connected editor's own ClassDB, so it matches this Godot version): its parents and its own properties, methods with arguments, and signals. filter narrows by name; inherited true adds the parents' members.",
+        inputSchema: { type: "object", properties: { class: { type: "string", description: "e.g. CharacterBody3D" }, filter: { type: "string" }, inherited: { type: "boolean" } }, required: ["class"] },
+      },
+      run: async (input) => {
+        const cls = String(input.class ?? "").trim();
+        if (!/^[A-Za-z_][\w]{0,63}$/.test(cls)) return { output: "A Godot class name, e.g. CharacterBody3D.", isError: true };
+        try {
+          const r = await req<GodotClassInfo>("class_info", { class: cls, filter: String(input.filter ?? "").slice(0, 60), inherited: input.inherited === true });
+          return { output: cut(classInfoText(r)) };
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          // An addon from before 0.1.4 does not know the command: godot_connect writes the new one.
+          return { output: /Unknown command/.test(msg) ? "The project's KesherAI addon is older than this tool: run godot_connect on the project again to update it, then retry." : msg, isError: true };
+        }
+      },
     },
     {
       risk: "write",
