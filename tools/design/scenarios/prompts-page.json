@@ -1,0 +1,712 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-08T20:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PromptsPageDefault",
+   "title": "פרומפטים: שלושה שמורים בקבוצות \"עם טופס\", \"עם טקסט אחרי הפקודה\" ו\"טקסט קבוע\", סינון למעלה ו\"להוסיף בלחיצה\" לתבניות שחסרות",
+   "titleEn": "Prompts: three saved ones grouped \"With a form\", \"Takes your text\" and \"Fixed text\", the filter on top and \"Add with one click\" for missing templates",
+   "route": "#/prompts",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "translate",
+        "title": "תרגום (עברית ⇄ אנגלית)",
+        "text": "תתרגם בין עברית לאנגלית ותשמור על הטון:\n\n{{input}}"
+       },
+       {
+        "id": "p2",
+        "command": "reply",
+        "title": "תשובה ללקוח",
+        "text": "תכתוב תשובה ל{{לקוח}} בטון {{טון | select:options=[\"רשמי\",\"קליל\"]:default=\"רשמי\":required}} על: {{נושא | textarea}}"
+       },
+       {
+        "id": "p3",
+        "command": "standup",
+        "title": "עדכון בוקר",
+        "text": "תכתוב עדכון בוקר קצר לצוות: מה עשיתי אתמול, מה היום, ומה תקוע. שלוש שורות, בלי הקדמות."
+       },
+       {
+        "id": "p4",
+        "command": "plugin-review",
+        "title": "Review (plugin)",
+        "text": "Review $ARGUMENTS",
+        "plugin": "code-review",
+        "hint": "[file]"
+       }
+      ],
+      "templates": [
+       {
+        "command": "summarize",
+        "title": "Summarize",
+        "text": "Summarize in 5 short bullets:\n\n{{input}}"
+       },
+       {
+        "command": "translate",
+        "title": "Translate (Hebrew ⇄ English)",
+        "text": "Translate between Hebrew and English, keep the tone:\n\n{{input}}"
+       },
+       {
+        "command": "fix",
+        "title": "Fix a bug",
+        "text": "Find the bug and fix it, explain in one line:\n\n{{input}}"
+       },
+       {
+        "command": "explain",
+        "title": "Explain simply",
+        "text": "Explain simply, as to a 12-year-old:\n\n{{input}}"
+       },
+       {
+        "command": "email",
+        "title": "Write an email",
+        "text": "Write a short polite email: {{input}}"
+       },
+       {
+        "command": "review",
+        "title": "Code review",
+        "text": "Review this code for bugs and readability:\n\n{{input}}"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.prompts"
+    },
+    {
+     "wait": ".persona-card"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PromptsPageEditor",
+   "title": "עריכת פרומפט: פקודה /reply, כותרת, הפרומפט עם שדות {{טון | select…}} ו\"שמור\"; הרשימה מתחת",
+   "titleEn": "Editing a prompt: command /reply, title, the prompt with {{tone | select…}} fields and Save; the list below",
+   "route": "#/prompts",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "translate",
+        "title": "תרגום (עברית ⇄ אנגלית)",
+        "text": "תתרגם בין עברית לאנגלית ותשמור על הטון:\n\n{{input}}"
+       },
+       {
+        "id": "p2",
+        "command": "reply",
+        "title": "תשובה ללקוח",
+        "text": "תכתוב תשובה ל{{לקוח}} בטון {{טון | select:options=[\"רשמי\",\"קליל\"]:default=\"רשמי\":required}} על: {{נושא | textarea}}"
+       },
+       {
+        "id": "p3",
+        "command": "standup",
+        "title": "עדכון בוקר",
+        "text": "תכתוב עדכון בוקר קצר לצוות: מה עשיתי אתמול, מה היום, ומה תקוע. שלוש שורות, בלי הקדמות."
+       },
+       {
+        "id": "p4",
+        "command": "plugin-review",
+        "title": "Review (plugin)",
+        "text": "Review $ARGUMENTS",
+        "plugin": "code-review",
+        "hint": "[file]"
+       }
+      ],
+      "templates": [
+       {
+        "command": "summarize",
+        "title": "Summarize",
+        "text": "Summarize in 5 short bullets:\n\n{{input}}"
+       },
+       {
+        "command": "translate",
+        "title": "Translate (Hebrew ⇄ English)",
+        "text": "Translate between Hebrew and English, keep the tone:\n\n{{input}}"
+       },
+       {
+        "command": "fix",
+        "title": "Fix a bug",
+        "text": "Find the bug and fix it, explain in one line:\n\n{{input}}"
+       },
+       {
+        "command": "explain",
+        "title": "Explain simply",
+        "text": "Explain simply, as to a 12-year-old:\n\n{{input}}"
+       },
+       {
+        "command": "email",
+        "title": "Write an email",
+        "text": "Write a short polite email: {{input}}"
+       },
+       {
+        "command": "review",
+        "title": "Code review",
+        "text": "Review this code for bugs and readability:\n\n{{input}}"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.prompts"
+    },
+    {
+     "wait": ".persona-card"
+    },
+    {
+     "click": ".persona-card:nth-of-type(1) button"
+    },
+    {
+     "wait": "form.kb-form"
+    },
+    {
+     "top": "form.kb-form"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PromptsPageEmpty",
+   "title": "אין פרומפטים שמורים: רק ההסבר, \"+ פרומפט חדש\" ו\"להוסיף בלחיצה\" עם שש התבניות בעברית (סיכום, תרגום, תיקון באג…)",
+   "titleEn": "No saved prompts: only the explanation, \"+ New prompt\" and \"Add with one click\" with the six templates (summarize, translate, fix…)",
+   "route": "#/prompts",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [],
+      "templates": [
+       {
+        "command": "summarize",
+        "title": "Summarize",
+        "text": "Summarize in 5 short bullets:\n\n{{input}}"
+       },
+       {
+        "command": "translate",
+        "title": "Translate (Hebrew ⇄ English)",
+        "text": "Translate between Hebrew and English, keep the tone:\n\n{{input}}"
+       },
+       {
+        "command": "fix",
+        "title": "Fix a bug",
+        "text": "Find the bug and fix it, explain in one line:\n\n{{input}}"
+       },
+       {
+        "command": "explain",
+        "title": "Explain simply",
+        "text": "Explain simply, as to a 12-year-old:\n\n{{input}}"
+       },
+       {
+        "command": "email",
+        "title": "Write an email",
+        "text": "Write a short polite email: {{input}}"
+       },
+       {
+        "command": "review",
+        "title": "Code review",
+        "text": "Review this code for bugs and readability:\n\n{{input}}"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.prompts"
+    },
+    {
+     "wait": ".persona-templates"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PromptsPageLoading",
+   "title": "הרשימה עוד נטענת (/api/prompts מחכה): רק ההסבר ו\"+ פרומפט חדש\", בלי סימן טעינה ובלי תבניות עד שהנתונים מגיעים",
+   "titleEn": "The list is still loading (/api/prompts is held): only the explanation and \"+ New prompt\", no loading sign and no templates until the data arrives",
+   "route": "#/prompts",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "translate",
+        "title": "תרגום (עברית ⇄ אנגלית)",
+        "text": "תתרגם בין עברית לאנגלית ותשמור על הטון:\n\n{{input}}"
+       },
+       {
+        "id": "p2",
+        "command": "reply",
+        "title": "תשובה ללקוח",
+        "text": "תכתוב תשובה ל{{לקוח}} בטון {{טון | select:options=[\"רשמי\",\"קליל\"]:default=\"רשמי\":required}} על: {{נושא | textarea}}"
+       },
+       {
+        "id": "p3",
+        "command": "standup",
+        "title": "עדכון בוקר",
+        "text": "תכתוב עדכון בוקר קצר לצוות: מה עשיתי אתמול, מה היום, ומה תקוע. שלוש שורות, בלי הקדמות."
+       },
+       {
+        "id": "p4",
+        "command": "plugin-review",
+        "title": "Review (plugin)",
+        "text": "Review $ARGUMENTS",
+        "plugin": "code-review",
+        "hint": "[file]"
+       }
+      ],
+      "templates": [
+       {
+        "command": "summarize",
+        "title": "Summarize",
+        "text": "Summarize in 5 short bullets:\n\n{{input}}"
+       },
+       {
+        "command": "translate",
+        "title": "Translate (Hebrew ⇄ English)",
+        "text": "Translate between Hebrew and English, keep the tone:\n\n{{input}}"
+       },
+       {
+        "command": "fix",
+        "title": "Fix a bug",
+        "text": "Find the bug and fix it, explain in one line:\n\n{{input}}"
+       },
+       {
+        "command": "explain",
+        "title": "Explain simply",
+        "text": "Explain simply, as to a 12-year-old:\n\n{{input}}"
+       },
+       {
+        "command": "email",
+        "title": "Write an email",
+        "text": "Write a short polite email: {{input}}"
+       },
+       {
+        "command": "review",
+        "title": "Code review",
+        "text": "Review this code for bugs and readability:\n\n{{input}}"
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.prompts"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PromptsPageError",
+   "title": "השרת נכשל (500 מ-/api/prompts): הדף נראה כמו ריק — ההסבר ו\"+ פרומפט חדש\" בלבד, בלי הודעת שגיאה ובלי תבניות",
+   "titleEn": "The server fails (500 from /api/prompts): the page looks empty — the explanation and \"+ New prompt\" only, no error message and no templates",
+   "route": "#/prompts",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "method": "GET",
+     "json": {
+      "error": "prompts.json could not be read"
+     },
+     "status": 500
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.prompts"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PromptsPageSaveError",
+   "title": "שמירה נכשלת (400): הודעת השרת \"הפקודה /reply כבר קיימת\" בהודעה צפה, והטופס נשאר פתוח",
+   "titleEn": "Save fails (400): the server's \"The command /reply already exists\" in a toast; the form stays open",
+   "route": "#/prompts",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "translate",
+        "title": "תרגום (עברית ⇄ אנגלית)",
+        "text": "תתרגם בין עברית לאנגלית ותשמור על הטון:\n\n{{input}}"
+       },
+       {
+        "id": "p2",
+        "command": "reply",
+        "title": "תשובה ללקוח",
+        "text": "תכתוב תשובה ל{{לקוח}} בטון {{טון | select:options=[\"רשמי\",\"קליל\"]:default=\"רשמי\":required}} על: {{נושא | textarea}}"
+       },
+       {
+        "id": "p3",
+        "command": "standup",
+        "title": "עדכון בוקר",
+        "text": "תכתוב עדכון בוקר קצר לצוות: מה עשיתי אתמול, מה היום, ומה תקוע. שלוש שורות, בלי הקדמות."
+       },
+       {
+        "id": "p4",
+        "command": "plugin-review",
+        "title": "Review (plugin)",
+        "text": "Review $ARGUMENTS",
+        "plugin": "code-review",
+        "hint": "[file]"
+       }
+      ],
+      "templates": [
+       {
+        "command": "summarize",
+        "title": "Summarize",
+        "text": "Summarize in 5 short bullets:\n\n{{input}}"
+       },
+       {
+        "command": "translate",
+        "title": "Translate (Hebrew ⇄ English)",
+        "text": "Translate between Hebrew and English, keep the tone:\n\n{{input}}"
+       },
+       {
+        "command": "fix",
+        "title": "Fix a bug",
+        "text": "Find the bug and fix it, explain in one line:\n\n{{input}}"
+       },
+       {
+        "command": "explain",
+        "title": "Explain simply",
+        "text": "Explain simply, as to a 12-year-old:\n\n{{input}}"
+       },
+       {
+        "command": "email",
+        "title": "Write an email",
+        "text": "Write a short polite email: {{input}}"
+       },
+       {
+        "command": "review",
+        "title": "Code review",
+        "text": "Review this code for bugs and readability:\n\n{{input}}"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/prompts",
+     "method": "POST",
+     "status": 400,
+     "json": {
+      "error": "הפקודה /reply כבר קיימת"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.prompts"
+    },
+    {
+     "wait": ".persona-card"
+    },
+    {
+     "click": ".persona-card:nth-of-type(1) button"
+    },
+    {
+     "wait": "form.kb-form"
+    },
+    {
+     "click": "form.kb-form button.primary"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PromptsPageLongHebrew",
+   "title": "פקודה, כותרת וטקסט ארוכים בעברית: הכותרת נשברת, הטקסט נחתך אחרי 240 תווים עם \"…\", ועריכה ומחיקה נשארים בשורה ב-390 פיקסלים",
+   "titleEn": "A long command, title and Hebrew text: the title wraps, the text is cut after 240 characters with \"…\", Edit and Delete stay in the row at 390 px",
+   "route": "#/prompts",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "translate",
+        "title": "תרגום (עברית ⇄ אנגלית)",
+        "text": "תתרגם בין עברית לאנגלית ותשמור על הטון:\n\n{{input}}"
+       },
+       {
+        "id": "p2",
+        "command": "reply",
+        "title": "תשובה ללקוח",
+        "text": "תכתוב תשובה ל{{לקוח}} בטון {{טון | select:options=[\"רשמי\",\"קליל\"]:default=\"רשמי\":required}} על: {{נושא | textarea}}"
+       },
+       {
+        "id": "p5",
+        "command": "weekly-family-budget-summary-hebrew",
+        "title": "סיכום שבועי מפורט של התקציב המשפחתי, כולל הוצאות על הגן, החוגים, הרכב והמשכנתא",
+        "text": "תסכם את ההוצאות של השבוע לפי קטגוריות: גן, חוגים, רכב, משכנתא, סופר ובילויים. לכל קטגוריה תכתוב כמה הוצאנו, כמה תכננו, ואם חרגנו — בכמה ולמה. בסוף תוסיף שלוש המלצות קצרות לשבוע הבא, בעברית פשוטה ובלי מונחים כלכליים מסובכים, ותסיים בשורה אחת שמסכמת אם השבוע היה טוב או לא."
+       }
+      ],
+      "templates": [
+       {
+        "command": "summarize",
+        "title": "Summarize",
+        "text": "Summarize in 5 short bullets:\n\n{{input}}"
+       },
+       {
+        "command": "translate",
+        "title": "Translate (Hebrew ⇄ English)",
+        "text": "Translate between Hebrew and English, keep the tone:\n\n{{input}}"
+       },
+       {
+        "command": "fix",
+        "title": "Fix a bug",
+        "text": "Find the bug and fix it, explain in one line:\n\n{{input}}"
+       },
+       {
+        "command": "explain",
+        "title": "Explain simply",
+        "text": "Explain simply, as to a 12-year-old:\n\n{{input}}"
+       },
+       {
+        "command": "email",
+        "title": "Write an email",
+        "text": "Write a short polite email: {{input}}"
+       },
+       {
+        "command": "review",
+        "title": "Code review",
+        "text": "Review this code for bugs and readability:\n\n{{input}}"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.prompts"
+    },
+    {
+     "wait": ".persona-card"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "PromptsPageEnglish",
+   "title": "הדף באנגלית: Prompts, With a form / Takes your text / Fixed text, Edit / Delete ו-Add with one click",
+   "titleEn": "The page in English: Prompts, With a form / Takes your text / Fixed text, Edit / Delete and Add with one click",
+   "route": "#/prompts",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": "e1",
+        "command": "translate",
+        "title": "Translate (Hebrew ⇄ English)",
+        "text": "Translate between Hebrew and English, keep the tone:\n\n{{input}}"
+       },
+       {
+        "id": "e2",
+        "command": "reply",
+        "title": "Reply to a customer",
+        "text": "Write a reply to {{customer}} in a {{tone | select:options=[\"formal\",\"casual\"]:default=\"formal\"}} tone about: {{topic | textarea}}"
+       },
+       {
+        "id": "e3",
+        "command": "standup",
+        "title": "Morning update",
+        "text": "Write a short morning update for the team: yesterday, today, blocked. Three lines."
+       }
+      ],
+      "templates": [
+       {
+        "command": "summarize",
+        "title": "Summarize",
+        "text": "Summarize in 5 short bullets:\n\n{{input}}"
+       },
+       {
+        "command": "translate",
+        "title": "Translate (Hebrew ⇄ English)",
+        "text": "Translate between Hebrew and English, keep the tone:\n\n{{input}}"
+       },
+       {
+        "command": "fix",
+        "title": "Fix a bug",
+        "text": "Find the bug and fix it, explain in one line:\n\n{{input}}"
+       },
+       {
+        "command": "explain",
+        "title": "Explain simply",
+        "text": "Explain simply, as to a 12-year-old:\n\n{{input}}"
+       },
+       {
+        "command": "email",
+        "title": "Write an email",
+        "text": "Write a short polite email: {{input}}"
+       },
+       {
+        "command": "review",
+        "title": "Code review",
+        "text": "Review this code for bugs and readability:\n\n{{input}}"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.prompts"
+    },
+    {
+     "wait": ".persona-card"
+    }
+   ]
+  }
+ ]
+}

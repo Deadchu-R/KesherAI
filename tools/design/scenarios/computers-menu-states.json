@@ -1,0 +1,780 @@
+{
+ "group": "מחשבים · Computers",
+ "mocks": [
+  {
+   "url": "**/api/version",
+   "method": "GET",
+   "json": {
+    "version": "0.6.442",
+    "commit": "a1b2c3d"
+   }
+  },
+  {
+   "url": "**/api/updates/history",
+   "method": "GET",
+   "json": {
+    "releases": [
+     {
+      "version": "0.6.442",
+      "notes": [
+       "הטלפון מראה מה חדש כשהמחשב מתעדכן",
+       "תפריט מחשבים אחד למעבר וניתוק"
+      ]
+     },
+     {
+      "version": "0.6.441",
+      "notes": [
+       "הערות עדכון בעברית גם בטלפון"
+      ]
+     },
+     {
+      "version": "0.6.440",
+      "notes": [
+       "חיפוש מחשבים מהיר יותר",
+       "תיקון בדיקת מודלים במחשב שני"
+      ]
+     },
+     {
+      "version": "0.6.439",
+      "notes": [
+       "לא אמור להופיע"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/pc-health?*",
+   "method": "GET",
+   "json": {
+    "reading": {
+     "at": "2026-11-21T20:00:00Z",
+     "platform": "win32",
+     "drives": [
+      {
+       "name": "C:",
+       "freeBytes": 128849018880,
+       "totalBytes": 511101108224
+      }
+     ],
+     "kesher": [],
+     "windowsOld": false,
+     "restartPending": false,
+     "startup": [],
+     "ram": {
+      "usedBytes": 22548578304,
+      "totalBytes": 34359738368
+     },
+     "cpu": {
+      "percent": 14,
+      "temp": 52
+     },
+     "gpus": [
+      {
+       "name": "NVIDIA RTX 4070",
+       "temp": 61,
+       "memUsedBytes": 10093173145,
+       "memTotalBytes": 12884901888
+      }
+     ],
+     "uptimeHours": 30
+    },
+    "items": [
+     {
+      "level": "warn",
+      "title": "כרטיס המסך כמעט מלא",
+      "fix": "אפשר לשחרר זיכרון: \"שחרר זיכרון\" למטה."
+     }
+    ],
+    "live": {
+     "model": "qwen3-14b-q4.gguf",
+     "gpuApps": [
+      {
+       "pid": 4120,
+       "name": "llama-server.exe",
+       "bytes": 8589934592,
+       "own": true
+      },
+      {
+       "pid": 988,
+       "name": "chrome.exe",
+       "bytes": 629145600,
+       "own": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "url": "**/api/faults",
+   "method": "GET",
+   "json": []
+  },
+  {
+   "url": "**/api/remote/links",
+   "method": "GET",
+   "json": {
+    "name": "PC-Haifa"
+   }
+  },
+  {
+   "url": "**/api/cpu-pool",
+   "json": {
+    "available": true,
+    "engine": "router",
+    "pinnable": true,
+    "settings": {
+     "enabled": true,
+     "maxGenerating": 2,
+     "ramBudgetMb": 24576,
+     "idleWatchdog": 1,
+     "idleChat": 10,
+     "pinCcd": false,
+     "translatorDevice": "cpu"
+    },
+    "roles": [
+     {
+      "role": "chat",
+      "state": "unloaded",
+      "queued": 0
+     },
+     {
+      "role": "watchdog",
+      "model": "Qwen3.5-2B-Q4_K_M.gguf",
+      "state": "running",
+      "threads": 7,
+      "ramMb": 1720,
+      "tps": 38.4,
+      "queued": 0
+     },
+     {
+      "role": "translator",
+      "model": "translategemma-4b-it-Q4_K_M.gguf",
+      "state": "loaded",
+      "threads": 7,
+      "ramMb": 2960,
+      "tps": 21.7,
+      "queued": 1
+     },
+     {
+      "role": "embeddings",
+      "model": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+      "state": "unloaded",
+      "queued": 2
+     }
+    ],
+    "running": 1,
+    "maxGenerating": 2,
+    "ramUsedMb": 4680,
+    "ramBudgetMb": 24576,
+    "threadsBudget": 14,
+    "playing": false
+   }
+  }
+ ],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComputersMenuOnlyThis",
+   "title": "תפריט מחשבים עם המחשב הזה בלבד: \"המחשב המחובר · זמין · v0.6.442\", בלי סינון, ו\"לא נמצאו מחשבים אחרים…\" עם ההסבר וכפתור \"⟳ חפש מחשבים\"",
+   "titleEn": "Computers menu with only this PC: \"Connected computer · Online · v0.6.442\", no filter, and \"No other computers found…\" with the hint and \"⟳ Find computers\"",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1150
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": true,
+      "syncSettings": false,
+      "me": {
+       "id": "d-home",
+       "name": "PC-Haifa"
+      },
+      "running": false,
+      "step": null,
+      "checking": [],
+      "lastRun": null,
+      "error": null,
+      "devices": [
+       {
+        "id": "d-home",
+        "name": "PC-Haifa",
+        "platform": "win32",
+        "me": true,
+        "online": true,
+        "models": 4,
+        "lastSeen": {
+         "$ago": "1m"
+        },
+        "version": "0.6.442"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".bar-status"
+    },
+    {
+     "wait": ".pcs"
+    },
+    {
+     "wait": ".pcs-row"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComputersMenuAwayFilter",
+   "title": "סינון \"לא זמינים\": רק המחשבים בשינה, כבויים או לא זמינים, כל אחד עם \"למה?\" פתוח שמסביר ומה לעשות",
+   "titleEn": "The \"Away\" filter: only computers asleep, off or offline, each with \"Why?\" open with the reason and what to do",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": true,
+      "syncSettings": false,
+      "me": {
+       "id": "d-home",
+       "name": "PC-Haifa"
+      },
+      "running": false,
+      "step": null,
+      "checking": [],
+      "lastRun": null,
+      "error": null,
+      "devices": [
+       {
+        "id": "d-home",
+        "name": "PC-Haifa",
+        "platform": "win32",
+        "me": true,
+        "online": true,
+        "models": 4,
+        "lastSeen": {
+         "$ago": "1m"
+        },
+        "version": "0.6.442"
+       },
+       {
+        "id": "d-lap",
+        "name": "Laptop-TLV",
+        "platform": "win32",
+        "me": false,
+        "online": true,
+        "models": 2,
+        "lastSeen": {
+         "$ago": "2m"
+        },
+        "version": "0.6.441",
+        "providerId": "device-lap"
+       },
+       {
+        "id": "d-old",
+        "name": "Studio",
+        "platform": "linux",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "5h"
+        },
+        "version": "0.6.430"
+       },
+       {
+        "id": "d-sleep",
+        "name": "Laptop-Work",
+        "platform": "win32",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "2m"
+        },
+        "version": "0.6.442",
+        "providerId": "device-sleep",
+        "asleepSince": {
+         "$ago": "2m"
+        },
+        "asleepNote": {
+         "downloads": 3
+        }
+       },
+       {
+        "id": "d-off",
+        "name": "Mini-PC",
+        "platform": "win32",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "40m"
+        },
+        "version": "0.6.442",
+        "providerId": "device-off",
+        "asleepSince": {
+         "$ago": "40m"
+        },
+        "asleepNote": {
+         "off": true
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".bar-status"
+    },
+    {
+     "wait": ".pcs"
+    },
+    {
+     "wait": ".pcs-row"
+    },
+    {
+     "click": ".pcs .seg-pills button:nth-child(3)"
+    },
+    {
+     "click": ".pcs-why summary"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComputersMenuLoading",
+   "title": "הרשימה עוד נטענת (/api/devices מחכה): אין שורות, ומוצג \"לא נמצאו מחשבים אחרים…\" כבר לפני התשובה — אין סימן טעינה",
+   "titleEn": "The list is still loading (/api/devices is held): no rows, and \"No other computers found…\" already shows before the answer — no loading sign",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1150
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": true,
+      "syncSettings": false,
+      "me": {
+       "id": "d-home",
+       "name": "PC-Haifa"
+      },
+      "running": false,
+      "step": null,
+      "checking": [],
+      "lastRun": null,
+      "error": null,
+      "devices": [
+       {
+        "id": "d-home",
+        "name": "PC-Haifa",
+        "platform": "win32",
+        "me": true,
+        "online": true,
+        "models": 4,
+        "lastSeen": {
+         "$ago": "1m"
+        },
+        "version": "0.6.442"
+       },
+       {
+        "id": "d-lap",
+        "name": "Laptop-TLV",
+        "platform": "win32",
+        "me": false,
+        "online": true,
+        "models": 2,
+        "lastSeen": {
+         "$ago": "2m"
+        },
+        "version": "0.6.441",
+        "providerId": "device-lap"
+       },
+       {
+        "id": "d-old",
+        "name": "Studio",
+        "platform": "linux",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "5h"
+        },
+        "version": "0.6.430"
+       },
+       {
+        "id": "d-sleep",
+        "name": "Laptop-Work",
+        "platform": "win32",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "2m"
+        },
+        "version": "0.6.442",
+        "providerId": "device-sleep",
+        "asleepSince": {
+         "$ago": "2m"
+        },
+        "asleepNote": {
+         "downloads": 3
+        }
+       },
+       {
+        "id": "d-off",
+        "name": "Mini-PC",
+        "platform": "win32",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "40m"
+        },
+        "version": "0.6.442",
+        "providerId": "device-off",
+        "asleepSince": {
+         "$ago": "40m"
+        },
+        "asleepNote": {
+         "off": true
+        }
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".bar-status"
+    },
+    {
+     "wait": ".pcs"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComputersMenuError",
+   "title": "השרת נכשל (500 מ-/api/devices): אין שורות ואין הודעת שגיאה, רק \"לא נמצאו מחשבים אחרים…\" ו\"⟳ חפש מחשבים\"; נבדק שוב כל 5 שניות",
+   "titleEn": "The server fails (500 from /api/devices): no rows and no error message, only \"No other computers found…\" and \"⟳ Find computers\"; retried every 5 s",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1150
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "error": "devices failed"
+     },
+     "status": 500
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".bar-status"
+    },
+    {
+     "wait": ".pcs"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComputersMenuLongHebrew",
+   "title": "שמות מחשבים ארוכים בעברית (גם בלי רווחים) ומחשב שמופעל מחדש לעדכון: השמות נשברים, הכפתורים עוברים שורה ב-390 פיקסלים",
+   "titleEn": "Long Hebrew computer names (one with no spaces) and a PC restarting for an update: the names wrap; the buttons move to a new line at 390 px",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": true,
+      "syncSettings": false,
+      "me": {
+       "id": "d-home",
+       "name": "PC-Haifa"
+      },
+      "running": false,
+      "step": null,
+      "checking": [],
+      "lastRun": null,
+      "error": null,
+      "devices": [
+       {
+        "id": "d-home",
+        "name": "PC-Haifa",
+        "platform": "win32",
+        "me": true,
+        "online": true,
+        "models": 4,
+        "lastSeen": {
+         "$ago": "1m"
+        },
+        "version": "0.6.442"
+       },
+       {
+        "id": "d-long",
+        "name": "המחשב של סבתא בחדר העבודה בקומה השנייה — מחשב ישן עם כרטיס מסך חדש",
+        "platform": "win32",
+        "me": false,
+        "online": true,
+        "models": 3,
+        "lastSeen": {
+         "$ago": "1m"
+        },
+        "version": "0.6.441",
+        "providerId": "device-long"
+       },
+       {
+        "id": "d-upd",
+        "name": "מחשב-המשרד-ברמת-גן-עם-השם-הארוך-מאוד-בלי-רווחים-בכלל",
+        "platform": "win32",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "3m"
+        },
+        "version": "0.6.441",
+        "providerId": "device-upd",
+        "asleepSince": {
+         "$ago": "3m"
+        },
+        "asleepNote": {
+         "update": "0.6.498"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".bar-status"
+    },
+    {
+     "wait": ".pcs"
+    },
+    {
+     "wait": ".pcs-row"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ComputersMenuEnglish",
+   "title": "התפריט באנגלית: All / Online / Away, \"Connected computer · Online\", \"Use for all chats\", Sleeping since… ו-Why?",
+   "titleEn": "The menu in English: All / Online / Away, \"Connected computer · Online\", \"Use for all chats\", Sleeping since… and Why?",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/devices",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "share": true,
+      "syncSettings": false,
+      "me": {
+       "id": "d-home",
+       "name": "PC-Haifa"
+      },
+      "running": false,
+      "step": null,
+      "checking": [],
+      "lastRun": null,
+      "error": null,
+      "devices": [
+       {
+        "id": "d-home",
+        "name": "PC-Haifa",
+        "platform": "win32",
+        "me": true,
+        "online": true,
+        "models": 4,
+        "lastSeen": {
+         "$ago": "1m"
+        },
+        "version": "0.6.442"
+       },
+       {
+        "id": "d-lap",
+        "name": "Laptop-TLV",
+        "platform": "win32",
+        "me": false,
+        "online": true,
+        "models": 2,
+        "lastSeen": {
+         "$ago": "2m"
+        },
+        "version": "0.6.441",
+        "providerId": "device-lap"
+       },
+       {
+        "id": "d-old",
+        "name": "Studio",
+        "platform": "linux",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "5h"
+        },
+        "version": "0.6.430"
+       },
+       {
+        "id": "d-sleep",
+        "name": "Laptop-Work",
+        "platform": "win32",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "2m"
+        },
+        "version": "0.6.442",
+        "providerId": "device-sleep",
+        "asleepSince": {
+         "$ago": "2m"
+        },
+        "asleepNote": {
+         "downloads": 3
+        }
+       },
+       {
+        "id": "d-off",
+        "name": "Mini-PC",
+        "platform": "win32",
+        "me": false,
+        "online": false,
+        "models": 0,
+        "lastSeen": {
+         "$ago": "40m"
+        },
+        "version": "0.6.442",
+        "providerId": "device-off",
+        "asleepSince": {
+         "$ago": "40m"
+        },
+        "asleepNote": {
+         "off": true
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".bar-status"
+    },
+    {
+     "wait": ".pcs"
+    },
+    {
+     "wait": ".pcs-row"
+    }
+   ]
+  }
+ ]
+}

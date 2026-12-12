@@ -1,0 +1,963 @@
+{
+ "group": "חיבורים · Connections",
+ "now": "2026-12-08T20:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConnectionsDefault",
+   "title": "חיבורים: ארבעה שירותים — מקומי ובענן, \"מחובר\" בירוק ו\"לא מחובר\" באדום, \"זוהה אוטומטית\" ל-Ollama; תבניות מוכנות וטופס הוספה",
+   "titleEn": "Connections: four services, local and cloud, Connected in green and Offline in red, autodetected on Ollama; presets and the add form",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": [
+      {
+       "id": "llamacpp",
+       "type": "openai-compatible",
+       "name": "llama.cpp (managed)",
+       "baseUrl": "http://127.0.0.1:8081/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "ollama",
+       "type": "openai-compatible",
+       "name": "Ollama",
+       "baseUrl": "http://127.0.0.1:11434/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": true
+      },
+      {
+       "id": "gemini",
+       "type": "openai-compatible",
+       "name": "Google Gemini",
+       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "openrouter",
+       "type": "openai-compatible",
+       "name": "OpenRouter",
+       "baseUrl": "https://openrouter.ai/api/v1",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": false,
+       "autodetected": false
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/presets",
+     "method": "GET",
+     "json": [
+      {
+       "config": {
+        "id": "openrouter",
+        "type": "openai-compatible",
+        "name": "OpenRouter",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "location": "cloud"
+       },
+       "description": "Many cloud models behind one key",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "groq",
+        "type": "openai-compatible",
+        "name": "Groq",
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "location": "cloud"
+       },
+       "description": "Fast cloud inference",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "lmstudio",
+        "type": "openai-compatible",
+        "name": "LM Studio",
+        "baseUrl": "http://127.0.0.1:1234/v1",
+        "location": "local"
+       },
+       "description": "LM Studio's local server"
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/types",
+     "method": "GET",
+     "json": [
+      {
+       "type": "openai-compatible",
+       "displayName": "OpenAI-compatible"
+      },
+      {
+       "type": "anthropic",
+       "displayName": "Anthropic"
+      },
+      {
+       "type": "google",
+       "displayName": "Google Gemini"
+      }
+     ]
+    },
+    {
+     "url": "**/api/plugins",
+     "method": "GET",
+     "json": [
+      {
+       "id": "kesher-roll",
+       "name": "Piano roll",
+       "version": "1.4.0",
+       "status": "loaded"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page h1"
+    },
+    {
+     "wait": ".conn-row"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConnectionsPreset",
+   "title": "לחיצה על התבנית \"Groq\" ממלאת את הטופס: מזהה, שם וכתובת https://api.groq.com/openai/v1; שדה המפתח נשאר ריק",
+   "titleEn": "Pressing the Groq preset fills the form: id, name and https://api.groq.com/openai/v1; the key field stays empty",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": [
+      {
+       "id": "llamacpp",
+       "type": "openai-compatible",
+       "name": "llama.cpp (managed)",
+       "baseUrl": "http://127.0.0.1:8081/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "ollama",
+       "type": "openai-compatible",
+       "name": "Ollama",
+       "baseUrl": "http://127.0.0.1:11434/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": true
+      },
+      {
+       "id": "gemini",
+       "type": "openai-compatible",
+       "name": "Google Gemini",
+       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "openrouter",
+       "type": "openai-compatible",
+       "name": "OpenRouter",
+       "baseUrl": "https://openrouter.ai/api/v1",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": false,
+       "autodetected": false
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/presets",
+     "method": "GET",
+     "json": [
+      {
+       "config": {
+        "id": "openrouter",
+        "type": "openai-compatible",
+        "name": "OpenRouter",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "location": "cloud"
+       },
+       "description": "Many cloud models behind one key",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "groq",
+        "type": "openai-compatible",
+        "name": "Groq",
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "location": "cloud"
+       },
+       "description": "Fast cloud inference",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "lmstudio",
+        "type": "openai-compatible",
+        "name": "LM Studio",
+        "baseUrl": "http://127.0.0.1:1234/v1",
+        "location": "local"
+       },
+       "description": "LM Studio's local server"
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/types",
+     "method": "GET",
+     "json": [
+      {
+       "type": "openai-compatible",
+       "displayName": "OpenAI-compatible"
+      },
+      {
+       "type": "anthropic",
+       "displayName": "Anthropic"
+      },
+      {
+       "type": "google",
+       "displayName": "Google Gemini"
+      }
+     ]
+    },
+    {
+     "url": "**/api/plugins",
+     "method": "GET",
+     "json": [
+      {
+       "id": "kesher-roll",
+       "name": "Piano roll",
+       "version": "1.4.0",
+       "status": "loaded"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page h1"
+    },
+    {
+     "wait": ".conn-row"
+    },
+    {
+     "click": "button[title='Fast cloud inference']"
+    },
+    {
+     "scroll": "form"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConnectionsEmpty",
+   "title": "אין אף שירות ([] מ-/api/providers): אין שורות בכלל, רק הכותרת, התבניות והטופס — בלי שורת \"אין חיבורים\"",
+   "titleEn": "No service at all ([] from /api/providers): no rows, only the heading, presets and the form — no \"no connections\" line",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/providers/presets",
+     "method": "GET",
+     "json": [
+      {
+       "config": {
+        "id": "openrouter",
+        "type": "openai-compatible",
+        "name": "OpenRouter",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "location": "cloud"
+       },
+       "description": "Many cloud models behind one key",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "groq",
+        "type": "openai-compatible",
+        "name": "Groq",
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "location": "cloud"
+       },
+       "description": "Fast cloud inference",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "lmstudio",
+        "type": "openai-compatible",
+        "name": "LM Studio",
+        "baseUrl": "http://127.0.0.1:1234/v1",
+        "location": "local"
+       },
+       "description": "LM Studio's local server"
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/types",
+     "method": "GET",
+     "json": [
+      {
+       "type": "openai-compatible",
+       "displayName": "OpenAI-compatible"
+      },
+      {
+       "type": "anthropic",
+       "displayName": "Anthropic"
+      },
+      {
+       "type": "google",
+       "displayName": "Google Gemini"
+      }
+     ]
+    },
+    {
+     "url": "**/api/plugins",
+     "method": "GET",
+     "json": [
+      {
+       "id": "kesher-roll",
+       "name": "Piano roll",
+       "version": "1.4.0",
+       "status": "loaded"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page h1"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConnectionsLoading",
+   "title": "השירותים עוד נטענים (/api/providers מחכה): הרשימה ריקה בלי סימן טעינה עד שהנתונים מגיעים; התבניות והטופס כבר מוצגים",
+   "titleEn": "Services still loading (/api/providers is held): the list is empty with no loading sign until the data arrives; presets and form already show",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": [
+      {
+       "id": "llamacpp",
+       "type": "openai-compatible",
+       "name": "llama.cpp (managed)",
+       "baseUrl": "http://127.0.0.1:8081/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "ollama",
+       "type": "openai-compatible",
+       "name": "Ollama",
+       "baseUrl": "http://127.0.0.1:11434/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": true
+      },
+      {
+       "id": "gemini",
+       "type": "openai-compatible",
+       "name": "Google Gemini",
+       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "openrouter",
+       "type": "openai-compatible",
+       "name": "OpenRouter",
+       "baseUrl": "https://openrouter.ai/api/v1",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": false,
+       "autodetected": false
+      }
+     ],
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/providers/presets",
+     "method": "GET",
+     "json": [
+      {
+       "config": {
+        "id": "openrouter",
+        "type": "openai-compatible",
+        "name": "OpenRouter",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "location": "cloud"
+       },
+       "description": "Many cloud models behind one key",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "groq",
+        "type": "openai-compatible",
+        "name": "Groq",
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "location": "cloud"
+       },
+       "description": "Fast cloud inference",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "lmstudio",
+        "type": "openai-compatible",
+        "name": "LM Studio",
+        "baseUrl": "http://127.0.0.1:1234/v1",
+        "location": "local"
+       },
+       "description": "LM Studio's local server"
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/types",
+     "method": "GET",
+     "json": [
+      {
+       "type": "openai-compatible",
+       "displayName": "OpenAI-compatible"
+      },
+      {
+       "type": "anthropic",
+       "displayName": "Anthropic"
+      },
+      {
+       "type": "google",
+       "displayName": "Google Gemini"
+      }
+     ]
+    },
+    {
+     "url": "**/api/plugins",
+     "method": "GET",
+     "json": [
+      {
+       "id": "kesher-roll",
+       "name": "Piano roll",
+       "version": "1.4.0",
+       "status": "loaded"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page h1"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConnectionsError",
+   "title": "השרת נכשל (500 מ-/api/providers): הודעת השגיאה באדום מתחת לכותרת, בלי שורות; שאר הדף במקומו",
+   "titleEn": "The server fails (500 from /api/providers): the error in red under the heading, no rows; the rest of the page in place",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": {
+      "error": "providers.json could not be read"
+     },
+     "status": 500
+    },
+    {
+     "url": "**/api/providers/presets",
+     "method": "GET",
+     "json": [
+      {
+       "config": {
+        "id": "openrouter",
+        "type": "openai-compatible",
+        "name": "OpenRouter",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "location": "cloud"
+       },
+       "description": "Many cloud models behind one key",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "groq",
+        "type": "openai-compatible",
+        "name": "Groq",
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "location": "cloud"
+       },
+       "description": "Fast cloud inference",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "lmstudio",
+        "type": "openai-compatible",
+        "name": "LM Studio",
+        "baseUrl": "http://127.0.0.1:1234/v1",
+        "location": "local"
+       },
+       "description": "LM Studio's local server"
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/types",
+     "method": "GET",
+     "json": [
+      {
+       "type": "openai-compatible",
+       "displayName": "OpenAI-compatible"
+      },
+      {
+       "type": "anthropic",
+       "displayName": "Anthropic"
+      },
+      {
+       "type": "google",
+       "displayName": "Google Gemini"
+      }
+     ]
+    },
+    {
+     "url": "**/api/plugins",
+     "method": "GET",
+     "json": [
+      {
+       "id": "kesher-roll",
+       "name": "Piano roll",
+       "version": "1.4.0",
+       "status": "loaded"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page h1"
+    },
+    {
+     "wait": ".page > p.error"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConnectionsLongHebrew",
+   "title": "שם חיבור ארוך בעברית וכתובת ארוכה מאוד: השורה נשברת, \"מחובר\" ו\"הסר\" נשארים בשורה, בלי גלילה לצד ב-390 פיקסלים",
+   "titleEn": "A long Hebrew connection name and a very long address: the row wraps; Connected and Remove stay in the row, no sideways scroll at 390 px",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": [
+      {
+       "id": "llamacpp",
+       "type": "openai-compatible",
+       "name": "llama.cpp (managed)",
+       "baseUrl": "http://127.0.0.1:8081/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "ollama",
+       "type": "openai-compatible",
+       "name": "Ollama",
+       "baseUrl": "http://127.0.0.1:11434/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": true
+      },
+      {
+       "id": "gemini",
+       "type": "openai-compatible",
+       "name": "Google Gemini",
+       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "openrouter",
+       "type": "openai-compatible",
+       "name": "OpenRouter",
+       "baseUrl": "https://openrouter.ai/api/v1",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": false,
+       "autodetected": false
+      },
+      {
+       "id": "home-lab",
+       "type": "openai-compatible",
+       "name": "שרת המודלים של המשפחה בחדר העבודה — מחשב ישן עם שני כרטיסי מסך",
+       "baseUrl": "http://192.168.1.123:11434/v1/openai-compatible/home-server-in-the-study-room",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": false
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/presets",
+     "method": "GET",
+     "json": [
+      {
+       "config": {
+        "id": "openrouter",
+        "type": "openai-compatible",
+        "name": "OpenRouter",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "location": "cloud"
+       },
+       "description": "Many cloud models behind one key",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "groq",
+        "type": "openai-compatible",
+        "name": "Groq",
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "location": "cloud"
+       },
+       "description": "Fast cloud inference",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "lmstudio",
+        "type": "openai-compatible",
+        "name": "LM Studio",
+        "baseUrl": "http://127.0.0.1:1234/v1",
+        "location": "local"
+       },
+       "description": "LM Studio's local server"
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/types",
+     "method": "GET",
+     "json": [
+      {
+       "type": "openai-compatible",
+       "displayName": "OpenAI-compatible"
+      },
+      {
+       "type": "anthropic",
+       "displayName": "Anthropic"
+      },
+      {
+       "type": "google",
+       "displayName": "Google Gemini"
+      }
+     ]
+    },
+    {
+     "url": "**/api/plugins",
+     "method": "GET",
+     "json": [
+      {
+       "id": "kesher-roll",
+       "name": "Piano roll",
+       "version": "1.4.0",
+       "status": "loaded"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page h1"
+    },
+    {
+     "wait": ".conn-row"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ConnectionsEnglish",
+   "title": "הדף באנגלית: Connections, Connected / Offline, autodetected, Presets והטופס",
+   "titleEn": "The page in English: Connections, Connected / Offline, autodetected, Presets and the form",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": [
+      {
+       "id": "llamacpp",
+       "type": "openai-compatible",
+       "name": "llama.cpp (managed)",
+       "baseUrl": "http://127.0.0.1:8081/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "ollama",
+       "type": "openai-compatible",
+       "name": "Ollama",
+       "baseUrl": "http://127.0.0.1:11434/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": true
+      },
+      {
+       "id": "gemini",
+       "type": "openai-compatible",
+       "name": "Google Gemini",
+       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "openrouter",
+       "type": "openai-compatible",
+       "name": "OpenRouter",
+       "baseUrl": "https://openrouter.ai/api/v1",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": false,
+       "autodetected": false
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/presets",
+     "method": "GET",
+     "json": [
+      {
+       "config": {
+        "id": "openrouter",
+        "type": "openai-compatible",
+        "name": "OpenRouter",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "location": "cloud"
+       },
+       "description": "Many cloud models behind one key",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "groq",
+        "type": "openai-compatible",
+        "name": "Groq",
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "location": "cloud"
+       },
+       "description": "Fast cloud inference",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "lmstudio",
+        "type": "openai-compatible",
+        "name": "LM Studio",
+        "baseUrl": "http://127.0.0.1:1234/v1",
+        "location": "local"
+       },
+       "description": "LM Studio's local server"
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/types",
+     "method": "GET",
+     "json": [
+      {
+       "type": "openai-compatible",
+       "displayName": "OpenAI-compatible"
+      },
+      {
+       "type": "anthropic",
+       "displayName": "Anthropic"
+      },
+      {
+       "type": "google",
+       "displayName": "Google Gemini"
+      }
+     ]
+    },
+    {
+     "url": "**/api/plugins",
+     "method": "GET",
+     "json": [
+      {
+       "id": "kesher-roll",
+       "name": "Piano roll",
+       "version": "1.4.0",
+       "status": "loaded"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page h1"
+    },
+    {
+     "wait": ".conn-row"
+    }
+   ]
+  }
+ ]
+}

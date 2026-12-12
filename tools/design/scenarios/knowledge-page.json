@@ -1,0 +1,766 @@
+{
+ "group": "ידע · Knowledge",
+ "now": "2026-12-08T20:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "KnowledgeDefault",
+   "title": "ידע: \"חיפוש לפי משמעות\" פעיל, שלוש קבוצות (תיקיות, דפי אינטרנט, שניהם), 214 קבצים · 5120 קטעים, מאגר אחד \"מאנדקס…\" ושדה חיפוש",
+   "titleEn": "Knowledge: \"Search by meaning\" on, three groups (folders, web pages, both), 214 files · 5120 passages, one base \"Indexing…\" and the search box",
+   "route": "#/knowledge",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/knowledge",
+     "method": "GET",
+     "json": {
+      "bases": [
+       {
+        "id": "kb1",
+        "name": "מסמכי העבודה",
+        "description": "נהלים, חוזים ומדיניות ההחזרים של החברה",
+        "folders": [
+         "C:\\Users\\me\\Documents\\Work"
+        ],
+        "urls": [],
+        "files": 214,
+        "passages": 5120,
+        "embedded": 5120,
+        "indexing": false,
+        "indexedAt": "2026-12-08T19:42:00Z",
+        "error": null,
+        "size": 412000000
+       },
+       {
+        "id": "kb2",
+        "name": "מדריך Unity",
+        "description": "התיעוד הרשמי של Unity",
+        "folders": [],
+        "urls": [
+         "https://docs.unity3d.com/Manual/index.html"
+        ],
+        "files": 1,
+        "passages": 860,
+        "indexing": false,
+        "indexedAt": "2026-12-08T06:00:00Z",
+        "error": null,
+        "size": 9800000
+       },
+       {
+        "id": "kb3",
+        "name": "הפרויקט של המשחק",
+        "folders": [
+         "D:\\Games\\Castle\\Assets\\Scripts"
+        ],
+        "urls": [
+         "https://github.com/example/castle/wiki"
+        ],
+        "files": 0,
+        "passages": 0,
+        "indexing": true,
+        "indexedAt": null,
+        "error": null
+       }
+      ],
+      "semantic": {
+       "active": "llamacpp/embeddinggemma-300m",
+       "usable": true,
+       "builtIn": true,
+       "model": {
+        "name": "embeddinggemma-300m",
+        "sizeGb": 0.3
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.knowledge"
+    },
+    {
+     "wait": ".kb-base"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "KnowledgeSearchHits",
+   "title": "חיפוש \"איך מקבלים את הכסף בחזרה\": \"חיפשתי: מדיניות החזרים\" ושתי תוצאות עם קובץ, עמוד ומאגר",
+   "titleEn": "Searching \"how do I get my money back\": \"Searched for: refund policy\" and two hits with file, page and base",
+   "route": "#/knowledge",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/knowledge",
+     "method": "GET",
+     "json": {
+      "bases": [
+       {
+        "id": "kb1",
+        "name": "מסמכי העבודה",
+        "description": "נהלים, חוזים ומדיניות ההחזרים של החברה",
+        "folders": [
+         "C:\\Users\\me\\Documents\\Work"
+        ],
+        "urls": [],
+        "files": 214,
+        "passages": 5120,
+        "embedded": 5120,
+        "indexing": false,
+        "indexedAt": "2026-12-08T19:42:00Z",
+        "error": null,
+        "size": 412000000
+       },
+       {
+        "id": "kb2",
+        "name": "מדריך Unity",
+        "description": "התיעוד הרשמי של Unity",
+        "folders": [],
+        "urls": [
+         "https://docs.unity3d.com/Manual/index.html"
+        ],
+        "files": 1,
+        "passages": 860,
+        "indexing": false,
+        "indexedAt": "2026-12-08T06:00:00Z",
+        "error": null,
+        "size": 9800000
+       },
+       {
+        "id": "kb3",
+        "name": "הפרויקט של המשחק",
+        "folders": [
+         "D:\\Games\\Castle\\Assets\\Scripts"
+        ],
+        "urls": [
+         "https://github.com/example/castle/wiki"
+        ],
+        "files": 0,
+        "passages": 0,
+        "indexing": true,
+        "indexedAt": null,
+        "error": null
+       }
+      ],
+      "semantic": {
+       "active": "llamacpp/embeddinggemma-300m",
+       "usable": true,
+       "builtIn": true,
+       "model": {
+        "name": "embeddinggemma-300m",
+        "sizeGb": 0.3
+       }
+      }
+     }
+    },
+    {
+     "url": "**/api/knowledge/search",
+     "method": "POST",
+     "json": {
+      "rewritten": "מדיניות החזרים",
+      "hits": [
+       {
+        "base": "מסמכי העבודה",
+        "source": "C:\\Users\\me\\Documents\\Work\\מדיניות החזרים 2026.pdf",
+        "page": 3,
+        "text": "לקוח רשאי לבטל עסקה תוך 14 ימים ממועד הרכישה ולקבל החזר מלא, בניכוי דמי ביטול של 5% או 100 ₪, הנמוך מביניהם.",
+        "score": 0.82
+       },
+       {
+        "base": "מסמכי העבודה",
+        "source": "C:\\Users\\me\\Documents\\Work\\שאלות נפוצות.docx",
+        "page": 1,
+        "text": "ההחזר מועבר לאמצעי התשלום המקורי בתוך 7 ימי עסקים.",
+        "score": 0.71
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.knowledge"
+    },
+    {
+     "wait": ".kb-base"
+    },
+    {
+     "fill": ".page.knowledge form.row input",
+     "value": "איך מקבלים את הכסף בחזרה"
+    },
+    {
+     "click": ".page.knowledge form.row button[type=submit]"
+    },
+    {
+     "wait": ".kb-hit"
+    },
+    {
+     "top": ".kb-rewritten"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "KnowledgeNewBase",
+   "title": "\"+ מאגר ידע חדש\": טופס עם שם, על מה זה, תיקיות ודפי אינטרנט (שורה לכל אחד), ו\"צור ואנדקס\" כבוי עד שיש שם ומקור",
+   "titleEn": "\"+ New knowledge base\": a form with name, what it's about, folders and web pages (one per line); \"Create and index\" off until a name and a source",
+   "route": "#/knowledge",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/knowledge",
+     "method": "GET",
+     "json": {
+      "bases": [
+       {
+        "id": "kb1",
+        "name": "מסמכי העבודה",
+        "description": "נהלים, חוזים ומדיניות ההחזרים של החברה",
+        "folders": [
+         "C:\\Users\\me\\Documents\\Work"
+        ],
+        "urls": [],
+        "files": 214,
+        "passages": 5120,
+        "embedded": 5120,
+        "indexing": false,
+        "indexedAt": "2026-12-08T19:42:00Z",
+        "error": null,
+        "size": 412000000
+       },
+       {
+        "id": "kb2",
+        "name": "מדריך Unity",
+        "description": "התיעוד הרשמי של Unity",
+        "folders": [],
+        "urls": [
+         "https://docs.unity3d.com/Manual/index.html"
+        ],
+        "files": 1,
+        "passages": 860,
+        "indexing": false,
+        "indexedAt": "2026-12-08T06:00:00Z",
+        "error": null,
+        "size": 9800000
+       },
+       {
+        "id": "kb3",
+        "name": "הפרויקט של המשחק",
+        "folders": [
+         "D:\\Games\\Castle\\Assets\\Scripts"
+        ],
+        "urls": [
+         "https://github.com/example/castle/wiki"
+        ],
+        "files": 0,
+        "passages": 0,
+        "indexing": true,
+        "indexedAt": null,
+        "error": null
+       }
+      ],
+      "semantic": {
+       "active": "llamacpp/embeddinggemma-300m",
+       "usable": true,
+       "builtIn": true,
+       "model": {
+        "name": "embeddinggemma-300m",
+        "sizeGb": 0.3
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.knowledge"
+    },
+    {
+     "wait": ".kb-base"
+    },
+    {
+     "click": ".page.knowledge > .row button.primary"
+    },
+    {
+     "wait": "form.kb-form"
+    },
+    {
+     "top": "form.kb-form"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "KnowledgeEmpty",
+   "title": "אין מאגרים: \"עוד אין מאגרים. צרו אחד מתיקיית מסמכים…\", חיפוש לפי משמעות כבוי עם \"הפעלת חיפוש לפי משמעות\" (0.3 GB), בלי שדה חיפוש",
+   "titleEn": "No bases: \"No knowledge bases yet…\", search by meaning off with \"Turn on search by meaning\" (0.3 GB), no search box",
+   "route": "#/knowledge",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/knowledge",
+     "method": "GET",
+     "json": {
+      "bases": [],
+      "semantic": {
+       "active": null,
+       "usable": false,
+       "builtIn": true,
+       "model": {
+        "name": "embeddinggemma-300m",
+        "sizeGb": 0.3
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.knowledge"
+    },
+    {
+     "wait": ".kb-sem"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "KnowledgeLoading",
+   "title": "המאגרים עוד נטענים (/api/knowledge מחכה): רק הכותרת, ההסבר ו\"+ מאגר ידע חדש\" — בלי כרטיס משמעות ובלי סימן טעינה עד שהנתונים מגיעים",
+   "titleEn": "Bases still loading (/api/knowledge is held): only the heading, explanation and \"+ New knowledge base\" — no meaning card and no loading sign until data arrives",
+   "route": "#/knowledge",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/knowledge",
+     "method": "GET",
+     "json": {
+      "bases": [
+       {
+        "id": "kb1",
+        "name": "מסמכי העבודה",
+        "description": "נהלים, חוזים ומדיניות ההחזרים של החברה",
+        "folders": [
+         "C:\\Users\\me\\Documents\\Work"
+        ],
+        "urls": [],
+        "files": 214,
+        "passages": 5120,
+        "embedded": 5120,
+        "indexing": false,
+        "indexedAt": "2026-12-08T19:42:00Z",
+        "error": null,
+        "size": 412000000
+       },
+       {
+        "id": "kb2",
+        "name": "מדריך Unity",
+        "description": "התיעוד הרשמי של Unity",
+        "folders": [],
+        "urls": [
+         "https://docs.unity3d.com/Manual/index.html"
+        ],
+        "files": 1,
+        "passages": 860,
+        "indexing": false,
+        "indexedAt": "2026-12-08T06:00:00Z",
+        "error": null,
+        "size": 9800000
+       },
+       {
+        "id": "kb3",
+        "name": "הפרויקט של המשחק",
+        "folders": [
+         "D:\\Games\\Castle\\Assets\\Scripts"
+        ],
+        "urls": [
+         "https://github.com/example/castle/wiki"
+        ],
+        "files": 0,
+        "passages": 0,
+        "indexing": true,
+        "indexedAt": null,
+        "error": null
+       }
+      ],
+      "semantic": {
+       "active": "llamacpp/embeddinggemma-300m",
+       "usable": true,
+       "builtIn": true,
+       "model": {
+        "name": "embeddinggemma-300m",
+        "sizeGb": 0.3
+       }
+      }
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.knowledge"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "KnowledgeError",
+   "title": "השרת נכשל (500 מ-/api/knowledge): ההודעה צפה עם השגיאה, הדף נשאר עם הכותרת ו\"+ מאגר ידע חדש\" בלבד; נבדק שוב כל 4 שניות",
+   "titleEn": "The server fails (500 from /api/knowledge): a toast with the error; the page keeps only the heading and \"+ New knowledge base\"; retried every 4 s",
+   "route": "#/knowledge",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/knowledge",
+     "method": "GET",
+     "json": {
+      "error": "knowledge index could not be read"
+     },
+     "status": 500
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.knowledge"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "KnowledgeSemanticFoundAndError",
+   "title": "מודל Embeddings נמצא ב-LM Studio (בלי הורדה), ומאגר עם שגיאת אינדקס באדום (\"התיקייה לא נמצאה\")",
+   "titleEn": "An embedding model found in LM Studio (no download), and a base with an index error in red (\"The folder was not found\")",
+   "route": "#/knowledge",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/knowledge",
+     "method": "GET",
+     "json": {
+      "bases": [
+       {
+        "id": "kb1",
+        "name": "מסמכי העבודה",
+        "description": "נהלים, חוזים ומדיניות ההחזרים של החברה",
+        "folders": [
+         "C:\\Users\\me\\Documents\\Work"
+        ],
+        "urls": [],
+        "files": 214,
+        "passages": 5120,
+        "embedded": 5120,
+        "indexing": false,
+        "indexedAt": "2026-12-08T19:42:00Z",
+        "error": null,
+        "size": 412000000
+       },
+       {
+        "id": "kb2",
+        "name": "מדריך Unity",
+        "description": "התיעוד הרשמי של Unity",
+        "folders": [
+         "D:\\Old\\Docs"
+        ],
+        "urls": [
+         "https://docs.unity3d.com/Manual/index.html"
+        ],
+        "files": 1,
+        "passages": 860,
+        "indexing": false,
+        "indexedAt": "2026-12-08T06:00:00Z",
+        "error": "התיקייה D:\\Old\\Docs לא נמצאה — אולי הכונן לא מחובר.",
+        "size": 9800000
+       }
+      ],
+      "semantic": {
+       "active": null,
+       "usable": false,
+       "builtIn": true,
+       "model": {
+        "name": "embeddinggemma-300m",
+        "sizeGb": 0.3
+       },
+       "found": {
+        "name": "nomic-embed-text-v2.Q8_0.gguf",
+        "source": "LM Studio"
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.knowledge"
+    },
+    {
+     "wait": ".kb-base .error"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "KnowledgeLongHebrew",
+   "title": "שם ותיאור ארוכים בעברית ונתיבים ארוכים: הכותרת והנתונים נשברים לשורות, הכפתורים עוברים שורה, בלי גלילה לצד ב-390 פיקסלים",
+   "titleEn": "A long Hebrew name and description and long paths: the title and figures wrap, the buttons move to a new line, no sideways scroll at 390 px",
+   "route": "#/knowledge",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/knowledge",
+     "method": "GET",
+     "json": {
+      "bases": [
+       {
+        "id": "kb9",
+        "name": "הארכיון המשפחתי: מסמכי הבית, הביטוחים, החוזים עם הקבלנים ותיעוד השיפוץ של המטבח",
+        "description": "כל מה שקשור לבית ברחוב הרצל — ביטוח מבנה ותכולה, חשבוניות, אחריות למכשירים, תוכניות האדריכלית והתכתבויות עם העירייה על היתר הבנייה",
+        "folders": [
+         "C:\\Users\\me\\Documents\\בית\\ביטוחים ואחריות\\2019-2026\\סרוקים מהמגירה בסלון",
+         "C:\\Users\\me\\OneDrive\\שיפוץ המטבח\\חוזים וחשבוניות"
+        ],
+        "urls": [
+         "https://www.example.gov.il/building-permits/application-status?file=2026-0042-herzl-street"
+        ],
+        "files": 1287,
+        "passages": 40211,
+        "embedded": 38900,
+        "indexing": false,
+        "indexedAt": "2026-12-08T18:10:00Z",
+        "error": null,
+        "size": 3200000000
+       }
+      ],
+      "semantic": {
+       "active": null,
+       "usable": false,
+       "builtIn": true,
+       "phase": "error",
+       "message": "ההורדה של embeddinggemma-300m נעצרה: אין מספיק מקום בדיסק C.",
+       "model": {
+        "name": "embeddinggemma-300m",
+        "sizeGb": 0.3
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.knowledge"
+    },
+    {
+     "wait": ".kb-base"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "KnowledgeEnglish",
+   "title": "הדף באנגלית: Knowledge, Search by meaning On, Folders / Web pages / Folders and web, Re-index / Edit / Delete",
+   "titleEn": "The page in English: Knowledge, Search by meaning On, Folders / Web pages / Folders and web, Re-index / Edit / Delete",
+   "route": "#/knowledge",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/knowledge",
+     "method": "GET",
+     "json": {
+      "bases": [
+       {
+        "id": "kb1",
+        "name": "Work documents",
+        "description": "Policies, contracts and the refund policy",
+        "folders": [
+         "C:\\Users\\me\\Documents\\Work"
+        ],
+        "urls": [],
+        "files": 214,
+        "passages": 5120,
+        "embedded": 5120,
+        "indexing": false,
+        "indexedAt": "2026-12-08T19:42:00Z",
+        "error": null,
+        "size": 412000000
+       },
+       {
+        "id": "kb2",
+        "name": "Unity manual",
+        "description": "Unity's official docs",
+        "folders": [],
+        "urls": [
+         "https://docs.unity3d.com/Manual/index.html"
+        ],
+        "files": 1,
+        "passages": 860,
+        "indexing": false,
+        "indexedAt": "2026-12-08T06:00:00Z",
+        "error": null,
+        "size": 9800000
+       },
+       {
+        "id": "kb3",
+        "name": "Game project",
+        "folders": [
+         "D:\\Games\\Castle\\Assets\\Scripts"
+        ],
+        "urls": [
+         "https://github.com/example/castle/wiki"
+        ],
+        "files": 0,
+        "passages": 0,
+        "indexing": true,
+        "indexedAt": null,
+        "error": null
+       }
+      ],
+      "semantic": {
+       "active": "llamacpp/embeddinggemma-300m",
+       "usable": true,
+       "builtIn": true,
+       "model": {
+        "name": "embeddinggemma-300m",
+        "sizeGb": 0.3
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.knowledge"
+    },
+    {
+     "wait": ".kb-base"
+    }
+   ]
+  }
+ ]
+}
