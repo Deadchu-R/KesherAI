@@ -63,6 +63,7 @@ export * from "./study-plan.js";
 export * from "./study-retention.js";
 export * from "./study-speech.js";
 export * from "./link-beacon.js";
+export * from "./kesher3d.js";
 export * from "./direct-path.js";
 export * from "./lan-first.js";
 export * from "./extension-sync.js";
