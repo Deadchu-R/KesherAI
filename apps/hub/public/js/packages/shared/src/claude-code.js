@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 /** The defaults (Roee, 2026-11-24). */
-export const CLAUDE_DEFAULTS = { enabled: true, askRun: true, dailyCap: 5, fiveHourMax: 80, weekMax: 85, model: "" };
+export const CLAUDE_DEFAULTS = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "" };
 /**
  * Whether the quota holds back a new Claude Code task: a window at or above its threshold that has not reset yet. A
  * missing window is unknown and holds nothing back (a usage-limit message from the CLI still stops the run).
