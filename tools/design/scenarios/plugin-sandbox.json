@@ -5,8 +5,8 @@
  "boards": [
   {
    "id": "PluginSandboxCard",
-   "title": "ארגז חול לתוספים בצ'אט: הכרטיס \"3 מתוך 8 לא בארגז חול\" (תוספים והרחבות עם תוכנות) ו\"פתיחה\"",
-   "titleEn": "Plugin sandbox in a chat: the card \"3 of 8 not sandboxed\" (plugins and extensions with programs) and Open",
+   "title": "ארגז חול בצ'אט: הכרטיס \"3 מתוך 8 לא בארגז חול\" (תוספים והרחבות .mcpb עם חתימת מפרסם) ו\"פתיחה\"",
+        "titleEn": "Sandbox in a chat: the card \"3 of 8 not sandboxed\" (plugins and .mcpb extensions with publisher signature) and Open",
    "route": "#/c/c71",
    "viewports": [
     "desktop",
@@ -75,7 +75,7 @@
         "callId": "c71k0",
         "name": "plugin_sandbox_status",
         "ok": true,
-        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off). Extensions: Files signed (Anthropic), Notes self-signed, Warehouse untrusted, Weather invalid signature, Todo unsigned.",
         "surface": {
          "kind": "plugin-sandbox",
          "data": {
@@ -92,7 +92,7 @@
         },
         "type": "assistant",
         "turn": 1,
-        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+        "text": "שניים מהתוספים בארגז חול, ו-notes-sync לא (כבוי בהגדרה). גם ההרחבות .mcpb מבודדות כעת: Files חתומה על ידי Anthropic, Notes בחתימה עצמית, Warehouse לא מהימנה, Weather עם חתימה שבורה ו-Todo ללא חתימה. הכול בכרטיס."
        }
       ]
      }
@@ -423,8 +423,8 @@
   },
   {
    "id": "PluginSandboxPanel",
-   "title": "ארגז חול בלוח הצד: ההגדרה \"פעיל (bwrap)\", כל תוסף עם \"בארגז חול\" / \"לא בארגז חול\" והסיבה, ומתג האינטרנט",
-   "titleEn": "Plugin sandbox side panel: the setting \"Active (bwrap)\", each plugin Sandboxed / Not sandboxed with why, and the network switch",
+   "title": "ארגז חול בלוח הצד: ההגדרה, תוספים והרחבות .mcpb עם חתימת מפרסם ובידוד, ומתג האינטרנט לכל אחד",
+        "titleEn": "Sandbox side panel: the setting, plugins and .mcpb extensions with publisher signature and sandbox badge, plus a network switch each",
    "route": "#/c/c71",
    "viewports": [
     "desktop",
@@ -493,7 +493,7 @@
         "callId": "c71k0",
         "name": "plugin_sandbox_status",
         "ok": true,
-        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off). Extensions: Files signed (Anthropic), Notes self-signed, Warehouse untrusted, Weather invalid signature, Todo unsigned.",
         "surface": {
          "kind": "plugin-sandbox",
          "data": {
@@ -510,7 +510,7 @@
         },
         "type": "assistant",
         "turn": 1,
-        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+        "text": "שניים מהתוספים בארגז חול, ו-notes-sync לא (כבוי בהגדרה). גם ההרחבות .mcpb מבודדות כעת: Files חתומה על ידי Anthropic, Notes בחתימה עצמית, Warehouse לא מהימנה, Weather עם חתימה שבורה ו-Todo ללא חתימה. הכול בכרטיס."
        }
       ]
      }
@@ -920,7 +920,7 @@
         "callId": "c71k0",
         "name": "plugin_sandbox_status",
         "ok": true,
-        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off). Extensions: Files signed (Anthropic), Notes self-signed, Warehouse untrusted, Weather invalid signature, Todo unsigned.",
         "surface": {
          "kind": "plugin-sandbox",
          "data": {
@@ -937,7 +937,7 @@
         },
         "type": "assistant",
         "turn": 1,
-        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+        "text": "שניים מהתוספים בארגז חול, ו-notes-sync לא (כבוי בהגדרה). גם ההרחבות .mcpb מבודדות כעת: Files חתומה על ידי Anthropic, Notes בחתימה עצמית, Warehouse לא מהימנה, Weather עם חתימה שבורה ו-Todo ללא חתימה. הכול בכרטיס."
        }
       ]
      }
@@ -1147,7 +1147,7 @@
         "callId": "c71k0",
         "name": "plugin_sandbox_status",
         "ok": true,
-        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off). Extensions: Files signed (Anthropic), Notes self-signed, Warehouse untrusted, Weather invalid signature, Todo unsigned.",
         "surface": {
          "kind": "plugin-sandbox",
          "data": {
@@ -1164,7 +1164,7 @@
         },
         "type": "assistant",
         "turn": 1,
-        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+        "text": "שניים מהתוספים בארגז חול, ו-notes-sync לא (כבוי בהגדרה). גם ההרחבות .mcpb מבודדות כעת: Files חתומה על ידי Anthropic, Notes בחתימה עצמית, Warehouse לא מהימנה, Weather עם חתימה שבורה ו-Todo ללא חתימה. הכול בכרטיס."
        }
       ]
      }
@@ -1346,7 +1346,7 @@
         "callId": "c71k0",
         "name": "plugin_sandbox_status",
         "ok": true,
-        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off). Extensions: Files signed (Anthropic), Notes self-signed, Warehouse untrusted, Weather invalid signature, Todo unsigned.",
         "surface": {
          "kind": "plugin-sandbox",
          "data": {
@@ -1363,7 +1363,7 @@
         },
         "type": "assistant",
         "turn": 1,
-        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+        "text": "שניים מהתוספים בארגז חול, ו-notes-sync לא (כבוי בהגדרה). גם ההרחבות .mcpb מבודדות כעת: Files חתומה על ידי Anthropic, Notes בחתימה עצמית, Warehouse לא מהימנה, Weather עם חתימה שבורה ו-Todo ללא חתימה. הכול בכרטיס."
        }
       ]
      }
@@ -1769,7 +1769,7 @@
         "callId": "c71k0",
         "name": "plugin_sandbox_status",
         "ok": true,
-        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off). Extensions: Files signed (Anthropic), Notes self-signed, Warehouse untrusted, Weather invalid signature, Todo unsigned.",
         "surface": {
          "kind": "plugin-sandbox",
          "data": {
@@ -1786,7 +1786,7 @@
         },
         "type": "assistant",
         "turn": 1,
-        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+        "text": "שניים מהתוספים בארגז חול, ו-notes-sync לא (כבוי בהגדרה). גם ההרחבות .mcpb מבודדות כעת: Files חתומה על ידי Anthropic, Notes בחתימה עצמית, Warehouse לא מהימנה, Weather עם חתימה שבורה ו-Todo ללא חתימה. הכול בכרטיס."
        }
       ]
      }
@@ -1958,7 +1958,7 @@
         "callId": "c71k0",
         "name": "plugin_sandbox_status",
         "ok": true,
-        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off). Extensions: Files signed (Anthropic), Notes self-signed, Warehouse untrusted, Weather invalid signature, Todo unsigned.",
         "surface": {
          "kind": "plugin-sandbox",
          "data": {
@@ -1975,7 +1975,7 @@
         },
         "type": "assistant",
         "turn": 1,
-        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+        "text": "שניים מהתוספים בארגז חול, ו-notes-sync לא (כבוי בהגדרה). גם ההרחבות .mcpb מבודדות כעת: Files חתומה על ידי Anthropic, Notes בחתימה עצמית, Warehouse לא מהימנה, Weather עם חתימה שבורה ו-Todo ללא חתימה. הכול בכרטיס."
        }
       ]
      }
@@ -2201,7 +2201,7 @@
         "callId": "c71k0",
         "name": "plugin_sandbox_status",
         "ok": true,
-        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off). Extensions: Files signed (Anthropic), Notes self-signed, Warehouse untrusted, Weather invalid signature, Todo unsigned.",
         "surface": {
          "kind": "plugin-sandbox",
          "data": {
@@ -2218,7 +2218,7 @@
         },
         "type": "assistant",
         "turn": 1,
-        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+        "text": "שניים מהתוספים בארגז חול, ו-notes-sync לא (כבוי בהגדרה). גם ההרחבות .mcpb מבודדות כעת: Files חתומה על ידי Anthropic, Notes בחתימה עצמית, Warehouse לא מהימנה, Weather עם חתימה שבורה ו-Todo ללא חתימה. הכול בכרטיס."
        }
       ]
      }
@@ -2422,7 +2422,7 @@
         "callId": "c71k0",
         "name": "plugin_sandbox_status",
         "ok": true,
-        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off).",
+        "output": "Sandbox on (bwrap). 2 plugins sandboxed, notes-sync not sandboxed (setting off). Extensions: Files signed (Anthropic), Notes self-signed, Warehouse untrusted, Weather invalid signature, Todo unsigned.",
         "surface": {
          "kind": "plugin-sandbox",
          "data": {
@@ -2439,7 +2439,7 @@
         },
         "type": "assistant",
         "turn": 1,
-        "text": "שניים מהתוספים בארגז חול. notes-sync לא, כי הוא כבוי בהגדרה. הכול בכרטיס."
+        "text": "שניים מהתוספים בארגז חול, ו-notes-sync לא (כבוי בהגדרה). גם ההרחבות .mcpb מבודדות כעת: Files חתומה על ידי Anthropic, Notes בחתימה עצמית, Warehouse לא מהימנה, Weather עם חתימה שבורה ו-Todo ללא חתימה. הכול בכרטיס."
        }
       ]
      }
