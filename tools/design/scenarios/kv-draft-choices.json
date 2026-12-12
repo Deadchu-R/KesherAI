@@ -1,0 +1,195 @@
+{
+  "group": "מודלים · Models",
+  "now": "2026-12-12T04:07:00Z",
+  "boards": [
+    {
+      "id": "KvDraftChoicesDialog",
+      "title": "מודלים › ⚙ הגדרות טעינה: בחירות KV ו-MTP בטיוטה (לא נשמרות עד השמירה), המלצת 8 ביט, אזהרת 4 ביט, וכפתורי MTP רק כשהמנוע תומך",
+      "titleEn": "Models › ⚙ Load settings: KV and MTP draft choices (unsaved until save), 8-bit advice, 4-bit warning, and MTP buttons only when the engine supports it",
+      "route": "#/models",
+      "shot": {
+        "desktop": ".load-settings"
+      },
+      "height": {
+        "desktop": 720,
+        "phone": 1400
+      },
+      "steps": [
+        {
+          "wait": ".icon-btn[aria-label]"
+        },
+        {
+          "click": ".icon-btn[aria-label]"
+        },
+        {
+          "wait": ".load-settings [data-testid=kv-draft]"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".icon-btn[aria-label]"
+        },
+        {
+          "click": ".icon-btn[aria-label]"
+        },
+        {
+          "wait": ".load-settings [data-testid=kv-draft]"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/models/local",
+          "json": [
+            {
+              "path": "D:/Models/chat/Qwen4-35B-A3B-Q4_K_M.gguf",
+              "name": "Qwen4-35B-A3B-Q4_K_M.gguf",
+              "size": 22548578304,
+              "source": "KesherAI",
+              "gguf": true
+            }
+          ]
+        },
+        {
+          "url": "**/api/models/load-settings*",
+          "json": {
+            "settings": {
+              "ctx": 32768,
+              "kv": "q4_0",
+              "cpuMoe": 22
+            },
+            "sampling": {
+              "state": "none"
+            }
+          }
+        },
+        {
+          "url": "**/api/models/spec-support",
+          "json": {
+            "specType": true,
+            "mtp": true,
+            "mtpHead": true,
+            "known": true
+          }
+        },
+        {
+          "url": "**/api/hardware",
+          "json": {
+            "platform": "win32",
+            "ramTotal": 103079215104,
+            "gpus": [
+              {
+                "name": "RTX 3090",
+                "vramTotal": 25769803776
+              }
+            ],
+            "unifiedMemory": false
+          }
+        },
+        {
+          "url": "**/api/downloads",
+          "json": []
+        }
+      ]
+    },
+    {
+      "id": "KvDraftChoicesNoSupport",
+      "title": "מודלים › ⚙ הגדרות טעינה: MTP מושבת כשהמנוע לא תומך, עם הסבר בעברית ובאנגלית מתחת לכפתורים",
+      "titleEn": "Models › ⚙ Load settings: MTP disabled when the engine does not support it, with a Hebrew and English explanation below the buttons",
+      "route": "#/models",
+      "shot": {
+        "desktop": ".load-settings"
+      },
+      "height": {
+        "desktop": 720,
+        "phone": 1400
+      },
+      "steps": [
+        {
+          "wait": ".icon-btn[aria-label]"
+        },
+        {
+          "click": ".icon-btn[aria-label]"
+        },
+        {
+          "wait": ".load-settings [data-testid=draft-why]"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".icon-btn[aria-label]"
+        },
+        {
+          "click": ".icon-btn[aria-label]"
+        },
+        {
+          "wait": ".load-settings [data-testid=draft-why]"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/models/local",
+          "json": [
+            {
+              "path": "D:/Models/chat/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+              "name": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+              "size": 1921535180,
+              "source": "KesherAI",
+              "gguf": true
+            }
+          ]
+        },
+        {
+          "url": "**/api/models/load-settings*",
+          "json": {
+            "settings": {
+              "ctx": 8192,
+              "kv": "f16"
+            },
+            "sampling": {
+              "state": "none"
+            }
+          }
+        },
+        {
+          "url": "**/api/models/spec-support",
+          "json": {
+            "specType": false,
+            "mtp": false,
+            "mtpHead": false,
+            "known": true
+          }
+        },
+        {
+          "url": "**/api/hardware",
+          "json": {
+            "platform": "win32",
+            "ramTotal": 103079215104,
+            "gpus": [
+              {
+                "name": "RTX 3090",
+                "vramTotal": 25769803776
+              }
+            ],
+            "unifiedMemory": false
+          }
+        },
+        {
+          "url": "**/api/downloads",
+          "json": []
+        }
+      ]
+    }
+  ]
+}
