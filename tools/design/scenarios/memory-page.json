@@ -1,6 +1,7 @@
 {
  "group": "זיכרון · Memory",
- "now": "2026-12-12T01:00:00Z",
+ "now": "2026-12-12T13:11:00Z",
+ "note": "Updated 2026-12-12 after commit 8e825b8 reverted the SQLite app_memories store (r-20261206-102). The page is back to the topic-based design; boards below match the current MemoryPage.tsx on main.",
  "mocks": [],
  "boards": [
   {
