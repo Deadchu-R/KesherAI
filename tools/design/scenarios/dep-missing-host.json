@@ -1,6 +1,6 @@
 {
  "group": "צ'אט · Install offer",
- "now": "2026-12-10T10:00:00Z",
+ "now": "2026-12-12T12:44:00Z",
  "mocks": [],
  "boards": [
   {
@@ -10,8 +10,8 @@
    ],
    "locale": "he",
    "id": "DepHostDefault",
-   "title": "לימודים: /api/study/progress עונה 424 KESHER_DEP_MISSING — הכרטיס \"חזרות מרווחות צריך הורדה קטנה אחת\" צף בתחתית, עם התקנה וסגירה",
-   "titleEn": "Study: /api/study/progress answers 424 KESHER_DEP_MISSING; the \"Spaced repetition needs one small download\" card floats at the bottom",
+   "title": "לימודים: /api/study/progress עונה 424 KESHER_DEP_MISSING — הכרטיס \"חזרות מרווחות צריך הורדה קטנה אחת\" עם גודל ופעולה עצמאית",
+   "titleEn": "Study: /api/study/progress answers 424 KESHER_DEP_MISSING; the card shows size and acts by itself (no model turn)",
    "route": "#/study",
    "height": {
     "desktop": 800,
@@ -88,8 +88,8 @@
    ],
    "locale": "he",
    "id": "DepHostTwoParts",
-   "title": "שני חלקים חסרים באותו דף (חזרות מרווחות ו-ייצוא Word): שני כרטיסים זה מעל זה, כל אחד עם סגירה משלו; אף אחד לא מכסה את סרגל התפריט",
-   "titleEn": "Two parts missing on one page (Spaced repetition and Word export): two cards stacked, each with its own Close; neither covers the menu bar",
+   "title": "שני חלקים חסרים באותו דף (חזרות מרווחות ו-ייצוא Word): שני כרטיסים זה מעל זה, כל אחד עם סגירה משלו",
+   "titleEn": "Two parts missing on one page (Spaced repetition and Word export): two cards stacked, each with its own Close",
    "route": "#/study",
    "height": {
     "desktop": 900,
@@ -238,8 +238,8 @@
    ],
    "locale": "he",
    "id": "DepHostLoading",
-   "title": "424 הגיע אבל פרטי החלק עוד לא (/api/installables/dep-fsrs מחכה): המארח מציג כרטיס ריק עם \"…\" בלבד ובלי סגירה",
-   "titleEn": "The 424 arrived but the part's facts have not (/api/installables/dep-fsrs is held): the host shows an empty card with only \"…\" and no Close",
+   "title": "424 הגיע אבל פרטי החלק עוד לא (/api/installables/dep-fsrs מחכה): כרטיס ריק עם \"…\" בלבד ובלי סגירה",
+   "titleEn": "The 424 arrived but the part's facts have not (/api/installables/dep-fsrs is held): empty card with only \"…\" and no Close",
    "route": "#/study",
    "height": {
     "desktop": 800,
@@ -384,8 +384,8 @@
    ],
    "locale": "he",
    "id": "DepHostInstalling",
-   "title": "בלחיצה על התקנה מהטלפון: \"מתקין את חזרות מרווחות…\" עם פס 65%, וסגירה עדיין זמינה; ההתקנה רצה במחשב",
-   "titleEn": "Install pressed from the phone: \"Installing Spaced repetition…\" with a 65% bar, Close still there; the install runs on the PC",
+   "title": "בלחיצה על התקנה: \"מתקין את חזרות מרווחות…\" עם פס 65% וגודל, וסגירה עדיין זמינה; ההתקנה רצה במחשב",
+   "titleEn": "Install pressed: \"Installing Spaced repetition…\" with a 65% bar and size, Close still there; the install runs on the PC",
    "route": "#/study",
    "height": {
     "desktop": 800,
@@ -462,9 +462,88 @@
     "phone"
    ],
    "locale": "he",
+   "id": "DepHostFailed",
+   "title": "התקנה נכשלה: \"ההתקנה לא הצליחה, ושום דבר לא שונה.\" וכפתור \"לנסות שוב\" במקום \"התקנה\"",
+   "titleEn": "Install failed: \"The install did not work, and nothing was changed.\" with a Try again button instead of Install",
+   "route": "#/study",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/study",
+     "method": "GET",
+     "json": {
+      "courses": []
+     }
+    },
+    {
+     "url": "**/api/study/week",
+     "method": "GET",
+     "json": {
+      "counts": {},
+      "days": 0,
+      "streak": 0,
+      "badges": [],
+      "rose": [],
+      "dropped": []
+     }
+    },
+    {
+     "url": "**/api/study/progress",
+     "method": "GET",
+     "status": 424,
+     "json": {
+      "error": "Spaced repetition is not installed",
+      "errorHe": "חזרות מרווחות לא מותקן",
+      "code": "KESHER_DEP_MISSING",
+      "installId": "dep-fsrs",
+      "pkg": "ts-fsrs"
+     }
+    },
+    {
+     "url": "**/api/installables/dep-fsrs",
+     "method": "GET",
+     "json": {
+      "id": "dep-fsrs",
+      "he": "חזרות מרווחות",
+      "en": "Spaced repetition",
+      "aboutHe": "מתזמן כרטיסי לימוד לפי מתי כדאי לחזור עליהם.",
+      "aboutEn": "Schedules study cards for when you should review them.",
+      "sizeMb": 0.4,
+      "where": "C:/Users/me/AppData/Local/KesherAI/deps",
+      "changeHref": "#/parts",
+      "ready": false,
+      "busy": false,
+      "error": "network timeout"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".dep-host .dep-card"
+    },
+    {
+     "wait": ".dep-host .dep-card.failed"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
    "id": "DepHostReadyLongHebrew",
-   "title": "אחרי התקנה עם שם ארוך בעברית (\"קריאת טקסט מתמונות (OCR)\"): \"… מותקן\" ו\"אפשר לנסות שוב עכשיו.\", הכותרת נשברת לשורות בטלפון",
-   "titleEn": "Installed, with a long Hebrew name (\"Reading text from pictures (OCR)\"): \"… is installed\" and \"You can try again now.\"; the title wraps on the phone",
+   "title": "אחרי התקנה עם שם ארוך בעברית (OCR): \"… מותקן\" ו\"אפשר לנסות שוב עכשיו.\", הכותרת נשברת לשורות בטלפון",
+   "titleEn": "Installed, with a long Hebrew name (OCR): \"… is installed\" and \"You can try again now.\"; the title wraps on the phone",
    "route": "#/study",
    "height": {
     "desktop": 800,
