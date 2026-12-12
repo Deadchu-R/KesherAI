@@ -1,0 +1,196 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-12T13:28:00+02:00",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "id": "MediaSurfaceVideoCard",
+   "title": "כרטיס וידאו בצ'אט: פוסטר מה-sprite, אורך, ▶ לניגון הפרוקסי במקום ו\"פתיחה ›\" לפאנל; \"מכין…\" עד שה-proxy מוכן",
+   "titleEn": "Video card in chat: poster from the sprite, length, ▶ plays the proxy in place and \"Open ›\" opens the panel; \"Preparing…\" until the proxy is ready",
+   "route": "#/c/c9",
+   "height": { "desktop": 800, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c9",
+     "method": "GET",
+     "json": {
+      "id": "c9",
+      "projectId": null,
+      "title": "קליפ של שועל ביער",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "30m" },
+      "updatedAt": { "$ago": "2m" },
+      "messageCount": 4,
+      "session": { "id": "c9", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+      "events": [
+       { "seq": 1, "at": { "$ago": "5m" }, "type": "user", "text": "תכין לי קליפ קצר של שועל רץ ביער ותפתח אותו" },
+       { "seq": 2, "at": { "$ago": "4m" }, "type": "tool_call", "callId": "o1c", "name": "open_in_chat", "input": { "path": "shared/fox-run.mp4" } },
+       { "seq": 3, "at": { "$ago": "4m" }, "type": "tool_result", "callId": "o1c", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: shared/fox-run.mp4\nThe user sees it in the side panel, in the installed tool for its type (or is offered to install that tool)." },
+       { "seq": 4, "at": { "$ago": "3m" }, "type": "assistant", "turn": 1, "text": "הקליפ נוצר ופתוח בצד." }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/c9/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+    {
+     "url": "**/api/media/prep",
+     "method": "POST",
+     "json": { "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "state": "done", "kind": "video", "duration": 42, "ready": { "proxy": true, "sprite": true, "peaks": true }, "sprite": { "cols": 5, "rows": 2, "w": 160, "h": 90, "every": 4.2, "count": 10 }, "peaks": { "rate": 8000, "perColumn": 256, "columns": 900 } }
+    },
+    {
+     "url": "**/api/media/prep/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "method": "GET",
+     "json": { "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "state": "done", "kind": "video", "duration": 42, "ready": { "proxy": true, "sprite": true, "peaks": true }, "sprite": { "cols": 5, "rows": 2, "w": 160, "h": 90, "every": 4.2, "count": 10 }, "peaks": { "rate": 8000, "perColumn": 256, "columns": 900 } }
+    },
+    { "url": "**/api/media/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1/proxy", "body": "", "contentType": "video/mp4" },
+    { "url": "**/api/media/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1/sprite", "bodyBase64": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAC0AyADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDnKKSiu/lOAWikoo5QFopKKOUBaKSijlAWikoo5QFopKKOUBaKSijlAWikoo5QFopKKOUBaKSijlAiopaKuxpYSiloosFhKKWiiwWEopaKLBYSiloosFhKKWiiwWEopaKLBYSiloosFhKKWiiwWEopaKLBYgxRilxRirsa2ExRilxRiiwWExRilxRiiwWExRilxRiiwWExRilxRiiwWExRilxRiiwWExRilxRiiwWExRilxRiiwWExRilxRiiwWIcUYp+KMVVjWwzFGKfijFFgsMxRin4oxRYLDMUYp+KMUWCwzFGKfijFFgsMxRin4oxRYLDMUYp+KMUWCwzFGKfijFFgsMxRin4oxRYLDMUYp+KMUWCwYoxUmKMVNjblI8UYqTFGKLBykeKMVJijFFg5SPFGKkxRiiwcpHijFSYoxRYOUjxRipMUYosHKR4oxUmKMUWDlI8UYqTFGKLBykeKMVJijFFg5SPFGKkxRiiwcpZooopcp5gUUUUcoBRRRRygFFFFHKAUUUUcoBRRRRygFFFFHKAUUUUcoBRRRRygFFFFHKBHRS0VVjawlFLRRYLCUUtFFgsJRS0UWCwlFLRRYLCUUtFFgsJRS0UWCwlFLRRYLCUUtFFgsJRS0UWCxFijFOxRiqsbWG4oxTsUYosFhuKMU7FGKLBYbijFX4tI1CVdy2rgA4+bCn8jUNzZXNqf38LoM4yRxn69Km6KdOSV2itijFOxRiqsTYbijFOxRiiwWG4oxTsUYosFhuKMU7FGKLBYbijFOxRiiwWG4oxTsUYosFiPFGKfijFOxtYZijFPxRiiwWGYoxT8UYosFhmKlgtZ7ltsELyHIB2jgZ9T2qfTrJr67WEfd+85zjC967OCCK3jEcEaoo7Adf8awq1eTRbm9HD8+r2OOk0XUY0LtasQP7pDH8gc1SZGRirKVYHBBGCDXoVZusaYl7AzxRqLkcqw43ex9eKzhiLu0jSphEleJx2KMU/FGK67HJYZijFPxRiiwWGYoxT8UYosFhmKMU/FGKLBYZijFPxRiiwWFxRin4oxUG3KMxRin4oxQHKMxRin4oxQHKMxRin4oxQHKMxRin4oxQHKMxRin4oxQHKMxRin4oxQHKMxRin4oxQHKMxRin4oxQHKOoooq7Hk2Ciirkel30q7ltnAzj5sKf1osOMJS2VynRU1xaXFsf38LoM4yRx+fSoaLA4tOzCiiiiwrBRRRRYLBRRRRYLBRRRRYLBRRRRYLBRRRRYLBRRRRYLCUUtFOxvYSilqzp1m17drEPu/ec5xhe9Kw4xcnZEUFtPcNtgidzkA7RwM+p7VYk0jUI0LtbMQP7pDH8ga66CCK3jEcMaoo7Af5zUlZ856EcDG3vPU4FlZWKspDA4II5BpK63V9MS8gZ4o1FwOQ3Td7H14rk6uLucdag6UrMSiloqrGVhKKWiiwWEopaKLBYSiloosFhKKWiiwWEopaKLBYZijFOxRiixtYbijFOxRiiwWG4rpdC0xI4FubiNWkfDJnnaOoP1/z61zmK7xVCqFUAKBgADgCsazaVjrwtNOTb6C02SNJUKSIrqeqsMg06iuY7zkNY0/7DdfIP3MnKc5x6is/FdP4lVTYxtgbhKADjkDB/wFc1iuym+aNzy69NRm0huKMU7FGKuxjYbijFOxRiiwWG4oxTsUYosFhuKMU7FGKLBYbijFOxRiiwWG4oxTsUYpm9huKMU7FGKAsNxRinYoxQFjb8Lqu65bA3AKAccgc/4CugrkNKuvsV6sjAFGGx89gSOa65WDKGUgqRkEdDXBiItTv3O7DtclhaKKqalerZWxf5TIeEU9z/APWrBJydkbNpK7OTvUVb64VVAUSsAAOAM1DinYoxXqpWR5jV2NxRinYoxTFYbijFOxRigLDcUYp2KMUBYbijFOxRigLDsUYp+KMVB0WGYoxT8UYoCwzFGKfijFAWGYoxT8UYoCwzFGKfircem3ki5W3YDOPmwv8AOk5KO7BRb2KOKMVZntJ7c/vomUZxnHH59KhxQmnqg5RmKMU/FGKYWGYoxT8UYoCwzFGKfijFAWGYoxT8UYoCxHRSUVvY8Q6TRNOSOBbmdFaR8Mmedo6g/WtikVQqhVACgYAHQUtc7dz3KdNU48qGuiSIUkRXU9QwyDXKavY/Yrn5B+5k5TnOPUV1tY/iRR9hjbA3CQAHv0P+FVDcxxVNSpt9Uc5RSUVtY8kWikoosAtFJRRYBaKSiiwC0UlFFgFopKKLALRSUUWAWilopWOiwlb3hdRuuWIG4BQDjkDn/AVhVc0q8FlerIwBRhscnsCRz+lTKN0a0JKNRNnY0UisGUMpBUjIIPBFLXKewFcReqFvrhVACiVgABwBmur1K9WxtS/ymQ8Ip7n/AOtXHVtSj1ODGSTtESiloraxw2EopaKLBYSiloosFhKKWiiwWEopaKLBYSiloosFgxRinYoxSsdFhuKMU7FGKLBYbiuo0S9W4tFhbaJIQFwO6jof8/1rmcUqkqwZSQwOQR1FROnzqxpSm6budxRXMx65eouG8uQ56svP6YqC71K6u1KSOBGSDsUYH+Nc6w8rnW8TG2hJrl6t3chI9pjiyAw/iJxn+VZuKdijFdUYqKsjik3J3Y3FGKdijFOxNhuKMU7FGKLBYbijFOxRiiwWG4oxTsUYosFhuKMU7FGKLBYTFGKfijFI6LDMUYp+KMUBYZijFPxRigLDMVZtL24tMiF8KTkqRkGocUYpOKaswV1qjRfXLxkKqIkJ/iVTkfmazpXeaVpJWLOxySaMUYpRpxjshtuW7GYoxT8UYqhWGYoxT8UYoCwzFGKfijFAWGYoxT8UYoCwzFGKfijFAWH4oxT8UYqTo5RmKMU/FGKA5RmKMU/FGKA5RmKMU/FGKA5TZ0mwRIhPMgLtgpnnaOx+talIAFUKoAAGAB2pa8WpNzldnQlZWEdFkUq6hlPUEZFc3qdl9luPkH7p+U5zj1FdLWbrig2qHAyHwD+BrXDTcZpdGTON0YOKMU/FGK9Ux5RmKMU/FGKA5RmKMU/FGKA5RmKMU/FGKA5TM+2W/wDz0/Q0fbLf/np+hrKorh+v1Oy/r5nicqO303xJp62SR3M4jeMbBhGOQBwe", "contentType": "image/jpeg" }
+   ],
+   "steps": [{ "wait": ".media-card" }, { "waitMs": 600 }]
+  },
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "id": "MediaSurfaceSoundCard",
+   "title": "כרטיס סאונד בצ'אט: גל קול מ-peaks, אורך, ▶/❚❚ לניגון ו\"פתיחה ›\"; הכרטיס מכין את הקובץ רק כשהוא קרוב למסך",
+   "titleEn": "Sound card in chat: waveform from peaks, length, ▶/❚❚ to play and \"Open ›\"; the card prepares the file only when it is near the screen",
+   "route": "#/c/c10",
+   "height": { "desktop": 800, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c10",
+     "method": "GET",
+     "json": {
+      "id": "c10",
+      "projectId": null,
+      "title": "מנגינה למסך הפתיחה",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "30m" },
+      "updatedAt": { "$ago": "2m" },
+      "messageCount": 4,
+      "session": { "id": "c10", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+      "events": [
+       { "seq": 1, "at": { "$ago": "5m" }, "type": "user", "text": "תכין לי מנגינה קצרה למסך הפתיחה ותפתח אותה" },
+       { "seq": 2, "at": { "$ago": "4m" }, "type": "tool_call", "callId": "o1c", "name": "open_in_chat", "input": { "path": "shared/fox-theme.mp3" } },
+       { "seq": 3, "at": { "$ago": "4m" }, "type": "tool_result", "callId": "o1c", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: shared/fox-theme.mp3\nThe user sees it in the side panel, in the installed tool for its type (or is offered to install that tool)." },
+       { "seq": 4, "at": { "$ago": "3m" }, "type": "assistant", "turn": 1, "text": "המנגינה מוכנה ופתוחה בצד." }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/c10/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+    {
+     "url": "**/api/media/prep",
+     "method": "POST",
+     "json": { "id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "state": "done", "kind": "audio", "duration": 75, "ready": { "proxy": true, "sprite": false, "peaks": true }, "peaks": { "rate": 8000, "perColumn": 256, "columns": 900 } }
+    },
+    {
+     "url": "**/api/media/prep/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+     "method": "GET",
+     "json": { "id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "state": "done", "kind": "audio", "duration": 75, "ready": { "proxy": true, "sprite": false, "peaks": true }, "peaks": { "rate": 8000, "perColumn": 256, "columns": 900 } }
+    },
+    { "url": "**/api/media/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2/peaks", "bodyBase64": "eIh3iXWLdIxzjXOMdIx2ineId4l2inSMc4xzjXSMdYt3iXiId4l1i3SMc410jHSMdop3iHeJdop0jHOMc410jHWLd4l4iHaJdYt0jHONdIx0jHaKeIh3iXaKdIxzjHONdIx1i3eJeIh2iXWLdIxzjXSMdIx2iniId4l2inSMc4xzjXSMdYt3iXiIdop1i3SMId4j3SnWNMxBvz/BMs4o2CLdId4l2i7ROsVGujjILNMk2yHeI90p1jTLQb4+wTLOKNgi3SHeJdou0TvFRbo4yCzTJNsh3iPdKdY0y0K+PsExzifYIt0h3ibaL9E7xUW7N8gs0yTbId4j3CrWNMtCvj7CMc4n2CLeId4m2i/RO8RFuzfILNQk2yHeI9wq1jXLQr0+wjHOJ9gi3iHeJtkv0DvERbs3ySvUJNwh3iPcKtU1ykK9PcIxzyfYIt4h3ibZL9A8xES7N8kr1CTcId4j3CrVNcpDvT3CMc8n2CLeId4m2S/QPMREvDbJK9Qk3CHeI9wq1TXKQ709wzDPJ9kh3iHeJtkw0DzDRLw2ySvUI9wh3iPcKtU2ykO8PcMwzyfZId4h3ibZMNA8w0O8Nskr1SPcId4j3CvVNspDvDzDMM8m2SHeId4m2TDPPcNDvDbKK9Uj3CHeI9wr1DbJRLw8wzDQJtkh3iHeJ9kwzz3DQ702yirVI9wh3iPcK9Q2yUS8PMQv0CbZId4i3ifZMM89wkO9Ncoq1SPcId4k3CvUN8lEuzzEL9Am2SHeIt4n2DHPPcJCvTXKKtUj3CHeJNwr1DfJRLs7xC/QJtkh3iLeJ9gxzz7CQr01yyrVI9wh3iTbLNQ3yEW7O8Qv0CbaId4i3ifYMc4+wkK+Ncsq1iPcId4k2yzUN8hFuzvFL9Em2iHeIt4n2DHOPsFCvjTLKtYj3SHeJNss0zfIRbo7xS7RJtoh3iLdJ9gxzj7BQb40yynWYZ9gn2GeZJxomGyTaZdlm2KeYJ9hn2OdZppqlmuVZ5ljnWGfYJ9hnmScaJhtk2mXZZtinmCfYZ9jnWaaapZrlWeZY51hn2CfYZ5knGiYbZNpl2WbYp5gn2GfY51mmmqVa5VmmWOdYZ9gn2GeZJxomG2TaZdlm2KeYJ9hn2OdZppqlWuVZpljnWGfYJ9inmSbaJhtk2iXZJtinmCfYZ9jnWaaa5VrlWaZY51hn2CfYp5km2iYO8Qr1B3iE+0O8Q/wF+gj3DPMM8wj3BfoD/AO8RPtHeMr1DvEK9Ud4xLtDvEQ8BfoJNwzzDPNI9wX6A/wDvET7B3iK9Q7xCrVHOMS7Q7xEPAX6CTbNMwyzSPcF+kP8A7xE+wd4izUO8Uq1RzjEu0O8RDvF+gk2zTMMs0j3RbpD/AO8RPsHeIs0zrFKtUc4xLtDvEQ7xjoJNs0yzLOIt0W6Q/wDvET7B7iLNM6xSrWHOQS7Q7xEO8Y5yXbNcsyziLdFukP8A7xE+we4SzTOsYp1hvkEu0O8RDvGOcl2jXLMc4i3RbpD/AO8RPsHuEt0znGKdYb5BLuDvEQ7xjnJdo1yjHOIt4W6g/wDvEU7B7hLdI5xinXG+QS7g7xEO8Y5yXaNcoxzyHeFeoP8A7xFOsf4S3SOcco1xvkEe4O8RDvGecm2jbKMM8h3hXqD/AO8RTrH+Au0jnHKNcb5RHuDvEQ7xnmJtk2yTDPId4V6g/wDvEU6x/gLtE4xyjXGuUR7g7xEO8Z5ibZNskw0CHfFeoP8A7xFOsf4C7ROMgo2BrlEe4O8RHvGeYn2TfJL9Ag3xXqD/EO8RTrIOAv0TjIJ9ga5RHuDvER7hnmJ9g3yC/QIN8V6w/xDvEU6yDfL9E3yCfYGuYR7g7xEe4a5ifYN8gv0SDfFOsO8Q/xFesg3y/QN8gn2BnmEe4O8RHuGuUn2DjIL9Eg4BTrDvEP8RXqIN8v0DfJJ9kZ5hHvDvER7hrlKNg4yC7RH+AU6w7xD/AV6iHfMNA2ySbZGeYQ7w7xEe4a5SjXOMcu0R/gFOsO8Q/wFeoh3jDPNskm2RnmEO8O8RHuG+Uo1znHZZtgoFykWqZapVyjYJ9lmmeZYp5eolulWqZbpV6hY51omGSbYKBcpFqmWqVco2CfZppnmWKeXaJbpVqmW6VeoWOdaJdkm1+gXKRaplqlXaNhn2aaZ5linl2iW6VaplukXqFjnWiXZJxfoFykWqZapV2jYZ9mmmeZYp5dolulWqZbpF6hY51pl2ScX6BcpFqmWqVdo2GfZppnmWKeXaJbpVqmW6RfoWOdaZdknF+hXKRaplqlXaNhn2aaZ5lhnl2jW6VaplukX6FjnGmXZJxfoVykWqZapV2jYZ9mmmeZYZ5do1ulWqZbpF+hY5xpl2ScX6FcpFqmWqVdo2GfZppnmWGeXaNbpVqmW6RfoWSc", "contentType": "application/octet-stream" },
+    { "url": "**/api/media/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2/proxy", "body": "", "contentType": "audio/mp4" }
+   ],
+   "steps": [{ "wait": ".media-card" }, { "waitMs": 600 }]
+  },
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "id": "MediaSurfaceVideoPanel",
+   "title": "פאנל וידאו: נגן פרוקסי, ציר זמן עם סימון קטע בגרירה, [ ] לסימון, ▶ לקטע, שאלה על הקטע, ✂ חיתוך, ✎ עריכה בטלפון ועורך מלא",
+   "titleEn": "Video panel: proxy player, timeline with drag-to-mark range, [ ] to mark, ▶ for the range, ask about the range, ✂ trim, ✎ edit on phone and full editor",
+   "route": "#/c/c9",
+   "height": { "desktop": 800, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c9",
+     "method": "GET",
+     "json": {
+      "id": "c9",
+      "projectId": null,
+      "title": "קליפ של שועל ביער",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "30m" },
+      "updatedAt": { "$ago": "2m" },
+      "messageCount": 4,
+      "session": { "id": "c9", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+      "events": [
+       { "seq": 1, "at": { "$ago": "5m" }, "type": "user", "text": "תכין לי קליפ קצר של שועל רץ ביער ותפתח אותו" },
+       { "seq": 2, "at": { "$ago": "4m" }, "type": "tool_call", "callId": "o1c", "name": "open_in_chat", "input": { "path": "shared/fox-run.mp4" } },
+       { "seq": 3, "at": { "$ago": "4m" }, "type": "tool_result", "callId": "o1c", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: shared/fox-run.mp4\nThe user sees it in the side panel, in the installed tool for its type (or is offered to install that tool)." },
+       { "seq": 4, "at": { "$ago": "3m" }, "type": "assistant", "turn": 1, "text": "הקליפ נוצר ופתוח בצד." }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/c9/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+    {
+     "url": "**/api/media/prep",
+     "method": "POST",
+     "json": { "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "state": "done", "kind": "video", "duration": 42, "ready": { "proxy": true, "sprite": true, "peaks": true }, "sprite": { "cols": 5, "rows": 2, "w": 160, "h": 90, "every": 4.2, "count": 10 }, "peaks": { "rate": 8000, "perColumn": 256, "columns": 900 } }
+    },
+    {
+     "url": "**/api/media/prep/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "method": "GET",
+     "json": { "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "state": "done", "kind": "video", "duration": 42, "ready": { "proxy": true, "sprite": true, "peaks": true }, "sprite": { "cols": 5, "rows": 2, "w": 160, "h": 90, "every": 4.2, "count": 10 }, "peaks": { "rate": 8000, "perColumn": 256, "columns": 900 } }
+    },
+    { "url": "**/api/media/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1/peaks", "bodyBase64": "eIh3iXWLdIxzjXOMdIx2ineId4l2inSMc4xzjXSMdYt3iXiId4l1i3SMc410jHSMdop3iHeJdop0jHOMc410jHWLd4l4iHaJdYt0jHONdIx0jHaKeIh3iXaKdIxzjHONdIx1i3eJeIh2iXWLdIxzjXSMdIx2iniId4l2inSMc4xzjXSMdYt3iXiIdop1i3SMId4j3SnWNMxBvz/BMs4o2CLdId4l2i7ROsVGujjILNMk2yHeI90p1jTLQb4+wTLOKNgi3SHeJdou0TvFRbo4yCzTJNsh3iPdKdY0y0K+PsExzifYIt0h3ibaL9E7xUW7N8gs0yTbId4j3CrWNMtCvj7CMc4n2CLeId4m2i/RO8RFuzfILNQk2yHeI9wq1jXLQr0+wjHOJ9gi3iHeJtkv0DvERbs3ySvUJNwh3iPcKtU1ykK9PcIxzyfYIt4h3ibZL9A8xES7N8kr1CTcId4j3CrVNcpDvT3CMc8n2CLeId4m2S/QPMREvDbJK9Qk3CHeI9wq1TXKQ709wzDPJ9kh3iHeJtkw0DzDRLw2ySvUI9wh3iPcKtU2ykO8PcMwzyfZId4h3ibZMNA8w0O8Nskr1SPcId4j3CvVNspDvDzDMM8m2SHeId4m2TDPPcNDvDbKK9Uj3CHeI9wr1DbJRLw8wzDQJtkh3iHeJ9kwzz3DQ702yirVI9wh3iPcK9Q2yUS8PMQv0CbZId4i3ifZMM89wkO9Ncoq1SPcId4k3CvUN8lEuzzEL9Am2SHeIt4n2DHPPcJCvTXKKtUj3CHeJNwr1DfJRLs7xC/QJtkh3iLeJ9gxzz7CQr01yyrVI9wh3iTbLNQ3yEW7O8Qv0CbaId4i3ifYMc4+wkK+Ncsq1iPcId4k2yzUN8hFuzvFL9Em2iHeIt4n2DHOPsFCvjTLKtYj3SHeJNss0zfIRbo7xS7RJtoh3iLdJ9gxzj7BQb40yynWYZ9gn2GeZJxomGyTaZdlm2KeYJ9hn2OdZppqlmuVZ5ljnWGfYJ9hnmScaJhtk2mXZZtinmCfYZ9jnWaaapZrlWeZY51hn2CfYZ5knGiYbZNpl2WbYp5gn2GfY51mmmqVa5VmmWOdYZ9gn2GeZJxomG2TaZdlm2KeYJ9hn2OdZppqlWuVZpljnWGfYJ9inmSbaJhtk2iXZJtinmCfYZ9jnWaaa5VrlWaZY51hn2CfYp5km2iYO8Qr1B3iE+0O8Q/wF+gj3DPMM8wj3BfoD/AO8RPtHeMr1DvEK9Ud4xLtDvEQ8BfoJNwzzDPNI9wX6A/wDvET7B3iK9Q7xCrVHOMS7Q7xEPAX6CTbNMwyzSPcF+kP8A7xE+wd4izUO8Uq1RzjEu0O8RDvF+gk2zTMMs0j3RbpD/AO8RPsHeIs0zrFKtUc4xLtDvEQ7xjoJNs0yzLOIt0W6Q/wDvET7B7iLNM6xSrWHOQS7Q7xEO8Y5yXbNcsyziLdFukP8A7xE+we4SzTOsYp1hvkEu0O8RDvGOcl2jXLMc4i3RbpD/AO8RPsHuEt0znGKdYb5BLuDvEQ7xjnJdo1yjHOIt4W6g/wDvEU7B7hLdI5xinXG+QS7g7xEO8Y5yXaNcoxzyHeFeoP8A7xFOsf4S3SOcco1xvkEe4O8RDvGecm2jbKMM8h3hXqD/AO8RTrH+Au0jnHKNcb5RHuDvEQ7xnmJtk2yTDPId4V6g/wDvEU6x/gLtE4xyjXGuUR7g7xEO8Z5ibZNskw0CHfFeoP8A7xFOsf4C7ROMgo2BrlEe4O8RHvGeYn2TfJL9Ag3xXqD/EO8RTrIOAv0TjIJ9ga5RHuDvER7hnmJ9g3yC/QIN8V6w/xDvEU6yDfL9E3yCfYGuYR7g7xEe4a5ifYN8gv0SDfFOsO8Q/xFesg3y/QN8gn2BnmEe4O8RHuGuUn2DjIL9Eg4BTrDvEP8RXqIN8v0DfJJ9kZ5hHvDvER7hrlKNg4yC7RH+AU6w7xD/AV6iHfMNA2ySbZGeYQ7w7xEe4a5SjXOMcu0R/gFOsO8Q/wFeoh3jDPNskm2RnmEO8O8RHuG+Uo1znHZZtgoFykWqZapVyjYJ9lmmeZYp5eolulWqZbpV6hY51omGSbYKBcpFqmWqVco2CfZppnmWKeXaJbpVqmW6VeoWOdaJdkm1+gXKRaplqlXaNhn2aaZ5linl2iW6VaplukXqFjnWiXZJxfoFykWqZapV2jYZ9mmmeZYp5dolulWqZbpF6hY51pl2ScX6BcpFqmWqVdo2GfZppnmWKeXaJbpVqmW6RfoWOdaZdknF+hXKRaplqlXaNhn2aaZ5lhnl2jW6VaplukX6FjnGmXZJxfoVykWqZapV2jYZ9mmmeZYZ5do1ulWqZbpF+hY5xpl2ScX6FcpFqmWqVdo2GfZppnmWGeXaNbpVqmW6RfoWSc", "contentType": "application/octet-stream" },
+    { "url": "**/api/media/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1/proxy", "body": "", "contentType": "video/mp4" },
+    { "url": "**/api/media/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1/sprite", "bodyBase64": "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", "contentType": "image/jpeg" }
+   ],
+   "steps": [{ "wait": ".media-card" }, { "click": ".media-card .chip-text" }, { "wait": ".media-body" }, { "waitMs": 600 }]
+  },
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "id": "MediaSurfaceSoundPanel",
+   "title": "פאנל סאונד: גל קול גדול, סימון קטע, ▶ לקטע, שאלה, ✂ חיתוך, דהייה, עוצמה, הסרה, נרמול, השתקה, מהירות, ביטול ועורך מלא",
+   "titleEn": "Sound panel: big waveform, range mark, ▶ for the range, ask, ✂ trim, fade, gain, cut, normalize, silence, speed, undo and full editor",
+   "route": "#/c/c10",
+   "height": { "desktop": 800, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c10",
+     "method": "GET",
+     "json": {
+      "id": "c10",
+      "projectId": null,
+      "title": "מנגינה למסך הפתיחה",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "30m" },
+      "updatedAt": { "$ago": "2m" },
+      "messageCount": 4,
+      "session": { "id": "c10", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+      "events": [
+       { "seq": 1, "at": { "$ago": "5m" }, "type": "user", "text": "תכין לי מנגינה קצרה למסך הפתיחה ותפתח אותה" },
+       { "seq": 2, "at": { "$ago": "4m" }, "type": "tool_call", "callId": "o1c", "name": "open_in_chat", "input": { "path": "shared/fox-theme.mp3" } },
+       { "seq": 3, "at": { "$ago": "4m" }, "type": "tool_result", "callId": "o1c", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: shared/fox-theme.mp3\nThe user sees it in the side panel, in the installed tool for its type (or is offered to install that tool)." },
+       { "seq": 4, "at": { "$ago": "3m" }, "type": "assistant", "turn": 1, "text": "המנגינה מוכנה ופתוחה בצד." }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/c10/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+    {
+     "url": "**/api/media/prep",
+     "method": "POST",
+     "json": { "id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "state": "done", "kind": "audio", "duration": 75, "ready": { "proxy": true, "sprite": false, "peaks": true }, "peaks": { "rate": 8000, "perColumn": 256, "columns": 900 } }
+    },
+    {
+     "url": "**/api/media/prep/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+     "method": "GET",
+     "json": { "id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "state": "done", "kind": "audio", "duration": 75, "ready": { "proxy": true, "sprite": false, "peaks": true }, "peaks": { "rate": 8000, "perColumn": 256, "columns": 900 } }
+    },
+    { "url": "**/api/media/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2/peaks", "bodyBase64": "eIh3iXWLdIxzjXOMdIx2ineId4l2inSMc4xzjXSMdYt3iXiId4l1i3SMc410jHSMdop3iHeJdop0jHOMc410jHWLd4l4iHaJdYt0jHONdIx0jHaKeIh3iXaKdIxzjHONdIx1i3eJeIh2iXWLdIxzjXSMdIx2iniId4l2inSMc4xzjXSMdYt3iXiIdop1i3SMId4j3SnWNMxBvz/BMs4o2CLdId4l2i7ROsVGujjILNMk2yHeI90p1jTLQb4+wTLOKNgi3SHeJdou0TvFRbo4yCzTJNsh3iPdKdY0y0K+PsExzifYIt0h3ibaL9E7xUW7N8gs0yTbId4j3CrWNMtCvj7CMc4n2CLeId4m2i/RO8RFuzfILNQk2yHeI9wq1jXLQr0+wjHOJ9gi3iHeJtkv0DvERbs3ySvUJNwh3iPcKtU1ykK9PcIxzyfYIt4h3ibZL9A8xES7N8kr1CTcId4j3CrVNcpDvT3CMc8n2CLeId4m2S/QPMREvDbJK9Qk3CHeI9wq1TXKQ709wzDPJ9kh3iHeJtkw0DzDRLw2ySvUI9wh3iPcKtU2ykO8PcMwzyfZId4h3ibZMNA8w0O8Nskr1SPcId4j3CvVNspDvDzDMM8m2SHeId4m2TDPPcNDvDbKK9Uj3CHeI9wr1DbJRLw8wzDQJtkh3iHeJ9kwzz3DQ702yirVI9wh3iPcK9Q2yUS8PMQv0CbZId4i3ifZMM89wkO9Ncoq1SPcId4k3CvUN8lEuzzEL9Am2SHeIt4n2DHPPcJCvTXKKtUj3CHeJNwr1DfJRLs7xC/QJtkh3iLeJ9gxzz7CQr01yyrVI9wh3iTbLNQ3yEW7O8Qv0CbaId4i3ifYMc4+wkK+Ncsq1iPcId4k2yzUN8hFuzvFL9Em2iHeIt4n2DHOPsFCvjTLKtYj3SHeJNss0zfIRbo7xS7RJtoh3iLdJ9gxzj7BQb40yynWYZ9gn2GeZJxomGyTaZdlm2KeYJ9hn2OdZppqlmuVZ5ljnWGfYJ9hnmScaJhtk2mXZZtinmCfYZ9jnWaaapZrlWeZY51hn2CfYZ5knGiYbZNpl2WbYp5gn2GfY51mmmqVa5VmmWOdYZ9gn2GeZJxomG2TaZdlm2KeYJ9hn2OdZppqlWuVZpljnWGfYJ9inmSbaJhtk2iXZJtinmCfYZ9jnWaaa5VrlWaZY51hn2CfYp5km2iYO8Qr1B3iE+0O8Q/wF+gj3DPMM8wj3BfoD/AO8RPtHeMr1DvEK9Ud4xLtDvEQ8BfoJNwzzDPNI9wX6A/wDvET7B3iK9Q7xCrVHOMS7Q7xEPAX6CTbNMwyzSPcF+kP8A7xE+wd4izUO8Uq1RzjEu0O8RDvF+gk2zTMMs0j3RbpD/AO8RPsHeIs0zrFKtUc4xLtDvEQ7xjoJNs0yzLOIt0W6Q/wDvET7B7iLNM6xSrWHOQS7Q7xEO8Y5yXbNcsyziLdFukP8A7xE+we4SzTOsYp1hvkEu0O8RDvGOcl2jXLMc4i3RbpD/AO8RPsHuEt0znGKdYb5BLuDvEQ7xjnJdo1yjHOIt4W6g/wDvEU7B7hLdI5xinXG+QS7g7xEO8Y5yXaNcoxzyHeFeoP8A7xFOsf4S3SOcco1xvkEe4O8RDvGecm2jbKMM8h3hXqD/AO8RTrH+Au0jnHKNcb5RHuDvEQ7xnmJtk2yTDPId4V6g/wDvEU6x/gLtE4xyjXGuUR7g7xEO8Z5ibZNskw0CHfFeoP8A7xFOsf4C7ROMgo2BrlEe4O8RHvGeYn2TfJL9Ag3xXqD/EO8RTrIOAv0TjIJ9ga5RHuDvER7hnmJ9g3yC/QIN8V6w/xDvEU6yDfL9E3yCfYGuYR7g7xEe4a5ifYN8gv0SDfFOsO8Q/xFesg3y/QN8gn2BnmEe4O8RHuGuUn2DjIL9Eg4BTrDvEP8RXqIN8v0DfJJ9kZ5hHvDvER7hrlKNg4yC7RH+AU6w7xD/AV6iHfMNA2ySbZGeYQ7w7xEe4a5SjXOMcu0R/gFOsO8Q/wFeoh3jDPNskm2RnmEO8O8RHuG+Uo1znHZZtgoFykWqZapVyjYJ9lmmeZYp5eolulWqZbpV6hY51omGSbYKBcpFqmWqVco2CfZppnmWKeXaJbpVqmW6VeoWOdaJdkm1+gXKRaplqlXaNhn2aaZ5linl2iW6VaplukXqFjnWiXZJxfoFykWqZapV2jYZ9mmmeZYp5dolulWqZbpF6hY51pl2ScX6BcpFqmWqVdo2GfZppnmWKeXaJbpVqmW6RfoWOdaZdknF+hXKRaplqlXaNhn2aaZ5lhnl2jW6VaplukX6FjnGmXZJxfoVykWqZapV2jYZ9mmmeZYZ5do1ulWqZbpF+hY5xpl2ScX6FcpFqmWqVdo2GfZppnmWGeXaNbpVqmW6RfoWSc", "contentType": "application/octet-stream" },
+    { "url": "**/api/media/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2/proxy", "body": "", "contentType": "audio/mp4" }
+   ],
+   "steps": [{ "wait": ".media-card" }, { "click": ".media-card .chip-text" }, { "wait": ".media-body" }, { "waitMs": 600 }]
+  }
+ ]
+}
