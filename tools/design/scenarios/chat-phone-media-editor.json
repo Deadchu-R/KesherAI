@@ -3,9 +3,9 @@
  "mocks": [],
  "boards": [
   {
-   "id": "PhoneMediaEditor",
-   "title": "עורך וידאו בטלפון: צופה, ניגון, ציר זמן על קנבס, כלים לפי הבחירה, וגם טקסט ומוזיקה (גיליונות משלהם ופסים בציר)",
-   "titleEn": "Phone video editor: viewer, transport, canvas timeline, tools that follow the selection, plus Text and Music (own sheets, bars on the timeline)",
+       "id": "PhoneMediaEditor",
+       "title": "עורך וידאו בטלפון: צופה, ניגון, ציר זמן, כלים לפי בחירה, טקסט ומוזיקה; עריכה נשמרת מקומית וממשיכה אחרי ניתוק (רדיוסים/גדלים/מרווחים לפי טוקנים)",
+       "titleEn": "Phone video editor: viewer, transport, timeline, contextual tools, Text and Music; edit kept locally and resumed after a drop (radii/sizes/spacing via tokens)",
    "route": "#/c/c9",
    "viewports": [
     "phone"
@@ -789,9 +789,9 @@
    ]
   },
   {
-   "id": "PhoneMediaExport",
-   "title": "ייצוא בטלפון: גודל, קצב פריימים, איכות וגודל משוער; נשלחת רק רשימת העריכה ומזהה הקובץ; התקדמות ותוצאה כגרסה חדשה",
-   "titleEn": "Phone export: size, frame rate, quality and estimated size; only the edit list and file id are sent; progress, result as a new version",
+       "id": "PhoneMediaExport",
+       "title": "ייצוא בטלפון: גודל, קצב פריימים, איכות וגודל משוער; עריכה נשמרת מקומית ונשלחת שוב אחרי ניתוק; התקדמות ותוצאה כגרסה חדשה",
+       "titleEn": "Phone export: size, frame rate, quality and estimated size; edit kept locally and resent after a drop; progress, result as a new version",
    "route": "#/c/c9",
    "viewports": [
     "phone"
