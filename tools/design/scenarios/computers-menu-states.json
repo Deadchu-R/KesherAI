@@ -180,8 +180,8 @@
    ],
    "locale": "he",
    "id": "ComputersMenuOnlyThis",
-   "title": "תפריט מחשבים עם המחשב הזה בלבד: \"המחשב המחובר · זמין · v0.6.442\", בלי סינון, ו\"לא נמצאו מחשבים אחרים…\" עם ההסבר וכפתור \"⟳ חפש מחשבים\"",
-   "titleEn": "Computers menu with only this PC: \"Connected computer · Online · v0.6.442\", no filter, and \"No other computers found…\" with the hint and \"⟳ Find computers\"",
+   "title": "תפריט מחשבים: פס צבעוני לפי מצב (זמין/שינה/כבוי), סינון משותף, המחשב הזה בלבד עם \"לא נמצאו מחשבים אחרים…\" ו-\"⟳ חפש מחשבים\"",
+        "titleEn": "Computers menu: state-colored stripe (online/asleep/off), shared filter, only this PC with \"No other computers found…\" and \"⟳ Find computers\"",
    "route": "#/",
    "height": {
     "desktop": 1000,
@@ -246,8 +246,8 @@
    ],
    "locale": "he",
    "id": "ComputersMenuAwayFilter",
-   "title": "סינון \"לא זמינים\": רק המחשבים בשינה, כבויים או לא זמינים, כל אחד עם \"למה?\" פתוח שמסביר ומה לעשות",
-   "titleEn": "The \"Away\" filter: only computers asleep, off or offline, each with \"Why?\" open with the reason and what to do",
+   "title": "סינון \"לא זמינים\" עם פס צבעוני: רק מחשבים בשינה/כבוי/לא זמינים, כל אחד עם \"למה?\" פתוח שמסביר ומה לעשות",
+    "titleEn": "\"Away\" filter with state stripe: only asleep/off/offline computers, each with \"Why?\" open showing the reason and what to do",
    "route": "#/",
    "height": {
     "desktop": 1000,
@@ -654,8 +654,8 @@
    ],
    "locale": "en",
    "id": "ComputersMenuEnglish",
-   "title": "התפריט באנגלית: All / Online / Away, \"Connected computer · Online\", \"Use for all chats\", Sleeping since… ו-Why?",
-   "titleEn": "The menu in English: All / Online / Away, \"Connected computer · Online\", \"Use for all chats\", Sleeping since… and Why?",
+   "title": "התפריט באנגלית עם פס צבעוני: All / Online / Away, \"Connected computer · Online\", \"Use for all chats\", Sleeping since… ו-Why?",
+        "titleEn": "The menu in English with state stripe: All / Online / Away, \"Connected computer · Online\", \"Use for all chats\", Sleeping since… and Why?",
    "route": "#/",
    "height": {
     "desktop": 1000,

@@ -295,8 +295,8 @@
     },
     {
       "id": "ComputersMenu",
-      "title": "תפריט מחשבים: זמין, בשינה (\"בשינה מאז 21:10 (הודיע)\"), כבוי (\"כבוי מאז 20:30 (הודיע)\") או לא זמין, גרסה, מעבר וניתוק",
-      "titleEn": "Computers menu: online, sleeping (\"Sleeping since 21:10 (said so)\"), off (\"Off since 20:30 (said so)\") or offline, version, switch, disconnect",
+      "title": "תפריט מחשבים: פס צבעוני לפי מצב (זמין/שינה/כבוי), סינון משותף, מעבר בין מחשבים וניתוק",
+              "titleEn": "Computers menu: state-colored stripe (online/asleep/off), shared filter, switch between computers and disconnect",
       "route": "#/",
       "viewports": [
         "phone",
