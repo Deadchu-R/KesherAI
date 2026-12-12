@@ -248,40 +248,260 @@
  ],
  "boards": [
   {
-   "id": "TaskInboxGeminiBatch",
-   "title": "משימות › העתקה מרוכזת ל-Gemini: בחירה אחת על פני כל הסוגים עם מגבלה, ממתינות בנפרד מ\"בתהליך ב-Gemini\", הנחיה מחולקת להעתקות",
-   "route": "#/task-inbox?design",
-   "height": {
-    "desktop": 1500,
-    "phone": 2500
-   },
-   "steps": [
-    {
-     "wait": ".gbatch-head"
-    },
-    {
-     "click": ".gbatch-head"
-    },
-    {
-     "wait": ".gbatch-row"
-    },
-    {
-     "click": ".gbatch-tools:nth-of-type(2) button:nth-of-type(2)"
-    },
-    {
-     "click": ".gbatch-copies button.primary"
-    },
-    {
-     "wait": ".gbatch-copies button:nth-of-type(2)"
-    },
-    {
-     "top": ".gbatch-card"
-    },
-    {
-     "waitMs": 500
-    }
-   ]
-  },
+       "id": "TaskInboxGeminiBatch",
+       "title": "משימות › העתקה ל-Gemini: בחירת דרך (מחבר/קישור/טקסט), Gem להוראות, תקציב תווים, סדר ↑/↓ וסימון מיידי כ״בתהליך״",
+       "titleEn": "Tasks › Copy for Gemini: mode pick (connector/link/text), Gem for rules, char budget, ↑/↓ order and instant in-progress mark",
+       "route": "#/task-inbox?design",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1700,
+        "phone": 2800
+       },
+       "mocks": [
+        {
+         "url": "**/api/gemini-batch",
+         "method": "GET",
+         "json": {
+          "rows": [
+           {
+            "key": "design:t-chat",
+            "kind": "design",
+            "id": "t-chat",
+            "title": "מסך הצ'אט",
+            "category": "2",
+            "state": "waiting",
+            "chars": 1800
+           },
+           {
+            "key": "design:t-models",
+            "kind": "design",
+            "id": "t-models",
+            "title": "תפריט המודלים",
+            "category": "2",
+            "state": "waiting",
+            "chars": 1920
+           },
+           {
+            "key": "design:t-tasks",
+            "kind": "design",
+            "id": "t-tasks",
+            "title": "תיבת המשימות",
+            "category": "0a",
+            "state": "sent",
+            "chars": 2040,
+            "sentAt": {
+             "$ago": "2h"
+            }
+           },
+           {
+            "key": "research:12",
+            "kind": "research",
+            "id": "12",
+            "title": "השוואת מתחרים לעורך תמונות",
+            "category": "8",
+            "state": "sent",
+            "chars": 2160,
+            "sentAt": {
+             "$ago": "40m"
+            }
+           },
+           {
+            "key": "research:14",
+            "kind": "research",
+            "id": "14",
+            "title": "מחירי ענן למודלים",
+            "category": "10",
+            "state": "waiting",
+            "chars": 2280
+           },
+           {
+            "key": "deep:15",
+            "kind": "deep",
+            "id": "15",
+            "title": "שוק עורכי הווידאו",
+            "category": "8",
+            "state": "waiting",
+            "chars": 2400
+           },
+           {
+            "key": "code:c-chip",
+            "kind": "code",
+            "id": "c-chip",
+            "title": "תיקון שבב ComfyUI",
+            "category": "2",
+            "state": "waiting",
+            "chars": 2520
+           },
+           {
+            "key": "code:c-disk",
+            "kind": "code",
+            "id": "c-disk",
+            "title": "סדר ברירת מחדל בדיסק",
+            "category": "10",
+            "state": "waiting",
+            "chars": 2640
+           }
+          ],
+          "categories": [
+           {
+            "id": "2",
+            "count": 3
+           },
+           {
+            "id": "10",
+            "count": 2
+           },
+           {
+            "id": "8",
+            "count": 1
+           }
+          ],
+          "kinds": {
+           "design": 2,
+           "research": 1,
+           "deep": 1,
+           "code": 2
+          },
+          "limits": {
+           "maxInFlight": 10,
+           "perCopy": 10,
+           "copyChars": 7000
+          },
+          "used": 2,
+          "order": [
+           "design:t-chat",
+           "design:t-models",
+           "research:14",
+           "deep:15",
+           "code:c-chip",
+           "code:c-disk"
+          ],
+          "mode": "text",
+          "remote": false
+         }
+        },
+        {
+         "url": "**/api/gemini-batch",
+         "method": "POST",
+         "json": {
+          "copies": [
+           {
+            "index": 1,
+            "total": 2,
+            "text": "KesherAI batch …",
+            "ids": [
+             "design:t-chat",
+             "design:t-models",
+             "research:14",
+             "deep:15",
+             "code:c-chip",
+             "code:c-disk"
+            ],
+            "chars": 6800,
+            "via": "text"
+           },
+           {
+            "index": 2,
+            "total": 2,
+            "text": "KesherAI batch …",
+            "ids": [
+             "research:14",
+             "deep:15"
+            ],
+            "chars": 4200,
+            "via": "text"
+           }
+          ],
+          "held": [],
+          "matched": 6,
+          "perCopy": 10,
+          "maxChars": 7000,
+          "gem": false,
+          "mode": "text"
+         }
+        },
+        {
+         "url": "**/api/gemini-batch/state",
+         "method": "POST",
+         "json": {
+          "changed": 6
+         }
+        },
+        {
+         "url": "**/api/gemini-batch/limits",
+         "method": "GET",
+         "json": {
+          "maxInFlight": 10,
+          "perCopy": 10,
+          "copyChars": 7000
+         }
+        },
+        {
+         "url": "**/api/gemini-batch/gem",
+         "method": "GET",
+         "json": {
+          "text": "You are KesherAI's Gemini worker…",
+          "chars": 6400,
+          "setUp": false,
+          "stale": false
+         }
+        },
+        {
+         "url": "**/api/gemini-batch/mode",
+         "method": "PUT",
+         "json": {
+          "mode": "text"
+         }
+        },
+        {
+         "url": "**/api/gemini-batch/order",
+         "method": "PUT",
+         "json": {
+          "order": [
+           "design:t-chat",
+           "design:t-models",
+           "research:14",
+           "deep:15",
+           "code:c-chip",
+           "code:c-disk"
+          ]
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".gbatch-head"
+        },
+        {
+         "click": ".gbatch-head"
+        },
+        {
+         "wait": ".gbatch-mode"
+        },
+        {
+         "wait": ".gbatch-row"
+        },
+        {
+         "click": ".gbatch-tools:nth-of-type(2) button:nth-of-type(2)"
+        },
+        {
+         "click": ".gbatch-copies button.primary"
+        },
+        {
+         "wait": ".gbatch-copies button:nth-of-type(2)"
+        },
+        {
+         "top": ".gbatch-card"
+        },
+        {
+         "waitMs": 500
+        }
+       ]
+      },
   {
    "id": "GeminiBatchStateLoading",
    "title": "משימות › העתקה מרוכזת ל-Gemini בטעינה: שלד של שורות ו״טוען את המשימות ל-Gemini…״ בתוך הכרטיס הפתוח",
@@ -669,37 +889,399 @@
    ]
   },
   {
-   "id": "GeminiBatchStateEn",
-   "title": "משימות › העתקה מרוכזת ל-Gemini באנגלית (LTR): ממתינות, בתהליך ב-Gemini, בחירה מהירה וההעתקה",
-   "titleEn": "Tasks › Copy many for Gemini in English (LTR): waiting, in progress at Gemini, quick select and the copy",
-   "route": "#/task-inbox?design",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 1500,
-    "phone": 2500
-   },
-   "steps": [
-    {
-     "wait": ".gbatch-head"
-    },
-    {
-     "click": ".gbatch-head"
-    },
-    {
-     "wait": ".gbatch-row"
-    },
-    {
-     "top": ".gbatch-card"
-    },
-    {
-     "waitMs": 500
-    }
-   ]
-  },
+       "id": "GeminiBatchStateEn",
+       "title": "משימות › העתקה ל-Gemini באנגלית: בחירת דרך, Gem, תקציב תווים, סדר ↑/↓ וסימון מיידי כ״בתהליך״",
+       "titleEn": "Tasks › Copy for Gemini in English: mode pick, Gem setup, char budget, ↑/↓ order and instant in-progress mark",
+       "route": "#/task-inbox?design",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "en",
+       "height": {
+        "desktop": 1700,
+        "phone": 2800
+       },
+       "mocks": [
+        {
+         "url": "**/api/gemini-batch",
+         "method": "GET",
+         "json": {
+          "rows": [
+           {
+            "key": "design:t-chat",
+            "kind": "design",
+            "id": "t-chat",
+            "title": "Chat screen",
+            "category": "2",
+            "state": "waiting",
+            "chars": 1800
+           },
+           {
+            "key": "design:t-models",
+            "kind": "design",
+            "id": "t-models",
+            "title": "Models menu",
+            "category": "2",
+            "state": "waiting",
+            "chars": 1920
+           },
+           {
+            "key": "research:14",
+            "kind": "research",
+            "id": "14",
+            "title": "Cloud model pricing",
+            "category": "10",
+            "state": "waiting",
+            "chars": 2280
+           },
+           {
+            "key": "deep:15",
+            "kind": "deep",
+            "id": "15",
+            "title": "Video editor market",
+            "category": "8",
+            "state": "waiting",
+            "chars": 2400
+           },
+           {
+            "key": "code:c-chip",
+            "kind": "code",
+            "id": "c-chip",
+            "title": "ComfyUI chip fix",
+            "category": "2",
+            "state": "waiting",
+            "chars": 2520
+           }
+          ],
+          "categories": [
+           {
+            "id": "2",
+            "count": 3
+           },
+           {
+            "id": "10",
+            "count": 1
+           },
+           {
+            "id": "8",
+            "count": 1
+           }
+          ],
+          "kinds": {
+           "design": 2,
+           "research": 1,
+           "deep": 1,
+           "code": 1
+          },
+          "limits": {
+           "maxInFlight": 10,
+           "perCopy": 10,
+           "copyChars": 7000
+          },
+          "used": 1,
+          "order": [
+           "design:t-chat",
+           "design:t-models",
+           "research:14",
+           "deep:15",
+           "code:c-chip"
+          ],
+          "mode": "text",
+          "remote": false
+         }
+        },
+        {
+         "url": "**/api/gemini-batch/gem",
+         "method": "GET",
+         "json": {
+          "text": "You are KesherAI's Gemini worker…",
+          "chars": 6400,
+          "setUp": true,
+          "stale": false
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".gbatch-head"
+        },
+        {
+         "click": ".gbatch-head"
+        },
+        {
+         "wait": ".gbatch-mode"
+        },
+        {
+         "wait": ".gbatch-row"
+        },
+        {
+         "top": ".gbatch-card"
+        },
+        {
+         "waitMs": 500
+        }
+       ]
+      },
+      {
+       "id": "ChatGeminiBatchModes",
+       "title": "העתקה ל-Gemini בצ'אט: בחירת דרך (מחבר/קישור/טקסט), Gem, תקציב תווים, סדר ↑/↓ וסימון מיידי כ״בתהליך״",
+       "titleEn": "Copy for Gemini in chat: mode pick (connector/link/text), Gem setup, char budget, ↑/↓ order and instant in-progress",
+       "route": "#/c/c405",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1400,
+        "phone": 2200
+       },
+       "mocks": [
+        {
+         "url": "**/api/gemini-batch",
+         "method": "GET",
+         "json": {
+          "rows": [
+           {
+            "key": "design:t-chat",
+            "kind": "design",
+            "id": "t-chat",
+            "title": "מסך הצ'אט",
+            "category": "2",
+            "state": "waiting",
+            "chars": 1800
+           },
+           {
+            "key": "design:t-models",
+            "kind": "design",
+            "id": "t-models",
+            "title": "תפריט המודלים",
+            "category": "2",
+            "state": "waiting",
+            "chars": 1920
+           },
+           {
+            "key": "research:14",
+            "kind": "research",
+            "id": "14",
+            "title": "מחירי ענן למודלים",
+            "category": "10",
+            "state": "waiting",
+            "chars": 2280
+           },
+           {
+            "key": "deep:15",
+            "kind": "deep",
+            "id": "15",
+            "title": "שוק עורכי הווידאו",
+            "category": "8",
+            "state": "waiting",
+            "chars": 2400
+           },
+           {
+            "key": "code:c-chip",
+            "kind": "code",
+            "id": "c-chip",
+            "title": "תיקון שבב ComfyUI",
+            "category": "2",
+            "state": "waiting",
+            "chars": 2520
+           }
+          ],
+          "categories": [
+           {
+            "id": "2",
+            "count": 3
+           },
+           {
+            "id": "10",
+            "count": 1
+           },
+           {
+            "id": "8",
+            "count": 1
+           }
+          ],
+          "kinds": {
+           "design": 2,
+           "research": 1,
+           "deep": 1,
+           "code": 1
+          },
+          "limits": {
+           "maxInFlight": 10,
+           "perCopy": 10,
+           "copyChars": 7000
+          },
+          "used": 1,
+          "order": [
+           "design:t-chat",
+           "design:t-models",
+           "research:14",
+           "deep:15",
+           "code:c-chip"
+          ],
+          "mode": "text",
+          "remote": false
+         }
+        },
+        {
+         "url": "**/api/gemini-batch",
+         "method": "POST",
+         "json": {
+          "copies": [
+           {
+            "index": 1,
+            "total": 2,
+            "text": "KesherAI batch …",
+            "ids": [
+             "design:t-chat",
+             "design:t-models",
+             "research:14"
+            ],
+            "chars": 6500,
+            "via": "text"
+           },
+           {
+            "index": 2,
+            "total": 2,
+            "text": "KesherAI batch …",
+            "ids": [
+             "deep:15",
+             "code:c-chip"
+            ],
+            "chars": 4800,
+            "via": "text"
+           }
+          ],
+          "held": [],
+          "matched": 5,
+          "perCopy": 10,
+          "maxChars": 7000,
+          "gem": false,
+          "mode": "text"
+         }
+        },
+        {
+         "url": "**/api/gemini-batch/state",
+         "method": "POST",
+         "json": {
+          "changed": 3
+         }
+        },
+        {
+         "url": "**/api/gemini-batch/gem",
+         "method": "GET",
+         "json": {
+          "text": "You are KesherAI's Gemini worker…",
+          "chars": 6400,
+          "setUp": false,
+          "stale": false
+         }
+        },
+        {
+         "url": "**/api/conversations/c405",
+         "method": "GET",
+         "json": {
+          "id": "c405",
+          "projectId": null,
+          "title": "מה מחכה ל-Gemini",
+          "kind": "chat",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "createdAt": {
+           "$ago": "20m"
+          },
+          "updatedAt": {
+           "$ago": "2m"
+          },
+          "messageCount": 4,
+          "session": {
+           "id": "c405",
+           "status": "idle",
+           "modelId": "qwen3",
+           "mode": "ask",
+           "pendingApprovals": [],
+           "pendingQuestions": [],
+           "canUndo": false,
+           "grants": [],
+           "queued": []
+          },
+          "events": [
+           {
+            "seq": 1,
+            "at": {
+             "$ago": "3m"
+            },
+            "type": "user",
+            "text": "יש משהו שמחכה להישלח ל-Gemini?"
+           },
+           {
+            "seq": 2,
+            "at": {
+             "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c405t",
+            "name": "gemini_batch_status",
+            "input": {}
+           },
+           {
+            "seq": 3,
+            "at": {
+             "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c405t",
+            "name": "gemini_batch_status",
+            "ok": true,
+            "output": "5 tasks wait for Gemini.",
+            "surface": {
+             "kind": "gemini-batch",
+             "data": {
+              "at": {
+               "$agoMs": "3m"
+              }
+             }
+            }
+           },
+           {
+            "seq": 4,
+            "at": {
+             "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "חמש משימות ממתינות ל-Gemini. אפשר לבחור דרך העתקה, להגדיר Gem ולהעתיק את כולן בבת אחת."
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/conversations/c405/events*",
+         "body": ": hi\n\n",
+         "contentType": "text/event-stream"
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".item-card .gbatch-mode"
+        },
+        {
+         "click": ".item-card .gbatch-copies button.primary"
+        },
+        {
+         "wait": ".item-card .gbatch-copies button:nth-of-type(2)"
+        },
+        {
+         "top": ".item-card"
+        },
+        {
+         "waitMs": 500
+        }
+       ]
+      },
   {
    "id": "ChatGeminiBatchEmpty",
    "title": "העתקה מרוכזת ל-Gemini בצ'אט, ריקה: הכרטיס אחרי gemini_batch_status עם ״אין משימות שממתינות ל-Gemini.״ ו״למשימות ›״",
