@@ -3632,6 +3632,79 @@
      "waitMs": 600
     }
    ]
-  }
- ]
-}
+       },
+       {
+        "name": "DesignsTab · לוח עיצובים עם קנבס ופרסום לתיקייה",
+        "title": "DesignsTab: approvals canvas, publish-to-folder with Gemini boards, replace-or-keep, windowed memo rows",
+        "viewport": { "width": 1280, "height": 900 },
+        "mocks": [
+         {
+          "url": "**/api/design-proposals/publish-folder",
+          "method": "GET",
+          "json": {
+           "dir": "G:\\My Drive\\KesherAI",
+           "isDefault": false,
+           "check": { "exists": true, "writable": true, "reason": "", "looksLikeDrive": true },
+           "approved": 4,
+           "lastBatch": {
+            "batchId": "b-20261212T040000Z-7c2e",
+            "at": { "$ago": "6h" },
+            "dir": "G:\\My Drive\\KesherAI",
+            "written": 4,
+            "failed": [{ "id": "d-20261211-d1", "error": "לעיצוב הזה אין דף לכתוב." }]
+           },
+           "drive": { "available": true, "on": true },
+           "lastDrive": {
+            "uploaded": 9,
+            "total": 11,
+            "pending": [
+             { "file": "tasks-search-r-20261210-12/board.html", "error": "המכסה היומית של Drive נגמרה" },
+             { "file": "tasks-search-r-20261210-12/phone.png" }
+            ],
+            "link": "https://drive.google.com/drive/folders/1kesherDesignsBatch7c2e",
+            "designs": [
+             { "folder": "pc-health-r-20261210-15", "link": "https://drive.google.com/drive/folders/1kesherPcHealth", "board": "https://drive.google.com/file/d/1kesherPcHealthBoard/view" },
+             { "folder": "travel-r-20261206-31", "link": "https://drive.google.com/drive/folders/1kesherTravel", "board": "https://drive.google.com/file/d/1kesherTravelBoard/view" },
+             { "folder": "chat-composer-r-20261209-40", "link": "https://drive.google.com/drive/folders/1kesherComposer" }
+            ]
+           },
+           "incoming": [
+            { "id": "gi-1", "file": "gemini-2026-12-12-lead-card.html", "title": "כרטיס שיחת הניהול (מצ'אט Gemini)", "partial": false, "savedAt": { "$ago": "50m" } },
+            { "id": "gi-2", "file": "gemini-2026-12-11-settings.html", "title": "הגדרות › תיקיית פרסום", "partial": true, "savedAt": { "$ago": "1d" } }
+           ]
+          }
+         },
+         {
+          "url": "**/api/design-proposals?fields=summary",
+          "method": "GET",
+          "json": {
+           "items": [
+            { "id": "d-20261212-a1", "group": "g-20261212-a", "title": "שיחת ניהול › כרטיס סטטוס — וריאנט A", "screen": "שיחת ניהול", "variant": "A", "kind": "change", "state": "new", "taskId": "r-20261211-31", "render": "done", "receivedAt": { "$ago": "40m" }, "notes": "הכרטיס מראה קודם מה מחכה לאישור, ואחר כך את המשימות שרצות." },
+            { "id": "d-20261212-a2", "group": "g-20261212-a", "title": "שיחת ניהול › כרטיס סטטוס — וריאנט B", "screen": "שיחת ניהול", "variant": "B", "kind": "change", "state": "new", "taskId": "r-20261211-31", "render": "done", "receivedAt": { "$ago": "40m" }, "notes": "וריאנט קומפקטי: מונה אחד לכל סוג ופס צבע בצד הימני." },
+            { "id": "d-20261212-b1", "group": "g-20261212-b", "title": "הגדרות › תיקיית פרסום", "screen": "הגדרות", "kind": "new", "state": "changes", "taskId": "r-20261211-32", "render": "no-browser", "receivedAt": { "$ago": "3h" }, "note": "הכפתור הראשי צריך להיות בתחתית המסך בטלפון" },
+            { "id": "d-20261212-h2", "group": "g-20261212-h2", "title": "צ'אט › שורת הכתיבה", "screen": "צ'אט", "kind": "change", "state": "new", "taskId": "r-20261209-40", "render": "done", "receivedAt": { "$ago": "1h" }, "updateOf": "d-20261210-h1" },
+            { "id": "d-20261210-h1", "group": "g-20261210-h1", "title": "צ'אט › שורת הכתיבה", "screen": "צ'אט", "kind": "change", "state": "accepted", "taskId": "r-20261209-40", "render": "done", "receivedAt": { "$ago": "2d" } },
+            { "id": "d-20261211-c1", "group": "g-20261211-c", "title": "מחקר › כרטיס סיכום", "screen": "מחקר", "kind": "new", "state": "accepted", "taskId": "r-20261210-20", "render": "done", "receivedAt": { "$ago": "1d" }, "published": { "at": "2026-12-11T21:00:00Z", "version": "v0.6.42" } },
+            { "id": "d-20261210-d1", "group": "g-20261210-d", "title": "הורדות › רשימת קבצים", "screen": "הורדות", "kind": "change", "state": "published", "taskId": "r-20261209-15", "render": "done", "receivedAt": { "$ago": "3d" }, "published": { "at": "2026-12-10T21:00:00Z", "version": "v0.6.41" }, "folder": { "at": "2026-12-11T04:00:00Z", "dir": "G:\\My Drive\\KesherAI\\downloads-r-20261209-15" } }
+           ]
+          }
+         },
+         {
+          "url": "**/api/task-inbox/summary",
+          "method": "GET",
+          "json": {
+           "items": [
+            { "id": "r-20261211-31", "kind": "design", "status": "working", "runBy": "gemini", "label": { "name": "כרטיס סטטוס בשיחת ניהול" }, "title": "כרטיס סטטוס בשיחת ניהול" },
+            { "id": "r-20261211-32", "kind": "design", "status": "working", "runBy": "claude", "label": { "name": "תיקיית פרסום בהגדרות" }, "title": "תיקיית פרסום בהגדרות" },
+            { "id": "r-20261209-40", "kind": "design", "status": "review", "runBy": "gemini", "label": { "name": "שורת הכתיבה בצ'אט" }, "title": "שורת הכתיבה בצ'אט" }
+           ]
+          }
+         }
+        ],
+        "steps": [
+         { "wait": ".dtab" },
+         { "waitMs": 400 }
+        ]
+       }
+      ]
+     }
