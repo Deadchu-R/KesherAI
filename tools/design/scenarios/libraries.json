@@ -1,0 +1,318 @@
+{
+  "group": "ספריות · Libraries",
+  "now": "2026-12-12T10:00:00Z",
+  "boards": [
+    {
+      "id": "LibrariesStoreColourCoded",
+      "title": "חנות הספרייה: קבוצות בצבע לפי קטגוריה וסינון משותף (הכול / מותקנות / זמינות)",
+      "titleEn": "Library store: colour-coded category groups with the shared filter (All / Installed / Available)",
+      "route": "#/libraries",
+      "height": {
+        "desktop": 1500,
+        "phone": 2700
+      },
+      "mocks": [
+        {
+          "url": "**/api/libraries",
+          "json": {
+            "catalog": [
+              {
+                "id": "unity-cs-ref",
+                "name": "Unity C# reference source",
+                "description": "Unity's engine and editor C# source as published by Unity.",
+                "category": "engine",
+                "version": "6000.3",
+                "sizeMb": 184,
+                "local": true,
+                "installed": {
+                  "id": "unity-cs-ref",
+                  "name": "Unity C# reference source",
+                  "version": "6000.3",
+                  "folders": ["Library: Unity C# reference source"],
+                  "files": 9821,
+                  "bytes": 193273528,
+                  "installedAt": "2026-12-10T08:12:00Z"
+                },
+                "installing": false,
+                "error": null
+              },
+              {
+                "id": "unreal-engine-api",
+                "name": "Unreal Engine C++ API",
+                "description": "The installed engine's headers with their documentation comments.",
+                "category": "engine",
+                "version": "5.8",
+                "sizeMb": 210,
+                "local": true,
+                "installed": null,
+                "installing": false,
+                "error": null
+              },
+              {
+                "id": "python-313-docs",
+                "name": "Python 3.13 documentation",
+                "description": "The language and standard library documentation as text.",
+                "category": "language",
+                "version": "3.13",
+                "sizeMb": 42,
+                "local": false,
+                "installed": {
+                  "id": "python-313-docs",
+                  "name": "Python 3.13 documentation",
+                  "version": "3.13",
+                  "folders": ["Library: Python 3.13 documentation"],
+                  "files": 1842,
+                  "bytes": 44040192,
+                  "installedAt": "2026-12-09T14:22:00Z"
+                },
+                "installing": false,
+                "error": null
+              },
+              {
+                "id": "react-docs",
+                "name": "React documentation",
+                "description": "react.dev: learn and API reference.",
+                "category": "web",
+                "version": "main",
+                "sizeMb": 18,
+                "local": false,
+                "installed": null,
+                "installing": false,
+                "error": null
+              },
+              {
+                "id": "mdn-js",
+                "name": "JavaScript (MDN)",
+                "description": "MDN's JavaScript guide and reference.",
+                "category": "web",
+                "version": "main",
+                "sizeMb": 24,
+                "local": false,
+                "installed": null,
+                "installing": false,
+                "error": null
+              },
+              {
+                "id": "ts-handbook",
+                "name": "TypeScript handbook",
+                "description": "The TypeScript handbook and reference.",
+                "category": "ai",
+                "version": "v2",
+                "sizeMb": 6,
+                "local": false,
+                "installed": null,
+                "installing": false,
+                "error": null
+              }
+            ],
+            "custom": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".lib-group.cat-coded"
+        },
+        {
+          "scroll": ".page.stack"
+        }
+      ]
+    },
+    {
+      "id": "LibrariesStoreFilterInstalled",
+      "title": "חנות הספרייה: סינון למותקנות בלבד, הקבוצות הריקות נעלמות",
+      "titleEn": "Library store: filter to Installed only, empty groups disappear",
+      "route": "#/libraries",
+      "height": {
+        "desktop": 1500,
+        "phone": 2700
+      },
+      "mocks": [
+        {
+          "url": "**/api/libraries",
+          "json": {
+            "catalog": [
+              {
+                "id": "unity-cs-ref",
+                "name": "Unity C# reference source",
+                "description": "Unity's engine and editor C# source as published by Unity.",
+                "category": "engine",
+                "version": "6000.3",
+                "sizeMb": 184,
+                "local": true,
+                "installed": {
+                  "id": "unity-cs-ref",
+                  "name": "Unity C# reference source",
+                  "version": "6000.3",
+                  "folders": ["Library: Unity C# reference source"],
+                  "files": 9821,
+                  "bytes": 193273528,
+                  "installedAt": "2026-12-10T08:12:00Z"
+                },
+                "installing": false,
+                "error": null
+              },
+              {
+                "id": "unreal-engine-api",
+                "name": "Unreal Engine C++ API",
+                "description": "The installed engine's headers with their documentation comments.",
+                "category": "engine",
+                "version": "5.8",
+                "sizeMb": 210,
+                "local": true,
+                "installed": null,
+                "installing": false,
+                "error": null
+              },
+              {
+                "id": "python-313-docs",
+                "name": "Python 3.13 documentation",
+                "description": "The language and standard library documentation as text.",
+                "category": "language",
+                "version": "3.13",
+                "sizeMb": 42,
+                "local": false,
+                "installed": {
+                  "id": "python-313-docs",
+                  "name": "Python 3.13 documentation",
+                  "version": "3.13",
+                  "folders": ["Library: Python 3.13 documentation"],
+                  "files": 1842,
+                  "bytes": 44040192,
+                  "installedAt": "2026-12-09T14:22:00Z"
+                },
+                "installing": false,
+                "error": null
+              },
+              {
+                "id": "react-docs",
+                "name": "React documentation",
+                "description": "react.dev: learn and API reference.",
+                "category": "web",
+                "version": "main",
+                "sizeMb": 18,
+                "local": false,
+                "installed": null,
+                "installing": false,
+                "error": null
+              },
+              {
+                "id": "mdn-js",
+                "name": "JavaScript (MDN)",
+                "description": "MDN's JavaScript guide and reference.",
+                "category": "web",
+                "version": "main",
+                "sizeMb": 24,
+                "local": false,
+                "installed": null,
+                "installing": false,
+                "error": null
+              },
+              {
+                "id": "ts-handbook",
+                "name": "TypeScript handbook",
+                "description": "The TypeScript handbook and reference.",
+                "category": "ai",
+                "version": "v2",
+                "sizeMb": 6,
+                "local": false,
+                "installed": null,
+                "installing": false,
+                "error": null
+              }
+            ],
+            "custom": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".lib-group.cat-coded"
+        },
+        {
+          "click": "[aria-label='Filter libraries'] button:nth-child(2)"
+        },
+        {
+          "wait": ".lib-card"
+        }
+      ]
+    },
+    {
+      "id": "LibrariesInChatSurface",
+      "title": "חנות הספרייה בתוך הצ'אט: כרטיס פתוח עם אותם צבעים וסינון",
+      "titleEn": "Library store inside the chat: the same card open with its colours and filter",
+      "route": "#/chat",
+      "height": {
+        "desktop": 1200,
+        "phone": 2200
+      },
+      "mocks": [
+        {
+          "url": "**/api/libraries",
+          "json": {
+            "catalog": [
+              {
+                "id": "unity-cs-ref",
+                "name": "Unity C# reference source",
+                "description": "Unity's engine and editor C# source as published by Unity.",
+                "category": "engine",
+                "version": "6000.3",
+                "sizeMb": 184,
+                "local": true,
+                "installed": {
+                  "id": "unity-cs-ref",
+                  "name": "Unity C# reference source",
+                  "version": "6000.3",
+                  "folders": ["Library: Unity C# reference source"],
+                  "files": 9821,
+                  "bytes": 193273528,
+                  "installedAt": "2026-12-10T08:12:00Z"
+                },
+                "installing": false,
+                "error": null
+              },
+              {
+                "id": "python-313-docs",
+                "name": "Python 3.13 documentation",
+                "description": "The language and standard library documentation as text.",
+                "category": "language",
+                "version": "3.13",
+                "sizeMb": 42,
+                "local": false,
+                "installed": {
+                  "id": "python-313-docs",
+                  "name": "Python 3.13 documentation",
+                  "version": "3.13",
+                  "folders": ["Library: Python 3.13 documentation"],
+                  "files": 1842,
+                  "bytes": 44040192,
+                  "installedAt": "2026-12-09T14:22:00Z"
+                },
+                "installing": false,
+                "error": null
+              },
+              {
+                "id": "react-docs",
+                "name": "React documentation",
+                "description": "react.dev: learn and API reference.",
+                "category": "web",
+                "version": "main",
+                "sizeMb": 18,
+                "local": false,
+                "installed": null,
+                "installing": false,
+                "error": null
+              }
+            ],
+            "custom": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".lib-group.cat-coded"
+        }
+      ]
+    }
+  ]
+}
