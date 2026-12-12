@@ -1,0 +1,824 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/gemini-reader",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "on": true,
+     "intervalHours": 3,
+     "prefix": "KesherAI research:",
+     "planOn": true,
+     "planPrefix": "KesherAI plan:",
+     "targetDir": ""
+    },
+    "status": "signed-in",
+    "lastRunAt": {
+     "$agoMs": "40m"
+    },
+    "results": [
+     {
+      "reqId": 37,
+      "title": "KesherAI#37 Whisper turbo על המעבד",
+      "at": {
+       "$agoMs": "2d"
+      },
+      "file": "docs/research/gemini-2026-12-10-whisper-turbo.md",
+      "tasks": 3
+     },
+     {
+      "reqId": 38,
+      "title": "KesherAI#38 Image cost per provider",
+      "at": {
+       "$agoMs": "1d"
+      },
+      "file": "docs/research/gemini-2026-12-11-image-cost.md",
+      "tasks": 4
+     },
+     {
+      "reqId": 39,
+      "title": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים",
+      "at": {
+       "$agoMs": "3h"
+      },
+      "file": "docs/research/gemini-2026-12-12-disk-managers.md",
+      "tasks": 6
+     }
+    ],
+    "plan": {
+     "title": "סדר משימות לשבוע הבא",
+     "at": {
+      "$agoMs": "5h"
+     },
+     "file": "docs/research/plan-2026-12-12.md",
+     "model": "gpu",
+     "items": 12
+    },
+    "running": false,
+    "pane": true,
+    "targetName": "תיקיית הנתונים של KesherAI"
+   }
+  },
+  {
+   "url": "**/api/gemini-connector",
+   "method": "GET",
+   "json": {
+    "hub": {
+     "on": true,
+     "mine": true,
+     "createdAt": {
+      "$agoMs": "6d"
+     },
+     "lastAt": {
+      "$agoMs": "3h"
+     },
+     "submissions": 9
+    },
+    "saved": {
+     "lastAt": {
+      "$agoMs": "3h"
+     },
+     "count": 9,
+     "lastTitle": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים"
+    }
+   }
+  },
+  {
+   "url": "**/api/gemini-batch/limits",
+   "method": "GET",
+   "json": {
+    "maxInFlight": 10,
+    "perCopy": 4
+   }
+  },
+  {
+   "url": "**/api/task-inbox",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [
+      "apps/web/",
+      "packages/shared/"
+     ],
+     "forbiddenPaths": [
+      "packages/core/src/secrets/"
+     ],
+     "commands": [
+      "pnpm -s typecheck",
+      "pnpm -s test"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0,
+     "stallMinutes": 10,
+     "maxRequests": 80,
+     "loop": true
+    },
+    "today": {
+     "date": "2026-12-12",
+     "used": 3
+    },
+    "busy": {
+     "free": true,
+     "reasons": [],
+     "games": 14
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "tasks": []
+   }
+  },
+  {
+   "url": "**/api/task-inbox?*",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [
+      "apps/web/",
+      "packages/shared/"
+     ],
+     "forbiddenPaths": [
+      "packages/core/src/secrets/"
+     ],
+     "commands": [
+      "pnpm -s typecheck",
+      "pnpm -s test"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0,
+     "stallMinutes": 10,
+     "maxRequests": 80,
+     "loop": true
+    },
+    "today": {
+     "date": "2026-12-12",
+     "used": 3
+    },
+    "busy": {
+     "free": true,
+     "reasons": [],
+     "games": 14
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "tasks": []
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "GeminiReaderCardDefault",
+   "title": "הגדרות › תיבת משימות › קורא מחקרי Gemini: ״מחובר, קורא לפי הלו״ז״, קרא עכשיו, הקידומות, הצעת סדר אחרונה ו-3 תוצאות אחרונות",
+   "titleEn": "Settings › Task inbox › Gemini research reader: \"Signed in, reading on schedule\", Read now, the prefixes, the latest plan and 3 latest results",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "steps": [
+    {
+     "wait": ".gread"
+    },
+    {
+     "top": ".gread"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiReaderCardLoading",
+   "title": "קורא מחקרי Gemini בטעינה: רק ״טוען…״ במקום הכרטיס עד שהמחשב עונה (אין שלד)",
+   "titleEn": "Gemini research reader loading: only \"Loading…\" in place of the card until the PC answers (no skeleton)",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "on": true,
+       "intervalHours": 3,
+       "prefix": "KesherAI research:",
+       "planOn": true,
+       "planPrefix": "KesherAI plan:",
+       "targetDir": ""
+      },
+      "status": "signed-in",
+      "lastRunAt": {
+       "$agoMs": "40m"
+      },
+      "results": [
+       {
+        "reqId": 37,
+        "title": "KesherAI#37 Whisper turbo על המעבד",
+        "at": {
+         "$agoMs": "2d"
+        },
+        "file": "docs/research/gemini-2026-12-10-whisper-turbo.md",
+        "tasks": 3
+       },
+       {
+        "reqId": 38,
+        "title": "KesherAI#38 Image cost per provider",
+        "at": {
+         "$agoMs": "1d"
+        },
+        "file": "docs/research/gemini-2026-12-11-image-cost.md",
+        "tasks": 4
+       },
+       {
+        "reqId": 39,
+        "title": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים",
+        "at": {
+         "$agoMs": "3h"
+        },
+        "file": "docs/research/gemini-2026-12-12-disk-managers.md",
+        "tasks": 6
+       }
+      ],
+      "plan": {
+       "title": "סדר משימות לשבוע הבא",
+       "at": {
+        "$agoMs": "5h"
+       },
+       "file": "docs/research/plan-2026-12-12.md",
+       "model": "gpu",
+       "items": 12
+      },
+      "running": false,
+      "pane": true,
+      "targetName": "תיקיית הנתונים של KesherAI"
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": "p.small.muted:has-text(\"טוען\")"
+    },
+    {
+     "top": "p.small.muted:has-text(\"טוען\")"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiReaderCardError",
+   "title": "קורא מחקרי Gemini כשהשרת נכשל: הודעת השגיאה של השרת במקום הכרטיס, בלי כפתור ״נסה שוב״",
+   "titleEn": "Gemini research reader when the server fails: the server's error in place of the card, with no Retry button",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "קורא המחקרים לא זמין כרגע: השרת לא ענה"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "p.small.muted:has-text(\"לא זמין\")"
+    },
+    {
+     "top": "p.small.muted:has-text(\"לא זמין\")"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiReaderCardEmpty",
+   "title": "קורא מחקרי Gemini ריק: כבוי, ״עוד לא נקרא״, נקרא לאחרונה ״—״ ו״עוד אין תוצאות.״",
+   "titleEn": "Gemini research reader empty: off, \"Not read yet\", last read \"—\" and \"No results yet.\"",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "on": false,
+       "intervalHours": 3,
+       "prefix": "KesherAI research:",
+       "planOn": false,
+       "planPrefix": "KesherAI plan:",
+       "targetDir": ""
+      },
+      "status": "unknown",
+      "results": [],
+      "running": false,
+      "pane": true,
+      "targetName": "תיקיית הנתונים של KesherAI"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gread"
+    },
+    {
+     "top": ".gread"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiReaderCardSignIn",
+   "title": "קורא מחקרי Gemini: ״צריך להתחבר ל-Gemini״ באדום, הסבר איך להתחבר בדפדפן של קשר והערת הקריאה האחרונה",
+   "titleEn": "Gemini research reader: \"Sign-in needed\" in red, how to sign in in KesherAI's browser, and the last read's note",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "on": true,
+       "intervalHours": 3,
+       "prefix": "KesherAI research:",
+       "planOn": true,
+       "planPrefix": "KesherAI plan:",
+       "targetDir": ""
+      },
+      "status": "sign-in-needed",
+      "lastRunAt": {
+       "$agoMs": "40m"
+      },
+      "results": [
+       {
+        "reqId": 37,
+        "title": "KesherAI#37 Whisper turbo על המעבד",
+        "at": {
+         "$agoMs": "2d"
+        },
+        "file": "docs/research/gemini-2026-12-10-whisper-turbo.md",
+        "tasks": 3
+       },
+       {
+        "reqId": 38,
+        "title": "KesherAI#38 Image cost per provider",
+        "at": {
+         "$agoMs": "1d"
+        },
+        "file": "docs/research/gemini-2026-12-11-image-cost.md",
+        "tasks": 4
+       },
+       {
+        "reqId": 39,
+        "title": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים",
+        "at": {
+         "$agoMs": "3h"
+        },
+        "file": "docs/research/gemini-2026-12-12-disk-managers.md",
+        "tasks": 6
+       }
+      ],
+      "plan": {
+       "title": "סדר משימות לשבוע הבא",
+       "at": {
+        "$agoMs": "5h"
+       },
+       "file": "docs/research/plan-2026-12-12.md",
+       "model": "gpu",
+       "items": 12
+      },
+      "running": false,
+      "pane": true,
+      "targetName": "תיקיית הנתונים של KesherAI",
+      "lastNote": "Gemini ביקש התחברות מחדש: העוגייה פגה."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gread"
+    },
+    {
+     "top": ".gread"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiReaderCardReading",
+   "title": "קורא מחקרי Gemini באמצע קריאה: ״קורא עכשיו…״ והכפתור ״קורא…״ מושבת (נשאל שוב כל 4 שניות)",
+   "titleEn": "Gemini research reader while reading: \"Reading now…\" and a disabled \"Reading…\" button (asked again every 4 s)",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "on": true,
+       "intervalHours": 3,
+       "prefix": "KesherAI research:",
+       "planOn": true,
+       "planPrefix": "KesherAI plan:",
+       "targetDir": ""
+      },
+      "status": "signed-in",
+      "lastRunAt": {
+       "$agoMs": "40m"
+      },
+      "results": [
+       {
+        "reqId": 37,
+        "title": "KesherAI#37 Whisper turbo על המעבד",
+        "at": {
+         "$agoMs": "2d"
+        },
+        "file": "docs/research/gemini-2026-12-10-whisper-turbo.md",
+        "tasks": 3
+       },
+       {
+        "reqId": 38,
+        "title": "KesherAI#38 Image cost per provider",
+        "at": {
+         "$agoMs": "1d"
+        },
+        "file": "docs/research/gemini-2026-12-11-image-cost.md",
+        "tasks": 4
+       },
+       {
+        "reqId": 39,
+        "title": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים",
+        "at": {
+         "$agoMs": "3h"
+        },
+        "file": "docs/research/gemini-2026-12-12-disk-managers.md",
+        "tasks": 6
+       }
+      ],
+      "plan": {
+       "title": "סדר משימות לשבוע הבא",
+       "at": {
+        "$agoMs": "5h"
+       },
+       "file": "docs/research/plan-2026-12-12.md",
+       "model": "gpu",
+       "items": 12
+      },
+      "running": true,
+      "pane": true,
+      "targetName": "תיקיית הנתונים של KesherAI"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gread"
+    },
+    {
+     "top": ".gread"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiReaderCardNoPane",
+   "title": "קורא מחקרי Gemini בלי דפדפן המחשב: ״דורש את הדפדפן של אפליקציית המחשב״ ו״קרא עכשיו״ מושבת",
+   "titleEn": "Gemini research reader without the PC's browser: \"Needs the desktop app's browser\" and Read now disabled",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "on": true,
+       "intervalHours": 3,
+       "prefix": "KesherAI research:",
+       "planOn": true,
+       "planPrefix": "KesherAI plan:",
+       "targetDir": ""
+      },
+      "status": "signed-in",
+      "lastRunAt": {
+       "$agoMs": "40m"
+      },
+      "results": [
+       {
+        "reqId": 37,
+        "title": "KesherAI#37 Whisper turbo על המעבד",
+        "at": {
+         "$agoMs": "2d"
+        },
+        "file": "docs/research/gemini-2026-12-10-whisper-turbo.md",
+        "tasks": 3
+       },
+       {
+        "reqId": 38,
+        "title": "KesherAI#38 Image cost per provider",
+        "at": {
+         "$agoMs": "1d"
+        },
+        "file": "docs/research/gemini-2026-12-11-image-cost.md",
+        "tasks": 4
+       },
+       {
+        "reqId": 39,
+        "title": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים",
+        "at": {
+         "$agoMs": "3h"
+        },
+        "file": "docs/research/gemini-2026-12-12-disk-managers.md",
+        "tasks": 6
+       }
+      ],
+      "plan": {
+       "title": "סדר משימות לשבוע הבא",
+       "at": {
+        "$agoMs": "5h"
+       },
+       "file": "docs/research/plan-2026-12-12.md",
+       "model": "gpu",
+       "items": 12
+      },
+      "running": false,
+      "pane": false,
+      "targetName": "תיקיית הנתונים של KesherAI"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gread"
+    },
+    {
+     "top": ".gread"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiReaderCardLongHe",
+   "title": "קורא מחקרי Gemini עם טקסט עברי ארוך: כותרות תוצאה, הערה והצעת סדר ארוכות נשברות בתוך הכרטיס, הנתיבים נשארים LTR",
+   "titleEn": "Gemini research reader with long Hebrew text: long result titles, note and plan wrap inside the card; paths stay LTR",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1600,
+    "phone": 2700
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "on": true,
+       "intervalHours": 3,
+       "prefix": "KesherAI research:",
+       "planOn": true,
+       "planPrefix": "KesherAI plan:",
+       "targetDir": ""
+      },
+      "status": "signed-in",
+      "lastRunAt": {
+       "$agoMs": "40m"
+      },
+      "results": [
+       {
+        "reqId": 37,
+        "title": "KesherAI#37 Whisper turbo על המעבד",
+        "at": {
+         "$agoMs": "2d"
+        },
+        "file": "docs/research/gemini-2026-12-10-whisper-turbo.md",
+        "tasks": 3
+       },
+       {
+        "reqId": 38,
+        "title": "KesherAI#38 Image cost per provider",
+        "at": {
+         "$agoMs": "1d"
+        },
+        "file": "docs/research/gemini-2026-12-11-image-cost.md",
+        "tasks": 4
+       },
+       {
+        "reqId": 39,
+        "title": "KesherAI#39 מנהלי דיסק: מה המתחרים מציעים",
+        "at": {
+         "$agoMs": "3h"
+        },
+        "file": "docs/research/gemini-2026-12-12-disk-managers.md",
+        "tasks": 6
+       },
+       {
+        "reqId": 41,
+        "title": "KesherAI#41 מחקר מקיף על סנכרון מוצפן בין המחשב לטלפון כשהחיבור נופל באמצע העבודה ואיך מחזירים את המצב בלי לאבד אישורים",
+        "at": {
+         "$agoMs": "20m"
+        },
+        "file": "docs/research/gemini-2026-12-12-encrypted-sync-when-the-connection-drops.md",
+        "tasks": 11
+       }
+      ],
+      "plan": {
+       "title": "סדר משימות מוצע לשבועיים הקרובים: קודם התיקונים בטלפון, אחר כך עיצוב ההגדרות, ובסוף המחקרים שמחכים",
+       "at": {
+        "$agoMs": "5h"
+       },
+       "file": "docs/research/plan-2026-12-12-two-weeks.md",
+       "model": "cpu",
+       "items": 27
+      },
+      "running": false,
+      "pane": true,
+      "targetName": "תיקיית הנתונים של KesherAI",
+      "lastNote": "נקראו 4 צ'אטים חדשים; אחד מהם היה ארוך מדי ונחתך בסוף, ולכן חלק מהמקורות שלו לא נשמרו בקובץ התוצאה ויש לבדוק אותו ידנית"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gread"
+    },
+    {
+     "top": ".gread"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiReaderCardEn",
+   "title": "קורא מחקרי Gemini באנגלית (LTR): הסטטוס, ההגדרות, מחולל הפרומפט והתוצאות",
+   "titleEn": "Gemini research reader in English (LTR): status, settings, the prompt generator and the results",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "steps": [
+    {
+     "wait": ".gread"
+    },
+    {
+     "top": ".gread"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiReaderCardPrompt",
+   "title": "קורא מחקרי Gemini: פרומפט למחקר חדש נוצר — הכותרת KesherAI#42, הפרומפט, העתק פרומפט / העתק כותרת / פתח את Gemini",
+   "titleEn": "Gemini research reader: a new research prompt made — the KesherAI#42 title, the prompt, Copy prompt / Copy title / Open Gemini",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/prompt",
+     "method": "POST",
+     "json": {
+      "id": 42,
+      "title": "KesherAI#42 שעון חכם: אישורים מהיד",
+      "prompt": "KesherAI#42 שעון חכם: אישורים מהיד\n\nResearch topic: approving desktop agent steps from a smartwatch (Wear OS, watchOS).\n\nWhen done, call the KesherAI connector tool kesher_submit_research with the title, the report, the sources and the tasks."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gread-prompt input"
+    },
+    {
+     "fill": ".gread-prompt input",
+     "value": "שעון חכם: אישורים מהיד"
+    },
+    {
+     "click": ".gread-prompt button:has-text(\"צור\")"
+    },
+    {
+     "wait": ".gread-prompt textarea"
+    },
+    {
+     "top": ".gread-prompt"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
