@@ -193,8 +193,8 @@
  "boards": [
   {
    "id": "GeminiReaderCardDefault",
-   "title": "הגדרות › תיבת משימות › קורא מחקרי Gemini: ״מחובר, קורא לפי הלו״ז״, קרא עכשיו, הקידומות, הצעת סדר אחרונה ו-3 תוצאות אחרונות",
-   "titleEn": "Settings › Task inbox › Gemini research reader: \"Signed in, reading on schedule\", Read now, the prefixes, the latest plan and 3 latest results",
+        "title": "קורא מחקרי Gemini: סטטוס, קרא עכשיו, הגדרות, פרומפט, תוצאות אחרונות ומגבלות שליחה מרוכזת ל-Gemini",
+        "titleEn": "Gemini research reader: status, Read now, settings, prompt, latest results and batch-send limits for Gemini",
    "route": "#/settings/inbox",
    "viewports": [
     "desktop",
@@ -818,7 +818,33 @@
     {
      "waitMs": 400
     }
-   ]
-  }
- ]
-}
+         ]
+        },
+        {
+         "id": "GeminiReaderCardBatchLimits",
+         "title": "קורא מחקרי Gemini: מגבלות שליחה מרוכזת — מקסימום בו זמנית, בהעתקה ובתווים, בתחתית הכרטיס",
+         "titleEn": "Gemini research reader: batch-send limits — most at once, per copy and characters, at the bottom of the card",
+         "route": "#/settings/inbox",
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "height": {
+          "desktop": 1500,
+          "phone": 2400
+         },
+         "steps": [
+          {
+           "wait": ".gbatch-tools"
+          },
+          {
+           "top": ".gbatch-tools"
+          },
+          {
+           "waitMs": 400
+          }
+         ]
+        }
+       ]
+      }
