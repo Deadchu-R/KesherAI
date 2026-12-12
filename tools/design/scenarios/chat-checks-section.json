@@ -204,9 +204,9 @@
  ],
  "boards": [
   {
-   "id": "ChatChecksScore",
-   "title": "בדיקות צ'אט: הציון 9/12, כל תרחיש עם ✅/❌/⏭️, הסיבה לכישלון, מטמון הפרומפט, \"הכרטיס היה תפוס\" ובחירת הרצה קודמת",
-   "titleEn": "Chat checks: score 9/12, each scenario with ✅/❌/⏭️, the failure reason, prompt cache, \"GPU was shared\" and an earlier run picker",
+       "id": "ChatChecksScore",
+       "title": "בדיקות צ'אט: 9/12 עם ✅/❌/⏭️, סיבת כישלון, מטמון פרומפט לכל תרחיש (כולל צעד ראשון), \"הכרטיס היה תפוס\" ובחירת הרצה",
+       "titleEn": "Chat checks: 9/12 with ✅/❌/⏭️, failure reason, per-scenario prompt cache (incl. first step), \"GPU was shared\" and run picker",
    "route": "#/settings/developers",
    "viewports": [
     "desktop",
