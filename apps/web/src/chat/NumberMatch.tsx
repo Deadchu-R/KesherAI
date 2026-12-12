@@ -20,12 +20,16 @@ interface MatchInfo {
   code?: string;
   /** The three numbers to pick from (phone). */
   choices?: string[];
+  /** Settings › Phone › block high-risk approvals: this HIGH-risk ask is approved on the computer only (Deny here). */
+  phoneBlocked?: boolean;
 }
 
 /** What a card gets from {@link useNumberMatch}. */
 export interface NumberMatch {
   /** Approve must stay off (a pick is needed and not made, or the code ended). */
   blocked: boolean;
+  /** The card shows Deny only: a HIGH-risk ask on the phone while the "block high-risk approvals" setting is on. */
+  denyOnly: boolean;
   /** Add to the approval's POST body. */
   body: { match?: string };
   /** The panel to show above the buttons (empty when no match is needed). */
@@ -56,15 +60,23 @@ export function useNumberMatch(convId: string, requestId: string, pending: boole
     };
   }, [convId, requestId, pending]);
   const onPc = !!info.code;
-  const blocked = info.required && !onPc && (!!info.spent || !picked);
+  const denyOnly = !!info.phoneBlocked;
+  const blocked = denyOnly || (info.required && !onPc && (!!info.spent || !picked));
   const fail = (e: unknown) => {
     if (!(e instanceof ApiError)) return;
     if (e.status === 403 && (e.body as { denied?: boolean } | undefined)?.denied) setErr(L("המספר שגוי: הבקשה נדחתה.", "Wrong number: the ask was denied."));
+    else if (e.status === 403 && (e.body as { desktopOnly?: boolean } | undefined)?.desktopOnly) setErr(L("אישור פעולה מסוכנת רק מהמחשב", "High-risk steps are approved on the computer only"));
     else if (e.status === 409) setErr(L("הקוד פג תוקף או נוצל. דחו, או בקשו שוב במחשב.", "That code ended or was used. Deny, or ask again on the computer."));
     else if (e.status === 428) setErr(L("בחרו קודם את המספר שמוצג במחשב.", "Pick the number shown on the computer first."));
   };
   let panel: ReactNode = null;
-  if (info.required && onPc) {
+  if (denyOnly) {
+    panel = (
+      <p className="nm-box small" role="note" dir="auto" style={{ overflowWrap: "anywhere" }}>
+        {L("אישור פעולה מסוכנת רק מהמחשב", "High-risk steps are approved on the computer only")}
+      </p>
+    );
+  } else if (info.required && onPc) {
     panel = (
       <div className="nm-box" role="group" aria-label={L("קוד לאישור מהטלפון", "Code for approving from the phone")}>
         <span className="muted small">{L("קוד לאישור מהטלפון", "Code for approving from the phone")}</span>
@@ -87,5 +99,5 @@ export function useNumberMatch(convId: string, requestId: string, pending: boole
     );
   }
   if (err) panel = <>{panel}<p className="error small nm-err" role="alert" dir="auto">{err}</p></>;
-  return { blocked, body: picked && info.required && !onPc ? { match: picked } : {}, panel, fail };
+  return { blocked, denyOnly, body: picked && info.required && !onPc ? { match: picked } : {}, panel, fail };
 }

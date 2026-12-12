@@ -22,3 +22,9 @@ test("taskInbox.autonomousHours reads the old one-window shape and the weekly sh
   assert.throws(() => KesherConfigSchema.parse({ taskInbox: { autonomousHours: { enabled: true, rows: [{ id: "a", days: [9], from: "01:00", to: "02:00" }] } } }));
   assert.equal(KesherConfigSchema.parse({}).taskInbox.autonomousHours, undefined);
 });
+
+test("blockHighRiskPhone: off by default, only true or false", () => {
+  assert.equal(KesherConfigSchema.parse({}).blockHighRiskPhone, false);
+  assert.equal(KesherConfigSchema.parse({ blockHighRiskPhone: true }).blockHighRiskPhone, true);
+  assert.throws(() => KesherConfigSchema.parse({ blockHighRiskPhone: "yes" }));
+});

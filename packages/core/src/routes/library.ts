@@ -24,6 +24,7 @@ import { assertWritableFolder } from "../library.js";
 import { isLocalRequest } from "../auth.js";
 import { ASK_CODE_MS } from "../ask-note.js";
 import { askRisk } from "../notify.js";
+import { PHONE_HIGH_RISK_REFUSED, phoneApproveBlocked } from "../approval-broker.js";
 import { DEFAULT_TOOL_CAP } from "@kesher/agent";
 import { applyLightChange, lightJobsView } from "../light-jobs-tools.js";
 import { blockingChats, InstallWhenFree, type FreeState } from "../install-when-free.js";
@@ -654,9 +655,17 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (!ev || ev.type !== "approval_request" || !askRisk(ev)) return undefined;
     return events.some((e) => e.type === "approval_result" && e.requestId === requestId) ? undefined : ev;
   };
+  /** Whether the "block high-risk approvals from the phone" setting refuses a yes to this waiting ask from this request. */
+  const phoneBlockedAsk = (events: readonly AgentEvent[], requestId: string, local: boolean, decision = "allow") => {
+    const ev = events.find((e) => e.type === "approval_request" && e.requestId === requestId);
+    if (!ev || ev.type !== "approval_request") return false;
+    return phoneApproveBlocked(ev, { setting: s.config.blockHighRiskPhone, local, decision, forceHigh: !!askRisk(ev) });
+  };
   app.get<{ Params: { id: string; requestId: string } }>("/api/conversations/:id/approvals/:requestId/match", async (req, reply) => {
     const opened = await s.conversations.open(req.params.id);
     if (!opened) return reply.code(404).send({ error: "Conversation not found" });
+    // Settings › Phone › block high-risk approvals: a HIGH-risk ask on another device shows Deny only.
+    if (phoneBlockedAsk(opened.session.events, req.params.requestId, isLocalRequest(req))) return { required: false, phoneBlocked: true };
     if (!matchAsk(opened.session.events, req.params.requestId)) return { required: false };
     const v = numberMatch.issue(req.params.requestId, ASK_CODE_MS);
     if (!v) return { required: true, spent: true };
@@ -672,6 +681,9 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       if (!opened) return reply.code(404).send({ error: "Conversation not found" });
       if (d !== "allow" && d !== "always" && d !== "deny") return reply.code(400).send({ error: "decision must be allow, always or deny" });
       s.conversations.touch(req.params.id);
+      // Settings › Phone › block high-risk approvals: a yes to a HIGH-risk step from another device is refused here,
+      // whatever the client sent (the phone's card shows Deny only).
+      if (phoneBlockedAsk(opened.session.events, req.params.requestId, isLocalRequest(req), d)) return reply.code(403).send({ error: PHONE_HIGH_RISK_REFUSED, desktopOnly: true });
       // A high-risk ask from another device (the phone) needs the matching number first: a wrong one is a Deny, logged.
       if (d !== "deny" && !isLocalRequest(req) && matchAsk(opened.session.events, req.params.requestId)) {
         const picked = req.body.match;
@@ -1193,13 +1205,18 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     syncFolder: s.config.syncFolder ?? null,
     remote: { enabled: s.config.remote.enabled, keepAwake: s.config.remote.keepAwake },
     numberMatch: s.config.numberMatch,
+    blockHighRiskPhone: s.config.blockHighRiskPhone,
   }));
 
   /** Cloud folders found on this computer (OneDrive, Google Drive, Dropbox, iCloud), to back up to with one click. */
   app.get("/api/sync/suggestions", async () => cloudFolders());
 
-  app.put<{ Body: { activeModels?: Record<string, string>; syncFolder?: string | null; remote?: { enabled?: boolean; keepAwake?: boolean }; numberMatch?: boolean } }>("/api/settings", async (req, reply) => {
+  app.put<{ Body: { activeModels?: Record<string, string>; syncFolder?: string | null; remote?: { enabled?: boolean; keepAwake?: boolean }; numberMatch?: boolean; blockHighRiskPhone?: boolean } }>("/api/settings", async (req, reply) => {
     const b = req.body ?? {};
+    // Like the number match: a security choice, changed only on this computer, and only to true or false.
+    if (b.blockHighRiskPhone !== undefined && !isLocalRequest(req)) return reply.code(403).send({ error: "This setting can only be changed on this computer." });
+    if (b.blockHighRiskPhone !== undefined && typeof b.blockHighRiskPhone !== "boolean") return reply.code(400).send({ error: "blockHighRiskPhone must be true or false" });
+    if (typeof b.blockHighRiskPhone === "boolean") s.config.blockHighRiskPhone = b.blockHighRiskPhone;
     // Turning the check off is a security choice: only on this computer (a stolen phone must not be able to).
     if (b.numberMatch !== undefined && !isLocalRequest(req)) return reply.code(403).send({ error: "The number match can only be changed on this computer." });
     if (typeof b.numberMatch === "boolean") s.config.numberMatch = b.numberMatch;
