@@ -266,11 +266,6 @@ const pad4 = (n) => (n + 3) & ~3;
  * @param {ArrayBuffer | Uint8Array} glb
  * @returns {{ json: any, bin: Uint8Array } | null}
  */
-/**
- * Reads a GLB file and extracts its JSON and binary chunks, preserving all glTF 2.0 extensions
- * (EXT_meshopt_compression, KHR_draco_mesh_compression, KHR_texture_basisu) in the JSON structure.
- * Returns null for invalid or non-GLB input.
- */
 export function readGlb(glb) {
   try {
     const u8 = glb instanceof Uint8Array ? glb : new Uint8Array(glb), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);

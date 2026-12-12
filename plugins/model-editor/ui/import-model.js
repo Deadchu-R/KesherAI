@@ -10,6 +10,7 @@ import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 import { findSibling, resolveGltf, resolveMtl, resolveObj, splitModel } from "./model-resolve.js";
 import { UNIT_SCALE, faceCounts, parseObj, parseStl, weldTriangles } from "./mesh-import.js";
+import { inspectGltfExtensions } from "./gltf-extensions.js";
 
 export { UNIT_SCALE, guessUnit } from "./mesh-import.js";
 
@@ -118,10 +119,26 @@ export async function importModel(files, read) {
   manager.onError = (url) => { if (!/^(blob:|data:)/.test(url)) missing.push(decodeURIComponent(url.split("/").pop() ?? url)); };
   const fail = (e) => { throw new Error(`${main.name}: ${e?.message || e}`); };
   try {
-    const bytes = await read(main);
-    let root;
-    if (format === "glb") root = (await new Promise((res, rej) => new GLTFLoader(manager).parse(bytes, "", res, rej))).scene;
-    else if (format === "gltf") {
+        const bytes = await read(main);
+        let root;
+        if (format === "glb" || format === "gltf") {
+          const exts = inspectGltfExtensions(format === "glb" ? bytes : new TextDecoder().decode(bytes));
+          if (exts.unsupported.length) {
+            throw new Error(
+              `${main.name}: דרושות הרחבות שאינן נתמכות / Unsupported required extensions: ${exts.unsupported.join(", ")}`
+            );
+          }
+          if (exts.needs.length) {
+            const names = { draco: "Draco", meshopt: "meshopt", ktx2: "KTX2/Basis" };
+            const list = exts.needs.map((d) => names[d] ?? d).join(", ");
+            throw new Error(
+              `${main.name}: קובץ זה דורש מפענחי דחיסה (${list}) שעדיין לא הותקנו. לחץ על ״הורד״ כדי להוריד אותם לתיקיית התוסף.\n` +
+              `This file requires compression decoders (${list}) that are not installed yet. Tap Download to fetch them into the plugin folder.`
+            );
+          }
+        }
+        if (format === "glb") root = (await new Promise((res, rej) => new GLTFLoader(manager).parse(bytes, "", res, rej))).scene;
+        else if (format === "gltf") {
       const text = new TextDecoder().decode(bytes);
       missing.push(...resolveGltf(JSON.parse(text), rest).missing);
       root = (await new Promise((res, rej) => new GLTFLoader(manager).parse(text, "", res, rej))).scene;
