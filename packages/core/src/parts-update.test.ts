@@ -18,9 +18,12 @@ function keys() {
   };
 }
 
+/** One fixed file time, so the same files always zip to the same bytes (zip times have 2-second steps, and a slow run can cross one). */
+const ZIP_TIME = new Date(2026, 0, 1);
+
 /** A fake release: real zips, a signed manifest, served by a fake fetch that counts what was downloaded. */
 function release(version: string, minShell: string, files: Record<PartName, Record<string, string>>, priv: string) {
-  const zips = Object.fromEntries((Object.keys(files) as PartName[]).map((n) => [n, zipSync(Object.fromEntries(Object.entries(files[n]).map(([k, v]) => [k, strToU8(v)])))])) as Record<PartName, Uint8Array>;
+  const zips = Object.fromEntries((Object.keys(files) as PartName[]).map((n) => [n, zipSync(Object.fromEntries(Object.entries(files[n]).map(([k, v]) => [k, strToU8(v)])), { mtime: ZIP_TIME })])) as Record<PartName, Uint8Array>;
   const manifest = buildManifest(version, minShell, (Object.keys(zips) as PartName[]).map((name) => ({ name, file: `${name}-${version}.zip`, bytes: zips[name] })));
   const assets = new Map<string, Uint8Array | string>([["manifest.json", JSON.stringify(manifest)], ["manifest.sig", signManifest(manifest, priv)]]);
   for (const n of Object.keys(zips) as PartName[]) assets.set(`${n}-${version}.zip`, zips[n]);
