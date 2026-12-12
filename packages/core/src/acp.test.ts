@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AcpAgent, mapUpdate, type AcpUpdate } from "./acp.js";
+import { EventEmitter } from "node:events";
+import type { ChildProcess } from "node:child_process";
+import { AcpAgent, guardAgentProcess, mapUpdate, type AcpUpdate } from "./acp.js";
 import { fakeAgent } from "./acp-fake.test.js";
 import { waitFor } from "./test-util.js";
 
@@ -52,4 +54,19 @@ test("ACP: an unknown or missing answer to a permission question is a cancel, ne
 test("ACP: updates the chat does not show are dropped", () => {
   assert.equal(mapUpdate({ sessionUpdate: "available_commands_update", availableCommands: [] }), undefined);
   assert.deepEqual(mapUpdate({ sessionUpdate: "plan", entries: [{ content: "Read", priority: "high", status: "pending" }] }), { kind: "plan", entries: [{ content: "Read", status: "pending" }] });
+});
+
+test("ACP: an agent's broken pipe or failed kill never throws, and its start and exit are logged as [acp]", () => {
+  const child = Object.assign(new EventEmitter(), { pid: 4242, stdin: new EventEmitter(), stdout: new EventEmitter(), stderr: new EventEmitter() }) as unknown as ChildProcess;
+  const lines: string[] = [];
+  guardAgentProcess(child, "C:\\Users\\u\\.gemini\\bin\\agy.exe", (l) => lines.push(l), () => 9000);
+  // Without listeners these would throw ("Unhandled 'error' event") and end the server process.
+  child.stdin!.emit("error", Object.assign(new Error("write EPIPE"), { code: "EPIPE" }));
+  child.stdout!.emit("error", new Error("read ECONNRESET"));
+  child.emit("error", new Error("kill EPERM"));
+  child.emit("exit", 3221225477, null);
+  assert.equal(lines[0], "[acp] agy pid=4242 start (computer free 9000 MB)");
+  assert.ok(lines.some((l) => l.includes("stdin error: write EPIPE")));
+  assert.ok(lines.some((l) => l.includes("process error: kill EPERM")));
+  assert.match(lines.at(-1)!, /^\[acp\] agy pid=4242 exit code=3221225477 signal=none after \d+ s \(computer free 9000 MB\)$/);
 });
