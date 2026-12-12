@@ -1,0 +1,166 @@
+{
+ "group": "סוכנים · Agents",
+ "mocks": [
+  {
+   "url": "**/api/usage/log?provider=all&day=7",
+   "json": {
+    "state": "done",
+    "rangeDays": 7,
+    "totals": {
+     "requests": 1842,
+     "inputTokens": 12450000,
+     "outputTokens": 3890000
+    },
+    "providers": [
+     {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "requests": 980,
+      "inputTokens": 7200000,
+      "outputTokens": 2100000,
+      "limit": { "window": "week", "maxRequests": 2000, "used": 980, "resetAt": { "$inMs": "31h" } },
+      "models": [
+       { "id": "gemini-2.5-pro", "name": "Gemini 2.5 Pro", "requests": 620, "inputTokens": 4800000, "outputTokens": 1400000 },
+       { "id": "gemini-2.5-flash", "name": "Gemini 2.5 Flash", "requests": 360, "inputTokens": 2400000, "outputTokens": 700000 }
+      ],
+      "series": [320, 280, 310, 290, 300, 260, 220]
+     },
+     {
+      "id": "opencode",
+      "name": "OpenCode Go",
+      "requests": 540,
+      "inputTokens": 3600000,
+      "outputTokens": 1100000,
+      "limit": { "window": "week", "maxRequests": 1000, "used": 540, "resetAt": { "$inMs": "31h" } },
+      "models": [
+       { "id": "gpt-4o-mini", "name": "GPT-4o mini", "requests": 540, "inputTokens": 3600000, "outputTokens": 1100000 }
+      ],
+      "series": [120, 110, 100, 90, 80, 70, 70]
+     },
+     {
+      "id": "local",
+      "name": "Local (Qwen3)",
+      "requests": 322,
+      "inputTokens": 1650000,
+      "outputTokens": 690000,
+      "limit": null,
+      "models": [
+       { "id": "qwen3-8b-q4", "name": "Qwen3 8B Q4", "requests": 322, "inputTokens": 1650000, "outputTokens": 690000 }
+      ],
+      "series": [60, 55, 50, 48, 44, 40, 25]
+     }
+    ],
+    "days": ["2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"]
+   }
+  },
+  {
+   "url": "**/api/usage/log?provider=antigravity&day=7",
+   "json": {
+    "state": "done",
+    "rangeDays": 7,
+    "totals": { "requests": 980, "inputTokens": 7200000, "outputTokens": 2100000 },
+    "providers": [
+     {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "requests": 980,
+      "inputTokens": 7200000,
+      "outputTokens": 2100000,
+      "limit": { "window": "week", "maxRequests": 2000, "used": 980, "resetAt": { "$inMs": "31h" } },
+      "models": [
+       { "id": "gemini-2.5-pro", "name": "Gemini 2.5 Pro", "requests": 620, "inputTokens": 4800000, "outputTokens": 1400000 },
+       { "id": "gemini-2.5-flash", "name": "Gemini 2.5 Flash", "requests": 360, "inputTokens": 2400000, "outputTokens": 700000 }
+      ],
+      "series": [320, 280, 310, 290, 300, 260, 220]
+     }
+    ],
+    "days": ["2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"]
+   }
+  },
+  {
+   "url": "**/api/usage/log?provider=all&day=1",
+   "json": {
+    "state": "empty",
+    "rangeDays": 1,
+    "totals": { "requests": 0, "inputTokens": 0, "outputTokens": 0 },
+    "providers": [],
+    "days": ["2026-12-11"]
+   }
+  },
+  {
+   "url": "**/api/usage/log?provider=all&day=30&fail=true",
+   "json": {
+    "state": "error",
+    "error": "usage_log_unavailable",
+    "message": "לא ניתן לטעון את יומן השימוש כרגע",
+    "messageEn": "Could not load the usage log right now"
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "UsageLogDoneDesktop",
+   "title": "יומן שימוש: סה״כ + פירוט לפי ספק ומודל, פילטר ספק/יום, מכסות, דסקטופ RTL",
+   "titleEn": "Usage log: totals + per-provider/model breakdown, provider/day filter, quotas, desktop RTL",
+   "route": "#/usage?state=done&provider=all&day=7",
+   "viewports": ["desktop"],
+   "steps": [{ "wait": ".ul-chart" }, { "top": ".ul-header" }],
+   "height": { "desktop": 900 }
+  },
+  {
+   "id": "UsageLogDonePhone",
+   "title": "יומן שימוש: אותה תצוגה ב-390px, כפתורי פילטר 44px, גרף בערימה",
+   "titleEn": "Usage log: same view at 390px, 44px filter buttons, stacked chart",
+   "route": "#/usage?state=done&provider=all&day=7",
+   "viewports": ["phone"],
+   "steps": [{ "wait": ".ul-chart" }, { "top": ".ul-header" }],
+   "height": { "phone": 900 }
+  },
+  {
+   "id": "UsageLogFilteredProvider",
+   "title": "יומן שימוש: סינון לספק אחד, המכסה שלו מודגשת",
+   "titleEn": "Usage log: filtered to one provider, its quota highlighted",
+   "route": "#/usage?state=done&provider=antigravity&day=7",
+   "viewports": ["desktop", "phone"],
+   "steps": [{ "wait": ".ul-provider-row[data-id='antigravity']" }, { "top": ".ul-limit" }],
+   "height": { "desktop": 700, "phone": 800 }
+  },
+  {
+   "id": "UsageLogLoading",
+   "title": "יומן שימוש: מצב טעינה עם שלד לגרף ולטבלה",
+   "titleEn": "Usage log: loading state with skeleton for chart and table",
+   "route": "#/usage?state=loading",
+   "viewports": ["desktop", "phone"],
+   "steps": [{ "wait": ".ul-skeleton" }],
+   "height": { "desktop": 700, "phone": 800 }
+  },
+  {
+   "id": "UsageLogEmpty",
+   "title": "יומן שימוש: מצב ריק (אין נתונים לטווח שנבחר)",
+   "titleEn": "Usage log: empty state (no data for selected range)",
+   "route": "#/usage?state=empty&provider=all&day=1",
+   "viewports": ["desktop", "phone"],
+   "steps": [{ "wait": ".ul-empty" }],
+   "height": { "desktop": 600, "phone": 700 }
+  },
+  {
+   "id": "UsageLogError",
+   "title": "יומן שימוש: מצב שגיאה עם כפתור נסה שוב",
+   "titleEn": "Usage log: error state with retry button",
+   "route": "#/usage?state=error&provider=all&day=30",
+   "viewports": ["desktop", "phone"],
+   "steps": [{ "wait": ".ul-error" }],
+   "height": { "desktop": 600, "phone": 700 }
+  },
+  {
+   "id": "UsageLogInChatCard",
+   "title": "יומן שימוש: כרטיס #in-chat (עד 560px) עם תקציר וקישור לעמוד המלא",
+   "titleEn": "Usage log: #in-chat card (max 560px) with summary and link to full page",
+   "route": "#/chat?surface=usage-log-card",
+   "viewports": ["desktop", "phone"],
+   "steps": [{ "wait": ".ul-card" }, { "top": ".ul-card" }],
+   "height": { "desktop": 500, "phone": 500 },
+   "maxWidth": 560
+  }
+ ]
+}
