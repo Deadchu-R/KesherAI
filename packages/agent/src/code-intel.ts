@@ -5,7 +5,6 @@ import type { AgentTool, ToolContext } from "./tools.js";
 import { IGNORED_DIRS, displayPath } from "./workspace.js";
 import { runShell } from "./shell.js";
 import { checkUnrealFolder } from "./unreal-cpp-check.js";
-import { buildRepoMap } from "./repo-map.js";
 
 /**
  * Two tools that help agents work in real projects, especially with small
@@ -243,8 +242,26 @@ function ranks(files: Indexed[]): Map<string, number> {
  * @returns The map.
  */
 export async function codeMap(root: string, under = ".", budget = 8_000, query = ""): Promise<string> {
-  const result = await buildRepoMap({ root, under, budget, query });
-  return result.text;
+  const files = await indexProject(root, under);
+  if (!files.length) return "No source files found.";
+  const score = ranks(files);
+  const words = query.toLowerCase().split(/[^\w]+/).filter((w) => w.length > 1);
+  const match = (f: Indexed) => (words.length ? words.filter((w) => f.path.toLowerCase().includes(w) || f.symbols.some((s) => s.toLowerCase().includes(w))).length : 0);
+  const order = [...files].sort((a, b) => match(b) - match(a) || (score.get(b.path) ?? 0) - (score.get(a.path) ?? 0) || a.path.localeCompare(b.path));
+  const lines: string[] = [];
+  let size = 0;
+  let skipped = 0;
+  for (const f of order) {
+    const used = score.get(f.path) ?? 0;
+    const line = `${f.path}${used ? ` [used by ${used}]` : ""}${f.symbols.length ? `: ${f.symbols.join(", ")}` : ""}`;
+    if (size + line.length > budget) {
+      skipped++;
+      continue;
+    }
+    lines.push(line);
+    size += line.length + 1;
+  }
+  return lines.join("\n") + (skipped ? `\n… ${skipped} more files (give a query or a subfolder to see them)` : "");
 }
 
 /**
