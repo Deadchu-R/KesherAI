@@ -1,0 +1,343 @@
+{
+ "group": "דפדפן ומחשב · Browser & computer",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComputerSectionDefault",
+   "title": "הגדרות › פרטיות › שליטה במחשב: המתג פועל, הכללים, שלוש שורות של UI Automation, \"קורא הפקדים: כבוי, יופעל כשצריך\" ויומן פעולות פתוח (6)",
+   "titleEn": "Settings › Privacy › Computer control: switch on, the rules, three UI Automation lines, \"controls reader: off, starts when needed\" and an open log (6)",
+   "route": "#/settings/privacy",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/computer/status",
+     "method": "GET",
+     "json": {
+      "enabled": true,
+      "active": false,
+      "app": "",
+      "log": [
+       {
+        "at": "2026-12-12T00:41:12Z",
+        "action": "screenshot",
+        "app": "Blender",
+        "ok": true
+       },
+       {
+        "at": "2026-12-12T00:41:15Z",
+        "action": "click (412, 230)",
+        "app": "Blender",
+        "ok": true
+       },
+       {
+        "at": "2026-12-12T00:41:19Z",
+        "action": "type \"cube\"",
+        "app": "Blender",
+        "ok": true
+       },
+       {
+        "at": "2026-12-12T00:42:03Z",
+        "action": "click_element \"Save\"",
+        "app": "Notepad",
+        "ok": true
+       },
+       {
+        "at": "2026-12-12T00:42:30Z",
+        "action": "type",
+        "app": "Chrome",
+        "ok": false,
+        "note": "browsers are view-only"
+       },
+       {
+        "at": "2026-12-12T00:43:01Z",
+        "action": "scroll down 3",
+        "app": "Unity",
+        "ok": true
+       }
+      ],
+      "uia": "idle"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".computer"
+    },
+    {
+     "scroll": ".computer"
+    },
+    {
+     "click": ".computer details summary"
+    },
+    {
+     "wait": ".computer .cc-log"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComputerSectionEmpty",
+   "title": "שליטה במחשב כבויה ועוד לא נעשה בה שימוש: המתג כבוי, רק הכללים הבסיסיים (לא Windows, בלי UI Automation) ובלי יומן פעולות",
+   "titleEn": "Computer control off and never used: switch off, only the basic rules (not Windows, no UI Automation) and no action log",
+   "route": "#/settings/privacy",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/computer/status",
+     "method": "GET",
+     "json": {
+      "enabled": false,
+      "active": false,
+      "app": "",
+      "log": [],
+      "uia": "none"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".computer"
+    },
+    {
+     "scroll": ".computer"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComputerSectionLoading",
+   "title": "שליטה במחשב בזמן קריאת המצב מהמחשב: הכרטיס לא מוצג עד שהתשובה מגיעה (אין שלד), שאר הגדרות הפרטיות כבר שם",
+   "titleEn": "Computer control while its state is read from the PC: the card is not shown until the answer comes (no skeleton); the other privacy settings are there",
+   "route": "#/settings/privacy",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/computer/status",
+     "method": "GET",
+     "json": {
+      "enabled": true,
+      "active": false,
+      "app": "",
+      "log": [],
+      "uia": "idle"
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComputerSectionError",
+   "title": "שליטה במחשב כשהשרת עונה בשגיאה (500): הכרטיס נעלם בשקט ומנסה שוב כל 4 שניות, בלי הודעת שגיאה",
+   "titleEn": "Computer control when the server answers with an error (500): the card quietly disappears and retries every 4 seconds, with no error message",
+   "route": "#/settings/privacy",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/computer/status",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "computer control is not available"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComputerSectionLongHebrew",
+   "title": "שליטה במחשב פועלת עכשיו עם טקסט ארוך: יומן עם פעולות והערות ארוכות בעברית, שורה אדומה של פעולה שנחסמה, \"קורא הפקדים: פועל\"",
+   "titleEn": "Computer control active with long text: a log of long Hebrew actions and notes, a red line for a blocked action, \"controls reader: running\"",
+   "route": "#/settings/privacy",
+   "height": {
+    "desktop": 1200,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/computer/status",
+     "method": "GET",
+     "json": {
+      "enabled": true,
+      "active": true,
+      "app": "Blender",
+      "log": [
+       {
+        "at": "2026-12-12T00:50:02Z",
+        "action": "לחיצה על \"שמירה בשם…\" בתפריט הקובץ של המסמך הפתוח",
+        "app": "WINWORD.EXE",
+        "ok": true,
+        "note": "המסמך נשמר בתיקייה \"מסמכים ← דוחות רבעוניים ← 2026 ← דצמבר\" בשם חדש שהמשתמש ביקש"
+       },
+       {
+        "at": "2026-12-12T00:50:40Z",
+        "action": "הקלדה בשדה \"סיסמה\"",
+        "app": "Bank Hapoalim",
+        "ok": false,
+        "note": "אף פעם לא מקליד בחלונות של סיסמאות, התחברות, תשלום או בנק — הפעולה נחסמה והמודל קיבל הסבר"
+       },
+       {
+        "at": "2026-12-12T00:51:10Z",
+        "action": "גלילה למטה ברשימת השכבות של הסצנה הראשית עם כל האובייקטים",
+        "app": "Blender",
+        "ok": true,
+        "note": "נמצאה השכבה \"תאורה אחורית רכה לחדר המגורים בגרסה השלישית\""
+       }
+      ],
+      "uia": "running"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".computer"
+    },
+    {
+     "scroll": ".computer"
+    },
+    {
+     "click": ".computer details summary"
+    },
+    {
+     "wait": ".computer .cc-log"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ComputerSectionEnglish",
+   "title": "שליטה במחשב באנגלית: \"Allow computer control\", הכללים, UI Automation ויומן הפעולות פתוח",
+   "titleEn": "Computer control in English: \"Allow computer control\", the rules, UI Automation and the action log open",
+   "route": "#/settings/privacy",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/computer/status",
+     "method": "GET",
+     "json": {
+      "enabled": true,
+      "active": false,
+      "app": "",
+      "log": [
+       {
+        "at": "2026-12-12T00:41:12Z",
+        "action": "screenshot",
+        "app": "Blender",
+        "ok": true
+       },
+       {
+        "at": "2026-12-12T00:41:15Z",
+        "action": "click (412, 230)",
+        "app": "Blender",
+        "ok": true
+       },
+       {
+        "at": "2026-12-12T00:41:19Z",
+        "action": "type \"cube\"",
+        "app": "Blender",
+        "ok": true
+       },
+       {
+        "at": "2026-12-12T00:42:03Z",
+        "action": "click_element \"Save\"",
+        "app": "Notepad",
+        "ok": true
+       },
+       {
+        "at": "2026-12-12T00:42:30Z",
+        "action": "type",
+        "app": "Chrome",
+        "ok": false,
+        "note": "browsers are view-only"
+       },
+       {
+        "at": "2026-12-12T00:43:01Z",
+        "action": "scroll down 3",
+        "app": "Unity",
+        "ok": true
+       }
+      ],
+      "uia": "idle"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".computer"
+    },
+    {
+     "scroll": ".computer"
+    },
+    {
+     "click": ".computer details summary"
+    },
+    {
+     "wait": ".computer .cc-log"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

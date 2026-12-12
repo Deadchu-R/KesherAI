@@ -1,0 +1,1102 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CooldownHandoffWorking",
+   "title": "Claude בקירור והמודל המקומי עובד: הפס 🌙 למעלה עם המשימה הנוכחית ו\"פרטים\", ובכרטיס עובד / בוצע / חסום / חזר ל-Claude",
+   "titleEn": "Claude cooling down and the local model working: the 🌙 banner on top with the current task and Details; the card lists Working / Done / Blocked / Back to Claude",
+   "route": "#/self-work",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/cooldown",
+     "method": "GET",
+     "json": {
+      "cooldown": {
+       "until": {
+        "$inMs": "3h"
+       },
+       "since": {
+        "$agoMs": "25m"
+       },
+       "source": "claude",
+       "reason": "usage limit"
+      },
+      "cooling": true,
+      "phase": "working",
+      "handed": [
+       {
+        "boardId": "kesher/t-212",
+        "title": "לתקן אזהרות לינט ב-apps/web",
+        "status": "done"
+       },
+       {
+        "boardId": "kesher/t-215",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "status": "working"
+       },
+       {
+        "boardId": "kesher/t-219",
+        "title": "לשנות שמות משתנים בקובץ הסגנונות",
+        "status": "returned"
+       },
+       {
+        "boardId": "kesher/t-223",
+        "title": "לתקן את הבדיקה של מיון הרשימה",
+        "status": "blocked"
+       },
+       {
+        "boardId": "kesher/t-224",
+        "title": "לעדכן תלויות",
+        "status": "returned"
+       }
+      ],
+      "today": {
+       "date": "2026-11-20",
+       "used": 2
+      },
+      "settings": {
+       "enabled": true,
+       "repo": "D:/Projects/KesherAI",
+       "check": "pnpm -s typecheck",
+       "dailyCap": 6,
+       "batch": 2
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work",
+     "json": {
+      "run": {
+       "repo": "D:/Projects/KesherAI",
+       "goal": "אזהרות לינט",
+       "branch": "self/lint",
+       "check": "pnpm -s typecheck",
+       "convId": "c9",
+       "status": "done",
+       "until": {
+        "$inMs": "1h"
+       },
+       "steps": 0,
+       "items": []
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work/board",
+     "json": {
+      "rev": 7,
+      "notes": [],
+      "tasks": [
+       {
+        "id": "kesher/t-215",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "status": "claimed",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       },
+       {
+        "id": "kesher/t-221",
+        "title": "להוסיף בדיקה למיון הרשימה",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "localOk": true,
+        "details": "בדיקה אחת, בלי לשנות את הקוד עצמו"
+       },
+       {
+        "id": "kesher/t-224",
+        "title": "לשכתב את דף ההגדרות",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "big",
+        "details": "גדולה: נשארת אצל Claude"
+       },
+       {
+        "id": "kesher/t-212",
+        "title": "לתקן אזהרות לינט ב-apps/web",
+        "status": "done",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cooldown-card"
+    },
+    {
+     "scroll": ".cooldown-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CooldownHandoffAvailable",
+   "title": "Claude זמין: אין פס למעלה; בכרטיס \"Claude זמין\" ובחירת \"Claude בקירור ל…\" (שעה, 5 שעות, יום, 3 ימים), היום 2/6",
+   "titleEn": "Claude is available: no banner on top; the card says \"Claude is available\" with \"Claude cools down for…\" (1 hour, 5 hours, 1 day, 3 days), today 2/6",
+   "route": "#/self-work",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/cooldown",
+     "method": "GET",
+     "json": {
+      "cooldown": null,
+      "cooling": false,
+      "phase": "idle",
+      "handed": [],
+      "today": {
+       "date": "2026-12-12",
+       "used": 2
+      },
+      "settings": {
+       "enabled": true,
+       "repo": "D:/Projects/KesherAI",
+       "check": "pnpm -s typecheck",
+       "dailyCap": 6,
+       "batch": 2
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work",
+     "json": {
+      "run": {
+       "repo": "D:/Projects/KesherAI",
+       "goal": "אזהרות לינט",
+       "branch": "self/lint",
+       "check": "pnpm -s typecheck",
+       "convId": "c9",
+       "status": "done",
+       "until": {
+        "$inMs": "1h"
+       },
+       "steps": 0,
+       "items": []
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work/board",
+     "json": {
+      "rev": 7,
+      "notes": [],
+      "tasks": [
+       {
+        "id": "kesher/t-215",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "status": "claimed",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       },
+       {
+        "id": "kesher/t-221",
+        "title": "להוסיף בדיקה למיון הרשימה",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "localOk": true,
+        "details": "בדיקה אחת, בלי לשנות את הקוד עצמו"
+       },
+       {
+        "id": "kesher/t-224",
+        "title": "לשכתב את דף ההגדרות",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "big",
+        "details": "גדולה: נשארת אצל Claude"
+       },
+       {
+        "id": "kesher/t-212",
+        "title": "לתקן אזהרות לינט ב-apps/web",
+        "status": "done",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cooldown-card"
+    },
+    {
+     "scroll": ".cooldown-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CooldownHandoffEmpty",
+   "title": "כרטיס הקירור כשלא הוגדר: כבוי, \"פרויקט: לא נבחר\" עם \"השתמש בפרויקט הזה\", היום 0, ובלי רשימת משימות",
+   "titleEn": "The cooldown card before setup: off, \"Project: not chosen\" with \"Use this project\", today 0, and no task list",
+   "route": "#/self-work",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/cooldown",
+     "method": "GET",
+     "json": {
+      "cooldown": null,
+      "cooling": false,
+      "phase": "idle",
+      "handed": [],
+      "today": {
+       "date": "2026-12-12",
+       "used": 0
+      },
+      "settings": {
+       "enabled": false,
+       "repo": "",
+       "check": "pnpm -s typecheck",
+       "dailyCap": 6,
+       "batch": 2
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work",
+     "json": {
+      "run": {
+       "repo": "D:/Projects/KesherAI",
+       "goal": "אזהרות לינט",
+       "branch": "self/lint",
+       "check": "pnpm -s typecheck",
+       "convId": "c9",
+       "status": "done",
+       "until": {
+        "$inMs": "1h"
+       },
+       "steps": 0,
+       "items": []
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work/board",
+     "json": {
+      "rev": 7,
+      "notes": [],
+      "tasks": [
+       {
+        "id": "kesher/t-215",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "status": "claimed",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       },
+       {
+        "id": "kesher/t-221",
+        "title": "להוסיף בדיקה למיון הרשימה",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "localOk": true,
+        "details": "בדיקה אחת, בלי לשנות את הקוד עצמו"
+       },
+       {
+        "id": "kesher/t-224",
+        "title": "לשכתב את דף ההגדרות",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "big",
+        "details": "גדולה: נשארת אצל Claude"
+       },
+       {
+        "id": "kesher/t-212",
+        "title": "לתקן אזהרות לינט ב-apps/web",
+        "status": "done",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cooldown-card"
+    },
+    {
+     "scroll": ".cooldown-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CooldownHandoffRetry",
+   "title": "המודל המקומי לא הצליח להתחיל: באדום \"ינסה שוב ב-…\" בכרטיס, בזמן ש-Claude עדיין בקירור",
+   "titleEn": "The local model could not start: in red \"it tries again at …\" in the card, while Claude is still cooling down",
+   "route": "#/self-work",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/cooldown",
+     "method": "GET",
+     "json": {
+      "cooldown": {
+       "until": {
+        "$inMs": "3h"
+       },
+       "since": {
+        "$agoMs": "25m"
+       },
+       "source": "claude",
+       "reason": "usage limit"
+      },
+      "cooling": true,
+      "phase": "idle",
+      "handed": [
+       {
+        "boardId": "kesher/t-215",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "status": "returned"
+       }
+      ],
+      "today": {
+       "date": "2026-11-20",
+       "used": 2
+      },
+      "settings": {
+       "enabled": true,
+       "repo": "D:/Projects/KesherAI",
+       "check": "pnpm -s typecheck",
+       "dailyCap": 6,
+       "batch": 2
+      },
+      "retryAt": {
+       "$inMs": "20m"
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work",
+     "json": {
+      "run": {
+       "repo": "D:/Projects/KesherAI",
+       "goal": "אזהרות לינט",
+       "branch": "self/lint",
+       "check": "pnpm -s typecheck",
+       "convId": "c9",
+       "status": "done",
+       "until": {
+        "$inMs": "1h"
+       },
+       "steps": 0,
+       "items": []
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work/board",
+     "json": {
+      "rev": 7,
+      "notes": [],
+      "tasks": [
+       {
+        "id": "kesher/t-215",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "status": "claimed",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       },
+       {
+        "id": "kesher/t-221",
+        "title": "להוסיף בדיקה למיון הרשימה",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "localOk": true,
+        "details": "בדיקה אחת, בלי לשנות את הקוד עצמו"
+       },
+       {
+        "id": "kesher/t-224",
+        "title": "לשכתב את דף ההגדרות",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "big",
+        "details": "גדולה: נשארת אצל Claude"
+       },
+       {
+        "id": "kesher/t-212",
+        "title": "לתקן אזהרות לינט ב-apps/web",
+        "status": "done",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cooldown-card"
+    },
+    {
+     "scroll": ".cooldown-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CooldownHandoffLoading",
+   "title": "עבודה עצמית בזמן שמצב הקירור נקרא: הכרטיס והפס לא מופיעים עד התשובה הראשונה (בלי שלד), שאר הדף כרגיל",
+   "titleEn": "Self-work while the cooldown state is read: the card and the banner do not show until the first answer (no skeleton); the rest of the page as usual",
+   "route": "#/self-work",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/cooldown",
+     "method": "GET",
+     "json": {
+      "cooldown": {
+       "until": {
+        "$inMs": "3h"
+       },
+       "since": {
+        "$agoMs": "25m"
+       },
+       "source": "claude",
+       "reason": "usage limit"
+      },
+      "cooling": true,
+      "phase": "working",
+      "handed": [
+       {
+        "boardId": "kesher/t-212",
+        "title": "לתקן אזהרות לינט ב-apps/web",
+        "status": "done"
+       },
+       {
+        "boardId": "kesher/t-215",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "status": "working"
+       },
+       {
+        "boardId": "kesher/t-219",
+        "title": "לשנות שמות משתנים בקובץ הסגנונות",
+        "status": "returned"
+       }
+      ],
+      "today": {
+       "date": "2026-11-20",
+       "used": 2
+      },
+      "settings": {
+       "enabled": true,
+       "repo": "D:/Projects/KesherAI",
+       "check": "pnpm -s typecheck",
+       "dailyCap": 6,
+       "batch": 2
+      }
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/self-work",
+     "json": {
+      "run": {
+       "repo": "D:/Projects/KesherAI",
+       "goal": "אזהרות לינט",
+       "branch": "self/lint",
+       "check": "pnpm -s typecheck",
+       "convId": "c9",
+       "status": "done",
+       "until": {
+        "$inMs": "1h"
+       },
+       "steps": 0,
+       "items": []
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work/board",
+     "json": {
+      "rev": 7,
+      "notes": [],
+      "tasks": [
+       {
+        "id": "kesher/t-215",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "status": "claimed",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       },
+       {
+        "id": "kesher/t-221",
+        "title": "להוסיף בדיקה למיון הרשימה",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "localOk": true,
+        "details": "בדיקה אחת, בלי לשנות את הקוד עצמו"
+       },
+       {
+        "id": "kesher/t-224",
+        "title": "לשכתב את דף ההגדרות",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "big",
+        "details": "גדולה: נשארת אצל Claude"
+       },
+       {
+        "id": "kesher/t-212",
+        "title": "לתקן אזהרות לינט ב-apps/web",
+        "status": "done",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "h1"
+    },
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CooldownHandoffError",
+   "title": "שרת בלי העברה בקירור (עובד, או מחשב ישן מרחוק): /api/cooldown נכשל, אז אין כרטיס ואין פס, בלי הודעת שגיאה",
+   "titleEn": "A server with no cooldown hand-off (a worker, or an older PC in remote): /api/cooldown fails, so no card and no banner, and no error message",
+   "route": "#/self-work",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/cooldown",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "Internal error"
+     }
+    },
+    {
+     "url": "**/api/self-work",
+     "json": {
+      "run": {
+       "repo": "D:/Projects/KesherAI",
+       "goal": "אזהרות לינט",
+       "branch": "self/lint",
+       "check": "pnpm -s typecheck",
+       "convId": "c9",
+       "status": "done",
+       "until": {
+        "$inMs": "1h"
+       },
+       "steps": 0,
+       "items": []
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work/board",
+     "json": {
+      "rev": 7,
+      "notes": [],
+      "tasks": [
+       {
+        "id": "kesher/t-215",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "status": "claimed",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       },
+       {
+        "id": "kesher/t-221",
+        "title": "להוסיף בדיקה למיון הרשימה",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "localOk": true,
+        "details": "בדיקה אחת, בלי לשנות את הקוד עצמו"
+       },
+       {
+        "id": "kesher/t-224",
+        "title": "לשכתב את דף ההגדרות",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "big",
+        "details": "גדולה: נשארת אצל Claude"
+       },
+       {
+        "id": "kesher/t-212",
+        "title": "לתקן אזהרות לינט ב-apps/web",
+        "status": "done",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "h1"
+    },
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CooldownHandoffLongHebrew",
+   "title": "קירור עם טקסט עברי ארוך: כמה משימות ארוכות עובדות יחד, הפס מתקצר בטלפון והרשימה נשברת לשורות",
+   "titleEn": "Cooldown with long Hebrew text: several long tasks working at once; the banner shortens on the phone and the list wraps",
+   "route": "#/self-work",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/cooldown",
+     "method": "GET",
+     "json": {
+      "cooldown": {
+       "until": {
+        "$inMs": "3h"
+       },
+       "since": {
+        "$agoMs": "25m"
+       },
+       "source": "claude",
+       "reason": "usage limit"
+      },
+      "cooling": true,
+      "phase": "working",
+      "handed": [
+       {
+        "boardId": "kesher/t-301",
+        "title": "לכתוב מחדש את מסך ההגדרות של ההתראות כך שיעבוד גם בטלפון צר וגם במחשב עם מסך רחב",
+        "status": "working"
+       },
+       {
+        "boardId": "kesher/t-302",
+        "title": "להוסיף בדיקות לכל המקרים של חיבור הטלפון מחדש אחרי שהמחשב התעורר משינה",
+        "status": "working"
+       },
+       {
+        "boardId": "kesher/t-303",
+        "title": "לתעד את כל השלבים של העברת המשימות למודל המקומי בזמן ש-Claude בקירור",
+        "status": "done"
+       }
+      ],
+      "today": {
+       "date": "2026-11-20",
+       "used": 2
+      },
+      "settings": {
+       "enabled": true,
+       "repo": "D:/Projects/KesherAI",
+       "check": "pnpm -s typecheck",
+       "dailyCap": 6,
+       "batch": 2
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work",
+     "json": {
+      "run": {
+       "repo": "D:/Projects/KesherAI",
+       "goal": "אזהרות לינט",
+       "branch": "self/lint",
+       "check": "pnpm -s typecheck",
+       "convId": "c9",
+       "status": "done",
+       "until": {
+        "$inMs": "1h"
+       },
+       "steps": 0,
+       "items": []
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work/board",
+     "json": {
+      "rev": 7,
+      "notes": [],
+      "tasks": [
+       {
+        "id": "kesher/t-215",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "status": "claimed",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       },
+       {
+        "id": "kesher/t-221",
+        "title": "להוסיף בדיקה למיון הרשימה",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "localOk": true,
+        "details": "בדיקה אחת, בלי לשנות את הקוד עצמו"
+       },
+       {
+        "id": "kesher/t-224",
+        "title": "לשכתב את דף ההגדרות",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "big",
+        "details": "גדולה: נשארת אצל Claude"
+       },
+       {
+        "id": "kesher/t-212",
+        "title": "לתקן אזהרות לינט ב-apps/web",
+        "status": "done",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cooldown-banner"
+    },
+    {
+     "wait": ".cooldown-card"
+    },
+    {
+     "scroll": ".cooldown-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "CooldownHandoffEnglish",
+   "title": "קירור באנגלית: \"Running on the local model because Claude is cooling down until …\", \"When Claude cools down\" ו-\"Claude is back\"",
+   "titleEn": "Cooldown in English: \"Running on the local model because Claude is cooling down until …\", \"When Claude cools down\" and \"Claude is back\"",
+   "route": "#/self-work",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/cooldown",
+     "method": "GET",
+     "json": {
+      "cooldown": {
+       "until": {
+        "$inMs": "3h"
+       },
+       "since": {
+        "$agoMs": "25m"
+       },
+       "source": "claude",
+       "reason": "usage limit"
+      },
+      "cooling": true,
+      "phase": "working",
+      "handed": [
+       {
+        "boardId": "kesher/t-212",
+        "title": "Fix lint warnings in apps/web",
+        "status": "done"
+       },
+       {
+        "boardId": "kesher/t-215",
+        "title": "Update the install docs",
+        "status": "working"
+       }
+      ],
+      "today": {
+       "date": "2026-11-20",
+       "used": 2
+      },
+      "settings": {
+       "enabled": true,
+       "repo": "D:/Projects/KesherAI",
+       "check": "pnpm -s typecheck",
+       "dailyCap": 6,
+       "batch": 2
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work",
+     "json": {
+      "run": {
+       "repo": "D:/Projects/KesherAI",
+       "goal": "אזהרות לינט",
+       "branch": "self/lint",
+       "check": "pnpm -s typecheck",
+       "convId": "c9",
+       "status": "done",
+       "until": {
+        "$inMs": "1h"
+       },
+       "steps": 0,
+       "items": []
+      }
+     }
+    },
+    {
+     "url": "**/api/self-work/board",
+     "json": {
+      "rev": 7,
+      "notes": [],
+      "tasks": [
+       {
+        "id": "kesher/t-215",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "status": "claimed",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       },
+       {
+        "id": "kesher/t-221",
+        "title": "להוסיף בדיקה למיון הרשימה",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "localOk": true,
+        "details": "בדיקה אחת, בלי לשנות את הקוד עצמו"
+       },
+       {
+        "id": "kesher/t-224",
+        "title": "לשכתב את דף ההגדרות",
+        "status": "open",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "big",
+        "details": "גדולה: נשארת אצל Claude"
+       },
+       {
+        "id": "kesher/t-212",
+        "title": "לתקן אזהרות לינט ב-apps/web",
+        "status": "done",
+        "priority": 2,
+        "updatedAt": {
+         "$ago": "1h"
+        },
+        "size": "small",
+        "owner": "kesher",
+        "localOk": true
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cooldown-banner"
+    },
+    {
+     "wait": ".cooldown-card"
+    },
+    {
+     "scroll": ".cooldown-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

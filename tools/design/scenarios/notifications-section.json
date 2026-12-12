@@ -1,0 +1,485 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/notifications",
+   "method": "GET",
+   "json": {
+    "ntfy": {
+     "enabled": false,
+     "server": "https://ntfy.sh"
+    },
+    "desktop": true,
+    "minSeconds": 60,
+    "includeText": false,
+    "waiting": true,
+    "agents": true,
+    "approveButtons": true,
+    "runDone": false,
+    "runFailed": true,
+    "runApproval": true,
+    "waitingSeconds": 60,
+    "subscribeUrl": "https://ntfy.sh/kesher-7f3a9c2e5b1d4a8f",
+    "recent": [],
+    "categories": {
+     "approvals": true,
+     "tasks": true,
+     "bigTasks": true,
+     "chats": true,
+     "research": true,
+     "reminders": false,
+     "handoffs": false,
+     "quotas": true,
+     "smallTasks": false
+    }
+   }
+  },
+  {
+   "url": "**/api/phone-push/phones",
+   "method": "GET",
+   "json": {
+    "phones": [
+     {
+      "id": "p1",
+      "name": "Pixel 9 של רועי",
+      "connected": true,
+      "push": true,
+      "at": {
+       "$ago": "3m"
+      },
+      "plugin": true,
+      "permission": true,
+      "live": true
+     },
+     {
+      "id": "p2",
+      "name": "Galaxy Tab",
+      "connected": false,
+      "push": true,
+      "at": {
+       "$ago": "2d"
+      },
+      "plugin": true,
+      "permission": true,
+      "live": true
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/schedules/quiet",
+   "method": "GET",
+   "json": {
+    "use": "quiet",
+    "value": {
+     "enabled": true,
+     "rows": [
+      {
+       "id": "r1",
+       "enabled": true,
+       "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ],
+       "from": "23:00",
+       "to": "07:30"
+      }
+     ]
+    },
+    "active": false
+   }
+  }
+ ],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "NotifSectionDefault",
+   "title": "הגדרות › התראות: שני טלפונים (מחובר / לא מחובר), מה מגיע לטלפון, שעות שקט, תיבות הסימון, \"אחרי דקה\" ו\"שלח התראת בדיקה\"; ntfy כבוי",
+   "titleEn": "Settings › Notifications: two phones (connected / not), what reaches the phone, quiet hours, the checkboxes, \"after 1 min\" and \"Send a test\"; ntfy off",
+   "route": "#/settings/notifications",
+   "height": {
+    "desktop": 2000,
+    "phone": 3000
+   },
+   "steps": [
+    {
+     "wait": ".notify-min"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "NotifSectionEmpty",
+   "title": "התראות בלי טלפון מחובר: \"פתחו את אפליקציית KesherAI בטלפון\" (בלי ntfy ובלי הגדרות), כל ההתראות כבויות ו\"תמיד\"",
+   "titleEn": "Notifications with no phone yet: \"Open the KesherAI app on the phone\" (no ntfy, nothing to set up), every notification off and \"always\"",
+   "route": "#/settings/notifications",
+   "height": {
+    "desktop": 1800,
+    "phone": 2800
+   },
+   "mocks": [
+    {
+     "url": "**/api/phone-push/phones",
+     "method": "GET",
+     "json": {
+      "phones": []
+     }
+    },
+    {
+     "url": "**/api/notifications",
+     "method": "GET",
+     "json": {
+      "ntfy": {
+       "enabled": false,
+       "server": "https://ntfy.sh"
+      },
+      "desktop": false,
+      "minSeconds": 0,
+      "includeText": false,
+      "waiting": false,
+      "agents": false,
+      "approveButtons": true,
+      "runDone": false,
+      "runFailed": false,
+      "runApproval": false,
+      "waitingSeconds": 60,
+      "subscribeUrl": "https://ntfy.sh/kesher-7f3a9c2e5b1d4a8f",
+      "recent": [],
+      "categories": {
+       "approvals": true,
+       "tasks": true,
+       "bigTasks": true,
+       "chats": true,
+       "research": true,
+       "reminders": false,
+       "handoffs": false,
+       "quotas": true,
+       "smallTasks": false
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".notify-min"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "NotifSectionLoading",
+   "title": "התראות בזמן קריאה מהמחשב: הקטע עוד לא מוצג (אין שלד), רק כותרת ההגדרות; שאר הדף כבר שם",
+   "titleEn": "Notifications while read from the PC: the section is not shown yet (no skeleton), only the settings header; the rest of the page is there",
+   "route": "#/settings/notifications",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/notifications",
+     "method": "GET",
+     "json": {
+      "ntfy": {
+       "enabled": false,
+       "server": "https://ntfy.sh"
+      },
+      "desktop": true,
+      "minSeconds": 60,
+      "includeText": false,
+      "waiting": true,
+      "agents": true,
+      "approveButtons": true,
+      "runDone": false,
+      "runFailed": true,
+      "runApproval": true,
+      "waitingSeconds": 60,
+      "subscribeUrl": "https://ntfy.sh/kesher-7f3a9c2e5b1d4a8f",
+      "recent": [],
+      "categories": {
+       "approvals": true,
+       "tasks": true,
+       "bigTasks": true,
+       "chats": true,
+       "research": true,
+       "reminders": false,
+       "handoffs": false,
+       "quotas": true,
+       "smallTasks": false
+      }
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "NotifSectionError",
+   "title": "התראות שלא נקראו (403 מהטלפון): כרטיס \"התראות\" עם \"הגדרה שזמינה רק במחשב עצמו.\" בשפת הדף",
+   "titleEn": "Notifications that could not be read (a 403 on the phone): a \"Notifications\" card with \"a setting only the computer itself may change.\" in the page's language",
+   "route": "#/settings/notifications",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/notifications",
+     "method": "GET",
+     "status": 403,
+     "json": {
+      "error": "Where notifications go is changed only on the computer itself."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card h2"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "NotifSectionSaveError",
+   "title": "שמירה שנכשלה: לחיצה על \"גם במחשב הזה\" והשרת עונה 500 — הודעת שגיאה אדומה מתחת ל\"שלח התראת בדיקה\", המתג חוזר",
+   "titleEn": "A save that failed: a click on \"Also on this computer\" and the server answers 500; a red error under \"Send a test\", the box goes back",
+   "route": "#/settings/notifications",
+   "height": {
+    "desktop": 1100,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/notifications",
+     "method": "PUT",
+     "status": 500,
+     "json": {
+      "error": "לא הצלחתי לשמור את הגדרות ההתראות: הקובץ settings.json נעול על ידי תהליך אחר"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".notify-min"
+    },
+    {
+     "click": "section.card label.check input[type=checkbox]"
+    },
+    {
+     "wait": "p.error"
+    },
+    {
+     "scroll": "p.error"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "NotifSectionLongHebrew",
+   "title": "טקסט עברי ארוך: שמות טלפונים ארוכים, תקלה ארוכה מהטלפון, \"אנדרואיד חוסם\", \"האפליקציה ישנה מדי\" ו\"כבוי\" — הכול נשבר בתוך הכרטיס",
+   "titleEn": "Long Hebrew text: long phone names, a long problem from the phone, \"Android blocks\", \"the app is too old\" and \"off\"; everything wraps inside the card",
+   "route": "#/settings/notifications",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/phone-push/phones",
+     "method": "GET",
+     "json": {
+      "phones": [
+       {
+        "id": "p1",
+        "name": "הטלפון הישן של סבתא שמונח במטבח ליד המקרר ומשמש רק לאישורים",
+        "connected": false,
+        "push": true,
+        "at": {
+         "$ago": "5d"
+        },
+        "plugin": false
+       },
+       {
+        "id": "p2",
+        "name": "Pixel 9 Pro XL",
+        "connected": false,
+        "push": true,
+        "at": {
+         "$ago": "1h"
+        },
+        "plugin": true,
+        "error": "שירותי Google Play לא זמינים במכשיר הזה, ולכן ההתראות לא נרשמו לשרת ההודעות של אנדרואיד"
+       },
+       {
+        "id": "p3",
+        "name": "Galaxy S25",
+        "connected": false,
+        "push": true,
+        "at": {
+         "$ago": "20m"
+        },
+        "plugin": true,
+        "permission": false
+       },
+       {
+        "id": "p4",
+        "name": "OnePlus",
+        "connected": false,
+        "push": false,
+        "at": {
+         "$ago": "3d"
+        },
+        "plugin": true,
+        "permission": true,
+        "live": false
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".al-list"
+    },
+    {
+     "top": ".al-list"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "NotifSectionNtfyOn",
+   "title": "הרחבת ntfy פעילה: קוד QR, שלושת הצעדים, שם הנושא עם \"העתק\", \"מתקדם\"; וכשסוכן מחכה כבוי — בלי \"אחרי\" ובלי כפתורי אשר/דחה",
+   "titleEn": "The ntfy add-on on: QR code, the three steps, the topic with Copy, Advanced; and \"when an agent waits\" off, so no \"after\" and no Approve/Deny buttons",
+   "route": "#/settings/notifications",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/notifications",
+     "method": "GET",
+     "json": {
+      "ntfy": {
+       "enabled": true,
+       "server": "https://ntfy.sh",
+       "topic": "kesher-7f3a9c2e5b1d4a8f"
+      },
+      "desktop": true,
+      "minSeconds": 60,
+      "includeText": true,
+      "waiting": false,
+      "agents": true,
+      "approveButtons": true,
+      "runDone": false,
+      "runFailed": true,
+      "runApproval": true,
+      "waitingSeconds": 60,
+      "subscribeUrl": "https://ntfy.sh/kesher-7f3a9c2e5b1d4a8f",
+      "recent": [],
+      "categories": {
+       "approvals": true,
+       "tasks": true,
+       "bigTasks": true,
+       "chats": true,
+       "research": true,
+       "reminders": false,
+       "handoffs": false,
+       "quotas": true,
+       "smallTasks": false
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".notify-phone"
+    },
+    {
+     "scroll": ".notify-phone"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "NotifSectionEn",
+   "title": "התראות באנגלית: Notifications to the phone app, What reaches the phone, Quiet hours, Send a test ו-Add-on: ntfy",
+   "titleEn": "Notifications in English: Notifications to the phone app, What reaches the phone, Quiet hours, Send a test and Add-on: ntfy",
+   "route": "#/settings/notifications",
+   "height": {
+    "desktop": 2000,
+    "phone": 3000
+   },
+   "steps": [
+    {
+     "wait": ".notify-min"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}
