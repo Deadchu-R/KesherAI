@@ -1,0 +1,114 @@
+{
+  "group": "דפדפן ומחשב · Browser & computer",
+  "now": "2026-12-11T18:26:00Z",
+  "boards": [
+    {
+      "id": "SitesRowsChatSurface",
+      "title": "אתרים מותרים וחסומים כמשטח צ'אט: רשימה, הסרה והוספה ידנית במחשב בלבד; חסומים לקריאה; עטיפה לשמות ארוכים ב-390px",
+      "titleEn": "Allowed and blocked sites as a chat surface: list, remove and add by hand on the computer only; blocked read-only; long names wrap at 390px",
+      "replaces": "SettingsSites",
+      "route": "#/settings/sites",
+      "viewports": [
+        "desktop",
+        "phone",
+        "chat"
+      ],
+      "height": {
+        "desktop": 1200,
+        "phone": 1800,
+        "chat": 640
+      },
+      "steps": [
+        {
+          "wait": "#sites-rows-chat"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/browser/sites",
+          "method": "GET",
+          "json": {
+            "entries": [
+              {
+                "site": "shop.example.com",
+                "level": "act",
+                "at": "2026-12-10T18:20:00Z"
+              },
+              {
+                "site": "docs.example.org",
+                "level": "open",
+                "at": "2026-12-08T09:05:00Z"
+              },
+              {
+                "site": "*.wiki.example",
+                "level": "open",
+                "at": "2026-12-01T12:00:00Z"
+              }
+            ],
+            "blocked": [
+              "ads.tracker.example",
+              "malware.sample.net"
+            ],
+            "canAdd": true
+          }
+        },
+        {
+          "url": "**/api/browser/sites",
+          "method": "POST",
+          "json": {
+            "entries": [
+              {
+                "site": "new-site.example.com",
+                "level": "act",
+                "at": "2026-12-11T18:26:00Z"
+              },
+              {
+                "site": "shop.example.com",
+                "level": "act",
+                "at": "2026-12-10T18:20:00Z"
+              },
+              {
+                "site": "docs.example.org",
+                "level": "open",
+                "at": "2026-12-08T09:05:00Z"
+              },
+              {
+                "site": "*.wiki.example",
+                "level": "open",
+                "at": "2026-12-01T12:00:00Z"
+              }
+            ],
+            "blocked": [
+              "ads.tracker.example",
+              "malware.sample.net"
+            ],
+            "canAdd": true
+          }
+        },
+        {
+          "url": "**/api/browser/sites/*",
+          "method": "DELETE",
+          "json": {
+            "entries": [
+              {
+                "site": "shop.example.com",
+                "level": "act",
+                "at": "2026-12-10T18:20:00Z"
+              },
+              {
+                "site": "docs.example.org",
+                "level": "open",
+                "at": "2026-12-08T09:05:00Z"
+              }
+            ],
+            "blocked": [
+              "ads.tracker.example",
+              "malware.sample.net"
+            ],
+            "canAdd": true
+          }
+        }
+      ]
+    }
+  ]
+}
