@@ -1,0 +1,230 @@
+{
+  "group": "תיבת משימות · Task Inbox",
+  "now": "2026-12-12T10:30:00Z",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 10,
+          "dailyCap": 10,
+          "maxMinutes": 30,
+          "model": "",
+          "allowedPaths": [],
+          "forbiddenPaths": [],
+          "commands": ["pnpm -s typecheck"],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "askBeforeNext": { "antigravity": true }
+        },
+        "today": { "date": "2026-12-12", "used": 3 },
+        "busy": { "free": true, "reasons": [] },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": { "$agoMs": "1m" },
+        "tasks": [
+          {
+            "id": "t-0501",
+            "title": "לתקן את גלילת רשימת ההורדות בטלפון",
+            "executor": "antigravity",
+            "risk": "low",
+            "from": "roee",
+            "base": "main",
+            "allowedPaths": ["apps/web/"],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 8,
+            "goal": "לתקן את גלילת רשימת ההורדות בטלפון",
+            "status": "waiting",
+            "runBy": "antigravity",
+            "branch": "agy/t-0501",
+            "priority": "high"
+          },
+          {
+            "id": "t-0502",
+            "title": "להוסיף חיפוש למסך ההגדרות",
+            "executor": "antigravity",
+            "risk": "low",
+            "from": "claude",
+            "base": "main",
+            "allowedPaths": ["apps/web/"],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 8,
+            "goal": "להוסיף חיפוש למסך ההגדרות",
+            "status": "waiting",
+            "runBy": "antigravity",
+            "branch": "agy/t-0502",
+            "runAsk": {
+              "requestId": "ask-styles-1",
+              "at": { "$agoMs": "2m" },
+              "until": { "$inMs": "28m" },
+              "left": 5,
+              "next": { "done": "לעדכן תיעוד API", "more": 2 }
+            }
+          },
+          {
+            "id": "t-0503",
+            "title": "לסדר שמות קבצים בתיקיית ההורדות",
+            "executor": "local",
+            "risk": "low",
+            "from": "self-work",
+            "base": "main",
+            "allowedPaths": ["apps/web/"],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 4,
+            "goal": "לסדר שמות קבצים בתיקיית ההורדות",
+            "status": "queued",
+            "runBy": "local",
+            "branch": "local/t-0503"
+          },
+          {
+            "id": "t-0504",
+            "title": "Fix download list scroll on phone",
+            "executor": "antigravity",
+            "risk": "low",
+            "from": "roee",
+            "base": "main",
+            "allowedPaths": ["apps/web/"],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 8,
+            "goal": "Fix download list scroll on phone",
+            "status": "waiting",
+            "runBy": "antigravity",
+            "branch": "agy/t-0504",
+            "priority": "high"
+          },
+          {
+            "id": "t-0505",
+            "title": "Add search to settings screen",
+            "executor": "antigravity",
+            "risk": "low",
+            "from": "claude",
+            "base": "main",
+            "allowedPaths": ["apps/web/"],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 8,
+            "goal": "Add search to settings screen",
+            "status": "waiting",
+            "runBy": "antigravity",
+            "branch": "agy/t-0505",
+            "runAsk": {
+              "requestId": "ask-styles-2",
+              "at": { "$agoMs": "1m" },
+              "until": { "$inMs": "29m" },
+              "left": 3,
+              "next": { "done": "Update API docs", "more": 1 }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "TaskInboxSearchHe",
+      "title": "תיבת משימות › חיפוש: שדה חיפוש בראש הרשימה (.tinbox-search), סינון בזמן אמת, צ׳יפ ניקוי ב-390px",
+      "titleEn": "Task inbox › Search: search field at the top (.tinbox-search), live filter, clear chip at 390 px",
+      "route": "#/task-inbox",
+      "fullPage": true,
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1700 },
+      "steps": [
+        { "wait": ".tinbox-search input" },
+        { "type": ".tinbox-search input", "text": "הורדות" },
+        { "waitMs": 300 },
+        { "top": ".tinbox-search" }
+      ]
+    },
+    {
+      "id": "TaskInboxSearchEn",
+      "title": "Task inbox › Search: שדה חיפוש באנגלית (.tinbox-search) עם סינון חי וצ׳יפ ניקוי ב-390px",
+      "titleEn": "Task inbox › Search: English search field (.tinbox-search) with live filter and clear chip at 390 px",
+      "route": "#/task-inbox",
+      "fullPage": true,
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1700 },
+      "steps": [
+        { "wait": ".tinbox-search input" },
+        { "type": ".tinbox-search input", "text": "download" },
+        { "waitMs": 300 },
+        { "top": ".tinbox-search" }
+      ]
+    },
+    {
+      "id": "TaskInboxAskApprovalHe",
+      "title": "תיבת משימות › בקשת אישור: כרטיס .tinbox-ask עם \"להפעיל?\" וספירה לאחור, כפתורי התחל/דלג/נקה תור",
+      "titleEn": "Task inbox › Ask approval: .tinbox-ask card with \"Start?\" and countdown, Start/Skip/Clear queue buttons",
+      "route": "#/task-inbox",
+      "fullPage": true,
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 850, "phone": 1600 },
+      "steps": [
+        { "wait": ".tinbox-ask" },
+        { "top": ".tinbox-ask" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "TaskInboxAskApprovalEn",
+      "title": "Task inbox › Ask approval: כרטיס .tinbox-ask באנגלית עם ספירה לאחור וכפתורי פעולה ב-390px",
+      "titleEn": "Task inbox › Ask approval: English .tinbox-ask card with countdown and action buttons at 390 px",
+      "route": "#/task-inbox",
+      "fullPage": true,
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 850, "phone": 1600 },
+      "steps": [
+        { "wait": ".tinbox-ask" },
+        { "top": ".tinbox-ask" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "TaskInboxPriorityRoeeHe",
+      "title": "תיבת משימות › עדיפות רועי: משימות from:roee מסומנות בעדיפות גבוהה (.priority-high) ומופיעות ראשונות",
+      "titleEn": "Task inbox › Roee priority: from:roee tasks marked high priority (.priority-high) and listed first",
+      "route": "#/task-inbox",
+      "fullPage": true,
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1700 },
+      "steps": [
+        { "wait": ".tinbox-row" },
+        { "top": ".tinbox-row:first-child" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "TaskInboxPriorityRoeeEn",
+      "title": "Task inbox › Roee priority: משימות from:roee באנגלית עם סימון עדיפות גבוהה ומיקום ראשון ב-390px",
+      "titleEn": "Task inbox › Roee priority: English from:roee tasks with high-priority mark and first position at 390 px",
+      "route": "#/task-inbox",
+      "fullPage": true,
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1700 },
+      "steps": [
+        { "wait": ".tinbox-row" },
+        { "top": ".tinbox-row:first-child" },
+        { "waitMs": 300 }
+      ]
+    }
+  ]
+}
