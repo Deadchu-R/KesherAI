@@ -45,6 +45,9 @@ export function chatGuardOn(c: { setting?: boolean; unattended?: boolean; person
 /** How often the chat guard looks at the clock during a turn (ms). */
 export const CHAT_GUARD_EVERY_MS = 30_000;
 
+/** The chat events that count as progress by themselves (a tool call counts when it is not a repeat). */
+export const PROGRESS_EVENTS: ReadonlySet<AgentEvent["type"]> = new Set<AgentEvent["type"]>(["user", "assistant", "receipt", "approval_request", "approval_result", "question", "answer", "tool_progress", "undo", "plan", "todo"]);
+
 /**
  * Watches every turn of one chat and advises once per turn when it looks stuck.
  *
@@ -62,7 +65,10 @@ export const CHAT_GUARD_EVERY_MS = 30_000;
 export function watchChatTurns(chat: GuardedChat, o: { on: () => boolean; limits: () => { maxMinutes?: number; stallMinutes?: number; maxRequests?: number }; now?: () => number; everyMs?: number; autoStop?: () => number | undefined; hold?: () => boolean; touched?: () => number; onStuck?: (minutes: number) => void }): () => void {
   const now = o.now ?? Date.now;
   let turn: { guard: RunGuard; timer: ReturnType<typeof setInterval> } | undefined;
-  // Every event of the turn is progress; while it waits for the user, the clock does not count.
+  // Progress is what moves the work: a message, a file change, an approval or question, a long tool saying it is busy,
+  // or a step that is not a repeat (RunWatch.step). Tool results, compactions and token counts alone are not: an agent
+  // that searches the same things over and over makes many of those (found 13.12). While it waits for the user, the
+  // clock does not count.
   let seen = 0;
   let waiting = false;
   const end = () => {
@@ -98,7 +104,7 @@ export function watchChatTurns(chat: GuardedChat, o: { on: () => boolean; limits
       } else end();
     }
     if (!turn) return;
-    seen++;
+    if (PROGRESS_EVENTS.has(e.type)) seen++;
     if (e.type === "tool_call") turn.guard.step({ tool: e.name, args: e.input });
   };
   chat.on("event", onEvent);
