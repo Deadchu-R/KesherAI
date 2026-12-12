@@ -1,58 +1,288 @@
 {
- "group": "עדכונים · Updates",
- "target": "app",
- "boards": [
-  {
-   "id": "UpdateInstallFailed",
-   "title": "עדכונים: ההתקנה לא הסתיימה — הנעילה משתחררת, כפתור נסה שוב, ושורה עם הסיבה של הניסיון האחרון שנכשל",
-   "titleEn": "Updates: the installation did not finish — the lock is lifted, Retry, and a line with the reason the last attempt failed",
-   "route": "#/updates",
-   "height": {
-    "desktop": 760,
-    "phone": 900
-   },
-   "mocks": [
+  "group": "עדכונים ואוטונומיה · Updates and Autonomy",
+  "target": "app",
+  "boards": [
     {
-     "url": "**/api/updates/progress",
-     "json": {
-      "running": false,
-      "step": "Failed",
-      "error": "ההתקנה לא הסתיימה — נסה שוב",
-      "installFailed": true,
-      "log": [
-       "[0.2 s] Updating to KesherAI-Setup-0.6.250.exe (96 MB) from GitHub",
-       "[41.0 s] Downloaded; starting the installer",
-       "[41.3 s] The installer started; the app restarts when it finishes",
-       "[96.5 s] The installer ended (exit code 1); waiting for the app to restart",
-       "[216.5 s] The app did not restart after the installer ended (exit code 1): the install did not finish"
+      "id": "UpdateInstallFailed",
+      "title": "עדכונים: ההתקנה לא הסתיימה — הנעילה משתחררת, כפתור נסה שוב, ושורה עם הסיבה של הניסיון האחרון שנכשל",
+      "titleEn": "Updates: the installation did not finish — the lock is lifted, Retry, and a line with the reason the last attempt failed",
+      "route": "#/updates",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/progress",
+          "json": {
+            "running": false,
+            "step": "Failed",
+            "error": "ההתקנה לא הסתיימה — נסה שוב",
+            "installFailed": true,
+            "log": [
+              "[0.2 s] Updating to KesherAI-Setup-0.6.250.exe (96 MB) from GitHub",
+              "[41.0 s] Downloaded; starting the installer",
+              "[41.3 s] The installer started; the app restarts when it finishes",
+              "[96.5 s] The installer ended (exit code 1); waiting for the app to restart",
+              "[216.5 s] The app did not restart after the installer ended (exit code 1): the install did not finish"
+            ]
+          }
+        },
+        {
+          "url": "**/api/updates",
+          "json": {
+            "version": "0.6.443",
+            "install": "packaged",
+            "newCommits": [],
+            "localChanges": [],
+            "lastAttempts": [
+              {
+                "at": "2026-11-27T06:30:00Z",
+                "from": "0.6.443",
+                "to": "0.6.444",
+                "exitCode": 1,
+                "ok": false,
+                "reason": "the installer ended with exit code 1"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".error"
+        }
       ]
-     }
     },
     {
-     "url": "**/api/updates",
-     "json": {
-      "version": "0.6.443",
-      "install": "packaged",
-      "newCommits": [],
-      "localChanges": [],
-      "lastAttempts": [
-       {
-        "at": "2026-11-27T06:30:00Z",
-        "from": "0.6.443",
-        "to": "0.6.444",
-        "exitCode": 1,
-        "ok": false,
-        "reason": "the installer ended with exit code 1"
-       }
+      "id": "AppUpdatesCardWaiting",
+      "title": "כרטיס עדכונים בצ'אט: גרסה, המתנה לרגע פנוי עם רשימת חוסמים, \"הפסק הכל ועדכן עכשיו\", עדכון בחלקים אם זמין",
+      "titleEn": "Updates chat card: version, waiting for free moment with blockers list, Stop all and update now, parts update when available",
+      "route": "#/chat",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": {
+        "desktop": 320,
+        "phone": 380
+      },
+      "mocks": [
+        {
+          "url": "**/api/version",
+          "json": {
+            "version": "0.6.450",
+            "commit": "ae69934"
+          }
+        },
+        {
+          "url": "**/api/updates/ready",
+          "json": {
+            "whenFree": true,
+            "wait": {
+              "waitingSince": 1733961600000
+            },
+            "waits": {
+              "holding": ["chats", "downloads"],
+              "canForce": true
+            },
+            "guard": null
+          }
+        },
+        {
+          "url": "**/api/updates/parts",
+          "json": {
+            "available": true,
+            "total": 3,
+            "done": 1,
+            "current": "core"
+          }
+        }
       ]
-     }
-    }
-   ],
-   "steps": [
+    },
     {
-     "wait": ".error"
+      "id": "AppUpdatesPanelFull",
+      "title": "פאנל עדכונים: גרסה, המתנה עם רשימת חוסמים, כפתור התקן/בטל, עדכון בחלקים, בדיקת גרסה חדשה, ופרטי ביטול אחרון",
+      "titleEn": "Updates panel: version, wait with blockers list, install/cancel button, parts update, new-version check, and last rollback details",
+      "route": "#/updates",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": {
+        "desktop": 820,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/version",
+          "json": {
+            "version": "0.6.450",
+            "commit": "ae69934"
+          }
+        },
+        {
+          "url": "**/api/updates/ready",
+          "json": {
+            "whenFree": true,
+            "wait": {
+              "waitingSince": 1733961600000
+            },
+            "waits": {
+              "holding": ["self-work", "builds"],
+              "canForce": true
+            },
+            "guard": {
+              "bad": [],
+              "checking": "running",
+              "lastRollback": {
+                "from": "0.6.448",
+                "to": "0.6.447",
+                "at": 1733875200000,
+                "reason": "הגרסה החדשה לא עלתה — חזרה אוטומטית",
+                "reinstalled": true
+              }
+            }
+          }
+        },
+        {
+          "url": "**/api/updates/parts",
+          "json": {
+            "available": true,
+            "total": 3,
+            "done": 1,
+            "current": "core"
+          }
+        }
+      ]
+    },
+    {
+      "id": "AutonomyCardChat",
+      "title": "כרטיס אוטונומיה בצ'אט: ארבע ספירות PR, כלל מיזוג אוטומטי, ומצב שחרור עצמי (dry run או אמיתי)",
+      "titleEn": "Code autonomy chat card: four PR counts, auto-merge rule, and self-release state (dry run or real)",
+      "route": "#/chat",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": {
+        "desktop": 280,
+        "phone": 340
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "json": {
+            "prs": [
+              {
+                "number": 142,
+                "title": "Fix update guard",
+                "stage": "needs-roee",
+                "ci": "passed",
+                "author": "kesher-build"
+              },
+              {
+                "number": 141,
+                "title": "Add parts update",
+                "stage": "merged",
+                "ci": "passed",
+                "author": "kesher-build"
+              }
+            ],
+            "settings": {
+              "autoMerge": true,
+              "releaseMode": "dry-run"
+            },
+            "policy": null,
+            "blocked": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "AutonomyPanelFull",
+      "title": "פאנל אוטונומיה: ספירות, PRs שמחכים ל-Roee עם מיזוג/סגירה, מתג מיזוג אוטומטי, ומצב שחרור",
+      "titleEn": "Autonomy panel: counts, PRs waiting for Roee with Merge/Close, auto-merge switch, and release mode",
+      "route": "#/autonomy",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "json": {
+            "prs": [
+              {
+                "number": 142,
+                "title": "Fix update guard",
+                "stage": "needs-roee",
+                "ci": "passed",
+                "author": "kesher-build",
+                "staleHours": 18
+              },
+              {
+                "number": 140,
+                "title": "Update translations",
+                "stage": "needs-roee",
+                "ci": "passed",
+                "author": "kesher-build",
+                "staleHours": 6
+              }
+            ],
+            "settings": {
+              "autoMerge": true,
+              "releaseMode": "real"
+            },
+            "policy": null,
+            "blocked": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "StaleMoveCardChat",
+      "title": "כרטיס משימות שמחכות יותר מדי בצ'אט: שעות המתנה, שרשרת גיבוי, ושורת היסטוריה",
+      "titleEn": "Tasks waiting too long chat card: wait hours, backup chain, and history line",
+      "route": "#/chat",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": {
+        "desktop": 240,
+        "phone": 300
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/summary",
+          "json": {
+            "settings": {
+              "moveStaleHours": 12,
+              "staleChain": ["ghostcli", "claude"],
+              "failover": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "StaleMovePanelFull",
+      "title": "פאנל משימות שמחכות יותר מדי: שדה שעות עם תצוגה מקדימה חיה, שרשרת גיבוי ניתנת לסידור, ושורת היסטוריה",
+      "titleEn": "Tasks waiting too long panel: hours field with live preview, reorderable backup chain, and history line",
+      "route": "#/settings/task-inbox",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": {
+        "desktop": 600,
+        "phone": 800
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/summary",
+          "json": {
+            "settings": {
+              "moveStaleHours": 12,
+              "staleChain": ["ghostcli", "claude"],
+              "failover": {}
+            }
+          }
+        }
+      ]
     }
-   ]
-  }
- ]
+  ]
 }
