@@ -30,13 +30,13 @@
  ],
  "boards": [
   {
-   "id": "ChatConnectorSignIn",
-   "title": "צ'אט: כרטיס התחברות למחבר (OAuth) — במחשב \"התחבר\" פותח את הדפדפן; בטלפון \"פתח את הדפדפן של המחשב\"",
-   "route": "#/c/oc1",
-   "height": {
-    "desktop": 900,
-    "phone": 1300
-   },
+       "id": "ChatConnectorSignIn",
+       "title": "צ'אט: כרטיס התחברות למחבר — תצוגת הרשאות, מתג לדפדפן הפנימי של KesherAI, ונפילה להעתקת קישור",
+       "route": "#/c/oc1",
+       "height": {
+        "desktop": 900,
+        "phone": 1300
+       },
    "mocks": [
     {
      "url": "**/api/conversations/oc1",
@@ -157,11 +157,148 @@
     }
    ],
    "steps": [
-    {
-     "wait": ".connector-signin"
-    }
-   ]
-  },
+         {
+          "wait": ".connector-signin"
+         }
+        ]
+       },
+       {
+        "id": "ChatConnectorSignInBuiltIn",
+        "title": "צ'אט: כרטיס התחברות — מתג \"בדפדפן הפנימי של KesherAI\" מסומן, והכפתור פותח את #/browser במקום דפדפן חיצוני",
+        "route": "#/c/oc1",
+        "height": {
+         "desktop": 900,
+         "phone": 1300
+        },
+        "mocks": [
+         {
+          "url": "**/api/conversations/oc1",
+          "json": {
+           "id": "oc1",
+           "projectId": null,
+           "title": "משימות להיום",
+           "kind": "chat",
+           "modelId": "qwen3",
+           "mode": "ask",
+           "createdAt": {
+            "$ago": "10m"
+           },
+           "updatedAt": {
+            "$ago": "1m"
+           },
+           "messageCount": 2,
+           "session": {
+            "id": "oc1",
+            "status": "idle",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "pendingApprovals": [],
+            "pendingQuestions": [],
+            "canUndo": false,
+            "grants": [],
+            "queued": []
+           },
+           "events": [
+            {
+             "seq": 1,
+             "at": {
+              "$ago": "3m"
+             },
+             "type": "user",
+             "text": "מה פתוח אצלי ב-Notion היום?"
+            },
+            {
+             "seq": 2,
+             "at": {
+              "$ago": "2m"
+             },
+             "type": "assistant",
+             "turn": 1,
+             "text": "כדי לקרוא מ-Notion צריך קודם להתחבר אליו. לחץ \"התחבר\" בכרטיס למטה, ואחרי ההתחברות אמשיך."
+            }
+           ]
+          }
+         },
+         {
+          "url": "**/api/conversations/oc1/helpers",
+          "json": {
+           "runs": [],
+           "agents": []
+          }
+         },
+         {
+          "url": "**/api/conversations/oc1/events*",
+          "json": null
+         },
+         {
+          "url": "**/api/mcp",
+          "json": {
+           "servers": [
+            {
+             "id": "kesherai-hub",
+             "name": "KesherAI hub",
+             "transport": "http",
+             "url": "https://hub.kesher.example/mcp",
+             "headers": {},
+             "enabled": true,
+             "signedIn": true,
+             "signIn": {
+              "issuer": "hub.kesher.example",
+              "account": "Roee",
+              "canRefresh": true,
+              "since": 1764400000000
+             },
+             "status": {
+              "state": "ready",
+              "tools": [
+               {
+                "name": "kesher_tasks",
+                "annotations": {
+                 "readOnlyHint": true
+                }
+               },
+               {
+                "name": "kesher_add_task"
+               },
+               {
+                "name": "kesher_quotas",
+                "annotations": {
+                 "readOnlyHint": true
+                }
+               }
+              ],
+              "server": "KesherAI 0.6"
+             }
+            },
+            {
+             "id": "notion",
+             "name": "Notion",
+             "preset": "notion",
+             "transport": "http",
+             "url": "https://mcp.notion.com/mcp",
+             "headers": {},
+             "enabled": true,
+             "signedIn": false,
+             "status": {
+              "state": "needs-sign-in",
+              "tools": [],
+              "scopes": ["read:content", "write:content"]
+             }
+            }
+           ],
+           "presets": []
+          }
+         }
+        ],
+        "steps": [
+         {
+          "wait": ".connector-signin"
+         },
+         {
+          "click": ".connector-signin input[type=checkbox]"
+         }
+        ]
+       },
   {
    "id": "ConnectorsListStatus",
    "title": "חיבורים › מחברים: סטטוס התחברות (מחובר בתור…, שרת, תוקף), התחבר / התנתק; בטלפון ההתחברות דרך הדפדפן של המחשב",
