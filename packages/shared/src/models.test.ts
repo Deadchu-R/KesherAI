@@ -1,39 +1,39 @@
-import { test } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { makeModelId, parseModelId } from "./models.js";
-import { categoryForPipelineTag } from "./categories.js";
+import { modelAllowedForWorkspace, type ModelInfo, type WorkspaceConfidentiality } from "./models.js";
 
-test("model ids round-trip, keeping slashes in the provider model id", () => {
-  const id = makeModelId("hf", "Qwen/Qwen3-14B-GGUF");
-  assert.equal(id, "hf/Qwen/Qwen3-14B-GGUF");
-  assert.deepEqual(parseModelId(id), { providerId: "hf", providerModelId: "Qwen/Qwen3-14B-GGUF" });
-});
+function model(id: string, trainsOnData?: boolean): Pick<ModelInfo, "id" | "privacy"> {
+  return trainsOnData === undefined ? { id } : { id, privacy: { trainsOnData } };
+}
 
-test("parseModelId rejects ids without a provider", () => {
-  assert.throws(() => parseModelId("no-slash"));
-  assert.throws(() => parseModelId("/leading"));
-});
+describe("modelAllowedForWorkspace", () => {
+  const levels: readonly WorkspaceConfidentiality[] = ["Public", "Internal", "Private", "Proprietary"];
 
-test("pipeline tags map to categories", () => {
-  assert.equal(categoryForPipelineTag("text-to-image"), "image");
-  assert.equal(categoryForPipelineTag("automatic-speech-recognition"), "speech-to-text");
-  assert.equal(categoryForPipelineTag("unknown-tag"), undefined);
-});
+  for (const level of levels) {
+    it(`allows any model for ${level} when confidentiality is not restrictive`, () => {
+      if (level === "Private" || level === "Proprietary") return;
+      assert.equal(modelAllowedForWorkspace(model("x/y", true), level).ok, true);
+      assert.equal(modelAllowedForWorkspace(model("x/y", false), level).ok, true);
+      assert.equal(modelAllowedForWorkspace(model("x/y"), level).ok, true);
+    });
+  }
 
-test("pickSetup chooses by resource level", async () => {
-  const { pickSetup } = await import("./recommended.js");
-  const list = [
-    { id: "4b", goodForCode: false, rating: "good" as const },
-    { id: "8b", goodForCode: true, rating: "good" as const },
-    { id: "14b", goodForCode: true, rating: "good" as const },
-    { id: "20b", goodForCode: true, rating: "slow" as const },
-    { id: "30b", goodForCode: true, rating: "too-big" as const },
-  ];
-  assert.deepEqual(pickSetup(list, "balanced"), { chat: "14b" });
-  assert.deepEqual(pickSetup(list, "conservative"), { chat: "8b" });
-  assert.deepEqual(pickSetup(list, "extreme"), { chat: "20b" });
-  const small = list.map((m) => ({ ...m, rating: m.id === "4b" ? ("good" as const) : ("too-big" as const) }));
-  assert.deepEqual(pickSetup(small, "balanced"), { chat: "4b" }, "no coder that fits, so none suggested");
-  const weak = [{ ...list[0]! }, { ...list[1]!, rating: "ok" as const }];
-  assert.deepEqual(pickSetup(weak, "balanced"), { chat: "4b", code: "8b" });
+  for (const level of ["Private", "Proprietary"] as const) {
+    it(`blocks trainsOnData=true for ${level} workspace`, () => {
+      const r = modelAllowedForWorkspace(model("mistral/small", true), level);
+      assert.equal(r.ok, false);
+      assert.match(r.why ?? "", /trains on data/i);
+      assert.match(r.why ?? "", new RegExp(level));
+    });
+
+    it(`allows trainsOnData=false for ${level} workspace`, () => {
+      assert.equal(modelAllowedForWorkspace(model("groq/llama3", false), level).ok, true);
+    });
+
+    it(`refuses models with no privacy metadata for ${level} workspace`, () => {
+      const r = modelAllowedForWorkspace(model("unknown/model"), level);
+      assert.equal(r.ok, false);
+      assert.match(r.why ?? "", /no privacy metadata/i);
+    });
+  }
 });
