@@ -3,9 +3,9 @@
  "now": "2026-12-12T01:00:00Z",
  "boards": [
   {
-   "id": "OwnNetworkSettings",
-   "title": "הגדרות › פרטיות: \"רשת ה-Tailscale שלי\" עם tail1234 שמור, ההסבר על ‎*.ts.net‎, השדה ו\"שמור\" כבוי עד שינוי",
-   "titleEn": "Settings › Privacy: \"My Tailscale network\" with tail1234 saved, the *.ts.net note, the field and Save off until a change",
+       "id": "OwnNetworkSettings",
+       "title": "הגדרות › פרטיות: \"רשת ה-Tailscale שלי\", ההסבר שרק *.ts.net שלה נחשב, השדה עם tail1234 ו\"שמור\"",
+       "titleEn": "Settings › Privacy: \"My Tailscale network\", the note that only its *.ts.net counts, the field with tail1234 and Save",
    "route": "#/settings/privacy",
    "viewports": [
     "desktop",
@@ -307,8 +307,8 @@
   },
   {
    "id": "OwnNetworkChatPanel",
-   "title": "הפאנל (בטלפון מסך מלא): ההסבר, מה שמור, והטופס עם \"שמור\" — אותו טופס כמו בהגדרות",
-   "titleEn": "The panel (full screen on the phone): the note, what is saved and the form with Save, the same form as Settings",
+   "title": "הפאנל (בטלפון מסך מלא): ההסבר שרק *.ts.net נחשב, מה שמור, והטופס עם השדה ו\"שמור\"",
+   "titleEn": "The panel (full screen on the phone): the note that only *.ts.net counts, what is saved, and the form with the field and Save",
    "route": "#/c/c391",
    "viewports": [
     "desktop",
