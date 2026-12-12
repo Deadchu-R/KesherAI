@@ -20,7 +20,7 @@ import type {
   SignInInfo,
 } from "@kesher/shared";
 import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
-import { dangerReason, decide } from "./permissions.js";
+import { dangerReason, decide, policyFileAsk } from "./permissions.js";
 import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
 import { DEDUPED_MARK, MASKED_MARK, projectProviderHistory } from "./projection.js";
@@ -2583,8 +2583,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       verdict = gate.action === "allow" ? { action: "allow" } : { action: gate.action, reason: gate.reason };
       if (gate.note) this.push({ type: "note", text: gate.note });
     }
-    // A call the tool says the person must agree to (a download of several GB): asked every time, in every mode.
-    const mustAsk = gate ? undefined : tool.askFirst?.(call.arguments);
+    // A call the tool says the person must agree to (a download of several GB), or a file tool changing KesherAI's own
+    // policy files (.kesher/**, .claude/settings.json, AGENTS.md): asked every time, in every mode.
+    const mustAsk = gate ? undefined : (tool.askFirst?.(call.arguments) ?? policyFileAsk(tool.risk, call.arguments));
     if (mustAsk && verdict.action !== "deny") verdict = { action: "ask", reason: mustAsk };
     // Smart auto approvals: a plain command in "auto-edit" (not on the always-ask list, not one the tool insists on
     // asking about) goes to the reviewer, which sees only what the person asked and the command. "No", an error or a
