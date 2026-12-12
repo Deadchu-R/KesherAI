@@ -9,7 +9,9 @@ import { parseFit, parseFitPrint, type FitPlan } from "./fit-preview.js";
 import { mtpLayers } from "./gguf.js";
 import type { DownloadJob, DownloadManager } from "@kesher/downloads";
 import { userChoseGpus, type GpuPlan } from "./gpus.js";
-import { withModelArgs } from "@kesher/shared";
+import { withModelArgs, readGgufMoeHeader, isMoeHeader, planMoeOffload, type MoeMachine, type GgufMoeHeader } from "@kesher/shared";
+import { detectHardwareCached } from "@kesher/downloads";
+import { availableParallelism } from "node:os";
 
 /** Platform facts that decide which llama.cpp build to download. */
 export interface PlatformInfo {
@@ -983,12 +985,65 @@ export class LlamaEngine {
       else args.push("-c", String(32768 + 16384 * (own ? 0 : parallel - 1)));
     }
     // The context's memory at 8 bits (half of the default 16), so the bigger context fits next to the model.
-    if (!args.some((a) => a.startsWith("--cache-type") || a === "-ctk" || a === "-ctv")) args.push("--cache-type-k", kvType, "--cache-type-v", kvType);
-    return args;
-  }
+          if (!args.some((a) => a.startsWith("--cache-type") || a === "-ctk" || a === "-ctv")) args.push("--cache-type-k", kvType, "--cache-type-v", kvType);
+          return args;
+        }
 
-  /**
-   * The engine's arguments with this model's own load settings on top (Models → ⚙).
+        /**
+         * Automatic launch profile for a model on this machine:
+         * - Dense models on a 24 GB GPU: flash attention (`-fa 1`) and q8_0 KV cache so the whole model stays in VRAM.
+         * - Large MoE models: CPU expert offloading via `planMoeOffload` (flags include `-fa 1`, q8_0 KV, batch and threads).
+         * Nothing is added when the user already set the flag, or when the header cannot be read (the existing path still works).
+         *
+         * @param modelPath - The GGUF file.
+         * @param args - Arguments assembled so far (to avoid duplicates).
+         * @param machine - This machine's free memory and threads.
+         * @returns Extra arguments to append (may be empty).
+         */
+        static async launchProfileArgs(modelPath: string, args: readonly string[], machine: MoeMachine): Promise<string[]> {
+            const hasFlash = args.some((a) => a === "-fa" || a === "--flash-attn");
+            const hasCacheType = args.some((a) => a.startsWith("--cache-type") || a === "-ctk" || a === "-ctv");
+            try {
+              const size = (await stat(modelPath)).size;
+              const fh = await import("node:fs/promises").then((m) => m.open(modelPath, "r"));
+              let header: GgufMoeHeader | undefined;
+              try {
+                const buf = Buffer.alloc(Math.min(4 << 20, size));
+                const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
+                const result = readGgufMoeHeader(buf.subarray(0, bytesRead), size);
+                if (!result.ok) return [];
+                header = result.header;
+              } finally {
+                await fh.close();
+              }
+              if (!header) return [];
+              if (isMoeHeader(header)) {
+                const plan = planMoeOffload(header, machine);
+              // MoE plan already includes -fa, kv type, batch, threads and cpu-moe flags when applicable.
+              return plan.flags.filter((f, i, arr) => {
+                if ((f === "-fa" || f === "--flash-attn") && hasFlash) return false;
+                if ((f === "--cache-type-k" || f === "--cache-type-v" || f === "-ctk" || f === "-ctv") && hasCacheType) return false;
+                // Keep the value that follows a filtered flag only when the flag itself is kept.
+                if (i > 0 && (arr[i - 1] === "-fa" || arr[i - 1] === "--flash-attn") && hasFlash) return false;
+                if (i > 0 && (arr[i - 1] === "--cache-type-k" || arr[i - 1] === "--cache-type-v" || arr[i - 1] === "-ctk" || arr[i - 1] === "-ctv") && hasCacheType) return false;
+                return true;
+              });
+            }
+            // Dense model on a 24 GB-class GPU: flash attention + q8_0 KV so it all fits.
+            if (machine.kind !== "cpu" && machine.kind !== "apple" && machine.vramGb >= 23 && machine.vramGb <= 25) {
+              const extra: string[] = [];
+              if (!hasFlash) extra.push("-fa", "1");
+              if (!hasCacheType) extra.push("--cache-type-k", "q8_0", "--cache-type-v", "q8_0");
+              return extra;
+            }
+          } catch {
+            // Header unreadable: fall back to the existing argument path.
+          }
+          return [];
+        }
+
+        /**
+         * The engine's arguments with this model's own load settings on top (Models → ⚙).
    *
    * @param modelPath - The model file.
    * @returns The arguments.
@@ -1067,7 +1122,23 @@ export class LlamaEngine {
     const plan = userChoseGpus(userArgs) ? undefined : await this.opts.gpuPlan?.(modelPath).catch(() => undefined);
     this.gpuSummary = plan?.summary ?? "";
     const gpuArgs = plan?.args ?? [];
-    await this.track("loading", `Loading ${basename(modelPath)}…${plan?.summary ? ` ${plan.summary}.` : ""}`, async () => {
+          // Automatic launch profile: FlashAttention + q8_0 KV for dense 24 GB models, CPU expert offload for large MoEs.
+          // Computed once per load; failures fall back to the existing argument path (header unreadable, etc.).
+          let profileArgs: string[] = [];
+          try {
+            const hw = await detectHardwareCached();
+            const machine: MoeMachine = {
+              kind: hw.unifiedMemory ? "apple" : !hw.gpus.length ? "cpu" : hw.gpus[0]!.vendor === "nvidia" ? "nvidia" : "amd",
+              vramGb: hw.gpus.length ? Math.round((hw.gpus[0]!.vramFree / 1024 ** 3) * 10) / 10 : 0,
+              ramGb: Math.round((hw.ramFree / 1024 ** 3) * 10) / 10,
+              cpuThreads: Math.max(1, availableParallelism()),
+            };
+            const baseArgs = LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), true, 1, LlamaEngine.fits(this.opts.version), this.opts.fitTargetMiB, this.opts.kvType);
+            profileArgs = await LlamaEngine.launchProfileArgs(modelPath, [...baseArgs, ...gpuArgs], machine);
+          } catch {
+            // Hardware detection or header read failed: continue without profile args.
+          }
+          await this.track("loading", `Loading ${basename(modelPath)}…${plan?.summary ? ` ${plan.summary}.` : ""}`, async () => {
       const parallel = this.opts.parallel ?? 1;
       let failure: unknown;
       // Multi-token prediction: a model that carries its own MTP head (Qwen3.5–3.8 GGUFs with NextN tensors) guesses
@@ -1077,7 +1148,7 @@ export class LlamaEngine {
       // Several chats at once need more memory for their context; if that does not fit, one at a time may.
       for (const p of parallel > 1 ? [parallel, 1] : [1]) {
         try {
-          await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), true, p, LlamaEngine.fits(this.opts.version), this.opts.fitTargetMiB, this.opts.kvType), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version), ...mtp], timeoutMs, plan?.env);
+          await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), true, p, LlamaEngine.fits(this.opts.version), this.opts.fitTargetMiB, this.opts.kvType), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version), ...mtp, ...profileArgs], timeoutMs, plan?.env);
           this.runningParallel = p;
           return;
         } catch (err) {
@@ -1085,7 +1156,7 @@ export class LlamaEngine {
           if (mtp.length) {
             mtp = [];
             try {
-              await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), true, p, LlamaEngine.fits(this.opts.version)), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version)], timeoutMs, plan?.env);
+              await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), true, p, LlamaEngine.fits(this.opts.version)), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version), ...profileArgs], timeoutMs, plan?.env);
               this.log.push("KesherAI: started without multi-token prediction (the engine refused it).");
               this.runningParallel = p;
               return;
@@ -1096,7 +1167,7 @@ export class LlamaEngine {
           // Builds that predate --jinja (or where it became the default and the flag was removed) reject it.
           if (!/jinja/i.test(this.log.join("\n"))) continue;
           try {
-            await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), false, p, LlamaEngine.fits(this.opts.version)), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version)], timeoutMs, plan?.env);
+            await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), false, p, LlamaEngine.fits(this.opts.version)), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version), ...profileArgs], timeoutMs, plan?.env);
             this.runningParallel = p;
             return;
           } catch (err2) {
