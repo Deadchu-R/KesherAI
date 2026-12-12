@@ -42,8 +42,8 @@
    ],
    "locale": "he",
    "id": "ControlTaskCardRunning",
-   "title": "משימת מחשב עובדת: \"עובד · צעד 5 מתוך 40 · Gemini\", ■ עצור, והצעדים פתוחים עם התמונות הקטנות",
-   "titleEn": "Computer task working: \"Working · Step 5 of 40 · Gemini\", ■ Stop, and the steps open with their small pictures",
+   "title": "משימת מחשב עובדת (טלפון = מחשב): \"עובד · צעד 5 מתוך 40 · Gemini\", ■ עצור, והצעדים פתוחים עם התמונות הקטנות",
+   "titleEn": "Computer task working (phone mirrors desktop): \"Working · Step 5 of 40 · Gemini\", ■ Stop, and the steps open with their small pictures",
    "route": "#/watch",
    "height": {
     "desktop": 1100,
@@ -153,8 +153,8 @@
    ],
    "locale": "he",
    "id": "ControlTaskCardEmpty",
-   "title": "בלי משימת מחשב: רק \"לתת למחשב משימה\" — פתוח: ההסבר, שדה המטרה, האפליקציות המותרות ו\"התחל\" (כבוי עד שכותבים)",
-   "titleEn": "No computer task: only \"Give the computer a task\", open: the note, the goal box, the allowed apps and Start (off until something is typed)",
+   "title": "בלי משימת מחשב (טלפון = מחשב): רק \"לתת למחשב משימה\" — פתוח: ההסבר, שדה המטרה, האפליקציות המותרות ו\"התחל\" (כבוי עד שכותבים)",
+   "titleEn": "No computer task (phone mirrors desktop): only \"Give the computer a task\", open: the note, the goal box, the allowed apps and Start (off until something is typed)",
    "route": "#/watch",
    "height": {
     "desktop": 1000,
@@ -221,8 +221,8 @@
    ],
    "locale": "he",
    "id": "ControlTaskCardOff",
-   "title": "בלי משימה ושליטה במחשב כבויה: שורה אדומה \"הדליקו אותה בהגדרות ← שליטה במחשב\" ו\"התחל\" כבוי",
-   "titleEn": "No task and computer control off: a red line \"turn it on in Settings → Computer control\" and Start off",
+   "title": "בלי משימה ושליטה במחשב כבויה (טלפון = מחשב): שורה אדומה \"הדליקו אותה בהגדרות ← שליטה במחשב\" ו\"התחל\" כבוי",
+   "titleEn": "No task and computer control off (phone mirrors desktop): a red line \"turn it on in Settings → Computer control\" and Start off",
    "route": "#/watch",
    "height": {
     "desktop": 1000,
@@ -288,8 +288,8 @@
    ],
    "locale": "he",
    "id": "ControlTaskCardLoading",
-   "title": "\"מה הסוכן עושה\" בזמן טעינה: \"טוען…\" לבד, הכרטיס עוד לא מופיע",
-   "titleEn": "\"What the agent is doing\" while loading: \"Loading…\" alone, the card not there yet",
+   "title": "\"מה הסוכן עושה\" בזמן טעינה (טלפון = מחשב): \"טוען…\" לבד, הכרטיס עוד לא מופיע",
+   "titleEn": "\"What the agent is doing\" while loading (phone mirrors desktop): \"Loading…\" alone, the card not there yet",
    "route": "#/watch",
    "height": {
     "desktop": 700,
@@ -397,8 +397,8 @@
    ],
    "locale": "he",
    "id": "ControlTaskCardError",
-   "title": "\"מה הסוכן עושה\" כשהמחשב לא עונה: הודעת השגיאה באדום במקום הכרטיס, וניסיון חוזר כל 2 שניות",
-   "titleEn": "\"What the agent is doing\" when the PC does not answer: the error in red instead of the card, trying again every 2 seconds",
+   "title": "\"מה הסוכן עושה\" כשהמחשב לא עונה (טלפון = מחשב): הודעת השגיאה באדום במקום הכרטיס, וניסיון חוזר כל 2 שניות",
+   "titleEn": "\"What the agent is doing\" when the PC does not answer (phone mirrors desktop): the error in red instead of the card, trying again every 2 seconds",
    "route": "#/watch",
    "height": {
     "desktop": 700,
@@ -426,8 +426,8 @@
    ],
    "locale": "he",
    "id": "ControlTaskCardFailed",
-   "title": "משימת מחשב שלא הצליחה: שבב \"לא הצליח\", הסיבה בעברית, צילום המסך האחרון, הצעדים סגורים, והטופס למשימה חדשה מתחת",
-   "titleEn": "A computer task that did not finish: the \"Did not finish\" chip, the reason, the last screenshot, the steps closed, and the new-task form under it",
+   "title": "משימת מחשב שלא הצליחה (טלפון = מחשב): שבב \"לא הצליח\", הסיבה בעברית, צילום המסך האחרון, הצעדים סגורים, והטופס למשימה חדשה מתחת",
+   "titleEn": "A computer task that did not finish (phone mirrors desktop): the \"Did not finish\" chip, the reason, the last screenshot, the steps closed, and the new-task form under it",
    "route": "#/watch",
    "height": {
     "desktop": 1200,
@@ -545,8 +545,8 @@
    ],
    "locale": "he",
    "id": "ControlTaskCardLongHe",
-   "title": "משימת מחשב עם מטרה ושאלה ארוכות בעברית: הכותרת נשברת בשורות, תיבת התשובה, \"כן\" ו\"שלח\" נשארים ברוחב 390",
-   "titleEn": "A computer task with a long Hebrew goal and question: the title wraps, the answer box, Yes and Send stay within 390",
+   "title": "משימת מחשב עם מטרה ושאלה ארוכות בעברית (טלפון = מחשב): הכותרת נשברת בשורות, תיבת התשובה, \"כן\" ו\"שלח\" נשארים ברוחב 390",
+   "titleEn": "A computer task with a long Hebrew goal and question (phone mirrors desktop): the title wraps, the answer box, Yes and Send stay within 390",
    "route": "#/watch",
    "height": {
     "desktop": 1200,
@@ -663,8 +663,8 @@
    ],
    "locale": "en",
    "id": "ControlTaskCardEn",
-   "title": "Computer task in English (LTR): \"Working · Step 5 of 40 · Gemini\", Stop and the steps",
-   "titleEn": "Computer task in English (LTR): \"Working · Step 5 of 40 · Gemini\", Stop and the steps",
+   "title": "Computer task in English (LTR, mirrored on phone): \"Working · Step 5 of 40 · Gemini\", Stop and the steps",
+   "titleEn": "Computer task in English (LTR, mirrored on phone): \"Working · Step 5 of 40 · Gemini\", Stop and the steps",
    "route": "#/watch",
    "height": {
     "desktop": 1100,
@@ -765,6 +765,96 @@
     {
      "waitMs": 400
     }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ControlTaskCardInChat",
+   "title": "כרטיס משימת מחשב בתוך הודעת צ'אט (טלפון = מחשב): הכרטיס מופיע כחלק מההודעה, עם שורת מצב, עצירה וצעדים",
+   "titleEn": "Computer task card inside a chat message (phone mirrors desktop): the card appears as part of the message, with status, Stop and steps",
+   "route": "#/c/c13",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c13",
+     "method": "GET",
+     "json": {
+      "id": "c13",
+      "projectId": null,
+      "title": "משימת מחשב בצ'אט",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "5m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 2,
+      "session": {
+       "id": "c13",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": { "$ago": "4m" },
+        "type": "user",
+        "text": "תפתח את Notepad ותכתוב 'בדיקה'"
+       },
+       {
+        "seq": 2,
+        "at": { "$ago": "3m" },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אני פותח את Notepad וכותב. אפשר לעקוב בכרטיס למטה."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/control/live*",
+     "json": {
+      "paused": false,
+      "mode": "auto",
+      "skipAllowed": false,
+      "browser": { "active": false, "pane": false },
+      "computer": { "enabled": true, "active": true, "app": "notepad" },
+      "log": [],
+      "approvals": [],
+      "task": {
+       "id": "ct-chat-demo",
+       "goal": "לפתוח את Notepad ולכתוב 'בדיקה'",
+       "apps": ["notepad"],
+       "planner": "local",
+       "status": "running",
+       "step": 2,
+       "maxSteps": 5,
+       "steps": [
+        { "n": 1, "action": "open notepad", "note": "", "ok": true },
+        { "n": 2, "action": "type 'בדיקה'", "note": "", "ok": true }
+       ],
+       "summary": "",
+       "question": "",
+       "startedAt": 0
+      }
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".ct-card" },
+    { "waitMs": 400 }
    ]
   }
  ]
