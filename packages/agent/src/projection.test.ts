@@ -9,8 +9,11 @@ import {
   dedupeToolCalls,
   isHaiku55,
   compactProjection,
+  PRUNED_TASK_LINE,
+  maskLine,
   maskObservations,
   mustKeep,
+  pruneTaskBoundary,
   projectProviderHistory,
   projectionTokens,
 } from "./projection.js";
@@ -31,7 +34,7 @@ function result(id: string, content: string, toolName = "run_command"): AgentMes
 }
 
 describe("dedupeToolCalls", () => {
-  test("the older result of the same call becomes a marker, the newest stays", () => {
+  test("the same call with the same result: the later copy folds into the first (already-sent bytes stay)", () => {
     const msgs = [
       user("start"),
       call("c1", "run_command", { command: "pnpm test" }),
@@ -41,11 +44,29 @@ describe("dedupeToolCalls", () => {
     ];
     const snapshot = JSON.parse(JSON.stringify(msgs)) as AgentMessage[];
     const r = dedupeToolCalls(msgs);
+    assert.deepEqual(r.ids, ["c2"]);
+    assert.equal(r.messages[2]!.content, "all tests passed");
+    assert.ok(r.messages[4]!.content.startsWith(DEDUPED_MARK), r.messages[4]!.content);
+    assert.ok(r.messages[4]!.content.includes('"c1"'));
+    assert.deepEqual(msgs, snapshot, "the stored conversation was changed");
+  });
+
+  test("a changed result folds the older one only once it is before the task boundary", () => {
+    const msgs = [
+      user("task A"),
+      call("c1", "run_command", { command: "pnpm test" }),
+      result("c1", "1 failed"),
+      call("c2", "run_command", { command: "pnpm test" }),
+      result("c2", "all tests passed"),
+    ];
+    // Inside the current task the older result stays as it was sent.
+    assert.deepEqual(dedupeToolCalls(msgs).ids, []);
+    // At the next task's start the older one folds into the fresher result.
+    const next = [...msgs, user("task B")];
+    const r = dedupeToolCalls(next);
     assert.deepEqual(r.ids, ["c1"]);
-    assert.ok(r.messages[2]!.content.startsWith(DEDUPED_MARK), r.messages[2]!.content);
     assert.ok(r.messages[2]!.content.includes('"c2"'));
     assert.equal(r.messages[4]!.content, "all tests passed");
-    assert.deepEqual(msgs, snapshot, "the stored conversation was changed");
   });
 
   test("different arguments are not duplicates", () => {
@@ -67,7 +88,9 @@ describe("dedupeToolCalls", () => {
       call("c2", "run_command", { command: "pnpm test" }),
       result("c2", "all tests passed"),
     ];
-    assert.deepEqual(dedupeToolCalls(msgs, { pinned: new Set(["c1"]) }).ids, []);
+    const r = dedupeToolCalls(msgs, { pinned: new Set(["c1"]) });
+    assert.ok(!r.ids.includes("c1"));
+    assert.equal(r.messages[2]!.content, "all tests passed");
   });
 });
 
@@ -81,9 +104,19 @@ function observations(n: number): AgentMessage[] {
 }
 
 describe("maskObservations", () => {
-  test("only the observations outside the newest M = 10 are masked", () => {
+  test("the line moves once every M observations: 15 keep all, 20 mask the oldest 10", () => {
+    assert.deepEqual(maskObservations(observations(15)).ids, []);
+    const r = maskObservations(observations(20));
+    assert.deepEqual(r.ids, ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10"]);
+    for (const id of ["c11", "c20"]) assert.ok(r.messages.find((x) => x.toolCallId === id)!.content.startsWith("output "));
+    assert.equal(maskLine(19, 0, 10, 10), 0);
+    assert.equal(maskLine(29, 0, 10, 10), 10);
+    assert.equal(maskLine(30, 0, 10, 10), 20);
+  });
+
+  test("with step 1 only the observations outside the newest M = 10 are masked", () => {
     const msgs = observations(15);
-    const r = maskObservations(msgs);
+    const r = maskObservations(msgs, { step: 1 });
     assert.deepEqual(r.ids, ["c1", "c2", "c3", "c4", "c5"]);
     for (const id of r.ids) {
       const m = r.messages.find((x) => x.toolCallId === id);
@@ -98,28 +131,28 @@ describe("maskObservations", () => {
     assert.equal(r.messages.length, msgs.length, "the copy changed shape");
   });
 
-  test("at a task boundary the line is drawn there and the current task is frozen", () => {
-    const msgs: AgentMessage[] = [user("task A"), result("a1", "a1 ".padEnd(500, ".")), result("a2", "a2 ".padEnd(500, ".")), result("a3", "a3 ".padEnd(500, ".")), user("task B")];
-    for (let i = 1; i <= 12; i++) msgs.push(result(`b${i}`, `b${i} `.padEnd(500, ".")));
-    const r = maskObservations(msgs);
-    // Three older observations are outside the newest ten; the current task's b1 and b2 are also outside
-    // them, but stay: the mask is drawn at the boundary of task B and frozen until the next one.
-    assert.deepEqual(r.ids, ["a1", "a2", "a3"]);
-    assert.ok(r.messages.find((x) => x.toolCallId === "b1")!.content.startsWith("b1 "));
-    assert.ok(r.messages.find((x) => x.toolCallId === "b2")!.content.startsWith("b2 "));
+  test("at a task boundary the line is drawn there and frozen while the task grows", () => {
+    const msgs: AgentMessage[] = [user("task A")];
+    for (let i = 1; i <= 13; i++) msgs.push(result(`a${i}`, `a${i} `.padEnd(500, ".")));
+    msgs.push(user("task B"));
+    // Task A's 13 observations: all but its newest ten are masked at B's start, and stay so as B grows.
+    for (let i = 1; i <= 6; i++) {
+      msgs.push(result(`b${i}`, `b${i} `.padEnd(500, ".")));
+      assert.deepEqual(maskObservations(msgs).ids, ["a1", "a2", "a3"], `after b${i}`);
+    }
   });
 
   test("pinned and already-marked observations are left alone", () => {
     const msgs = observations(15);
     msgs[2] = result("c1", "[pruned output 900 → 300 chars] (id \"c1\")");
-    const r = maskObservations(msgs, { pinned: new Set(["c2"]) });
+    const r = maskObservations(msgs, { step: 1, pinned: new Set(["c2"]) });
     assert.ok(!r.ids.includes("c1"), "an already-marked result was masked again");
     assert.ok(!r.ids.includes("c2"), "a pinned result was masked");
     assert.equal(r.ids.length, 3);
   });
 
   test("M can be raised", () => {
-    const r = maskObservations(observations(15), { m: 4 });
+    const r = maskObservations(observations(15), { m: 4, step: 1 });
     assert.equal(r.ids.length, 11);
     assert.equal(OBSERVATION_MASK_M, 10);
   });
@@ -193,7 +226,7 @@ describe("compactProjection and projectProviderHistory", () => {
     // One task of 15 observations, with one identical call+result issued twice.
     const all = observations(15);
     all.splice(2, 0, call("dup", "run_command", { command: "echo 1" }), result("dup", "output 1 ".padEnd(500, ".")));
-    const r = projectProviderHistory(all, { modelId: "claude-haiku-5-5" });
+    const r = projectProviderHistory(all, { modelId: "claude-haiku-5-5", step: 1 });
     assert.equal(r.deduped.length, 1, `deduped: ${r.deduped.join(",")}`);
     assert.equal(r.masked.length, 5, `masked: ${r.masked.length}`);
     assert.ok(r.tokens < HAIKU_5_5_TOKENS, `tokens ${r.tokens}`);
@@ -240,5 +273,90 @@ describe("compaction never orphans a tool result", () => {
         assert.ok(c.messages.slice(0, i).some((x) => x.toolCalls?.some((t) => t.id === m.toolCallId)), `budget ${tokens}: ${m.toolCallId}`);
       }
     }
+  });
+});
+
+describe("pruneTaskBoundary", () => {
+  test("the previous task's tool steps go in pairs, its summary stays", () => {
+    const msgs: AgentMessage[] = [
+      user("task A"),
+      call("a1", "run_command", { command: "ls" }),
+      result("a1", "a.ts b.ts"),
+      { role: "assistant", content: "Looking further.", toolCalls: [{ id: "a2", name: "read_file", arguments: { path: "a.ts" } }] },
+      result("a2", "export const a = 1;", "read_file"),
+      { role: "assistant", content: "Task A done: a.ts exports a." },
+      user("task B"),
+      call("b1", "run_command", { command: "pnpm test" }),
+      result("b1", "ok"),
+    ];
+    const snapshot = JSON.parse(JSON.stringify(msgs)) as AgentMessage[];
+    const r = pruneTaskBoundary(msgs, { keepTasks: 0 });
+    assert.deepEqual(r.ids.sort(), ["a1", "a2"]);
+    assert.deepEqual(
+      r.messages.map((m) => m.content),
+      ["task A", "Looking further.", "Task A done: a.ts exports a.", "task B", "", "ok"],
+    );
+    assert.equal(r.messages[1]!.toolCalls, undefined, "a dropped call is still there");
+    // The current task is untouched, and no result is left without its call.
+    assert.equal(r.messages.at(-1)!.toolCallId, "b1");
+    assert.deepEqual(msgs, snapshot, "the stored conversation was changed");
+    // By default the previous task stays; only the ones before it are pruned.
+    assert.deepEqual(pruneTaskBoundary(msgs).ids, []);
+    assert.deepEqual(pruneTaskBoundary([...msgs, user("task C")]).ids.sort(), ["a1", "a2"]);
+  });
+
+  test("pinned and must-keep results keep their call; a silent task gets one fixed line", () => {
+    const msgs: AgentMessage[] = [
+      user("task A"),
+      call("p", "run_command", { command: "cat x" }),
+      result("p", "permission denied"),
+      call("q", "run_command", { command: "echo" }),
+      result("q", "hi"),
+      user("task B"),
+    ];
+    const r = pruneTaskBoundary(msgs, { keepTasks: 0 });
+    assert.deepEqual(r.ids, ["q"]);
+    assert.ok(r.messages.some((m) => m.toolCallId === "p"));
+    const silent: AgentMessage[] = [user("task A"), call("s", "run_command", { command: "x" }), result("s", "y"), user("task B")];
+    const s = pruneTaskBoundary(silent, { keepTasks: 0 });
+    assert.deepEqual(s.messages.map((m) => m.role), ["user", "assistant", "user"]);
+    assert.equal(s.messages[1]!.content, PRUNED_TASK_LINE);
+  });
+});
+
+describe("the prompt's start stays byte-identical between turns", () => {
+  /** The projection's messages as the bytes the engine caches. */
+  const bytes = (msgs: AgentMessage[]): string[] => projectProviderHistory(msgs).messages.map((m) => JSON.stringify(m));
+
+  /** How many turns' projections did not start with the previous turn's projection, over a growing history. */
+  function breaks(history: AgentMessage[], steps: AgentMessage[][]): number {
+    let count = 0;
+    let before = bytes(history);
+    for (const step of steps) {
+      history.push(...step);
+      const now = bytes(history);
+      if (!before.every((b, i) => now[i] === b)) count++;
+      before = now;
+    }
+    return count;
+  }
+
+  test("over 30 steps of one task the start changes only where the mask line moves", () => {
+    const steps = Array.from({ length: 30 }, (_, i) => [call(`c${i}`, "run_command", { command: `echo ${i}` }), result(`c${i}`, `output ${i} `.padEnd(500, "."))]);
+    // Step 1 would change it on 20 of 30 steps; M = 10 in steps changes it twice (at 20 and 30 observations).
+    assert.equal(breaks([user("go")], steps), 2);
+  });
+
+  test("repeated calls and a growing next task never change what was already sent", () => {
+    const history: AgentMessage[] = [user("task A")];
+    for (let i = 0; i < 13; i++) history.push(call(`a${i}`, "run_command", { command: `echo ${i}` }), result(`a${i}`, `a ${i}`.padEnd(400, ".")));
+    history.push({ role: "assistant", content: "A done." }, user("task B"));
+    // Six steps: 13 + 6 observations stay under the next step of the mask line (20).
+    const steps = Array.from({ length: 6 }, (_, i) => [
+      // The same call as task A's first one, sometimes with the same result and sometimes not.
+      call(`b${i}`, "run_command", { command: "echo 0" }),
+      result(`b${i}`, i % 2 ? `changed ${i}` : `a 0`.padEnd(400, ".")),
+    ]);
+    assert.equal(breaks(history, steps), 0);
   });
 });

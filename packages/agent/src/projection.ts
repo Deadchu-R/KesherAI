@@ -4,18 +4,23 @@ import { CHARS_PER_TOKEN, cutPoint, sizeOf } from "./context.js";
 
 /**
  * The provider projection (docs/RESEARCH_LOG.md, "Observation masking"): the copy of the conversation that
- * reaches the model, built from the stored conversation without ever changing it. Three passes, cheapest
+ * reaches the model, built from the stored conversation without ever changing it. Four passes, cheapest
  * first, so a short history costs nothing extra:
  *
- * 1. Tool-call deduplication: a later call with the same tool and the same arguments makes the older result
- *    one marker line with its id (the model opens it again with `tool_output` when it matters).
+ * 1. Tool-call deduplication: the same call with the same result is sent in full once, later copies as a
+ *    marker line with the kept id; a changed result folds the older one only at the task boundary.
  * 2. Observation Masking with M = 10 at task boundaries: outside the newest {@link OBSERVATION_MASK_M} tool
- *    observations, the older ones become a marker line. The line is drawn against the current task's
- *    boundary and frozen inside the task, so the prompt's start stays the same and the engine keeps its
- *    cache; within a task the mask only ever grows (one observation per new one), never moves back.
- * 3. Compaction: when the projection is over its budget (Haiku 5.5: under {@link HAIKU_5_5_TOKENS} tokens)
+ *    observations, the older ones become a marker line. The line moves only at a task boundary or once
+ *    every M new observations ({@link maskLine}), so between those points the prompt's start stays
+ *    byte-identical and the engine keeps its cache.
+ * 3. Pruning at task boundaries: tasks before the previous one keep their words (the final answer is the
+ *    task's summary) and lose their tool calls and results, in pairs ({@link pruneTaskBoundary}).
+ * 4. Compaction: when the projection is over its budget (Haiku 5.5: under {@link HAIKU_5_5_TOKENS} tokens)
  *    the older part is replaced by the model's summary and the pinned results after it, and a restore
  *    checkpoint comes back with it. The stored conversation is never touched.
+ *
+ * Every pass is cache-stable: what it decides about a message never changes while the current task runs,
+ * except at those fixed, deterministic points.
  */
 
 /** How many of the newest tool observations are sent in full (Observation Masking, M = 10). */
@@ -97,15 +102,23 @@ export interface DedupeResult {
 }
 
 /**
- * Tool-call deduplication: when the same tool is called again with the same arguments, the older result is
- * sent as one marker line with its id and the newer one in full (the newer result has the fresher state).
+ * Tool-call deduplication, kept cache-stable (the prompt's start must stay byte-identical between turns):
+ *
+ * - The same call with the same result: the later copy is the marker line and points at the first one. The
+ *   later copy is a marker from the first time it is sent, so nothing already sent ever changes.
+ * - The same call with a different result: the older result becomes the marker and the newer one stays (it
+ *   has the fresher state) — but only when the newer one is before the task boundary, so the change is
+ *   decided once, where a task starts, and the prompt's start stays the same for the whole task.
+ *
  * Pinned results stay. The stored conversation is not changed; `tool_output` still opens the full text.
  *
  * @param messages - The stored conversation (not changed).
  * @param opts.pinned - Call ids the user pinned (never deduplicated).
+ * @param opts.boundary - The current task's first message; defaults to the last turn start.
  * @returns The copy to send and the ids left out.
  */
-export function dedupeToolCalls(messages: readonly AgentMessage[], opts: { pinned?: ReadonlySet<string> } = {}): DedupeResult {
+export function dedupeToolCalls(messages: readonly AgentMessage[], opts: { pinned?: ReadonlySet<string>; boundary?: number } = {}): DedupeResult {
+  const boundary = opts.boundary ?? messages.findLastIndex((x) => isTurnStart(x));
   // Call id → the tool and arguments it was made with, for matching a result to its call.
   const calls = new Map<string, { key: string; name: string; arguments: Record<string, unknown> }>();
   for (const m of messages) {
@@ -114,17 +127,32 @@ export function dedupeToolCalls(messages: readonly AgentMessage[], opts: { pinne
       calls.set(c.id, { key: `${c.name}\u0000${JSON.stringify(args)}`, name: c.name, arguments: args });
     }
   }
-  // Walk from the newest: the newest result of a key is kept, older ones become marker lines.
-  const newest = new Map<string, string>();
+  const canFold = (m: AgentMessage, call: { name: string; arguments?: unknown }): boolean =>
+    !opts.pinned?.has(m.toolCallId!) && !isMarked(m.content) && !mustKeep(m.content, call);
   const dupes = new Map<string, string>();
-  for (let i = messages.length - 1; i >= 0; i--) {
+  // 1. Identical results, oldest first: a later copy points at the first full one.
+  const first = new Map<string, string>();
+  messages.forEach((m) => {
+    if (m.role !== "tool" || !m.toolCallId) return;
+    const call = calls.get(m.toolCallId);
+    if (!call) return;
+    const key = `${call.key}\u0000${m.content}`;
+    const kept = first.get(key);
+    if (kept === undefined) first.set(key, m.toolCallId);
+    else if (canFold(m, call)) dupes.set(m.toolCallId, kept);
+  });
+  // 2. Changed results, newest first, decided at the boundary: only a newer result before it folds an older one.
+  // A result that step 1 already folded, or that a folded copy points at, stays as step 1 left it (no chains).
+  const targets = new Set(dupes.values());
+  const newest = new Map<string, string>();
+  for (let i = (boundary > 0 ? boundary : 0) - 1; i >= 0; i--) {
     const m = messages[i]!;
-    if (m.role !== "tool" || !m.toolCallId) continue;
+    if (m.role !== "tool" || !m.toolCallId || dupes.has(m.toolCallId) || targets.has(m.toolCallId)) continue;
     const call = calls.get(m.toolCallId);
     if (!call) continue;
     const kept = newest.get(call.key);
     if (kept === undefined) newest.set(call.key, m.toolCallId);
-    else if (!opts.pinned?.has(m.toolCallId) && !isMarked(m.content) && !mustKeep(m.content, call)) dupes.set(m.toolCallId, kept);
+    else if (canFold(m, call)) dupes.set(m.toolCallId, kept);
   }
   const ids: string[] = [];
   if (!dupes.size) return { messages: [...messages], ids };
@@ -148,46 +176,129 @@ export interface MaskResult {
 }
 
 /**
- * Observation Masking with M = 10, applied at task boundaries: outside the newest `m` tool observations the
- * older ones are sent as one marker line with their id (the model opens them again with `tool_output`).
+ * How many of the oldest tool observations are masked: a line that moves only at a task boundary or once
+ * every `step` new observations, never one by one, so the prompt's start stays byte-identical between turns
+ * (the engine keeps its cache). Always leaves at least `m` observations in full (at most `m + step - 1`).
  *
- * The line is drawn against a task boundary — the current task's first message by default — so the masking
- * is decided where a task ends: observations of the current task are frozen until the next boundary, and
- * older ones only ever join the mask (the prompt's start never moves back, the engine keeps its cache).
- * With no earlier boundary (a single task or none) the rule applies globally, so M = 10 always means the
- * newest 10 observations stay full. Pinned and already-marked results stay.
+ * - At the boundary: of the observations before it, all but the newest `m` (frozen for the whole task).
+ * - In steps: `floor((n - m) / step) * step` of all `n` observations.
+ *
+ * @param n - Tool observations in the conversation.
+ * @param before - Of them, those before the current task's boundary.
+ * @param m - Observations kept in full.
+ * @param step - How many new observations move the line once (1 = every observation, as before).
+ * @returns How many of the oldest observations to mask.
+ */
+export function maskLine(n: number, before: number, m: number, step: number): number {
+  const atBoundary = Math.max(0, before - m);
+  const inSteps = Math.max(0, Math.floor((n - m) / step) * step);
+  return Math.max(atBoundary, inSteps);
+}
+
+/**
+ * Observation Masking with M = 10, cache-stable: the oldest observations outside the newest `m` are sent as
+ * one marker line with their id (the model opens them again with `tool_output`). The masked count is
+ * {@link maskLine}: decided at the task boundary (the current task's first message by default) and moved
+ * inside a task only once every `step` observations (default `m`), so between those points every turn's
+ * prompt starts with exactly the same bytes as the turn before. Pinned and already-marked results stay.
  *
  * @param messages - The stored conversation (not changed).
  * @param opts.m - Observations kept in full (default {@link OBSERVATION_MASK_M}).
+ * @param opts.step - New observations that move the line once (default `m`; 1 masks one per new one).
  * @param opts.pinned - Call ids the user pinned (never masked).
  * @param opts.boundary - The current task's first message; defaults to the last turn start.
  * @returns The copy to send and the ids left out.
  */
 export function maskObservations(
   messages: readonly AgentMessage[],
-  opts: { m?: number; pinned?: ReadonlySet<string>; boundary?: number } = {},
+  opts: { m?: number; step?: number; pinned?: ReadonlySet<string>; boundary?: number } = {},
 ): MaskResult {
   const m = Math.max(1, opts.m ?? OBSERVATION_MASK_M);
+  const step = Math.max(1, opts.step ?? m);
   const boundary = opts.boundary ?? messages.findLastIndex((x) => isTurnStart(x));
   const calls = callsById(messages);
   const observations: number[] = [];
   messages.forEach((x, i) => {
     if (x.role === "tool") observations.push(i);
   });
-  const newest = new Set(observations.slice(-m));
+  const before = boundary > 0 ? observations.filter((i) => i < boundary).length : 0;
+  const masked = new Set(observations.slice(0, maskLine(observations.length, before, m, step)));
   const ids: string[] = [];
   const out = messages.map((x, i) => {
-    if (x.role !== "tool" || !x.toolCallId || newest.has(i)) return x;
+    if (x.role !== "tool" || !x.toolCallId || !masked.has(i)) return x;
     if (opts.pinned?.has(x.toolCallId)) return x;
-    // Inside the current task nothing is masked (the line is drawn at its boundary); with no earlier
-    // boundary the rule applies to every observation.
-    if (boundary > 0 && i >= boundary) return x;
     if (isMarked(x.content) || mustKeep(x.content, calls.get(x.toolCallId))) return x;
     ids.push(x.toolCallId);
     const content = `${MASKED_MARK} (id "${x.toolCallId}"): older than the last ${m} observations; open it with ${TOOL_OUTPUT_TOOL}]`;
     return { ...x, content };
   });
   return { messages: out, ids };
+}
+
+/** The assistant line that stands for a pruned task whose steps said nothing. */
+export const PRUNED_TASK_LINE = "[earlier task's tool steps pruned at the task boundary]";
+
+/** What {@link pruneTaskBoundary} returns. */
+export interface TaskPruneResult {
+  /** A copy without the older tasks' tool calls and results (shorter than the input when anything went). */
+  messages: AgentMessage[];
+  /** The call ids whose call and result were dropped. */
+  ids: string[];
+}
+
+/**
+ * Pruning at task boundaries: the tasks before the newest `keepTasks + 1` lose their tool steps — every tool
+ * call and its result is dropped as a pair (the provider never sees a result without its call) — while their
+ * user messages and the assistant's own words stay, so each finished task is kept as its summary (the final
+ * answer). What an older task holds no longer changes once the next task starts, so the prompt's start stays
+ * the same for the whole current task. Pinned results and results that must stay ({@link mustKeep}) keep
+ * their call. The stored conversation is not changed; `tool_output` still opens a dropped result.
+ *
+ * @param messages - The stored conversation (not changed).
+ * @param opts.keepTasks - Earlier tasks whose tool steps stay (default 1: the previous one; 0 prunes all).
+ * @param opts.pinned - Call ids the user pinned (never dropped).
+ * @returns The copy to send and the call ids dropped.
+ */
+export function pruneTaskBoundary(
+  messages: readonly AgentMessage[],
+  opts: { keepTasks?: number; pinned?: ReadonlySet<string> } = {},
+): TaskPruneResult {
+  const keepTasks = Math.max(0, opts.keepTasks ?? 1);
+  const starts = messages.flatMap((m, i) => (isTurnStart(m) ? [i] : []));
+  const line = starts.length > keepTasks ? starts[starts.length - 1 - keepTasks]! : 0;
+  if (line <= 0) return { messages: [...messages], ids: [] };
+  const calls = callsById(messages);
+  const results = new Map<string, string>();
+  for (const m of messages) if (m.role === "tool" && m.toolCallId) results.set(m.toolCallId, m.content);
+  const drop = new Set<string>();
+  for (let i = 0; i < line; i++) {
+    for (const c of messages[i]!.toolCalls ?? []) {
+      if (opts.pinned?.has(c.id) || mustKeep(results.get(c.id) ?? "", calls.get(c.id))) continue;
+      drop.add(c.id);
+    }
+  }
+  if (!drop.size) return { messages: [...messages], ids: [] };
+  const out: AgentMessage[] = [];
+  // A task whose every step went would leave two user turns side by side: one fixed line stands between them.
+  const push = (m: AgentMessage): void => {
+    if (m.role === "user" && out.at(-1)?.role === "user") out.push({ role: "assistant", content: PRUNED_TASK_LINE });
+    out.push(m);
+  };
+  messages.forEach((m, i) => {
+    if (i >= line) return void (i === line ? push(m) : out.push(m));
+    if (m.role === "tool" && m.toolCallId && drop.has(m.toolCallId)) return;
+    if (!m.toolCalls?.length) return void push(m);
+    const kept = (m.toolCalls ?? []).filter((c) => !drop.has(c.id));
+    if (kept.length === m.toolCalls!.length) return void out.push(m);
+    if (kept.length) return void out.push({ ...m, toolCalls: kept });
+    // Only the assistant's words remain: a step that said nothing goes with its calls.
+    if (m.content.trim() || m.images?.length) {
+      const { toolCalls: _drop, ...rest } = m;
+      void _drop;
+      out.push(rest);
+    }
+  });
+  return { messages: out, ids: [...drop] };
 }
 
 /** A compaction's checkpoint: what to put back when the model needs the earlier part again. */
@@ -292,6 +403,8 @@ export interface Projection {
   deduped: string[];
   /** The call ids left out by masking. */
   masked: string[];
+  /** The call ids whose call and result were dropped at a task boundary. */
+  pruned: string[];
   /** Where compaction cut (0 when nothing was compacted). */
   upTo: number;
   /** The view as it was before compaction — the checkpoint's snapshot, a new array. */
@@ -312,22 +425,27 @@ export interface ProjectionOptions {
   boundary?: number;
   /** Observations kept in full (default {@link OBSERVATION_MASK_M}). */
   m?: number;
+  /** New observations that move the mask line once (default `m`; see {@link maskLine}). */
+  step?: number;
+  /** Earlier tasks whose tool steps stay (default 1); older ones keep only their words (see {@link pruneTaskBoundary}). */
+  keepTasks?: number;
 }
 
 /**
  * Builds the provider projection of a stored conversation: tool-call deduplication, Observation Masking
- * with M = 10 at task boundaries, and compaction to the budget (Haiku 5.5: under 90K tokens) with a restore
+ * with M = 10 at task boundaries, pruning of older tasks' tool steps, and compaction to the budget (Haiku 5.5: under 90K tokens) with a restore
  * checkpoint. Every pass copies; the canonical local history is never mutated, and `restore()` puts the
  * view back as it was before compaction.
  *
  * @param messages - The stored conversation (not changed).
- * @param opts - Pinned ids, model, budget, summary, boundary and M (see {@link ProjectionOptions}).
+ * @param opts - Pinned ids, model, budget, summary, boundary, M, step and kept tasks (see {@link ProjectionOptions}).
  * @returns The copy to send, what it saved, and the restore checkpoint.
  */
 export function projectProviderHistory(messages: readonly AgentMessage[], opts: ProjectionOptions = {}): Projection {
-  const deduped = dedupeToolCalls(messages, { pinned: opts.pinned });
-  const masked = maskObservations(deduped.messages, { m: opts.m, pinned: opts.pinned, boundary: opts.boundary });
-  const compacted = compactProjection(masked.messages, {
+  const deduped = dedupeToolCalls(messages, { pinned: opts.pinned, boundary: opts.boundary });
+  const masked = maskObservations(deduped.messages, { m: opts.m, step: opts.step, pinned: opts.pinned, boundary: opts.boundary });
+  const pruned = pruneTaskBoundary(masked.messages, { keepTasks: opts.keepTasks, pinned: opts.pinned });
+  const compacted = compactProjection(pruned.messages, {
     pinned: opts.pinned,
     modelId: opts.modelId,
     tokens: opts.tokens,
@@ -338,6 +456,7 @@ export function projectProviderHistory(messages: readonly AgentMessage[], opts: 
     tokens: compacted.tokens,
     deduped: deduped.ids,
     masked: masked.ids,
+    pruned: pruned.ids,
     upTo: compacted.upTo,
     restore: () => restoreCheckpoint(compacted.checkpoint),
   };
