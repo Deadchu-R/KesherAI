@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { ClaudeQuota } from "@kesher/shared";
 import { inboxSnapshot } from "./agent-activity.js";
 import { TaskInbox, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import { hubInboxTask } from "./hub-client.js";
 import type { ClaudeRunEnd } from "./claude-exec.js";
 
 /**
@@ -168,7 +169,7 @@ test("claude: above the 5-hour or weekly threshold nothing starts until the rese
   }
 });
 
-test("claude: a usage-limit message defers the task until the reset, and Run waits for it", async () => {
+test("claude: a usage-limit message holds Claude Code: the held tasks go to Claude's own agent", async () => {
   const ids = ["c-20261124-03", "c-20261124-04"];
   const { root, repo } = await setup(ids);
   const until = Date.now() + 2 * 3_600_000;
@@ -178,12 +179,45 @@ test("claude: a usage-limit message defers the task until the reset, and Run wai
     await inbox.sync();
     await inbox.run(ids[0]!, { here: true });
     await inbox.idle();
-    const t = await inbox.task(ids[0]!);
-    assert.equal(t.status, "deferred-quota");
-    assert.match(t.note ?? "", /usage limit was reached; it can run again at/);
-    await assert.rejects(inbox.run(ids[1]!, { here: true }), /usage limit was reached/);
+    // The run ended deferred; the pump after it hands both unstarted tasks to Claude's own agent (r-20261203-71).
+    await inbox.pumpClaude();
+    for (const id of ids) {
+      const t = await inbox.task(id);
+      assert.deepEqual([t.runBy, t.executor, t.status, t.movedFrom?.from], ["opus", "opus", "waiting", "claude"], id);
+      assert.match(t.note ?? "", /Moved to Claude's own agent: Claude Code's quota guard holds it \(Claude's usage limit was reached/);
+      const hub = hubInboxTask(t, Date.now());
+      assert.deepEqual([hub?.state, hub?.executor], ["waiting", "claude"]);
+      assert.match(hub?.result ?? "", /quota guard holds it/);
+    }
+    assert.equal(f.runs.length, 1, "nothing else started on Claude Code");
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("claude: a task locked to Claude Code stays while the quota guard holds it; under the threshold nothing moves", async () => {
+  const id = "c-20261212-03";
+  const { root, repo } = await setup([id]);
+  const now = Date.now();
+  const f = fakeClaude({ quota: { sevenDay: { usedPercentage: 97, resetsAt: now + 3_600_000 }, at: now } });
+  const { inbox } = inboxFor(repo, root, f.claude);
+  try {
+    await inbox.sync();
+    await inbox.setOnlyThis(id, true);
+    await inbox.pumpClaude();
+    assert.deepEqual([(await inbox.task(id)).runBy, (await inbox.task(id)).status], ["claude", "waiting"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  const { root: r2, repo: repo2 } = await setup([id]);
+  const g = fakeClaude({ quota: { sevenDay: { usedPercentage: 40, resetsAt: now + 3_600_000 }, at: now } });
+  const { inbox: i2 } = inboxFor(repo2, r2, g.claude);
+  try {
+    await i2.sync();
+    await i2.pumpClaude();
+    assert.equal((await i2.task(id)).runBy, "claude");
+  } finally {
+    rmSync(r2, { recursive: true, force: true });
   }
 });
 
