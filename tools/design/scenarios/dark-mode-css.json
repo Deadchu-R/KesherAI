@@ -1,0 +1,105 @@
+{
+  "group": "עיצוב · Design System",
+  "now": "2026-12-12T12:31:00Z",
+  "mocks": [],
+  "boards": [
+    {
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "id": "DarkModeTokens",
+      "title": "dark-mode.css: ארבע דרגות משטח (bg→panel→panel-2→raised), טקסט בשלושה משקלים, צבעי מצב ופונטי Heebo/Rubik עם קוד LTR מבודד",
+      "titleEn": "dark-mode.css: Four surface tiers (bg→panel→panel-2→raised), three text weights, status colours and Heebo/Rubik fonts with isolated LTR code",
+      "route": "#/settings/appearance",
+      "height": {
+        "desktop": 900,
+        "phone": 1400
+      },
+      "mocks": [
+        {
+          "url": "**/api/appearance",
+          "method": "GET",
+          "json": {
+            "appearance": {
+              "preset": "graphite"
+            },
+            "canUndo": false
+          }
+        },
+        {
+          "url": "**/api/appearance/saved",
+          "method": "GET",
+          "json": {
+            "looks": []
+          }
+        },
+        {
+          "url": "**/api/figma",
+          "method": "GET",
+          "json": {
+            "connected": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": "section.look"
+        },
+        {
+          "top": "section.look"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "id": "DarkModeTokensEnglish",
+      "title": "dark-mode.css באנגלית: Surface ladder, Text weights, Status colours, Font pairing ו-Code isolation",
+      "titleEn": "dark-mode.css in English: Surface ladder, Text weights, Status colours, Font pairing and Code isolation",
+      "route": "#/settings/appearance",
+      "height": {
+        "desktop": 900,
+        "phone": 1400
+      },
+      "mocks": [
+        {
+          "url": "**/api/appearance",
+          "method": "GET",
+          "json": {
+            "appearance": {
+              "preset": "graphite"
+            },
+            "canUndo": false
+          }
+        },
+        {
+          "url": "**/api/appearance/saved",
+          "method": "GET",
+          "json": {
+            "looks": []
+          }
+        },
+        {
+          "url": "**/api/figma",
+          "method": "GET",
+          "json": {
+            "connected": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": "section.look"
+        },
+        {
+          "top": "section.look"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    }
+  ]
+}
