@@ -1,0 +1,1148 @@
+{
+ "group": "מודלים · Models",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "TaskPicksCardDefault",
+   "title": "מודלים › \"המודל הטוב לכל משימה במחשב הזה\": כרטיס 24 GB, חמש משימות, \"מומלץ\", \"איטי\" למה שלא נכנס, ו\"השתמש בו · 16.4 GB\"",
+   "titleEn": "Models › \"The best model for each job on this computer\": 24 GB card, five jobs, \"Best\", \"Slow\" for what spills over, and \"Use it · 16.4 GB\"",
+   "route": "#/models",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/picks",
+     "method": "GET",
+     "json": {
+      "vramGb": 24,
+      "ramGb": 64,
+      "tasks": [
+       {
+        "task": "chat",
+        "rows": [
+         {
+          "id": "qwen38-27b",
+          "name": "Qwen3.8 27B",
+          "quant": "Q4_K_M",
+          "score": 86,
+          "fitsVram": true,
+          "contextTokens": 65536,
+          "needGb": 21.2,
+          "tokensPerSecond": 48,
+          "canApply": true,
+          "downloadGb": 16.4
+         },
+         {
+          "id": "gemma4-31b",
+          "name": "Gemma 4 31B",
+          "quant": "Q3_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 19.8,
+          "tokensPerSecond": 41,
+          "canApply": true,
+          "downloadGb": 15.1
+         }
+        ]
+       },
+       {
+        "task": "code",
+        "rows": [
+         {
+          "id": "qwen3-coder-30b",
+          "name": "Qwen3 Coder 30B A3B",
+          "quant": "Q4_K_M",
+          "score": 84,
+          "fitsVram": true,
+          "contextTokens": 131072,
+          "needGb": 22.6,
+          "tokensPerSecond": 92,
+          "canApply": true,
+          "downloadGb": 18.6
+         }
+        ]
+       },
+       {
+        "task": "vision",
+        "rows": [
+         {
+          "id": "gemma4-12b",
+          "name": "Gemma 4 12B",
+          "quant": "Q6_K",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 12.4,
+          "tokensPerSecond": 70
+         },
+         {
+          "id": "qwen3-vl-32b",
+          "name": "Qwen3 VL 32B",
+          "quant": "Q4_K_M",
+          "score": 80,
+          "fitsVram": false,
+          "contextTokens": 32768,
+          "needGb": 28.9,
+          "tokensPerSecond": 9
+         }
+        ]
+       },
+       {
+        "task": "hebrew",
+        "rows": [
+         {
+          "id": "dictalm3-24b",
+          "name": "DictaLM 3.0 24B",
+          "quant": "Q5_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 20.1,
+          "tokensPerSecond": 44,
+          "canApply": true,
+          "downloadGb": 17.2
+         }
+        ]
+       },
+       {
+        "task": "router",
+        "rows": [
+         {
+          "id": "qwen3-4b",
+          "name": "Qwen3 4B",
+          "quant": "Q8_0",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 16384,
+          "needGb": 5.1,
+          "tokensPerSecond": 160
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".task-picks"
+    },
+    {
+     "top": ".task-picks"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "TaskPicksCardNoGpu",
+   "title": "בלי כרטיס מסך: \"ההמלצות רצות על המעבד ויהיו איטיות\", כולן מסומנות \"איטי\", ובקוד ובראייה \"אין מודל מתאים במחשב הזה\"",
+   "titleEn": "No graphics card: \"picks run on the processor and will be slow\", all marked Slow; code and vision say \"No model suits this computer\"",
+   "route": "#/models",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/picks",
+     "method": "GET",
+     "json": {
+      "vramGb": 0,
+      "ramGb": 16,
+      "tasks": [
+       {
+        "task": "chat",
+        "rows": [
+         {
+          "id": "qwen3-8b",
+          "name": "Qwen3 8B",
+          "quant": "Q4_K_M",
+          "score": 80,
+          "fitsVram": false,
+          "contextTokens": 8192,
+          "needGb": 6.2,
+          "tokensPerSecond": 7
+         }
+        ]
+       },
+       {
+        "task": "code",
+        "rows": []
+       },
+       {
+        "task": "vision",
+        "rows": []
+       },
+       {
+        "task": "hebrew",
+        "rows": [
+         {
+          "id": "dictalm3-7b",
+          "name": "DictaLM 3.0 7B",
+          "quant": "Q4_K_M",
+          "score": 80,
+          "fitsVram": false,
+          "contextTokens": 8192,
+          "needGb": 5.4,
+          "tokensPerSecond": 8
+         }
+        ]
+       },
+       {
+        "task": "router",
+        "rows": [
+         {
+          "id": "qwen3-1.7b",
+          "name": "Qwen3 1.7B",
+          "quant": "Q8_0",
+          "score": 80,
+          "fitsVram": false,
+          "contextTokens": 8192,
+          "needGb": 2.1,
+          "tokensPerSecond": 35
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".task-picks"
+    },
+    {
+     "top": ".task-picks"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "TaskPicksCardApplied",
+   "title": "אחרי \"השתמש בו\": השורה \"ההורדה והטעינה התחילו. אפשר לעקוב בעיגול ההורדות.\" מעל הרשימה",
+   "titleEn": "After \"Use it\": the line \"Download and loading started. Follow it in the downloads circle.\" above the list",
+   "route": "#/models",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/picks",
+     "method": "GET",
+     "json": {
+      "vramGb": 24,
+      "ramGb": 64,
+      "tasks": [
+       {
+        "task": "chat",
+        "rows": [
+         {
+          "id": "qwen38-27b",
+          "name": "Qwen3.8 27B",
+          "quant": "Q4_K_M",
+          "score": 86,
+          "fitsVram": true,
+          "contextTokens": 65536,
+          "needGb": 21.2,
+          "tokensPerSecond": 48,
+          "canApply": true,
+          "downloadGb": 16.4
+         },
+         {
+          "id": "gemma4-31b",
+          "name": "Gemma 4 31B",
+          "quant": "Q3_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 19.8,
+          "tokensPerSecond": 41,
+          "canApply": true,
+          "downloadGb": 15.1
+         }
+        ]
+       },
+       {
+        "task": "code",
+        "rows": [
+         {
+          "id": "qwen3-coder-30b",
+          "name": "Qwen3 Coder 30B A3B",
+          "quant": "Q4_K_M",
+          "score": 84,
+          "fitsVram": true,
+          "contextTokens": 131072,
+          "needGb": 22.6,
+          "tokensPerSecond": 92,
+          "canApply": true,
+          "downloadGb": 18.6
+         }
+        ]
+       },
+       {
+        "task": "vision",
+        "rows": [
+         {
+          "id": "gemma4-12b",
+          "name": "Gemma 4 12B",
+          "quant": "Q6_K",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 12.4,
+          "tokensPerSecond": 70
+         },
+         {
+          "id": "qwen3-vl-32b",
+          "name": "Qwen3 VL 32B",
+          "quant": "Q4_K_M",
+          "score": 80,
+          "fitsVram": false,
+          "contextTokens": 32768,
+          "needGb": 28.9,
+          "tokensPerSecond": 9
+         }
+        ]
+       },
+       {
+        "task": "hebrew",
+        "rows": [
+         {
+          "id": "dictalm3-24b",
+          "name": "DictaLM 3.0 24B",
+          "quant": "Q5_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 20.1,
+          "tokensPerSecond": 44,
+          "canApply": true,
+          "downloadGb": 17.2
+         }
+        ]
+       },
+       {
+        "task": "router",
+        "rows": [
+         {
+          "id": "qwen3-4b",
+          "name": "Qwen3 4B",
+          "quant": "Q8_0",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 16384,
+          "needGb": 5.1,
+          "tokensPerSecond": 160
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/models/picks/apply",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".task-picks"
+    },
+    {
+     "top": ".task-picks"
+    },
+    {
+     "click": ".task-picks li button.small"
+    },
+    {
+     "wait": ".task-picks p[role=status]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "TaskPicksCardApplyBusy",
+   "title": "\"השתמש בו\" בזמן שהמחשב מתחיל להוריד: כל כפתורי \"השתמש בו\" אפורים עד שהוא עונה",
+   "titleEn": "\"Use it\" while the PC starts the download: every \"Use it\" button is greyed out until it answers",
+   "route": "#/models",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/picks",
+     "method": "GET",
+     "json": {
+      "vramGb": 24,
+      "ramGb": 64,
+      "tasks": [
+       {
+        "task": "chat",
+        "rows": [
+         {
+          "id": "qwen38-27b",
+          "name": "Qwen3.8 27B",
+          "quant": "Q4_K_M",
+          "score": 86,
+          "fitsVram": true,
+          "contextTokens": 65536,
+          "needGb": 21.2,
+          "tokensPerSecond": 48,
+          "canApply": true,
+          "downloadGb": 16.4
+         },
+         {
+          "id": "gemma4-31b",
+          "name": "Gemma 4 31B",
+          "quant": "Q3_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 19.8,
+          "tokensPerSecond": 41,
+          "canApply": true,
+          "downloadGb": 15.1
+         }
+        ]
+       },
+       {
+        "task": "code",
+        "rows": [
+         {
+          "id": "qwen3-coder-30b",
+          "name": "Qwen3 Coder 30B A3B",
+          "quant": "Q4_K_M",
+          "score": 84,
+          "fitsVram": true,
+          "contextTokens": 131072,
+          "needGb": 22.6,
+          "tokensPerSecond": 92,
+          "canApply": true,
+          "downloadGb": 18.6
+         }
+        ]
+       },
+       {
+        "task": "vision",
+        "rows": [
+         {
+          "id": "gemma4-12b",
+          "name": "Gemma 4 12B",
+          "quant": "Q6_K",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 12.4,
+          "tokensPerSecond": 70
+         },
+         {
+          "id": "qwen3-vl-32b",
+          "name": "Qwen3 VL 32B",
+          "quant": "Q4_K_M",
+          "score": 80,
+          "fitsVram": false,
+          "contextTokens": 32768,
+          "needGb": 28.9,
+          "tokensPerSecond": 9
+         }
+        ]
+       },
+       {
+        "task": "hebrew",
+        "rows": [
+         {
+          "id": "dictalm3-24b",
+          "name": "DictaLM 3.0 24B",
+          "quant": "Q5_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 20.1,
+          "tokensPerSecond": 44,
+          "canApply": true,
+          "downloadGb": 17.2
+         }
+        ]
+       },
+       {
+        "task": "router",
+        "rows": [
+         {
+          "id": "qwen3-4b",
+          "name": "Qwen3 4B",
+          "quant": "Q8_0",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 16384,
+          "needGb": 5.1,
+          "tokensPerSecond": 160
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/models/picks/apply",
+     "method": "POST",
+     "json": {
+      "ok": true
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".task-picks"
+    },
+    {
+     "top": ".task-picks"
+    },
+    {
+     "click": ".task-picks li button.small"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "TaskPicksCardApplyError",
+   "title": "\"השתמש בו\" נכשל (409): הודעת השרת \"אין מספיק מקום בדיסק D\" בשורה מעל הרשימה, והכפתורים חוזרים",
+   "titleEn": "\"Use it\" fails (409): the server's message \"Not enough space on drive D\" in the line above the list; the buttons come back",
+   "route": "#/models",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/picks",
+     "method": "GET",
+     "json": {
+      "vramGb": 24,
+      "ramGb": 64,
+      "tasks": [
+       {
+        "task": "chat",
+        "rows": [
+         {
+          "id": "qwen38-27b",
+          "name": "Qwen3.8 27B",
+          "quant": "Q4_K_M",
+          "score": 86,
+          "fitsVram": true,
+          "contextTokens": 65536,
+          "needGb": 21.2,
+          "tokensPerSecond": 48,
+          "canApply": true,
+          "downloadGb": 16.4
+         },
+         {
+          "id": "gemma4-31b",
+          "name": "Gemma 4 31B",
+          "quant": "Q3_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 19.8,
+          "tokensPerSecond": 41,
+          "canApply": true,
+          "downloadGb": 15.1
+         }
+        ]
+       },
+       {
+        "task": "code",
+        "rows": [
+         {
+          "id": "qwen3-coder-30b",
+          "name": "Qwen3 Coder 30B A3B",
+          "quant": "Q4_K_M",
+          "score": 84,
+          "fitsVram": true,
+          "contextTokens": 131072,
+          "needGb": 22.6,
+          "tokensPerSecond": 92,
+          "canApply": true,
+          "downloadGb": 18.6
+         }
+        ]
+       },
+       {
+        "task": "vision",
+        "rows": [
+         {
+          "id": "gemma4-12b",
+          "name": "Gemma 4 12B",
+          "quant": "Q6_K",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 12.4,
+          "tokensPerSecond": 70
+         },
+         {
+          "id": "qwen3-vl-32b",
+          "name": "Qwen3 VL 32B",
+          "quant": "Q4_K_M",
+          "score": 80,
+          "fitsVram": false,
+          "contextTokens": 32768,
+          "needGb": 28.9,
+          "tokensPerSecond": 9
+         }
+        ]
+       },
+       {
+        "task": "hebrew",
+        "rows": [
+         {
+          "id": "dictalm3-24b",
+          "name": "DictaLM 3.0 24B",
+          "quant": "Q5_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 20.1,
+          "tokensPerSecond": 44,
+          "canApply": true,
+          "downloadGb": 17.2
+         }
+        ]
+       },
+       {
+        "task": "router",
+        "rows": [
+         {
+          "id": "qwen3-4b",
+          "name": "Qwen3 4B",
+          "quant": "Q8_0",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 16384,
+          "needGb": 5.1,
+          "tokensPerSecond": 160
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/models/picks/apply",
+     "method": "POST",
+     "status": 409,
+     "json": {
+      "error": "אין מספיק מקום בדיסק D: צריך 16.4 GB ויש 9.1 GB פנויים."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".task-picks"
+    },
+    {
+     "top": ".task-picks"
+    },
+    {
+     "click": ".task-picks li button.small"
+    },
+    {
+     "wait": ".task-picks p[role=status]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "TaskPicksCardLoading",
+   "title": "ההמלצות עוד מחושבות: הכרטיס לא מוצג בכלל עד שהנתונים מגיעים (אין סימן טעינה), שאר הדף כרגיל",
+   "titleEn": "Picks still being worked out: the card shows nothing until the data arrives (no loading sign); the rest of the page as usual",
+   "route": "#/models",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/picks",
+     "method": "GET",
+     "json": {
+      "vramGb": 24,
+      "ramGb": 64,
+      "tasks": [
+       {
+        "task": "chat",
+        "rows": [
+         {
+          "id": "qwen38-27b",
+          "name": "Qwen3.8 27B",
+          "quant": "Q4_K_M",
+          "score": 86,
+          "fitsVram": true,
+          "contextTokens": 65536,
+          "needGb": 21.2,
+          "tokensPerSecond": 48,
+          "canApply": true,
+          "downloadGb": 16.4
+         },
+         {
+          "id": "gemma4-31b",
+          "name": "Gemma 4 31B",
+          "quant": "Q3_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 19.8,
+          "tokensPerSecond": 41,
+          "canApply": true,
+          "downloadGb": 15.1
+         }
+        ]
+       },
+       {
+        "task": "code",
+        "rows": [
+         {
+          "id": "qwen3-coder-30b",
+          "name": "Qwen3 Coder 30B A3B",
+          "quant": "Q4_K_M",
+          "score": 84,
+          "fitsVram": true,
+          "contextTokens": 131072,
+          "needGb": 22.6,
+          "tokensPerSecond": 92,
+          "canApply": true,
+          "downloadGb": 18.6
+         }
+        ]
+       },
+       {
+        "task": "vision",
+        "rows": [
+         {
+          "id": "gemma4-12b",
+          "name": "Gemma 4 12B",
+          "quant": "Q6_K",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 12.4,
+          "tokensPerSecond": 70
+         },
+         {
+          "id": "qwen3-vl-32b",
+          "name": "Qwen3 VL 32B",
+          "quant": "Q4_K_M",
+          "score": 80,
+          "fitsVram": false,
+          "contextTokens": 32768,
+          "needGb": 28.9,
+          "tokensPerSecond": 9
+         }
+        ]
+       },
+       {
+        "task": "hebrew",
+        "rows": [
+         {
+          "id": "dictalm3-24b",
+          "name": "DictaLM 3.0 24B",
+          "quant": "Q5_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 20.1,
+          "tokensPerSecond": 44,
+          "canApply": true,
+          "downloadGb": 17.2
+         }
+        ]
+       },
+       {
+        "task": "router",
+        "rows": [
+         {
+          "id": "qwen3-4b",
+          "name": "Qwen3 4B",
+          "quant": "Q8_0",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 16384,
+          "needGb": 5.1,
+          "tokensPerSecond": 160
+         }
+        ]
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "TaskPicksCardError",
+   "title": "השרת לא מחזיר המלצות (500): הכרטיס לא מוצג בכלל, בלי הודעת שגיאה — שאר כרטיסי המודלים במקומם",
+   "titleEn": "The server returns no picks (500): the card shows nothing, no error message — the other model cards stay in place",
+   "route": "#/models",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/picks",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "picks failed"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "TaskPicksCardLongName",
+   "title": "שם מודל ארוך מאוד בעברית (DictaLM … Experimental): השם נשבר לשורות, הנתונים וכפתור \"השתמש בו\" נשארים בשורה",
+   "titleEn": "A very long model name in Hebrew (DictaLM … Experimental): the name wraps; the figures and \"Use it\" stay in the row",
+   "route": "#/models",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/picks",
+     "method": "GET",
+     "json": {
+      "vramGb": 24,
+      "ramGb": 64,
+      "tasks": [
+       {
+        "task": "chat",
+        "rows": [
+         {
+          "id": "qwen38-27b",
+          "name": "Qwen3.8 27B",
+          "quant": "Q4_K_M",
+          "score": 86,
+          "fitsVram": true,
+          "contextTokens": 65536,
+          "needGb": 21.2,
+          "tokensPerSecond": 48,
+          "canApply": true,
+          "downloadGb": 16.4
+         },
+         {
+          "id": "gemma4-31b",
+          "name": "Gemma 4 31B",
+          "quant": "Q3_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 19.8,
+          "tokensPerSecond": 41,
+          "canApply": true,
+          "downloadGb": 15.1
+         }
+        ]
+       },
+       {
+        "task": "code",
+        "rows": [
+         {
+          "id": "qwen3-coder-30b",
+          "name": "Qwen3 Coder 30B A3B",
+          "quant": "Q4_K_M",
+          "score": 84,
+          "fitsVram": true,
+          "contextTokens": 131072,
+          "needGb": 22.6,
+          "tokensPerSecond": 92,
+          "canApply": true,
+          "downloadGb": 18.6
+         }
+        ]
+       },
+       {
+        "task": "vision",
+        "rows": [
+         {
+          "id": "gemma4-12b",
+          "name": "Gemma 4 12B",
+          "quant": "Q6_K",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 12.4,
+          "tokensPerSecond": 70
+         },
+         {
+          "id": "qwen3-vl-32b",
+          "name": "Qwen3 VL 32B",
+          "quant": "Q4_K_M",
+          "score": 80,
+          "fitsVram": false,
+          "contextTokens": 32768,
+          "needGb": 28.9,
+          "tokensPerSecond": 9
+         }
+        ]
+       },
+       {
+        "task": "hebrew",
+        "rows": [
+         {
+          "id": "dictalm3-24b-instruct-long",
+          "name": "DictaLM-3.0-24B-Instruct-Hebrew-Long-Context-Merged-Experimental",
+          "quant": "UD-Q5_K_XL",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 131072,
+          "needGb": 22.9,
+          "tokensPerSecond": 31,
+          "canApply": true,
+          "downloadGb": 19.7
+         }
+        ]
+       },
+       {
+        "task": "router",
+        "rows": [
+         {
+          "id": "qwen3-4b",
+          "name": "Qwen3 4B",
+          "quant": "Q8_0",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 16384,
+          "needGb": 5.1,
+          "tokensPerSecond": 160
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".task-picks"
+    },
+    {
+     "top": ".task-picks"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "TaskPicksCardEnglish",
+   "title": "הכרטיס באנגלית: \"The best model for each job on this computer\", Best / Slow ו-Use it",
+   "titleEn": "The card in English: \"The best model for each job on this computer\", Best / Slow and Use it",
+   "route": "#/models",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/models/picks",
+     "method": "GET",
+     "json": {
+      "vramGb": 24,
+      "ramGb": 64,
+      "tasks": [
+       {
+        "task": "chat",
+        "rows": [
+         {
+          "id": "qwen38-27b",
+          "name": "Qwen3.8 27B",
+          "quant": "Q4_K_M",
+          "score": 86,
+          "fitsVram": true,
+          "contextTokens": 65536,
+          "needGb": 21.2,
+          "tokensPerSecond": 48,
+          "canApply": true,
+          "downloadGb": 16.4
+         },
+         {
+          "id": "gemma4-31b",
+          "name": "Gemma 4 31B",
+          "quant": "Q3_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 19.8,
+          "tokensPerSecond": 41,
+          "canApply": true,
+          "downloadGb": 15.1
+         }
+        ]
+       },
+       {
+        "task": "code",
+        "rows": [
+         {
+          "id": "qwen3-coder-30b",
+          "name": "Qwen3 Coder 30B A3B",
+          "quant": "Q4_K_M",
+          "score": 84,
+          "fitsVram": true,
+          "contextTokens": 131072,
+          "needGb": 22.6,
+          "tokensPerSecond": 92,
+          "canApply": true,
+          "downloadGb": 18.6
+         }
+        ]
+       },
+       {
+        "task": "vision",
+        "rows": [
+         {
+          "id": "gemma4-12b",
+          "name": "Gemma 4 12B",
+          "quant": "Q6_K",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 12.4,
+          "tokensPerSecond": 70
+         },
+         {
+          "id": "qwen3-vl-32b",
+          "name": "Qwen3 VL 32B",
+          "quant": "Q4_K_M",
+          "score": 80,
+          "fitsVram": false,
+          "contextTokens": 32768,
+          "needGb": 28.9,
+          "tokensPerSecond": 9
+         }
+        ]
+       },
+       {
+        "task": "hebrew",
+        "rows": [
+         {
+          "id": "dictalm3-24b",
+          "name": "DictaLM 3.0 24B",
+          "quant": "Q5_K_M",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 32768,
+          "needGb": 20.1,
+          "tokensPerSecond": 44,
+          "canApply": true,
+          "downloadGb": 17.2
+         }
+        ]
+       },
+       {
+        "task": "router",
+        "rows": [
+         {
+          "id": "qwen3-4b",
+          "name": "Qwen3 4B",
+          "quant": "Q8_0",
+          "score": 80,
+          "fitsVram": true,
+          "contextTokens": 16384,
+          "needGb": 5.1,
+          "tokensPerSecond": 160
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".task-picks"
+    },
+    {
+     "top": ".task-picks"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

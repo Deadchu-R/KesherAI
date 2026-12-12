@@ -1,0 +1,493 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppearanceDefault",
+   "title": "הגדרות › מראה: \"בטל שינוי\" אפור, \"תגיד במילים\", רקע מהאינטרנט, \"עוד לא שמרת מראות\", מראות מוכנים (גרפיט מסומן) וצבעים",
+   "titleEn": "Settings › Appearance: Undo greyed out, \"Say it in words\", web background, \"No saved looks yet\", ready-made looks (Graphite on) and colours",
+   "route": "#/settings/appearance",
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/appearance",
+     "method": "GET",
+     "json": {
+      "appearance": {},
+      "canUndo": false
+     }
+    },
+    {
+     "url": "**/api/appearance/saved",
+     "method": "GET",
+     "json": {
+      "looks": []
+     }
+    },
+    {
+     "url": "**/api/figma",
+     "method": "GET",
+     "json": {
+      "connected": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.look"
+    },
+    {
+     "top": "section.look"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppearanceMyLooks",
+   "title": "שני מראות שמורים (\"לילה כחול\", \"חם ובהיר\") עם דוגמית צבע ו-✕, ו\"בטל שינוי\" פעיל",
+   "titleEn": "Two saved looks (\"Blue night\", \"Warm and light\") with a swatch and ✕, and Undo active",
+   "route": "#/settings/appearance",
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/appearance",
+     "method": "GET",
+     "json": {
+      "appearance": {},
+      "canUndo": true
+     }
+    },
+    {
+     "url": "**/api/appearance/saved",
+     "method": "GET",
+     "json": {
+      "looks": [
+       {
+        "name": "לילה כחול",
+        "appearance": {
+         "preset": "graphite",
+         "colors": {
+          "bg": "#0d1726",
+          "panel": "#14233a",
+          "accent": "#5fb3ff"
+         }
+        }
+       },
+       {
+        "name": "חם ובהיר",
+        "appearance": {
+         "colors": {
+          "bg": "#fbf4ea",
+          "panel": "#ffffff",
+          "text": "#2b2118",
+          "muted": "#7a6a5a",
+          "accent": "#d9822b"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/figma",
+     "method": "GET",
+     "json": {
+      "connected": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".look-mine"
+    },
+    {
+     "top": "section.look"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppearanceFindingPictures",
+   "title": "\"מצא ושים\" בזמן חיפוש: \"One Piece\" בשדה, הכפתור \"מחפש…\" ואפור עד שהמחשב מוצא טפט ואייקונים",
+   "titleEn": "\"Find and use\" while searching: \"One Piece\" in the field, the button \"Searching…\" and greyed out until the PC finds a wallpaper and icons",
+   "route": "#/settings/appearance",
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/appearance",
+     "method": "GET",
+     "json": {
+      "appearance": {},
+      "canUndo": false
+     }
+    },
+    {
+     "url": "**/api/appearance/saved",
+     "method": "GET",
+     "json": {
+      "looks": []
+     }
+    },
+    {
+     "url": "**/api/figma",
+     "method": "GET",
+     "json": {
+      "connected": false
+     }
+    },
+    {
+     "url": "**/api/appearance/pictures",
+     "method": "POST",
+     "json": {
+      "appearance": {},
+      "canUndo": true,
+      "credits": []
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.look"
+    },
+    {
+     "top": "section.look"
+    },
+    {
+     "fill": "section.look input[maxlength='80']",
+     "value": "One Piece"
+    },
+    {
+     "click": "section.look input[maxlength='80'] + button"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppearanceLoading",
+   "title": "המראה עוד נטען מהמחשב: האזור מוצג מיד עם ברירת המחדל (גרפיט), \"בטל שינוי\" אפור ו\"עוד לא שמרת מראות\" עד שהנתונים מגיעים",
+   "titleEn": "The look still loading from the PC: the section shows at once with the default (Graphite), Undo greyed and \"No saved looks yet\" until data arrives",
+   "route": "#/settings/appearance",
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/appearance",
+     "method": "GET",
+     "json": {
+      "appearance": {},
+      "canUndo": false
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/appearance/saved",
+     "method": "GET",
+     "json": {
+      "looks": []
+     }
+    },
+    {
+     "url": "**/api/figma",
+     "method": "GET",
+     "json": {
+      "connected": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.look"
+    },
+    {
+     "top": "section.look"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppearanceError",
+   "title": "השרת לא מחזיר את המראה (500): האזור נשאר עם ברירת המחדל ובלי מראות שמורים, בלי הודעת שגיאה",
+   "titleEn": "The server does not return the look (500): the section stays on the default with no saved looks, no error message",
+   "route": "#/settings/appearance",
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/appearance",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "appearance failed"
+     }
+    },
+    {
+     "url": "**/api/appearance/saved",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "appearance failed"
+     }
+    },
+    {
+     "url": "**/api/figma",
+     "method": "GET",
+     "json": {
+      "connected": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.look"
+    },
+    {
+     "top": "section.look"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppearanceLongHebrew",
+   "title": "שם מראה שמור ארוך מאוד בעברית: הכפתור נשבר לשורות, ה-✕ נשאר צמוד אליו, בלי גלילה הצידה ב-390 פיקסלים",
+   "titleEn": "A very long Hebrew saved-look name: the button wraps, its ✕ stays beside it, no sideways scroll at 390 px",
+   "route": "#/settings/appearance",
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/appearance",
+     "method": "GET",
+     "json": {
+      "appearance": {},
+      "canUndo": false
+     }
+    },
+    {
+     "url": "**/api/appearance/saved",
+     "method": "GET",
+     "json": {
+      "looks": [
+       {
+        "name": "המראה של רועי לעבודה בלילה עם רקע כהה וטקסט גדול במיוחד",
+        "appearance": {
+         "colors": {
+          "bg": "#101010",
+          "accent": "#ffcc66"
+         }
+        }
+       },
+       {
+        "name": "ים בשקיעה",
+        "appearance": {
+         "colors": {
+          "bg": "#1c2340",
+          "accent": "#ff8a5c"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/figma",
+     "method": "GET",
+     "json": {
+      "connected": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".look-mine"
+    },
+    {
+     "top": "section.look"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppearanceFigmaConnected",
+   "title": "פיגמא מחוברת (בתחתית האזור): השדה לקישור קובץ, ייבוא צבעים ו\"נתק\"",
+   "titleEn": "Figma connected (at the bottom of the section): the file-link field, importing colours and Disconnect",
+   "route": "#/settings/appearance",
+   "height": {
+    "desktop": 1000,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/appearance",
+     "method": "GET",
+     "json": {
+      "appearance": {},
+      "canUndo": false
+     }
+    },
+    {
+     "url": "**/api/appearance/saved",
+     "method": "GET",
+     "json": {
+      "looks": []
+     }
+    },
+    {
+     "url": "**/api/figma",
+     "method": "GET",
+     "json": {
+      "connected": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.look"
+    },
+    {
+     "scroll": "section.look h3:has-text('פיגמא')"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "AppearanceEnglish",
+   "title": "המראה באנגלית: Appearance, Undo, \"Say it in words\", My looks, Ready-made looks ו-Colours",
+   "titleEn": "Appearance in English: Appearance, Undo, \"Say it in words\", My looks, Ready-made looks and Colours",
+   "route": "#/settings/appearance",
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/appearance",
+     "method": "GET",
+     "json": {
+      "appearance": {},
+      "canUndo": true
+     }
+    },
+    {
+     "url": "**/api/appearance/saved",
+     "method": "GET",
+     "json": {
+      "looks": [
+       {
+        "name": "Blue night",
+        "appearance": {
+         "preset": "graphite",
+         "colors": {
+          "bg": "#0d1726",
+          "panel": "#14233a",
+          "accent": "#5fb3ff"
+         }
+        }
+       },
+       {
+        "name": "Warm and light",
+        "appearance": {
+         "colors": {
+          "bg": "#fbf4ea",
+          "panel": "#ffffff",
+          "text": "#2b2118",
+          "muted": "#7a6a5a",
+          "accent": "#d9822b"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/figma",
+     "method": "GET",
+     "json": {
+      "connected": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.look"
+    },
+    {
+     "top": "section.look"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}
