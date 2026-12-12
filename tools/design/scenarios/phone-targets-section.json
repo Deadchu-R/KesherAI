@@ -1,0 +1,1223 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "PhoneTargetsDefault",
+   "title": "הגדרות › למפתחים › טלפוני יעד: שלושה טלפונים מסומנים מתוך שש, Samsung ו-Google פתוחים עם 2/3 ו-1/2, והכפתור לטלפון ב-USB",
+   "titleEn": "Settings › For developers › Target phones: three of six ticked, Samsung and Google open with 2/3 and 1/2, and the USB phone button",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/phones",
+     "method": "GET",
+     "json": {
+      "catalog": [
+       {
+        "id": "galaxy-s25",
+        "brand": "Samsung",
+        "name": "Galaxy S25",
+        "soc": "Snapdragon 8 Elite",
+        "gpu": "Adreno 830",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "galaxy-a55",
+        "brand": "Samsung",
+        "name": "Galaxy A55",
+        "soc": "Exynos 1480",
+        "gpu": "Xclipse 530",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "galaxy-a15",
+        "brand": "Samsung",
+        "name": "Galaxy A15",
+        "soc": "Helio G99",
+        "gpu": "Mali-G57 MC2",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 90
+        },
+        "tier": "low"
+       },
+       {
+        "id": "pixel-9",
+        "brand": "Google",
+        "name": "Pixel 9",
+        "soc": "Tensor G4",
+        "gpu": "Mali-G715 MC7",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2424,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "pixel-8a",
+        "brand": "Google",
+        "name": "Pixel 8a",
+        "soc": "Tensor G3",
+        "gpu": "Mali-G715 MC7",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "redmi-note-13",
+        "brand": "Xiaomi",
+        "name": "Redmi Note 13",
+        "soc": "Snapdragon 685",
+        "gpu": "Adreno 610",
+        "android": 13,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "low"
+       }
+      ],
+      "custom": [],
+      "targets": [
+       "galaxy-s25",
+       "galaxy-a15",
+       "pixel-8a"
+      ],
+      "brief": "Target phones: Galaxy S25 (Adreno 830, 1080x2340 120Hz), Galaxy A15 (Mali-G57 MC2, 1080x2340 90Hz, weakest), Pixel 8a (Mali-G715 MC7, 1080x2400 120Hz). Aim for 30 fps on the weakest; GPU families: Adreno, Mali."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has-text('טלפוני יעד לבילדים')"
+    },
+    {
+     "scroll": "section.card:has-text('טלפוני יעד לבילדים')"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PhoneTargetsDetected",
+   "title": "טלפוני יעד: \"נוסף: Galaxy S24 FE\" אחרי קריאה ב-USB, השורה \"נקרא מהטלפון\" למעלה עם ✕ להסרה",
+   "titleEn": "Target phones: \"Added: Galaxy S24 FE\" after reading over USB, its row \"read from the phone\" on top with ✕ to remove",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/phones",
+     "method": "GET",
+     "json": {
+      "catalog": [
+       {
+        "id": "galaxy-s25",
+        "brand": "Samsung",
+        "name": "Galaxy S25",
+        "soc": "Snapdragon 8 Elite",
+        "gpu": "Adreno 830",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "galaxy-a55",
+        "brand": "Samsung",
+        "name": "Galaxy A55",
+        "soc": "Exynos 1480",
+        "gpu": "Xclipse 530",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "galaxy-a15",
+        "brand": "Samsung",
+        "name": "Galaxy A15",
+        "soc": "Helio G99",
+        "gpu": "Mali-G57 MC2",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 90
+        },
+        "tier": "low"
+       },
+       {
+        "id": "pixel-9",
+        "brand": "Google",
+        "name": "Pixel 9",
+        "soc": "Tensor G4",
+        "gpu": "Mali-G715 MC7",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2424,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "pixel-8a",
+        "brand": "Google",
+        "name": "Pixel 8a",
+        "soc": "Tensor G3",
+        "gpu": "Mali-G715 MC7",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "redmi-note-13",
+        "brand": "Xiaomi",
+        "name": "Redmi Note 13",
+        "soc": "Snapdragon 685",
+        "gpu": "Adreno 610",
+        "android": 13,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "low"
+       }
+      ],
+      "custom": [],
+      "targets": [
+       "galaxy-s25",
+       "galaxy-a15",
+       "pixel-8a"
+      ],
+      "brief": "Target phones: Galaxy S25 (Adreno 830, 1080x2340 120Hz), Galaxy A15 (Mali-G57 MC2, 1080x2340 90Hz, weakest), Pixel 8a (Mali-G715 MC7, 1080x2400 120Hz). Aim for 30 fps on the weakest; GPU families: Adreno, Mali."
+     }
+    },
+    {
+     "url": "**/api/phones/detect",
+     "method": "POST",
+     "json": {
+      "catalog": [
+       {
+        "id": "galaxy-s25",
+        "brand": "Samsung",
+        "name": "Galaxy S25",
+        "soc": "Snapdragon 8 Elite",
+        "gpu": "Adreno 830",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "galaxy-a55",
+        "brand": "Samsung",
+        "name": "Galaxy A55",
+        "soc": "Exynos 1480",
+        "gpu": "Xclipse 530",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "galaxy-a15",
+        "brand": "Samsung",
+        "name": "Galaxy A15",
+        "soc": "Helio G99",
+        "gpu": "Mali-G57 MC2",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 90
+        },
+        "tier": "low"
+       },
+       {
+        "id": "pixel-9",
+        "brand": "Google",
+        "name": "Pixel 9",
+        "soc": "Tensor G4",
+        "gpu": "Mali-G715 MC7",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2424,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "pixel-8a",
+        "brand": "Google",
+        "name": "Pixel 8a",
+        "soc": "Tensor G3",
+        "gpu": "Mali-G715 MC7",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "redmi-note-13",
+        "brand": "Xiaomi",
+        "name": "Redmi Note 13",
+        "soc": "Snapdragon 685",
+        "gpu": "Adreno 610",
+        "android": 13,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "low"
+       }
+      ],
+      "custom": [
+       {
+        "id": "usb-r58m",
+        "brand": "Samsung",
+        "name": "Galaxy S24 FE",
+        "soc": "Exynos 2400e",
+        "gpu": "Xclipse 940",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "high",
+        "detected": true
+       }
+      ],
+      "targets": [
+       "galaxy-s25",
+       "galaxy-a15",
+       "pixel-8a",
+       "usb-r58m"
+      ],
+      "brief": "Target phones: Galaxy S25 (Adreno 830, 1080x2340 120Hz), Galaxy A15 (Mali-G57 MC2, 1080x2340 90Hz, weakest), Pixel 8a (Mali-G715 MC7, 1080x2400 120Hz). Aim for 30 fps on the weakest; GPU families: Adreno, Mali.",
+      "detected": {
+       "id": "usb-r58m",
+       "brand": "Samsung",
+       "name": "Galaxy S24 FE",
+       "soc": "Exynos 2400e",
+       "gpu": "Xclipse 940",
+       "android": 15,
+       "screen": {
+        "w": 1080,
+        "h": 2340,
+        "hz": 120
+       },
+       "tier": "high",
+       "detected": true
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has-text('טלפוני יעד לבילדים')"
+    },
+    {
+     "scroll": "section.card:has-text('טלפוני יעד לבילדים')"
+    },
+    {
+     "click": "section.card:has-text('טלפוני יעד לבילדים') .row button"
+    },
+    {
+     "wait": "section.card:has-text('טלפוני יעד לבילדים') .check:has(.icon-btn)"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PhoneTargetsEmpty",
+   "title": "טלפוני יעד בלי סימון: כל הקבוצות סגורות עם 0/3, 0/2, 0/1, ואין \"מה המודל מקבל\"",
+   "titleEn": "Target phones with none ticked: every brand closed with 0/3, 0/2, 0/1, and no \"What the model gets\"",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1200,
+    "phone": 2000
+   },
+   "mocks": [
+    {
+     "url": "**/api/phones",
+     "method": "GET",
+     "json": {
+      "catalog": [
+       {
+        "id": "galaxy-s25",
+        "brand": "Samsung",
+        "name": "Galaxy S25",
+        "soc": "Snapdragon 8 Elite",
+        "gpu": "Adreno 830",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "galaxy-a55",
+        "brand": "Samsung",
+        "name": "Galaxy A55",
+        "soc": "Exynos 1480",
+        "gpu": "Xclipse 530",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "galaxy-a15",
+        "brand": "Samsung",
+        "name": "Galaxy A15",
+        "soc": "Helio G99",
+        "gpu": "Mali-G57 MC2",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 90
+        },
+        "tier": "low"
+       },
+       {
+        "id": "pixel-9",
+        "brand": "Google",
+        "name": "Pixel 9",
+        "soc": "Tensor G4",
+        "gpu": "Mali-G715 MC7",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2424,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "pixel-8a",
+        "brand": "Google",
+        "name": "Pixel 8a",
+        "soc": "Tensor G3",
+        "gpu": "Mali-G715 MC7",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "redmi-note-13",
+        "brand": "Xiaomi",
+        "name": "Redmi Note 13",
+        "soc": "Snapdragon 685",
+        "gpu": "Adreno 610",
+        "android": 13,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "low"
+       }
+      ],
+      "custom": [],
+      "targets": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has-text('טלפוני יעד לבילדים')"
+    },
+    {
+     "scroll": "section.card:has-text('טלפוני יעד לבילדים')"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PhoneTargetsReading",
+   "title": "טלפוני יעד בזמן קריאה ב-USB: הכפתור \"קורא…\" אפור עד שהמחשב עונה",
+   "titleEn": "Target phones while reading over USB: the button reads \"Reading…\" and is greyed out until the PC answers",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/phones",
+     "method": "GET",
+     "json": {
+      "catalog": [
+       {
+        "id": "galaxy-s25",
+        "brand": "Samsung",
+        "name": "Galaxy S25",
+        "soc": "Snapdragon 8 Elite",
+        "gpu": "Adreno 830",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "galaxy-a55",
+        "brand": "Samsung",
+        "name": "Galaxy A55",
+        "soc": "Exynos 1480",
+        "gpu": "Xclipse 530",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "galaxy-a15",
+        "brand": "Samsung",
+        "name": "Galaxy A15",
+        "soc": "Helio G99",
+        "gpu": "Mali-G57 MC2",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 90
+        },
+        "tier": "low"
+       },
+       {
+        "id": "pixel-9",
+        "brand": "Google",
+        "name": "Pixel 9",
+        "soc": "Tensor G4",
+        "gpu": "Mali-G715 MC7",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2424,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "pixel-8a",
+        "brand": "Google",
+        "name": "Pixel 8a",
+        "soc": "Tensor G3",
+        "gpu": "Mali-G715 MC7",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "redmi-note-13",
+        "brand": "Xiaomi",
+        "name": "Redmi Note 13",
+        "soc": "Snapdragon 685",
+        "gpu": "Adreno 610",
+        "android": 13,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "low"
+       }
+      ],
+      "custom": [],
+      "targets": [
+       "galaxy-s25",
+       "galaxy-a15",
+       "pixel-8a"
+      ],
+      "brief": "Target phones: Galaxy S25 (Adreno 830, 1080x2340 120Hz), Galaxy A15 (Mali-G57 MC2, 1080x2340 90Hz, weakest), Pixel 8a (Mali-G715 MC7, 1080x2400 120Hz). Aim for 30 fps on the weakest; GPU families: Adreno, Mali."
+     }
+    },
+    {
+     "url": "**/api/phones/detect",
+     "method": "POST",
+     "json": {},
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has-text('טלפוני יעד לבילדים')"
+    },
+    {
+     "scroll": "section.card:has-text('טלפוני יעד לבילדים')"
+    },
+    {
+     "click": "section.card:has-text('טלפוני יעד לבילדים') .row button"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "PhoneTargetsDetectError",
+   "title": "טלפוני יעד כשאין טלפון ב-USB (409): ההודעה ליד הכפתור, הרשימה נשארת כמו שהיא",
+   "titleEn": "Target phones with no phone on USB (409): the message beside the button, the list stays as it was",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/phones",
+     "method": "GET",
+     "json": {
+      "catalog": [
+       {
+        "id": "galaxy-s25",
+        "brand": "Samsung",
+        "name": "Galaxy S25",
+        "soc": "Snapdragon 8 Elite",
+        "gpu": "Adreno 830",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "galaxy-a55",
+        "brand": "Samsung",
+        "name": "Galaxy A55",
+        "soc": "Exynos 1480",
+        "gpu": "Xclipse 530",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "galaxy-a15",
+        "brand": "Samsung",
+        "name": "Galaxy A15",
+        "soc": "Helio G99",
+        "gpu": "Mali-G57 MC2",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 90
+        },
+        "tier": "low"
+       },
+       {
+        "id": "pixel-9",
+        "brand": "Google",
+        "name": "Pixel 9",
+        "soc": "Tensor G4",
+        "gpu": "Mali-G715 MC7",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2424,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "pixel-8a",
+        "brand": "Google",
+        "name": "Pixel 8a",
+        "soc": "Tensor G3",
+        "gpu": "Mali-G715 MC7",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "redmi-note-13",
+        "brand": "Xiaomi",
+        "name": "Redmi Note 13",
+        "soc": "Snapdragon 685",
+        "gpu": "Adreno 610",
+        "android": 13,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "low"
+       }
+      ],
+      "custom": [],
+      "targets": [
+       "galaxy-s25",
+       "galaxy-a15",
+       "pixel-8a"
+      ],
+      "brief": "Target phones: Galaxy S25 (Adreno 830, 1080x2340 120Hz), Galaxy A15 (Mali-G57 MC2, 1080x2340 90Hz, weakest), Pixel 8a (Mali-G715 MC7, 1080x2400 120Hz). Aim for 30 fps on the weakest; GPU families: Adreno, Mali."
+     }
+    },
+    {
+     "url": "**/api/phones/detect",
+     "method": "POST",
+     "status": 409,
+     "json": {
+      "error": "לא נמצא טלפון מחובר ב-USB. חברו אותו, אשרו \"ניפוי באגים ב-USB\" בטלפון ונסו שוב."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has-text('טלפוני יעד לבילדים')"
+    },
+    {
+     "scroll": "section.card:has-text('טלפוני יעד לבילדים')"
+    },
+    {
+     "click": "section.card:has-text('טלפוני יעד לבילדים') .row button"
+    },
+    {
+     "wait": "section.card:has-text('טלפוני יעד לבילדים') .row .muted"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PhoneTargetsLoading",
+   "title": "טלפוני יעד בטעינה: הקטע לא מוצג עד שהרשימה מגיעה (אין סימן טעינה); שאר הקטעים במקום",
+   "titleEn": "Target phones loading: the section shows nothing until the list arrives (no loading sign); the other sections stay",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/phones",
+     "method": "GET",
+     "json": {
+      "catalog": [
+       {
+        "id": "galaxy-s25",
+        "brand": "Samsung",
+        "name": "Galaxy S25",
+        "soc": "Snapdragon 8 Elite",
+        "gpu": "Adreno 830",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "galaxy-a55",
+        "brand": "Samsung",
+        "name": "Galaxy A55",
+        "soc": "Exynos 1480",
+        "gpu": "Xclipse 530",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "galaxy-a15",
+        "brand": "Samsung",
+        "name": "Galaxy A15",
+        "soc": "Helio G99",
+        "gpu": "Mali-G57 MC2",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 90
+        },
+        "tier": "low"
+       },
+       {
+        "id": "pixel-9",
+        "brand": "Google",
+        "name": "Pixel 9",
+        "soc": "Tensor G4",
+        "gpu": "Mali-G715 MC7",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2424,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "pixel-8a",
+        "brand": "Google",
+        "name": "Pixel 8a",
+        "soc": "Tensor G3",
+        "gpu": "Mali-G715 MC7",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "redmi-note-13",
+        "brand": "Xiaomi",
+        "name": "Redmi Note 13",
+        "soc": "Snapdragon 685",
+        "gpu": "Adreno 610",
+        "android": 13,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "low"
+       }
+      ],
+      "custom": [],
+      "targets": [
+       "galaxy-s25",
+       "galaxy-a15",
+       "pixel-8a"
+      ],
+      "brief": "Target phones: Galaxy S25 (Adreno 830, 1080x2340 120Hz), Galaxy A15 (Mali-G57 MC2, 1080x2340 90Hz, weakest), Pixel 8a (Mali-G715 MC7, 1080x2400 120Hz). Aim for 30 fps on the weakest; GPU families: Adreno, Mali."
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "PhoneTargetsError",
+   "title": "טלפוני יעד כשהמחשב לא עונה (500): הקטע לא מוצג בכלל, בלי הודעת שגיאה",
+   "titleEn": "Target phones when the PC does not answer (500): the section is not shown at all, no error message",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/phones",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "internal"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "PhoneTargetsLongHe",
+   "title": "טלפוני יעד עם שם ארוך בעברית לטלפון שנקרא ב-USB: השורה נשברת, ✕ נשאר בצד ו-GPU וגודל המסך נשארים LTR",
+   "titleEn": "Target phones with a long Hebrew name for the USB phone: the row wraps, ✕ stays at the side, GPU and screen stay LTR",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/phones",
+     "method": "GET",
+     "json": {
+      "catalog": [
+       {
+        "id": "galaxy-s25",
+        "brand": "Samsung",
+        "name": "Galaxy S25",
+        "soc": "Snapdragon 8 Elite",
+        "gpu": "Adreno 830",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "galaxy-a55",
+        "brand": "Samsung",
+        "name": "Galaxy A55",
+        "soc": "Exynos 1480",
+        "gpu": "Xclipse 530",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "galaxy-a15",
+        "brand": "Samsung",
+        "name": "Galaxy A15",
+        "soc": "Helio G99",
+        "gpu": "Mali-G57 MC2",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 90
+        },
+        "tier": "low"
+       },
+       {
+        "id": "pixel-9",
+        "brand": "Google",
+        "name": "Pixel 9",
+        "soc": "Tensor G4",
+        "gpu": "Mali-G715 MC7",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2424,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "pixel-8a",
+        "brand": "Google",
+        "name": "Pixel 8a",
+        "soc": "Tensor G3",
+        "gpu": "Mali-G715 MC7",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "redmi-note-13",
+        "brand": "Xiaomi",
+        "name": "Redmi Note 13",
+        "soc": "Snapdragon 685",
+        "gpu": "Adreno 610",
+        "android": 13,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "low"
+       }
+      ],
+      "custom": [
+       {
+        "id": "usb-r58m",
+        "brand": "Samsung",
+        "name": "טלפון הבדיקות של הסטודיו בחדר הישיבות הקטן (Galaxy S24 FE, דגם אירופי עם 8 GB זיכרון)",
+        "soc": "Exynos 2400e",
+        "gpu": "Xclipse 940",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "high",
+        "detected": true
+       }
+      ],
+      "targets": [
+       "galaxy-s25",
+       "galaxy-a15",
+       "pixel-8a",
+       "usb-r58m"
+      ],
+      "brief": "Target phones: Galaxy S25 (Adreno 830, 1080x2340 120Hz), Galaxy A15 (Mali-G57 MC2, 1080x2340 90Hz, weakest), Pixel 8a (Mali-G715 MC7, 1080x2400 120Hz). Aim for 30 fps on the weakest; GPU families: Adreno, Mali."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has-text('טלפוני יעד לבילדים')"
+    },
+    {
+     "scroll": "section.card:has-text('טלפוני יעד לבילדים')"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PhoneTargetsEn",
+   "title": "טלפוני יעד באנגלית: Target phones for builds, flagship / mid-range / budget ו-What the model gets פתוח",
+   "titleEn": "Target phones in English: Target phones for builds, flagship / mid-range / budget and What the model gets open",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/phones",
+     "method": "GET",
+     "json": {
+      "catalog": [
+       {
+        "id": "galaxy-s25",
+        "brand": "Samsung",
+        "name": "Galaxy S25",
+        "soc": "Snapdragon 8 Elite",
+        "gpu": "Adreno 830",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "galaxy-a55",
+        "brand": "Samsung",
+        "name": "Galaxy A55",
+        "soc": "Exynos 1480",
+        "gpu": "Xclipse 530",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "galaxy-a15",
+        "brand": "Samsung",
+        "name": "Galaxy A15",
+        "soc": "Helio G99",
+        "gpu": "Mali-G57 MC2",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2340,
+         "hz": 90
+        },
+        "tier": "low"
+       },
+       {
+        "id": "pixel-9",
+        "brand": "Google",
+        "name": "Pixel 9",
+        "soc": "Tensor G4",
+        "gpu": "Mali-G715 MC7",
+        "android": 15,
+        "screen": {
+         "w": 1080,
+         "h": 2424,
+         "hz": 120
+        },
+        "tier": "high"
+       },
+       {
+        "id": "pixel-8a",
+        "brand": "Google",
+        "name": "Pixel 8a",
+        "soc": "Tensor G3",
+        "gpu": "Mali-G715 MC7",
+        "android": 14,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "mid"
+       },
+       {
+        "id": "redmi-note-13",
+        "brand": "Xiaomi",
+        "name": "Redmi Note 13",
+        "soc": "Snapdragon 685",
+        "gpu": "Adreno 610",
+        "android": 13,
+        "screen": {
+         "w": 1080,
+         "h": 2400,
+         "hz": 120
+        },
+        "tier": "low"
+       }
+      ],
+      "custom": [],
+      "targets": [
+       "galaxy-s25",
+       "galaxy-a15",
+       "pixel-8a"
+      ],
+      "brief": "Target phones: Galaxy S25 (Adreno 830, 1080x2340 120Hz), Galaxy A15 (Mali-G57 MC2, 1080x2340 90Hz, weakest), Pixel 8a (Mali-G715 MC7, 1080x2400 120Hz). Aim for 30 fps on the weakest; GPU families: Adreno, Mali."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has-text('Target phones for builds')"
+    },
+    {
+     "scroll": "section.card:has-text('Target phones for builds')"
+    },
+    {
+     "click": "section.card:has-text('Target phones for builds') details:last-of-type summary"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
