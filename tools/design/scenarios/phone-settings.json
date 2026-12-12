@@ -1,0 +1,70 @@
+{
+  "group": "טלפון · Phone",
+  "now": "2026-12-12T23:21:00+02:00",
+  "mocks": [
+    {
+      "url": "**/api/remote/links",
+      "method": "GET",
+      "json": {
+        "name": "roee-pc"
+      }
+    },
+    {
+      "url": "**/api/phone-updates/check",
+      "method": "GET",
+      "json": {
+        "current": "0.6.608",
+        "latest": "0.6.608",
+        "updateAvailable": false
+      }
+    }
+  ],
+  "boards": [
+    {
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "id": "PhoneSettingsDefault",
+      "title": "הגדרות הטלפון: חיבור, התראות, עדכונים, תצוגה ויציאה – Popover בטלפון (390px) ובתוך הצ'אט בדסקטופ",
+      "titleEn": "Phone settings: connection, notifications, updates, display and leaving – Popover on phone (390px) and in-chat on desktop",
+      "route": "#/settings",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "waitMs": 400
+        },
+        {
+          "click": ".phone-settings-btn button"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "id": "PhoneSettingsEn",
+      "title": "Phone settings in English: connection line, PC links, notifications switch, app updates, display toggle and leave section",
+      "titleEn": "Phone settings in English: connection line, PC links, notifications switch, app updates, display toggle and leave section",
+      "route": "#/settings",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "waitMs": 400
+        },
+        {
+          "click": ".phone-settings-btn button"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    }
+  ]
+}
