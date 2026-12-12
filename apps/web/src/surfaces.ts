@@ -396,8 +396,18 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./engine/EngineWorkspaceCard").then((m) => ({ default: m.WorkspacePanel })),
     tools: ["game_workspace"],
   }),
-  // Provider usage (r-20261202-43): each provider's quota left, when it fills again, its failures (ProviderUsage.tsx).
-  viewSurface({
+  // Game save backup: profile management, snapshot history, restore and status (engine/GameSaveBackup.tsx).
+      viewSurface({
+        id: "game-save-backup",
+        title: { he: "גיבוי שמירות משחק", en: "Game save backup" },
+        kinds: ["game-save-backup"],
+        card: () => import("./engine/GameSaveBackup").then((m) => ({ default: m.GameSaveBackupCard })),
+        panel: () => import("./engine/GameSaveBackup").then((m) => ({ default: m.GameSaveBackupPanel })),
+        panelClass: "game-save-panel",
+        tools: [],
+      }),
+      // Provider usage (r-20261202-43): each provider's quota left, when it fills again, its failures (ProviderUsage.tsx).
+      viewSurface({
     id: "provider-usage",
     title: { he: "שימוש בספקים", en: "Provider usage" },
     kinds: ["provider-usage"],

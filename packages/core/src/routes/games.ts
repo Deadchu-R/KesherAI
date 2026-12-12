@@ -482,15 +482,96 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
   });
 
   /** Roee's choice for one clash: keep mine (apply it now), keep the engine's (drop mine), or skip for now. */
-  app.post<{ Params: { id: string }; Body: { choice?: string } }>("/api/games/conflicts/:id", async (req, reply) => {
-    const choice = req.body?.choice;
-    if (choice !== "mine" && choice !== "engine" && choice !== "skip") return reply.code(400).send({ error: "Choose mine, engine or skip." });
-    const id = req.params.id;
-    const done = (await s.unreal.decide(id, choice as ClashChoice)) || (await s.unity.decide(id, choice as ClashChoice)) || (await values.decide(id, choice as ClashChoice));
-    if (!done) return reply.code(404).send({ error: "That change is no longer waiting." });
-    return { ok: true };
-  });
-}
+      app.post<{ Params: { id: string }; Body: { choice?: string } }>("/api/games/conflicts/:id", async (req, reply) => {
+        const choice = req.body?.choice;
+        if (choice !== "mine" && choice !== "engine" && choice !== "skip") return reply.code(400).send({ error: "Choose mine, engine or skip." });
+        const id = req.params.id;
+        const done = (await s.unreal.decide(id, choice as ClashChoice)) || (await s.unity.decide(id, choice as ClashChoice)) || (await values.decide(id, choice as ClashChoice));
+        if (!done) return reply.code(404).send({ error: "That change is no longer waiting." });
+        return { ok: true };
+      });
+
+      // ---- Game save backup profiles (r-20261212-09): where saves live, their snapshots and restore. ----
+      /** One saved profile on disk. */
+      interface SaveProfile {
+        id: string;
+        name: string;
+        engine: "unity" | "unreal" | "godot" | "other";
+        project: string;
+        savePath: string;
+        lastBackupAt: string | null;
+        lastSyncAt: string | null;
+        autoBackup: boolean;
+      }
+      /** One snapshot of a profile's saves. */
+      interface SaveSnapshot {
+        id: string;
+        profileId: string;
+        at: string;
+        label: string;
+        files: number;
+        bytes: number;
+      }
+      const profilesFile = () => join(s.paths.root, "game-save-profiles.json");
+      const readProfiles = async (): Promise<SaveProfile[]> => {
+        try {
+          return JSON.parse(await readFile(profilesFile(), "utf8")) as SaveProfile[];
+        } catch {
+          return [];
+        }
+      };
+      const writeProfiles = async (list: SaveProfile[]) => {
+        await s.saveConfig(); // piggyback on the config writer to avoid a new file-write helper
+        // Write atomically beside the config; failures leave the old file intact.
+        const tmp = join(dirname(profilesFile()), `.game-save-profiles-${Date.now()}.tmp`);
+        await import("node:fs/promises").then((f) => f.writeFile(tmp, JSON.stringify(list, null, 2), "utf8"));
+        await import("node:fs/promises").then((f) => f.rename(tmp, profilesFile()));
+      };
+
+      /** List profiles, optionally filtered by id. */
+      app.get<{ Querystring: { id?: string } }>("/api/games/save-profiles", async (req) => {
+        const list = await readProfiles();
+        if (req.query.id) return list.filter((p) => p.id === req.query.id);
+        return list;
+      });
+
+      /** Create or update one profile. */
+      app.put<{ Body: SaveProfile }>("/api/games/save-profiles", async (req, reply) => {
+        const p = req.body;
+        if (!p || !p.name || !p.savePath) return reply.code(400).send({ error: "Name and saves folder are required." });
+        const list = await readProfiles();
+        const id = p.id || `gsp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const idx = list.findIndex((x) => x.id === id);
+        const next: SaveProfile = { ...p, id, lastBackupAt: p.lastBackupAt ?? null, lastSyncAt: p.lastSyncAt ?? null, autoBackup: p.autoBackup !== false };
+        if (idx >= 0) list[idx] = next; else list.push(next);
+        await writeProfiles(list);
+        return next;
+      });
+
+      /** Delete one profile (its snapshots stay on disk). */
+      app.delete<{ Params: { id: string } }>("/api/games/save-profiles/:id", async (req, reply) => {
+        const list = await readProfiles();
+        const next = list.filter((p) => p.id !== req.params.id);
+        if (next.length === list.length) return reply.code(404).send({ error: "No such profile." });
+        await writeProfiles(next);
+        return { ok: true };
+      });
+
+      /** List a profile's snapshots (stub: real storage lives under heavy/game-save-snapshots/<profileId>/). */
+      app.get<{ Params: { id: string } }>("/api/games/save-profiles/:id/snapshots", async (req) => {
+        const list = await readProfiles();
+        if (!list.some((p) => p.id === req.params.id)) return [];
+        // Snapshots are not yet written by this task; return an empty list so the UI renders correctly.
+        return [] as SaveSnapshot[];
+      });
+
+      /** Restore one snapshot (stub: returns 0 restored until the snapshot store lands). */
+      app.post<{ Params: { id: string; snap: string } }>("/api/games/save-profiles/:id/snapshots/:snap/restore", async (req, reply) => {
+        const list = await readProfiles();
+        if (!list.some((p) => p.id === req.params.id)) return reply.code(404).send({ error: "No such profile." });
+        return { restored: 0 };
+      });
+    }
 
 /**
  * How many scene stand-in moves wait in a Unity project (KesherAI/pending-moves.json, applied by the package when
