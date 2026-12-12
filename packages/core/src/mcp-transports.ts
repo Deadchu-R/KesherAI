@@ -84,6 +84,7 @@ export class StdioTransport implements Transport {
     const win = process.platform === "win32";
     this.proc = spawn(cfg.command!, cfg.args ?? [], {
       env: { ...baseEnv, ...cfg.env },
+      ...(cfg.cwd ? { cwd: cfg.cwd } : {}),
       stdio: ["pipe", "pipe", "pipe"],
       // npx, uvx and friends are .cmd files on Windows (they need the shell); a full path to an .exe
       // (Unity's relay) runs directly, so spaces in the user's folder name are fine.
