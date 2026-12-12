@@ -133,6 +133,30 @@ async function inPage(tabId, func, args = []) {
   return out;
 }
 
+// WebMCP: the page's own tools (navigator.modelContextTesting), run in the page's main world where the page
+// registered them. KesherAI checked the call first (no password or card fields); the answer is the page's.
+async function webmcp(tabId, action, a) {
+  await ensureSite(tabId);
+  const list = async () => {
+    const m = navigator.modelContextTesting;
+    if (!m || typeof m.listTools !== "function") return [];
+    const ts = await m.listTools();
+    return (Array.isArray(ts) ? ts : []).slice(0, 100).map((x) => ({ name: String(x.name), description: String(x.description ?? "").slice(0, 1000), inputSchema: typeof x.inputSchema === "string" ? x.inputSchema : JSON.stringify(x.inputSchema ?? {}) }));
+  };
+  const call = async (name, args) => {
+    const m = navigator.modelContextTesting;
+    if (!m || typeof m.executeTool !== "function") return { error: "This page offers no WebMCP tools." };
+    const r = await m.executeTool(name, args);
+    return typeof r === "string" ? r : JSON.stringify(r ?? null);
+  };
+  const [r] = action === "webmcp-list"
+    ? await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: list })
+    : await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: call, args: [String(a.name || ""), JSON.stringify(a.input || {})] });
+  const out = r?.result;
+  if (out && typeof out === "object" && "error" in out && Object.keys(out).length === 1) throw new Error(String(out.error));
+  return out;
+}
+
 async function run(action, a) {
   if (action === "tabs") {
     const tabs = await chrome.tabs.query({});
@@ -160,6 +184,7 @@ async function run(action, a) {
   }
   if (/^(chrome|edge|about|chrome-extension):/.test(tab.url || "")) throw new Error("The browser does not let extensions use its own pages.");
   if (await isAppAddress(tab.url || "")) throw new Error("KesherAI never works in its own pages.");
+  if (action === "webmcp-list" || action === "webmcp-call") return webmcp(tab.id, action, a);
   if (action === "read") return inPage(tab.id, readPage);
   if (action === "click") {
     await inPage(tab.id, clickRef, [a.ref]);

@@ -39,6 +39,7 @@ import { ffmpegRunner } from "../media-prep.js";
 import { googleTools } from "../google-tools.js";
 import { knowledgeTools } from "../knowledge.js";
 import { appUri, mcpResultText } from "../mcp.js";
+import { deferTools } from "../mcp-2026.js";
 import { memoryTools } from "../memory-tools.js";
 import { buildTravel, travelTools } from "../travel/index.js";
 import { pastChatTools } from "../past-chat-tools.js";
@@ -296,7 +297,8 @@ export function buildConversations(p: ConversationParts): ConversationManager {
       ...videoEditTools({ ffmpeg: () => ensureFfmpeg({ dir: paths.engines, downloads }) }),
       ...mediaRangeTools({ runner: async () => ffmpegRunner(await ensureFfmpeg({ dir: paths.engines, downloads })), assets }),
       ...(config.parts.voice === false ? [] : speechTools({ whisper, speech: () => config.speech, providers: () => config.providers, ffmpeg: () => ensureFfmpeg({ dir: paths.engines, downloads }) })),
-      ...mcp.tools().map(({ server, tool, spec }): AgentTool => ({
+      // Many MCP tools: offered on demand through tool_search / tool_call (MCP 2026-07-28 deferred loading).
+      ...deferTools(mcp.tools().map(({ server, tool, spec }): AgentTool => ({
         spec,
         // Tools that only read run without asking; the rest ask, like any command.
         risk: tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint ? ("read" as const) : ("exec" as const),
@@ -312,7 +314,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
           const app = uri && raw.length < 512 * 1024 ? { server: server.id, uri, input, result: JSON.parse(raw) as unknown } : undefined;
           return { output: text, ...(images.length ? { images } : {}), ...(app ? { app } : {}) };
         },
-      })),
+      }))),
     ],
     // change_look: the chat changes how the app looks (the same as Settings → Appearance).
     unity: unityCli,

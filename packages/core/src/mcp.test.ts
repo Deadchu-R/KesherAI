@@ -19,6 +19,7 @@ process.stdin.on("data", (d) => {
     const m = JSON.parse(line);
     const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, result }) + "\\n");
     if (m.method === "initialize") { console.log("a log line on stdout"); reply({ protocolVersion: m.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "fake", version: "1.0" } }); }
+    else if (m.method === "server/discover") reply({ supportedVersions: ["2026-07-28", "2025-06-18"], capabilities: { tools: {} } });
     else if (m.method === "tools/list") reply({ tools: [{ name: "echo", description: "Echoes", inputSchema: { type: "object", properties: { text: { type: "string" } } }, annotations: { readOnlyHint: true } }] });
     else if (m.method === "tools/call") reply({ content: [{ type: "text", text: "you said " + m.params.arguments.text + " (" + process.env.SECRET + ")" }] });
   }
@@ -61,6 +62,7 @@ test("a packaged server sleeps until its first call: tools from the last start, 
     await mcp.upsert(pkg);
     await mcp.connect("pkg");
     assert.equal(starts, 1, "the first start ever learns the tools");
+    assert.deepEqual(mcp.discovered("pkg")?.versions, ["2026-07-28", "2025-06-18"], "2026-07-28: server/discover is read");
     await waitFor(() => mcp.statusOf("pkg").asleep === true);
     assert.equal(mcp.statusOf("pkg").asleep, true, "stopped when idle");
     assert.equal(mcp.tools().length, 1, "its tools stay offered");

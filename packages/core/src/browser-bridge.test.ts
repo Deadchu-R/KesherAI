@@ -24,7 +24,7 @@ test("browser bridge: tools appear only while the extension is connected, and ca
   b.attach(sock, { browser: "Chrome" });
   assert.equal(b.status().connected, true);
   const tools = Object.fromEntries(browserTools(b).map((t) => [t.spec.name, t]));
-  assert.deepEqual(Object.keys(tools).sort(), ["browser_click", "browser_open", "browser_read", "browser_screenshot", "browser_tabs", "browser_type"]);
+  assert.deepEqual(Object.keys(tools).sort(), ["browser_click", "browser_open", "browser_read", "browser_screenshot", "browser_tabs", "browser_type", "browser_webmcp_call", "browser_webmcp_tools"]);
   assert.equal(tools.browser_tabs!.risk, "read");
   assert.equal(tools.browser_click!.risk, "exec");
   const ctx = { signal: new AbortController().signal } as never;
