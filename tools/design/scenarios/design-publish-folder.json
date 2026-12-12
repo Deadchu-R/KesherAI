@@ -933,9 +933,9 @@
    ]
   },
   {
-   "id": "DesignPublishFolderDrive",
-   "title": "תיקיית פרסום: העותק ב-Drive — 9 מתוך 11 קבצים, קישור לכל עיצוב, הסיבה לקבצים שלא עלו ו\"שלח את 2 הקבצים שנשארו\"",
-   "titleEn": "Publish folder: the Drive copy: 9 of 11 files, a link per design, why files are not up, and \"Send the 2 files left\"",
+       "id": "DesignPublishFolderDrive",
+       "title": "תיקיית פרסום: עותק ב-Drive — קישור לתיקייה וללוח לכל עיצוב, סיבת כשל, ו\"שלח את הקבצים שנשארו\"",
+       "titleEn": "Publish folder: Drive copy with a folder and board link per design, failure reason, and \"Send the files left\" button",
    "route": "#/research/designs",
    "viewports": [
     "desktop",
