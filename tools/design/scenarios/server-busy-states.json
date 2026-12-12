@@ -1,0 +1,155 @@
+{
+ "group": "המחשב · Computer",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ServerBusySlow",
+   "title": "המחשב עונה לאט (בקשה מחכה יותר מ-4 שניות): \"המחשב עסוק (למשל מסיים עדכון). הנתונים נטענים לאט\" ו\"נסה עכשיו\"",
+   "titleEn": "The PC answers slowly (a read waits over 4 s): \"The computer is busy (for example finishing an update). Data is loading slowly\" and Try now",
+   "route": "#/health",
+   "height": {
+    "desktop": 720,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/**",
+     "method": "GET",
+     "json": {},
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".server-busy[data-reach=slow]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ServerBusySlowEn",
+   "title": "הפס \"המחשב עסוק\" באנגלית: \"The computer is busy… nothing is lost\", ובטלפון 390 פיקסלים הטקסט נשבר בתוך הפס",
+   "titleEn": "The \"busy\" strip in English: \"The computer is busy… nothing is lost\"; on a 390 px phone the text wraps inside the strip",
+   "route": "#/health",
+   "height": {
+    "desktop": 720,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/**",
+     "method": "GET",
+     "json": {},
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".server-busy[data-reach=slow]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ServerBusySlowRetry",
+   "title": "לחיצה על \"נסה עכשיו\" כשהמחשב עסוק: הכפתור אפור בזמן הבדיקה האחת, והפס נשאר עד שמגיעה תשובה",
+   "titleEn": "Tapping Try now while the PC is busy: the button is greyed out during its one check; the strip stays until an answer comes",
+   "route": "#/settings",
+   "height": {
+    "desktop": 720,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/**",
+     "method": "GET",
+     "json": {},
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".server-busy[data-reach=slow]"
+    },
+    {
+     "click": ".server-busy button"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ServerBusySlowInChat",
+   "title": "הפס \"המחשב עסוק\" מעל צ'אט שנטען לאט: אותו פס בראש העמוד, גם בטלפון המחובר מרחוק",
+   "titleEn": "The \"busy\" strip over a chat that loads slowly: the same strip on top of the page, also on the phone in remote",
+   "route": "#/c/c921",
+   "height": {
+    "desktop": 720,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/**",
+     "method": "GET",
+     "json": {},
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".server-busy[data-reach=slow]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ServerBusyAnswering",
+   "title": "המחשב עונה מהר: אין פס בכלל (המצב הרגיל) — הדף מוצג בלי שום הודעה למעלה",
+   "titleEn": "The PC answers quickly: no strip at all (the usual state) — the page shows with no message on top",
+   "route": "#/settings",
+   "height": {
+    "desktop": 720,
+    "phone": 844
+   },
+   "mocks": [],
+   "steps": [
+    {
+     "waitMs": 5000
+    }
+   ]
+  }
+ ]
+}

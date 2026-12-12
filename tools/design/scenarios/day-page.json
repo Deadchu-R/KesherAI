@@ -1,0 +1,2110 @@
+{
+ "group": "המחשב · Computer",
+ "now": "2026-12-12T12:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DayDefault",
+   "title": "היום שלי: \"מתעד את היום\", ‹ תאריך ›, לשוניות, \"מה עשית\" עם שעות, פגישות, \"משימות שעלו\", אנשים ופרויקטים וציר זמן",
+   "titleEn": "My day: \"Recording your day\", ‹ date ›, tabs, \"What you did\" with times, meetings, \"Things to do\", people & projects and a timeline",
+   "route": "#/day",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/journal",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "intervalSec": 30,
+       "excludeApps": [
+        "KeePassXC"
+       ],
+       "keepFramesDays": 7,
+       "keepTextDays": 90,
+       "allowCloud": false,
+       "phone": true
+      },
+      "status": {
+       "running": true,
+       "lastCapture": {
+        "$agoMs": "1m"
+       },
+       "ocr": true,
+       "last": {
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       }
+      },
+      "days": [
+       "2026-12-12",
+       "2026-12-11",
+       "2026-12-10"
+      ],
+      "platform": "win32"
+     }
+    },
+    {
+     "url": "**/api/journal/day/2026-12-12",
+     "method": "GET",
+     "json": {
+      "day": "2026-12-12",
+      "captures": [
+       {
+        "t": {
+         "$agoMs": "4h"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "230m"
+        },
+        "app": "Code",
+        "title": "styles.css — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "220m"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "200m"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "3h"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "160m"
+        },
+        "app": "chrome",
+        "title": "Gmail"
+       },
+       {
+        "t": {
+         "$agoMs": "140m"
+        },
+        "app": "WindowsTerminal",
+        "title": "pnpm -s test"
+       },
+       {
+        "t": {
+         "$agoMs": "2h"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "100m"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       }
+      ],
+      "meetings": [],
+      "insights": {
+       "observations": [
+        {
+         "id": "o0",
+         "t0": {
+          "$agoMs": "4h"
+         },
+         "t1": {
+          "$agoMs": "210m"
+         },
+         "text": "עבדת על דף היום שלי ב-VS Code: תיקנת את ציר הזמן ואת הסגנון.",
+         "kind": "focus"
+        },
+        {
+         "id": "o1",
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "text": "פגישת Zoom עם הצוות על גרסה 0.6.",
+         "kind": "meeting"
+        },
+        {
+         "id": "o2",
+         "t0": {
+          "$agoMs": "160m"
+         },
+         "t1": {
+          "$agoMs": "140m"
+         },
+         "text": "עברת על מיילים והרצת את הבדיקות.",
+         "kind": "communication"
+        }
+       ],
+       "actions": [
+        {
+         "id": "a1",
+         "t": {
+          "$agoMs": "3h"
+         },
+         "text": "לשלוח לדנה את רשימת הבאגים עד מחר",
+         "who": "דנה",
+         "state": "open"
+        }
+       ],
+       "summarizedTo": {
+        "$agoMs": "20m"
+       }
+      },
+      "stats": {
+       "activeMinutes": 214,
+       "apps": [
+        {
+         "app": "Code",
+         "minutes": 120
+        },
+        {
+         "app": "chrome",
+         "minutes": 70
+        },
+        {
+         "app": "WindowsTerminal",
+         "minutes": 24
+        }
+       ],
+       "switches": 41,
+       "longestFocus": {
+        "app": "Code",
+        "minutes": 52
+       },
+       "meetings": [
+        {
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "title": "פגישת צוות — גרסה 0.6"
+        }
+       ],
+       "hours": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        40,
+        55,
+        50,
+        35,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "entities": [
+       {
+        "id": "e1",
+        "name": "KesherAI",
+        "kind": "project"
+       },
+       {
+        "id": "e2",
+        "name": "דנה",
+        "kind": "person"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/journal/recordings",
+     "method": "GET",
+     "json": {
+      "keep": false,
+      "days": 30
+     }
+    },
+    {
+     "url": "**/api/journal/speakers",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "ready": false,
+      "busy": false,
+      "sizeMb": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".day-grid"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DayIntro",
+   "title": "היומן כבוי ואין ימים שמורים: מסך הפתיחה שמסביר מה KesherAI יזכור, מה לא יוצא מהמחשב, וכפתור ההפעלה",
+   "titleEn": "The journal is off with no saved days: the intro that explains what KesherAI will remember, what never leaves the PC, and the switch",
+   "route": "#/day",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/journal",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": false,
+       "intervalSec": 30,
+       "excludeApps": [
+        "KeePassXC"
+       ],
+       "keepFramesDays": 7,
+       "keepTextDays": 90,
+       "allowCloud": false,
+       "phone": true
+      },
+      "status": {
+       "running": true,
+       "lastCapture": {
+        "$agoMs": "1m"
+       },
+       "ocr": true,
+       "last": {
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       }
+      },
+      "days": [],
+      "platform": "win32"
+     }
+    },
+    {
+     "url": "**/api/journal/day/2026-12-12",
+     "method": "GET",
+     "json": {
+      "day": "2026-12-12",
+      "captures": [],
+      "meetings": [],
+      "insights": {
+       "observations": [],
+       "actions": [],
+       "summarizedTo": 0
+      },
+      "stats": {
+       "activeMinutes": 0,
+       "apps": [],
+       "switches": 0,
+       "longestFocus": {
+        "app": "",
+        "minutes": 0
+       },
+       "meetings": [],
+       "hours": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "entities": []
+     }
+    },
+    {
+     "url": "**/api/journal/recordings",
+     "method": "GET",
+     "json": {
+      "keep": false,
+      "days": 30
+     }
+    },
+    {
+     "url": "**/api/journal/speakers",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "ready": false,
+      "busy": false,
+      "sizeMb": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".day-intro"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DayEmpty",
+   "title": "היומן פועל אבל עוד אין כלום מהיום: \"אין עדיין כלום מהיום הזה.\" מתחת ללשוניות",
+   "titleEn": "The journal is on but nothing from today yet: \"Nothing from this day yet.\" under the tabs",
+   "route": "#/day",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/journal",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "intervalSec": 30,
+       "excludeApps": [
+        "KeePassXC"
+       ],
+       "keepFramesDays": 7,
+       "keepTextDays": 90,
+       "allowCloud": false,
+       "phone": true
+      },
+      "status": {
+       "running": true,
+       "lastCapture": {
+        "$agoMs": "1m"
+       },
+       "ocr": true,
+       "last": {
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       }
+      },
+      "days": [
+       "2026-12-12",
+       "2026-12-11",
+       "2026-12-10"
+      ],
+      "platform": "win32"
+     }
+    },
+    {
+     "url": "**/api/journal/day/2026-12-12",
+     "method": "GET",
+     "json": {
+      "day": "2026-12-12",
+      "captures": [],
+      "meetings": [],
+      "insights": {
+       "observations": [],
+       "actions": [],
+       "summarizedTo": 0
+      },
+      "stats": {
+       "activeMinutes": 0,
+       "apps": [],
+       "switches": 0,
+       "longestFocus": {
+        "app": "",
+        "minutes": 0
+       },
+       "meetings": [],
+       "hours": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "entities": []
+     }
+    },
+    {
+     "url": "**/api/journal/recordings",
+     "method": "GET",
+     "json": {
+      "keep": false,
+      "days": 30
+     }
+    },
+    {
+     "url": "**/api/journal/speakers",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "ready": false,
+      "busy": false,
+      "sizeMb": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".day-empty"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DayPausedCaptureError",
+   "title": "מושהה עם צילום שנכשל: \"מושהה עד …\", כפתור \"המשך\", והשורה האדומה \"הצילום האחרון נכשל: …\"",
+   "titleEn": "Paused with a failed capture: \"Paused until …\", a Resume button, and the red line \"The last capture failed: …\"",
+   "route": "#/day",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/journal",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "intervalSec": 30,
+       "excludeApps": [
+        "KeePassXC"
+       ],
+       "keepFramesDays": 7,
+       "keepTextDays": 90,
+       "allowCloud": false,
+       "phone": true,
+       "pausedUntil": {
+        "$inMs": "25m"
+       }
+      },
+      "status": {
+       "running": true,
+       "lastCapture": {
+        "$agoMs": "1m"
+       },
+       "ocr": true,
+       "last": {
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       "error": "אין הרשאה לצלם את המסך (Windows Graphics Capture נחסם)"
+      },
+      "days": [
+       "2026-12-12",
+       "2026-12-11",
+       "2026-12-10"
+      ],
+      "platform": "win32"
+     }
+    },
+    {
+     "url": "**/api/journal/day/2026-12-12",
+     "method": "GET",
+     "json": {
+      "day": "2026-12-12",
+      "captures": [
+       {
+        "t": {
+         "$agoMs": "4h"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "230m"
+        },
+        "app": "Code",
+        "title": "styles.css — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "220m"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "200m"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "3h"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "160m"
+        },
+        "app": "chrome",
+        "title": "Gmail"
+       },
+       {
+        "t": {
+         "$agoMs": "140m"
+        },
+        "app": "WindowsTerminal",
+        "title": "pnpm -s test"
+       },
+       {
+        "t": {
+         "$agoMs": "2h"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "100m"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       }
+      ],
+      "meetings": [],
+      "insights": {
+       "observations": [
+        {
+         "id": "o0",
+         "t0": {
+          "$agoMs": "4h"
+         },
+         "t1": {
+          "$agoMs": "210m"
+         },
+         "text": "עבדת על דף היום שלי ב-VS Code: תיקנת את ציר הזמן ואת הסגנון.",
+         "kind": "focus"
+        },
+        {
+         "id": "o1",
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "text": "פגישת Zoom עם הצוות על גרסה 0.6.",
+         "kind": "meeting"
+        },
+        {
+         "id": "o2",
+         "t0": {
+          "$agoMs": "160m"
+         },
+         "t1": {
+          "$agoMs": "140m"
+         },
+         "text": "עברת על מיילים והרצת את הבדיקות.",
+         "kind": "communication"
+        }
+       ],
+       "actions": [
+        {
+         "id": "a1",
+         "t": {
+          "$agoMs": "3h"
+         },
+         "text": "לשלוח לדנה את רשימת הבאגים עד מחר",
+         "who": "דנה",
+         "state": "open"
+        }
+       ],
+       "summarizedTo": {
+        "$agoMs": "20m"
+       }
+      },
+      "stats": {
+       "activeMinutes": 214,
+       "apps": [
+        {
+         "app": "Code",
+         "minutes": 120
+        },
+        {
+         "app": "chrome",
+         "minutes": 70
+        },
+        {
+         "app": "WindowsTerminal",
+         "minutes": 24
+        }
+       ],
+       "switches": 41,
+       "longestFocus": {
+        "app": "Code",
+        "minutes": 52
+       },
+       "meetings": [
+        {
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "title": "פגישת צוות — גרסה 0.6"
+        }
+       ],
+       "hours": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        40,
+        55,
+        50,
+        35,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "entities": [
+       {
+        "id": "e1",
+        "name": "KesherAI",
+        "kind": "project"
+       },
+       {
+        "id": "e2",
+        "name": "דנה",
+        "kind": "person"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/journal/recordings",
+     "method": "GET",
+     "json": {
+      "keep": false,
+      "days": 30
+     }
+    },
+    {
+     "url": "**/api/journal/speakers",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "ready": false,
+      "busy": false,
+      "sizeMb": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".day-grid"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DayPhoneOff",
+   "title": "בטלפון כשהמחשב לא מרשה: \"היומן מצלם את המסך של המחשב…\", איך מאפשרים, ו\"⏸ השהה את ההקלטה במחשב לשעה\"",
+   "titleEn": "On the phone when the PC does not allow it: \"The journal captures the computer's screen…\", how to allow it, and \"⏸ Pause recording for an hour\"",
+   "route": "#/day",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/journal",
+     "method": "GET",
+     "status": 403,
+     "json": {
+      "error": "The day is not shown on the phone unless you allow the phone in My day settings on the computer."
+     }
+    },
+    {
+     "url": "**/api/journal/day/2026-12-12",
+     "method": "GET",
+     "json": {
+      "day": "2026-12-12",
+      "captures": [
+       {
+        "t": {
+         "$agoMs": "4h"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "230m"
+        },
+        "app": "Code",
+        "title": "styles.css — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "220m"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "200m"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "3h"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "160m"
+        },
+        "app": "chrome",
+        "title": "Gmail"
+       },
+       {
+        "t": {
+         "$agoMs": "140m"
+        },
+        "app": "WindowsTerminal",
+        "title": "pnpm -s test"
+       },
+       {
+        "t": {
+         "$agoMs": "2h"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "100m"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       }
+      ],
+      "meetings": [],
+      "insights": {
+       "observations": [
+        {
+         "id": "o0",
+         "t0": {
+          "$agoMs": "4h"
+         },
+         "t1": {
+          "$agoMs": "210m"
+         },
+         "text": "עבדת על דף היום שלי ב-VS Code: תיקנת את ציר הזמן ואת הסגנון.",
+         "kind": "focus"
+        },
+        {
+         "id": "o1",
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "text": "פגישת Zoom עם הצוות על גרסה 0.6.",
+         "kind": "meeting"
+        },
+        {
+         "id": "o2",
+         "t0": {
+          "$agoMs": "160m"
+         },
+         "t1": {
+          "$agoMs": "140m"
+         },
+         "text": "עברת על מיילים והרצת את הבדיקות.",
+         "kind": "communication"
+        }
+       ],
+       "actions": [
+        {
+         "id": "a1",
+         "t": {
+          "$agoMs": "3h"
+         },
+         "text": "לשלוח לדנה את רשימת הבאגים עד מחר",
+         "who": "דנה",
+         "state": "open"
+        }
+       ],
+       "summarizedTo": {
+        "$agoMs": "20m"
+       }
+      },
+      "stats": {
+       "activeMinutes": 214,
+       "apps": [
+        {
+         "app": "Code",
+         "minutes": 120
+        },
+        {
+         "app": "chrome",
+         "minutes": 70
+        },
+        {
+         "app": "WindowsTerminal",
+         "minutes": 24
+        }
+       ],
+       "switches": 41,
+       "longestFocus": {
+        "app": "Code",
+        "minutes": 52
+       },
+       "meetings": [
+        {
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "title": "פגישת צוות — גרסה 0.6"
+        }
+       ],
+       "hours": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        40,
+        55,
+        50,
+        35,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "entities": [
+       {
+        "id": "e1",
+        "name": "KesherAI",
+        "kind": "project"
+       },
+       {
+        "id": "e2",
+        "name": "דנה",
+        "kind": "person"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/journal/recordings",
+     "method": "GET",
+     "json": {
+      "keep": false,
+      "days": 30
+     }
+    },
+    {
+     "url": "**/api/journal/speakers",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "ready": false,
+      "busy": false,
+      "sizeMb": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".page.stack h1"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DayLoading",
+   "title": "היומן עוד נטען: עמוד ריק לגמרי עד שהנתונים מגיעים (אין סימן טעינה בדף הזה)",
+   "titleEn": "The journal is still loading: a fully blank page until the data arrives (this page has no loading sign)",
+   "route": "#/day",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/journal",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "intervalSec": 30,
+       "excludeApps": [
+        "KeePassXC"
+       ],
+       "keepFramesDays": 7,
+       "keepTextDays": 90,
+       "allowCloud": false,
+       "phone": true
+      },
+      "status": {
+       "running": true,
+       "lastCapture": {
+        "$agoMs": "1m"
+       },
+       "ocr": true,
+       "last": {
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       }
+      },
+      "days": [
+       "2026-12-12",
+       "2026-12-11",
+       "2026-12-10"
+      ],
+      "platform": "win32"
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/journal/day/2026-12-12",
+     "method": "GET",
+     "json": {
+      "day": "2026-12-12",
+      "captures": [
+       {
+        "t": {
+         "$agoMs": "4h"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "230m"
+        },
+        "app": "Code",
+        "title": "styles.css — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "220m"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "200m"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "3h"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "160m"
+        },
+        "app": "chrome",
+        "title": "Gmail"
+       },
+       {
+        "t": {
+         "$agoMs": "140m"
+        },
+        "app": "WindowsTerminal",
+        "title": "pnpm -s test"
+       },
+       {
+        "t": {
+         "$agoMs": "2h"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "100m"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       }
+      ],
+      "meetings": [],
+      "insights": {
+       "observations": [
+        {
+         "id": "o0",
+         "t0": {
+          "$agoMs": "4h"
+         },
+         "t1": {
+          "$agoMs": "210m"
+         },
+         "text": "עבדת על דף היום שלי ב-VS Code: תיקנת את ציר הזמן ואת הסגנון.",
+         "kind": "focus"
+        },
+        {
+         "id": "o1",
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "text": "פגישת Zoom עם הצוות על גרסה 0.6.",
+         "kind": "meeting"
+        },
+        {
+         "id": "o2",
+         "t0": {
+          "$agoMs": "160m"
+         },
+         "t1": {
+          "$agoMs": "140m"
+         },
+         "text": "עברת על מיילים והרצת את הבדיקות.",
+         "kind": "communication"
+        }
+       ],
+       "actions": [
+        {
+         "id": "a1",
+         "t": {
+          "$agoMs": "3h"
+         },
+         "text": "לשלוח לדנה את רשימת הבאגים עד מחר",
+         "who": "דנה",
+         "state": "open"
+        }
+       ],
+       "summarizedTo": {
+        "$agoMs": "20m"
+       }
+      },
+      "stats": {
+       "activeMinutes": 214,
+       "apps": [
+        {
+         "app": "Code",
+         "minutes": 120
+        },
+        {
+         "app": "chrome",
+         "minutes": 70
+        },
+        {
+         "app": "WindowsTerminal",
+         "minutes": 24
+        }
+       ],
+       "switches": 41,
+       "longestFocus": {
+        "app": "Code",
+        "minutes": 52
+       },
+       "meetings": [
+        {
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "title": "פגישת צוות — גרסה 0.6"
+        }
+       ],
+       "hours": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        40,
+        55,
+        50,
+        35,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "entities": [
+       {
+        "id": "e1",
+        "name": "KesherAI",
+        "kind": "project"
+       },
+       {
+        "id": "e2",
+        "name": "דנה",
+        "kind": "person"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/journal/recordings",
+     "method": "GET",
+     "json": {
+      "keep": false,
+      "days": 30
+     }
+    },
+    {
+     "url": "**/api/journal/speakers",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "ready": false,
+      "busy": false,
+      "sizeMb": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DayError",
+   "title": "השרת לא עונה (500): העמוד נשאר ריק והודעה קופצת עם השגיאה — בלי מסך שגיאה בדף עצמו",
+   "titleEn": "The server does not answer (500): the page stays blank and a toast shows the error — no error screen on the page itself",
+   "route": "#/day",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/journal",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "journal failed to read the day"
+     }
+    },
+    {
+     "url": "**/api/journal/day/2026-12-12",
+     "method": "GET",
+     "json": {
+      "day": "2026-12-12",
+      "captures": [
+       {
+        "t": {
+         "$agoMs": "4h"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "230m"
+        },
+        "app": "Code",
+        "title": "styles.css — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "220m"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "200m"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "3h"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "160m"
+        },
+        "app": "chrome",
+        "title": "Gmail"
+       },
+       {
+        "t": {
+         "$agoMs": "140m"
+        },
+        "app": "WindowsTerminal",
+        "title": "pnpm -s test"
+       },
+       {
+        "t": {
+         "$agoMs": "2h"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "100m"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       }
+      ],
+      "meetings": [],
+      "insights": {
+       "observations": [
+        {
+         "id": "o0",
+         "t0": {
+          "$agoMs": "4h"
+         },
+         "t1": {
+          "$agoMs": "210m"
+         },
+         "text": "עבדת על דף היום שלי ב-VS Code: תיקנת את ציר הזמן ואת הסגנון.",
+         "kind": "focus"
+        },
+        {
+         "id": "o1",
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "text": "פגישת Zoom עם הצוות על גרסה 0.6.",
+         "kind": "meeting"
+        },
+        {
+         "id": "o2",
+         "t0": {
+          "$agoMs": "160m"
+         },
+         "t1": {
+          "$agoMs": "140m"
+         },
+         "text": "עברת על מיילים והרצת את הבדיקות.",
+         "kind": "communication"
+        }
+       ],
+       "actions": [
+        {
+         "id": "a1",
+         "t": {
+          "$agoMs": "3h"
+         },
+         "text": "לשלוח לדנה את רשימת הבאגים עד מחר",
+         "who": "דנה",
+         "state": "open"
+        }
+       ],
+       "summarizedTo": {
+        "$agoMs": "20m"
+       }
+      },
+      "stats": {
+       "activeMinutes": 214,
+       "apps": [
+        {
+         "app": "Code",
+         "minutes": 120
+        },
+        {
+         "app": "chrome",
+         "minutes": 70
+        },
+        {
+         "app": "WindowsTerminal",
+         "minutes": 24
+        }
+       ],
+       "switches": 41,
+       "longestFocus": {
+        "app": "Code",
+        "minutes": 52
+       },
+       "meetings": [
+        {
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "title": "פגישת צוות — גרסה 0.6"
+        }
+       ],
+       "hours": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        40,
+        55,
+        50,
+        35,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "entities": [
+       {
+        "id": "e1",
+        "name": "KesherAI",
+        "kind": "project"
+       },
+       {
+        "id": "e2",
+        "name": "דנה",
+        "kind": "person"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/journal/recordings",
+     "method": "GET",
+     "json": {
+      "keep": false,
+      "days": 30
+     }
+    },
+    {
+     "url": "**/api/journal/speakers",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "ready": false,
+      "busy": false,
+      "sizeMb": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "DayLongHebrew",
+   "title": "תיאור ארוך בעברית ומשימה ארוכה: הטקסט נשבר לשורות בתוך \"מה עשית\" ו\"משימות שעלו\", בלי גלילה הצידה ב-390 פיקסלים",
+   "titleEn": "A long Hebrew description and a long task: the text wraps inside \"What you did\" and \"Things to do\", no sideways scroll at 390 px",
+   "route": "#/day",
+   "height": {
+    "desktop": 1200,
+    "phone": 2100
+   },
+   "mocks": [
+    {
+     "url": "**/api/journal",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "intervalSec": 30,
+       "excludeApps": [
+        "KeePassXC"
+       ],
+       "keepFramesDays": 7,
+       "keepTextDays": 90,
+       "allowCloud": false,
+       "phone": true
+      },
+      "status": {
+       "running": true,
+       "lastCapture": {
+        "$agoMs": "1m"
+       },
+       "ocr": true,
+       "last": {
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       }
+      },
+      "days": [
+       "2026-12-12",
+       "2026-12-11",
+       "2026-12-10"
+      ],
+      "platform": "win32"
+     }
+    },
+    {
+     "url": "**/api/journal/day/2026-12-12",
+     "method": "GET",
+     "json": {
+      "day": "2026-12-12",
+      "captures": [
+       {
+        "t": {
+         "$agoMs": "4h"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "230m"
+        },
+        "app": "Code",
+        "title": "styles.css — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "220m"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "200m"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "3h"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "160m"
+        },
+        "app": "chrome",
+        "title": "Gmail"
+       },
+       {
+        "t": {
+         "$agoMs": "140m"
+        },
+        "app": "WindowsTerminal",
+        "title": "pnpm -s test"
+       },
+       {
+        "t": {
+         "$agoMs": "2h"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "100m"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       }
+      ],
+      "meetings": [],
+      "insights": {
+       "observations": [
+        {
+         "id": "o0",
+         "t0": {
+          "$agoMs": "4h"
+         },
+         "t1": {
+          "$agoMs": "210m"
+         },
+         "text": "עבדת ברצף כמעט שעה על דף היום שלי ב-VS Code: תיקנת את ציר הזמן כך שלא ייחתך בטלפון, שינית את הצבעים של כל אפליקציה כדי שיהיה קל להבחין ביניהן, והוספת בדיקות לחישוב הבלוקים של לכידות רצופות באותה אפליקציה.",
+         "kind": "focus"
+        },
+        {
+         "id": "o1",
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "text": "פגישת Zoom עם הצוות על גרסה 0.6.",
+         "kind": "meeting"
+        },
+        {
+         "id": "o2",
+         "t0": {
+          "$agoMs": "160m"
+         },
+         "t1": {
+          "$agoMs": "140m"
+         },
+         "text": "עברת על מיילים והרצת את הבדיקות.",
+         "kind": "communication"
+        }
+       ],
+       "actions": [
+        {
+         "id": "a1",
+         "t": {
+          "$agoMs": "3h"
+         },
+         "text": "לשלוח לדנה עד מחר בבוקר את רשימת הבאגים המלאה מהפגישה, כולל צילומי מסך מהטלפון ומהמחשב, ולתאם איתה פגישת המשך ביום ראשון",
+         "who": "דנה",
+         "state": "open"
+        }
+       ],
+       "summarizedTo": {
+        "$agoMs": "20m"
+       }
+      },
+      "stats": {
+       "activeMinutes": 214,
+       "apps": [
+        {
+         "app": "Code",
+         "minutes": 120
+        },
+        {
+         "app": "chrome",
+         "minutes": 70
+        },
+        {
+         "app": "WindowsTerminal",
+         "minutes": 24
+        }
+       ],
+       "switches": 41,
+       "longestFocus": {
+        "app": "Code",
+        "minutes": 52
+       },
+       "meetings": [
+        {
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "title": "פגישת צוות — גרסה 0.6"
+        }
+       ],
+       "hours": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        40,
+        55,
+        50,
+        35,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "entities": [
+       {
+        "id": "e1",
+        "name": "KesherAI",
+        "kind": "project"
+       },
+       {
+        "id": "e2",
+        "name": "דנה",
+        "kind": "person"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/journal/recordings",
+     "method": "GET",
+     "json": {
+      "keep": false,
+      "days": 30
+     }
+    },
+    {
+     "url": "**/api/journal/speakers",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "ready": false,
+      "busy": false,
+      "sizeMb": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".day-grid"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "DayEnglish",
+   "title": "היום שלי באנגלית: \"Recording your day\", Day / Replay / Reflect, \"What you did\", Meetings, \"Things to do\" ו-Timeline",
+   "titleEn": "My day in English: \"Recording your day\", Day / Replay / Reflect, \"What you did\", Meetings, \"Things to do\" and Timeline",
+   "route": "#/day",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/journal",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "intervalSec": 30,
+       "excludeApps": [
+        "KeePassXC"
+       ],
+       "keepFramesDays": 7,
+       "keepTextDays": 90,
+       "allowCloud": false,
+       "phone": true
+      },
+      "status": {
+       "running": true,
+       "lastCapture": {
+        "$agoMs": "1m"
+       },
+       "ocr": true,
+       "last": {
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       }
+      },
+      "days": [
+       "2026-12-12",
+       "2026-12-11",
+       "2026-12-10"
+      ],
+      "platform": "win32"
+     }
+    },
+    {
+     "url": "**/api/journal/day/2026-12-12",
+     "method": "GET",
+     "json": {
+      "day": "2026-12-12",
+      "captures": [
+       {
+        "t": {
+         "$agoMs": "4h"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "230m"
+        },
+        "app": "Code",
+        "title": "styles.css — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "220m"
+        },
+        "app": "Code",
+        "title": "Day.tsx — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "200m"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "3h"
+        },
+        "app": "chrome",
+        "title": "Zoom Meeting"
+       },
+       {
+        "t": {
+         "$agoMs": "160m"
+        },
+        "app": "chrome",
+        "title": "Gmail"
+       },
+       {
+        "t": {
+         "$agoMs": "140m"
+        },
+        "app": "WindowsTerminal",
+        "title": "pnpm -s test"
+       },
+       {
+        "t": {
+         "$agoMs": "2h"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       },
+       {
+        "t": {
+         "$agoMs": "100m"
+        },
+        "app": "Code",
+        "title": "design-scenarios.ts — KesherAI"
+       }
+      ],
+      "meetings": [],
+      "insights": {
+       "observations": [
+        {
+         "id": "o0",
+         "t0": {
+          "$agoMs": "4h"
+         },
+         "t1": {
+          "$agoMs": "210m"
+         },
+         "text": "You worked on the My day page in VS Code: fixed the timeline and the styles.",
+         "kind": "focus"
+        },
+        {
+         "id": "o1",
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "text": "A Zoom meeting with the team about version 0.6.",
+         "kind": "meeting"
+        },
+        {
+         "id": "o2",
+         "t0": {
+          "$agoMs": "160m"
+         },
+         "t1": {
+          "$agoMs": "140m"
+         },
+         "text": "You went through mail and ran the tests.",
+         "kind": "communication"
+        }
+       ],
+       "actions": [
+        {
+         "id": "a1",
+         "t": {
+          "$agoMs": "3h"
+         },
+         "text": "Send Dana the bug list by tomorrow",
+         "who": "Dana",
+         "state": "open"
+        }
+       ],
+       "summarizedTo": {
+        "$agoMs": "20m"
+       }
+      },
+      "stats": {
+       "activeMinutes": 214,
+       "apps": [
+        {
+         "app": "Code",
+         "minutes": 120
+        },
+        {
+         "app": "chrome",
+         "minutes": 70
+        },
+        {
+         "app": "WindowsTerminal",
+         "minutes": 24
+        }
+       ],
+       "switches": 41,
+       "longestFocus": {
+        "app": "Code",
+        "minutes": 52
+       },
+       "meetings": [
+        {
+         "t0": {
+          "$agoMs": "200m"
+         },
+         "t1": {
+          "$agoMs": "170m"
+         },
+         "title": "Team meeting — version 0.6"
+        }
+       ],
+       "hours": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        40,
+        55,
+        50,
+        35,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "entities": [
+       {
+        "id": "e1",
+        "name": "KesherAI",
+        "kind": "project"
+       },
+       {
+        "id": "e2",
+        "name": "Dana",
+        "kind": "person"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/journal/recordings",
+     "method": "GET",
+     "json": {
+      "keep": false,
+      "days": 30
+     }
+    },
+    {
+     "url": "**/api/journal/speakers",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "ready": false,
+      "busy": false,
+      "sizeMb": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".day-grid"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}

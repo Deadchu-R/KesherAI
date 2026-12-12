@@ -1,0 +1,538 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ClaudeCodeCardSignedIn",
+   "title": "חיבורים › Claude Code: \"מותקן · v2.6.4\", \"מחובר · max\", 5h 34% · שבוע 61% ומתי נקרא, \"בדוק שוב\" וקישור להגדרות",
+   "titleEn": "Connections › Claude Code: \"Installed · v2.6.4\", \"Signed in · max\", 5h 34% · week 61% and when read, Check again and the settings link",
+   "route": "#/connections",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?fields=summary",
+     "method": "GET",
+     "json": {
+      "claude": {
+       "installed": true,
+       "version": "2.6.4",
+       "loggedIn": true,
+       "account": "subscription",
+       "plan": "max",
+       "used": 2,
+       "quota": {
+        "fiveHour": {
+         "usedPercentage": 34,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 61,
+         "resetsAt": {
+          "$inMs": "4d"
+         }
+        },
+        "at": {
+         "$agoMs": "6m"
+        }
+       },
+       "checkedAt": {
+        "$agoMs": "6m"
+       }
+      },
+      "tasks": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-card"
+    },
+    {
+     "top": ".claude-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ClaudeCodeCardNotInstalled",
+   "title": "Claude Code לא מותקן: \"לא מותקן\" בכתום ו\"התקן את Claude Code (code.claude.com) ואז לחץ בדוק שוב\"; מכסות \"לא ידוע\"",
+   "titleEn": "Claude Code not installed: \"Not installed\" in amber and \"Install Claude Code (code.claude.com), then tap Check again\"; quotas unknown",
+   "route": "#/connections",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?fields=summary",
+     "method": "GET",
+     "json": {
+      "claude": {
+       "installed": false,
+       "used": 0
+      },
+      "tasks": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-card"
+    },
+    {
+     "top": ".claude-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ClaudeCodeCardSignedOut",
+   "title": "מותקן אבל לא מחובר: \"לא מחובר\" ו\"פתח טרמינל, הרץ claude והתחבר… KesherAI לא מתחבר בשבילך\"",
+   "titleEn": "Installed but signed out: \"Not signed in\" and \"Open a terminal, run claude and sign in… KesherAI never signs in for you\"",
+   "route": "#/connections",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?fields=summary",
+     "method": "GET",
+     "json": {
+      "claude": {
+       "installed": true,
+       "version": "2.6.4",
+       "loggedIn": false,
+       "account": "none",
+       "used": 2,
+       "checkedAt": {
+        "$agoMs": "6m"
+       }
+      },
+      "tasks": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-card"
+    },
+    {
+     "top": ".claude-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ClaudeCodeCardApiKey",
+   "title": "מחובר במפתח API: \"מפתח API: לא מותר\" באדום והסבר ש-KesherAI מריץ רק עם המנוי (‎/login עם חשבון Claude)",
+   "titleEn": "Signed in with an API key: \"API key: not allowed\" in red and a note that KesherAI runs only with the subscription (/login)",
+   "route": "#/connections",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?fields=summary",
+     "method": "GET",
+     "json": {
+      "claude": {
+       "installed": true,
+       "version": "2.6.4",
+       "loggedIn": true,
+       "account": "api-key",
+       "used": 2,
+       "quota": {
+        "fiveHour": {
+         "usedPercentage": 34,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 61,
+         "resetsAt": {
+          "$inMs": "4d"
+         }
+        },
+        "at": {
+         "$agoMs": "6m"
+        }
+       },
+       "checkedAt": {
+        "$agoMs": "6m"
+       }
+      },
+      "tasks": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-card"
+    },
+    {
+     "top": ".claude-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ClaudeCodeCardBlockedLong",
+   "title": "עצירה עם סיבה ארוכה בעברית: \"⏸ … (עד 04:00)\" נשבר לשורות, ו-5h 92% באדום מעל הסף",
+   "titleEn": "Held back with a long Hebrew reason: \"⏸ … (until 04:00)\" wraps, and 5h 92% in red above the threshold",
+   "route": "#/connections",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?fields=summary",
+     "method": "GET",
+     "json": {
+      "claude": {
+       "installed": true,
+       "version": "2.6.4",
+       "loggedIn": true,
+       "account": "subscription",
+       "plan": "max",
+       "used": 2,
+       "quota": {
+        "fiveHour": {
+         "usedPercentage": 92,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 71,
+         "resetsAt": {
+          "$inMs": "4d"
+         }
+        },
+        "at": {
+         "$agoMs": "2m"
+        }
+       },
+       "checkedAt": {
+        "$agoMs": "6m"
+       },
+       "blocked": {
+        "why": "חלון חמש השעות של המנוי עבר את הסף שהגדרת (80%), ולכן משימות חדשות מתיבת המשימות מחכות עד האיפוס כדי להשאיר לך מקום באפליקציית Claude",
+        "until": {
+         "$inMs": "3h"
+        }
+       }
+      },
+      "tasks": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-card"
+    },
+    {
+     "top": ".claude-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ClaudeCodeCardChecking",
+   "title": "\"בדוק שוב\" בזמן בדיקה: הכפתור \"בודק…\" ואפור עד שהמחשב עונה",
+   "titleEn": "Check again while checking: the button reads \"Checking…\" and is greyed out until the PC answers",
+   "route": "#/connections",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?fields=summary",
+     "method": "GET",
+     "json": {
+      "claude": {
+       "installed": true,
+       "version": "2.6.4",
+       "loggedIn": true,
+       "account": "subscription",
+       "plan": "max",
+       "used": 2,
+       "quota": {
+        "fiveHour": {
+         "usedPercentage": 34,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 61,
+         "resetsAt": {
+          "$inMs": "4d"
+         }
+        },
+        "at": {
+         "$agoMs": "6m"
+        }
+       },
+       "checkedAt": {
+        "$agoMs": "6m"
+       }
+      },
+      "tasks": []
+     }
+    },
+    {
+     "url": "**/api/task-inbox/claude/check",
+     "method": "POST",
+     "json": {
+      "installed": true,
+      "version": "2.6.4",
+      "loggedIn": true,
+      "account": "subscription",
+      "plan": "max",
+      "used": 2,
+      "quota": {
+       "fiveHour": {
+        "usedPercentage": 34,
+        "resetsAt": {
+         "$inMs": "3h"
+        }
+       },
+       "sevenDay": {
+        "usedPercentage": 61,
+        "resetsAt": {
+         "$inMs": "4d"
+        }
+       },
+       "at": {
+        "$agoMs": "6m"
+       }
+      },
+      "checkedAt": {
+       "$agoMs": "6m"
+      }
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-card"
+    },
+    {
+     "top": ".claude-card"
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "click": ".claude-card button"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ClaudeCodeCardLoading",
+   "title": "מצב Claude Code עוד נטען: הכרטיס לא מוצג בכלל עד שהנתונים מגיעים (אין סימן טעינה), שאר החיבורים במקומם",
+   "titleEn": "Claude Code's state still loading: the card shows nothing until the data arrives (no loading sign); the other connections stay",
+   "route": "#/connections",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?fields=summary",
+     "method": "GET",
+     "json": {
+      "claude": {
+       "installed": true,
+       "version": "2.6.4",
+       "loggedIn": true,
+       "account": "subscription",
+       "plan": "max",
+       "used": 2,
+       "quota": {
+        "fiveHour": {
+         "usedPercentage": 34,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 61,
+         "resetsAt": {
+          "$inMs": "4d"
+         }
+        },
+        "at": {
+         "$agoMs": "6m"
+        }
+       },
+       "checkedAt": {
+        "$agoMs": "6m"
+       }
+      },
+      "tasks": []
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ClaudeCodeCardError",
+   "title": "תיבת המשימות לא עונה (500): כרטיס Claude Code לא מוצג בכלל, בלי הודעת שגיאה",
+   "titleEn": "The task inbox does not answer (500): the Claude Code card shows nothing, no error message",
+   "route": "#/connections",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?fields=summary",
+     "method": "GET",
+     "status": 500,
+     "json": {
+      "error": "inbox unavailable"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ClaudeCodeCardEnglish",
+   "title": "הכרטיס באנגלית: \"Installed · v2.6.4\", \"Signed in · max\", Claude 5h · week, Check again",
+   "titleEn": "The card in English: \"Installed · v2.6.4\", \"Signed in · max\", Claude 5h · week, Check again",
+   "route": "#/connections",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?fields=summary",
+     "method": "GET",
+     "json": {
+      "claude": {
+       "installed": true,
+       "version": "2.6.4",
+       "loggedIn": true,
+       "account": "subscription",
+       "plan": "max",
+       "used": 2,
+       "quota": {
+        "fiveHour": {
+         "usedPercentage": 34,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 61,
+         "resetsAt": {
+          "$inMs": "4d"
+         }
+        },
+        "at": {
+         "$agoMs": "6m"
+        }
+       },
+       "checkedAt": {
+        "$agoMs": "6m"
+       }
+      },
+      "tasks": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-card"
+    },
+    {
+     "top": ".claude-card"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
