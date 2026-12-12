@@ -47,4 +47,21 @@
     <string name="pair_remote_off">הגישה מרחוק כבויה במחשב</string>
     <string name="pair_unreachable">לא הצלחתי להגיע למחשב</string>
     <string name="pair_failed">הצימוד נכשל</string>
+    <string name="chats_entry">שיחות</string>
+    <string name="chats_title">שיחות</string>
+    <string name="chats_loading">טוען…</string>
+    <string name="chats_none">אין שיחות עדיין</string>
+    <string name="chats_untitled">שיחה חדשה</string>
+    <string name="chats_working">עובד…</string>
+    <string name="chats_refresh">רענון</string>
+    <string name="chats_reply">תשובה</string>
+    <string name="chats_stop">עצור</string>
+    <string name="chats_quick_continue">המשך</string>
+    <string name="chats_quick_yes">כן</string>
+    <string name="chats_quick_no">לא</string>
+    <string name="chats_refused">אפליקציית הטלפון צריכה עדכון בשביל שיחות</string>
+    <string name="chats_gone">השיחה הזו כבר לא קיימת</string>
+    <string name="chats_busy">השיחה עסוקה. נסה שוב עוד רגע</string>
+    <string name="chats_too_long">ארוך מדי לשעון</string>
+    <string name="chats_unreachable">לא הצלחתי להגיע לטלפון או למחשב</string>
 </resources>

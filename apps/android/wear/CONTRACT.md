@@ -99,7 +99,8 @@ WatchConnectivity session must not carry the `kw_`/`kd_` keys (each device keeps
 the computer's address the same way as `/kesher/pc/address` (an origin only), so the watch's pairing works with either.
 
 Watch chats (Roee 12.12: the watch may write to chats through the phone's key). Built on the phone and the computer
-(night 12-13); the watch screens are not built yet. Computer: packages/core/src/routes/watch-chats.ts. A watch's own
+(night 12-13), with the watch screens: "Chats" under the cards (ChatsScreen.kt: list, one chat, Reply by voice or
+keyboard through the system input screen, quick replies, Stop while it works; ChatRelay.kt waits for `/kesher/rpc/result`). Computer: packages/core/src/routes/watch-chats.ts. A watch's own
 `kw_` key never opens these (watch-tokens.ts `watchScopeAllows`); only the phone's relay does.
 - `GET api/watch/chats` -> `{chats: [{id, title, at, busy}]}`: at most 15, pinned first then newest, no agent runs or
   test chats, titles cut to 60.

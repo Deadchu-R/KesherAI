@@ -55,9 +55,10 @@ import kotlinx.coroutines.launch
  * @param send - Sends the answer to the phone.
  * @param openOnPhone - Opens the card's page in the phone app.
  * @param pair - Opens direct pairing with the computer ([PairScreen]); null hides the button.
+ * @param chats - Opens the chats through the phone ([ChatsScreen]); null hides the button.
  */
 @Composable
-fun ApprovalScreen(gate: () -> Gate?, gestures: Flow<Gesture>, send: (Card, Button) -> Unit, openOnPhone: (Card) -> Unit, pair: (() -> Unit)? = null) {
+fun ApprovalScreen(gate: () -> Gate?, gestures: Flow<Gesture>, send: (Card, Button) -> Unit, openOnPhone: (Card) -> Unit, pair: (() -> Unit)? = null, chats: (() -> Unit)? = null) {
     val cards by CardStore.cards.collectAsState()
     val note by CardStore.note.collectAsState()
     // A second ticks the clock so an expired card turns off by itself.
@@ -110,6 +111,7 @@ fun ApprovalScreen(gate: () -> Gate?, gestures: Flow<Gesture>, send: (Card, Butt
                 }
                 if (c.buttons.any { it.isApprove } && blocked != null) item(key = "l-${c.id}") { Text(stringResource(gateText(blocked)), textAlign = TextAlign.Center) }
             }
+            chats?.let { open -> item(key = "chats") { WearButton(onClick = open, colors = ButtonDefaults.secondaryButtonColors(), modifier = Modifier.fillMaxWidth().height(40.dp)) { Text(stringResource(R.string.chats_entry)) } } }
             pair?.let { open -> item(key = "pair") { WearButton(onClick = open, colors = ButtonDefaults.secondaryButtonColors(), modifier = Modifier.fillMaxWidth().height(40.dp)) { Text(stringResource(R.string.pair_entry)) } } }
         }
     }

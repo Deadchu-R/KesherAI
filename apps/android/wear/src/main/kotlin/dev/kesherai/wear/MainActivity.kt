@@ -23,7 +23,7 @@ import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.flow.MutableSharedFlow
 
-/** The open approval cards (ApprovalScreen; answers go to the phone over the Data Layer) and direct pairing (PairScreen). */
+/** The open approval cards (ApprovalScreen; answers go to the phone over the Data Layer), the chats (ChatsScreen) and direct pairing (PairScreen). */
 class MainActivity : ComponentActivity() {
     /** Wear OS 4+ shows no notification of an app that was never allowed to: ask once, then tell the phone the answer. */
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { Notices.report(this, it) }
@@ -37,13 +37,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             // The cards, or direct pairing with the computer (opened from the button under the cards).
             var pairing by remember { mutableStateOf(false) }
+            var chats by remember { mutableStateOf(false) }
             if (pairing) PairScreen(askPhone = { askPhone() }, onBack = { pairing = false })
+            else if (chats) ChatsScreen(onBack = { chats = false })
             else ApprovalScreen(
                 gate = { Gate.check(offBody, keyguard.isDeviceLocked, keyguard.isDeviceSecure) },
                 gestures = gestures,
                 send = { card, button -> send(card, button) },
                 openOnPhone = { card -> openOnPhone(card) },
                 pair = { pairing = true },
+                chats = { chats = true },
             )
         }
     }
