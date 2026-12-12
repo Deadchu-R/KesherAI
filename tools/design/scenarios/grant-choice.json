@@ -555,31 +555,63 @@
  ],
  "boards": [
   {
-   "id": "GrantChoiceList",
-   "title": "כרטיס אישור בצ'אט: \"לכמה זמן לאשר\" פתוח — הפעם, לצ'אט הזה, לשעה, ליום, עד שאבטל",
-   "titleEn": "Approval card in a chat: \"Allow for how long\" open: This time, For this chat, For 1 hour, For 24 hours, Until I revoke",
-   "route": "#/c/gc1",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 900,
-    "phone": 1300
-   },
-   "steps": [
-    {
-     "wait": ".approval .grant-pick"
-    },
-    {
-     "click": ".approval .grant-pick"
-    },
-    {
-     "wait": "[role=option]"
-    }
-   ]
-  },
+       "id": "GrantChoiceList",
+       "title": "כרטיס אישור בצ'אט: \"לכמה זמן לאשר\" פתוח — הפעם, לצ'אט הזה, לשעה, ליום, עד שאבטל",
+       "titleEn": "Approval card in a chat: \"Allow for how long\" open: This time, For this chat, For 1 hour, For 24 hours, Until I revoke",
+       "route": "#/c/gc1",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 900,
+        "phone": 1300
+       },
+       "steps": [
+        {
+         "wait": ".approval .grant-pick"
+        },
+        {
+         "click": ".approval .grant-pick"
+        },
+        {
+         "wait": "[role=option]"
+        }
+       ]
+      },
+      {
+       "id": "GrantChoiceDayHe",
+       "title": "לכמה זמן לאשר: \"ליום\" — הכפתור הופך ל\"אשר ליום\" ומתחתיו \"רק בתיקייה ui\"",
+       "titleEn": "Allow for how long: \"For 24 hours\": the button becomes \"Allow for 24 hours\" with \"Only in the ui folder\" under it",
+       "route": "#/c/gc1",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 900,
+        "phone": 1300
+       },
+       "steps": [
+        {
+         "wait": ".approval .grant-pick"
+        },
+        {
+         "click": ".approval .grant-pick"
+        },
+        {
+         "click": "[role=option] >> nth=3"
+        },
+        {
+         "wait": ".approval .grant-where"
+        },
+        {
+         "waitMs": 200
+        }
+       ]
+      },
   {
    "id": "GrantChoiceChat",
    "title": "לכמה זמן לאשר: \"לצ'אט הזה\" — הכפתור הופך ל\"אשר לצ'אט הזה\" ומתחתיו \"רק בתיקייה ui\"",
