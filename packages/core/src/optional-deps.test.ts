@@ -66,7 +66,8 @@ async function fakeTarball(dir: string, name: string, files: Record<string, stri
   await mkdir(join(src, "package"), { recursive: true });
   for (const [f, text] of Object.entries(files)) await writeFile(join(src, "package", f), text);
   const tgz = join(dir, `${name}.tgz`);
-  const r = spawnSync("tar", ["-czf", tgz, "-C", src, "package"]);
+  // The archive by its bare name, in its own folder: GNU tar (Git for Windows) reads "C:\\…" as a remote host.
+  const r = spawnSync("tar", ["-czf", `${name}.tgz`, "-C", src, "package"], { cwd: dir });
   assert.equal(r.status, 0, String(r.stderr));
   const data = await readFile(tgz);
   return { tgz, integrity: `sha512-${createHash("sha512").update(data).digest("base64")}`, bytes: data.length };

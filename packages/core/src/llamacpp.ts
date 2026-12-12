@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { createConnection, createServer } from "node:net";
 import { chmod, mkdir, readdir, rm, stat } from "node:fs/promises";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { totalmem } from "node:os";
 import { parseFit, parseFitPrint, type FitPlan } from "./fit-preview.js";
 import { mtpLayers } from "./gguf.js";
@@ -206,9 +206,9 @@ export async function findLlamaRelease(signal?: AbortSignal): Promise<Release> {
   return withBins;
 }
 
-function run(cmd: string, args: string[]): Promise<void> {
+function run(cmd: string, args: string[], cwd?: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const p = spawn(cmd, args, { windowsHide: true, stdio: "ignore" });
+    const p = spawn(cmd, args, { windowsHide: true, stdio: "ignore", ...(cwd ? { cwd } : {}) });
     p.on("error", reject);
     p.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} exited with ${code}`))));
   });
@@ -225,7 +225,11 @@ function run(cmd: string, args: string[]): Promise<void> {
 export async function extractArchive(archive: string, dest: string): Promise<void> {
   await mkdir(dest, { recursive: true });
   try {
-    await run("tar", ["-xf", archive, "-C", dest]);
+    // The archive by its bare name from its own folder and the target with forward slashes: GNU tar (Git for Windows,
+    // when it comes first on PATH) reads "C:\…" after -f as a remote host and cannot open it after -C; Windows' own
+    // bsdtar takes both forms.
+    const to = process.platform === "win32" ? resolve(dest).replace(/\\/g, "/") : resolve(dest);
+    await run("tar", ["-xf", basename(archive), "-C", to], dirname(archive));
   } catch (err) {
     if (!archive.endsWith(".zip")) throw err;
     await run("unzip", ["-o", "-q", archive, "-d", dest]);
