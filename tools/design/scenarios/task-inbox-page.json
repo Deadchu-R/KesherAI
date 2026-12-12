@@ -1,6 +1,7 @@
 {
  "group": "סוכנים · Agents",
  "now": "2026-12-12T10:00:00.000Z",
+  "_note": "Updated 2026-12-12: ProviderMeterStrip, BuiltButton, stuck-stop statuses, Gemini code/chat executors, sensitivity filter, search-by-goal, autonomous-hours guard.",
  "mocks": [
   {
    "url": "**/api/task-inbox",
@@ -172,32 +173,99 @@
       "note": "typecheck נכשל: 2 שגיאות ב-inbox-summary.test.ts"
      },
      {
-      "executor": "auto",
-      "risk": "low",
-      "base": "main",
-      "allowedPaths": [
-       "apps/web/"
-      ],
-      "forbiddenPaths": [],
-      "check": "pnpm -s typecheck",
-      "maxMinutes": 30,
-      "maxFiles": 6,
-      "from": "claude",
-      "id": "t-0513",
-      "title": "לבדוק את כפתור החזרה ב-390 פיקסלים",
-      "goal": "לבדוק את כפתור החזרה ב-390 פיקסלים",
-      "status": "deferred-quota",
-      "runBy": "antigravity",
-      "branch": "agy/t-0513",
-      "retryAt": {
-       "$inMs": "3h"
-      }
-     }
-    ]
-   }
-  },
-  {
-   "url": "**/api/task-inbox?*",
+             "executor": "auto",
+             "risk": "low",
+             "base": "main",
+             "allowedPaths": [
+              "apps/web/"
+             ],
+             "forbiddenPaths": [],
+             "check": "pnpm -s typecheck",
+             "maxMinutes": 30,
+             "maxFiles": 6,
+             "from": "claude",
+             "id": "t-0513",
+             "title": "לבדוק את כפתור החזרה ב-390 פיקסלים",
+             "goal": "לבדוק את כפתור החזרה ב-390 פיקסלים",
+             "status": "deferred-quota",
+             "runBy": "antigravity",
+             "branch": "agy/t-0513",
+             "retryAt": {
+              "$inMs": "3h"
+             }
+            },
+            {
+             "executor": "auto",
+             "risk": "low",
+             "base": "main",
+             "allowedPaths": ["apps/web/"],
+             "forbiddenPaths": [],
+             "check": "pnpm -s typecheck",
+             "maxMinutes": 30,
+             "maxFiles": 6,
+             "from": "claude",
+             "id": "t-0519",
+             "title": "לתקן את ה-Guard של Gemini Chat Cap",
+             "goal": "לתקן את ה-Guard של Gemini Chat Cap",
+             "status": "waiting",
+             "runBy": "gemini-code",
+             "branch": "gcli/t-0519",
+             "category": "🧩"
+            },
+            {
+             "executor": "auto",
+             "risk": "low",
+             "base": "main",
+             "allowedPaths": ["apps/web/"],
+             "forbiddenPaths": [],
+             "check": "pnpm -s typecheck",
+             "maxMinutes": 30,
+             "maxFiles": 6,
+             "from": "claude",
+             "id": "t-0520",
+             "title": "לנקות קובץ זמני בתיקיית ההורדות",
+             "goal": "לנקות קובץ זמני בתיקיית ההורדות",
+             "status": "waiting",
+             "runBy": "local",
+             "branch": "local/t-0520",
+             "note": "⏸ נעצר: אין התקדמות · חוזר לתור",
+             "category": "🧹"
+            },
+            {
+             "executor": "auto",
+             "risk": "low",
+             "base": "main",
+             "allowedPaths": ["apps/web/"],
+             "forbiddenPaths": [],
+             "check": "",
+             "maxMinutes": 30,
+             "maxFiles": 6,
+             "from": "roee",
+             "id": "t-0521",
+             "title": "להוסיף אייקון חדש לסרגל הכלים",
+             "goal": "להוסיף אייקון חדש לסרגל הכלים",
+             "status": "done",
+             "built": true,
+             "runBy": "antigravity",
+             "branch": "agy/t-0521",
+             "category": "🎨"
+            }
+           ]
+          }
+         },
+         {
+          "url": "**/api/provider-quotas",
+          "method": "GET",
+          "json": {
+           "items": [
+            {"id": "antigravity", "state": "ok", "bars": [{"pct": 78, "left": {"he": "78% נותרו", "en": "78% left"}, "reset": {"he": "מתחדש מחר ב-08:00", "en": "resets tomorrow 08:00"}}]},
+            {"id": "gemini", "state": "low", "bars": [{"pct": 12, "left": {"he": "12% נותרו", "en": "12% left"}, "burn": {"he": "5%/שעה", "en": "5%/hr"}}]},
+            {"id": "ghostcli", "state": "ok", "bars": [{"pct": 94, "left": {"he": "94% נותרו", "en": "94% left"}}]}
+           ]
+          }
+         },
+         {
+          "url": "**/api/task-inbox?*",
    "method": "GET",
    "json": {
     "settings": {
@@ -617,9 +685,9 @@
  ],
  "boards": [
   {
-   "id": "TinboxPageList",
-   "title": "תיבת משימות: הרשימה המלאה — רצה, ממתינה ל\"הפעל\", בתור, נכשלה ונדחתה למכסה, עם מסננים וחיפוש",
-   "titleEn": "Task inbox: the full list — running, waiting for Run, queued, failed and deferred by quota, with filters and search",
+       "id": "TinboxPageList",
+       "title": "תיבת משימות: רשימה מלאה עם מד ספקים, Gemini קוד, משימות שנעצרו וכפתור \"כבר נבנה\"",
+       "titleEn": "Task inbox: full list with provider meter, Gemini code, stuck-stop tasks and Already-built button",
    "route": "#/task-inbox",
    "viewports": [
     "desktop",
@@ -1392,28 +1460,91 @@
    ]
   },
   {
-   "id": "TinboxPageTaskDoneEn",
-   "title": "משימה שהסתיימה באנגלית",
-   "titleEn": "A finished task in English: ✓ Done, checks, pushed branch and result",
-   "route": "#/task-inbox/t-0517",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "fullPage": true,
-   "height": {
-    "desktop": 1400,
-    "phone": 2600
-   },
-   "steps": [
-    {
-     "wait": ".tinbox-task"
-    },
-    {
-     "wait": ".tinbox-check"
+       "id": "TinboxPageTaskDoneEn",
+       "title": "משימה שהסתיימה באנגלית",
+       "titleEn": "A finished task in English: ✓ Done, checks, pushed branch and result",
+       "route": "#/task-inbox/t-0517",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "en",
+       "fullPage": true,
+       "height": {
+        "desktop": 1400,
+        "phone": 2600
+       },
+       "steps": [
+        {
+         "wait": ".tinbox-task"
+        },
+        {
+         "wait": ".tinbox-check"
+        }
+       ]
+      },
+      {
+       "id": "TinboxPageGeminiCode",
+       "title": "תיבת משימות: משימת Gemini קוד — ✧ Gemini קוד עם סטטוס \"ממתין ל-Gemini קוד\"",
+       "titleEn": "Task inbox: Gemini code task — ✧ Gemini code with \"Waiting for Gemini code\" status",
+       "route": "#/task-inbox",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1100,
+        "phone": 1900
+       },
+       "steps": [
+        {
+         "wait": ".tinbox-row:has-text('t-0519')"
+        }
+       ]
+      },
+      {
+       "id": "TinboxPageAlreadyBuilt",
+       "title": "תיבת משימות: משימה שכבר נבנתה — ✓ כבר נבנה וכפתור BuiltButton מוסתר",
+       "titleEn": "Task inbox: already-built task — ✓ Already built with the BuiltButton hidden",
+       "route": "#/task-inbox",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1100,
+        "phone": 1900
+       },
+       "steps": [
+        {
+         "click": ".tinbox-filters button:has-text('הכול')"
+        },
+        {
+         "wait": ".tinbox-row:has-text('t-0521')"
+        }
+       ]
+      },
+      {
+       "id": "TinboxPageProviderMeter",
+       "title": "תיבת משימות: מד ספקים — ProviderMeterStrip עם Antigravity, Gemini ו-GhostCLI",
+       "titleEn": "Task inbox: provider meter strip — ProviderMeterStrip with Antigravity, Gemini and GhostCLI",
+       "route": "#/task-inbox",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1100,
+        "phone": 1900
+       },
+       "steps": [
+        {
+         "wait": ".tinbox-meter"
+        }
+       ]
+      }
+     ]
     }
-   ]
-  }
- ]
-}
