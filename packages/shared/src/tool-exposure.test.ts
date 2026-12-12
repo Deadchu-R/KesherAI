@@ -1,6 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EXPOSURE_AREAS, GAME_DEV_PRESET, areaIsOn, checkToolArgs, cleanAreaSwitches, exposureAreaOf, exposureJobData, jobEnded } from "./tool-exposure.js";
+import {
+  EXPOSURE_AREAS,
+  GAME_DEV_PRESET,
+  areaIsOn,
+  checkToolArgs,
+  cleanAreaSwitches,
+  cleanGameDevTeamConfig,
+  effectiveRigor,
+  exposureAreaOf,
+  exposureJobData,
+  isGameDevRigor,
+  isGameDevSystemId,
+  jobEnded,
+  shouldWarnBoundary,
+} from "./tool-exposure.js";
 
 test("a tool joins an area by its name; script-running tools and everything else join none", () => {
   const cases: Record<string, string | undefined> = {
@@ -47,4 +61,59 @@ test("a job tells the client what to do next, by state", () => {
   assert.match(String(exposureJobData({ ...j, state: "denied" }).next), /Do not repeat/);
   assert.equal(jobEnded("running"), false);
   assert.equal(jobEnded("expired"), true);
+});
+
+test("game-dev team mode: rigor validation and defaults", () => {
+  assert.equal(isGameDevRigor("minimal"), true);
+  assert.equal(isGameDevRigor("standard"), true);
+  assert.equal(isGameDevRigor("full"), true);
+  assert.equal(isGameDevRigor("extreme"), false);
+  assert.equal(isGameDevRigor(1), false);
+  assert.equal(isGameDevSystemId("design"), true);
+  assert.equal(isGameDevSystemId("engines"), true);
+  assert.equal(isGameDevSystemId("unknown"), false);
+});
+
+test("cleanGameDevTeamConfig resolves base rigor, per-system overrides and boundary paths", () => {
+  const raw = {
+    rigor: "minimal",
+    overrides: { engines: "full", sound: "standard", evil: "full" },
+    boundaryPaths: ["Assets/", "", 3, "Content/"],
+  };
+  const cfg = cleanGameDevTeamConfig(raw);
+  assert.equal(cfg.rigor, "minimal");
+  assert.equal(cfg.overrides.engines, "full");
+  assert.equal(cfg.overrides.sound, "standard");
+  assert.equal(cfg.overrides.design, "minimal", "unspecified inherits base");
+  assert.equal((cfg.overrides as Record<string, string>)["evil"], undefined, "unknown system dropped");
+  assert.deepEqual(cfg.boundaryPaths, ["Assets/", "Content/"]);
+});
+
+test("cleanGameDevTeamConfig falls back to standard for bad input", () => {
+  const cfg = cleanGameDevTeamConfig({ rigor: "nope", overrides: { design: "also-nope" } });
+  assert.equal(cfg.rigor, "standard");
+  assert.equal(cfg.overrides.design, "standard");
+  assert.deepEqual(cfg.boundaryPaths, []);
+});
+
+test("effectiveRigor applies per-system override when present", () => {
+  const cfg = cleanGameDevTeamConfig({ rigor: "minimal", overrides: { engines: "full" } });
+  assert.equal(effectiveRigor(cfg, "engines"), "full");
+  assert.equal(effectiveRigor(cfg, "sound"), "minimal");
+});
+
+test("boundary warnings are off in minimal mode and on for configured prefixes otherwise", () => {
+  const min = cleanGameDevTeamConfig({ rigor: "minimal", boundaryPaths: ["Assets/"] });
+  assert.equal(shouldWarnBoundary(min, "Assets/Player.cs"), false, "minimal never warns");
+
+  const std = cleanGameDevTeamConfig({ rigor: "standard", boundaryPaths: ["Assets/", "Content/"] });
+  assert.equal(shouldWarnBoundary(std, "Assets/Player.cs"), true);
+  assert.equal(shouldWarnBoundary(std, "Content/Maps/Arena.umap"), true);
+  assert.equal(shouldWarnBoundary(std, "Docs/readme.md"), false);
+
+  const full = cleanGameDevTeamConfig({ rigor: "full", boundaryPaths: ["Assets/"] });
+  assert.equal(shouldWarnBoundary(full, "Assets/Enemy.prefab"), true);
+
+  const noPaths = cleanGameDevTeamConfig({ rigor: "full", boundaryPaths: [] });
+  assert.equal(shouldWarnBoundary(noPaths, "Assets/X"), false, "no configured paths means no warning");
 });

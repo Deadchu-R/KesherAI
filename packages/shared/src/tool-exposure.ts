@@ -54,6 +54,84 @@ export type ExposureAreaId = (typeof EXPOSURE_AREAS)[number]["id"];
 /** Areas the "Game dev" preset turns on: what "make a small game" needs. */
 export const GAME_DEV_PRESET: readonly string[] = ["design", "3d", "sound", "pictures", "engines"];
 
+/**
+ * Rigor level for game-dev team mode: controls how much context, checks and tooling each agent receives.
+ * - minimal: prototype-friendly, smallest context footprint (no boundary warnings, no per-system extras).
+ * - standard: balanced; includes boundary warnings and default system behaviour.
+ * - full: production-grade; all checks, overrides and boundary enforcement enabled.
+ */
+export type GameDevRigor = "minimal" | "standard" | "full";
+
+/** One system that can have its own rigor override inside a game-dev team session. */
+export type GameDevSystemId = "design" | "3d" | "sound" | "pictures" | "engines" | "remote" | "computer";
+
+/** Per-session game-dev team mode configuration. */
+export interface GameDevTeamConfig {
+  /** The base rigor level. */
+  rigor: GameDevRigor;
+  /** Optional per-system overrides; an undefined entry inherits the base rigor. */
+  overrides?: Partial<Record<GameDevSystemId, GameDevRigor>>;
+  /** Path prefixes (e.g. "Assets/", "Content/") where boundary warnings apply when rigor >= standard. */
+  boundaryPaths?: readonly string[];
+}
+
+/** Normalised view of a team config with every field filled in. */
+export interface ResolvedGameDevTeamConfig {
+  rigor: GameDevRigor;
+  overrides: Record<GameDevSystemId, GameDevRigor>;
+  boundaryPaths: readonly string[];
+}
+
+const RIGOR_VALUES: readonly GameDevRigor[] = ["minimal", "standard", "full"];
+const SYSTEM_IDS: readonly GameDevSystemId[] = ["design", "3d", "sound", "pictures", "engines", "remote", "computer"];
+
+/** Whether a value is a valid rigor level. */
+export function isGameDevRigor(v: unknown): v is GameDevRigor {
+  return typeof v === "string" && (RIGOR_VALUES as readonly string[]).includes(v);
+}
+
+/** Whether a value is a known game-dev system id. */
+export function isGameDevSystemId(v: unknown): v is GameDevSystemId {
+  return typeof v === "string" && (SYSTEM_IDS as readonly string[]).includes(v);
+}
+
+/**
+ * Cleans an untrusted team-mode config into a resolved one. Unknown rigors fall back to "standard";
+ * unknown systems are dropped; non-string boundary paths are dropped.
+ *
+ * @param raw - Whatever came in from settings or a request body.
+ */
+export function cleanGameDevTeamConfig(raw: unknown): ResolvedGameDevTeamConfig {
+  const base = isGameDevRigor((raw as { rigor?: unknown })?.rigor) ? ((raw as { rigor: GameDevRigor }).rigor) : "standard";
+  const overridesIn = ((raw as { overrides?: unknown })?.overrides ?? {}) as Record<string, unknown>;
+  const overrides = {} as Record<GameDevSystemId, GameDevRigor>;
+  for (const s of SYSTEM_IDS) {
+    const v = overridesIn[s];
+    overrides[s] = isGameDevRigor(v) ? v : base;
+  }
+  const bpRaw = (raw as { boundaryPaths?: unknown })?.boundaryPaths;
+  const boundaryPaths = Array.isArray(bpRaw) ? bpRaw.filter((p): p is string => typeof p === "string" && p.length > 0) : [];
+  return { rigor: base, overrides, boundaryPaths };
+}
+
+/** The effective rigor for one system, after applying any override. */
+export function effectiveRigor(cfg: ResolvedGameDevTeamConfig, system: GameDevSystemId): GameDevRigor {
+  return cfg.overrides[system] ?? cfg.rigor;
+}
+
+/**
+ * Whether a path triggers a boundary warning under the given config. Minimal mode never warns;
+ * standard and full warn when the path starts with one of the configured prefixes.
+ *
+ * @param cfg - The resolved team config.
+ * @param path - A workspace-relative path to check.
+ */
+export function shouldWarnBoundary(cfg: ResolvedGameDevTeamConfig, path: string): boolean {
+  if (cfg.rigor === "minimal") return false;
+  if (!path || cfg.boundaryPaths.length === 0) return false;
+  return cfg.boundaryPaths.some((p) => path.startsWith(p));
+}
+
 /** The limits of the exposure (call sizes, memory of jobs, waits). */
 export const EXPOSURE_LIMITS = {
   /** The longest arguments of one call, as JSON text. */
