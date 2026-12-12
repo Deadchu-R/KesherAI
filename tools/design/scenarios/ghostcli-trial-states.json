@@ -1,0 +1,2581 @@
+{
+ "group": "תיבת משימות · GhostCLI trial",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GhostCliTrialWorking",
+   "title": "ניסיון GhostCLI: \"עובד כרגע\", המספרים, לפי משימה 8 מתוך 12, 5 הרצות אחרונות ו-8 משבצות של 3 שעות עם הטובה והחלשה",
+   "titleEn": "GhostCLI trial: \"Working now\", the counts, per task 8 of 12, the last 5 runs and 8 three-hour cells with the best and weakest",
+   "route": "#/settings/inbox",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 40
+       },
+       "loop": true,
+       "ghostcli": {
+        "enabled": true,
+        "dailyCap": 30,
+        "models": [
+         "ghostcli/claude-opus-5-5",
+         "ghostcli/gpt-5-codex"
+        ],
+        "takeHeavy": true
+       }
+      },
+      "today": {
+       "date": "2026-11-20",
+       "used": 2
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "id": "r-0524",
+        "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "מפת קוד מתומצתת",
+        "status": "running",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0524",
+        "modelUsed": "OpenCode Go · mimo-v2.6-pro",
+        "size": "M"
+       },
+       {
+        "id": "r-0522",
+        "title": "טעינת כלים לפי הצורך (MCP ומנועים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "טעינת כלים לפי הצורך",
+        "status": "waiting",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0522",
+        "size": "S"
+       },
+       {
+        "id": "r-0553",
+        "title": "ייבוא דוח מחקר ופירוק למשימות",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "ייבוא דוח מחקר",
+        "status": "done",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0553",
+        "modelUsed": "OpenCode Go · mimo-v2.6-flash",
+        "size": "S",
+        "note": "PR מחכה לבדיקה של Claude"
+       },
+       {
+        "id": "t-0412",
+        "title": "להשוות את מסך ההגדרות למתחרים",
+        "executor": "auto",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "להשוות את מסך ההגדרות למתחרים",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0412",
+        "label": {
+         "name": "השוואת הגדרות",
+         "note": "לא לגעת בעיצוב הישן"
+        }
+       },
+       {
+        "id": "t-0411",
+        "title": "לתקן אזהרות לינט בחבילת core",
+        "executor": "auto",
+        "risk": "low",
+        "from": "self-work",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לתקן אזהרות לינט בחבילת core",
+        "status": "queued",
+        "runBy": "local",
+        "branch": "agy/t-0411"
+       },
+       {
+        "id": "t-0409",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "executor": "auto",
+        "risk": "low",
+        "from": "roee",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לעדכן את תיעוד ההתקנה",
+        "status": "done",
+        "runBy": "opus",
+        "branch": "agy/t-0409"
+       }
+      ],
+      "opencode": {
+       "ready": true,
+       "used": 12,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro",
+        "opencode-go/glm-5.3",
+        "opencode-go/glm-5.3-flash",
+        "opencode-go/deepseek-v4.1-flash",
+        "opencode-go/kimi-k3"
+       ],
+       "cooldowns": {
+        "opencode-go/mimo-v2.6-pro": {
+         "$inMs": "3h"
+        },
+        "opencode-go/kimi-k3": {
+         "$inMs": "2d"
+        }
+       }
+      },
+      "loop": {
+       "state": "paused",
+       "until": {
+        "$inMs": "3h"
+       },
+       "why": "quota"
+      },
+      "relay": {
+       "health": {
+        "at": {
+         "$agoMs": "4m"
+        },
+        "ok": true,
+        "ms": 1800,
+        "model": "ghostcli/claude-opus-5-5",
+        "note": "OK",
+        "answered": [
+         "ghostcli/claude-opus-5-5",
+         "ghostcli/gpt-5-codex"
+        ]
+       },
+       "probes": 18,
+       "probesOk": 17,
+       "runs": 14,
+       "done": 9,
+       "partial": 2,
+       "failed": 1,
+       "handedOff": 1,
+       "rateLimited": 1,
+       "lastRateLimitAt": {
+        "$agoMs": "26h"
+       },
+       "avgMinutes": 6.4,
+       "since": {
+        "$agoMs": "3d"
+       },
+       "recent": [
+        {
+         "at": {
+          "$agoMs": "19m"
+         },
+         "id": "r-0531",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "done",
+         "ms": 312000
+        },
+        {
+         "at": {
+          "$agoMs": "1h"
+         },
+         "id": "r-0529",
+         "model": "ghostcli/gpt-5-codex",
+         "status": "partial",
+         "ms": 540000
+        },
+        {
+         "at": {
+          "$agoMs": "3h"
+         },
+         "id": "r-0527",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "done",
+         "ms": 228000
+        },
+        {
+         "at": {
+          "$agoMs": "5h"
+         },
+         "id": "r-0525",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "handed-off",
+         "ms": 900000
+        },
+        {
+         "at": {
+          "$agoMs": "26h"
+         },
+         "id": "r-0518",
+         "model": "ghostcli/gpt-5-codex",
+         "status": "rate-limited",
+         "ms": 4000
+        }
+       ],
+       "byHour": [
+        {
+         "band": 0,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 1,
+         "ok": 1
+        },
+        {
+         "band": 1,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 2,
+         "ok": 2
+        },
+        {
+         "band": 2,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 3,
+         "ok": 3
+        },
+        {
+         "band": 3,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 1,
+         "ok": 1
+        },
+        {
+         "band": 4,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 2,
+         "ok": 2
+        },
+        {
+         "band": 5,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 3,
+         "ok": 3
+        },
+        {
+         "band": 6,
+         "probes": 2,
+         "probesOk": 1,
+         "runs": 1,
+         "ok": 0
+        },
+        {
+         "band": 7,
+         "probes": 2,
+         "probesOk": 1,
+         "runs": 2,
+         "ok": 1
+        }
+       ],
+       "byTask": {
+        "tasks": 12,
+        "done": 8,
+        "failed": 1,
+        "stopped": 1,
+        "server": 1,
+        "limited": 1
+       },
+       "taskSuccessPct": 80,
+       "taskSuccessPctAll": 67
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".tinbox-trial"
+    },
+    {
+     "top": ".tinbox-trial"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GhostCliTrialDown",
+   "title": "ניסיון GhostCLI: \"לא עונה מאז\" באדום, אחרי שבדיקת הזמינות האחרונה לא ענתה",
+   "titleEn": "GhostCLI trial: \"Not answering since\" in red, after the last availability check got no answer",
+   "route": "#/settings/inbox",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 40
+       },
+       "loop": true,
+       "ghostcli": {
+        "enabled": true,
+        "dailyCap": 30,
+        "models": [
+         "ghostcli/claude-opus-5-5",
+         "ghostcli/gpt-5-codex"
+        ],
+        "takeHeavy": true
+       }
+      },
+      "today": {
+       "date": "2026-11-20",
+       "used": 2
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "id": "r-0524",
+        "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "מפת קוד מתומצתת",
+        "status": "running",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0524",
+        "modelUsed": "OpenCode Go · mimo-v2.6-pro",
+        "size": "M"
+       },
+       {
+        "id": "r-0522",
+        "title": "טעינת כלים לפי הצורך (MCP ומנועים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "טעינת כלים לפי הצורך",
+        "status": "waiting",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0522",
+        "size": "S"
+       },
+       {
+        "id": "r-0553",
+        "title": "ייבוא דוח מחקר ופירוק למשימות",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "ייבוא דוח מחקר",
+        "status": "done",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0553",
+        "modelUsed": "OpenCode Go · mimo-v2.6-flash",
+        "size": "S",
+        "note": "PR מחכה לבדיקה של Claude"
+       },
+       {
+        "id": "t-0412",
+        "title": "להשוות את מסך ההגדרות למתחרים",
+        "executor": "auto",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "להשוות את מסך ההגדרות למתחרים",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0412",
+        "label": {
+         "name": "השוואת הגדרות",
+         "note": "לא לגעת בעיצוב הישן"
+        }
+       },
+       {
+        "id": "t-0411",
+        "title": "לתקן אזהרות לינט בחבילת core",
+        "executor": "auto",
+        "risk": "low",
+        "from": "self-work",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לתקן אזהרות לינט בחבילת core",
+        "status": "queued",
+        "runBy": "local",
+        "branch": "agy/t-0411"
+       },
+       {
+        "id": "t-0409",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "executor": "auto",
+        "risk": "low",
+        "from": "roee",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לעדכן את תיעוד ההתקנה",
+        "status": "done",
+        "runBy": "opus",
+        "branch": "agy/t-0409"
+       }
+      ],
+      "opencode": {
+       "ready": true,
+       "used": 12,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro",
+        "opencode-go/glm-5.3",
+        "opencode-go/glm-5.3-flash",
+        "opencode-go/deepseek-v4.1-flash",
+        "opencode-go/kimi-k3"
+       ],
+       "cooldowns": {
+        "opencode-go/mimo-v2.6-pro": {
+         "$inMs": "3h"
+        },
+        "opencode-go/kimi-k3": {
+         "$inMs": "2d"
+        }
+       }
+      },
+      "loop": {
+       "state": "paused",
+       "until": {
+        "$inMs": "3h"
+       },
+       "why": "quota"
+      },
+      "relay": {
+       "health": {
+        "at": {
+         "$agoMs": "35m"
+        },
+        "ok": false,
+        "ms": 30000,
+        "model": "ghostcli/claude-opus-5-5",
+        "note": "timeout",
+        "answered": []
+       },
+       "probes": 18,
+       "probesOk": 17,
+       "runs": 14,
+       "done": 9,
+       "partial": 2,
+       "failed": 1,
+       "handedOff": 1,
+       "rateLimited": 1,
+       "lastRateLimitAt": {
+        "$agoMs": "26h"
+       },
+       "avgMinutes": 6.4,
+       "since": {
+        "$agoMs": "3d"
+       },
+       "recent": [
+        {
+         "at": {
+          "$agoMs": "2h"
+         },
+         "id": "r-0531",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "done",
+         "ms": 312000
+        },
+        {
+         "at": {
+          "$agoMs": "1h"
+         },
+         "id": "r-0529",
+         "model": "ghostcli/gpt-5-codex",
+         "status": "partial",
+         "ms": 540000
+        },
+        {
+         "at": {
+          "$agoMs": "3h"
+         },
+         "id": "r-0527",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "done",
+         "ms": 228000
+        },
+        {
+         "at": {
+          "$agoMs": "5h"
+         },
+         "id": "r-0525",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "handed-off",
+         "ms": 900000
+        },
+        {
+         "at": {
+          "$agoMs": "26h"
+         },
+         "id": "r-0518",
+         "model": "ghostcli/gpt-5-codex",
+         "status": "rate-limited",
+         "ms": 4000
+        }
+       ],
+       "byHour": [
+        {
+         "band": 0,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 1,
+         "ok": 1
+        },
+        {
+         "band": 1,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 2,
+         "ok": 2
+        },
+        {
+         "band": 2,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 3,
+         "ok": 3
+        },
+        {
+         "band": 3,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 1,
+         "ok": 1
+        },
+        {
+         "band": 4,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 2,
+         "ok": 2
+        },
+        {
+         "band": 5,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 3,
+         "ok": 3
+        },
+        {
+         "band": 6,
+         "probes": 2,
+         "probesOk": 1,
+         "runs": 1,
+         "ok": 0
+        },
+        {
+         "band": 7,
+         "probes": 2,
+         "probesOk": 1,
+         "runs": 2,
+         "ok": 1
+        }
+       ],
+       "byTask": {
+        "tasks": 12,
+        "done": 8,
+        "failed": 1,
+        "stopped": 1,
+        "server": 1,
+        "limited": 1
+       },
+       "taskSuccessPct": 80,
+       "taskSuccessPctAll": 67
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".tinbox-trial"
+    },
+    {
+     "top": ".tinbox-trial"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GhostCliTrialLimited",
+   "title": "ניסיון GhostCLI: ההרצה האחרונה ענתה \"יותר מדי בקשות\": כותרת בכתום ו-2 מגבלות",
+   "titleEn": "GhostCLI trial: the last run said \"too many requests\": an orange headline and 2 limits",
+   "route": "#/settings/inbox",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 40
+       },
+       "loop": true,
+       "ghostcli": {
+        "enabled": true,
+        "dailyCap": 30,
+        "models": [
+         "ghostcli/claude-opus-5-5",
+         "ghostcli/gpt-5-codex"
+        ],
+        "takeHeavy": true
+       }
+      },
+      "today": {
+       "date": "2026-11-20",
+       "used": 2
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "id": "r-0524",
+        "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "מפת קוד מתומצתת",
+        "status": "running",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0524",
+        "modelUsed": "OpenCode Go · mimo-v2.6-pro",
+        "size": "M"
+       },
+       {
+        "id": "r-0522",
+        "title": "טעינת כלים לפי הצורך (MCP ומנועים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "טעינת כלים לפי הצורך",
+        "status": "waiting",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0522",
+        "size": "S"
+       },
+       {
+        "id": "r-0553",
+        "title": "ייבוא דוח מחקר ופירוק למשימות",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "ייבוא דוח מחקר",
+        "status": "done",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0553",
+        "modelUsed": "OpenCode Go · mimo-v2.6-flash",
+        "size": "S",
+        "note": "PR מחכה לבדיקה של Claude"
+       },
+       {
+        "id": "t-0412",
+        "title": "להשוות את מסך ההגדרות למתחרים",
+        "executor": "auto",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "להשוות את מסך ההגדרות למתחרים",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0412",
+        "label": {
+         "name": "השוואת הגדרות",
+         "note": "לא לגעת בעיצוב הישן"
+        }
+       },
+       {
+        "id": "t-0411",
+        "title": "לתקן אזהרות לינט בחבילת core",
+        "executor": "auto",
+        "risk": "low",
+        "from": "self-work",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לתקן אזהרות לינט בחבילת core",
+        "status": "queued",
+        "runBy": "local",
+        "branch": "agy/t-0411"
+       },
+       {
+        "id": "t-0409",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "executor": "auto",
+        "risk": "low",
+        "from": "roee",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לעדכן את תיעוד ההתקנה",
+        "status": "done",
+        "runBy": "opus",
+        "branch": "agy/t-0409"
+       }
+      ],
+      "opencode": {
+       "ready": true,
+       "used": 12,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro",
+        "opencode-go/glm-5.3",
+        "opencode-go/glm-5.3-flash",
+        "opencode-go/deepseek-v4.1-flash",
+        "opencode-go/kimi-k3"
+       ],
+       "cooldowns": {
+        "opencode-go/mimo-v2.6-pro": {
+         "$inMs": "3h"
+        },
+        "opencode-go/kimi-k3": {
+         "$inMs": "2d"
+        }
+       }
+      },
+      "loop": {
+       "state": "paused",
+       "until": {
+        "$inMs": "3h"
+       },
+       "why": "quota"
+      },
+      "relay": {
+       "health": {
+        "at": {
+         "$agoMs": "40m"
+        },
+        "ok": true,
+        "ms": 1800,
+        "model": "ghostcli/claude-opus-5-5",
+        "note": "OK",
+        "answered": [
+         "ghostcli/claude-opus-5-5",
+         "ghostcli/gpt-5-codex"
+        ]
+       },
+       "probes": 18,
+       "probesOk": 17,
+       "runs": 14,
+       "done": 9,
+       "partial": 2,
+       "failed": 1,
+       "handedOff": 1,
+       "rateLimited": 2,
+       "lastRateLimitAt": {
+        "$agoMs": "8m"
+       },
+       "avgMinutes": 6.4,
+       "since": {
+        "$agoMs": "3d"
+       },
+       "recent": [
+        {
+         "at": {
+          "$agoMs": "8m"
+         },
+         "id": "r-0533",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "rate-limited",
+         "ms": 3000
+        },
+        {
+         "at": {
+          "$agoMs": "19m"
+         },
+         "id": "r-0531",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "done",
+         "ms": 312000
+        },
+        {
+         "at": {
+          "$agoMs": "1h"
+         },
+         "id": "r-0529",
+         "model": "ghostcli/gpt-5-codex",
+         "status": "partial",
+         "ms": 540000
+        },
+        {
+         "at": {
+          "$agoMs": "3h"
+         },
+         "id": "r-0527",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "done",
+         "ms": 228000
+        },
+        {
+         "at": {
+          "$agoMs": "5h"
+         },
+         "id": "r-0525",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "handed-off",
+         "ms": 900000
+        },
+        {
+         "at": {
+          "$agoMs": "26h"
+         },
+         "id": "r-0518",
+         "model": "ghostcli/gpt-5-codex",
+         "status": "rate-limited",
+         "ms": 4000
+        }
+       ],
+       "byHour": [
+        {
+         "band": 0,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 1,
+         "ok": 1
+        },
+        {
+         "band": 1,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 2,
+         "ok": 2
+        },
+        {
+         "band": 2,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 3,
+         "ok": 3
+        },
+        {
+         "band": 3,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 1,
+         "ok": 1
+        },
+        {
+         "band": 4,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 2,
+         "ok": 2
+        },
+        {
+         "band": 5,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 3,
+         "ok": 3
+        },
+        {
+         "band": 6,
+         "probes": 2,
+         "probesOk": 1,
+         "runs": 1,
+         "ok": 0
+        },
+        {
+         "band": 7,
+         "probes": 2,
+         "probesOk": 1,
+         "runs": 2,
+         "ok": 1
+        }
+       ],
+       "byTask": {
+        "tasks": 12,
+        "done": 8,
+        "failed": 1,
+        "stopped": 1,
+        "server": 1,
+        "limited": 1
+       },
+       "taskSuccessPct": 80,
+       "taskSuccessPctAll": 67
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".tinbox-trial"
+    },
+    {
+     "top": ".tinbox-trial"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GhostCliTrialFirstCheck",
+   "title": "ניסיון GhostCLI אחרי בדיקה ראשונה בלבד: אפס הרצות, \"לא נראתה מגבלה עד עכשיו\", בלי רשימת הרצות ובלי משבצות",
+   "titleEn": "GhostCLI trial after one check only: zero runs, \"No limit seen so far\", no run list and no hour cells",
+   "route": "#/settings/inbox",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 40
+       },
+       "loop": true,
+       "ghostcli": {
+        "enabled": true,
+        "dailyCap": 30,
+        "models": [
+         "ghostcli/claude-opus-5-5",
+         "ghostcli/gpt-5-codex"
+        ],
+        "takeHeavy": true
+       }
+      },
+      "today": {
+       "date": "2026-11-20",
+       "used": 2
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "id": "r-0524",
+        "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "מפת קוד מתומצתת",
+        "status": "running",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0524",
+        "modelUsed": "OpenCode Go · mimo-v2.6-pro",
+        "size": "M"
+       },
+       {
+        "id": "r-0522",
+        "title": "טעינת כלים לפי הצורך (MCP ומנועים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "טעינת כלים לפי הצורך",
+        "status": "waiting",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0522",
+        "size": "S"
+       },
+       {
+        "id": "r-0553",
+        "title": "ייבוא דוח מחקר ופירוק למשימות",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "ייבוא דוח מחקר",
+        "status": "done",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0553",
+        "modelUsed": "OpenCode Go · mimo-v2.6-flash",
+        "size": "S",
+        "note": "PR מחכה לבדיקה של Claude"
+       },
+       {
+        "id": "t-0412",
+        "title": "להשוות את מסך ההגדרות למתחרים",
+        "executor": "auto",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "להשוות את מסך ההגדרות למתחרים",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0412",
+        "label": {
+         "name": "השוואת הגדרות",
+         "note": "לא לגעת בעיצוב הישן"
+        }
+       },
+       {
+        "id": "t-0411",
+        "title": "לתקן אזהרות לינט בחבילת core",
+        "executor": "auto",
+        "risk": "low",
+        "from": "self-work",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לתקן אזהרות לינט בחבילת core",
+        "status": "queued",
+        "runBy": "local",
+        "branch": "agy/t-0411"
+       },
+       {
+        "id": "t-0409",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "executor": "auto",
+        "risk": "low",
+        "from": "roee",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לעדכן את תיעוד ההתקנה",
+        "status": "done",
+        "runBy": "opus",
+        "branch": "agy/t-0409"
+       }
+      ],
+      "opencode": {
+       "ready": true,
+       "used": 12,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro",
+        "opencode-go/glm-5.3",
+        "opencode-go/glm-5.3-flash",
+        "opencode-go/deepseek-v4.1-flash",
+        "opencode-go/kimi-k3"
+       ],
+       "cooldowns": {
+        "opencode-go/mimo-v2.6-pro": {
+         "$inMs": "3h"
+        },
+        "opencode-go/kimi-k3": {
+         "$inMs": "2d"
+        }
+       }
+      },
+      "loop": {
+       "state": "paused",
+       "until": {
+        "$inMs": "3h"
+       },
+       "why": "quota"
+      },
+      "relay": {
+       "health": {
+        "at": {
+         "$agoMs": "3m"
+        },
+        "ok": true,
+        "ms": 2100,
+        "model": "ghostcli/claude-opus-5-5",
+        "note": "OK",
+        "answered": [
+         "ghostcli/claude-opus-5-5"
+        ]
+       },
+       "probes": 1,
+       "probesOk": 1,
+       "runs": 0,
+       "done": 0,
+       "partial": 0,
+       "failed": 0,
+       "handedOff": 0,
+       "rateLimited": 0,
+       "recent": [],
+       "byHour": [
+        {
+         "band": 0,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 1,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 2,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 3,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 4,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 5,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 6,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 7,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".tinbox-trial"
+    },
+    {
+     "top": ".tinbox-trial"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GhostCliTrialHidden",
+   "title": "תיבת משימות לפני כל הרצה או בדיקה: כרטיס ניסיון GhostCLI לא מוצג בכלל (אין נתונים, אין מקום ריק)",
+   "titleEn": "Task inbox before any run or check: the GhostCLI trial card is not shown at all (no data, no empty space)",
+   "route": "#/settings/inbox",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 40
+       },
+       "loop": true,
+       "ghostcli": {
+        "enabled": true,
+        "dailyCap": 30,
+        "models": [
+         "ghostcli/claude-opus-5-5",
+         "ghostcli/gpt-5-codex"
+        ],
+        "takeHeavy": true
+       }
+      },
+      "today": {
+       "date": "2026-11-20",
+       "used": 2
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "id": "r-0524",
+        "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "מפת קוד מתומצתת",
+        "status": "running",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0524",
+        "modelUsed": "OpenCode Go · mimo-v2.6-pro",
+        "size": "M"
+       },
+       {
+        "id": "r-0522",
+        "title": "טעינת כלים לפי הצורך (MCP ומנועים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "טעינת כלים לפי הצורך",
+        "status": "waiting",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0522",
+        "size": "S"
+       },
+       {
+        "id": "r-0553",
+        "title": "ייבוא דוח מחקר ופירוק למשימות",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "ייבוא דוח מחקר",
+        "status": "done",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0553",
+        "modelUsed": "OpenCode Go · mimo-v2.6-flash",
+        "size": "S",
+        "note": "PR מחכה לבדיקה של Claude"
+       },
+       {
+        "id": "t-0412",
+        "title": "להשוות את מסך ההגדרות למתחרים",
+        "executor": "auto",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "להשוות את מסך ההגדרות למתחרים",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0412",
+        "label": {
+         "name": "השוואת הגדרות",
+         "note": "לא לגעת בעיצוב הישן"
+        }
+       },
+       {
+        "id": "t-0411",
+        "title": "לתקן אזהרות לינט בחבילת core",
+        "executor": "auto",
+        "risk": "low",
+        "from": "self-work",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לתקן אזהרות לינט בחבילת core",
+        "status": "queued",
+        "runBy": "local",
+        "branch": "agy/t-0411"
+       },
+       {
+        "id": "t-0409",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "executor": "auto",
+        "risk": "low",
+        "from": "roee",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לעדכן את תיעוד ההתקנה",
+        "status": "done",
+        "runBy": "opus",
+        "branch": "agy/t-0409"
+       }
+      ],
+      "opencode": {
+       "ready": true,
+       "used": 12,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro",
+        "opencode-go/glm-5.3",
+        "opencode-go/glm-5.3-flash",
+        "opencode-go/deepseek-v4.1-flash",
+        "opencode-go/kimi-k3"
+       ],
+       "cooldowns": {
+        "opencode-go/mimo-v2.6-pro": {
+         "$inMs": "3h"
+        },
+        "opencode-go/kimi-k3": {
+         "$inMs": "2d"
+        }
+       }
+      },
+      "loop": {
+       "state": "paused",
+       "until": {
+        "$inMs": "3h"
+       },
+       "why": "quota"
+      },
+      "relay": {
+       "probes": 0,
+       "probesOk": 0,
+       "runs": 0,
+       "done": 0,
+       "partial": 0,
+       "failed": 0,
+       "handedOff": 0,
+       "rateLimited": 0,
+       "recent": [],
+       "byHour": [
+        {
+         "band": 0,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 1,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 2,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 3,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 4,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 5,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 6,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        },
+        {
+         "band": 7,
+         "probes": 0,
+         "probesOk": 0,
+         "runs": 0,
+         "ok": 0
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".settings-section, .tinbox, h2"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GhostCliTrialLoading",
+   "title": "תיבת משימות בטעינה: הכרטיס לא מוצג עד ש-/api/task-inbox עונה",
+   "titleEn": "Task inbox loading: the trial card shows nothing until /api/task-inbox answers",
+   "route": "#/settings/inbox",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 40
+       },
+       "loop": true,
+       "ghostcli": {
+        "enabled": true,
+        "dailyCap": 30,
+        "models": [
+         "ghostcli/claude-opus-5-5",
+         "ghostcli/gpt-5-codex"
+        ],
+        "takeHeavy": true
+       }
+      },
+      "today": {
+       "date": "2026-11-20",
+       "used": 2
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "id": "r-0524",
+        "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "מפת קוד מתומצתת",
+        "status": "running",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0524",
+        "modelUsed": "OpenCode Go · mimo-v2.6-pro",
+        "size": "M"
+       },
+       {
+        "id": "r-0522",
+        "title": "טעינת כלים לפי הצורך (MCP ומנועים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "טעינת כלים לפי הצורך",
+        "status": "waiting",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0522",
+        "size": "S"
+       },
+       {
+        "id": "r-0553",
+        "title": "ייבוא דוח מחקר ופירוק למשימות",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "ייבוא דוח מחקר",
+        "status": "done",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0553",
+        "modelUsed": "OpenCode Go · mimo-v2.6-flash",
+        "size": "S",
+        "note": "PR מחכה לבדיקה של Claude"
+       },
+       {
+        "id": "t-0412",
+        "title": "להשוות את מסך ההגדרות למתחרים",
+        "executor": "auto",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "להשוות את מסך ההגדרות למתחרים",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0412",
+        "label": {
+         "name": "השוואת הגדרות",
+         "note": "לא לגעת בעיצוב הישן"
+        }
+       },
+       {
+        "id": "t-0411",
+        "title": "לתקן אזהרות לינט בחבילת core",
+        "executor": "auto",
+        "risk": "low",
+        "from": "self-work",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לתקן אזהרות לינט בחבילת core",
+        "status": "queued",
+        "runBy": "local",
+        "branch": "agy/t-0411"
+       },
+       {
+        "id": "t-0409",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "executor": "auto",
+        "risk": "low",
+        "from": "roee",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לעדכן את תיעוד ההתקנה",
+        "status": "done",
+        "runBy": "opus",
+        "branch": "agy/t-0409"
+       }
+      ],
+      "opencode": {
+       "ready": true,
+       "used": 12,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro",
+        "opencode-go/glm-5.3",
+        "opencode-go/glm-5.3-flash",
+        "opencode-go/deepseek-v4.1-flash",
+        "opencode-go/kimi-k3"
+       ],
+       "cooldowns": {
+        "opencode-go/mimo-v2.6-pro": {
+         "$inMs": "3h"
+        },
+        "opencode-go/kimi-k3": {
+         "$inMs": "2d"
+        }
+       }
+      },
+      "loop": {
+       "state": "paused",
+       "until": {
+        "$inMs": "3h"
+       },
+       "why": "quota"
+      },
+      "relay": {
+       "health": {
+        "at": {
+         "$agoMs": "4m"
+        },
+        "ok": true,
+        "ms": 1800,
+        "model": "ghostcli/claude-opus-5-5",
+        "note": "OK",
+        "answered": [
+         "ghostcli/claude-opus-5-5",
+         "ghostcli/gpt-5-codex"
+        ]
+       },
+       "probes": 18,
+       "probesOk": 17,
+       "runs": 14,
+       "done": 9,
+       "partial": 2,
+       "failed": 1,
+       "handedOff": 1,
+       "rateLimited": 1,
+       "lastRateLimitAt": {
+        "$agoMs": "26h"
+       },
+       "avgMinutes": 6.4,
+       "since": {
+        "$agoMs": "3d"
+       },
+       "recent": [
+        {
+         "at": {
+          "$agoMs": "19m"
+         },
+         "id": "r-0531",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "done",
+         "ms": 312000
+        },
+        {
+         "at": {
+          "$agoMs": "1h"
+         },
+         "id": "r-0529",
+         "model": "ghostcli/gpt-5-codex",
+         "status": "partial",
+         "ms": 540000
+        },
+        {
+         "at": {
+          "$agoMs": "3h"
+         },
+         "id": "r-0527",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "done",
+         "ms": 228000
+        },
+        {
+         "at": {
+          "$agoMs": "5h"
+         },
+         "id": "r-0525",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "handed-off",
+         "ms": 900000
+        },
+        {
+         "at": {
+          "$agoMs": "26h"
+         },
+         "id": "r-0518",
+         "model": "ghostcli/gpt-5-codex",
+         "status": "rate-limited",
+         "ms": 4000
+        }
+       ],
+       "byHour": [
+        {
+         "band": 0,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 1,
+         "ok": 1
+        },
+        {
+         "band": 1,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 2,
+         "ok": 2
+        },
+        {
+         "band": 2,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 3,
+         "ok": 3
+        },
+        {
+         "band": 3,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 1,
+         "ok": 1
+        },
+        {
+         "band": 4,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 2,
+         "ok": 2
+        },
+        {
+         "band": 5,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 3,
+         "ok": 3
+        },
+        {
+         "band": 6,
+         "probes": 2,
+         "probesOk": 1,
+         "runs": 1,
+         "ok": 0
+        },
+        {
+         "band": 7,
+         "probes": 2,
+         "probesOk": 1,
+         "runs": 2,
+         "ok": 1
+        }
+       ],
+       "byTask": {
+        "tasks": 12,
+        "done": 8,
+        "failed": 1,
+        "stopped": 1,
+        "server": 1,
+        "limited": 1
+       },
+       "taskSuccessPct": 80,
+       "taskSuccessPctAll": 67
+      }
+     },
+     "delayMs": 20000
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "GhostCliTrialError",
+   "title": "תיבת משימות כשהשרת נכשל (500): כרטיס הניסיון לא מוצג, כי הוא מוצג רק כשיש נתונים",
+   "titleEn": "Task inbox when the server fails (500): the trial card is not shown, since it shows only with data",
+   "route": "#/settings/inbox",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "error": "server error"
+     },
+     "status": 500
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "waitMs": 1000
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "GhostCliTrialEn",
+   "title": "ניסיון GhostCLI באנגלית: \"Working now\", המספרים, 5 הרצות והמשבצות",
+   "titleEn": "GhostCLI trial in English: \"Working now\", the counts, 5 runs and the hour cells",
+   "route": "#/settings/inbox",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 40
+       },
+       "loop": true,
+       "ghostcli": {
+        "enabled": true,
+        "dailyCap": 30,
+        "models": [
+         "ghostcli/claude-opus-5-5",
+         "ghostcli/gpt-5-codex"
+        ],
+        "takeHeavy": true
+       }
+      },
+      "today": {
+       "date": "2026-11-20",
+       "used": 2
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "id": "r-0524",
+        "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "מפת קוד מתומצתת",
+        "status": "running",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0524",
+        "modelUsed": "OpenCode Go · mimo-v2.6-pro",
+        "size": "M"
+       },
+       {
+        "id": "r-0522",
+        "title": "טעינת כלים לפי הצורך (MCP ומנועים)",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "טעינת כלים לפי הצורך",
+        "status": "waiting",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0522",
+        "size": "S"
+       },
+       {
+        "id": "r-0553",
+        "title": "ייבוא דוח מחקר ופירוק למשימות",
+        "executor": "opencode",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "ייבוא דוח מחקר",
+        "status": "done",
+        "runBy": "opencode",
+        "branch": "ocgo/r-0553",
+        "modelUsed": "OpenCode Go · mimo-v2.6-flash",
+        "size": "S",
+        "note": "PR מחכה לבדיקה של Claude"
+       },
+       {
+        "id": "t-0412",
+        "title": "להשוות את מסך ההגדרות למתחרים",
+        "executor": "auto",
+        "risk": "low",
+        "from": "claude",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "להשוות את מסך ההגדרות למתחרים",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0412",
+        "label": {
+         "name": "השוואת הגדרות",
+         "note": "לא לגעת בעיצוב הישן"
+        }
+       },
+       {
+        "id": "t-0411",
+        "title": "לתקן אזהרות לינט בחבילת core",
+        "executor": "auto",
+        "risk": "low",
+        "from": "self-work",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לתקן אזהרות לינט בחבילת core",
+        "status": "queued",
+        "runBy": "local",
+        "branch": "agy/t-0411"
+       },
+       {
+        "id": "t-0409",
+        "title": "לעדכן את תיעוד ההתקנה",
+        "executor": "auto",
+        "risk": "low",
+        "from": "roee",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 8,
+        "goal": "לעדכן את תיעוד ההתקנה",
+        "status": "done",
+        "runBy": "opus",
+        "branch": "agy/t-0409"
+       }
+      ],
+      "opencode": {
+       "ready": true,
+       "used": 12,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro",
+        "opencode-go/glm-5.3",
+        "opencode-go/glm-5.3-flash",
+        "opencode-go/deepseek-v4.1-flash",
+        "opencode-go/kimi-k3"
+       ],
+       "cooldowns": {
+        "opencode-go/mimo-v2.6-pro": {
+         "$inMs": "3h"
+        },
+        "opencode-go/kimi-k3": {
+         "$inMs": "2d"
+        }
+       }
+      },
+      "loop": {
+       "state": "paused",
+       "until": {
+        "$inMs": "3h"
+       },
+       "why": "quota"
+      },
+      "relay": {
+       "health": {
+        "at": {
+         "$agoMs": "4m"
+        },
+        "ok": true,
+        "ms": 1800,
+        "model": "ghostcli/claude-opus-5-5",
+        "note": "OK",
+        "answered": [
+         "ghostcli/claude-opus-5-5",
+         "ghostcli/gpt-5-codex"
+        ]
+       },
+       "probes": 18,
+       "probesOk": 17,
+       "runs": 14,
+       "done": 9,
+       "partial": 2,
+       "failed": 1,
+       "handedOff": 1,
+       "rateLimited": 1,
+       "lastRateLimitAt": {
+        "$agoMs": "26h"
+       },
+       "avgMinutes": 6.4,
+       "since": {
+        "$agoMs": "3d"
+       },
+       "recent": [
+        {
+         "at": {
+          "$agoMs": "19m"
+         },
+         "id": "r-0531",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "done",
+         "ms": 312000
+        },
+        {
+         "at": {
+          "$agoMs": "1h"
+         },
+         "id": "r-0529",
+         "model": "ghostcli/gpt-5-codex",
+         "status": "partial",
+         "ms": 540000
+        },
+        {
+         "at": {
+          "$agoMs": "3h"
+         },
+         "id": "r-0527",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "done",
+         "ms": 228000
+        },
+        {
+         "at": {
+          "$agoMs": "5h"
+         },
+         "id": "r-0525",
+         "model": "ghostcli/claude-opus-5-5",
+         "status": "handed-off",
+         "ms": 900000
+        },
+        {
+         "at": {
+          "$agoMs": "26h"
+         },
+         "id": "r-0518",
+         "model": "ghostcli/gpt-5-codex",
+         "status": "rate-limited",
+         "ms": 4000
+        }
+       ],
+       "byHour": [
+        {
+         "band": 0,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 1,
+         "ok": 1
+        },
+        {
+         "band": 1,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 2,
+         "ok": 2
+        },
+        {
+         "band": 2,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 3,
+         "ok": 3
+        },
+        {
+         "band": 3,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 1,
+         "ok": 1
+        },
+        {
+         "band": 4,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 2,
+         "ok": 2
+        },
+        {
+         "band": 5,
+         "probes": 2,
+         "probesOk": 2,
+         "runs": 3,
+         "ok": 3
+        },
+        {
+         "band": 6,
+         "probes": 2,
+         "probesOk": 1,
+         "runs": 1,
+         "ok": 0
+        },
+        {
+         "band": 7,
+         "probes": 2,
+         "probesOk": 1,
+         "runs": 2,
+         "ok": 1
+        }
+       ],
+       "byTask": {
+        "tasks": 12,
+        "done": 8,
+        "failed": 1,
+        "stopped": 1,
+        "server": 1,
+        "limited": 1
+       },
+       "taskSuccessPct": 80,
+       "taskSuccessPctAll": 67
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".tinbox-trial"
+    },
+    {
+     "top": ".tinbox-trial"
+    }
+   ]
+  }
+ ]
+}

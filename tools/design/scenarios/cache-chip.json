@@ -1,0 +1,727 @@
+{
+ "group": "צ'אט · Prompt cache chip",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CacheChipSoon",
+   "title": "צ'אט עם שרת ענן: שבב המטמון סופר לאחור 0:42 ליד תיבת ההקלדה, \"הודעה עכשיו עדיין זולה\"",
+   "titleEn": "Chat on a cloud server: the cache chip counts down 0:42 by the composer, \"a message now is still cheap\"",
+   "route": "#/c/cc1",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/cc1",
+     "json": {
+      "id": "cc1",
+      "projectId": null,
+      "title": "סיכום PR",
+      "kind": "chat",
+      "modelId": "openrouter/deepseek-v4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "cc1",
+       "status": "idle",
+       "modelId": "openrouter/deepseek-v4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תסכם לי את ה-PR בשלוש שורות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "258s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שלוש שורות: הנתב עבר, הבדיקות עוברות, התיעוד עודכן."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "258s"
+        },
+        "type": "usage",
+        "role": "main",
+        "modelId": "openrouter/deepseek-v4",
+        "inputTokens": 48200,
+        "outputTokens": 310,
+        "cachedTokens": 46000,
+        "cacheTtl": 300
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/cc1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/cc1/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "wait": ".cache-chip"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CacheChipExpired",
+   "title": "צ'אט עם שרת ענן: המטמון נגמר, השבב אומר \"פג\" וההודעה הבאה תקרא שוב את כל הפרומפט במחיר מלא",
+   "titleEn": "Chat on a cloud server: the cache ran out, the chip says \"expired\" and the next message reads the whole prompt at full price",
+   "route": "#/c/cc2",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/cc2",
+     "json": {
+      "id": "cc2",
+      "projectId": null,
+      "title": "סיכום PR",
+      "kind": "chat",
+      "modelId": "openrouter/deepseek-v4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "cc2",
+       "status": "idle",
+       "modelId": "openrouter/deepseek-v4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תסכם לי את ה-PR בשלוש שורות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "10m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שלוש שורות: הנתב עבר, הבדיקות עוברות, התיעוד עודכן."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "10m"
+        },
+        "type": "usage",
+        "role": "main",
+        "modelId": "openrouter/deepseek-v4",
+        "inputTokens": 48200,
+        "outputTokens": 310,
+        "cachedTokens": 46000,
+        "cacheTtl": 300
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/cc2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/cc2/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "wait": ".cache-chip"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CacheChipQuiet",
+   "title": "צ'אט שבו נשארו עוד 4 דקות למטמון: אין שבב בכלל (שקט עד הדקה האחרונה)",
+   "titleEn": "Chat with 4 minutes of cache left: no chip at all (quiet until the last minute)",
+   "route": "#/c/cc3",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/cc3",
+     "json": {
+      "id": "cc3",
+      "projectId": null,
+      "title": "סיכום PR",
+      "kind": "chat",
+      "modelId": "openrouter/deepseek-v4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "cc3",
+       "status": "idle",
+       "modelId": "openrouter/deepseek-v4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תסכם לי את ה-PR בשלוש שורות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שלוש שורות: הנתב עבר, הבדיקות עוברות, התיעוד עודכן."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "usage",
+        "role": "main",
+        "modelId": "openrouter/deepseek-v4",
+        "inputTokens": 48200,
+        "outputTokens": 310,
+        "cachedTokens": 46000,
+        "cacheTtl": 300
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/cc3/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/cc3/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CacheChipBusy",
+   "title": "צ'אט שעובד כרגע: השבב מוסתר, כי הקריאה שבדרך מרעננת את המטמון",
+   "titleEn": "Chat while it works: the chip hides, since the call in flight refreshes the cache",
+   "route": "#/c/cc4",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/cc4",
+     "json": {
+      "id": "cc4",
+      "projectId": null,
+      "title": "סיכום PR",
+      "kind": "chat",
+      "modelId": "openrouter/deepseek-v4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "cc4",
+       "status": "running",
+       "modelId": "openrouter/deepseek-v4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תסכם לי את ה-PR בשלוש שורות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "258s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שלוש שורות: הנתב עבר, הבדיקות עוברות, התיעוד עודכן."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "258s"
+        },
+        "type": "usage",
+        "role": "main",
+        "modelId": "openrouter/deepseek-v4",
+        "inputTokens": 48200,
+        "outputTokens": 310,
+        "cachedTokens": 46000,
+        "cacheTtl": 300
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/cc4/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/cc4/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CacheChipLocal",
+   "title": "צ'אט עם מנוע מקומי (בלי cacheTtl): אין שבב מטמון",
+   "titleEn": "Chat on a local engine (no cacheTtl): no cache chip",
+   "route": "#/c/cc5",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/cc5",
+     "json": {
+      "id": "cc5",
+      "projectId": null,
+      "title": "סיכום PR",
+      "kind": "chat",
+      "modelId": "openrouter/deepseek-v4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "cc5",
+       "status": "idle",
+       "modelId": "openrouter/deepseek-v4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תסכם לי את ה-PR בשלוש שורות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": null
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שלוש שורות: הנתב עבר, הבדיקות עוברות, התיעוד עודכן."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/cc5/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/cc5/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "CacheChipSoonEn",
+   "title": "שבב המטמון באנגלית: 0:42 ו-\"Prompt cache ends in 0:42\" בתיאור",
+   "titleEn": "The cache chip in English: 0:42 and \"Prompt cache ends in 0:42\" in its label",
+   "route": "#/c/cc6",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/cc6",
+     "json": {
+      "id": "cc6",
+      "projectId": null,
+      "title": "PR summary",
+      "kind": "chat",
+      "modelId": "openrouter/deepseek-v4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "cc6",
+       "status": "idle",
+       "modelId": "openrouter/deepseek-v4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "Summarise the PR in three lines"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "258s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Three lines: the router moved, tests pass, the docs were updated."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "258s"
+        },
+        "type": "usage",
+        "role": "main",
+        "modelId": "openrouter/deepseek-v4",
+        "inputTokens": 48200,
+        "outputTokens": 310,
+        "cachedTokens": 46000,
+        "cacheTtl": 300
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/cc6/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/cc6/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "wait": ".cache-chip"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "CacheChipExpiredEn",
+   "title": "שבב המטמון באנגלית אחרי שנגמר: \"expired\"",
+   "titleEn": "The cache chip in English after it ran out: \"expired\"",
+   "route": "#/c/cc7",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/cc7",
+     "json": {
+      "id": "cc7",
+      "projectId": null,
+      "title": "PR summary",
+      "kind": "chat",
+      "modelId": "openrouter/deepseek-v4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "cc7",
+       "status": "idle",
+       "modelId": "openrouter/deepseek-v4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "Summarise the PR in three lines"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "10m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Three lines: the router moved, tests pass, the docs were updated."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "10m"
+        },
+        "type": "usage",
+        "role": "main",
+        "modelId": "openrouter/deepseek-v4",
+        "inputTokens": 48200,
+        "outputTokens": 310,
+        "cachedTokens": 46000,
+        "cacheTtl": 300
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/cc7/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/cc7/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "wait": ".cache-chip"
+    }
+   ]
+  }
+ ]
+}

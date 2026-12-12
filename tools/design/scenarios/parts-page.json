@@ -1,0 +1,1264 @@
+{
+ "group": "התאמה · Parts",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PartsPageDefault",
+   "title": "חלקי KesherAI: מצב פשוט כבוי, \"צ'אט בלבד\" ו\"להדליק הכל\", רשת החלקים עם מתגים, וכלים אופציונליים",
+   "titleEn": "Parts of KesherAI: Simple mode off, \"Only the chat\" and \"Turn everything on\", the parts grid with switches, and optional tools",
+   "route": "#/parts",
+   "height": {
+    "desktop": 1600,
+    "phone": 3200
+   },
+   "mocks": [
+    {
+     "url": "**/api/parts",
+     "method": "GET",
+     "json": {
+      "parts": [
+       {
+        "id": "images",
+        "pages": [
+         "#/images",
+         "#/batch"
+        ],
+        "icon": "🖼",
+        "downloadGb": 0,
+        "title": {
+         "he": "תמונות",
+         "en": "Pictures"
+        },
+        "description": {
+         "he": "יצירה ועריכה של תמונות בצ'אטים ובעמוד התמונות, עם מודל תמונות מקומי.",
+         "en": "Make and edit pictures in chats and on the Pictures page, with a local picture model."
+        },
+        "on": true
+       },
+       {
+        "id": "video",
+        "pages": [],
+        "icon": "🎬",
+        "downloadGb": 0,
+        "title": {
+         "he": "וידאו",
+         "en": "Video"
+        },
+        "description": {
+         "he": "סרטונים קצרים ממילים בצ'אטים (Wan 2.1).",
+         "en": "Short clips from words in chats (Wan 2.1)."
+        },
+        "on": false
+       },
+       {
+        "id": "nodes",
+        "pages": [
+         "#/nodes",
+         "#/training"
+        ],
+        "icon": "🧩",
+        "downloadGb": 0,
+        "title": {
+         "he": "נודים (ComfyUI)",
+         "en": "Nodes (ComfyUI)"
+        },
+        "description": {
+         "he": "עורך הנודים של ComfyUI בתוך KesherAI, עם עריכה במילים, ואימון LoRA משלך לתמונות.",
+         "en": "ComfyUI's node editor inside KesherAI, editable in words, and training your own picture LoRAs."
+        },
+        "on": false
+       },
+       {
+        "id": "voice",
+        "pages": [],
+        "icon": "🎙",
+        "downloadGb": 0,
+        "title": {
+         "he": "קול",
+         "en": "Voice"
+        },
+        "description": {
+         "he": "דיבור במקום הקלדה, שיחה קולית, והקראת תשובות (whisper.cpp, Kokoro).",
+         "en": "Speak instead of typing, voice conversations, and answers read aloud (whisper.cpp, Kokoro)."
+        },
+        "on": true
+       },
+       {
+        "id": "day",
+        "pages": [
+         "#/day"
+        ],
+        "icon": "📅",
+        "downloadGb": 0,
+        "title": {
+         "he": "היום שלי ופגישות",
+         "en": "My day and meetings"
+        },
+        "description": {
+         "he": "יומן של היום ורישום פגישות, רק במחשב הזה.",
+         "en": "A diary of your day and meeting notes, on this computer only."
+        },
+        "on": false
+       },
+       {
+        "id": "browser",
+        "pages": [],
+        "icon": "🌐",
+        "downloadGb": 0,
+        "title": {
+         "he": "הדפדפן שלך",
+         "en": "Your browser"
+        },
+        "description": {
+         "he": "הסוכן עובד בדפדפן שלך דרך התוסף.",
+         "en": "The agent works in your own browser through the extension."
+        },
+        "on": false
+       },
+       {
+        "id": "knowledge",
+        "pages": [
+         "#/knowledge"
+        ],
+        "icon": "📚",
+        "downloadGb": 0,
+        "title": {
+         "he": "ידע",
+         "en": "Knowledge"
+        },
+        "description": {
+         "he": "תיקיות ודפים שלך שהמודלים מחפשים בהם, עם מקורות.",
+         "en": "Your folders and pages, searchable by the models, with sources."
+        },
+        "on": true
+       }
+      ],
+      "simple": false
+     }
+    },
+    {
+     "url": "**/api/installables?folder=deps",
+     "method": "GET",
+     "json": [
+      {
+       "id": "ffmpeg",
+       "he": "FFmpeg",
+       "en": "FFmpeg",
+       "aboutHe": "חיתוך והמרה של וידאו וקול.",
+       "aboutEn": "Cuts and converts video and sound.",
+       "sizeMb": 90,
+       "where": "C:\\KesherAI\\deps\\ffmpeg",
+       "changeHref": "#/settings/storage",
+       "ready": true,
+       "busy": false
+      },
+      {
+       "id": "tesseract",
+       "he": "זיהוי טקסט בתמונות (Tesseract)",
+       "en": "Text in pictures (Tesseract)",
+       "aboutHe": "קורא טקסט מתמונות וסריקות, גם בעברית.",
+       "aboutEn": "Reads text from pictures and scans, Hebrew too.",
+       "sizeMb": 60,
+       "where": "C:\\KesherAI\\deps\\tesseract",
+       "changeHref": "#/settings/storage",
+       "ready": false,
+       "busy": false
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".parts-grid .part"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PartsPageSimple",
+   "title": "חלקי KesherAI במצב פשוט: המתג דולק, ההסבר \"בתפריט רק צ'אט, תמונות, מודלים והגדרות\" וכפתור \"הצג הכל\"",
+   "titleEn": "Parts in Simple mode: the switch on, \"The menu shows chat, pictures, models and settings only\" and Show everything",
+   "route": "#/parts",
+   "height": {
+    "desktop": 1600,
+    "phone": 3200
+   },
+   "mocks": [
+    {
+     "url": "**/api/parts",
+     "method": "GET",
+     "json": {
+      "parts": [
+       {
+        "id": "images",
+        "pages": [
+         "#/images",
+         "#/batch"
+        ],
+        "icon": "🖼",
+        "downloadGb": 0,
+        "title": {
+         "he": "תמונות",
+         "en": "Pictures"
+        },
+        "description": {
+         "he": "יצירה ועריכה של תמונות בצ'אטים ובעמוד התמונות, עם מודל תמונות מקומי.",
+         "en": "Make and edit pictures in chats and on the Pictures page, with a local picture model."
+        },
+        "on": true
+       },
+       {
+        "id": "video",
+        "pages": [],
+        "icon": "🎬",
+        "downloadGb": 0,
+        "title": {
+         "he": "וידאו",
+         "en": "Video"
+        },
+        "description": {
+         "he": "סרטונים קצרים ממילים בצ'אטים (Wan 2.1).",
+         "en": "Short clips from words in chats (Wan 2.1)."
+        },
+        "on": false
+       },
+       {
+        "id": "nodes",
+        "pages": [
+         "#/nodes",
+         "#/training"
+        ],
+        "icon": "🧩",
+        "downloadGb": 0,
+        "title": {
+         "he": "נודים (ComfyUI)",
+         "en": "Nodes (ComfyUI)"
+        },
+        "description": {
+         "he": "עורך הנודים של ComfyUI בתוך KesherAI, עם עריכה במילים, ואימון LoRA משלך לתמונות.",
+         "en": "ComfyUI's node editor inside KesherAI, editable in words, and training your own picture LoRAs."
+        },
+        "on": false
+       },
+       {
+        "id": "voice",
+        "pages": [],
+        "icon": "🎙",
+        "downloadGb": 0,
+        "title": {
+         "he": "קול",
+         "en": "Voice"
+        },
+        "description": {
+         "he": "דיבור במקום הקלדה, שיחה קולית, והקראת תשובות (whisper.cpp, Kokoro).",
+         "en": "Speak instead of typing, voice conversations, and answers read aloud (whisper.cpp, Kokoro)."
+        },
+        "on": true
+       },
+       {
+        "id": "day",
+        "pages": [
+         "#/day"
+        ],
+        "icon": "📅",
+        "downloadGb": 0,
+        "title": {
+         "he": "היום שלי ופגישות",
+         "en": "My day and meetings"
+        },
+        "description": {
+         "he": "יומן של היום ורישום פגישות, רק במחשב הזה.",
+         "en": "A diary of your day and meeting notes, on this computer only."
+        },
+        "on": false
+       },
+       {
+        "id": "browser",
+        "pages": [],
+        "icon": "🌐",
+        "downloadGb": 0,
+        "title": {
+         "he": "הדפדפן שלך",
+         "en": "Your browser"
+        },
+        "description": {
+         "he": "הסוכן עובד בדפדפן שלך דרך התוסף.",
+         "en": "The agent works in your own browser through the extension."
+        },
+        "on": false
+       },
+       {
+        "id": "knowledge",
+        "pages": [
+         "#/knowledge"
+        ],
+        "icon": "📚",
+        "downloadGb": 0,
+        "title": {
+         "he": "ידע",
+         "en": "Knowledge"
+        },
+        "description": {
+         "he": "תיקיות ודפים שלך שהמודלים מחפשים בהם, עם מקורות.",
+         "en": "Your folders and pages, searchable by the models, with sources."
+        },
+        "on": true
+       }
+      ],
+      "simple": true
+     }
+    },
+    {
+     "url": "**/api/installables?folder=deps",
+     "method": "GET",
+     "json": [
+      {
+       "id": "ffmpeg",
+       "he": "FFmpeg",
+       "en": "FFmpeg",
+       "aboutHe": "חיתוך והמרה של וידאו וקול.",
+       "aboutEn": "Cuts and converts video and sound.",
+       "sizeMb": 90,
+       "where": "C:\\KesherAI\\deps\\ffmpeg",
+       "changeHref": "#/settings/storage",
+       "ready": true,
+       "busy": false
+      },
+      {
+       "id": "tesseract",
+       "he": "זיהוי טקסט בתמונות (Tesseract)",
+       "en": "Text in pictures (Tesseract)",
+       "aboutHe": "קורא טקסט מתמונות וסריקות, גם בעברית.",
+       "aboutEn": "Reads text from pictures and scans, Hebrew too.",
+       "sizeMb": 60,
+       "where": "C:\\KesherAI\\deps\\tesseract",
+       "changeHref": "#/settings/storage",
+       "ready": false,
+       "busy": false
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".parts-grid .part"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PartsPageDownloads",
+   "title": "חלקים שמורידים כשמדליקים: וידאו \"כ-12 GB\" ונודים \"כ-6 GB\" מתחת לתיאור",
+   "titleEn": "Parts that download when turned on: Video \"about 12 GB\" and Nodes \"about 6 GB\" under the description",
+   "route": "#/parts",
+   "height": {
+    "desktop": 1600,
+    "phone": 3200
+   },
+   "mocks": [
+    {
+     "url": "**/api/parts",
+     "method": "GET",
+     "json": {
+      "parts": [
+       {
+        "id": "images",
+        "pages": [
+         "#/images",
+         "#/batch"
+        ],
+        "icon": "🖼",
+        "downloadGb": 0,
+        "title": {
+         "he": "תמונות",
+         "en": "Pictures"
+        },
+        "description": {
+         "he": "יצירה ועריכה של תמונות בצ'אטים ובעמוד התמונות, עם מודל תמונות מקומי.",
+         "en": "Make and edit pictures in chats and on the Pictures page, with a local picture model."
+        },
+        "on": true
+       },
+       {
+        "id": "video",
+        "pages": [],
+        "icon": "🎬",
+        "downloadGb": 12,
+        "title": {
+         "he": "וידאו",
+         "en": "Video"
+        },
+        "description": {
+         "he": "סרטונים קצרים ממילים בצ'אטים (Wan 2.1).",
+         "en": "Short clips from words in chats (Wan 2.1)."
+        },
+        "on": false
+       },
+       {
+        "id": "nodes",
+        "pages": [
+         "#/nodes",
+         "#/training"
+        ],
+        "icon": "🧩",
+        "downloadGb": 6,
+        "title": {
+         "he": "נודים (ComfyUI)",
+         "en": "Nodes (ComfyUI)"
+        },
+        "description": {
+         "he": "עורך הנודים של ComfyUI בתוך KesherAI, עם עריכה במילים, ואימון LoRA משלך לתמונות.",
+         "en": "ComfyUI's node editor inside KesherAI, editable in words, and training your own picture LoRAs."
+        },
+        "on": false
+       },
+       {
+        "id": "voice",
+        "pages": [],
+        "icon": "🎙",
+        "downloadGb": 0,
+        "title": {
+         "he": "קול",
+         "en": "Voice"
+        },
+        "description": {
+         "he": "דיבור במקום הקלדה, שיחה קולית, והקראת תשובות (whisper.cpp, Kokoro).",
+         "en": "Speak instead of typing, voice conversations, and answers read aloud (whisper.cpp, Kokoro)."
+        },
+        "on": true
+       },
+       {
+        "id": "day",
+        "pages": [
+         "#/day"
+        ],
+        "icon": "📅",
+        "downloadGb": 0,
+        "title": {
+         "he": "היום שלי ופגישות",
+         "en": "My day and meetings"
+        },
+        "description": {
+         "he": "יומן של היום ורישום פגישות, רק במחשב הזה.",
+         "en": "A diary of your day and meeting notes, on this computer only."
+        },
+        "on": false
+       },
+       {
+        "id": "browser",
+        "pages": [],
+        "icon": "🌐",
+        "downloadGb": 0,
+        "title": {
+         "he": "הדפדפן שלך",
+         "en": "Your browser"
+        },
+        "description": {
+         "he": "הסוכן עובד בדפדפן שלך דרך התוסף.",
+         "en": "The agent works in your own browser through the extension."
+        },
+        "on": false
+       },
+       {
+        "id": "knowledge",
+        "pages": [
+         "#/knowledge"
+        ],
+        "icon": "📚",
+        "downloadGb": 0,
+        "title": {
+         "he": "ידע",
+         "en": "Knowledge"
+        },
+        "description": {
+         "he": "תיקיות ודפים שלך שהמודלים מחפשים בהם, עם מקורות.",
+         "en": "Your folders and pages, searchable by the models, with sources."
+        },
+        "on": true
+       }
+      ],
+      "simple": false
+     }
+    },
+    {
+     "url": "**/api/installables?folder=deps",
+     "method": "GET",
+     "json": [
+      {
+       "id": "ffmpeg",
+       "he": "FFmpeg",
+       "en": "FFmpeg",
+       "aboutHe": "חיתוך והמרה של וידאו וקול.",
+       "aboutEn": "Cuts and converts video and sound.",
+       "sizeMb": 90,
+       "where": "C:\\KesherAI\\deps\\ffmpeg",
+       "changeHref": "#/settings/storage",
+       "ready": true,
+       "busy": false
+      },
+      {
+       "id": "tesseract",
+       "he": "זיהוי טקסט בתמונות (Tesseract)",
+       "en": "Text in pictures (Tesseract)",
+       "aboutHe": "קורא טקסט מתמונות וסריקות, גם בעברית.",
+       "aboutEn": "Reads text from pictures and scans, Hebrew too.",
+       "sizeMb": 60,
+       "where": "C:\\KesherAI\\deps\\tesseract",
+       "changeHref": "#/settings/storage",
+       "ready": false,
+       "busy": false
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".parts-grid .part"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PartsPageNoTools",
+   "title": "חלקי KesherAI בלי כלים אופציונליים: אין את הכותרת \"כלים אופציונליים\" (הרשימה ריקה או שהבקשה נכשלה)",
+   "titleEn": "Parts with no optional tools: no \"Optional tools\" heading (the list is empty or the request failed)",
+   "route": "#/parts",
+   "height": {
+    "desktop": 1400,
+    "phone": 2800
+   },
+   "mocks": [
+    {
+     "url": "**/api/parts",
+     "method": "GET",
+     "json": {
+      "parts": [
+       {
+        "id": "images",
+        "pages": [
+         "#/images",
+         "#/batch"
+        ],
+        "icon": "🖼",
+        "downloadGb": 0,
+        "title": {
+         "he": "תמונות",
+         "en": "Pictures"
+        },
+        "description": {
+         "he": "יצירה ועריכה של תמונות בצ'אטים ובעמוד התמונות, עם מודל תמונות מקומי.",
+         "en": "Make and edit pictures in chats and on the Pictures page, with a local picture model."
+        },
+        "on": true
+       },
+       {
+        "id": "video",
+        "pages": [],
+        "icon": "🎬",
+        "downloadGb": 0,
+        "title": {
+         "he": "וידאו",
+         "en": "Video"
+        },
+        "description": {
+         "he": "סרטונים קצרים ממילים בצ'אטים (Wan 2.1).",
+         "en": "Short clips from words in chats (Wan 2.1)."
+        },
+        "on": false
+       },
+       {
+        "id": "nodes",
+        "pages": [
+         "#/nodes",
+         "#/training"
+        ],
+        "icon": "🧩",
+        "downloadGb": 0,
+        "title": {
+         "he": "נודים (ComfyUI)",
+         "en": "Nodes (ComfyUI)"
+        },
+        "description": {
+         "he": "עורך הנודים של ComfyUI בתוך KesherAI, עם עריכה במילים, ואימון LoRA משלך לתמונות.",
+         "en": "ComfyUI's node editor inside KesherAI, editable in words, and training your own picture LoRAs."
+        },
+        "on": false
+       },
+       {
+        "id": "voice",
+        "pages": [],
+        "icon": "🎙",
+        "downloadGb": 0,
+        "title": {
+         "he": "קול",
+         "en": "Voice"
+        },
+        "description": {
+         "he": "דיבור במקום הקלדה, שיחה קולית, והקראת תשובות (whisper.cpp, Kokoro).",
+         "en": "Speak instead of typing, voice conversations, and answers read aloud (whisper.cpp, Kokoro)."
+        },
+        "on": true
+       },
+       {
+        "id": "day",
+        "pages": [
+         "#/day"
+        ],
+        "icon": "📅",
+        "downloadGb": 0,
+        "title": {
+         "he": "היום שלי ופגישות",
+         "en": "My day and meetings"
+        },
+        "description": {
+         "he": "יומן של היום ורישום פגישות, רק במחשב הזה.",
+         "en": "A diary of your day and meeting notes, on this computer only."
+        },
+        "on": false
+       },
+       {
+        "id": "browser",
+        "pages": [],
+        "icon": "🌐",
+        "downloadGb": 0,
+        "title": {
+         "he": "הדפדפן שלך",
+         "en": "Your browser"
+        },
+        "description": {
+         "he": "הסוכן עובד בדפדפן שלך דרך התוסף.",
+         "en": "The agent works in your own browser through the extension."
+        },
+        "on": false
+       },
+       {
+        "id": "knowledge",
+        "pages": [
+         "#/knowledge"
+        ],
+        "icon": "📚",
+        "downloadGb": 0,
+        "title": {
+         "he": "ידע",
+         "en": "Knowledge"
+        },
+        "description": {
+         "he": "תיקיות ודפים שלך שהמודלים מחפשים בהם, עם מקורות.",
+         "en": "Your folders and pages, searchable by the models, with sources."
+        },
+        "on": true
+       }
+      ],
+      "simple": false
+     }
+    },
+    {
+     "url": "**/api/installables?folder=deps",
+     "method": "GET",
+     "json": {
+      "error": "server error"
+     },
+     "status": 500
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".parts-grid .part"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PartsPageLoading",
+   "title": "חלקי KesherAI בטעינה: הכותרת, ההסבר והכפתורים, ורשת חלקים ריקה עד ש-/api/parts עונה",
+   "titleEn": "Parts loading: the heading, the explanation and buttons, and an empty grid until /api/parts answers",
+   "route": "#/parts",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/parts",
+     "method": "GET",
+     "json": {
+      "parts": [
+       {
+        "id": "images",
+        "pages": [
+         "#/images",
+         "#/batch"
+        ],
+        "icon": "🖼",
+        "downloadGb": 0,
+        "title": {
+         "he": "תמונות",
+         "en": "Pictures"
+        },
+        "description": {
+         "he": "יצירה ועריכה של תמונות בצ'אטים ובעמוד התמונות, עם מודל תמונות מקומי.",
+         "en": "Make and edit pictures in chats and on the Pictures page, with a local picture model."
+        },
+        "on": true
+       },
+       {
+        "id": "video",
+        "pages": [],
+        "icon": "🎬",
+        "downloadGb": 0,
+        "title": {
+         "he": "וידאו",
+         "en": "Video"
+        },
+        "description": {
+         "he": "סרטונים קצרים ממילים בצ'אטים (Wan 2.1).",
+         "en": "Short clips from words in chats (Wan 2.1)."
+        },
+        "on": false
+       },
+       {
+        "id": "nodes",
+        "pages": [
+         "#/nodes",
+         "#/training"
+        ],
+        "icon": "🧩",
+        "downloadGb": 0,
+        "title": {
+         "he": "נודים (ComfyUI)",
+         "en": "Nodes (ComfyUI)"
+        },
+        "description": {
+         "he": "עורך הנודים של ComfyUI בתוך KesherAI, עם עריכה במילים, ואימון LoRA משלך לתמונות.",
+         "en": "ComfyUI's node editor inside KesherAI, editable in words, and training your own picture LoRAs."
+        },
+        "on": false
+       },
+       {
+        "id": "voice",
+        "pages": [],
+        "icon": "🎙",
+        "downloadGb": 0,
+        "title": {
+         "he": "קול",
+         "en": "Voice"
+        },
+        "description": {
+         "he": "דיבור במקום הקלדה, שיחה קולית, והקראת תשובות (whisper.cpp, Kokoro).",
+         "en": "Speak instead of typing, voice conversations, and answers read aloud (whisper.cpp, Kokoro)."
+        },
+        "on": true
+       },
+       {
+        "id": "day",
+        "pages": [
+         "#/day"
+        ],
+        "icon": "📅",
+        "downloadGb": 0,
+        "title": {
+         "he": "היום שלי ופגישות",
+         "en": "My day and meetings"
+        },
+        "description": {
+         "he": "יומן של היום ורישום פגישות, רק במחשב הזה.",
+         "en": "A diary of your day and meeting notes, on this computer only."
+        },
+        "on": false
+       },
+       {
+        "id": "browser",
+        "pages": [],
+        "icon": "🌐",
+        "downloadGb": 0,
+        "title": {
+         "he": "הדפדפן שלך",
+         "en": "Your browser"
+        },
+        "description": {
+         "he": "הסוכן עובד בדפדפן שלך דרך התוסף.",
+         "en": "The agent works in your own browser through the extension."
+        },
+        "on": false
+       },
+       {
+        "id": "knowledge",
+        "pages": [
+         "#/knowledge"
+        ],
+        "icon": "📚",
+        "downloadGb": 0,
+        "title": {
+         "he": "ידע",
+         "en": "Knowledge"
+        },
+        "description": {
+         "he": "תיקיות ודפים שלך שהמודלים מחפשים בהם, עם מקורות.",
+         "en": "Your folders and pages, searchable by the models, with sources."
+        },
+        "on": true
+       }
+      ],
+      "simple": false
+     },
+     "delayMs": 20000
+    },
+    {
+     "url": "**/api/installables?folder=deps",
+     "method": "GET",
+     "json": [
+      {
+       "id": "ffmpeg",
+       "he": "FFmpeg",
+       "en": "FFmpeg",
+       "aboutHe": "חיתוך והמרה של וידאו וקול.",
+       "aboutEn": "Cuts and converts video and sound.",
+       "sizeMb": 90,
+       "where": "C:\\KesherAI\\deps\\ffmpeg",
+       "changeHref": "#/settings/storage",
+       "ready": true,
+       "busy": false
+      },
+      {
+       "id": "tesseract",
+       "he": "זיהוי טקסט בתמונות (Tesseract)",
+       "en": "Text in pictures (Tesseract)",
+       "aboutHe": "קורא טקסט מתמונות וסריקות, גם בעברית.",
+       "aboutEn": "Reads text from pictures and scans, Hebrew too.",
+       "sizeMb": 60,
+       "where": "C:\\KesherAI\\deps\\tesseract",
+       "changeHref": "#/settings/storage",
+       "ready": false,
+       "busy": false
+      }
+     ],
+     "delayMs": 20000
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".parts-grid"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "PartsPageLongHebrew",
+   "title": "חלקי KesherAI עם טקסט עברי ארוך: שם חלק ותיאור ארוכים שנשברים לכמה שורות בלי לדחוף את המתג",
+   "titleEn": "Parts with long Hebrew text: a long part name and description wrapping over lines without pushing the switch",
+   "route": "#/parts",
+   "height": {
+    "desktop": 1600,
+    "phone": 3200
+   },
+   "mocks": [
+    {
+     "url": "**/api/parts",
+     "method": "GET",
+     "json": {
+      "parts": [
+       {
+        "id": "images",
+        "pages": [
+         "#/images",
+         "#/batch"
+        ],
+        "icon": "🖼",
+        "downloadGb": 0,
+        "title": {
+         "he": "תמונות, עריכת תמונות, הגדלה, הסרת רקע וסגנונות",
+         "en": "Pictures"
+        },
+        "description": {
+         "he": "יצירה ועריכה של תמונות בצ'אטים ובעמוד התמונות, עם מודל תמונות מקומי שרץ על כרטיס המסך, כולל הגדלה פי ארבעה, הסרת רקע, סגנונות שמורים ועבודה על כמה תמונות בבת אחת",
+         "en": "Make and edit pictures in chats and on the Pictures page, with a local picture model."
+        },
+        "on": true
+       },
+       {
+        "id": "video",
+        "pages": [],
+        "icon": "🎬",
+        "downloadGb": 0,
+        "title": {
+         "he": "וידאו",
+         "en": "Video"
+        },
+        "description": {
+         "he": "סרטונים קצרים ממילים בצ'אטים (Wan 2.1).",
+         "en": "Short clips from words in chats (Wan 2.1)."
+        },
+        "on": false
+       },
+       {
+        "id": "nodes",
+        "pages": [
+         "#/nodes",
+         "#/training"
+        ],
+        "icon": "🧩",
+        "downloadGb": 0,
+        "title": {
+         "he": "נודים (ComfyUI)",
+         "en": "Nodes (ComfyUI)"
+        },
+        "description": {
+         "he": "עורך הנודים של ComfyUI בתוך KesherAI, עם עריכה במילים, ואימון LoRA משלך לתמונות.",
+         "en": "ComfyUI's node editor inside KesherAI, editable in words, and training your own picture LoRAs."
+        },
+        "on": false
+       },
+       {
+        "id": "voice",
+        "pages": [],
+        "icon": "🎙",
+        "downloadGb": 0,
+        "title": {
+         "he": "קול",
+         "en": "Voice"
+        },
+        "description": {
+         "he": "דיבור במקום הקלדה, שיחה קולית, והקראת תשובות (whisper.cpp, Kokoro).",
+         "en": "Speak instead of typing, voice conversations, and answers read aloud (whisper.cpp, Kokoro)."
+        },
+        "on": true
+       },
+       {
+        "id": "day",
+        "pages": [
+         "#/day"
+        ],
+        "icon": "📅",
+        "downloadGb": 0,
+        "title": {
+         "he": "היום שלי ופגישות",
+         "en": "My day and meetings"
+        },
+        "description": {
+         "he": "יומן של היום ורישום פגישות, רק במחשב הזה.",
+         "en": "A diary of your day and meeting notes, on this computer only."
+        },
+        "on": false
+       },
+       {
+        "id": "browser",
+        "pages": [],
+        "icon": "🌐",
+        "downloadGb": 0,
+        "title": {
+         "he": "הדפדפן שלך",
+         "en": "Your browser"
+        },
+        "description": {
+         "he": "הסוכן עובד בדפדפן שלך דרך התוסף.",
+         "en": "The agent works in your own browser through the extension."
+        },
+        "on": false
+       },
+       {
+        "id": "knowledge",
+        "pages": [
+         "#/knowledge"
+        ],
+        "icon": "📚",
+        "downloadGb": 0,
+        "title": {
+         "he": "ידע",
+         "en": "Knowledge"
+        },
+        "description": {
+         "he": "תיקיות ודפים שלך שהמודלים מחפשים בהם, עם מקורות.",
+         "en": "Your folders and pages, searchable by the models, with sources."
+        },
+        "on": true
+       }
+      ],
+      "simple": false
+     }
+    },
+    {
+     "url": "**/api/installables?folder=deps",
+     "method": "GET",
+     "json": [
+      {
+       "id": "ffmpeg",
+       "he": "FFmpeg",
+       "en": "FFmpeg",
+       "aboutHe": "חיתוך והמרה של וידאו וקול.",
+       "aboutEn": "Cuts and converts video and sound.",
+       "sizeMb": 90,
+       "where": "C:\\KesherAI\\deps\\ffmpeg",
+       "changeHref": "#/settings/storage",
+       "ready": true,
+       "busy": false
+      },
+      {
+       "id": "tesseract",
+       "he": "זיהוי טקסט בתמונות (Tesseract)",
+       "en": "Text in pictures (Tesseract)",
+       "aboutHe": "קורא טקסט מתמונות וסריקות, גם בעברית.",
+       "aboutEn": "Reads text from pictures and scans, Hebrew too.",
+       "sizeMb": 60,
+       "where": "C:\\KesherAI\\deps\\tesseract",
+       "changeHref": "#/settings/storage",
+       "ready": false,
+       "busy": false
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".parts-grid .part"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "PartsPageEn",
+   "title": "חלקי KesherAI באנגלית: \"Parts of KesherAI\", רשת החלקים והכלים האופציונליים",
+   "titleEn": "Parts of KesherAI in English: the parts grid and the optional tools",
+   "route": "#/parts",
+   "height": {
+    "desktop": 1600,
+    "phone": 3200
+   },
+   "mocks": [
+    {
+     "url": "**/api/parts",
+     "method": "GET",
+     "json": {
+      "parts": [
+       {
+        "id": "images",
+        "pages": [
+         "#/images",
+         "#/batch"
+        ],
+        "icon": "🖼",
+        "downloadGb": 0,
+        "title": {
+         "he": "תמונות",
+         "en": "Pictures"
+        },
+        "description": {
+         "he": "יצירה ועריכה של תמונות בצ'אטים ובעמוד התמונות, עם מודל תמונות מקומי.",
+         "en": "Make and edit pictures in chats and on the Pictures page, with a local picture model."
+        },
+        "on": true
+       },
+       {
+        "id": "video",
+        "pages": [],
+        "icon": "🎬",
+        "downloadGb": 0,
+        "title": {
+         "he": "וידאו",
+         "en": "Video"
+        },
+        "description": {
+         "he": "סרטונים קצרים ממילים בצ'אטים (Wan 2.1).",
+         "en": "Short clips from words in chats (Wan 2.1)."
+        },
+        "on": false
+       },
+       {
+        "id": "nodes",
+        "pages": [
+         "#/nodes",
+         "#/training"
+        ],
+        "icon": "🧩",
+        "downloadGb": 0,
+        "title": {
+         "he": "נודים (ComfyUI)",
+         "en": "Nodes (ComfyUI)"
+        },
+        "description": {
+         "he": "עורך הנודים של ComfyUI בתוך KesherAI, עם עריכה במילים, ואימון LoRA משלך לתמונות.",
+         "en": "ComfyUI's node editor inside KesherAI, editable in words, and training your own picture LoRAs."
+        },
+        "on": false
+       },
+       {
+        "id": "voice",
+        "pages": [],
+        "icon": "🎙",
+        "downloadGb": 0,
+        "title": {
+         "he": "קול",
+         "en": "Voice"
+        },
+        "description": {
+         "he": "דיבור במקום הקלדה, שיחה קולית, והקראת תשובות (whisper.cpp, Kokoro).",
+         "en": "Speak instead of typing, voice conversations, and answers read aloud (whisper.cpp, Kokoro)."
+        },
+        "on": true
+       },
+       {
+        "id": "day",
+        "pages": [
+         "#/day"
+        ],
+        "icon": "📅",
+        "downloadGb": 0,
+        "title": {
+         "he": "היום שלי ופגישות",
+         "en": "My day and meetings"
+        },
+        "description": {
+         "he": "יומן של היום ורישום פגישות, רק במחשב הזה.",
+         "en": "A diary of your day and meeting notes, on this computer only."
+        },
+        "on": false
+       },
+       {
+        "id": "browser",
+        "pages": [],
+        "icon": "🌐",
+        "downloadGb": 0,
+        "title": {
+         "he": "הדפדפן שלך",
+         "en": "Your browser"
+        },
+        "description": {
+         "he": "הסוכן עובד בדפדפן שלך דרך התוסף.",
+         "en": "The agent works in your own browser through the extension."
+        },
+        "on": false
+       },
+       {
+        "id": "knowledge",
+        "pages": [
+         "#/knowledge"
+        ],
+        "icon": "📚",
+        "downloadGb": 0,
+        "title": {
+         "he": "ידע",
+         "en": "Knowledge"
+        },
+        "description": {
+         "he": "תיקיות ודפים שלך שהמודלים מחפשים בהם, עם מקורות.",
+         "en": "Your folders and pages, searchable by the models, with sources."
+        },
+        "on": true
+       }
+      ],
+      "simple": false
+     }
+    },
+    {
+     "url": "**/api/installables?folder=deps",
+     "method": "GET",
+     "json": [
+      {
+       "id": "ffmpeg",
+       "he": "FFmpeg",
+       "en": "FFmpeg",
+       "aboutHe": "חיתוך והמרה של וידאו וקול.",
+       "aboutEn": "Cuts and converts video and sound.",
+       "sizeMb": 90,
+       "where": "C:\\KesherAI\\deps\\ffmpeg",
+       "changeHref": "#/settings/storage",
+       "ready": true,
+       "busy": false
+      },
+      {
+       "id": "tesseract",
+       "he": "זיהוי טקסט בתמונות (Tesseract)",
+       "en": "Text in pictures (Tesseract)",
+       "aboutHe": "קורא טקסט מתמונות וסריקות, גם בעברית.",
+       "aboutEn": "Reads text from pictures and scans, Hebrew too.",
+       "sizeMb": 60,
+       "where": "C:\\KesherAI\\deps\\tesseract",
+       "changeHref": "#/settings/storage",
+       "ready": false,
+       "busy": false
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".parts-grid .part"
+    }
+   ]
+  }
+ ]
+}
