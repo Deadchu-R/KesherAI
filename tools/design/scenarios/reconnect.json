@@ -1,6 +1,6 @@
 {
  "group": "עדכונים · Reconnect",
- "now": "2026-12-12T01:00:00Z",
+ "now": "2026-12-12T15:04:00+02:00",
  "mocks": [],
  "boards": [
   {
@@ -112,6 +112,60 @@
     },
     {
      "waitMs": 2600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ReconnectLate",
+   "title": "התחברות איטית: \"זה לוקח יותר מהרגיל\" עם כפתורי סגירה, התחברות מחדש והפעלה מחדש שוב",
+   "titleEn": "Slow reconnect: \"This is taking longer than usual\" with Close, Reconnect and Restart again buttons",
+   "route": "#/updates",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/version",
+     "abort": true
+    },
+    {
+     "url": "**/api/updates/progress",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/system/restart",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "p.row.muted.small button:has-text(\"KesherAI\")"
+    },
+    {
+     "click": "p.row.muted.small button:has-text(\"KesherAI\")"
+    },
+    {
+     "wait": ".dialog[role=alertdialog]"
+    },
+    {
+     "waitMs": 245000
     }
    ]
   },
@@ -288,6 +342,56 @@
     },
     {
      "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "chat"
+   ],
+   "locale": "he",
+   "id": "ReconnectInChat",
+   "title": "מסך ההתחברות מחדש בתוך הצ'אט: דיאלוג זהה לזה שבדפדפן, מוצג ככרטיס בתוך זרם השיחה",
+   "titleEn": "The Reconnect screen inside the chat: same dialog as the browser one, shown as a card in the conversation stream",
+   "route": "#/chat",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/version",
+     "abort": true
+    },
+    {
+     "url": "**/api/updates/progress",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/system/restart",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "eval": "window.dispatchEvent(new CustomEvent('kesher-reconnect', { detail: { before: '0.6.580', commit: 'a1b2c3d', update: false } }))"
+    },
+    {
+     "wait": ".dialog[role=alertdialog]"
+    },
+    {
+     "waitMs": 2600
     }
    ]
   }
