@@ -1,0 +1,91 @@
+{
+  "group": "עיצוב · Design",
+  "now": "2026-12-12T05:12:00Z",
+  "boards": [
+    {
+      "id": "EngineDiagnosticsCardStyles",
+      "title": "styles.css: כרטיס מנועים וכלים בבריאות – grid responsive עם גלישת טקסט בטלפון ובמחשב",
+      "titleEn": "styles.css: Engines and tools card in Health – responsive grid with text wrap on phone and desktop",
+      "route": "#/health",
+      "height": {
+        "desktop": 720,
+        "phone": 900
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/diagnostics/tools",
+          "json": {
+            "engines": [
+              {
+                "name": "Unreal Engine",
+                "version": "5.8.2",
+                "state": "installed"
+              },
+              {
+                "name": "Unity",
+                "version": "6000.3.12f1",
+                "state": "installed"
+              },
+              {
+                "name": "Godot",
+                "version": null,
+                "state": "not-found"
+              }
+            ],
+            "tools": [
+              {
+                "name": "FFmpeg",
+                "version": "7.1.2",
+                "state": "installed"
+              },
+              {
+                "name": "Git",
+                "version": "2.47.1",
+                "state": "installed"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-12-12T05:12:00Z",
+              "drives": [
+                {
+                  "name": "C:",
+                  "freeBytes": 214748364800,
+                  "totalBytes": 1099511627776
+                }
+              ],
+              "kesher": [],
+              "windowsOld": false,
+              "restartPending": false,
+              "startup": [],
+              "ram": {
+                "usedBytes": 34359738368,
+                "totalBytes": 103079215104
+              },
+              "cpu": {
+                "percent": 12,
+                "temp": 45
+              },
+              "gpus": [],
+              "uptimeHours": 3.1
+            },
+            "items": []
+          }
+        }
+      ],
+      "notes": {
+        "he": "ה-CSS החדש (.engine-diag-list / .engine-diag-row) מגדיר grid תלת-עמודתי במחשב (סמל · שם · מצב) ועובר ל-grid דו-עמודתי בטלפון (≤520px) כך שהמצב יורד לשורה שנייה בתוך העמודה השנייה עם יישור להתחלה. overflow-wrap: anywhere ו-min-width: 0 מונעים חריגה מהכרטיס גם בשמות ארוכים.",
+        "en": "The new CSS (.engine-diag-list / .engine-diag-row) defines a 3-column grid on desktop (icon · name · state) and switches to a 2-column grid on phone (≤520px) so the state drops to a second line inside the second column with start alignment. overflow-wrap: anywhere and min-width: 0 prevent the card from overflowing even with long names."
+      }
+    }
+  ]
+}
