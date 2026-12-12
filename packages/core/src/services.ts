@@ -144,8 +144,6 @@ export interface KesherServices {
   coach: Coach;
   /** The user's memory by topic (see memory-store.ts). */
   memory: MemoryStore;
-  /** User-managed app memories with categories, pinning, exclusion and token budget (app-memories-db.ts). */
-  appMemories: import("./app-memories-db.js").AppMemoriesDb;
   /** MCP servers and their tools. */
   mcp: McpManager;
   /** Claude Desktop extensions (`.mcpb`) installed in KesherAI. */
