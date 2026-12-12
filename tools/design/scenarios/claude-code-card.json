@@ -472,67 +472,174 @@
    ]
   },
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "id": "ClaudeCodeCardEnglish",
-   "title": "הכרטיס באנגלית: \"Installed · v2.6.4\", \"Signed in · max\", Claude 5h · week, Check again",
-   "titleEn": "The card in English: \"Installed · v2.6.4\", \"Signed in · max\", Claude 5h · week, Check again",
-   "route": "#/connections",
-   "height": {
-    "desktop": 900,
-    "phone": 1100
-   },
-   "mocks": [
-    {
-     "url": "**/api/task-inbox?fields=summary",
-     "method": "GET",
-     "json": {
-      "claude": {
-       "installed": true,
-       "version": "2.6.4",
-       "loggedIn": true,
-       "account": "subscription",
-       "plan": "max",
-       "used": 2,
-       "quota": {
-        "fiveHour": {
-         "usedPercentage": 34,
-         "resetsAt": {
-          "$inMs": "3h"
-         }
-        },
-        "sevenDay": {
-         "usedPercentage": 61,
-         "resetsAt": {
-          "$inMs": "4d"
-         }
-        },
-        "at": {
-         "$agoMs": "6m"
-        }
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "en",
+       "id": "ClaudeCodeCardEnglish",
+       "title": "הכרטיס באנגלית: \"Installed · v2.6.4\", \"Signed in · max\", Claude 5h · week, Check again",
+       "titleEn": "The card in English: \"Installed · v2.6.4\", \"Signed in · max\", Claude 5h · week, Check again",
+       "route": "#/connections",
+       "height": {
+        "desktop": 900,
+        "phone": 1100
        },
-       "checkedAt": {
-        "$agoMs": "6m"
-       }
+       "mocks": [
+        {
+         "url": "**/api/task-inbox?fields=summary",
+         "method": "GET",
+         "json": {
+          "claude": {
+           "installed": true,
+           "version": "2.6.4",
+           "loggedIn": true,
+           "account": "subscription",
+           "plan": "max",
+           "used": 2,
+           "quota": {
+            "fiveHour": {
+             "usedPercentage": 34,
+             "resetsAt": {
+              "$inMs": "3h"
+             }
+            },
+            "sevenDay": {
+             "usedPercentage": 61,
+             "resetsAt": {
+              "$inMs": "4d"
+             }
+            },
+            "at": {
+             "$agoMs": "6m"
+            }
+           },
+           "checkedAt": {
+            "$agoMs": "6m"
+           }
+          },
+          "tasks": []
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".claude-card"
+        },
+        {
+         "top": ".claude-card"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
       },
-      "tasks": []
-     }
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ClaudeCodeCardInChat",
+       "title": "בתוך הצ'אט: הכרטיס מופיע כ-surface בהודעה, עם אותם נתונים (מותקן, מחובר, מכסות) ופעולות כמו בדף החיבורים",
+       "titleEn": "In chat: the card appears as a surface inside a message, with the same data (installed, signed in, quotas) and actions as on the Connections page",
+       "route": "#/chat",
+       "height": {
+        "desktop": 900,
+        "phone": 1100
+       },
+       "mocks": [
+        {
+         "url": "**/api/task-inbox?fields=summary",
+         "method": "GET",
+         "json": {
+          "claude": {
+           "installed": true,
+           "version": "2.6.4",
+           "loggedIn": true,
+           "account": "subscription",
+           "plan": "max",
+           "used": 2,
+           "quota": {
+            "fiveHour": {
+             "usedPercentage": 34,
+             "resetsAt": {
+              "$inMs": "3h"
+             }
+            },
+            "sevenDay": {
+             "usedPercentage": 61,
+             "resetsAt": {
+              "$inMs": "4d"
+             }
+            },
+            "at": {
+             "$agoMs": "6m"
+            }
+           },
+           "checkedAt": {
+            "$agoMs": "6m"
+           }
+          },
+          "tasks": []
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".claude-card"
+        },
+        {
+         "top": ".claude-card"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ClaudeCodeCardOptionalFields",
+       "title": "שדות אופציונליים חסרים: version, plan ו-quota לא קיימים ב-summary; הכרטיס מציג \"v?\" ו-\"לא ידוע\" בלי לקרוס",
+       "titleEn": "Optional fields missing: version, plan and quota absent from the summary; the card shows \"v?\" and \"unknown\" without crashing",
+       "route": "#/connections",
+       "height": {
+        "desktop": 900,
+        "phone": 1100
+       },
+       "mocks": [
+        {
+         "url": "**/api/task-inbox?fields=summary",
+         "method": "GET",
+         "json": {
+          "claude": {
+           "installed": true,
+           "loggedIn": true,
+           "account": "subscription",
+           "used": 0,
+           "checkedAt": {
+            "$agoMs": "12m"
+           }
+          },
+          "tasks": []
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".claude-card"
+        },
+        {
+         "top": ".claude-card"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      }
+     ]
     }
-   ],
-   "steps": [
-    {
-     "wait": ".claude-card"
-    },
-    {
-     "top": ".claude-card"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  }
- ]
-}
