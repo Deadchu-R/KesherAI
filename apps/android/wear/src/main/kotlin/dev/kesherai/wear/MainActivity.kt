@@ -3,15 +3,21 @@ package dev.kesherai.wear
 import android.Manifest
 import android.app.KeyguardManager
 import android.content.Intent
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.wear.remote.interactions.RemoteActivityHelper
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 /** The one screen: the open approval cards (ApprovalScreen). Answers go to the phone over the Data Layer. */
 class MainActivity : ComponentActivity() {
@@ -26,12 +32,42 @@ class MainActivity : ComponentActivity() {
         val keyguard = getSystemService(KeyguardManager::class.java)
         setContent {
             ApprovalScreen(
-                locked = { keyguard.isDeviceLocked },
-                secure = { keyguard.isDeviceSecure },
+                gate = { Gate.check(offBody, keyguard.isDeviceLocked, keyguard.isDeviceSecure) },
+                gestures = gestures,
                 send = { card, button -> send(card, button) },
                 openOnPhone = { card -> openOnPhone(card) },
             )
         }
+    }
+
+    /** The one-handed gestures (Double-Pinch, Wrist-Turn) the screen acts on. */
+    private val gestures = MutableSharedFlow<Gesture>(extraBufferCapacity = 4)
+
+    /** The off-body sensor's last reading: true while the watch is off the wrist (stays false without the sensor). */
+    @Volatile private var offBody = false
+
+    private val offBodyListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) { offBody = event.values.firstOrNull() == 0f }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Wrist detection: the low-latency off-body sensor (0 = off the wrist, 1 = on it), where the watch has one.
+        val sensors = getSystemService(SensorManager::class.java)
+        sensors?.getDefaultSensor(Sensor.TYPE_LOW_LATENCY_OFFBODY_DETECT)?.let { sensors.registerListener(offBodyListener, it, SensorManager.SENSOR_DELAY_NORMAL) }
+    }
+
+    override fun onPause() {
+        getSystemService(SensorManager::class.java)?.unregisterListener(offBodyListener)
+        super.onPause()
+    }
+
+    /** Double-Pinch and Wrist-Turn come as key events (see [Gesture.fromKeyCode]); other keys keep their use. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val g = Gesture.fromKeyCode(keyCode) ?: return super.onKeyDown(keyCode, event)
+        if (event.repeatCount == 0) gestures.tryEmit(g)
+        return true
     }
 
     /**
