@@ -15,6 +15,7 @@ export { splitCompound, commandWords, isPolicyPath, policyWriteTarget } from "./
 export { ApprovalNonces, APPROVAL_TTL_MS, SUMMARY_MAX, approvalSummary, classifyCommand, classifyField, classifyFileChange, sensitiveField, type FormField, type NonceResult, type RiskLevel, type RiskVerdict } from "./desktop-risk.js";
 export { modelReviewer, parseReview, reviewPrompt, REVIEW_SYSTEM, type Reviewer, type ReviewRequest, type ReviewVerdict } from "./reviewer.js";
 export { resolveInWorkspace, displayPath, globToRegExp, IGNORED_DIRS } from "./workspace.js";
+export { PathRules, loadPathRules, parseRule, RULE_DIRS, type PathRule } from "./path-rules.js";
 export { buildSystemPrompt, readProjectGuide, splitPrompt, CHAT_CONTEXT_MARK, type PromptOptions } from "./prompt.js";
 export * from "./system-tools.js";
 export { assertPublicUrl, fetchPublic, privateAddress } from "./public-url.js";

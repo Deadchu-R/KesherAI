@@ -294,7 +294,7 @@ const readFileTool: AgentTool = {
   risk: "read",
   spec: {
     name: "read_file",
-    description: `Read a text file from the project. Returns numbered lines. For a file that may be big (a log, a data file, a bundle; list_files marks big ones) do NOT ask for all of it: search for the word first, then read about 100 lines around the hit with offset and limit. A file of more than ${LARGE_FILE_LINES} lines is not returned whole: you get its first ${LARGE_FILE_HEAD} lines and the total line count, so read the part you need with offset and limit, or find it first with search (a log, a big data file: search for the word, then read around that line).`,
+    description: `Read a text file from the project. Returns numbered lines. A file of more than ${LARGE_FILE_LINES} lines is not returned whole: you get its first ${LARGE_FILE_HEAD} lines and the total line count. For a file that may be big (a log, a data file, a bundle; list_files marks big ones) do NOT ask for all of it: search for the word first, then read about 100 lines around the hit with offset and limit.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -603,7 +603,7 @@ const runCommandTool: AgentTool = {
   spec: {
     name: "run_command",
     description:
-      "Run a shell command in the project folder (cmd on Windows, sh elsewhere) and return its output and exit code. Use it to build, test, run git status, install packages. A command still running at the timeout keeps running in the background (its id comes back). Use background:true for builds, installs, servers and anything over about 30 seconds: it returns at once with an id, you keep working, and the chat gets a new turn when it ends (read its output with command_output, tail or grep, never whole).",
+      "Run a shell command in the project folder (cmd on Windows, sh elsewhere) and return its output and exit code. Use it to build, test, run git status, install packages. Use background:true for builds, installs, servers and anything over about 30 seconds: it returns at once with an id, you keep working, and the chat gets a new turn when it ends (read its output with command_output, tail or grep, never whole).",
     inputSchema: {
       type: "object",
       properties: {

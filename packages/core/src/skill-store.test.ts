@@ -48,3 +48,17 @@ test("write, list, use and delete a skill; install one from GitHub", async () =>
   await store.remove("notes");
   assert.equal(existsSync(join(dir, "notes")), false);
 });
+
+test("a code session also sees the project's docs/skills (how-tos loaded only when needed)", async () => {
+  const { mkdir, writeFile } = await import("node:fs/promises");
+  const dir = await mkdtemp(join(tmpdir(), "kesher-skills-"));
+  const project = await mkdtemp(join(tmpdir(), "kesher-proj-"));
+  await mkdir(join(project, "docs", "skills", "how-to"), { recursive: true });
+  await writeFile(join(project, "docs", "skills", "how-to", "SKILL.md"), '---\nname: how-to\ndescription: "A repo how-to."\n---\n\nThe steps.\n');
+  const store = new SkillStore(dir);
+  assert.deepEqual((await store.list()).map((s) => s.name), []);
+  const listed = await store.list(project);
+  assert.deepEqual(listed.map((s) => [s.name, s.own]), [["how-to", false]]);
+  const out = await store.tool().run({ name: "how-to" }, { workspace: project } as never);
+  assert.match(out.output, /The steps\./);
+});
