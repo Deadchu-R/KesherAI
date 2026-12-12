@@ -1067,6 +1067,112 @@
      "waitMs": 1200
     }
    ]
+  },
+  {
+   "id": "GateCardsHiddenPause",
+   "title": "כשהחלון מוסתר, ה-polling של /api/guard בכרטיסי השער נעצר (whenHidden: pause); אין שינוי במראה, רק חיסכון בבקשות ברקע",
+   "titleEn": "When the window is hidden, gate cards' /api/guard polling pauses (whenHidden: pause); no visual change, only fewer background requests",
+   "route": "#/c/g41",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/g41",
+     "method": "GET",
+     "json": {
+      "id": "g41",
+      "projectId": null,
+      "title": "תיקון באג",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "9m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "g41",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+       "mode": "auto-edit",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "9m"
+        },
+        "type": "user",
+        "text": "תקן את הבאג"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "קיבלתי."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/g41/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/g41/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/gate/ack/g41",
+     "method": "POST",
+     "json": {
+      "ok": true,
+      "ackId": "ack-1"
+     }
+    },
+    {
+     "url": "**/api/gate/ack/g41/ack-1",
+     "method": "GET",
+     "json": {
+      "state": "failed",
+      "line": {
+       "he": "לא הצלחתי לטעון את Qwen3.8 32B — אין מספיק זיכרון גרפי",
+       "en": "Could not load Qwen3.8 32B: not enough GPU memory"
+      },
+      "progress": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gate-ack"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
   }
  ]
 }

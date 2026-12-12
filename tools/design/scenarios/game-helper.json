@@ -627,6 +627,124 @@
      "waitMs": 800
     }
    ]
-  }
- ]
-}
+       },
+       {
+        "id": "GameHelperHiddenPause",
+        "title": "כשהחלון מוסתר, ה-polling של /api/guard נעצר (whenHidden: pause); אין שינוי במראה, רק חיסכון בבקשות ברקע",
+        "titleEn": "When the window is hidden, /api/guard polling pauses (whenHidden: pause); no visual change, only fewer background requests",
+        "route": "#/game/c401/shot-1.png",
+        "viewports": [
+         "desktop",
+         "phone"
+        ],
+        "locale": "he",
+        "height": {
+         "desktop": 1000,
+         "phone": 1500
+        },
+        "mocks": [
+         {
+          "url": "**/api/guard",
+          "method": "GET",
+          "json": {
+           "cards": [
+            {
+             "name": "NVIDIA GeForce RTX 3090",
+             "temp": 71,
+             "util": 96,
+             "memUsed": 19327352832,
+             "memTotal": 25769803776,
+             "power": 318
+            }
+           ],
+           "system": {
+            "cpu": 42,
+            "ramUsed": 21474836480,
+            "ramTotal": 68719476736
+           }
+          }
+         },
+         {
+          "url": "**/api/game-helper/c401/shot/*",
+          "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"720\" viewBox=\"0 0 1280 720\"><defs><linearGradient id=\"s\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1b2a4a\"/><stop offset=\"1\" stop-color=\"#6b4a7a\"/></linearGradient></defs><rect width=\"1280\" height=\"720\" fill=\"url(#s)\"/><rect y=\"520\" width=\"1280\" height=\"200\" fill=\"#2d3b2a\"/><circle cx=\"980\" cy=\"160\" r=\"70\" fill=\"#f3d27a\"/><rect x=\"560\" y=\"360\" width=\"160\" height=\"160\" fill=\"#4a3a2a\"/><rect x=\"40\" y=\"40\" width=\"300\" height=\"24\" rx=\"4\" fill=\"#c33\"/><text x=\"40\" y=\"110\" fill=\"#fff\" font-size=\"28\" font-family=\"sans-serif\">Objective: find the key</text></svg>",
+          "contentType": "image/svg+xml"
+         },
+         {
+          "url": "**/api/conversations/c401",
+          "method": "GET",
+          "json": {
+           "id": "c401",
+           "projectId": null,
+           "title": "🎮 Hollow Knight",
+           "kind": "chat",
+           "modelId": "qwen3",
+           "mode": "ask",
+           "createdAt": {
+            "$ago": "20m"
+           },
+           "updatedAt": {
+            "$ago": "2m"
+           },
+           "messageCount": 2,
+           "session": {
+            "id": "c401",
+            "status": "idle",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "pendingApprovals": [],
+            "pendingQuestions": [],
+            "canUndo": false,
+            "grants": [],
+            "queued": []
+           },
+           "events": [
+            {
+             "seq": 1,
+             "at": {
+              "$ago": "6m"
+             },
+             "type": "user",
+             "text": "מה עושים כאן?"
+            },
+            {
+             "seq": 2,
+             "at": {
+              "$ago": "6m"
+             },
+             "type": "assistant",
+             "turn": 1,
+             "text": "1. לך שמאלה עד הארגז.\n2. הזז אותו מתחת לחלון.\n3. קפוץ ממנו פנימה — המפתח על השולחן."
+            }
+           ]
+          }
+         },
+         {
+          "url": "**/api/conversations/c401/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+         },
+         {
+          "url": "**/api/conversations/c401/helpers",
+          "json": {
+           "runs": [],
+           "agents": []
+          }
+         },
+         {
+          "url": "**/api/timers*",
+          "json": {
+           "timers": []
+          }
+         }
+        ],
+        "steps": [
+         {
+          "wait": ".game-helper .game-load"
+         },
+         {
+          "waitMs": 600
+         }
+        ]
+       }
+      ]
+     }

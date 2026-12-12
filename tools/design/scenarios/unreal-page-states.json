@@ -800,9 +800,45 @@
      "top": ".ue-list"
     },
     {
-     "waitMs": 600
-    }
-   ]
-  }
- ]
-}
+            "waitMs": 600
+          }
+         ]
+        },
+        {
+         "id": "UnrealPageHiddenPause",
+         "title": "כשהחלון מוסתר, ה-polling של /api/unreal נעצר (whenHidden: pause); אין שינוי במראה, רק חיסכון בבקשות ברקע",
+         "titleEn": "When the window is hidden, /api/unreal polling pauses (whenHidden: pause); no visual change, only fewer background requests",
+         "route": "#/unreal",
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "height": {
+          "desktop": 1000,
+          "phone": 1600
+         },
+         "mocks": [
+          {
+           "url": "**/api/unreal",
+           "method": "GET",
+           "json": {
+            "connected": true,
+            "project": "DoorGame",
+            "engineVersion": "5.8",
+            "queued": 0,
+            "offline": false
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": ".ue-page .ue-list"
+          },
+          {
+           "waitMs": 600
+          }
+         ]
+        }
+       ]
+      }
