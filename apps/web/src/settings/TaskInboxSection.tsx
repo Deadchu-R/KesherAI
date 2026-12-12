@@ -143,7 +143,7 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st?.used ?? 0})`, `Daily limit (today ${st?.used ?? 0})`)}</span>
         <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-GhostCLI", "GhostCLI daily limit")}>
-          {[...new Set([10, 20, 30, 50, 80, 120, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
+          {[...new Set([10, 30, 80, 120, 200, 300, 500, 1000, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </label>
       <label className="row wrap small">

@@ -83,7 +83,7 @@ export interface GhostcliSettings {
 }
 
 /** GhostCLI's defaults: on, 30 tasks a day, the relay's own best-first order, only at its good hours. */
-export const GHOSTCLI_DEFAULTS: GhostcliSettings = { enabled: true, dailyCap: 30, models: [], goodHoursOnly: true, parallel: 3 };
+export const GHOSTCLI_DEFAULTS: GhostcliSettings = { enabled: true, dailyCap: 300, models: [], goodHoursOnly: true, parallel: 3 };
 
 /**
  * Settings > Task inbox > Gemini code (config `taskInbox.geminiCode`): the user's free AI Studio Gemini key (the one the

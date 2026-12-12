@@ -608,7 +608,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         }
         if (o.dailyCap !== undefined) {
           const n = Number(o.dailyCap);
-          if (!Number.isInteger(n) || n < 0 || n > 200) throw new Error("The GhostCLI daily limit must be 0–200.");
+          if (!Number.isInteger(n) || n < 0 || n > 1000) throw new Error("The GhostCLI daily limit must be 0–1000.");
           gc.dailyCap = n;
         }
         if (o.models !== undefined) {
