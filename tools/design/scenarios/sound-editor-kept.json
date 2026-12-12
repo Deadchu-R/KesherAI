@@ -1,0 +1,21 @@
+{
+  "group": "עורכים · Editors",
+  "now": "2026-12-12T14:51:00Z",
+  "boards": [
+    {
+      "id": "SoundEditorKeptEdit",
+      "title": "עורך הסאונד: עריכה לא גמורה נשמרת מקומית וחוזרת אחרי נפילה או רענון; הייצוא מוחק את השמירה רק כשהקובץ החדש נשלח בהצלחה",
+      "titleEn": "Sound editor: an unfinished edit is kept locally and restored after a drop or reload; export clears the kept edit only once the new file is sent",
+      "route": "#/p/sound-editor/editor?c=c1",
+      "height": {
+        "desktop": 760,
+        "phone": 844
+      },
+      "steps": [
+        {
+          "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .me-tools"
+        }
+      ]
+    }
+  ]
+}
