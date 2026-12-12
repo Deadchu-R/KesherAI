@@ -491,9 +491,101 @@
      "click": ".standin-projects button >> nth=0"
     },
     {
-     "wait": ".standin-scenes"
-    }
-   ]
-  }
- ]
-}
+           "wait": ".standin-scenes"
+          }
+         ]
+        },
+        {
+         "id": "StandInScenesOwnerLocks",
+         "title": "סצנה בלי Godot עם נעילות בעלים: צ׳יפ 🔒 דנה על level1.tscn ו\"Free\" על האחרות, הבעלים יכול לקחת שליטה ולשחרר",
+         "titleEn": "A scene without Godot with owner locks: 🔒 Dana chip on level1.tscn and \"Free\" on others, owner can take over and release",
+         "route": "#/godot",
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "height": {
+          "desktop": 1000,
+          "phone": 1400
+         },
+         "locale": "he",
+         "mocks": [
+          {
+           "url": "**/api/godot",
+           "json": {
+            "connected": false,
+            "editors": []
+           }
+          },
+          {
+           "url": "**/api/game-projects",
+           "json": {
+            "projects": [
+             {
+              "kind": "godot",
+              "name": "Platformer",
+              "path": "C:\\Games\\Platformer",
+              "engine": "4.5"
+             }
+            ]
+           }
+          },
+          {
+           "url": "**/api/godot/scenes?*",
+           "json": {
+            "scenes": [
+             "res://levels/level1.tscn",
+             "res://levels/level2.tscn",
+             "res://ui/main_menu.tscn"
+            ],
+            "sizes": {
+             "res://levels/level1.tscn": 184320,
+             "res://levels/level2.tscn": 2202009,
+             "res://ui/main_menu.tscn": 40960
+            }
+           }
+          },
+          {
+           "url": "**/api/projects",
+           "json": [
+            {
+             "id": "p1",
+             "workspace": "C:\\Games\\Platformer"
+            }
+           ]
+          },
+          {
+           "url": "**/api/projects/p1/locks",
+           "json": {
+            "locks": [
+             {
+              "key": "levels/level1.tscn",
+              "owner": "דנה",
+              "color": 3,
+              "takenAt": 1797037140000,
+              "expiresAt": 1797037440000
+             }
+            ]
+           }
+          }
+         ],
+         "steps": [
+          {
+           "local": {
+            "key": "kesher-token",
+            "value": "design"
+           }
+          },
+          {
+           "wait": ".standin-projects button"
+          },
+          {
+           "click": ".standin-projects button >> nth=0"
+          },
+          {
+           "wait": ".standin-scenes"
+          }
+         ]
+        }
+       ]
+      }
