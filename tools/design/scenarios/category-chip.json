@@ -228,21 +228,130 @@
   }
  ],
  "boards": [
-  {
-   "id": "CategoryChipList",
-   "title": "תיבת משימות › תג הקטגוריה בכל שורה: \"9 טלפון ורכז\", \"0a אוטונומיה\", ✎ לקטגוריה שנבחרה ידנית",
-   "titleEn": "Task inbox › the category chip on each row: \"9 phone & hub\", \"0a autonomy\", ✎ on one picked by hand",
-   "route": "#/task-inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1100,
-    "phone": 1800
-   },
-   "mocks": [
+     {
+      "id": "CategoryChipListOld",
+      "title": "לפני: תג הקטגוריה דרש שדות חובה; משימה בלי paths/check הייתה קורסת",
+      "titleEn": "Before: the category chip required fields; a task without paths/check would crash",
+      "route": "#/task-inbox",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 1100, "phone": 1800 },
+      "note": "המבנה הישן לפני commit 5bcb2dd; השדות allowedPaths ו-check היו חובה.",
+      "mocks": [],
+             "steps": []
+            },
+            {
+             "id": "CategoryChipOptionalFields",
+             "title": "תיבת משימות › שבב הקטגוריה עובד גם כש-allowedPaths ו-check חסרים (לאחר commit 5bcb2dd)",
+             "titleEn": "Task inbox › the category chip works when allowedPaths and check are missing (after commit 5bcb2dd)",
+             "route": "#/task-inbox",
+             "viewports": ["desktop", "phone"],
+             "locale": "he",
+             "height": { "desktop": 900, "phone": 1400 },
+             "mocks": [
+              {
+               "url": "**/api/task-inbox",
+               "method": "GET",
+               "json": {
+                "settings": {
+                 "enabled": true,
+                 "paused": false,
+                 "repo": "D:/Projects/KesherAI",
+                 "branch": "kesher-inbox",
+                 "fetchMinutes": 10,
+                 "dailyCap": 10,
+                 "maxMinutes": 30,
+                 "model": "",
+                 "allowedPaths": ["apps/web/", "packages/shared/"],
+                 "forbiddenPaths": ["packages/core/src/secrets/"],
+                 "commands": ["pnpm -s typecheck", "pnpm -s test"],
+                 "notWhileGame": true,
+                 "notWhileEditor": false,
+                 "gpuBusyPercent": 0
+                },
+                "today": { "date": "2026-12-12", "used": 4 },
+                "busy": { "free": true, "reasons": [] },
+                "runHere": true,
+                "project": "KesherAI",
+                "lastFetch": { "$agoMs": "1m" },
+                "tasks": [
+                 {
+                  "executor": "auto",
+                  "risk": "low",
+                  "base": "main",
+                  "from": "claude",
+                  "id": "t-0519",
+                  "title": "משימה בלי paths או check (השדות אופציונליים)",
+                  "goal": "להראות שהשבב לא קורס כשחסרים שדות",
+                  "status": "queued",
+                  "runBy": "local",
+                  "branch": "local/t-0519",
+                  "category": "9"
+                 },
+                 {
+                  "executor": "auto",
+                  "risk": "low",
+                  "base": "main",
+                  "allowedPaths": ["apps/web/"],
+                  "from": "claude",
+                  "id": "t-0518",
+                  "title": "להוסיף סינון לפי תאריך ביומן השימוש",
+                  "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+                  "status": "running",
+                  "runBy": "ghostcli",
+                  "branch": "gcli/t-0518",
+                  "modelUsed": "GhostCLI · claude-opus-5-5",
+                  "startedAt": { "$agoMs": "9m" },
+                  "plan": [
+                   { "content": "לקרוא את הדף", "status": "completed" },
+                   { "content": "להוסיף בורר תאריכים", "status": "in_progress" }
+                  ],
+                  "category": "9"
+                 },
+                 {
+                  "executor": "auto",
+                  "risk": "low",
+                  "base": "main",
+                  "check": "pnpm -s typecheck",
+                  "from": "claude",
+                  "id": "t-0517",
+                  "title": "לתקן גלילה ברשימת ההורדות בטלפון",
+                  "goal": "לתקן גלילה ברשימת ההורדות בטלפון",
+                  "status": "done",
+                  "runBy": "antigravity",
+                  "branch": "agy/t-0517",
+                  "modelUsed": "Gemini 3 Pro",
+                  "startedAt": { "$agoMs": "80m" },
+                  "endedAt": { "$agoMs": "62m" },
+                  "pushed": true,
+                  "headSha": "4f1c2a9e0b7d",
+                  "category": "0a",
+                  "categoryManual": true
+                 }
+                ]
+               }
+              }
+             ],
+             "steps": [
+              { "wait": ".tinbox-cat" },
+              { "waitMs": 300 }
+             ]
+            },
+            {
+             "id": "CategoryChipList",
+      "title": "תיבת משימות › תג הקטגוריה בכל שורה: \"9 טלפון ורכז\", \"0a אוטונומיה\", ✎ לקטגוריה שנבחרה ידנית",
+      "titleEn": "Task inbox › the category chip on each row: \"9 phone & hub\", \"0a autonomy\", ✎ on one picked by hand",
+      "route": "#/task-inbox",
+      "viewports": [
+       "desktop",
+       "phone"
+      ],
+      "locale": "he",
+      "height": {
+       "desktop": 1100,
+       "phone": 1800
+      },
+      "mocks": [
     {
      "url": "**/api/task-inbox",
      "method": "GET",
