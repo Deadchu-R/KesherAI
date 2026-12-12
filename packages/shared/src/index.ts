@@ -6,6 +6,7 @@
  */
 export * from "./categories.js";
 export * from "./models.js";
+export * from "./provider-registry.js";
 export * from "./model-fit.js";
 export * from "./model-recommend.js";
 export * from "./pick-source.js";

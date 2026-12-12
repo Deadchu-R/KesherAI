@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import { isOwnNetworkUrl, setOwnTailnet } from "@kesher/providers";
-import { branding } from "@kesher/shared";
+import { WorkspaceConfidentialitySchema, branding } from "@kesher/shared";
 import { migrateGameMode } from "./heavy-app.js";
 import { migrateCpuSafety } from "./cpu-safety.js";
 
@@ -944,6 +944,12 @@ export const KesherConfigSchema = z.object({
   privacy: z.object({
     mode: z.enum(["ask", "auto-hide", "block-training-providers"]).default("ask"),
     neverSend: z.array(z.string().max(200)).max(200).default([]),
+    /**
+     * The workspace's confidentiality (shared models.ts): on `Private` and `Proprietary` the policy gate
+     * (shared provider-registry.ts) refuses every route whose terms allow training on prompts. Unset: not
+     * restricted.
+     */
+    confidentiality: WorkspaceConfidentialitySchema.optional(),
     /** The user's own Tailscale network (`tail1234.ts.net`, see shared own-tailnet.ts): only its `*.ts.net` machines count as their own network. */
     ownTailnet: z.string().max(80).optional(),
   }).default({ mode: "ask", neverSend: [] }),

@@ -8,7 +8,7 @@
  * - An unattended run (task inbox, self-work) whose hit is in a file the agent read stops with a "privacy skip": the
  *   task moves to a model that does not train, so placeholders are never written back into the code it edits.
  */
-import { LEAK_LABEL, leakSummary, looksFakeKey, privacyModeOf, redactLeaks, trainingRiskOf, type AgentMessage, type LeakContext, type LeakHit, type PrivacyMode } from "@kesher/shared";
+import { LEAK_LABEL, PROVIDER_REGISTRY, leakSummary, looksFakeKey, parseModelId, privacyModeOf, redactLeaks, routeAllowedForWorkspace, trainingRiskOf, type AgentMessage, type LeakContext, type LeakHit, type PrivacyMode, type ProviderRouteDecision, type WorkspaceConfidentiality } from "@kesher/shared";
 
 /** What the guard needs from the server: the user's settings and this computer's user name and home folder. */
 export interface PrivacyGuardSource {
@@ -16,6 +16,8 @@ export interface PrivacyGuardSource {
   neverSend: readonly string[];
   username?: string;
   home?: string;
+  /** The workspace's confidentiality; `Private` and `Proprietary` turn on the provider registry's policy gate. */
+  confidentiality?: WorkspaceConfidentiality;
 }
 
 let source: (() => PrivacyGuardSource) | undefined;
@@ -40,6 +42,21 @@ export const PRIVACY_ERROR = "Privacy guard:";
 
 /** Whether an error message is the guard's "this file must not go to a training service" for an unattended run. */
 export const isPrivacySkip = (message: string): boolean => message.startsWith(`${PRIVACY_ERROR} skip`);
+
+/**
+ * The provider registry's policy gate for this route (shared provider-registry.ts): only a restricted workspace
+ * (`Private`, `Proprietary`) can refuse a route, and then only when its terms allow training on prompts or the
+ * registry has no facts for it.
+ *
+ * @param modelId - The model the request goes to (`<connection>/<model>`).
+ * @returns The gate's decision; allowed when no confidentiality is set or the id is not a route.
+ */
+function routeGate(modelId: string): ProviderRouteDecision {
+  const level = source?.()?.confidentiality;
+  if (!level) return { ok: true };
+  if (modelId.indexOf("/") <= 0) return { ok: true };
+  return routeAllowedForWorkspace(PROVIDER_REGISTRY, parseModelId(modelId), level);
+}
 
 /** Told to the model once something was hidden, so it never writes a placeholder back into a file. */
 const HIDDEN_NOTE =
@@ -88,6 +105,8 @@ function describe(hits: readonly LeakHit[]): string {
  * @throws Error starting with {@link PRIVACY_ERROR} when the request must not be sent.
  */
 export function guardMessages(modelId: string, messages: readonly AgentMessage[], opts: { unattended?: boolean } = {}): { messages: AgentMessage[]; hidden: number } {
+  const gate = routeGate(modelId);
+  if (!gate.ok) throw new Error(`${PRIVACY_ERROR} this route may not be used for this workspace. ${gate.why} Pick a model the registry allows, or lower Settings › Privacy › confidentiality.`);
   if (!trainingRiskOf(modelId)) return { messages: [...messages], hidden: 0 };
   const { mode, ctx } = privacyContext();
   const all: LeakHit[] = [];
