@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { graphName, loadMaterialDoc, materialGraphTool } from "./material-graph-tool.js";
+import { canSymlink, NO_SYMLINK } from "./test-utils.js";
 
 const api = await loadMaterialDoc(join(import.meta.dirname, "../../../plugins/model-editor/ui/material-doc.js"));
 const out = (r: unknown) => (r as { output: string; isError?: boolean });
@@ -60,7 +61,7 @@ test("it needs approval (it writes), and says what it will write", async () => {
   } finally { await t.done(); }
 });
 
-test("a Windows device name is never a file name, and a linked export folder is refused", async () => {
+test("a Windows device name is never a file name, and a linked export folder is refused", { skip: !(await canSymlink()) && NO_SYMLINK }, async () => {
   assert.equal(graphName("NUL"), "NUL_");
   assert.equal(graphName("com1"), "com1_");
   assert.equal(graphName("Console"), "Console");

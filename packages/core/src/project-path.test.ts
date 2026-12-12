@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { folderOf, nativeProjectFile, normalizePath, projectFileInFolder, samePath } from "./project-path.js";
+import { canSymlink, NO_SYMLINK } from "./test-utils.js";
 
 test("Unreal 4's forward-slash project file matches the scan's Windows folder", () => {
   const file = "C:/Users/someone/OneDrive/Documents/Unreal Projects/ForMigration/ForMigration.uproject";
@@ -20,7 +21,7 @@ test("paths are compared whatever their slashes, case (Windows) and trailing sla
   assert.equal(nativeProjectFile("C:/g/P/P.uproject"), "C:\\g\\P\\P.uproject");
 });
 
-test("a link to the same folder counts as the same place", async () => {
+test("a link to the same folder counts as the same place", { skip: !(await canSymlink()) && NO_SYMLINK }, async () => {
   const { mkdtempSync, symlinkSync, mkdirSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");

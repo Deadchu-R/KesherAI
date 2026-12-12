@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkAddedFile, explainPrompt, inboxRunLines, isInside, LogReader, readTail, selfWorkLines, summaryPrompt, usageLines } from "./log-reader.js";
 import { parseLog } from "./log-parse.js";
+import { canSymlink, NO_SYMLINK } from "./test-utils.js";
 
 test("isInside: Windows paths in any case and slash; no escape with .. or a sibling prefix", () => {
   assert.equal(isInside("C:\\Users\\me", "c:/users/ME/AppData/x.log", "win32"), true);
@@ -17,7 +18,7 @@ test("isInside: Windows paths in any case and slash; no escape with .. or a sibl
   assert.equal(isInside("/home/me", "/etc/passwd", "linux"), false);
 });
 
-test("added files: inside home only, real files, not keys, not binary, links resolved", async () => {
+test("added files: inside home only, real files, not keys, not binary, links resolved", { skip: !(await canSymlink()) && NO_SYMLINK }, async () => {
   const base = await mkdtemp(join(tmpdir(), "kesher-logs-"));
   try {
     const home = join(base, "home");

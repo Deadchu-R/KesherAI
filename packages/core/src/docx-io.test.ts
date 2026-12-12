@@ -8,6 +8,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { DocStore } from "./docs.js";
 import { docxLossyFeatures, guardDocxPath, imageInfo, isRtlText } from "./docx-io.js";
 import { docxTools, exportDocx, importDocx, saveDocx, type DocxDeps } from "./docx-service.js";
+import { canSymlink, NO_SYMLINK } from "./test-utils.js";
 
 /** A real 3x2 red PNG, made here. */
 function png(): Uint8Array {
@@ -131,7 +132,7 @@ test("an upload comes in without a source path; a Markdown document exports as a
   }
 });
 
-test("path guard: only absolute .docx paths inside the allowed folders; links out are refused", async () => {
+test("path guard: only absolute .docx paths inside the allowed folders; links out are refused", { skip: !(await canSymlink()) && NO_SYMLINK }, async () => {
   const t = await setup();
   try {
     await writeFile(join(t.dir, "secret.docx"), "x");

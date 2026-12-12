@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { canSymlink, NO_SYMLINK } from "./test-utils.js";
 import {
   WebBuilds, buildHeaders, detectThreads, godotWebExportArgs, godotWebPreset, parseRange, playerPage, resolveBuildFile, typeOf, unityWebBuildArgs,
 } from "./web-builds.js";
@@ -45,7 +46,7 @@ test("ranges: one range, open end, suffix, and what cannot be met", () => {
   assert.equal(parseRange(undefined, 1000), undefined);
 });
 
-test("a build folder must be inside the project and have an index.html", async () => {
+test("a build folder must be inside the project and have an index.html", { skip: !(await canSymlink()) && NO_SYMLINK }, async () => {
   const { proj, out, outside } = await project();
   const b = new WebBuilds();
   const one = await b.register(proj, "Builds/Web");
@@ -61,7 +62,7 @@ test("a build folder must be inside the project and have an index.html", async (
   assert.equal(b.get("not-an-id"), undefined);
 });
 
-test("files: no ../, no symlinks out, a folder gives its index.html, never a listing", async () => {
+test("files: no ../, no symlinks out, a folder gives its index.html, never a listing", { skip: !(await canSymlink()) && NO_SYMLINK }, async () => {
   const { out, outside } = await project();
   await symlink(outside, join(out, "escape"), "dir");
   await symlink(join(outside, "secret.txt"), join(out, "s.txt"));
