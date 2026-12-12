@@ -332,6 +332,8 @@ export const KesherConfigSchema = z.object({
       branch: z.string().max(60).default("kesher-inbox"),
       fetchMinutes: z.number().int().min(1).max(120).default(5),
       dailyCap: z.number().int().min(0).max(500).default(10),
+      // Checks run after every code task on top of its own (12.12: a night's merges broke typecheck and lint).
+      baseCheck: z.string().max(200).default("pnpm -s typecheck && pnpm -s lint"),
       // OpenCode Go (inbox-runner.ts): the flat coding plan that takes S/M code tasks while Antigravity is out.
       opencode: z
         .object({

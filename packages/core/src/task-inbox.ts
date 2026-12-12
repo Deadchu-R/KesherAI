@@ -155,6 +155,27 @@ export function fileCap(spec: Pick<InboxTaskSpec, "size" | "maxFiles" | "risk" |
   return Math.max(spec.maxFiles, SELF_WORK_FILES[taskSize(spec)]);
 }
 
+/** The checks every code task gets on top of its own, by default (Settings > Task inbox > baseCheck; 12.12: 13 of ~46
+ * GhostCLI branches merged in one night broke typecheck, lint or tests and were reverted, because a task made from a
+ * research report has no check of its own). */
+export const BASE_CODE_CHECK = "pnpm -s typecheck && pnpm -s lint";
+
+/**
+ * The check KesherAI runs after a task: its own check, then the base checks for a code task (not research or design)
+ * that its own check does not already run.
+ *
+ * @param spec - The task.
+ * @param base - The base checks (`a && b`; empty: none).
+ * @returns The check text, `a && b`; empty when nothing is run.
+ */
+export function runCheckOf(spec: Pick<InboxTaskSpec, "check" | "kind">, base = ""): string {
+  const own = (spec.check ?? "").trim();
+  if (spec.kind === "research" || spec.kind === "design") return own;
+  const parts = own.split("&&").map((p) => p.trim()).filter(Boolean);
+  for (const b of base.split("&&").map((p) => p.trim()).filter(Boolean)) if (!parts.includes(b)) parts.push(b);
+  return parts.join(" && ");
+}
+
 /**
  * A task's size: its own `size`, else a guess from its limits (at most 3 files and low risk: S; over 30 files: L; else M).
  *
@@ -437,7 +458,7 @@ export function resultFileText(t: InboxTaskView, checkTail = ""): string {
  * @param s - The task (with its handoff, when it continues another agent's work).
  * @param branch - Its work branch.
  */
-export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string): string {
+export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string, baseCheck = ""): string {
   if (s.kind === "research") return researchPrompt(s, branch);
   return (s.handoff ? handoffPromptHead(s.handoff) : "") + [
     `You are working on one task in this folder, a git worktree on the branch ${branch}. Read AGENTS.md first and follow it.`,
@@ -457,7 +478,7 @@ export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "n
     ...(s.readFirst ? ["", `Read first:\n${s.readFirst}`] : []),
     ...(s.acceptance ? ["", `Acceptance:\n${s.acceptance}`] : []),
     ...(s.outOfScope ? ["", `Out of scope:\n${s.outOfScope}`] : []),
-    ...(s.check ? ["", `Check: ${s.check}`] : []),
+    ...(runCheckOf(s, baseCheck) ? ["", `Check${baseCheck ? " (KesherAI runs it after you, and a failure keeps the task from done)" : ""}: ${runCheckOf(s, baseCheck)}`] : []),
     ...(s.report ? ["", `Report:\n${s.report}`] : []),
     "</task>",
   ].join("\n");

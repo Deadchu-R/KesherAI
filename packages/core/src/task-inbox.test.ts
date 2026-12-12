@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, runCheckOf, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
 
 const FILE = `---
 id: c-20261119-04
@@ -238,4 +238,14 @@ test("fileCap: a task made from a research report may change more files than its
   assert.equal(fileCap({ ...base, size: "S", maxFiles: 50, from: "self-work" }), 50, "a bigger saved cap stays");
   assert.equal(fileCap({ ...base, size: "S", maxFiles: 3 }), 3, "a task the user wrote keeps its cap");
   assert.equal(fileCap({ ...base, kind: "design", size: "S", maxFiles: 3, from: "self-work" }), 3, "design keeps its cap");
+});
+
+test("runCheckOf: a code task gets the base checks after its own check; research and design keep theirs", () => {
+  const base = "pnpm -s typecheck && pnpm -s lint";
+  assert.equal(runCheckOf({ check: "" }, base), base, "no check of its own");
+  assert.equal(runCheckOf({ check: "node --test a.test.ts", kind: "code" }, base), `node --test a.test.ts && ${base}`);
+  assert.equal(runCheckOf({ check: "pnpm -s lint && pnpm -s typecheck" }, base), "pnpm -s lint && pnpm -s typecheck", "not twice");
+  assert.equal(runCheckOf({ check: "", kind: "research" }, base), "");
+  assert.equal(runCheckOf({ check: "ls", kind: "design" }, base), "ls");
+  assert.equal(runCheckOf({ check: "ls" }), "ls", "no base set: only its own");
 });
