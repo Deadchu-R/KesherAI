@@ -367,7 +367,8 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
         const project = s.library.getProject(g.projectId)?.name ?? "";
         void s.notifier.send({ title: "KesherAI: a guest", body: `${who} opened the scene ${sc.scene.split("/").pop()} in "${project}" with you (${g.role === "edit" ? "can select" : "watching"}).`, tags: ["busts_in_silhouette"] }).catch(() => undefined);
       }
-      return { others: r.others, ...(refused.length ? { refused } : {}) };
+      // Guests see who is dragging what (the chips) too; they never write.
+      return { others: r.others, drags: rooms.edits.locks(sc.room), ...(refused.length ? { refused } : {}) };
     } catch (e) {
       return failed(reply, e);
     }
