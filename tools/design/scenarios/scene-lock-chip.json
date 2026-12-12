@@ -752,93 +752,95 @@
    ]
   },
   {
-   "id": "SceneLockChipOwner",
-   "title": "נעילת סצנה אצל הבעלים (Godot › סצנה בלי Godot): \"🔒 דנה\" עם \"קח שליטה\" ו\"שחרר\"",
-   "titleEn": "Scene lock for the owner (Godot › A scene without Godot): \"🔒 Dana\" with \"Take over\" and \"Release\"",
-   "route": "#/godot",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "height": {
-    "desktop": 1000,
-    "phone": 1400
-   },
-   "locale": "he",
-   "mocks": [
-    {
-     "url": "**/api/godot",
-     "json": {
-      "connected": false,
-      "editors": []
-     }
-    },
-    {
-     "url": "**/api/game-projects",
-     "json": {
-      "projects": [
-       {
-        "kind": "godot",
-        "name": "Platformer",
-        "path": "C:\\Games\\Platformer"
-       }
-      ]
-     }
-    },
-    {
-     "url": "**/api/godot/scenes?*",
-     "json": {
-      "scenes": [
-       "res://levels/level1.tscn",
-       "res://levels/level2.tscn"
-      ],
-      "sizes": {
-       "res://levels/level1.tscn": 184320,
-       "res://levels/level2.tscn": 92160
+       "id": "SceneLockChipOwner",
+       "title": "נעילת סצנה אצל הבעלים (Godot): \"🔒 דנה\" עם \"קח שליטה\" ו\"שחרר\", או \"פנויה\" עם \"נעל לעריכה\"",
+       "titleEn": "Scene lock for the owner (Godot): \"🔒 Dana\" with \"Take over\" and \"Release\", or \"Free\" with \"Lock to edit\"",
+       "route": "#/godot",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "height": {
+        "desktop": 1000,
+        "phone": 1400
+       },
+       "locale": "he",
+       "mocks": [
+        {
+         "url": "**/api/godot",
+         "json": {
+          "connected": false,
+          "editors": []
+         }
+        },
+        {
+         "url": "**/api/game-projects",
+         "json": {
+          "projects": [
+           {
+            "kind": "godot",
+            "name": "Platformer",
+            "path": "C:\\Games\\Platformer"
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/godot/scenes?*",
+         "json": {
+          "scenes": [
+           "res://levels/level1.tscn",
+           "res://levels/level2.tscn"
+          ],
+          "sizes": {
+           "res://levels/level1.tscn": 184320,
+           "res://levels/level2.tscn": 92160
+          }
+         }
+        },
+        {
+         "url": "**/api/projects",
+         "json": [
+          {
+           "id": "p1",
+           "workspace": "C:\\Games\\Platformer"
+          }
+         ]
+        },
+        {
+         "url": "**/api/projects/p1/locks",
+         "json": {
+          "locks": [
+           {
+            "key": "levels/level1.tscn",
+            "owner": "דנה",
+            "color": 3,
+            "takenAt": 1797037140000,
+            "expiresAt": 1797037440000
+           }
+          ],
+          "you": "Owner",
+          "canEdit": true
+         }
+        }
+       ],
+       "steps": [
+        {
+         "local": {
+          "key": "kesher-token",
+          "value": "design"
+         }
+        },
+        {
+         "wait": ".standin-projects button"
+        },
+        {
+         "click": ".standin-projects button >> nth=0"
+        },
+        {
+         "wait": ".scene-lock"
+        }
+       ]
       }
-     }
-    },
-    {
-     "url": "**/api/projects",
-     "json": [
-      {
-       "id": "p1",
-       "workspace": "C:\\Games\\Platformer"
-      }
-     ]
-    },
-    {
-     "url": "**/api/projects/p1/locks",
-     "json": {
-      "locks": [
-       {
-        "key": "levels/level1.tscn",
-        "owner": "דנה",
-        "color": 3,
-        "takenAt": 1797037140000,
-        "expiresAt": 1797037440000
-       }
-      ]
-     }
-    }
-   ],
-   "steps": [
-    {
-     "local": {
-      "key": "kesher-token",
-      "value": "design"
-     }
-    },
-    {
-     "wait": ".standin-projects button"
-    },
-    {
-     "click": ".standin-projects button >> nth=0"
-    },
-    {
-     "wait": ".scene-lock"
-    }
-   ]
-  }
  ]
 }
