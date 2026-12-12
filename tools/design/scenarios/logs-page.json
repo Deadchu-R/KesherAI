@@ -850,12 +850,155 @@
    ]
   },
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "LogsPageInChat",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "LogsPageSegmentedTabs",
+       "title": "יומנים עם Segmented: תבניות / שורות / מיזוג במקום כפתורים נפרדים, והערת מקור ליד",
+       "titleEn": "Logs with Segmented: Patterns / Lines / Merge instead of separate buttons, and the source note beside",
+       "route": "#/logs",
+       "height": {
+        "desktop": 900,
+        "phone": 1400
+       },
+       "steps": [
+        {
+         "wait": ".logs-tabs .segmented"
+        },
+        {
+         "waitMs": 300
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "LogsIgnoredSurging",
+       "title": "יומנים: תבנית שהושתקה אבל מזנקת מציגה יחס, \"המשך להתעלם\" / \"הצג שורות\" / \"הפסק להתעלם\"",
+       "titleEn": "Logs: an ignored pattern that surges shows its ratio, Keep ignoring / Show lines / Stop ignoring",
+       "route": "#/logs",
+       "height": {
+        "desktop": 900,
+        "phone": 1500
+       },
+       "mocks": [
+        {
+         "url": "**/api/logs/patterns?*",
+         "method": "GET",
+         "json": {
+          "total": 4210,
+          "readTruncated": false,
+          "patterns": [
+           {
+            "id": "surge1",
+            "template": "Hub answered <num> for <path> (<num> ms)",
+            "level": "error",
+            "count": 214,
+            "first": {
+             "$agoMs": "23h"
+            },
+            "last": {
+             "$agoMs": "2m"
+            },
+            "trend": [
+             2,
+             3,
+             4,
+             3,
+             5,
+             6,
+             9,
+             14,
+             22,
+             38,
+             51,
+             57
+            ],
+            "rising": true,
+            "surging": true,
+            "surgeRatio": 3.4,
+            "sample": "Hub answered 502 for /api/board (30012 ms)",
+            "sampleLine": 18210,
+            "label": "ignore"
+           },
+           {
+            "id": "p2",
+            "template": "memory-watchdog: heap <num> free <num> of <num>",
+            "level": "info",
+            "count": 2870,
+            "first": {
+             "$agoMs": "1d"
+            },
+            "last": {
+             "$agoMs": "1m"
+            },
+            "trend": [
+             240,
+             238,
+             241,
+             239,
+             240,
+             242,
+             238,
+             240,
+             239,
+             241,
+             236,
+             236
+            ],
+            "rising": false,
+            "sample": "memory-watchdog: heap 612MB free 61.2GB of 95.8GB",
+            "sampleLine": 18341,
+            "label": "known"
+           }
+          ]
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".log-surge"
+        },
+        {
+         "waitMs": 300
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "LogsIgnoreEmitter",
+       "title": "יומנים: השתקת מקור בהקשה אחת וכפתור בטל השתקה בשורת התבנית",
+       "titleEn": "Logs: one-tap Ignore emitter and Unmute button on the pattern row",
+       "route": "#/logs",
+       "height": {
+        "desktop": 900,
+        "phone": 1500
+       },
+       "steps": [
+        {
+         "wait": ".log-pattern"
+        },
+        {
+         "waitMs": 300
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "LogsPageInChat",
    "title": "יומנים בתוך צ'אט: open_in_chat פותח את #/logs ככרטיס, ולחיצה פותחת את העמוד בפאנל הצד (בטלפון: גיליון)",
    "titleEn": "Logs inside a chat: open_in_chat shows #/logs as a card, and a tap opens the page in the side panel (a sheet on the phone)",
    "route": "#/c/c42",
