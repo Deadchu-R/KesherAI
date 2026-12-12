@@ -4,7 +4,8 @@
  "boards": [
   {
    "id": "ControlLiveBrowser",
-   "title": "טלפון: מה הסוכן עושה — דפדפן, אישור v2 ועצירה",
+   "title": "טלפון: מה הסוכן עושה — דפדפן, אישור v2 ועצירה (ריווח cc-card עודכן)",
+     "titleEn": "Phone: What the agent is doing — browser, approval v2 and stop (cc-card spacing updated)",
    "route": "#/watch",
    "height": {
     "desktop": 1100,
@@ -174,7 +175,8 @@
   },
   {
    "id": "ControlLiveComputer",
-   "title": "טלפון: מה הסוכן עושה — מחשב במצב אוטומטי, Chrome ומסך",
+   "title": "טלפון: מה הסוכן עושה — מחשב במצב אוטומטי, Chrome ומסך (cl-tabs gap 6px)",
+     "titleEn": "Phone: What the agent is doing — computer in auto mode, Chrome and screen (cl-tabs gap 6px)",
    "route": "#/watch",
    "height": {
     "desktop": 1100,
@@ -781,10 +783,116 @@
        "lastShot": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27960%27%20height%3D%27540%27%3E%3Crect%20width%3D%27960%27%20height%3D%27540%27%20fill%3D%27%231b1f2a%27/%3E%3Crect%20width%3D%27960%27%20height%3D%2744%27%20fill%3D%27%232a2f3d%27/%3E%3Ctext%20x%3D%2720%27%20y%3D%2729%27%20font-size%3D%2718%27%20fill%3D%27%23ddd%27%20font-family%3D%27sans-serif%27%3EEpic%20Games%20Launcher%3C/text%3E%3Crect%20x%3D%270%27%20y%3D%2744%27%20width%3D%27190%27%20height%3D%27496%27%20fill%3D%27%23232838%27/%3E%3Ctext%20x%3D%2724%27%20y%3D%2790%27%20font-size%3D%2716%27%20fill%3D%27%23fff%27%20font-family%3D%27sans-serif%27%3ELibrary%3C/text%3E%3Crect%20x%3D%27220%27%20y%3D%2780%27%20width%3D%27700%27%20height%3D%27120%27%20rx%3D%2710%27%20fill%3D%27%232b3346%27/%3E%3Ctext%20x%3D%27244%27%20y%3D%27130%27%20font-size%3D%2722%27%20fill%3D%27%23fff%27%20font-family%3D%27sans-serif%27%3EUnreal%20Engine%205.5.4%3C/text%3E%3Crect%20x%3D%27244%27%20y%3D%27150%27%20width%3D%27520%27%20height%3D%2714%27%20rx%3D%277%27%20fill%3D%27%233a4258%27/%3E%3Crect%20x%3D%27244%27%20y%3D%27150%27%20width%3D%27160%27%20height%3D%2714%27%20rx%3D%277%27%20fill%3D%27%232f8cff%27/%3E%3Ctext%20x%3D%27780%27%20y%3D%27162%27%20font-size%3D%2715%27%20fill%3D%27%23ccc%27%20font-family%3D%27sans-serif%27%3E31%25%3C/text%3E%3C/svg%3E",
        "startedAt": 0,
        "endedAt": 0
-      }
-     }
-    }
-   ]
-  }
- ]
-}
+               }
+              }
+             }
+            ]
+           },
+           {
+            "id": "CodeTabSnapshot",
+            "title": "משימות › קוד: סטטוס PR פתוחות/CI/מוזגו/מחכות לך, הגדרות מיזוג ושחרור (code-snapshot row)",
+            "titleEn": "Tasks › Code: open/CI/merged/needs-you PR snapshot, merge and release settings (code-snapshot row)",
+            "route": "#/task-inbox?gcode",
+            "viewports": ["desktop", "phone"],
+            "height": {"desktop": 1000, "phone": 1400},
+            "steps": [{"wait": ".code-tab"}, {"wait": ".code-snapshot"}],
+            "mocks": [
+             {
+              "url": "**/api/task-inbox/chat-code",
+              "method": "GET",
+              "json": {
+               "on": true,
+               "used": 4,
+               "dailyCap": 60,
+               "agents": [
+                {"letter": "E", "state": "idle", "lastSeenAt": {"$agoMs": "4m"}},
+                {"letter": "F", "state": "idle", "lastSeenAt": {"$agoMs": "1m"}},
+                {"letter": "G", "state": "holding", "lastSeenAt": {"$agoMs": "20m"}, "taskId": "c-20261212-05", "until": {"$inMs": "160m"}},
+                {"letter": "H", "state": "never"}
+               ],
+               "tasks": [],
+               "prs": {"open": 3, "ci": 1, "merged": 12, "waiting": 2},
+               "settings": {"prs": true, "autoMerge": true, "maxFiles": 4, "maxLines": 120, "release": "draft", "releaseAfter": 5, "releaseHours": 24}
+              }
+             }
+            ]
+           },
+           {
+            "id": "ResearchLibraryList",
+            "title": "ספריית מחקרים: רשימה עם תאריך, מקור, משימות, סיכום וחיפוש (research-item stack)",
+            "titleEn": "Research library: list with date, source, tasks, summary and search (research-item stack)",
+            "route": "#/research",
+            "viewports": ["desktop", "phone"],
+            "height": {"desktop": 900, "phone": 1300},
+            "steps": [{"wait": ".research-lib"}, {"wait": ".research-item"}],
+            "mocks": [
+             {
+              "url": "**/api/research",
+              "method": "GET",
+              "json": {
+               "items": [
+                {"id": "gemini-2026-12-12-control-gaps", "title": "Approved boards without a build task", "date": "2026-12-12", "source": "reader", "tasks": 8, "summary": "Close the gaps of boards 6, 7, 9-13; task for 8."},
+                {"id": "gemini-2026-11-29-image-cost", "title": "Image cost per provider", "date": "2026-11-29", "source": "reader", "tasks": 4, "summary": "OpenAI bills 32 px patches, Gemini a flat token count per image."}
+               ]
+              }
+             }
+            ]
+           },
+           {
+            "id": "ResearchAgentsSlots",
+            "title": "משימות › מחקרים: סוכני A–D ותור עם סידור (research-agent-slots)",
+            "titleEn": "Tasks › Research: agents A–D and queue with reorder (research-agent-slots)",
+            "route": "#/task-inbox?research",
+            "viewports": ["desktop", "phone"],
+            "height": {"desktop": 2300, "phone": 3600},
+            "steps": [{"wait": ".research-agents"}, {"wait": ".research-agent-slots"}],
+            "shot": ".research-agents",
+            "mocks": [
+             {
+              "url": "**/api/gemini-reader/agents",
+              "method": "GET",
+              "json": {
+               "on": true,
+               "agents": 4,
+               "leaseHours": 3,
+               "everyHours": 2,
+               "slots": [
+                {"agent": "A", "state": "working", "id": 51, "title": "KesherAI#51 Control card spacing", "since": {"$agoMs": "12m"}, "until": {"$inMs": "168m"}, "lastPullAt": {"$agoMs": "12m"}, "lastSubmitAt": {"$agoMs": "2h"}, "lastTitle": "KesherAI#50 Code tab snapshot"},
+                {"agent": "B", "state": "idle", "lastPullAt": {"$agoMs": "45m"}, "lastSubmitAt": {"$agoMs": "3h"}, "lastTitle": "KesherAI#49 Research library search"},
+                {"agent": "C", "state": "idle"},
+                {"agent": "D", "state": "idle"}
+               ],
+               "queue": [{"id": 52, "title": "KesherAI#52 Gemini connector trace", "topic": "Gemini connector trace", "state": "waiting"}],
+               "removed": [],
+               "prompts": []
+              }
+             }
+            ]
+           },
+           {
+            "id": "GeminiConnectorCard",
+            "title": "הגדרות › מחבר Gemini: כתובת MCP, מצב, שליחה אחרונה, ניסיונות חיבור (gemini-trace details)",
+            "titleEn": "Settings › Gemini connector: MCP address, status, last submission, connection attempts (gemini-trace details)",
+            "route": "#/settings/connectors",
+            "viewports": ["desktop", "phone"],
+            "height": {"desktop": 1000, "phone": 1400},
+            "steps": [{"wait": ".gemini-connector"}, {"click": ".gemini-trace summary"}, {"wait": ".gemini-trace-list"}],
+            "mocks": [
+             {
+              "url": "**/api/gemini-connector",
+              "method": "GET",
+              "json": {
+               "on": true,
+               "url": "https://example.com/mcp/gemini/abc123",
+               "saved": {"count": 14, "lastTitle": "KesherAI#51 Control card spacing"},
+               "hub": {"submissions": 14},
+               "trace": [
+                {"at": {"$ago": "8m"}, "status": 200, "tool": "kesher_submit_research", "agent": "A"},
+                {"at": {"$ago": "2h"}, "status": 401, "error": "Unauthorized", "tool": "kesher_submit_design"}
+               ]
+              }
+             }
+            ]
+           }
+          ]
+         }
