@@ -1,0 +1,14 @@
+{
+  "group": "זיכרון · Memory",
+  "boards": [
+    {
+      "id": "AppMemoriesCardRemoved",
+      "title": "כרטיס זיכרונות אפליקציה: הוסר לאחר ששוחזר (הקוד אינו קיים עוד)",
+      "titleEn": "App Memories Card: removed after revert (code no longer exists)",
+      "note": "The screen AppMemoriesCard.tsx was added in commit 38cc3c6 (SQLite app_memories store with category filters) and reverted in commit 8e825b8. No board is needed while the code is absent. If the feature returns, create boards for: empty state, loading skeleton, category filter chips, memory list rows, and the in-chat card variant — all per DESIGN_RULES.md.",
+      "viewports": ["phone"],
+      "height": { "phone": 400 },
+      "steps": []
+    }
+  ]
+}
