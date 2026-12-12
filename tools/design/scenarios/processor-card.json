@@ -1,0 +1,150 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-12T04:56:00Z",
+  "boards": [
+    {
+      "id": "ProcessorCardNew",
+      "title": "כרטיס מעבד חדש: מודלים כבויים כברירת מחדל, זיכרון אמיתי לכל llama-server, orphan reaper, דקות החלקה, מי טען מה",
+      "titleEn": "New processor card: models off by default, real memory per llama-server, orphan reaper, sliding idle minutes, who loaded what",
+      "route": "#/health",
+      "height": {
+        "desktop": 980,
+        "phone": 1180
+      },
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-12-12T04:56:00Z",
+              "drives": [{ "name": "C:", "freeBytes": 214748364800, "totalBytes": 1099511627776 }],
+              "kesher": [{ "name": "models", "bytes": 34359738368 }],
+              "windowsOld": false,
+              "restartPending": false,
+              "startup": [],
+              "ram": { "usedBytes": 34359738368, "totalBytes": 103079215104 },
+              "cpu": { "percent": 28, "temp": 64 },
+              "gpus": [{ "name": "NVIDIA GeForce RTX 3090", "temp": 48, "memUsedBytes": 4294967296, "memTotalBytes": 25769803776 }],
+              "uptimeHours": 6.3
+            },
+            "items": []
+          }
+        },
+        {
+          "url": "**/api/guard",
+          "json": {
+            "config": { "enabled": true, "maxCpuPercent": 85, "maxCpuTemp": 90, "resumeCpuTemp": 80, "cpuTempAuto": true },
+            "cpuLimits": { "tjmax": 95, "slowAt": 85, "stopAt": 90, "resumeAt": 80, "source": "table" },
+            "system": { "cpu": 28, "cpuTemp": 64 },
+            "cpuStage": "ok"
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": { "supported": true, "installed": true, "running": true, "version": "0.9.6", "task": true }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "available": true,
+            "roles": [
+              { "role": "watchdog", "model": "Qwen3.5-2B-Q4_K_M", "state": "loaded", "threads": 4, "queued": 0, "ramMb": 1920 },
+              { "role": "embeddings", "model": "Qwen3-Embedding-0.6B-Q8_0", "state": "loaded", "threads": 2, "queued": 0, "ramMb": 720 }
+            ],
+            "threadsBudget": 14,
+            "throttle": "none",
+            "settings": {
+              "keepLoaded": false,
+              "idleChat": 10,
+              "idleGate": 5,
+              "idleWatchdog": 5,
+              "idleTranslator": 8,
+              "idleEmbeddings": 12,
+              "unloadAfterMinutes": 20
+            },
+            "engine": "router",
+            "pinnable": true,
+            "running": 2,
+            "maxGenerating": 2,
+            "ramUsedMb": 2640,
+            "ramBudgetMb": 8192,
+            "procs": [
+              { "pid": 18432, "rssMb": 1920, "privateMb": 1880, "owner": "pool", "role": "watchdog", "model": "Qwen3.5-2B-Q4_K_M", "who": "מאגר המעבד", "why": "שומר ריצה", "since": 1733976960000 },
+              { "pid": 18504, "rssMb": 720, "privateMb": 700, "owner": "pool", "role": "embeddings", "model": "Qwen3-Embedding-0.6B-Q8_0", "who": "מאגר המעבד", "why": "חיפוש לפי משמעות", "since": 1733978400000 },
+              { "pid": 19112, "rssMb": 2100, "privateMb": 2040, "owner": "orphan", "model": "Llama-3.2-3B-Instruct-Q4_K_M", "who": null, "why": null, "since": 1733970000000 }
+            ]
+          }
+        },
+        { "url": "**/api/faults", "json": [] }
+      ]
+    },
+    {
+      "id": "ProcessorCardLegacy",
+      "title": "כרטיס מעבד ישן (לפני shared views): מודלים תמיד טעונים, זיכרון משוער, בלי orphan reaper, בלי who loaded",
+      "titleEn": "Legacy processor card (before shared views): models always loaded, estimated memory, no orphan reaper, no who loaded",
+      "route": "#/health",
+      "height": {
+        "desktop": 820,
+        "phone": 1020
+      },
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "note": "הלוח הזה מציג את המראה הקודם של הכרטיס, לפני המעבר ל-shared views ולמודלים שכבויים כברירת מחדל. הוא נשמר להשוואה בלבד.",
+      "noteEn": "This board shows the previous look of the card, before the move to shared views and models off by default. Kept for comparison only.",
+      "mocks": [
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-11-29T10:00:00Z",
+              "drives": [{ "name": "C:", "freeBytes": 214748364800, "totalBytes": 1099511627776 }],
+              "kesher": [{ "name": "models", "bytes": 34359738368 }],
+              "windowsOld": false,
+              "restartPending": false,
+              "startup": [],
+              "ram": { "usedBytes": 34359738368, "totalBytes": 103079215104 },
+              "cpu": { "percent": 34, "temp": 71 },
+              "gpus": [{ "name": "NVIDIA GeForce RTX 3090", "temp": 52, "memUsedBytes": 4294967296, "memTotalBytes": 25769803776 }],
+              "uptimeHours": 14.2
+            },
+            "items": []
+          }
+        },
+        {
+          "url": "**/api/guard",
+          "json": {
+            "config": { "enabled": true, "maxCpuPercent": 85, "maxCpuTemp": 90, "resumeCpuTemp": 80 },
+            "system": { "cpu": 34, "cpuTemp": 71 },
+            "cpuStage": "ok"
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": { "supported": true, "installed": true, "running": true, "version": "0.9.6", "task": true }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "available": true,
+            "roles": [
+              { "role": "watchdog", "model": "Qwen3.5-2B-Q4_K_M", "state": "loaded", "threads": 4, "queued": 0, "ramMb": 1900 },
+              { "role": "embeddings", "model": "Qwen3-Embedding-0.6B-Q8_0", "state": "loaded", "threads": 2, "queued": 0, "ramMb": 700 }
+            ],
+            "threadsBudget": 14,
+            "throttle": "none",
+            "settings": { "enabled": true, "maxGenerating": 2, "ramBudgetMb": 8192, "idleWatchdog": 5, "idleChat": 10, "pinCcd": true, "translatorDevice": "cpu" },
+            "engine": "router",
+            "pinnable": true,
+            "running": 1,
+            "maxGenerating": 2,
+            "ramUsedMb": 2600,
+            "ramBudgetMb": 8192
+          }
+        },
+        { "url": "**/api/faults", "json": [] }
+      ]
+    }
+  ]
+}
