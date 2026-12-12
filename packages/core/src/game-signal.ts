@@ -158,9 +158,9 @@ export class GameSignal {
 /**
  * Folders game stores install into. A program started from one counts as a game even when the store's list was read
  * before it was installed (the list is read every 10 minutes) or the store is not one KesherAI reads (Rockstar, GOG,
- * Ubisoft, EA, Battle.net, itch, Riot).
+ * Ubisoft, EA, Battle.net, itch, Riot), and any folder named `Games` (D:\\Games\\GTA6: not under a store folder).
  */
-const LIBRARY = /[\\/](steamapps[\\/]common|epic games|rockstar games|gog galaxy[\\/]games|gog games|ubisoft game launcher[\\/]games|ea games|electronic arts|battle\.net|blizzard|xboxgames|riot games|itch[\\/]apps|amazon games[\\/]library)[\\/]/i;
+const LIBRARY = /[\\/](steamapps[\\/]common|epic games|rockstar games|gog galaxy[\\/]games|gog games|ubisoft game launcher[\\/]games|ea games|electronic arts|battle\.net|blizzard|xboxgames|riot games|itch[\\/]apps|amazon games[\\/]library|games)[\\/]/i;
 
 /** The stores' own helpers in those folders: launchers, overlays, crash reporters, anti-cheat, browsers inside games. */
 const NOT_A_GAME = /launcher|helper|crash|report|service|update|overlay|easyanticheat|battleye|anticheat|socialclub|cefprocess|cefsubprocess|webhelper|redist|setup|install|uninst|unitycrash|vc_redist|dxsetup|steamerrorreporter|bootstrap/i;

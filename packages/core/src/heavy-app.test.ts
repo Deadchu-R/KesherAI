@@ -1,6 +1,7 @@
 import { test } from "node:test";
+import { GameSignal } from "./game-signal.js";
 import assert from "node:assert/strict";
-import { BACK_SHOW_MS, HeavyAppDetector, LightProfile, LIGHT_DEFAULTS, LIGHT_DEFAULTS_V1, RELOAD_DELAY_MS, migrateGameMode, heavyHits, heavyReasons, resolveThresholds, THRESHOLD_DEFAULTS, mergeLightSettings, parseGpuCounters, programKey, type HeavySnapshot, type LightProfileSettings } from "./heavy-app.js";
+import { BACK_SHOW_MS, HeavyAppDetector, LightProfile, LIGHT_DEFAULTS, LIGHT_DEFAULTS_V1, RELOAD_DELAY_MS, migrateGameMode, gameLogLine, heavyHits, heavyReasons, resolveThresholds, THRESHOLD_DEFAULTS, mergeLightSettings, parseGpuCounters, programKey, type HeavySnapshot, type LightProfileSettings } from "./heavy-app.js";
 
 const none: HeavySnapshot = { games: [] };
 /** The defaults with the old one-minute release, so the timings below stay as they were. */
@@ -458,4 +459,25 @@ test("a game at 27.6% 3D use with its memory known counts (MiniXS froze a game a
   const gpu = (vramMb: number, gpuPct: number) => ({ games: [], gpu: [{ name: "MiniXS.exe", vramMb, gpuPct }] });
   assert.deepEqual(heavyHits(gpu(4096, 27.6), {}), ["MiniXS"]);
   assert.deepEqual(heavyHits(gpu(4096, 5), {}), [], "idle: not a game");
+});
+
+test("a game by graphics use: models unload, local loads are refused even with the inbox switch off, one log line", async () => {
+  const calls: string[] = [];
+  const logs: string[] = [];
+  const signal = new GameSignal(() => 0);
+  const lp = new LightProfile({
+    settings: () => ({ ...LIGHT_DEFAULTS, pauseInbox: false, reloadWhenDone: false }),
+    now: () => 0,
+    look: async () => ({ games: [], gpu: [{ name: "GTA6", vramMb: 9000, gpuPct: 85 }] }),
+    signal,
+    schedule: () => () => undefined,
+    log: (l) => logs.push(l),
+    actions: { unloadGpu: async () => (calls.push("unload"), ["chat model"]), reloadGpu: async () => undefined },
+  });
+  await lp.tick();
+  await lp.tick();
+  assert.deepEqual(calls, ["unload"]);
+  assert.deepEqual([signal.active(), signal.blocksLocal()], [true, true]);
+  assert.ok(logs.includes("game: GTA6 (gpu 85%, vram 9000 MB) → local models unloaded (chat model)"), logs.join("\n"));
+  assert.equal(gameLogLine([{ app: "X", kind: "fullscreen" }], [], false), "game: X (fullscreen) → local models kept (unload is off)");
 });
