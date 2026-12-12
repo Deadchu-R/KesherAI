@@ -1,0 +1,86 @@
+{
+  "group": "סוכנים · Agents",
+  "mocks": [
+    {
+      "url": "**/api/autonomy/prs",
+      "json": {
+        "prs": [
+          {
+            "number": 1842,
+            "title": "0.6.41: surface budgets measured; PrRow leaves Code tab",
+            "url": "https://github.com/example/repo/pull/1842",
+            "executor": "Claude",
+            "size": "S",
+            "files": 3,
+            "lines": 48,
+            "stage": "needs-roee",
+            "ci": "success",
+            "stale": false,
+            "ageDays": 0,
+            "fixes": 0,
+            "reviewTries": 0,
+            "why": []
+          },
+          {
+            "number": 1839,
+            "title": "Fix provider usage reset label on phone",
+            "url": "https://github.com/example/repo/pull/1839",
+            "executor": "Gemini",
+            "size": "XS",
+            "files": 1,
+            "lines": 12,
+            "stage": "watching",
+            "ci": "pending",
+            "stale": false,
+            "ageDays": 1,
+            "fixes": 0,
+            "reviewTries": 0,
+            "why": ["ci-pending"]
+          },
+          {
+            "number": 1821,
+            "title": "Autonomy: retry plan when main moved",
+            "url": "https://github.com/example/repo/pull/1821",
+            "executor": "Claude",
+            "size": "M",
+            "files": 5,
+            "lines": 130,
+            "stage": "fixing",
+            "ci": "failure",
+            "stale": true,
+            "ageDays": 16,
+            "fixes": 1,
+            "reviewTries": 2,
+            "why": ["ci-failed", "review-comments"]
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "PrRowStates",
+      "title": "PrRow: שורת בקשת מיזוג עם שלב, CI, גודל ופעולות; עכשיו מחוץ ל-CodeTab כדי שה-surface לא יטען אותו",
+      "titleEn": "PrRow: one PR row with stage, CI, size and actions; now outside CodeTab so the autonomy surface does not load it",
+      "route": "#/task-inbox?autonomy",
+      "viewports": ["desktop", "phone"],
+      "steps": [
+        { "wait": ".code-pr" },
+        { "top": ".code-pr-needs-roee" }
+      ],
+      "height": { "desktop": 720, "phone": 900 }
+    },
+    {
+      "id": "PrRowStaleBar",
+      "title": "PrRow: פס 'ישנות' מופיע רק כשיש PR ישן עם CI שנכשל, וכפתור סוגר אחרי אישור",
+      "titleEn": "PrRow: stale bar appears only when a stale PR has failed CI, and its button closes after confirm",
+      "route": "#/task-inbox?autonomy",
+      "viewports": ["desktop", "phone"],
+      "steps": [
+        { "wait": ".code-stale-bar" },
+        { "top": ".code-stale-bar" }
+      ],
+      "height": { "desktop": 720, "phone": 900 }
+    }
+  ]
+}
