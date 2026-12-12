@@ -9,6 +9,20 @@ export interface Say {
 /** Where an update is: nothing running, or the step it is in. */
 export type UpdatePhase = "idle" | "checking" | "downloading" | "installing" | "error";
 
+/** What the Companion found out about the user's Claude Code CLI (`claude --version` + `claude auth status --json`). */
+export interface ClaudeCliHealth {
+  /** The program runs on this computer. */
+  installed: boolean;
+  /** Its version, from `claude --version`. */
+  version?: string;
+  /** Whether Claude Code itself says the user is signed in (undefined: its answer could not be read). */
+  signedIn?: boolean;
+  /** How the user signed in: their subscription, an API key (not a valid account for the chat) or none. */
+  account?: "subscription" | "api-key" | "none";
+  /** The subscription plan, when the CLI says it. */
+  plan?: string;
+}
+
 /** What the Companion reports about KesherAI and itself (the tray, the status page, the phone and Claude read it). */
 export interface CompanionStatus {
   /** When this reading was taken (ms). */
@@ -24,6 +38,8 @@ export interface CompanionStatus {
     /** The job KesherAI says it is busy with (a long scan), when it said. */
     busy?: string;
   };
+  /** The user's Claude Code CLI (install and login), checked in the background; absent until the first check ends. */
+  claude?: ClaudeCliHealth;
   /** Free space on the system drive (the one an update needs). */
   disk: { drive: string; freeBytes?: number; lowForUpdate: boolean };
   watchdog: { used: number; max: number; stoppedByUser: boolean };
