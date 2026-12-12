@@ -1186,34 +1186,70 @@
       ]
     },
     {
-      "id": "FailChipOpenEn",
-      "title": "צ'יפ כשלון פתוח באנגלית: \"Ours · path not allowed\" עם ההסבר והנתיב",
-      "titleEn": "A failure chip opened in English: \"Ours · path not allowed\" with the hint and the path",
-      "route": "#/task-inbox",
-      "viewports": [
-        "desktop",
-        "phone"
-      ],
-      "locale": "en",
-      "height": {
-        "desktop": 1000,
-        "phone": 1300
-      },
-      "mocks": [],
-      "steps": [
-        {
-          "wait": ".tinbox-row:has-text('t-0603') .fail-chip summary"
-        },
-        {
-          "click": ".tinbox-row:has-text('t-0603') .fail-chip summary"
-        },
-        {
-          "wait": ".fail-chip[open] p"
-        },
-        {
-          "top": ".tinbox-row:has-text('t-0603')"
-        }
-      ]
-    }
-  ]
-}
+            "id": "FailChipOpenEn",
+            "title": "צ'יפ כשלון פתוח באנגלית: \"Ours · path not allowed\" עם ההסבר והנתיב",
+            "titleEn": "A failure chip opened in English: \"Ours · path not allowed\" with the hint and the path",
+            "route": "#/task-inbox",
+            "viewports": [
+              "desktop",
+              "phone"
+            ],
+            "locale": "en",
+            "height": {
+              "desktop": 1000,
+              "phone": 1300
+            },
+            "mocks": [],
+            "steps": [
+              {
+                "wait": ".tinbox-row:has-text('t-0603') .fail-chip summary"
+              },
+              {
+                "click": ".tinbox-row:has-text('t-0603') .fail-chip summary"
+              },
+              {
+                "wait": ".fail-chip[open] p"
+              },
+              {
+                "top": ".tinbox-row:has-text('t-0603')"
+              }
+            ]
+          },
+          {
+            "id": "WhyFailResilience",
+            "title": "עמידות: סיכום ריק, משימות ישנות או relayed לא מפילות את הלוח — מצב טעינה ואין כשלונות מוצגים בבטחה",
+            "titleEn": "Resilience: empty summary, older or relayed task lists do not crash the panel — loading and no-failures states render safely",
+            "route": "#/task-inbox",
+            "viewports": [
+              "desktop",
+              "phone"
+            ],
+            "locale": "he",
+            "height": {
+              "desktop": 1000,
+              "phone": 1300
+            },
+            "mocks": [
+              {
+                "url": "**/api/task-inbox/failures*",
+                "json": {
+                  "days": 7,
+                  "total": 0,
+                  "bySide": {},
+                  "byCode": [],
+                  "top": [],
+                  "byExecutor": []
+                }
+              }
+            ],
+            "steps": [
+              {
+                "wait": ".fail-panel p.muted:not([role])"
+              },
+              {
+                "top": ".fail-panel"
+              }
+            ]
+          }
+        ]
+      }
