@@ -1,0 +1,116 @@
+{
+  "group": "דפדפן ומחשב · Browser & computer",
+  "now": "2026-12-12T02:30:00Z",
+  "mocks": [
+    {
+      "url": "**/api/remote-desktop",
+      "method": "GET",
+      "json": {
+        "enabled": true,
+        "hasPin": true,
+        "google": false,
+        "active": false,
+        "locked": false,
+        "waiting": [],
+        "trusted": []
+      }
+    },
+    {
+      "url": "**/api/remote-desktop/native",
+      "method": "GET",
+      "json": {
+        "enabled": false,
+        "forcedByEnv": false,
+        "state": "off",
+        "reason": null,
+        "job": { "state": "idle" },
+        "measures": [
+          {
+            "at": "2026-12-12T02:28:00Z",
+            "native": { "p50Ms": 18, "p95Ms": 24, "fps": 55, "cpuPct": 6, "gpuEncPct": 18, "kbps": 2400 },
+            "jpeg": { "p50Ms": 42, "p95Ms": 58, "fps": 23, "cpuPct": 28, "gpuEncPct": 0, "kbps": 3200 },
+            "verdict": "native"
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "RemotePageSetupDesktop",
+      "title": "שליטה במחשב מהטלפון: קוד, אישורים, עזרה כשהמסכים כבויים וקליטה מהירה עם מדידה",
+      "titleEn": "Control this PC from the phone: PIN, approvals, monitors-off help and faster capture with a measure",
+      "route": "#/settings/remote",
+      "viewports": ["desktop"],
+      "locale": "he",
+      "height": { "desktop": 1200 },
+      "notes": "Commit 26905a1 added MonitorsOffHelp under the setup card; commit 753ce90 added NativeCaptureSection (switch + Measure) at the bottom. Board shows both on desktop."
+    },
+    {
+      "id": "RemotePageSetupPhone",
+      "title": "שליטה במחשב בטלפון: טופס קוד, בקשת אישור, קליטה מהירה ומדידה ב-390px",
+      "titleEn": "Phone remote control: PIN form, approval request, faster capture and measure at 390px",
+      "route": "#/settings/remote",
+      "viewports": ["phone"],
+      "locale": "he",
+      "height": { "phone": 1400 },
+      "notes": "Same page as desktop but stacked for 390 px. NativeCaptureSection appears below the connect form so the phone user can run Measure before connecting."
+    },
+    {
+      "id": "RemotePageSetupInChat",
+      "title": "RemotePage בתוך צ'אט: כרטיס הגדרה עם מתג קליטה מהירה ותוצאת מדידה אחרונה",
+      "titleEn": "RemotePage in-chat: setup card with the faster-capture switch and last measurement result",
+      "route": "#/c/r-setup",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1100 },
+      "mocks": [
+        {
+          "url": "**/api/conversations/r-setup",
+          "method": "GET",
+          "json": {
+            "id": "r-setup",
+            "projectId": null,
+            "title": "הגדרות שליטה מרחוק",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "5m" },
+            "updatedAt": { "$ago": "30s" },
+            "messageCount": 2,
+            "session": {
+              "id": "r-setup",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "5m" },
+                "type": "user",
+                "text": "תפתח את מסך השליטה מרחוק"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "5m" },
+                "type": "assistant",
+                "text": "פתחתי את ההגדרות. המתג ״קליטה מהירה (ניסיוני)״ והמדידה נמצאים בתחתית המסך.",
+                "surface": {
+                  "kind": "page",
+                  "data": { "route": "#/settings/remote" }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "notes": "The chat opens the same #/settings/remote surface; the board shows it side-by-side with the chat so reviewers see the in-chat entry point and the full page together."
+    }
+  ]
+}
