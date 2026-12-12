@@ -597,28 +597,31 @@
     }
   ],
   "boards": [
-    {
-      "id": "LeadPageOpen",
-      "title": "דף שיחת הניהול (#/lead): שורת ההסבר (מודל קטן במעבד, Claude Code רק לעבודה גדולה), החלק החי ומתחת הצ'אט",
-      "titleEn": "The lead chat page (#/lead): the note (small CPU model, Claude Code only for big work), the live part and the chat below",
-      "route": "#/lead",
-      "viewports": [
-        "desktop",
-        "phone"
-      ],
-      "locale": "he",
-      "steps": [
         {
-          "wait": ".lead-page .lead-live .lead-daily"
+          "id": "LeadPageOpenOld",
+          "title": "ישן: דף שיחת הניהול לפני כרטיס הסיכום היומי (החלק החי והצ'אט בלבד)",
+          "titleEn": "Old: lead chat page before the daily summary card (live part and chat only)",
+          "route": "#/lead",
+          "viewports": ["desktop", "phone"],
+          "locale": "he",
+          "steps": [
+            { "wait": ".lead-page .lead-chat" },
+            { "waitMs": 400 }
+          ]
         },
         {
-          "wait": ".lead-page .lead-chat"
+          "id": "LeadPageOpen",
+          "title": "דף שיחת הניהול (#/lead): כרטיס סיכום יומי (מה הסתיים ב-24 שעות, מה מחכה לרועי), החלק החי והצ'אט",
+          "titleEn": "Lead chat page (#/lead): daily summary card (finished in 24h, waiting for Roee), live part and chat",
+          "route": "#/lead",
+          "viewports": ["desktop", "phone"],
+          "locale": "he",
+          "steps": [
+            { "wait": ".lead-page .lead-live .lead-daily" },
+            { "wait": ".lead-page .lead-chat" },
+            { "waitMs": 400 }
+          ]
         },
-        {
-          "waitMs": 400
-        }
-      ]
-    },
     {
       "id": "LeadPageChatBox",
       "title": "הצ'אט בתחתית דף שיחת הניהול: כותרת '🧭 שיחת ניהול', מונה ממתינות, הסבר מה אפשר לבקש, כפתורים מהירים ותיבת ההודעה",
